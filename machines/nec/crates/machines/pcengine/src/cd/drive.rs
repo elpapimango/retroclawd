@@ -45,6 +45,10 @@ pub const INT_SUBCODE: u8 = 0x10;
 
 /// Master clocks a CD audio sector plays: 1/75 s (588 stereo samples at 44.1 kHz).
 pub const AUDIO_SECTOR: u32 = 286_364;
+/// Stereo samples in a CD audio sector (2352 bytes of 16-bit left/right pairs).
+pub const SECTOR_SAMPLES: u32 = 588;
+const MASTER_HZ: u64 = 21_477_272;
+const CD_RATE: u64 = 44_100;
 
 /// What the audio side of the drive is doing (subcode-Q's first byte, fact D17).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -96,8 +100,15 @@ pub struct Drive {
     play_start: u32,
     play_end: u32,
     play_mode: PlayMode,
-    /// Master clocks into the sector that plays.
+    /// Master clocks into the sector that plays (kept for the subcode's sake; the samples count the time).
     play_clock: u32,
+    /// The sample accumulator: one stereo sample each 1/44100 s of master clocks, as the sound generator counts them.
+    sample_phase: u64,
+    /// The sample within the sector that plays.
+    sample: u32,
+    /// The samples due since the last `take_samples`: the sector and sample that played, or `None` when nothing did.
+    #[serde(skip)]
+    due: Vec<Option<(u32, u32)>>,
 }
 
 impl Default for Drive {
@@ -146,7 +157,27 @@ impl Drive {
             play_end: 0,
             play_mode: PlayMode::Normal,
             play_clock: 0,
+            sample_phase: 0,
+            sample: 0,
+            due: Vec::new(),
         }
+    }
+
+    /// Starts a play from `start` to `end` as `$D8` and `$D9` would (for the unit's tests).
+    #[cfg(test)]
+    pub(crate) fn play_for_test(&mut self, start: u32, end: u32, mode: PlayMode) {
+        self.search = start;
+        self.play_start = start;
+        self.play_end = end;
+        self.position = start;
+        self.sample = 0;
+        self.play_mode = mode;
+        self.audio = Audio::Playing;
+    }
+
+    /// The samples due since the last call, in order: the sector and the sample in it that played, or `None`.
+    pub fn take_samples(&mut self) -> Vec<Option<(u32, u32)>> {
+        std::mem::take(&mut self.due)
     }
 
     /// What the audio side is doing.
@@ -161,29 +192,42 @@ impl Drive {
         (self.audio == Audio::Playing).then_some((self.position, self.play_clock, self.play_mode))
     }
 
-    /// The drive starts afresh: bus free, nothing pending (`$1804` bit 1, or the abort signal).
+    /// The drive starts afresh: bus free, nothing pending (`$1804` bit 1, or the abort signal). The sample clock goes
+    /// on, so the CD audio stays in step with the sound generator.
     pub fn reset(&mut self) {
         let position = self.position;
+        let phase = self.sample_phase;
         *self = Self::new();
         self.position = position;
+        self.sample_phase = phase;
     }
 
-    /// Audio plays on by `master` clocks: one sector each 1/75 s, to the end (then repeat or stop, fact D17).
+    /// Audio plays on by `master` clocks: one stereo sample each 1/44100 s, 588 to a sector, to the end (then repeat or
+    /// stop, fact D17). The samples are counted as the sound generator counts its own, so the two stay in step.
     fn play(&mut self, master: u32) {
-        if self.audio != Audio::Playing {
-            return;
-        }
-        self.play_clock += master;
-        while self.play_clock >= AUDIO_SECTOR {
-            self.play_clock -= AUDIO_SECTOR;
-            self.position += 1;
-            if self.position >= self.play_end {
-                if self.play_mode == PlayMode::Repeat {
-                    self.position = self.play_start;
-                } else {
-                    self.audio = Audio::Stopped;
-                    self.irq &= !INT_SUBCODE;
-                    return;
+        self.sample_phase += u64::from(master) * CD_RATE;
+        while self.sample_phase >= MASTER_HZ {
+            self.sample_phase -= MASTER_HZ;
+            if self.audio != Audio::Playing {
+                self.due.push(None);
+                continue;
+            }
+            self.due
+                .push((self.play_mode != PlayMode::Mute).then_some((self.position, self.sample)));
+            self.sample += 1;
+            self.play_clock = (u64::from(self.sample) * u64::from(AUDIO_SECTOR)
+                / u64::from(SECTOR_SAMPLES)) as u32;
+            if self.sample == SECTOR_SAMPLES {
+                self.sample = 0;
+                self.play_clock = 0;
+                self.position += 1;
+                if self.position >= self.play_end {
+                    if self.play_mode == PlayMode::Repeat {
+                        self.position = self.play_start;
+                    } else {
+                        self.audio = Audio::Stopped;
+                        self.irq &= !INT_SUBCODE;
+                    }
                 }
             }
         }
@@ -439,6 +483,7 @@ impl Drive {
                     self.play_end = end.max(self.search + 1);
                     self.position = self.search;
                     self.play_clock = 0;
+                    self.sample = 0;
                     self.audio = Audio::Playing;
                     self.irq |= INT_SUBCODE;
                     self.status_only();

@@ -704,7 +704,14 @@ impl PcEngine {
     }
 
     pub fn drain_audio(&mut self) -> Vec<f32> {
-        self.hw.psg.drain()
+        let mut out = self.hw.psg.drain();
+        if let Some(cd) = &mut self.hw.cd {
+            // the CD audio counts its samples as the sound generator does, so the two are as long
+            for (o, c) in out.iter_mut().zip(cd.drain_audio()) {
+                *o += c;
+            }
+        }
+        out
     }
 
     /// Sets a pad button by key name; false for an unknown name.

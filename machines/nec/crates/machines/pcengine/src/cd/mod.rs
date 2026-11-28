@@ -19,6 +19,13 @@ pub const SUPER_RAM: usize = 0x3_0000;
 pub const CD_RAM_BANKS: std::ops::RangeInclusive<u8> = 0x80..=0x87;
 pub const SUPER_RAM_BANKS: std::ops::RangeInclusive<u8> = 0x68..=0x7F;
 
+/// The fade-outs: 2.5 s and 6 s of master clocks (fact D18).
+const FADE_SHORT: u32 = 21_477_272 * 5 / 2;
+const FADE_LONG: u32 = 21_477_272 * 6;
+
+/// The gain of the CD audio in the mix: full scale 32768 to the output (calibrated against the reference, fact D18).
+const CD_GAIN: f32 = 0.5 / 32768.0;
+
 /// What the Super System Card's ID locations `$18C0-$18C7` read (fact D8, Beetle PCE's values).
 const SUPER_ID: [u8; 8] = [0x00, 0xAA, 0x55, 0x03, 0xFF, 0xFF, 0xFF, 0xFF];
 
@@ -66,9 +73,17 @@ pub struct CdUnit {
     scsi_ctl: u8,
     /// `$180B`: bits 0-1 send the drive's records into the ADPCM RAM (fact D6).
     adpcm_dma: u8,
-    /// `$180F`: the fade (slice 4).
+    /// `$180F`: the fade (fact D18).
     fade: u8,
+    /// The CD audio's fade-out: master clocks left of it and its whole length (fact D18); `None` at full level.
+    cd_fade: Option<(u32, u32)>,
     adpcm: Adpcm,
+    /// The sector the CD audio plays, read once (its number and its 2352 bytes).
+    #[serde(skip)]
+    audio_sector: Option<(u32, Vec<u8>)>,
+    /// The CD audio's stereo samples since the last `drain_audio`, interleaved left and right.
+    #[serde(skip)]
+    audio_out: Vec<f32>,
     drive: Drive,
     /// The disc in the drive (not saved; a state is loaded onto a machine that already has its disc).
     #[serde(skip)]
@@ -94,7 +109,10 @@ impl CdUnit {
             scsi_ctl: 0,
             adpcm_dma: 0,
             fade: 0,
+            cd_fade: None,
             adpcm: Adpcm::new(),
+            audio_sector: None,
+            audio_out: Vec::new(),
             drive: Drive::new(),
             disc: Some(disc),
             stop: None,
@@ -134,6 +152,21 @@ impl CdUnit {
     /// Brings the unit up to date by `master` clocks.
     pub fn run(&mut self, master: u32) {
         self.drive.run(master, self.disc.as_mut());
+        let samples = self.drive.take_samples();
+        let n = samples.len().max(1) as u64;
+        for (k, s) in samples.into_iter().enumerate() {
+            let (l, r) = s.map_or((0.0, 0.0), |(lba, i)| self.cd_sample(lba, i));
+            // the fade's level at this sample (linear, fact D18)
+            let level = self.cd_fade.map_or(1.0, |(left, whole)| {
+                let at = u64::from(left).saturating_sub(u64::from(master) * k as u64 / n);
+                at as f32 / whole as f32
+            });
+            self.audio_out.push(l * level);
+            self.audio_out.push(r * level);
+        }
+        if let Some((left, whole)) = self.cd_fade {
+            self.cd_fade = Some((left.saturating_sub(master), whole));
+        }
         self.adpcm.run(master);
         // the transfer into the ADPCM RAM takes each record byte as it comes (fact D6; its own timing is not modelled)
         if self.adpcm_dma & 0x03 != 0 {
@@ -144,6 +177,35 @@ impl CdUnit {
                 self.adpcm.dma_byte(v);
             }
         }
+    }
+
+    /// One stereo sample of CD audio: sample `i` of sector `lba`, 16-bit little-endian left and right.
+    fn cd_sample(&mut self, lba: u32, i: u32) -> (f32, f32) {
+        if self.audio_sector.as_ref().is_none_or(|(n, _)| *n != lba) {
+            let mut raw = [0u8; disc::RAW_SECTOR];
+            let ok = self
+                .disc
+                .as_mut()
+                .is_some_and(|d| d.read_raw(lba, &mut raw).is_ok());
+            self.audio_sector = Some((
+                lba,
+                if ok {
+                    raw.to_vec()
+                } else {
+                    vec![0; disc::RAW_SECTOR]
+                },
+            ));
+        }
+        let data = &self.audio_sector.as_ref().expect("just read").1;
+        let o = i as usize * 4;
+        let l = i16::from_le_bytes([data[o], data[o + 1]]);
+        let r = i16::from_le_bytes([data[o + 2], data[o + 3]]);
+        (f32::from(l) * CD_GAIN, f32::from(r) * CD_GAIN)
+    }
+
+    /// The CD audio since the last call: stereo samples at the sound generator's rate, as many as it made.
+    pub fn drain_audio(&mut self) -> Vec<f32> {
+        std::mem::take(&mut self.audio_out)
     }
 
     /// The ADPCM block (for the debugger and tests).
@@ -276,7 +338,14 @@ impl CdUnit {
             }
             0x008..=0x00A | 0x00D | 0x00E => self.adpcm.write((offset & 0x0F) as u8, v),
             0x00B => self.adpcm_dma = v,
-            0x00F => self.fade = v,
+            // bit 3 starts a fade-out, of the CD audio when bit 1 is clear; bit 2 makes it short (fact D18)
+            0x00F => {
+                self.fade = v;
+                self.cd_fade = (v & 0x0A == 0x08).then(|| {
+                    let whole = if v & 0x04 != 0 { FADE_SHORT } else { FADE_LONG };
+                    (whole, whole)
+                });
+            }
             // the ID locations: a write changes nothing (fact D8)
             0x0C0..=0x0C7 => {}
             _ => {
@@ -304,7 +373,10 @@ impl CdUnit {
             scsi_ctl: self.scsi_ctl,
             adpcm_dma: self.adpcm_dma,
             fade: self.fade,
+            cd_fade: self.cd_fade,
             adpcm: self.adpcm.clone(),
+            audio_sector: None,
+            audio_out: Vec::new(),
             drive: self.drive.clone(),
             disc: None,
             stop: None,
@@ -420,6 +492,89 @@ mod tests {
             "writes to the ID locations change nothing"
         );
         assert!(ok.stop.is_none());
+    }
+
+    /// A disc whose audio track 1 holds a known pattern (10 sectors), then a data track.
+    fn audio_disc() -> disc::Disc {
+        use disc::builder::{self, BuildTrack, Fill};
+        use disc::cue::TrackKind;
+        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("pce-cd-audio-{}-{n}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cue = builder::write_disc(
+            &dir,
+            "a",
+            &[
+                BuildTrack {
+                    kind: TrackKind::Audio,
+                    sectors: 10,
+                    fill: Fill::Pattern,
+                },
+                BuildTrack {
+                    kind: TrackKind::Mode1Raw,
+                    sectors: 4,
+                    fill: Fill::Pattern,
+                },
+            ],
+        )
+        .unwrap();
+        disc::Disc::open(&cue).unwrap()
+    }
+
+    #[test]
+    fn a_played_track_gives_its_samples() {
+        let mut d = audio_disc();
+        let mut want = [0u8; disc::RAW_SECTOR];
+        d.read_raw(2, &mut want).unwrap();
+        let mut cd = CdUnit::new(d, SystemCard::Three);
+        cd.drive.play_for_test(2, 5, drive::PlayMode::Normal);
+        // a little over one sector of time
+        cd.run(drive::AUDIO_SECTOR + 2000);
+        let out = cd.drain_audio();
+        assert!(out.len() >= 2 * 588, "{}", out.len());
+        let l0 = i16::from_le_bytes([want[0], want[1]]);
+        let r5 = i16::from_le_bytes([want[22], want[23]]);
+        assert_eq!(out[0], f32::from(l0) * CD_GAIN);
+        assert_eq!(out[11], f32::from(r5) * CD_GAIN);
+    }
+
+    #[test]
+    fn nothing_playing_gives_silence_as_long_as_the_sound_generator() {
+        let mut cd = CdUnit::new(audio_disc(), SystemCard::Three);
+        cd.run(21_477_272 / 100 + 100);
+        let out = cd.drain_audio();
+        // 441 stereo samples in a little over 1/100 s
+        assert_eq!(out.len(), 2 * 441);
+        assert!(out.iter().all(|&s| s == 0.0));
+    }
+
+    #[test]
+    fn the_fade_lowers_the_level() {
+        let mut cd = CdUnit::new(audio_disc(), SystemCard::Three);
+        cd.drive.play_for_test(0, 1, drive::PlayMode::Repeat);
+        cd.run(drive::AUDIO_SECTOR);
+        let full = cd.drain_audio().iter().fold(0f32, |m, s| m.max(s.abs()));
+        cd.write(0x180F, 0x0C);
+        // half of the short fade later the level is half
+        cd.run(FADE_SHORT / 2);
+        cd.drain_audio();
+        cd.run(drive::AUDIO_SECTOR);
+        let half = cd.drain_audio().iter().fold(0f32, |m, s| m.max(s.abs()));
+        assert!((half / full - 0.5).abs() < 0.02, "{half} of {full}");
+        cd.write(0x180F, 0x0A);
+        assert!(
+            cd.cd_fade.is_none(),
+            "an ADPCM fade leaves the CD audio alone"
+        );
+    }
+
+    #[test]
+    fn a_muted_play_is_silent() {
+        let mut cd = CdUnit::new(audio_disc(), SystemCard::Three);
+        cd.drive.play_for_test(0, 10, drive::PlayMode::Mute);
+        cd.run(drive::AUDIO_SECTOR);
+        assert!(cd.drain_audio().iter().all(|&s| s == 0.0));
     }
 
     #[test]
