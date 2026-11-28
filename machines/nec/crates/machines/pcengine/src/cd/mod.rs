@@ -77,6 +77,8 @@ pub struct CdUnit {
     fade: u8,
     /// The CD audio's fade-out: master clocks left of it and its whole length (fact D18); `None` at full level.
     cd_fade: Option<(u32, u32)>,
+    /// The ADPCM's fade-out, the same way.
+    adpcm_fade: Option<(u32, u32)>,
     adpcm: Adpcm,
     /// The sector the CD audio plays, read once (its number and its 2352 bytes).
     #[serde(skip)]
@@ -110,6 +112,7 @@ impl CdUnit {
             adpcm_dma: 0,
             fade: 0,
             cd_fade: None,
+            adpcm_fade: None,
             adpcm: Adpcm::new(),
             audio_sector: None,
             audio_out: Vec::new(),
@@ -153,6 +156,7 @@ impl CdUnit {
     pub fn run(&mut self, master: u32) {
         self.drive.run(master, self.disc.as_mut());
         let samples = self.drive.take_samples();
+        let samples_len = samples.len();
         let n = samples.len().max(1) as u64;
         for (k, s) in samples.into_iter().enumerate() {
             let (l, r) = s.map_or((0.0, 0.0), |(lba, i)| self.cd_sample(lba, i));
@@ -167,7 +171,20 @@ impl CdUnit {
         if let Some((left, whole)) = self.cd_fade {
             self.cd_fade = Some((left.saturating_sub(master), whole));
         }
+        // the ADPCM output, with its own fade (fact D18), into the same samples
         self.adpcm.run(master);
+        let adpcm = self.adpcm.drain();
+        let level = self
+            .adpcm_fade
+            .map_or(1.0, |(left, whole)| left as f32 / whole as f32);
+        let start = self.audio_out.len() - 2 * samples_len;
+        for (k, v) in adpcm.into_iter().enumerate().take(samples_len) {
+            self.audio_out[start + 2 * k] += v * level;
+            self.audio_out[start + 2 * k + 1] += v * level;
+        }
+        if let Some((left, whole)) = self.adpcm_fade {
+            self.adpcm_fade = Some((left.saturating_sub(master), whole));
+        }
         // the transfer into the ADPCM RAM takes each record byte as it comes (fact D6; its own timing is not modelled)
         if self.adpcm_dma & 0x03 != 0 {
             while self.drive.phase() == drive::Phase::DataIn && self.drive.requesting() {
@@ -344,10 +361,9 @@ impl CdUnit {
             // bit 3 starts a fade-out, of the CD audio when bit 1 is clear; bit 2 makes it short (fact D18)
             0x00F => {
                 self.fade = v;
-                self.cd_fade = (v & 0x0A == 0x08).then(|| {
-                    let whole = if v & 0x04 != 0 { FADE_SHORT } else { FADE_LONG };
-                    (whole, whole)
-                });
+                let whole = if v & 0x04 != 0 { FADE_SHORT } else { FADE_LONG };
+                self.cd_fade = (v & 0x0A == 0x08).then_some((whole, whole));
+                self.adpcm_fade = (v & 0x0A == 0x0A).then_some((whole, whole));
             }
             // the ID locations: a write changes nothing (fact D8)
             0x0C0..=0x0C7 => {}
@@ -371,6 +387,7 @@ impl CdUnit {
         {
             return Err("the CD unit's RAM in the save state has the wrong size".to_string());
         }
+        self.adpcm.validate()?;
         self.drive.validate()
     }
 
@@ -388,6 +405,7 @@ impl CdUnit {
             adpcm_dma: self.adpcm_dma,
             fade: self.fade,
             cd_fade: self.cd_fade,
+            adpcm_fade: self.adpcm_fade,
             adpcm: self.adpcm.clone(),
             audio_sector: None,
             audio_out: Vec::new(),
@@ -589,6 +607,32 @@ mod tests {
         assert!(cd.validate().is_ok());
         cd.ram.truncate(10);
         assert!(cd.validate().is_err());
+    }
+
+    #[test]
+    fn adpcm_playback_reaches_the_output() {
+        let mut cd = CdUnit::new(audio_disc(), SystemCard::Three);
+        for (r, v) in [(0x1808, 0), (0x1809, 0), (0x180D, 0x03), (0x180D, 0)] {
+            cd.write(r, v);
+        }
+        for _ in 0..64 {
+            cd.write(0x180A, 0x77);
+        }
+        for (r, v) in [
+            (0x180D, 0x08),
+            (0x180D, 0),
+            (0x1808, 64),
+            (0x1809, 0),
+            (0x180D, 0x10),
+            (0x180D, 0),
+        ] {
+            cd.write(r, v);
+        }
+        cd.write(0x180E, 0x0F);
+        cd.write(0x180D, 0x60);
+        cd.run(21_477_272 / 100);
+        let out = cd.drain_audio();
+        assert!(out.iter().any(|&s| s != 0.0), "ADPCM is heard");
     }
 
     #[test]

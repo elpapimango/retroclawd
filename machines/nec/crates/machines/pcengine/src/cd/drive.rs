@@ -310,7 +310,9 @@ impl Drive {
             }
             Phase::Status => self.phase = Phase::MessageIn,
             Phase::MessageIn => {
+                // the bus is free again: the message-in flag goes (fact D15: a new command's data finds it clear)
                 self.phase = Phase::Free;
+                self.irq &= !INT_MSG_IN;
             }
             Phase::Free => {}
         }
@@ -664,8 +666,8 @@ mod tests {
         assert_eq!(&data[2048..], &want[..]);
         assert_eq!(
             d.irq_bits() & INT_MSG_IN,
-            INT_MSG_IN,
-            "set at the status of a data command"
+            0,
+            "set at the status of a data command, clear once the bus is free"
         );
     }
 
