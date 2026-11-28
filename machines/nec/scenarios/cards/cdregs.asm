@@ -1,6 +1,6 @@
 ; cdregs: a program the System Card loads from a test disc (examples/mkdisc.rs, fact D7) at $4000. It stores what the CD unit's
 ; registers, the Super System Card's ID locations and the joypad port read once the BIOS has started it, and whether the CD
-; and Super RAM banks hold a byte, in RAM at $3E00 (bank $F8 offset $1E00), then sets $3E3F to $5A and waits.
+; and Super RAM banks hold a byte, and what the ID locations read after a write of $12 to each, in RAM at $3E00 (bank $F8 offset $1E00), then sets $3E3F to $5A and waits.
 ; Not read: $1808 (a read clocks a SCSI byte) and $180A (a read steps the ADPCM read address).
     .cpu huc6280
     .org $4000
@@ -41,6 +41,21 @@ ids:
     inx
     cpx #8
     bne ids
+    ; write $12 to each ID location, then read them again into $3E18-$3E1F
+    ldx #0
+idw:
+    lda #$12
+    sta $18C0,x
+    inx
+    cpx #8
+    bne idw
+    ldx #0
+idr:
+    lda $18C0,x
+    sta $3E18,x
+    inx
+    cpx #8
+    bne idr
     lda $1000
     sta $3E20
     ; the RAM banks: $68 and $7F (Super System Card), $87 (CD RAM), $88 (none): write $A5, read back, through MPR3

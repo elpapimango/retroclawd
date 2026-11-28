@@ -1,15 +1,31 @@
 //! Bring-up probe: `ROM=game.pce FRAMES=120 OUT=frame.ppm cargo run --release -p pcengine --example probe`.
 //! Prints the CPU and the video registers and writes the picture as a PPM; `RC_TRACE=n` also prints the first n
-//! instructions.
-use pcengine::{Console, FRAME_CLOCKS, PcEngine};
+//! instructions. With `DISC=game.chd` (or a `.cue`/`.iso`) it is a CD-ROM² console: `SYSCARD` (or `ROM`) is the System
+//! Card, `SYSTEM_CARD` 1, 2 or 3 (default 3).
+use pcengine::{Console, FRAME_CLOCKS, PcEngine, SystemCard};
 
 fn main() {
-    let rom = std::fs::read(std::env::var("ROM").expect("ROM")).unwrap();
+    let rom = std::fs::read(
+        std::env::var("SYSCARD")
+            .or_else(|_| std::env::var("ROM"))
+            .expect("ROM or SYSCARD"),
+    )
+    .unwrap();
     let frames: u64 = std::env::var("FRAMES")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(60);
-    let mut e = PcEngine::from_card(rom, Console::PcEngine).unwrap();
+    let mut e = match std::env::var("DISC") {
+        Ok(d) => {
+            let disc = disc::Disc::open(std::path::Path::new(&d)).expect("DISC");
+            let card = SystemCard::from_option(
+                &std::env::var("SYSTEM_CARD").unwrap_or_else(|_| "3".to_string()),
+            )
+            .unwrap();
+            PcEngine::from_cd(rom, disc, Console::PcEngine, card).unwrap()
+        }
+        Err(_) => PcEngine::from_card(rom, Console::PcEngine).unwrap(),
+    };
     e.set_supergrafx(std::env::var("SUPERGRAFX").is_ok());
     let trace: usize = std::env::var("RC_TRACE")
         .ok()
@@ -46,6 +62,14 @@ fn main() {
             }
         }
         clocks += u64::from(e.step());
+        if let Some(why) = e.stopped() {
+            println!(
+                "stopped at frame {}: {why} (PC={:04X})",
+                clocks / u64::from(FRAME_CLOCKS),
+                e.cpu.pc
+            );
+            break;
+        }
         if clocks % 4096 < 16 {
             audio.extend(e.drain_audio());
         }
