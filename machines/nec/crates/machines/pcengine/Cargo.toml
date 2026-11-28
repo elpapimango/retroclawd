@@ -13,3 +13,4 @@ huc6280-psg = { path = "../../chips/huc6280-psg" }
 pce-card = { path = "../../formats/pce-card" }
 serde = { version = "1", features = ["derive"] }
 bincode = { version = "2", features = ["serde"] }
+disc = { path = "../../../../../shared/crates/formats/disc" }

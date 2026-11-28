@@ -4925,6 +4925,7 @@ name = "pcengine"
 version = "0.1.0"
 dependencies = [
  "bincode",
+ "disc",
  "huc6260",
  "huc6270",
  "huc6280-psg",
