@@ -863,6 +863,9 @@ impl PcEngine {
             );
         }
         self.cpu = state.cpu;
+        if let Some(cd) = &state.hw.cd {
+            cd.validate()?;
+        }
         let disc = self.hw.cd.as_mut().and_then(|c| c.take_disc());
         self.hw = state.hw;
         if let (Some(cd), Some(disc)) = (&mut self.hw.cd, disc) {

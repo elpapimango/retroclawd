@@ -175,6 +175,17 @@ impl Drive {
         self.audio = Audio::Playing;
     }
 
+    /// Checks a loaded state: the values a run indexes or loops by are in range.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.sample >= SECTOR_SAMPLES
+            || self.sample_phase >= MASTER_HZ
+            || self.command.len() > 10
+        {
+            return Err("the CD drive's state is out of range".to_string());
+        }
+        Ok(())
+    }
+
     /// The samples due since the last call, in order: the sector and the sample in it that played, or `None`.
     pub fn take_samples(&mut self) -> Vec<Option<(u32, u32)>> {
         std::mem::take(&mut self.due)
@@ -205,7 +216,8 @@ impl Drive {
     /// Audio plays on by `master` clocks: one stereo sample each 1/44100 s, 588 to a sector, to the end (then repeat or
     /// stop, fact D17). The samples are counted as the sound generator counts its own, so the two stay in step.
     fn play(&mut self, master: u32) {
-        self.sample_phase += u64::from(master) * CD_RATE;
+        // a loaded state is checked (`validate`); the remainder keeps a bad one from looping for long
+        self.sample_phase = self.sample_phase % MASTER_HZ + u64::from(master) * CD_RATE;
         while self.sample_phase >= MASTER_HZ {
             self.sample_phase -= MASTER_HZ;
             if self.audio != Audio::Playing {
@@ -217,7 +229,7 @@ impl Drive {
             self.sample += 1;
             self.play_clock = (u64::from(self.sample) * u64::from(AUDIO_SECTOR)
                 / u64::from(SECTOR_SAMPLES)) as u32;
-            if self.sample == SECTOR_SAMPLES {
+            if self.sample >= SECTOR_SAMPLES {
                 self.sample = 0;
                 self.play_clock = 0;
                 self.position += 1;
@@ -750,6 +762,19 @@ mod tests {
         assert_eq!(d.playing().map(|p| p.0), Some(3));
         d.run(AUDIO_SECTOR, Some(&mut disc));
         assert_eq!(d.playing().map(|p| p.0), Some(2), "back to the start");
+    }
+
+    #[test]
+    fn a_state_out_of_range_is_refused() {
+        let mut d = Drive::new();
+        assert!(d.validate().is_ok());
+        d.sample = SECTOR_SAMPLES;
+        assert!(d.validate().is_err());
+        let mut d = Drive::new();
+        d.sample_phase = u64::MAX;
+        assert!(d.validate().is_err());
+        // even unchecked, a run neither panics nor loops for long
+        d.play(1000);
     }
 
     #[test]

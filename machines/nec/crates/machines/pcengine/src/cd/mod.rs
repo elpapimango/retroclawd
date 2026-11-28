@@ -198,8 +198,11 @@ impl CdUnit {
         }
         let data = &self.audio_sector.as_ref().expect("just read").1;
         let o = i as usize * 4;
-        let l = i16::from_le_bytes([data[o], data[o + 1]]);
-        let r = i16::from_le_bytes([data[o + 2], data[o + 3]]);
+        let Some(s) = data.get(o..o + 4) else {
+            return (0.0, 0.0);
+        };
+        let l = i16::from_le_bytes([s[0], s[1]]);
+        let r = i16::from_le_bytes([s[2], s[3]]);
         (f32::from(l) * CD_GAIN, f32::from(r) * CD_GAIN)
     }
 
@@ -358,6 +361,17 @@ impl CdUnit {
     #[cfg(test)]
     pub(crate) fn raise_for_test(&mut self, bits: u8) {
         self.irq_flags |= bits;
+    }
+
+    /// Checks a loaded state: the RAMs have their sizes and the drive's values are in range.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.ram.len() != CD_RAM
+            || self.super_ram.len() != self.card.extra_ram()
+            || self.adpcm.ram().len() != adpcm::ADPCM_RAM
+        {
+            return Err("the CD unit's RAM in the save state has the wrong size".to_string());
+        }
+        self.drive.validate()
     }
 
     /// A copy of the unit's state for a save state: everything but the disc.
@@ -567,6 +581,14 @@ mod tests {
             cd.cd_fade.is_none(),
             "an ADPCM fade leaves the CD audio alone"
         );
+    }
+
+    #[test]
+    fn a_state_with_wrong_ram_sizes_is_refused() {
+        let mut cd = CdUnit::new(audio_disc(), SystemCard::Three);
+        assert!(cd.validate().is_ok());
+        cd.ram.truncate(10);
+        assert!(cd.validate().is_err());
     }
 
     #[test]
