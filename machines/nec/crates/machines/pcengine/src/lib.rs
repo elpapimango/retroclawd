@@ -1026,20 +1026,6 @@ mod tests {
     }
 
     #[test]
-    fn an_unsourced_cd_access_stops_the_machine() {
-        let mut e = PcEngine::from_cd(
-            tiny_card(),
-            cd::test_disc(),
-            Console::PcEngine,
-            SystemCard::Three,
-        )
-        .unwrap();
-        assert!(e.stopped().is_none());
-        e.hw.hw_read(0x1850);
-        assert!(e.stopped().unwrap().contains("$1850"));
-    }
-
-    #[test]
     fn it_resets_into_the_card() {
         let e = PcEngine::from_card(tiny_card(), Console::PcEngine).unwrap();
         assert_eq!(e.cpu.pc, 0xE000);

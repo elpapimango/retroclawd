@@ -1,24 +1,26 @@
 # CLAUDE.md
 
-The NEC family of retroclawd (`machines/nec`): the PC Engine / TurboGrafx-16, HuCards only (id `pcengine`). The machines are linked into the program
+The NEC family of retroclawd (`machines/nec`): the PC Engine / TurboGrafx-16 with HuCards (id `pcengine`) and with the CD-ROM² unit (id `pcengine-cd`). The machines are linked into the program
 (`apps/retroclawd/src/families.rs`, cargo feature `nec`, part of `console`).
 
 ## Status (2026-11-22)
 
 HuCards boot to their title screens: 83 of 84 games sampled across the owner's 417 files agree with Beetle PCE Fast, Mednafen's PC Engine core
 (libretro), within a mean luminance difference of 8, most within 1 (`scenarios/sweep.py`; 68 before 2026-11-27); the 1 that does not (Neutopia II: the reference ignores slow mode) is in `docs/pcengine-gaps.md`. `pcengine.manifest.toml`: 17 scenarios pass, no gap. Since 2026-11-27: the backup unit (2 KB at bank `$F7`, option `backup_ram`) and the
-SuperGrafx (option `supergrafx`, checked with the `sgx` test card against Beetle PCE, the accurate core). Open: the CD-ROM unit (no CD games on the
-server; System Cards are in the RetroArch system folder), see `docs/pcengine-gaps.md`.
+SuperGrafx (option `supergrafx`, checked with the `sgx` test card against Beetle PCE, the accurate core). Since 2026-11-28 the CD-ROM² / Super CD-ROM² unit: machine `pcengine-cd` (see below); its open points are in `docs/pcengine-gaps.md`.
 What a reviewer should check first: `docs/review-notes.md`.
 
 Run: `rcd pcengine --rom romm:7161` (Air Zonk) or `--rom game.pce`; no firmware needed. Options `console` (pce/tg16), `multitap`, `supergrafx` and `backup_ram` (FILE, default `saves/pcengine-backup.bin`; `none`, `off`).
+
+CD games: `rcd pcengine-cd --firmware auto --disc game.chd` (or `.cue`/`.iso`, `romm:<id>`; RomM platform 134). Options `system_card` (1, 2, 3; default 3), `console`, `rom_syscard` (the System Card, found by `--firmware auto` from `firmware.toml` by `system_card` and `console`), `backup_ram` (default `saves/pcengine-cd-backup.bin`), `multitap`. Press Run to start the disc. Manifest `pcengine-cd.manifest.toml` (media and goldens: `scenarios/capture_pcecd_goldens.py`).
 
 ## Crates
 
 - `shared/crates/core/huc6280`: the CPU (new: the shared 6502 core is NMOS). `Bus` is physical (21 bits); the core owns the eight mapping registers.
 - `crates/chips/huc6270` (video: BG, sprites, DMA, interrupts, line at a time), `huc6260` (palette, dot clock), `huc6280-psg` (6 wave channels).
 - `crates/formats/pce-card`: header, bit order, bank mapping (power-of-two, 384 KB two-chip, 2.5 MB Street Fighter II' window).
-- `crates/machines/pcengine`: bus, timer, interrupt registers, I/O port, line scheduler (master clocks), 512 x 243 picture, save state (`RCPC` 2), the backup unit, the SuperGrafx (`Sgx`).
+- `crates/machines/pcengine`: bus, timer, interrupt registers, I/O port, line scheduler (master clocks), 512 x 243 picture, save state (`RCPC` 3; 2 still reads), the backup unit, the SuperGrafx (`Sgx`), the CD unit (`src/cd/`: `mod.rs` registers, RAM, CD audio and fade; `drive.rs` the SCSI drive; `adpcm.rs`). The disc reader is `shared/crates/formats/disc`.
+- CD test discs: `examples/mkdisc.rs` turns a game's IPL records plus our program (`scenarios/cards/cdregs.asm`, `cddrive.asm`, `cdadpcm.asm`, assembled with `rcasm` for `$4000`) into a cue/bin the System Card boots; `scenarios/cddrive_log.py` prints `cddrive`'s log. In the references use `--device 0=1` and hold RUN from frame 700 (Beetle PCE) or press it at 400 (Beetle PCE Fast). Probe env for CDs: `DISC`, `SYSCARD`, `SYSTEM_CARD`, `CONSOLE=tg16`, `RC_CDLOG=n`.
 - `crates/plugins/pcengine-machine-plugin`: the host glue.
 
 ## Rules (same as the other families)

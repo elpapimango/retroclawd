@@ -1,0 +1,125 @@
+machine = "pcengine-cd"
+# every run starts with a newly formatted backup RAM and keeps no file
+args = ["--backup-ram", "none"]
+# Media and goldens: scenarios/capture_pcecd_goldens.py copies the owner's two CDs (CHDs made by rcchd) and the System Cards into
+# machines/nec/software/ and builds the tone test disc there (examples/mkdisc.rs with a cards/cddrive.asm program); the goldens are
+# Beetle PCE Fast's pictures. None of it is committed.
+
+[reference]
+emulator = "beetle-pce-fast"
+version = "1.31.0.0 (Mednafen PC Engine, libretro core)"
+command = "machines/nec/scenarios/capture_pcecd_goldens.py (libretro_run.py with mednafen_pce_fast_libretro, --device 0=1, pce_fast_cdbios)"
+
+# S1: each System Card boots to its title screen (with a disc in the drive, before RUN). The reference shows 256x243 where we show
+# 512x243 of the same lines: compared by similarity.
+[[scenario]]
+id = "S1-syscard1"
+kind = "screen"
+frames = 300
+args = ["--system-card", "1", "--console", "pce"]
+files = { disc = "nec/software/cd/sfz.chd", rom-syscard = "nec/software/firmware/syscard1.pce" }
+golden = "pcengine-cd/S1-syscard1-300.png"
+golden_sha256 = "a11a5b32791e79736ef017035fd7b976a2170de98f0c10073625eacfcda35438"
+compare = { mode = "similarity", max_mad = 2.0, reason = "the glyphs' edges after scaling 256 to 512 columns" }
+
+[[scenario]]
+id = "S1-syscard2"
+kind = "screen"
+frames = 300
+args = ["--system-card", "2", "--console", "pce"]
+files = { disc = "nec/software/cd/sfz.chd", rom-syscard = "nec/software/firmware/syscard2.pce" }
+golden = "pcengine-cd/S1-syscard2-300.png"
+golden_sha256 = "a93d5e539634c50ad7c2d6c161961a8a56326fc750781822e6aa1c5d71db9171"
+compare = { mode = "similarity", max_mad = 2.0, reason = "the glyphs' edges after scaling 256 to 512 columns" }
+
+[[scenario]]
+id = "S1-syscard2u"
+kind = "screen"
+frames = 300
+args = ["--system-card", "2", "--console", "tg16"]
+files = { disc = "nec/software/cd/sfz.chd", rom-syscard = "nec/software/firmware/syscard2u.pce" }
+golden = "pcengine-cd/S1-syscard2u-300.png"
+golden_sha256 = "5fa8da3ae7275df907c3b611ca662acf3e11f7c3a224f3a298e0aaef1b69e37b"
+compare = { mode = "similarity", max_mad = 2.0, reason = "the glyphs' edges after scaling 256 to 512 columns" }
+status = "known-gap"
+gap = { reason = "System Card 2 US on a TurboGrafx-16 (I/O port bit 6 set, fact M5) clears the hardware page and waits for ever: it boots only with the bit clear (console pce, mean difference 1.1 against this golden). M5's polarity of bit 6 is [H?]; the reference shows bit 6 clear with every card, and flipping it is not done without a source because the HuCards read it too", evidence = "probe CONSOLE=tg16 SYSCARD=syscard2u SYSTEM_CARD=2: PC loops at $E917 on $22A4 after writing $FF to $1800 up; CONSOLE unset: the title screen" }
+
+[[scenario]]
+id = "S1-syscard3"
+kind = "screen"
+frames = 300
+args = ["--system-card", "3", "--console", "pce"]
+files = { disc = "nec/software/cd/sfz.chd", rom-syscard = "nec/software/firmware/syscard3.pce" }
+golden = "pcengine-cd/S1-syscard3-300.png"
+golden_sha256 = "74f3125eca744817299e17e718b224f1a4b249ad7e80fb7d3913440d4fcefe62"
+compare = { mode = "similarity", max_mad = 2.0, reason = "the glyphs' edges after scaling 256 to 512 columns" }
+
+[[scenario]]
+id = "S1-syscard3u"
+kind = "screen"
+frames = 300
+args = ["--system-card", "3", "--console", "tg16"]
+files = { disc = "nec/software/cd/sfz.chd", rom-syscard = "nec/software/firmware/syscard3u.pce" }
+golden = "pcengine-cd/S1-syscard3u-300.png"
+golden_sha256 = "721f1bb13f96bbd4d11b1996ab2de039e736a247f149a79fe47108c6f06eac8e"
+compare = { mode = "similarity", max_mad = 2.0, reason = "the glyphs' edges after scaling 256 to 512 columns" }
+
+# S3: RUN at frame 400 starts the disc: Space Fantasy Zone reaches its high-score table, Hyper Dyne SideArms Special its title.
+[[scenario]]
+id = "S3-sfz-1500"
+kind = "screen"
+frames = 1500
+actions = ["400:key_down=Joy1Run", "410:key_up=Joy1Run"]
+files = { disc = "nec/software/cd/sfz.chd", rom-syscard = "nec/software/firmware/syscard3.pce" }
+golden = "pcengine-cd/S3-sfz-1500.png"
+golden_sha256 = "5461b54de9948ac265c2a6c0a4237b7fd49663f45a117077c83a20e8574bf54f"
+compare = { mode = "similarity", max_mad = 2.0, reason = "scaling 256 to 512 columns" }
+
+[[scenario]]
+id = "S3-hd-2400"
+kind = "screen"
+frames = 2400
+actions = ["400:key_down=Joy1Run", "410:key_up=Joy1Run"]
+files = { disc = "nec/software/cd/hd.chd", rom-syscard = "nec/software/firmware/syscard3.pce" }
+golden = "pcengine-cd/S3-hd-2400.png"
+golden_sha256 = "0a195d499bf054caa81aed8ceeeb1b31cb532efd1d36e1623ccc9fe3592d4068"
+compare = { mode = "similarity", max_mad = 2.0, reason = "scaling 256 to 512 columns" }
+
+# S2: on SideArms' title, Down moves the cursor to BEFORE CHRIST.
+[[scenario]]
+id = "S2-hd-menu"
+kind = "screen"
+frames = 2500
+actions = ["400:key_down=Joy1Run", "410:key_up=Joy1Run", "2450:key_down=Joy1Down", "2460:key_up=Joy1Down"]
+files = { disc = "nec/software/cd/hd.chd", rom-syscard = "nec/software/firmware/syscard3.pce" }
+golden = "pcengine-cd/S2-hd-menu.png"
+golden_sha256 = "9e4c0812114de86eff2348d3690189b96ed34cc1ed9ca3d637993f989afaec1d"
+compare = { mode = "similarity", max_mad = 2.0, reason = "scaling 256 to 512 columns" }
+
+# S4: the tone test disc plays its audio track 1, a 1 kHz square of +-8000 (from 6.9 s to 8.9 s here): CD audio at half scale, so an
+# amplitude of 4000/32768 = 0.122 (fact D18; Beetle PCE Fast's energy for it is within 0.3% of ours).
+[[scenario]]
+id = "S4-cd-tone"
+kind = "audio"
+frames = 560
+actions = ["400:key_down=Joy1Run", "410:key_up=Joy1Run"]
+files = { disc = "nec/software/cd/tone/test.cue", rom-syscard = "nec/software/firmware/syscard3.pce" }
+audio = { from_s = 7.2, to_s = 8.6, tone_hz = 1000.0, tone_tolerance_pct = 1.0, min_amplitude = 0.11 }
+
+# S5: a save state taken in SideArms' attract mode (CD unit, drive, CD audio playing) and loaded again continues as the same machine.
+[[scenario]]
+id = "S5"
+kind = "state"
+frames = 2000
+more_frames = 100
+actions = ["400:key_down=Joy1Run", "410:key_up=Joy1Run"]
+files = { disc = "nec/software/cd/hd.chd", rom-syscard = "nec/software/firmware/syscard3.pce" }
+
+# S6: the CD unit does not change the frame: 263 lines of 1365 master clocks.
+[[scenario]]
+id = "S6"
+kind = "timing"
+frames = 100
+files = { disc = "nec/software/cd/sfz.chd", rom-syscard = "nec/software/firmware/syscard3.pce" }
+cycles_per_frame = 358995
+cycles_tolerance = 100

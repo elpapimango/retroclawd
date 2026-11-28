@@ -1,7 +1,7 @@
 //! Bring-up probe: `ROM=game.pce FRAMES=120 OUT=frame.ppm cargo run --release -p pcengine --example probe`.
 //! Prints the CPU and the video registers and writes the picture as a PPM; `RC_TRACE=n` also prints the first n
 //! instructions. With `DISC=game.chd` (or a `.cue`/`.iso`) it is a CD-ROM² console: `SYSCARD` (or `ROM`) is the System
-//! Card, `SYSTEM_CARD` 1, 2 or 3 (default 3).
+//! Card, `SYSTEM_CARD` 1, 2 or 3 (default 3), `CONSOLE=tg16` a TurboGrafx-16.
 use pcengine::{Console, FRAME_CLOCKS, PcEngine, SystemCard};
 
 fn main() {
@@ -22,7 +22,12 @@ fn main() {
                 &std::env::var("SYSTEM_CARD").unwrap_or_else(|_| "3".to_string()),
             )
             .unwrap();
-            PcEngine::from_cd(rom, disc, Console::PcEngine, card).unwrap()
+            let console = if std::env::var("CONSOLE").is_ok_and(|c| c == "tg16") {
+                Console::TurboGrafx16
+            } else {
+                Console::PcEngine
+            };
+            PcEngine::from_cd(rom, disc, console, card).unwrap()
         }
         Err(_) => PcEngine::from_card(rom, Console::PcEngine).unwrap(),
     };

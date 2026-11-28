@@ -2,8 +2,9 @@
 //! interface registers at `$1800-$180F` of the hardware page and the card's ID locations (facts D1-D9 in
 //! `machines/nec/docs/hardware-facts.md`) and the drive behind the interface (`drive`, facts D10-D16).
 //!
-//! An access to an address of the CD unit's window that no fact covers stops the machine with a report (`stop`), instead
-//! of answering with an invented value.
+//! The window `$1800-$1BFF` is decoded as the reference shows it (fact D21): the registers repeat wherever address bits
+//! 4, 6 and 8 are clear, the ID locations wherever bits 6 and 7 are set, and the rest reads 0 (`$FF` in the ID rows of
+//! `$1A00-$1BFF`). `stop` stays for an access a later fact may leave uncovered; none is left now.
 
 use serde::{Deserialize, Serialize};
 
@@ -25,6 +26,13 @@ const FADE_LONG: u32 = 21_477_272 * 6;
 
 /// The gain of the CD audio in the mix: full scale 32768 to the output (calibrated against the reference, fact D18).
 const CD_GAIN: f32 = 0.5 / 32768.0;
+
+/// Where an address of the CD window lands (fact D21).
+enum Window {
+    Register(u8),
+    Id(usize),
+    Open(u8),
+}
 
 /// What the Super System Card's ID locations `$18C0-$18C7` read (fact D8, Beetle PCE's values).
 const SUPER_ID: [u8; 8] = [0x00, 0xAA, 0x55, 0x03, 0xFF, 0xFF, 0xFF, 0xFF];
@@ -250,14 +258,23 @@ impl CdUnit {
         }
     }
 
-    fn unsourced(&mut self, what: &str, offset: u16) -> u8 {
-        if self.stop.is_none() {
-            self.stop = Some(format!(
-                "the CD unit's {what} of ${:04X} has no hardware fact (machines/nec/docs/hardware-facts.md, D rows)",
-                0x1800 | (offset & 0x3FF)
-            ));
+    /// Where an address of the window lands (fact D21): a register (`$00-$0F`), an ID location, or nothing.
+    fn decode(offset: u16) -> Window {
+        let o = offset & 0x3FF;
+        if o & 0x200 != 0 {
+            return if o & 0xC0 == 0xC0 {
+                Window::Open(0xFF)
+            } else {
+                Window::Open(0)
+            };
         }
-        0xFF
+        if o & 0xC0 == 0xC0 {
+            return Window::Id((o & 7) as usize);
+        }
+        if o & 0x150 != 0 {
+            return Window::Open(0);
+        }
+        Window::Register((o & 0x0F) as u8)
     }
 
     /// A read of the CD unit's window `$1800-$1BFF` of the hardware page (`offset` within the page).
@@ -276,7 +293,19 @@ impl CdUnit {
     }
 
     fn read_inner(&mut self, offset: u16) -> u8 {
-        match offset & 0x3FF {
+        let reg = match Self::decode(offset) {
+            Window::Open(v) => return v,
+            Window::Id(i) => {
+                return if self.card == SystemCard::Three {
+                    SUPER_ID[i]
+                } else {
+                    // without the Super System Card nothing answers here (as undecoded addresses read, fact M1)
+                    0xFF
+                };
+            }
+            Window::Register(r) => u16::from(r),
+        };
+        match reg {
             // the SCSI signals and the data bus (facts D2, D4)
             0x000 => self.drive.bus_status(),
             0x001 => self.drive.data(),
@@ -304,15 +333,7 @@ impl CdUnit {
                 v
             }
             0x00A => self.adpcm.read(0x0A),
-            r @ 0x0C0..=0x0C7 => {
-                if self.card == SystemCard::Three {
-                    SUPER_ID[usize::from(r - 0x0C0)]
-                } else {
-                    // without the Super System Card nothing answers here (as undecoded addresses read, fact M1)
-                    0xFF
-                }
-            }
-            _ => self.unsourced("read", offset),
+            _ => unreachable!("decode gives registers 0-15"),
         }
     }
 
@@ -331,7 +352,11 @@ impl CdUnit {
     }
 
     fn write_inner(&mut self, offset: u16, v: u8) {
-        match offset & 0x3FF {
+        // a write to an ID location or to an address where nothing answers changes nothing (facts D8, D21)
+        let Window::Register(reg) = Self::decode(offset) else {
+            return;
+        };
+        match u16::from(reg) {
             // `$81` selects the drive; `$60` aborts the command (fact D2)
             0x000 => {
                 self.scsi_ctl = v;
@@ -365,11 +390,9 @@ impl CdUnit {
                 self.cd_fade = (v & 0x0A == 0x08).then_some((whole, whole));
                 self.adpcm_fade = (v & 0x0A == 0x0A).then_some((whole, whole));
             }
-            // the ID locations: a write changes nothing (fact D8)
-            0x0C0..=0x0C7 => {}
-            _ => {
-                self.unsourced("write", offset);
-            }
+            // the read-only CD audio readout `$1805/$1806` and ADPCM status `$180C`, which System Card 2.x (US) writes as
+            // it clears the registers: no effect (no fact; taken as read-only)
+            _ => {}
         }
     }
 
@@ -525,24 +548,6 @@ mod tests {
         assert!(cd.stop.is_none() && two.stop.is_none());
     }
 
-    #[test]
-    fn a_register_without_a_fact_stops_the_machine() {
-        let mut cd = CdUnit::new(a_disc(), SystemCard::Three);
-        assert_eq!(cd.read(0x1850), 0xFF);
-        let report = cd.stop.clone().unwrap();
-        assert!(report.contains("$1850"), "{report}");
-        cd.write(0x1A00, 1);
-        assert_eq!(cd.stop.unwrap(), report, "the first report is kept");
-        let mut ok = CdUnit::new(a_disc(), SystemCard::Three);
-        ok.write(0x18C0, 0x12);
-        assert_eq!(
-            ok.read(0x18C1),
-            0xAA,
-            "writes to the ID locations change nothing"
-        );
-        assert!(ok.stop.is_none());
-    }
-
     /// A disc whose audio track 1 holds a known pattern (10 sectors), then a data track.
     fn audio_disc() -> disc::Disc {
         use disc::builder::{self, BuildTrack, Fill};
@@ -658,6 +663,29 @@ mod tests {
         cd.drive.play_for_test(0, 10, drive::PlayMode::Mute);
         cd.run(drive::AUDIO_SECTOR);
         assert!(cd.drain_audio().iter().all(|&s| s == 0.0));
+    }
+
+    #[test]
+    fn the_window_repeats_as_the_reference_shows() {
+        let mut cd = CdUnit::new(a_disc(), SystemCard::Three);
+        // fact D21: $1823 and $1883 are $1803; $1813, $1843, $1850, $1903, $1A03 read 0; the ID at $18D1 and $19C1;
+        // $1AC1 reads $FF
+        let reads: Vec<u8> = [
+            0x1803, 0x1823, 0x1883, 0x1813, 0x1843, 0x1850, 0x1903, 0x1A03, 0x18D1, 0x19C1, 0x1AC1,
+        ]
+        .iter()
+        .map(|&a| cd.read(a))
+        .collect();
+        assert_eq!(reads, [2, 2, 2, 0, 0, 0, 0, 0, 0xAA, 0xAA, 0xFF]);
+        cd.write(0x18C0, 0x12);
+        assert_eq!(
+            cd.read(0x18C1),
+            0xAA,
+            "writes to the ID locations change nothing"
+        );
+        cd.write(0x182F, 0x0C);
+        assert!(cd.cd_fade.is_some(), "$182F is $180F");
+        assert!(cd.stop.is_none());
     }
 
     #[test]
