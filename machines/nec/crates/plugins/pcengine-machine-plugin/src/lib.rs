@@ -238,6 +238,14 @@ fn cd_profile() -> MachineProfile {
     p
 }
 
+/// A warning for a known-bad combination: System Card 2 on a TurboGrafx-16 hangs at start-up here (the I/O port's
+/// region bit, fact M5, is unsourced; `docs/pcengine-gaps.md`).
+fn cd_warning(card: SystemCard, console: Console) -> Option<String> {
+    (card == SystemCard::Two && console == Console::TurboGrafx16).then(|| {
+        "pcengine-cd: System Card 2 with console tg16 hangs at start-up in this emulator (a known gap); use console pce or system_card 3".to_string()
+    })
+}
+
 /// A warning for a System Card that is none of the known dumps (it is used anyway).
 fn syscard_warning(bytes: &[u8]) -> Option<String> {
     use sha1::{Digest, Sha1};
@@ -353,6 +361,9 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     if !cd {
         machine.set_supergrafx(supergrafx);
     }
+    if cd && backup_option.as_deref() == Some("off") {
+        return Err("option \"backup_ram\": off is for the HuCard console; the CD unit always has its backup RAM (use none to keep no file)".to_string());
+    }
     let default_backup = if cd {
         DEFAULT_CD_BACKUP
     } else {
@@ -422,6 +433,9 @@ fn cd_machine(
         ));
     }
     if let Some(w) = syscard_warning(&syscard) {
+        eprintln!("{w}");
+    }
+    if let Some(w) = cd_warning(card, console) {
         eprintln!("{w}");
     }
     let path = disc_path.ok_or_else(|| "missing required option: disc".to_string())?;
@@ -904,6 +918,31 @@ mod tests {
             blank_syscard(),
         ));
         assert!(made.is_ok(), "{:?}", made.err());
+    }
+
+    #[test]
+    fn card_2_on_a_turbografx_warns() {
+        let w = cd_warning(SystemCard::Two, Console::TurboGrafx16).unwrap();
+        assert!(
+            w.contains("console pce") && w.contains("system_card 3"),
+            "{w}"
+        );
+        assert!(cd_warning(SystemCard::Three, Console::TurboGrafx16).is_none());
+        assert!(cd_warning(SystemCard::Two, Console::PcEngine).is_none());
+    }
+
+    #[test]
+    fn backup_ram_off_is_refused_on_the_cd_console() {
+        let err = create_machine(cd_request(
+            vec![
+                ("disc", DebugValue::Text(a_cue())),
+                ("backup_ram", DebugValue::Text("off".to_string())),
+            ],
+            blank_syscard(),
+        ))
+        .unwrap_err();
+        assert!(err.contains("backup_ram") && err.contains("none"), "{err}");
+        assert!(!std::path::Path::new("off").exists());
     }
 
     #[test]

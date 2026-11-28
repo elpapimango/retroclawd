@@ -410,6 +410,15 @@ impl CdUnit {
         {
             return Err("the CD unit's RAM in the save state has the wrong size".to_string());
         }
+        // a fade is one of the two lengths with no more left than its length (else its level is not 0-1, fact D18)
+        let fade_ok = |f: Option<(u32, u32)>| {
+            f.is_none_or(|(left, whole)| {
+                (whole == FADE_SHORT || whole == FADE_LONG) && left <= whole
+            })
+        };
+        if !fade_ok(self.cd_fade) || !fade_ok(self.adpcm_fade) {
+            return Err("the CD unit's fade in the save state is out of range".to_string());
+        }
         self.adpcm.validate()?;
         self.drive.validate()
     }
@@ -655,6 +664,18 @@ mod tests {
         cd.run(21_477_272 / 100);
         let out = cd.drain_audio();
         assert!(out.iter().any(|&s| s != 0.0), "ADPCM is heard");
+    }
+
+    #[test]
+    fn a_state_with_a_broken_fade_is_refused() {
+        let mut cd = CdUnit::new(audio_disc(), SystemCard::Three);
+        cd.cd_fade = Some((5, 0));
+        assert!(cd.validate().is_err(), "a zero-length fade");
+        cd.cd_fade = Some((FADE_LONG + 1, FADE_LONG));
+        assert!(cd.validate().is_err(), "more left than its length");
+        cd.cd_fade = None;
+        cd.adpcm_fade = Some((1, 77));
+        assert!(cd.validate().is_err(), "not one of the two lengths");
     }
 
     #[test]

@@ -66,6 +66,9 @@ pub enum PlayMode {
     Normal,
 }
 
+/// The highest LBA a state may hold (the 24-bit address of the commands); keeps the arithmetic far from overflow.
+const MAX_LBA: u32 = 0x00FF_FFFF;
+
 /// Sense codes (fact D5).
 const SENSE_BAD_COMMAND: u8 = 0x20;
 const SENSE_BAD_PLAY: u8 = 0x2C;
@@ -177,9 +180,23 @@ impl Drive {
 
     /// Checks a loaded state: the values a run indexes or loops by are in range.
     pub fn validate(&self) -> Result<(), String> {
+        let command_open = self
+            .command
+            .first()
+            .is_none_or(|&op| self.command.len() < command_length(op));
         if self.sample >= SECTOR_SAMPLES
             || self.sample_phase >= MASTER_HZ
+            || (self.phase == Phase::Command && !command_open)
             || self.command.len() > 10
+            || [
+                self.position,
+                self.search,
+                self.read_lba,
+                self.play_start,
+                self.play_end,
+            ]
+            .iter()
+            .any(|&lba| lba > MAX_LBA)
         {
             return Err("the CD drive's state is out of range".to_string());
         }
@@ -472,38 +489,42 @@ impl Drive {
                 }
             }
             // audio track search: status at once; paused (byte 1 = 0) or stopped there (fact D17)
-            0xD8 => match address(disc, c[9], c[2], c[3], c[4]) {
-                Some(lba) => {
-                    self.search = lba;
-                    self.audio = if c[1] == 0 {
-                        Audio::Paused
-                    } else {
-                        Audio::Stopped
-                    };
-                    self.irq &= !INT_SUBCODE;
-                    self.status_only();
+            0xD8 => {
+                match address(disc, c[9], c[2], c[3], c[4]).filter(|&lba| lba < disc.lead_out()) {
+                    Some(lba) => {
+                        self.search = lba;
+                        self.audio = if c[1] == 0 {
+                            Audio::Paused
+                        } else {
+                            Audio::Stopped
+                        };
+                        self.irq &= !INT_SUBCODE;
+                        self.status_only();
+                    }
+                    None => self.fail(SENSE_BAD_PARAM),
                 }
-                None => self.fail(SENSE_BAD_PARAM),
-            },
+            }
             // play audio from the searched point to the end given (fact D17)
-            0xD9 => match address(disc, c[9], c[2], c[3], c[4]) {
-                Some(end) => {
-                    self.play_mode = match c[1] {
-                        0 => PlayMode::Mute,
-                        1 => PlayMode::Repeat,
-                        _ => PlayMode::Normal,
-                    };
-                    self.play_start = self.search;
-                    self.play_end = end.max(self.search + 1);
-                    self.position = self.search;
-                    self.play_clock = 0;
-                    self.sample = 0;
-                    self.audio = Audio::Playing;
-                    self.irq |= INT_SUBCODE;
-                    self.status_only();
+            0xD9 => {
+                match address(disc, c[9], c[2], c[3], c[4]).filter(|&end| end <= disc.lead_out()) {
+                    Some(end) => {
+                        self.play_mode = match c[1] {
+                            0 => PlayMode::Mute,
+                            1 => PlayMode::Repeat,
+                            _ => PlayMode::Normal,
+                        };
+                        self.play_start = self.search;
+                        self.play_end = end.max(self.search + 1);
+                        self.position = self.search;
+                        self.play_clock = 0;
+                        self.sample = 0;
+                        self.audio = Audio::Playing;
+                        self.irq |= INT_SUBCODE;
+                        self.status_only();
+                    }
+                    None => self.fail(SENSE_BAD_PARAM),
                 }
-                None => self.fail(SENSE_BAD_PARAM),
-            },
+            }
             // pause: only while playing (fact D17)
             0xDA => {
                 if self.audio == Audio::Playing {
@@ -569,9 +590,9 @@ fn address(disc: &disc::Disc, kind: u8, a: u8, b: u8, c: u8) -> Option<u32> {
     }
 }
 
-/// The command's length from its first byte: group 0 (`$00-$1F`) 6 bytes, the others 10 (fact D5).
+/// The command's length from its first byte (fact D5): 10 bytes for mode select (`$15`) and for `$20` and up, else 6.
 fn command_length(op: u8) -> usize {
-    if op < 0x20 { 6 } else { 10 }
+    if op < 0x20 && op != 0x15 { 6 } else { 10 }
 }
 
 #[cfg(test)]
@@ -777,6 +798,74 @@ mod tests {
         assert!(d.validate().is_err());
         // even unchecked, a run neither panics nor loops for long
         d.play(1000);
+    }
+
+    #[test]
+    fn mode_select_is_a_ten_byte_command() {
+        // fact D5: $15 has 10 bytes; it is not implemented, so it fails, but only after all ten
+        let (mut d, mut disc) = (Drive::new(), disc());
+        d.select();
+        for b in [0x15u8, 0, 0, 0, 0, 0] {
+            d.ack(b, Some(&mut disc));
+            d.release();
+        }
+        assert_eq!(
+            d.phase(),
+            Phase::Command,
+            "still taking the command after 6 bytes"
+        );
+        assert_eq!(
+            exec(
+                &mut Drive::new(),
+                &mut disc,
+                &[0x15, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            )
+            .0,
+            1
+        );
+    }
+
+    #[test]
+    fn audio_commands_past_the_lead_out_report_an_error() {
+        let (mut d, mut disc) = (Drive::new(), disc());
+        assert_eq!(
+            exec(
+                &mut d,
+                &mut disc,
+                &[0xD8, 0, 0x0F, 0xFF, 0xFF, 0, 0, 0, 0, 0x00]
+            )
+            .0,
+            1
+        );
+        assert_eq!(
+            exec(
+                &mut d,
+                &mut disc,
+                &[0xD9, 2, 0x0F, 0xFF, 0xFF, 0, 0, 0, 0, 0x00]
+            )
+            .0,
+            1
+        );
+        // the end of the disc itself is a valid play end
+        exec(&mut d, &mut disc, &[0xD8, 0, 0, 0, 0, 0, 0, 0, 0, 0x00]);
+        assert_eq!(
+            exec(&mut d, &mut disc, &[0xD9, 2, 0, 0, 0, 0, 0, 0, 0, 0xC0]).0,
+            0
+        );
+    }
+
+    #[test]
+    fn a_hostile_command_or_position_is_refused() {
+        let mut d = Drive::new();
+        d.phase = Phase::Command;
+        d.command = vec![0x00; 7];
+        assert!(
+            d.validate().is_err(),
+            "a group-0 command cannot have 7 bytes"
+        );
+        let mut d = Drive::new();
+        d.position = u32::MAX;
+        assert!(d.validate().is_err());
     }
 
     #[test]
