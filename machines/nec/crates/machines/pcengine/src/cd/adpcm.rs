@@ -197,6 +197,8 @@ impl Adpcm {
         self.sample_phase %= MASTER_HZ;
         let per_sample = MASTER_HZ * 100 / OUT_RATE;
         let nibble = NIBBLE_X100 * u64::from(16 - (self.rate & 0x0F));
+        // a loaded state is checked (`validate`); this keeps a bad one from looping for long
+        self.nibble_clock = self.nibble_clock.min(nibble);
         for _ in 0..samples {
             if self.playing {
                 self.nibble_clock += per_sample;
@@ -246,7 +248,11 @@ impl Adpcm {
 
     /// Checks a loaded state: the RAM's size and the step index.
     pub fn validate(&self) -> Result<(), String> {
-        if self.ram.len() != ADPCM_RAM || usize::from(self.index) >= STEPS.len() {
+        if self.ram.len() != ADPCM_RAM
+            || usize::from(self.index) >= STEPS.len()
+            || self.nibble_clock >= NIBBLE_X100 * 16
+            || self.sample_phase >= MASTER_HZ
+        {
             return Err("the ADPCM state in the save state is out of range".to_string());
         }
         Ok(())
@@ -360,6 +366,16 @@ mod tests {
         b.run((NIBBLE_X100 * 2 / 100) as u32 + 2000);
         assert_eq!(b.irq_bits(), INT_HALF | INT_END);
         assert_eq!(b.read(0x0C) & 1, 1, "the end shows in $180C bit 0");
+    }
+
+    #[test]
+    fn a_state_out_of_range_is_refused() {
+        let mut a = Adpcm::new();
+        assert!(a.validate().is_ok());
+        a.nibble_clock = u64::MAX;
+        assert!(a.validate().is_err());
+        a.playing = true;
+        a.run(1000); // bounded even unchecked
     }
 
     #[test]

@@ -424,6 +424,23 @@ impl CdUnit {
         self.disc = Some(disc);
     }
 
+    /// The disc's identity for save states: a hash of its table of contents (numbers, kinds, starts, lengths, lead-out).
+    #[must_use]
+    pub fn disc_id(&self) -> Option<u64> {
+        let d = self.disc.as_ref()?;
+        let mut bytes = Vec::new();
+        for tr in d.tracks() {
+            bytes.push(tr.number);
+            bytes.push(u8::from(tr.kind != disc::cue::TrackKind::Audio));
+            bytes.extend(tr.start_lba.to_le_bytes());
+            bytes.extend(tr.sectors.to_le_bytes());
+        }
+        bytes.extend(d.lead_out().to_le_bytes());
+        Some(bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &b| {
+            (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
+        }))
+    }
+
     /// The disc in the drive.
     #[must_use]
     pub fn disc(&self) -> Option<&disc::Disc> {

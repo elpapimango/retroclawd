@@ -103,7 +103,9 @@ struct Hw {
     bram_unlocked: bool,
     /// A SuperGrafx: its second video controller and priority controller (`ram` is then 32 KB).
     sgx: Option<Box<Sgx>>,
-    /// The CD-ROM² unit, with a System Card as the card (facts D1-D9).
+    /// The CD-ROM² unit, with a System Card as the card (facts D1-D9). Saved apart from the rest (`SaveState::cd`), so
+    /// that format 2 states, which have no CD unit, still read.
+    #[serde(skip)]
     cd: Option<Box<CdUnit>>,
 }
 
@@ -441,10 +443,12 @@ impl Bus for SysBus<'_> {
 }
 
 /// The save state's magic and format: 2 since the backup unit.
-const STATE_MAGIC: &[u8] = b"RCPC\x02";
+const STATE_MAGIC: &[u8] = b"RCPC\x03";
+const STATE_MAGIC_V2: &[u8] = b"RCPC\x02";
 
+/// Format 2: the HuCard console before the CD unit.
 #[derive(Serialize, Deserialize)]
-struct SaveState {
+struct SaveStateV2 {
     cpu: Cpu,
     hw: Hw,
     line: u32,
@@ -453,9 +457,32 @@ struct SaveState {
     card_len: usize,
 }
 
+/// Format 3: format 2's fields, then the CD unit with the identity of its disc and of the card (the System Card).
+#[derive(Serialize, Deserialize)]
+struct SaveState {
+    cpu: Cpu,
+    hw: Hw,
+    line: u32,
+    line_clock: u32,
+    block: u8,
+    card_len: usize,
+    cd: Option<CdUnit>,
+    disc_id: Option<u64>,
+    card_hash: u64,
+}
+
+/// FNV-1a over bytes: an identity for a card or a disc's table of contents in a save state.
+fn fnv(bytes: impl IntoIterator<Item = u8>) -> u64 {
+    bytes.into_iter().fold(0xcbf2_9ce4_8422_2325, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
+    })
+}
+
 pub struct PcEngine {
     pub cpu: Cpu,
     card: Card,
+    /// The card's identity for save states.
+    card_hash: u64,
     hw: Hw,
     line: u32,
     line_clock: u32,
@@ -466,10 +493,12 @@ pub struct PcEngine {
 impl PcEngine {
     /// Builds a console around a HuCard image.
     pub fn from_card(bytes: Vec<u8>, console: Console) -> Result<Self, String> {
+        let card_hash = fnv(bytes.iter().copied());
         let card = Card::from_bytes(bytes).map_err(|e| e.to_string())?;
         let mut e = Self {
             cpu: Cpu::new(),
             card,
+            card_hash,
             hw: Hw {
                 ram: vec![0; 0x2000],
                 vdc: Vdc::new(),
@@ -826,12 +855,15 @@ impl PcEngine {
                 bram: self.hw.bram.clone(),
                 bram_unlocked: self.hw.bram_unlocked,
                 sgx: self.hw.sgx.clone(),
-                cd: self.hw.cd.as_ref().map(|c| Box::new(c.snapshot())),
+                cd: None,
             },
             line: self.line,
             line_clock: self.line_clock,
             block: self.card.block(),
             card_len: self.card.len(),
+            cd: self.hw.cd.as_ref().map(|c| c.snapshot()),
+            disc_id: self.hw.cd.as_ref().and_then(|c| c.disc_id()),
+            card_hash: self.card_hash,
         };
         let mut out = STATE_MAGIC.to_vec();
         out.extend(
@@ -848,26 +880,57 @@ impl PcEngine {
                     .to_string(),
             );
         }
-        let body = bytes
-            .strip_prefix(STATE_MAGIC)
-            .ok_or_else(|| "not a PC Engine save state".to_string())?;
-        let (state, _): (SaveState, usize) =
-            bincode::serde::decode_from_slice(body, bincode::config::standard())
+        let config = bincode::config::standard();
+        let state = if let Some(body) = bytes.strip_prefix(STATE_MAGIC_V2) {
+            let (v2, _): (SaveStateV2, usize) = bincode::serde::decode_from_slice(body, config)
                 .map_err(|e| format!("corrupt save state: {e}"))?;
-        if state.card_len != self.card.len() {
-            return Err("the save state is for a different card".to_string());
+            SaveState {
+                cpu: v2.cpu,
+                hw: v2.hw,
+                line: v2.line,
+                line_clock: v2.line_clock,
+                block: v2.block,
+                card_len: v2.card_len,
+                cd: None,
+                disc_id: None,
+                card_hash: self.card_hash,
+            }
+        } else {
+            let body = bytes
+                .strip_prefix(STATE_MAGIC)
+                .ok_or_else(|| "not a PC Engine save state".to_string())?;
+            bincode::serde::decode_from_slice::<SaveState, _>(body, config)
+                .map_err(|e| format!("corrupt save state: {e}"))?
+                .0
+        };
+        if state.card_len != self.card.len() || state.card_hash != self.card_hash {
+            return Err(if self.hw.cd.is_some() {
+                "the save state is for a different System Card".to_string()
+            } else {
+                "the save state is for a different card".to_string()
+            });
         }
         if state.hw.sgx.is_some() != self.hw.sgx.is_some() {
             return Err(
                 "the save state is for the other console (PC Engine / SuperGrafx)".to_string(),
             );
         }
-        self.cpu = state.cpu;
-        if let Some(cd) = &state.hw.cd {
+        if state.cd.is_some() != self.hw.cd.is_some() {
+            return Err("the save state is for the other console (HuCard / CD-ROM²)".to_string());
+        }
+        if let Some(cd) = &state.cd {
+            if state.disc_id != self.hw.cd.as_ref().and_then(|c| c.disc_id()) {
+                return Err("the save state is for a different disc".to_string());
+            }
+            if Some(cd.card()) != self.hw.cd.as_ref().map(|c| c.card()) {
+                return Err("the save state is for another System Card (system_card)".to_string());
+            }
             cd.validate()?;
         }
         let disc = self.hw.cd.as_mut().and_then(|c| c.take_disc());
+        self.cpu = state.cpu;
         self.hw = state.hw;
+        self.hw.cd = state.cd.map(Box::new);
         if let (Some(cd), Some(disc)) = (&mut self.hw.cd, disc) {
             cd.put_disc(disc);
         }
@@ -1179,6 +1242,109 @@ mod tests {
         assert_eq!(bus.read(page | 0x1402), 0xF8 | 0x02);
         bus.write(page | 0x0800, 0x5A);
         assert_eq!(bus.read(page | 0x0800), 0x5A);
+    }
+
+    fn cd_machine(card: SystemCard) -> PcEngine {
+        PcEngine::from_cd(tiny_card(), cd::test_disc(), Console::PcEngine, card).unwrap()
+    }
+
+    #[test]
+    fn a_cd_state_round_trips() {
+        let mut e = cd_machine(SystemCard::Three);
+        e.hw.cd.as_mut().unwrap().ram(0x80).unwrap()[7] = 0x42;
+        for _ in 0..100 {
+            e.step();
+        }
+        let s = e.save_state();
+        let pc = e.cpu.pc;
+        e.hw.cd.as_mut().unwrap().ram(0x80).unwrap()[7] = 0;
+        for _ in 0..100 {
+            e.step();
+        }
+        e.load_state(&s).unwrap();
+        assert_eq!(e.cpu.pc, pc);
+        assert_eq!(e.hw.cd.as_mut().unwrap().ram(0x80).unwrap()[7], 0x42);
+        assert!(
+            e.cd().unwrap().disc().is_some(),
+            "the machine keeps its disc"
+        );
+    }
+
+    #[test]
+    fn a_state_from_another_disc_is_refused() {
+        let e = cd_machine(SystemCard::Three);
+        let s = e.save_state();
+        let other = {
+            use disc::builder::{self, BuildTrack, Fill};
+            let dir = std::env::temp_dir().join(format!("pce-other-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let cue = builder::write_disc(
+                &dir,
+                "o",
+                &[BuildTrack {
+                    kind: disc::cue::TrackKind::Mode1Raw,
+                    sectors: 33,
+                    fill: Fill::Pattern,
+                }],
+            )
+            .unwrap();
+            disc::Disc::open(&cue).unwrap()
+        };
+        let mut f =
+            PcEngine::from_cd(tiny_card(), other, Console::PcEngine, SystemCard::Three).unwrap();
+        let err = f.load_state(&s).unwrap_err();
+        assert!(err.contains("different disc"), "{err}");
+    }
+
+    #[test]
+    fn a_state_from_another_system_card_is_refused() {
+        let s = cd_machine(SystemCard::Three).save_state();
+        let err = cd_machine(SystemCard::Two).load_state(&s).unwrap_err();
+        assert!(err.contains("System Card"), "{err}");
+        let mut other_rom = tiny_card();
+        other_rom[100] = 1;
+        let mut f = PcEngine::from_cd(
+            other_rom,
+            cd::test_disc(),
+            Console::PcEngine,
+            SystemCard::Three,
+        )
+        .unwrap();
+        let err = f.load_state(&s).unwrap_err();
+        assert!(err.contains("System Card"), "{err}");
+        // and a HuCard state is not a CD state
+        let card = PcEngine::from_card(tiny_card(), Console::PcEngine)
+            .unwrap()
+            .save_state();
+        assert!(cd_machine(SystemCard::Three).load_state(&card).is_err());
+    }
+
+    #[test]
+    fn an_rcpc2_hucard_state_still_loads() {
+        let mut e = PcEngine::from_card(tiny_card(), Console::PcEngine).unwrap();
+        for _ in 0..50 {
+            e.step();
+        }
+        let s3 = e.save_state();
+        let body = s3.strip_prefix(STATE_MAGIC).unwrap();
+        let (v3, _): (SaveState, usize) =
+            bincode::serde::decode_from_slice(body, bincode::config::standard()).unwrap();
+        let v2 = SaveStateV2 {
+            cpu: v3.cpu,
+            hw: v3.hw,
+            line: v3.line,
+            line_clock: v3.line_clock,
+            block: v3.block,
+            card_len: v3.card_len,
+        };
+        let mut old = STATE_MAGIC_V2.to_vec();
+        old.extend(bincode::serde::encode_to_vec(&v2, bincode::config::standard()).unwrap());
+        let pc = e.cpu.pc;
+        for _ in 0..50 {
+            e.step();
+        }
+        e.load_state(&old).unwrap();
+        assert_eq!(e.cpu.pc, pc);
     }
 
     #[test]
