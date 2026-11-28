@@ -1,5 +1,41 @@
 # Which firmware satisfies which machine option (see machines/sinclair/firmware.toml for the format).
 #
 # A HuCard game needs no firmware: the console's own ROM is inside the HuC6280 and the card carries the game.
-# A CD-ROM game would need the System Card (an 256 KB or 256 KB-plus ROM); the CD-ROM unit is not emulated yet,
-# so there is no entry here.
+# A CD game (machine pcengine-cd) needs the System Card, a 256 KB HuCard: option rom_syscard, picked by the options
+# system_card (1, 2, 3; default 3) and console (pce, tg16). Hashes are those of the RomM firmware list (2026-11-28).
+# There is no American System Card 1.
+
+[[rom]]
+machines = ["pcengine-cd"]
+option = "rom_syscard"
+label = "CD-ROM System Card 1.0 (syscard1.pce)"
+when = { system_card = "1", console = "pce" }
+sha1 = ["a39a66da7de6ba94ab84d04eef7afeec7d4ee66a"]
+
+[[rom]]
+machines = ["pcengine-cd"]
+option = "rom_syscard"
+label = "CD-ROM System Card 2.x (syscard2.pce)"
+when = { system_card = "2", console = "pce" }
+sha1 = ["88da02e2503f7c32810f5d93a34849d470742b6d"]
+
+[[rom]]
+machines = ["pcengine-cd"]
+option = "rom_syscard"
+label = "TurboGrafx-CD System Card 2.x (syscard2u.pce)"
+when = { system_card = "2", console = "tg16" }
+sha1 = ["2bea3dac98f84b2f2f469fa77ea720b8770d598d"]
+
+[[rom]]
+machines = ["pcengine-cd"]
+option = "rom_syscard"
+label = "Super CD-ROM System Card 3.0 (syscard3.pce)"
+when = { system_card = "3", console = "pce" }
+sha1 = ["79f5ff55dd10187c7fd7b8daab0b3ffbd1f56a2c"]
+
+[[rom]]
+machines = ["pcengine-cd"]
+option = "rom_syscard"
+label = "TurboGrafx Super System Card 3.0 (syscard3u.pce)"
+when = { system_card = "3", console = "tg16" }
+sha1 = ["d02611d99921986147c753df14c7349b31d71950"]
