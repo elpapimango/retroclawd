@@ -85,6 +85,7 @@ VIDEO_CB = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_uint, ctypes.c_uint,
 AUDIO_CB = ctypes.CFUNCTYPE(None, ctypes.c_int16, ctypes.c_int16)
 AUDIO_BATCH_CB = ctypes.CFUNCTYPE(ctypes.c_size_t, ctypes.POINTER(ctypes.c_int16), ctypes.c_size_t)
 INPUT_POLL_CB = ctypes.CFUNCTYPE(None)
+LOG_CB = ctypes.CFUNCTYPE(None, ctypes.c_int, ctypes.c_char_p)
 INPUT_STATE_CB = ctypes.CFUNCTYPE(ctypes.c_int16, ctypes.c_uint, ctypes.c_uint, ctypes.c_uint, ctypes.c_uint)
 
 
@@ -215,7 +216,21 @@ class Frontend:
             if cmd == ENV_GET_LANGUAGE:
                 ctypes.cast(data, ctypes.POINTER(ctypes.c_uint))[0] = 0
                 return True
+            if cmd == ENV_GET_LOG_INTERFACE:
+                # Beetle PCE Fast logs while loading a CD image without checking that it has a log interface; the lines
+                # (format strings only, arguments not expanded) are printed with RC_TRACE_ENV
+                ctypes.cast(data, ctypes.POINTER(ctypes.c_void_p))[0] = ctypes.cast(self.log_cb, ctypes.c_void_p).value
+                return True
+            if os.environ.get('RC_TRACE_ENV'):
+                print('unhandled environment call', cmd, file=sys.stderr, flush=True)
             return False
+
+        @LOG_CB
+        def log(level, fmt):
+            if os.environ.get('RC_TRACE_ENV'):
+                print('core log', level, (fmt or b'').decode(errors='replace').rstrip(), file=sys.stderr, flush=True)
+
+        self.log_cb = log
 
         @VIDEO_CB
         def video(data, width, height, pitch):
