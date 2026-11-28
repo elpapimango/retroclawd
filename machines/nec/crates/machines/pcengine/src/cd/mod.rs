@@ -1,11 +1,16 @@
 //! The CD-ROM² unit (and the Super System Card's additions): its 64 KB of RAM, the Super System Card's 192 KB, the CD
 //! interface registers at `$1800-$180F` of the hardware page and the card's ID locations (facts D1-D9 in
-//! `machines/nec/docs/hardware-facts.md`). The drive behind the interface is idle until slice 3: the bus is always free.
+//! `machines/nec/docs/hardware-facts.md`) and the drive behind the interface (`drive`, facts D10-D16).
 //!
 //! An access to an address of the CD unit's window that no fact covers stops the machine with a report (`stop`), instead
 //! of answering with an invented value.
 
 use serde::{Deserialize, Serialize};
+
+pub mod adpcm;
+pub mod drive;
+use adpcm::Adpcm;
+use drive::Drive;
 
 /// The CD unit's RAM: banks `$80-$87` (fact D1).
 pub const CD_RAM: usize = 0x1_0000;
@@ -59,17 +64,21 @@ pub struct CdUnit {
     data_out: u8,
     /// `$1800` as last written: the SCSI control signals out.
     scsi_ctl: u8,
-    /// `$180B`, `$180D`, `$180E`, `$180F` as last written (ADPCM and fade: slices 4-5).
+    /// `$180B`: bits 0-1 send the drive's records into the ADPCM RAM (fact D6).
     adpcm_dma: u8,
-    adpcm_ctl: u8,
-    adpcm_rate: u8,
+    /// `$180F`: the fade (slice 4).
     fade: u8,
+    adpcm: Adpcm,
+    drive: Drive,
     /// The disc in the drive (not saved; a state is loaded onto a machine that already has its disc).
     #[serde(skip)]
     disc: Option<disc::Disc>,
     /// Why the machine stopped: an access no fact covers.
     #[serde(skip)]
     pub stop: Option<String>,
+    /// A debugging log of the accesses to `$1800-$1808` (the probe's `RC_CDLOG`), when switched on.
+    #[serde(skip)]
+    pub log: Option<Vec<String>>,
 }
 
 impl CdUnit {
@@ -84,11 +93,12 @@ impl CdUnit {
             data_out: 0,
             scsi_ctl: 0,
             adpcm_dma: 0,
-            adpcm_ctl: 0,
-            adpcm_rate: 0,
             fade: 0,
+            adpcm: Adpcm::new(),
+            drive: Drive::new(),
             disc: Some(disc),
             stop: None,
+            log: None,
         }
     }
 
@@ -113,11 +123,50 @@ impl CdUnit {
     /// The CD unit's interrupt (IRQ2, fact D3): a source that is up and enabled.
     #[must_use]
     pub fn irq(&self) -> bool {
-        self.irq_flags & self.irq_mask & 0x7C != 0
+        self.flags() & self.irq_mask & 0x7C != 0
     }
 
-    /// Brings the unit up to date by `master` clocks (the drive is idle until slice 3).
-    pub fn run(&mut self, _master: u32) {}
+    /// The interrupt sources that are up: the unit's, the drive's and the ADPCM block's (fact D3).
+    fn flags(&self) -> u8 {
+        self.irq_flags | self.drive.irq_bits() | self.adpcm.irq_bits()
+    }
+
+    /// Brings the unit up to date by `master` clocks.
+    pub fn run(&mut self, master: u32) {
+        self.drive.run(master, self.disc.as_mut());
+        self.adpcm.run(master);
+        // the transfer into the ADPCM RAM takes each record byte as it comes (fact D6; its own timing is not modelled)
+        if self.adpcm_dma & 0x03 != 0 {
+            while self.drive.phase() == drive::Phase::DataIn && self.drive.requesting() {
+                let v = self.drive.data();
+                self.drive.ack(0, self.disc.as_mut());
+                self.drive.release();
+                self.adpcm.dma_byte(v);
+            }
+        }
+    }
+
+    /// The ADPCM block (for the debugger and tests).
+    #[must_use]
+    pub fn adpcm(&self) -> &Adpcm {
+        &self.adpcm
+    }
+
+    /// The drive (for the debugger and tests).
+    #[must_use]
+    pub fn drive(&self) -> &Drive {
+        &self.drive
+    }
+
+    /// The SCSI handshake: ACK up takes or gives the byte, ACK down lets the drive ask for the next (fact D4).
+    fn set_ack(&mut self, on: bool) {
+        let was = self.irq_mask & 0x80 != 0;
+        if on && !was {
+            self.drive.ack(self.data_out, self.disc.as_mut());
+        } else if !on && was {
+            self.drive.release();
+        }
+    }
 
     fn unsourced(&mut self, what: &str, offset: u16) -> u8 {
         if self.stop.is_none() {
@@ -131,21 +180,48 @@ impl CdUnit {
 
     /// A read of the CD unit's window `$1800-$1BFF` of the hardware page (`offset` within the page).
     pub fn read(&mut self, offset: u16) -> u8 {
+        let v = self.read_inner(offset);
+        if let Some(log) = &mut self.log
+            && offset & 0x3FF <= 8
+        {
+            log.push(format!(
+                "r {:04X} {v:02X} {:?}",
+                0x1800 | (offset & 0x3FF),
+                self.drive.phase()
+            ));
+        }
+        v
+    }
+
+    fn read_inner(&mut self, offset: u16) -> u8 {
         match offset & 0x3FF {
-            // the drive is idle: no SCSI signal is up (facts D2, D4)
-            0x000 => 0,
-            0x001 => 0,
+            // the SCSI signals and the data bus (facts D2, D4)
+            0x000 => self.drive.bus_status(),
+            0x001 => self.drive.data(),
             0x002 => self.irq_mask,
-            // bit 1 reads set (fact D9, meaning not known)
-            0x003 => self.irq_flags | 0x02,
+            // bit 1 reads set, except while data comes in (facts D9, D15: at the status phase it varies in the reference with
+            // no pattern found)
+            0x003 => {
+                let bit1 = if self.drive.phase() == drive::Phase::DataIn {
+                    0
+                } else {
+                    0x02
+                };
+                self.flags() | bit1
+            }
             // the CD audio sample, the subcode, the ADPCM registers: nothing plays yet (fact D9)
-            0x004..=0x007 | 0x009 | 0x00C => 0,
+            0x004..=0x007 | 0x009 => 0,
             0x00B => self.adpcm_dma,
-            0x00D => self.adpcm_ctl,
-            0x00E => self.adpcm_rate,
+            0x00C..=0x00E => self.adpcm.read((offset & 0x0F) as u8),
             0x00F => self.fade,
-            // a data byte with the automatic handshake; the ADPCM data: no data yet
-            0x008 | 0x00A => 0,
+            // a data byte with the automatic handshake (fact D2)
+            0x008 => {
+                let v = self.drive.data();
+                self.drive.ack(0, self.disc.as_mut());
+                self.drive.release();
+                v
+            }
+            0x00A => self.adpcm.read(0x0A),
             r @ 0x0C0..=0x0C7 => {
                 if self.card == SystemCard::Three {
                     SUPER_ID[usize::from(r - 0x0C0)]
@@ -160,10 +236,34 @@ impl CdUnit {
 
     /// A write to the CD unit's window `$1800-$1BFF` of the hardware page.
     pub fn write(&mut self, offset: u16, v: u8) {
+        self.write_inner(offset, v);
+        if let Some(log) = &mut self.log
+            && offset & 0x3FF <= 8
+        {
+            log.push(format!(
+                "w {:04X} {v:02X} {:?}",
+                0x1800 | (offset & 0x3FF),
+                self.drive.phase()
+            ));
+        }
+    }
+
+    fn write_inner(&mut self, offset: u16, v: u8) {
         match offset & 0x3FF {
-            0x000 => self.scsi_ctl = v,
+            // `$81` selects the drive; `$60` aborts the command (fact D2)
+            0x000 => {
+                self.scsi_ctl = v;
+                if v & 0x60 == 0x60 {
+                    self.drive.reset();
+                } else if v & 0x81 == 0x81 {
+                    self.drive.select();
+                }
+            }
             0x001 => self.data_out = v,
-            0x002 => self.irq_mask = v,
+            0x002 => {
+                self.set_ack(v & 0x80 != 0);
+                self.irq_mask = v;
+            }
             // `$1803` locks and `$1807` unlocks the backup RAM: the hardware page's backup unit does that (fact M9)
             0x003 | 0x007 => {}
             // reset (bit 1): the drive and the interface start afresh
@@ -171,13 +271,11 @@ impl CdUnit {
                 if v & 0x02 != 0 {
                     self.irq_flags = 0;
                     self.scsi_ctl = 0;
+                    self.drive.reset();
                 }
             }
-            // the ADPCM address latch and data: slice 5
-            0x008..=0x00A => {}
+            0x008..=0x00A | 0x00D | 0x00E => self.adpcm.write((offset & 0x0F) as u8, v),
             0x00B => self.adpcm_dma = v,
-            0x00D => self.adpcm_ctl = v,
-            0x00E => self.adpcm_rate = v,
             0x00F => self.fade = v,
             // the ID locations: a write changes nothing (fact D8)
             0x0C0..=0x0C7 => {}
@@ -205,11 +303,12 @@ impl CdUnit {
             data_out: self.data_out,
             scsi_ctl: self.scsi_ctl,
             adpcm_dma: self.adpcm_dma,
-            adpcm_ctl: self.adpcm_ctl,
-            adpcm_rate: self.adpcm_rate,
             fade: self.fade,
+            adpcm: self.adpcm.clone(),
+            drive: self.drive.clone(),
             disc: None,
             stop: None,
+            log: None,
         }
     }
 

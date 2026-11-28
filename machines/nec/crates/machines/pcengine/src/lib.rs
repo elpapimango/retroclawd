@@ -528,6 +528,11 @@ impl PcEngine {
         self.hw.cd.as_deref()
     }
 
+    /// The CD unit, to change (debugging aids such as its access log).
+    pub fn cd_mut(&mut self) -> Option<&mut CdUnit> {
+        self.hw.cd.as_deref_mut()
+    }
+
     /// Why the machine stopped: an access no hardware fact covers. The host stops running it.
     #[must_use]
     pub fn stopped(&self) -> Option<&str> {

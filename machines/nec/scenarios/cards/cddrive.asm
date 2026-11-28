@@ -259,4 +259,16 @@ cmds:
     .byte 6, $12,0,0,0,0,0                 ; a command the drive does not know
     .byte 6, $03,0,0,0,10,0                ; request sense after it
     .byte 6, $00,0,0,0,0,0                 ; test unit ready again
+    .byte 10, $D8,$00,$00,$00,$10,0,0,0,0,$00   ; search LBA 16, byte 1 = 0
+    .byte 10, $DD,10,0,0,0,0,0,0,0,0       ; subcode-Q
+    .byte 10, $D8,$01,$00,$00,$20,0,0,0,0,$00   ; search LBA 32, byte 1 = 1
+    .byte 10, $DD,10,0,0,0,0,0,0,0,0       ; subcode-Q
+    .byte 10, $DA,0,0,0,0,0,0,0,0,0        ; pause
+    .byte 10, $DD,10,0,0,0,0,0,0,0,0       ; subcode-Q
+    .byte 10, $D8,$00,$00,$00,$03,0,0,0,0,$40   ; search MSF 00:00:03 (BCD), type $40
+    .byte 10, $DD,10,0,0,0,0,0,0,0,0       ; subcode-Q
+    .byte 10, $D8,$00,$01,0,0,0,0,0,0,$80  ; search track 1, type $80
+    .byte 10, $DD,10,0,0,0,0,0,0,0,0       ; subcode-Q
+    .byte 10, $D9,$02,$00,$03,$00,0,0,0,0,$40   ; play to MSF 00:03:00, mode 2
+    .byte 10, $DD,10,0,0,0,0,0,0,0,0       ; subcode-Q
     .byte 0

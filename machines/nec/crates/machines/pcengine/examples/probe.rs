@@ -27,6 +27,16 @@ fn main() {
         Err(_) => PcEngine::from_card(rom, Console::PcEngine).unwrap(),
     };
     e.set_supergrafx(std::env::var("SUPERGRAFX").is_ok());
+    // RC_CDLOG=n: print the last n accesses to the CD interface at the end
+    let cdlog: usize = std::env::var("RC_CDLOG")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    if cdlog > 0
+        && let Some(cd) = e.cd_mut()
+    {
+        cd.log = Some(Vec::new());
+    }
     let trace: usize = std::env::var("RC_TRACE")
         .ok()
         .and_then(|v| v.parse().ok())
@@ -113,6 +123,11 @@ fn main() {
             e.line()
         );
         e.step();
+    }
+    if let Some(log) = e.cd().and_then(|c| c.log.as_ref()) {
+        for l in &log[log.len().saturating_sub(cdlog)..] {
+            println!("cd {l}");
+        }
     }
     let c = &e.cpu;
     println!(

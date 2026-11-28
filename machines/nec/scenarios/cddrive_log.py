@@ -11,7 +11,7 @@ import sys
 for name in sys.argv[1:]:
     d = open(name, 'rb').read()
     print(name, 'finished' if d[0x1DFF] == 0x5A else 'NOT FINISHED')
-    for i in range(16):
+    for i in range(28):
         r = d[0x1800 + i * 32:0x1800 + i * 32 + 32]
         if i > 0 and r[0] == 0 and r[7] == 0:
             break
