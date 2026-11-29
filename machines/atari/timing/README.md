@@ -20,7 +20,8 @@ others or renumbered, see the ledger in the plan's workspace and `docs/hardware-
 | P16 `p16_dma_stall` | a counted loop while nine sectors are read by DMA: the stall per burst | 4 + 30 x 8, 700 | `p16_*` | P16 (gap) |
 | P17 `p17_floppy_rotation` | the index pulse and the header pitch | 196, 800 | `p17_*` | P17 (gap) |
 | P18 `gen_p18.py` | what an access to each of 12 registers (and 4 ACIA alignments) costs | 196, 800 | `p18_*` | P18 (gap) |
-| P19 `p19_floppy_step` | 20-track seeks at the four step rates | 24, 800 | `p19_*` | P19 (gap) |
+| P19 `p19_floppy_step` | 20-track seeks at the four step rates | 24, 800 | `p19_*` | P19 |
+| P46 `gen_p46.py` | 32 one-track seeks at 2 ms started at every phase of the disk | 68, 800 | — | P46 |
 | P20 `p20_ikbd_latency` | the keyboard controller's answer latencies and byte spacing for 12 commands | 484, 3000 | `p20_*` | P20 (gap) |
 | P21 `p21_mfp_serial_tx` | the MFP transmitter's byte time at 9600 and 1200 baud | 68, 1500 | `p21_*` | P21 (gap) |
 | P22 `p22_acsi_timing` | ACSI commands: completion at once, the DMA address after (blank disk on target 0) | 36, 1500 | `p22_*` | P22 (gap) |

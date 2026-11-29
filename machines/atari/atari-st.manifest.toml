@@ -482,8 +482,21 @@ len = 24
 golden = "atari-st/timing/p19.bin"
 golden_sha256 = "b315e7055f896453bb4e22b45c2fd2e9563c7c36ab1904a2ccc0a86333585c52"
 compare = { mode = "exact" }
-status = "known-gap"
-gap = { reason = "the step times agree to 0.25%; second look (Phase 4): Hatari is a constant 10-16 loop iterations (a few hundred clocks) later at every one of the four step rates (21835/43654/7290/10926/10926 against ours 21825/43643/7279/10910/10916), so it is a fixed start-up delay of the command, not a rate error; moving it would change the shared wd1770 for every other floppy probe, with no hardware fact behind the figure", evidence = "timing_probes p19_the_step_rates_take_the_times_hatari_shows passes (0.25% limit)" }
+
+# P46 (timing/gen_p46.py): 32 one-track seeks at 2 ms, each started at another phase of the disk (n x 36 clocks after the one
+# before): Hatari takes 381 loops for every one, so a type I command times its delays from the command write with a fixed start-up
+# (532 clocks beyond the 24 us preparation). Hatari's dump is the golden.
+[[scenario]]
+id = "P46"
+kind = "memory"
+frames = 800
+args = ["--accuracy", "accurate"]
+files = { disk = "atari/software/scenarios/timing/p46.st" }
+start = 49152
+len = 68
+golden = "atari-st/timing/p46.bin"
+golden_sha256 = "55ef0363e8de95756a67e4d7012d28a365f6f37c9f702f4ec0271c43340c9244"
+compare = { mode = "exact" }
 
 # P20 (keyboard controller answer latencies)
 [[scenario]]

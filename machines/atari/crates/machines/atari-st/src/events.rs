@@ -188,8 +188,13 @@ impl StBus {
         self.dma.generation += 1;
         if self.dma.busy() {
             let generation = self.dma.generation;
+            // a byte time on, or sooner where a type I delay ends, so its interrupt request comes at its own clock (P46)
+            let step = match self.dma.fdc.cycles_to_type1_deadline() {
+                Some(c) if c > 0 => c.min(FDC_BYTE_CYCLES),
+                _ => FDC_BYTE_CYCLES,
+            };
             self.sched
-                .schedule(at + FDC_BYTE_CYCLES, CLASS_FDC, Event::FdcTick(generation));
+                .schedule(at + step, CLASS_FDC, Event::FdcTick(generation));
         }
     }
 

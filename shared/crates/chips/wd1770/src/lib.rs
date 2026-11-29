@@ -50,6 +50,10 @@ pub trait Floppy {
 
 const BYTE_US: u64 = 32;
 const PREPARE_US: u64 = 24;
+/// What a WD1772 type I command waits before its first step beyond `PREPARE_US`, in CPU clocks (at 8 MHz), timed from the
+/// command write: observed in Hatari 2.6.1 with the Atari ST probes P19 (seeks of 20 tracks at the four rates and a
+/// restore) and P46 (32 one-track seeks at every phase of the disk), all exact with 532; no data sheet figure.
+const TYPE1_START_1772: u64 = 532;
 const SETTLING_US: u64 = 30_000;
 const STEP_RATES_US: [[u64; 4]; 2] = [[6000, 12000, 20000, 30000], [6000, 12000, 2000, 3000]];
 
@@ -272,6 +276,11 @@ impl<F: Floppy> Wd1770<F> {
         self.st.command = command;
         self.st.ty = ty;
         self.catch_up_rotation();
+        // A type I command times its delays from its own start, which falls inside a byte time of the disk (`clk` is the
+        // last whole byte): `byte_count`, unused until its verify phase, holds how far inside (P46).
+        if ty == 1 {
+            self.st.byte_count = (self.st.now - self.st.clk) as i32;
+        }
         self.st.step = 0;
         self.execute();
     }
@@ -299,6 +308,27 @@ impl<F: Floppy> Wd1770<F> {
         let bytes = (self.st.now - self.st.clk) / self.byte_time();
         self.floppy.rotate(bytes);
         self.st.clk += bytes * self.byte_time();
+    }
+
+    /// Cycles from now until the delay a type I command is waiting for ends (its start-up, a step, the settle time), for a
+    /// host that ticks the chip in larger steps and wants the interrupt request at its exact clock; `None` otherwise.
+    pub fn cycles_to_type1_deadline(&self) -> Option<u64> {
+        if self.st.ty != 1 {
+            return None;
+        }
+        let delay = match self.st.step {
+            0 => self.prepare() + if self.is1772 { TYPE1_START_1772 } else { 0 },
+            7 => self.step_rate(),
+            9 => self.settling(),
+            _ => return None,
+        };
+        let at = self.st.clk + self.st.byte_count.max(0) as u64 + delay;
+        Some(at.saturating_sub(self.st.now))
+    }
+
+    /// A type I delay: `true` once `delay` cycles have passed since `clk` plus the command's start offset (`byte_count`).
+    fn due_type1(&self, delay: u64) -> bool {
+        self.st.now >= self.st.clk + self.st.byte_count.max(0) as u64 + delay
     }
 
     /// `true` once `us`-scaled `delay` cycles have passed since `clk`.
@@ -429,10 +459,11 @@ impl<F: Floppy> Wd1770<F> {
         loop {
             match self.st.step {
                 0 => {
-                    if !self.due(self.prepare()) {
+                    let wait = self.prepare() + if self.is1772 { TYPE1_START_1772 } else { 0 };
+                    if !self.due_type1(wait) {
                         return None;
                     }
-                    self.st.clk += self.prepare();
+                    self.st.clk += wait;
                     self.st.status |= BSY;
                     self.st.status &= !(CRC_ERR | SE_RNF | IP_DRQ | SU_RT);
                     self.st.irq = false;
@@ -490,7 +521,7 @@ impl<F: Floppy> Wd1770<F> {
                     self.st.step = 7;
                 }
                 7 => {
-                    if !self.due(self.step_rate()) {
+                    if !self.due_type1(self.step_rate()) {
                         return None;
                     }
                     self.st.clk += self.step_rate();
@@ -508,7 +539,7 @@ impl<F: Floppy> Wd1770<F> {
                     self.st.step = 9;
                 }
                 9 => {
-                    if !self.due(self.settling()) {
+                    if !self.due_type1(self.settling()) {
                         return None;
                     }
                     self.st.clk += self.settling();
