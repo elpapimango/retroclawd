@@ -17,10 +17,10 @@ pub struct Graphics {
     pub c: Vec<u8>,
 }
 
-/// The 68000 BIOS files tried in order when none is asked for (fact N2).
+/// The 68000 BIOS files tried in order when none is asked for (fact N2): first the one FinalBurn Neo runs.
 const BIOS_CHOICES: [&str; 6] = [
-    "sp-s2.sp1",
     "sp-s3.sp1",
+    "sp-s2.sp1",
     "sp-u2.sp1",
     "sp-e.sp1",
     "uni-bios_3_3.rom",
@@ -76,7 +76,7 @@ impl NeoGeo {
             Some(data)
         };
         let bios = BIOS_CHOICES.iter().find_map(|n| file(n)).ok_or(
-            "rom_bios holds none of the 68000 BIOS files this machine knows (sp-s2.sp1, ...)",
+            "rom_bios holds none of the 68000 BIOS files this machine knows (sp-s3.sp1, ...)",
         )?;
         let sm1 = file("sm1.sm1").ok_or("rom_bios has no sm1.sm1 (the sound program)")?;
         let sfix = file("sfix.sfix").ok_or("rom_bios has no sfix.sfix (the fix tiles)")?;

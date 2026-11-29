@@ -4,15 +4,15 @@
   spread evenly. Open: whether the pattern applies before or after a horizontal flip (`[H?]`, taken before here).
 - **Frame timing.** The game's own clock starts a few frames from FinalBurn Neo's (the plane of Aero Fighters 2 is about 4 pixels apart at
   frame 1200), so S3 compares the still part of that picture.
-- **Boot offset: found, left as it is (2026-11-27; narrowed 2026-11-29).** The same loop (20 000 bytes) run by the `lspc` program takes
-  the same lines in FinalBurn Neo and here, whether it reads the BIOS ROM, the program ROM or work RAM and whether its code is in the program ROM
-  or work RAM: the reference's longer loop is not the loop's instructions or the ROM reads, so it is the code running from the BIOS ROM or what
-  the BIOS's interrupts do meanwhile (not measured: a program cannot run the BIOS's loop by itself). The 14 frames this machine is ahead of FinalBurn Neo on Cyber-Lip come almost all from one
-  loop: the BIOS (`sp-s2`, ver. 6, the reference's default too) sums its own 128 KiB at `$C11C4E` (`move.b d0,$300001` / `add.b (a0)+,d0` /
-  `subq.l #1,d7` / `bne`, 131 070 times, 42 cycles each). Work RAM is equal in both up to frame 207, where the loop starts; it ends at frame
-  234 line 79 here (27.2 frames, as 42 cycles a byte gives) and between frames 246 and 248 in the reference (39-41 frames, 60-63 cycles a
-  byte). The wiki's memory map gives the system ROM and the I/O area (`$300001`) no wait cycles (fact N58), so this machine keeps the
-  documented timing and the reference's longer loop stays unexplained. Probe aid: `RC_DUMP_EVERY=DIR:N`.
+- **Boot offset: explained (2026-11-29).** The 14 frames this machine was ahead of FinalBurn Neo on Cyber-Lip had two causes, and the
+  earlier finding of a slower checksum loop in the reference was wrong: the reference runs `sp-s3.sp1`, not `sp-s2.sp1` (a program in a
+  patched set read its BIOS bytes; fact N2), so its loop was other code. With `sp-s3` in both, work RAM is equal frame for frame and the
+  checksum loop takes 27 frames in both. (1) The calendar chip's one-second pulse starts again at command 8 (fact N19): the BIOS waits for
+  two of its rising edges, which came 10 frames earlier here while the phase counted from power-on. Fixed: the offset is 4 frames (both
+  BIOS files; work RAM compared at frame 1000). (2) `addq.l #2,a0` in the BIOS's RAM test (`$C1212C` and its siblings): 8 clocks in the
+  reference, the 68000 manual's 8 too, 6 in this project's 68000 core, which follows SingleStepTests there (`ramloop.asm`: 2048 passes
+  take 64 lines here, 69 in the reference, as 8 clocks give). With 8 clocks the offset is 0; the owner chose 8 (2026-11-29, rc-mc68000 0.1.1). Also seen: the reference times `addq.w #2,a0` at 4 clocks where the manual and this core say 8.
+  The default BIOS file is now `sp-s3.sp1`, as the reference's.
 - **Sound.** The YM2610 makes FM (four channels, computed sine and envelope: no detune, LFO, SSG-EG or channel 3 split), the SSG,
   six ADPCM-A channels and ADPCM-B, and the timers; the Z80 runs the BIOS's and the cartridge's drivers. Compared with FinalBurn Neo on
   Cyber-Lip (RMS of the left channel): the BIOS jingle 546 against 528 (3-8 s), the title and attract music 1255, 1629, 984 against
