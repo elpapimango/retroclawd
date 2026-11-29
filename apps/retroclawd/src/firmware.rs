@@ -921,7 +921,11 @@ sha1 = ["01228eae6f066bd9b7b2b6a7fa3f667e41dad393"]
         assert_eq!(pick("2", "tg16"), Some(269));
         assert_eq!(pick("2", "pce"), Some(268));
         assert_eq!(pick("1", "pce"), Some(267));
-        assert_eq!(pick("1", "tg16"), None, "there is no American card 1");
+        assert_eq!(
+            pick("1", "tg16"),
+            Some(267),
+            "the Japanese card 1 serves either console"
+        );
     }
 
     #[test]

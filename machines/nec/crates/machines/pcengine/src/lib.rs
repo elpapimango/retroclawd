@@ -224,9 +224,10 @@ impl Hw {
         } else {
             pad & 0x0F
         };
+        // bit 6 set on a PC Engine, clear on a TurboGrafx-16 (fact M5)
         let region = match self.console {
-            Console::PcEngine => 0x00,
-            Console::TurboGrafx16 => 0x40,
+            Console::PcEngine => 0x40,
+            Console::TurboGrafx16 => 0x00,
         };
         // bits 4-5 read set; bit 7 reads clear with the CD unit attached (facts M5, D8)
         let no_cd = if self.cd.is_some() { 0 } else { 0x80 };
@@ -284,7 +285,7 @@ impl Hw {
             6 => {
                 // a read of `$1803` locks the backup RAM (fact M9); without the CD unit what the registers read is not
                 // known here
-                if self.backup_unit && offset & 0x3FF == 3 {
+                if self.backup_unit && self.bram_register(offset) == Some(3) {
                     self.bram_unlocked = false;
                 }
                 match &mut self.cd {
@@ -346,7 +347,7 @@ impl Hw {
             },
             6 => {
                 // a write of `$1807` with bit 7 set unlocks the backup RAM (fact M9)
-                if self.backup_unit && offset & 0x0F == 7 && v & 0x80 != 0 {
+                if self.backup_unit && self.bram_register(offset) == Some(7) && v & 0x80 != 0 {
                     self.bram_unlocked = true;
                 }
                 if let Some(cd) = &mut self.cd {
@@ -378,6 +379,19 @@ impl Hw {
             return 0x7F;
         }
         self.timer_counter & 0x7F
+    }
+
+    /// The register of `$1800-$1BFF` an access reaches, for the backup RAM's lock (fact M9): through the CD unit's window
+    /// (fact D21), or without it only `$1803` and `$1807` themselves (no mirroring is known for the backup unit alone).
+    fn bram_register(&self, offset: u16) -> Option<u8> {
+        if self.cd.is_some() {
+            cd::CdUnit::register_at(offset)
+        } else {
+            match offset & 0x3FF {
+                r @ (3 | 7) => Some(r as u8),
+                _ => None,
+            }
+        }
     }
 
     /// The backup RAM byte at `off` of bank `$F7`, when the unit is there and unlocked (fact M9).
@@ -1026,6 +1040,15 @@ mod tests {
     }
 
     #[test]
+    fn the_io_port_bit_6_tells_the_console() {
+        // fact M5: bit 6 set on a PC Engine, clear on a TurboGrafx-16 (System Card 2 US hangs with it set)
+        let pce = PcEngine::from_card(tiny_card(), Console::PcEngine).unwrap();
+        let tg = PcEngine::from_card(tiny_card(), Console::TurboGrafx16).unwrap();
+        assert_eq!(pce.hw.io_read() & 0x40, 0x40);
+        assert_eq!(tg.hw.io_read() & 0x40, 0);
+    }
+
+    #[test]
     fn it_resets_into_the_card() {
         let e = PcEngine::from_card(tiny_card(), Console::PcEngine).unwrap();
         assert_eq!(e.cpu.pc, 0xE000);
@@ -1235,6 +1258,19 @@ mod tests {
     }
 
     #[test]
+    fn the_backup_ram_lock_follows_the_cd_window() {
+        // fact D21: `$1827` is `$1807` and `$1823` is `$1803`; `$1817` is no register, so it does not unlock (fact M9)
+        let mut e = cd_machine(SystemCard::Three);
+        assert!(e.hw.backup_unit);
+        e.hw.hw_write(0x1817, 0x80);
+        assert!(!e.hw.bram_unlocked, "$1817 is no register");
+        e.hw.hw_write(0x1827, 0x80);
+        assert!(e.hw.bram_unlocked, "$1827 is $1807");
+        e.hw.hw_read(0x1823);
+        assert!(!e.hw.bram_unlocked, "$1823 is $1803");
+    }
+
+    #[test]
     fn a_cd_state_round_trips() {
         let mut e = cd_machine(SystemCard::Three);
         e.hw.cd.as_mut().unwrap().ram(0x80).unwrap()[7] = 0x42;
@@ -1257,13 +1293,24 @@ mod tests {
     }
 
     #[test]
+    fn a_state_from_a_disc_with_the_same_contents_table_but_other_data_is_refused() {
+        // the same tracks, starts and lengths: only the data track's first records (the IPL) differ
+        let e = cd_machine(SystemCard::Three);
+        let s = e.save_state();
+        let other = cd::test_disc_with(disc::builder::Fill::Byte(0x5A));
+        let mut f =
+            PcEngine::from_cd(tiny_card(), other, Console::PcEngine, SystemCard::Three).unwrap();
+        let err = f.load_state(&s).unwrap_err();
+        assert!(err.contains("different disc"), "{err}");
+    }
+
+    #[test]
     fn a_state_from_another_disc_is_refused() {
         let e = cd_machine(SystemCard::Three);
         let s = e.save_state();
         let other = {
             use disc::builder::{self, BuildTrack, Fill};
-            let dir = std::env::temp_dir().join(format!("pce-other-{}", std::process::id()));
-            std::fs::create_dir_all(&dir).unwrap();
+            let dir = cd::scratch_dir("other");
             let cue = builder::write_disc(
                 &dir,
                 "o",

@@ -141,9 +141,9 @@ fn machine_profile() -> MachineProfile {
                 kind: MachineOptionKind::Enum {
                     choices: vec!["pce".to_string(), "tg16".to_string()],
                 },
-                default: Some(DebugValue::Text("pce".to_string())),
+                default: Some(DebugValue::Text("tg16".to_string())),
                 required: false,
-                description: "Which console to be: the I/O port tells the game (pce = Japanese PC Engine, tg16 = American TurboGrafx-16)".to_string(),
+                description: "Which console to be: the I/O port's bit 6 tells the game (tg16 = American TurboGrafx-16, bit clear, which US and Japanese games both accept; pce = Japanese PC Engine, bit set, which US games refuse)".to_string(),
             },
             MachineOptionInfo {
                 key: "multitap".to_string(),
@@ -238,14 +238,6 @@ fn cd_profile() -> MachineProfile {
     p
 }
 
-/// A warning for a known-bad combination: System Card 2 on a TurboGrafx-16 hangs at start-up here (the I/O port's
-/// region bit, fact M5, is unsourced; `docs/pcengine-gaps.md`).
-fn cd_warning(card: SystemCard, console: Console) -> Option<String> {
-    (card == SystemCard::Two && console == Console::TurboGrafx16).then(|| {
-        "pcengine-cd: System Card 2 with console tg16 hangs at start-up in this emulator (a known gap); use console pce or system_card 3".to_string()
-    })
-}
-
 /// A warning for a System Card that is none of the known dumps (it is used anyway).
 fn syscard_warning(bytes: &[u8]) -> Option<String> {
     use sha1::{Digest, Sha1};
@@ -318,7 +310,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         }
     };
     let id = req.machine_id.clone();
-    let mut console = Console::PcEngine;
+    let mut console = Console::TurboGrafx16;
     let mut multitap = false;
     let mut backup_option: Option<String> = None;
     let mut supergrafx = false;
@@ -414,9 +406,6 @@ fn cd_machine(
     card: SystemCard,
     console: Console,
 ) -> Result<PcEngine, String> {
-    if card == SystemCard::One && console == Console::TurboGrafx16 {
-        return Err("option \"system_card\": 1 with console tg16: there is no American System Card 1 (choose 2 or 3, or console pce)".to_string());
-    }
     let syscard = req
         .roms
         .iter()
@@ -433,9 +422,6 @@ fn cd_machine(
         ));
     }
     if let Some(w) = syscard_warning(&syscard) {
-        eprintln!("{w}");
-    }
-    if let Some(w) = cd_warning(card, console) {
         eprintln!("{w}");
     }
     let path = disc_path.ok_or_else(|| "missing required option: disc".to_string())?;
@@ -826,11 +812,33 @@ mod tests {
         rom
     }
 
-    fn a_cue() -> String {
-        let dir = std::env::temp_dir().join(format!("pce-plugin-{}", std::process::id()));
+    /// A folder of its own for a test's files (tests run at once, so one shared folder raced):
+    /// `<temp>/retroclawd-pce-plugin-tests/<process>-<tag>-<n>`; the first call of a process removes what earlier
+    /// processes left there.
+    fn scratch_dir(tag: &str) -> std::path::PathBuf {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let root = std::env::temp_dir().join("retroclawd-pce-plugin-tests");
+        let pid = std::process::id();
+        let n = NEXT.fetch_add(1, Ordering::Relaxed);
+        if n == 0
+            && let Ok(entries) = std::fs::read_dir(&root)
+        {
+            let mine = format!("{pid}-");
+            for entry in entries.flatten() {
+                if !entry.file_name().to_string_lossy().starts_with(&mine) {
+                    let _ = std::fs::remove_dir_all(entry.path());
+                }
+            }
+        }
+        let dir = root.join(format!("{pid}-{tag}-{n}"));
         std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn a_cue() -> String {
         let cue = disc::builder::write_disc(
-            &dir,
+            &scratch_dir("cue"),
             "t",
             &[disc::builder::BuildTrack {
                 kind: disc::cue::TrackKind::Mode1Raw,
@@ -866,17 +874,27 @@ mod tests {
     }
 
     #[test]
-    fn card_1_on_a_turbografx_is_refused() {
-        let err = create_machine(cd_request(
+    fn card_1_on_a_turbografx_is_accepted() {
+        // a Japanese System Card 1 in a TurboGrafx-16 (through an adapter): the I/O port's bit 6 reads clear, as Beetle
+        // PCE Fast shows for every card
+        let made = create_machine(cd_request(
             vec![
                 ("disc", DebugValue::Text(a_cue())),
                 ("system_card", DebugValue::Text("1".to_string())),
                 ("console", DebugValue::Text("tg16".to_string())),
             ],
             blank_syscard(),
-        ))
-        .unwrap_err();
-        assert!(err.contains("system_card") && err.contains("tg16"), "{err}");
+        ));
+        assert!(made.is_ok(), "{:?}", made.err());
+    }
+
+    #[test]
+    fn the_console_defaults_to_the_turbografx() {
+        // owner decision 2026-11-29: bit 6 clear unless console pce is chosen, so US and Japanese cards both run
+        for profile in [machine_profile(), cd_profile()] {
+            let console = profile.options.iter().find(|o| o.key == "console").unwrap();
+            assert_eq!(console.default, Some(DebugValue::Text("tg16".to_string())));
+        }
     }
 
     #[test]
@@ -891,8 +909,7 @@ mod tests {
 
     #[test]
     fn a_file_that_is_not_a_cd_image_is_refused() {
-        let dir = std::env::temp_dir().join(format!("pce-plugin-bad-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = scratch_dir("bad");
         let iso = dir.join("bad.iso");
         std::fs::write(&iso, [0u8; 100]).unwrap();
         let err = create_machine(cd_request(
@@ -918,17 +935,6 @@ mod tests {
             blank_syscard(),
         ));
         assert!(made.is_ok(), "{:?}", made.err());
-    }
-
-    #[test]
-    fn card_2_on_a_turbografx_warns() {
-        let w = cd_warning(SystemCard::Two, Console::TurboGrafx16).unwrap();
-        assert!(
-            w.contains("console pce") && w.contains("system_card 3"),
-            "{w}"
-        );
-        assert!(cd_warning(SystemCard::Three, Console::TurboGrafx16).is_none());
-        assert!(cd_warning(SystemCard::Two, Console::PcEngine).is_none());
     }
 
     #[test]

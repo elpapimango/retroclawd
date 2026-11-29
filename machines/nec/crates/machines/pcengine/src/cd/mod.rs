@@ -98,6 +98,9 @@ pub struct CdUnit {
     /// The disc in the drive (not saved; a state is loaded onto a machine that already has its disc).
     #[serde(skip)]
     disc: Option<disc::Disc>,
+    /// The disc's identity for save states (`identity`), kept with the disc.
+    #[serde(skip)]
+    disc_id: Option<u64>,
     /// Why the machine stopped: an access no fact covers.
     #[serde(skip)]
     pub stop: Option<String>,
@@ -108,7 +111,8 @@ pub struct CdUnit {
 
 impl CdUnit {
     #[must_use]
-    pub fn new(disc: disc::Disc, card: SystemCard) -> Self {
+    pub fn new(mut disc: disc::Disc, card: SystemCard) -> Self {
+        let disc_id = Some(identity(&mut disc));
         Self {
             card,
             ram: vec![0; CD_RAM],
@@ -126,6 +130,7 @@ impl CdUnit {
             audio_out: Vec::new(),
             drive: Drive::new(),
             disc: Some(disc),
+            disc_id,
             stop: None,
             log: None,
         }
@@ -258,6 +263,14 @@ impl CdUnit {
         }
     }
 
+    /// The register (`$00-$0F`) an address of the window reaches, if any (fact D21).
+    pub(crate) fn register_at(offset: u16) -> Option<u8> {
+        match Self::decode(offset) {
+            Window::Register(r) => Some(r),
+            _ => None,
+        }
+    }
+
     /// Where an address of the window lands (fact D21): a register (`$00-$0F`), an ID location, or nothing.
     fn decode(offset: u16) -> Window {
         let o = offset & 0x3FF;
@@ -325,11 +338,13 @@ impl CdUnit {
             0x00B => self.adpcm_dma,
             0x00C..=0x00E => self.adpcm.read((offset & 0x0F) as u8),
             0x00F => self.fade,
-            // a data byte with the automatic handshake (fact D2)
+            // a data byte with the automatic handshake (fact D2); outside a transfer it only shows the bus
             0x008 => {
                 let v = self.drive.data();
-                self.drive.ack(0, self.disc.as_mut());
-                self.drive.release();
+                if self.drive.phase() == drive::Phase::DataIn {
+                    self.drive.ack(0, self.disc.as_mut());
+                    self.drive.release();
+                }
                 v
             }
             0x00A => self.adpcm.read(0x0A),
@@ -443,6 +458,7 @@ impl CdUnit {
             audio_out: Vec::new(),
             drive: self.drive.clone(),
             disc: None,
+            disc_id: self.disc_id,
             stop: None,
             log: None,
         }
@@ -452,25 +468,15 @@ impl CdUnit {
         self.disc.take()
     }
 
-    pub fn put_disc(&mut self, disc: disc::Disc) {
+    pub fn put_disc(&mut self, mut disc: disc::Disc) {
+        self.disc_id = Some(identity(&mut disc));
         self.disc = Some(disc);
     }
 
-    /// The disc's identity for save states: a hash of its table of contents (numbers, kinds, starts, lengths, lead-out).
+    /// The disc's identity for save states (`identity`).
     #[must_use]
     pub fn disc_id(&self) -> Option<u64> {
-        let d = self.disc.as_ref()?;
-        let mut bytes = Vec::new();
-        for tr in d.tracks() {
-            bytes.push(tr.number);
-            bytes.push(u8::from(tr.kind != disc::cue::TrackKind::Audio));
-            bytes.extend(tr.start_lba.to_le_bytes());
-            bytes.extend(tr.sectors.to_le_bytes());
-        }
-        bytes.extend(d.lead_out().to_le_bytes());
-        Some(bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &b| {
-            (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
-        }))
+        self.disc_id
     }
 
     /// The disc in the drive.
@@ -480,17 +486,75 @@ impl CdUnit {
     }
 }
 
+/// Records of the first data track hashed into a disc's identity: the IPL records (0 and 1) and a little more.
+const ID_RECORDS: u32 = 16;
+
+/// A disc's identity for save states: a hash of its table of contents (numbers, kinds, starts, lengths, lead-out) and
+/// of the first records of its first data track, so two pressings with the same tracks but other programs differ.
+fn identity(d: &mut disc::Disc) -> u64 {
+    let mut bytes = Vec::new();
+    let mut data_track = None;
+    for tr in d.tracks() {
+        let data = tr.kind != disc::cue::TrackKind::Audio;
+        bytes.push(tr.number);
+        bytes.push(u8::from(data));
+        bytes.extend(tr.start_lba.to_le_bytes());
+        bytes.extend(tr.sectors.to_le_bytes());
+        if data && data_track.is_none() {
+            data_track = Some((tr.start_lba, tr.sectors));
+        }
+    }
+    bytes.extend(d.lead_out().to_le_bytes());
+    if let Some((start, sectors)) = data_track {
+        let mut record = [0u8; disc::USER_SECTOR];
+        for lba in start..start + sectors.min(ID_RECORDS) {
+            if d.read_user(lba, &mut record).is_ok() {
+                bytes.extend_from_slice(&record);
+            }
+        }
+    }
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
+    })
+}
+
+/// A folder of its own for a test's generated files: `<temp>/retroclawd-pce-tests/<process>-<tag>-<n>`. The first call
+/// of a process removes what earlier processes left there (a folder another test run still has open stays).
+#[cfg(test)]
+pub(crate) fn scratch_dir(tag: &str) -> std::path::PathBuf {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let root = std::env::temp_dir().join("retroclawd-pce-tests");
+    let pid = std::process::id();
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    if n == 0
+        && let Ok(entries) = std::fs::read_dir(&root)
+    {
+        let mine = format!("{pid}-");
+        for entry in entries.flatten() {
+            if !entry.file_name().to_string_lossy().starts_with(&mine) {
+                let _ = std::fs::remove_dir_all(entry.path());
+            }
+        }
+    }
+    let dir = root.join(format!("{pid}-{tag}-{n}"));
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
 /// A small generated disc (an audio track and a data track) for the tests.
 #[cfg(test)]
 pub(crate) fn test_disc() -> disc::Disc {
+    test_disc_with(disc::builder::Fill::Pattern)
+}
+
+/// The test disc with its data track filled with `data`: the same table of contents whatever the fill.
+#[cfg(test)]
+pub(crate) fn test_disc_with(data: disc::builder::Fill) -> disc::Disc {
     use disc::builder::{self, BuildTrack, Fill};
     use disc::cue::TrackKind;
-    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("pce-cd-{}-{n}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
     let cue = builder::write_disc(
-        &dir,
+        &scratch_dir("disc"),
         "t",
         &[
             BuildTrack {
@@ -501,7 +565,7 @@ pub(crate) fn test_disc() -> disc::Disc {
             BuildTrack {
                 kind: TrackKind::Mode1Raw,
                 sectors: 10,
-                fill: Fill::Pattern,
+                fill: data,
             },
         ],
     )
@@ -557,14 +621,31 @@ mod tests {
         assert!(cd.stop.is_none() && two.stop.is_none());
     }
 
+    #[test]
+    fn a_read_of_1808_outside_a_transfer_takes_no_byte() {
+        // fact D2: `$1808` reads a data byte with the automatic handshake; at the status phase the byte is the
+        // status, which the program reads at `$1801` and acknowledges itself
+        let mut cd = CdUnit::new(a_disc(), SystemCard::Three);
+        cd.drive.select();
+        for _ in 0..6 {
+            cd.drive.ack(0, cd.disc.as_mut());
+            cd.drive.release();
+        }
+        assert_eq!(cd.drive.phase(), drive::Phase::Status);
+        cd.read(0x1808);
+        assert_eq!(
+            cd.drive.phase(),
+            drive::Phase::Status,
+            "the status is still to be read"
+        );
+        assert_ne!(cd.drive.bus_status() & 0x40, 0, "REQ is still up");
+    }
+
     /// A disc whose audio track 1 holds a known pattern (10 sectors), then a data track.
     fn audio_disc() -> disc::Disc {
         use disc::builder::{self, BuildTrack, Fill};
         use disc::cue::TrackKind;
-        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!("pce-cd-audio-{}-{n}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = scratch_dir("audio");
         let cue = builder::write_disc(
             &dir,
             "a",

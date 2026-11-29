@@ -17,10 +17,9 @@ registers, banks and IPL from developer documentation, the drive's replies and t
 mirroring measured with our own test discs (`examples/mkdisc.rs` + `scenarios/cards/cdregs.asm`, `cddrive.asm`, `cdadpcm.asm`;
 `scenarios/cddrive_log.py`) in Beetle PCE and Beetle PCE Fast. Both of the owner's discs (Hyper Dyne SideArms Special, Space Fantasy Zone)
 boot with System Card 3 and match Beetle PCE Fast at frames 900, 1500 and 2400 (mean difference 0.13-0.76); all five System Cards show
-their title screens; SideArms' title music has the reference's RMS within 0.5%. Manifest `pcengine-cd.manifest.toml`: 10 pass, 1 known gap.
+their title screens; SideArms' title music has the reference's RMS within 0.5%. Manifest `pcengine-cd.manifest.toml`: 11 pass, no gap (System Card 2 US as a TurboGrafx-16 boots since the region
+bit's polarity was put right, fact M5, 2026-11-29).
 Open:
-- System Card 2 US with console `tg16` clears the hardware page and hangs (it boots with `pce`): the polarity of the I/O port's bit 6 (fact
-  M5) is `[H?]` and is not flipped without a source. Manifest gap `S1-syscard2u`.
 - ADPCM: the decoder is the documented OKI algorithm, but over a long test signal it correlates only 0.47 with the reference's output
   (0.999 over the first 16 nibbles); the nibble order (low first) is a fit, and the reference's output is 8-19% quieter at the fast rates
   (it seems to filter). Neither disc plays ADPCM in the frames checked, so no game confirms it.

@@ -391,9 +391,12 @@ impl Drive {
         self.read_lba += 1;
         self.read_left -= 1;
         self.read_wait = RECORD_TIME.saturating_sub(over).max(1);
-        if self.phase == Phase::DataIn && !self.req && !self.ack && !self.reply.is_empty() {
-            self.req = true;
+        if self.phase == Phase::DataIn {
+            // the record is there whatever the handshake is doing; REQ waits for ACK to fall (`release`, fact D4)
             self.irq |= INT_DATA_IN;
+            if !self.req && !self.ack {
+                self.req = true;
+            }
         }
     }
 
@@ -880,6 +883,23 @@ mod tests {
         d.run(READ_DELAY - 1, Some(&mut disc));
         assert!(!d.req);
         d.run(1, Some(&mut disc));
+        assert!(d.req && d.irq_bits() & INT_DATA_IN != 0);
+    }
+
+    #[test]
+    fn a_record_that_comes_while_ack_is_up_still_raises_the_data_in_flag() {
+        let (mut d, mut disc) = (Drive::new(), disc());
+        d.select();
+        for b in [0x08, 0, 0, 10, 1] {
+            d.ack(b, Some(&mut disc));
+            d.release();
+        }
+        // the last command byte's ACK is still up when the first record comes
+        d.ack(0, Some(&mut disc));
+        d.run(READ_DELAY, Some(&mut disc));
+        assert!(!d.req, "REQ waits for ACK to fall (fact D4)");
+        assert_ne!(d.irq_bits() & INT_DATA_IN, 0, "the record is there");
+        d.release();
         assert!(d.req && d.irq_bits() & INT_DATA_IN != 0);
     }
 }

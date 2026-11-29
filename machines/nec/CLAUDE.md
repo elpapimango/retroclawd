@@ -10,7 +10,7 @@ HuCards boot to their title screens: 83 of 84 games sampled across the owner's 4
 SuperGrafx (option `supergrafx`, checked with the `sgx` test card against Beetle PCE, the accurate core). Since 2026-11-28 the CD-ROM² / Super CD-ROM² unit: machine `pcengine-cd` (see below); its open points are in `docs/pcengine-gaps.md`.
 What a reviewer should check first: `docs/review-notes.md`.
 
-Run: `rcd pcengine --rom romm:7161` (Air Zonk) or `--rom game.pce`; no firmware needed. Options `console` (pce/tg16), `multitap`, `supergrafx` and `backup_ram` (FILE, default `saves/pcengine-backup.bin`; `none`, `off`).
+Run: `rcd pcengine --rom romm:7161` (Air Zonk) or `--rom game.pce`; no firmware needed. Options `console` (tg16, the default, or pce: the I/O port's bit 6, which US games refuse set; fact M5), `multitap`, `supergrafx` and `backup_ram` (FILE, default `saves/pcengine-backup.bin`; `none`, `off`).
 
 CD games: `rcd pcengine-cd --firmware auto --disc game.chd` (or `.cue`/`.iso`, `romm:<id>`; RomM platform 134). Options `system_card` (1, 2, 3; default 3), `console`, `rom_syscard` (the System Card, found by `--firmware auto` from `firmware.toml` by `system_card` and `console`), `backup_ram` (default `saves/pcengine-cd-backup.bin`), `multitap`. Press Run to start the disc. Manifest `pcengine-cd.manifest.toml` (media and goldens: `scenarios/capture_pcecd_goldens.py`).
 
@@ -20,7 +20,7 @@ CD games: `rcd pcengine-cd --firmware auto --disc game.chd` (or `.cue`/`.iso`, `
 - `crates/chips/huc6270` (video: BG, sprites, DMA, interrupts, line at a time), `huc6260` (palette, dot clock), `huc6280-psg` (6 wave channels).
 - `crates/formats/pce-card`: header, bit order, bank mapping (power-of-two, 384 KB two-chip, 2.5 MB Street Fighter II' window).
 - `crates/machines/pcengine`: bus, timer, interrupt registers, I/O port, line scheduler (master clocks), 512 x 243 picture, save state (`RCPC` 3; 2 still reads), the backup unit, the SuperGrafx (`Sgx`), the CD unit (`src/cd/`: `mod.rs` registers, RAM, CD audio and fade; `drive.rs` the SCSI drive; `adpcm.rs`). The disc reader is `shared/crates/formats/disc`.
-- CD test discs: `examples/mkdisc.rs` turns a game's IPL records plus our program (`scenarios/cards/cdregs.asm`, `cddrive.asm`, `cdadpcm.asm`, assembled with `rcasm` for `$4000`) into a cue/bin the System Card boots; `scenarios/cddrive_log.py` prints `cddrive`'s log. In the references use `--device 0=1` and hold RUN from frame 700 (Beetle PCE) or press it at 400 (Beetle PCE Fast). Probe env for CDs: `DISC`, `SYSCARD`, `SYSTEM_CARD`, `CONSOLE=tg16`, `RC_CDLOG=n`.
+- CD test discs: `examples/mkdisc.rs` turns a game's IPL records plus our program (`scenarios/cards/cdregs.asm`, `cddrive.asm`, `cdadpcm.asm`, assembled with `rcasm` for `$4000`) into a cue/bin the System Card boots; `scenarios/cddrive_log.py` prints `cddrive`'s log. In the references use `--device 0=1` and hold RUN from frame 700 (Beetle PCE) or press it at 400 (Beetle PCE Fast). Probe env for CDs: `DISC`, `SYSCARD`, `SYSTEM_CARD`, `RC_CDLOG=n`; `CONSOLE=pce` (HuCards too) makes it a PC Engine.
 - `crates/plugins/pcengine-machine-plugin`: the host glue.
 
 ## Rules (same as the other families)

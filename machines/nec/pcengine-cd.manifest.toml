@@ -41,8 +41,6 @@ files = { disc = "nec/software/cd/sfz.chd", rom-syscard = "nec/software/firmware
 golden = "pcengine-cd/S1-syscard2u-300.png"
 golden_sha256 = "5fa8da3ae7275df907c3b611ca662acf3e11f7c3a224f3a298e0aaef1b69e37b"
 compare = { mode = "similarity", max_mad = 2.0, reason = "the glyphs' edges after scaling 256 to 512 columns" }
-status = "known-gap"
-gap = { reason = "System Card 2 US on a TurboGrafx-16 (I/O port bit 6 set, fact M5) clears the hardware page and waits for ever: it boots only with the bit clear (console pce, mean difference 1.1 against this golden). M5's polarity of bit 6 is [H?]; the reference shows bit 6 clear with every card, and flipping it is not done without a source because the HuCards read it too", evidence = "probe CONSOLE=tg16 SYSCARD=syscard2u SYSTEM_CARD=2: PC loops at $E917 on $22A4 after writing $FF to $1800 up; CONSOLE unset: the title screen" }
 
 [[scenario]]
 id = "S1-syscard3"

@@ -131,6 +131,12 @@ impl Adpcm {
                 if rising & SET_SZ != 0 {
                     self.length = self.latch;
                     self.end_flags &= !INT_END;
+                    // the half flag is the length at or below $7FFF (fact D3), so it follows a new length too
+                    if self.length <= 0x7FFF {
+                        self.end_flags |= INT_HALF;
+                    } else {
+                        self.end_flags &= !INT_HALF;
+                    }
                 }
                 if v & RESET != 0 {
                     self.playing = false;
@@ -376,6 +382,22 @@ mod tests {
         assert!(a.validate().is_err());
         a.playing = true;
         a.run(1000); // bounded even unchecked
+    }
+
+    #[test]
+    fn a_new_length_sets_the_half_flag_again() {
+        // fact D3: the half flag is "length at or below $7FFF"; a new length above it clears the flag the last sample left
+        let mut a = Adpcm::new();
+        set(&mut a, SET_SZ, 1);
+        a.write(0x0E, 0x0F);
+        a.write(0x0D, PLAY | AUTO);
+        a.run((NIBBLE_X100 * 2 / 100) as u32 + 2000);
+        assert_ne!(a.irq_bits() & INT_HALF, 0);
+        a.write(0x0D, 0);
+        set(&mut a, SET_SZ, 0x8000);
+        assert_eq!(a.irq_bits() & INT_HALF, 0);
+        set(&mut a, SET_SZ, 0x7FFF);
+        assert_ne!(a.irq_bits() & INT_HALF, 0);
     }
 
     #[test]

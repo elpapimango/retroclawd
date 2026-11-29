@@ -3,13 +3,13 @@
 # A HuCard game needs no firmware: the console's own ROM is inside the HuC6280 and the card carries the game.
 # A CD game (machine pcengine-cd) needs the System Card, a 256 KB HuCard: option rom_syscard, picked by the options
 # system_card (1, 2, 3; default 3) and console (pce, tg16). Hashes are those of the RomM firmware list (2026-11-28).
-# There is no American System Card 1.
+# There is no American System Card 1: the Japanese one serves either console.
 
 [[rom]]
 machines = ["pcengine-cd"]
 option = "rom_syscard"
 label = "CD-ROM System Card 1.0 (syscard1.pce)"
-when = { system_card = "1", console = "pce" }
+when = { system_card = "1" }
 sha1 = ["a39a66da7de6ba94ab84d04eef7afeec7d4ee66a"]
 
 [[rom]]
