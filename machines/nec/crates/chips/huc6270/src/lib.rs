@@ -76,7 +76,9 @@ impl VdcTiming {
     /// A saved frame position in range (a frame is never past 1024 lines here, a display never past 512).
     pub fn validate(&self) -> Result<(), String> {
         if self.vline > 1024 || self.latched_height > 512 || self.latched_total > 1024 {
-            return Err("the video controller's frame in the save state is out of range".to_string());
+            return Err(
+                "the video controller's frame in the save state is out of range".to_string(),
+            );
         }
         Ok(())
     }
@@ -362,7 +364,11 @@ impl Vdc {
     /// V19). For the host's frame end.
     #[must_use]
     pub fn lines_to_blank(&self, line: u16, encoder_lines: u16) -> u32 {
-        self.lines_to_blank_limited(line, encoder_lines, u32::from(encoder_lines.max(262)) * 2 + 4)
+        self.lines_to_blank_limited(
+            line,
+            encoder_lines,
+            u32::from(encoder_lines.max(262)) * 2 + 4,
+        )
     }
 
     fn lines_to_blank_limited(&self, line: u16, encoder_lines: u16, limit: u32) -> u32 {
@@ -381,7 +387,9 @@ impl Vdc {
             if l == 0 {
                 if vline == start + height {
                     blank = true;
-                } else if (from_sync && vline >= start && vline < start + height) || vline + 1 == start + height {
+                } else if (from_sync && vline >= start && vline < start + height)
+                    || vline + 1 == start + height
+                {
                     cut = true;
                 }
                 from_sync = true;
@@ -425,7 +433,9 @@ impl Vdc {
             self.frame_total = self.min_lines.max(262);
             if self.vline == end {
                 blank = true;
-            } else if (self.from_sync && self.vline >= self.active_start && self.vline < end) || self.vline + 1 == end {
+            } else if (self.from_sync && self.vline >= self.active_start && self.vline < end)
+                || self.vline + 1 == end
+            {
                 self.cut_blank = true;
             }
             self.restart();
@@ -680,19 +690,38 @@ mod tests {
     /// Fact V19: a short frame repeats within the encoder's (start + height + VCR lines), the encoder's sync restarting it.
     #[test]
     fn a_short_frame_repeats_until_the_encoder_restarts_it() {
-        for (vdw, want) in [(0x3Fu16, vec![86, 86, 90, 86, 86, 90]), (0x5F, vec![118, 144, 118, 144])] {
+        for (vdw, want) in [
+            (0x3Fu16, vec![86, 86, 90, 86, 86, 90]),
+            (0x5F, vec![118, 144, 118, 144]),
+        ] {
             let mut v = Vdc::new();
             usual(&mut v);
             let b = blanks(&mut v, 0, 262 * 7, &[(262 + 260, 0x0D, vdw)]);
             let g = gaps(&b);
-            let first = g.iter().position(|&x| x == 262 - 259 + 19 + vdw as u32 + 1).unwrap();
-            assert_eq!(&g[first + 1..first + 1 + want.len()], &want[..], "VDW {vdw:02X}");
+            let first = g
+                .iter()
+                .position(|&x| x == 262 - 259 + 19 + vdw as u32 + 1)
+                .unwrap();
+            assert_eq!(
+                &g[first + 1..first + 1 + want.len()],
+                &want[..],
+                "VDW {vdw:02X}"
+            );
         }
         // VCR 0: start + height alone (19 + 11 = 30)
         let mut v = Vdc::new();
         usual(&mut v);
-        let b = blanks(&mut v, 0, 262 * 3, &[(262 + 260, 0x0D, 0x0A), (262 + 260, 0x0E, 0)]);
-        assert!(gaps(&b).windows(3).any(|w| w == [30, 30, 30]), "{:?}", gaps(&b));
+        let b = blanks(
+            &mut v,
+            0,
+            262 * 3,
+            &[(262 + 260, 0x0D, 0x0A), (262 + 260, 0x0E, 0)],
+        );
+        assert!(
+            gaps(&b).windows(3).any(|w| w == [30, 30, 30]),
+            "{:?}",
+            gaps(&b)
+        );
     }
 
     /// Fact V19: the registers are latched 2 lines into the frame: VDW $7F written on line 1 still makes that frame's blank
@@ -714,7 +743,12 @@ mod tests {
     fn a_display_ending_on_the_line_after_the_sync_still_blanks() {
         let mut v = Vdc::new();
         usual(&mut v);
-        let b = blanks(&mut v, 0, 262 * 6, &[(262 + 260, 0x0C, 0x0000), (262 + 260, 0x0D, 0x7F)]);
+        let b = blanks(
+            &mut v,
+            0,
+            262 * 6,
+            &[(262 + 260, 0x0C, 0x0000), (262 + 260, 0x0D, 0x7F)],
+        );
         let g = gaps(&b[1..]);
         assert!(g.windows(4).any(|w| w == [133, 129, 133, 129]), "{g:?}");
     }

@@ -1854,7 +1854,11 @@ mod tests {
             .unwrap();
         let first = advance_one_frame(&mut rig.machine, |_| false);
         let second = advance_one_frame(&mut rig.machine, |_| false);
-        assert_eq!(whole, 1_000_000 / 50, "without frame ends: the clock budget");
+        assert_eq!(
+            whole,
+            1_000_000 / 50,
+            "without frame ends: the clock budget"
+        );
         assert!(first <= 400, "{first}");
         assert_eq!(second, 100 * 4, "100 instructions of 4 cycles");
     }

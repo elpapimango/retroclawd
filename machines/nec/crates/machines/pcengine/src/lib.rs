@@ -716,7 +716,10 @@ impl PcEngine {
             let step = left.min(LINE_CLOCKS - self.line_clock);
             if self.line_clock < end_at
                 && self.line_clock + step >= end_at
-                && self.hw.vdc.blank_at_next_start(self.line as u16, self.hw.vce.lines())
+                && self
+                    .hw
+                    .vdc
+                    .blank_at_next_start(self.line as u16, self.hw.vce.lines())
             {
                 self.frame_end = true;
             }
@@ -885,10 +888,12 @@ impl PcEngine {
     #[must_use]
     pub fn clocks_to_blank(&self) -> u32 {
         // `line` is the next line to start; the blank starts with a line's start (fact V19)
-        let ahead = self.hw.vdc.lines_to_blank(self.line as u16, self.hw.vce.lines());
+        let ahead = self
+            .hw
+            .vdc
+            .lines_to_blank(self.line as u16, self.hw.vce.lines());
         ahead * LINE_CLOCKS + (LINE_CLOCKS - self.line_clock)
     }
-
 
     /// Master clocks to where the frame now running ends: `FRAME_END_LEAD` before the start of the vertical blank, so a pad
     /// state set between frames is there before the blank's flag and interrupt (fact M15). Asked at a frame's start it is
@@ -989,9 +994,13 @@ impl PcEngine {
                 .expect("state encodes"),
         );
         // format 4: the video controllers' own frames follow (fact V19)
-        let timing = (self.hw.vdc.timing(), self.hw.sgx.as_ref().map(|s| s.vdc2.timing()));
+        let timing = (
+            self.hw.vdc.timing(),
+            self.hw.sgx.as_ref().map(|s| s.vdc2.timing()),
+        );
         out.extend(
-            bincode::serde::encode_to_vec(timing, bincode::config::standard()).expect("timing encodes"),
+            bincode::serde::encode_to_vec(timing, bincode::config::standard())
+                .expect("timing encodes"),
         );
         out
     }
@@ -1233,7 +1242,10 @@ mod tests {
             spent += 1;
             assert!(spent < predicted * 2, "no frame end");
         }
-        assert!(spent < predicted, "the frame ended at the blank the new registers put earlier: {spent} < {predicted}");
+        assert!(
+            spent < predicted,
+            "the frame ended at the blank the new registers put earlier: {spent} < {predicted}"
+        );
     }
 
     /// The frame the host should spend is the video controller's current one: 262 or 263 lines as the colour encoder says

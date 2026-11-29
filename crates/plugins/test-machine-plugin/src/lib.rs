@@ -587,12 +587,15 @@ fn plugin_step_frame(instance: MachineInstanceHandle) -> (u32, bool) {
         let Ok(mut state) = state().lock() else {
             return (0, false);
         };
-        state.instances.get_mut(&instance).map_or((0, false), |record| {
-            let cycles = record.machine.step();
-            let m = &mut record.machine;
-            m.steps += 1;
-            (cycles, m.frame_every != 0 && m.steps % m.frame_every == 0)
-        })
+        state
+            .instances
+            .get_mut(&instance)
+            .map_or((0, false), |record| {
+                let cycles = record.machine.step();
+                let m = &mut record.machine;
+                m.steps += 1;
+                (cycles, m.frame_every != 0 && m.steps % m.frame_every == 0)
+            })
     })
 }
 
