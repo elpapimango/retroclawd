@@ -815,6 +815,13 @@ impl PcEngine {
         self.peek(self.cpu.physical(addr))
     }
 
+    /// Master clocks of the frame now running: the video controller's lines (the colour encoder's 262 or 263, facts V16,
+    /// V17) of 1365 clocks. The host spends a frame of this length, so its frames stay those of the picture.
+    #[must_use]
+    pub fn frame_clocks(&self) -> u32 {
+        u32::from(self.hw.vdc.frame_lines()) * LINE_CLOCKS
+    }
+
     #[must_use]
     pub fn vdc(&self) -> &Vdc {
         &self.hw.vdc
@@ -1054,6 +1061,19 @@ mod tests {
         let tg = PcEngine::from_card(tiny_card(), Console::TurboGrafx16).unwrap();
         assert_eq!(pce.hw.io_read() & 0x40, 0x40);
         assert_eq!(tg.hw.io_read() & 0x40, 0);
+    }
+
+    /// The frame the host should spend is the video controller's current one: 262 or 263 lines as the colour encoder says
+    /// (facts V16, V17), not a fixed 263.
+    #[test]
+    fn the_frame_follows_the_colour_encoder() {
+        let mut e = PcEngine::from_card(tiny_card(), Console::PcEngine).unwrap();
+        e.hw.vce.write(0, 0); // 262 lines
+        e.advance(FRAME_CLOCKS * 2);
+        assert_eq!(e.frame_clocks(), 262 * LINE_CLOCKS);
+        e.hw.vce.write(0, 4); // 263 lines
+        e.advance(FRAME_CLOCKS * 2);
+        assert_eq!(e.frame_clocks(), 263 * LINE_CLOCKS);
     }
 
     #[test]

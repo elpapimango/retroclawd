@@ -3,7 +3,7 @@
 //! instructions. With `DISC=game.chd` (or a `.cue`/`.iso`) it is a CD-ROM² console: `SYSCARD` (or `ROM`) is the System
 //! Card, `SYSTEM_CARD` 1, 2 or 3 (default 3); `ADPCMLOG=1` prints when ADPCM starts and stops. The console is a TurboGrafx-16 (the plugin's default); `CONSOLE=pce` makes it a
 //! PC Engine (the I/O port's bit 6 set, fact M5).
-use pcengine::{Console, FRAME_CLOCKS, PcEngine, SystemCard};
+use pcengine::{Console, PcEngine, SystemCard};
 
 fn main() {
     let rom = std::fs::read(
@@ -78,9 +78,17 @@ fn main() {
     }
     let mut adpcm_was = false;
     let mut fade_was = 0u8;
-    while clocks < frames * u64::from(FRAME_CLOCKS) {
+    // frames are the video controller's own (262 or 263 lines, fact V17), as the reference counts them; a fixed 263-line
+    // unit drifts a frame every 262 against a 262-line game
+    let f0 = e.vdc().frame;
+    let vframe = |e: &PcEngine| u64::from(e.vdc().frame.wrapping_sub(f0));
+    let mut last_frame = u64::MAX;
+    while vframe(&e) < frames {
+        let now = vframe(&e);
+        let new_frame = now != last_frame;
+        last_frame = now;
         for (f, k) in &presses {
-            if clocks / u64::from(FRAME_CLOCKS) == *f && clocks % u64::from(FRAME_CLOCKS) < 400 {
+            if now == *f && new_frame {
                 match k.strip_prefix('-') {
                     Some(key) => e.set_key(key, false),
                     None => e.set_key(k, true),
@@ -88,15 +96,13 @@ fn main() {
             }
         }
         clocks += u64::from(e.step());
+        let fr = vframe(&e);
         // ADPCMLOG=1 also prints each new value of the fade register $180F
         if adpcm_log && let Some(cd) = e.cd_mut() {
             let f = cd.read(0x180F);
             if f != fade_was {
                 fade_was = f;
-                println!(
-                    "fade $180F = {f:02X} at frame {}",
-                    clocks / u64::from(FRAME_CLOCKS)
-                );
+                println!("fade $180F = {f:02X} at frame {}", fr);
             }
         }
         // ADPCMLOG=1: a line whenever the ADPCM block starts or stops playing (frame, length left)
@@ -107,13 +113,13 @@ fn main() {
                 // ADPCMRAM=dir: the ADPCM RAM as each sample starts, dir/<frame>-<address>-<rate>.bin
                 if now && let Ok(dir) = std::env::var("ADPCMRAM") {
                     let (ram, addr, rate) = cd.adpcm().debug_view();
-                    let frame = clocks / u64::from(FRAME_CLOCKS);
+                    let frame = fr;
                     std::fs::write(format!("{dir}/{frame}-{addr:04X}-{rate:X}.bin"), ram).unwrap();
                 }
                 println!(
                     "adpcm {} at frame {} (length {:04X})",
                     if now { "starts" } else { "stops" },
-                    clocks / u64::from(FRAME_CLOCKS),
+                    fr,
                     cd.adpcm().length()
                 );
             }
@@ -124,19 +130,11 @@ fn main() {
         {
             for c in list.drain(..) {
                 let hex: Vec<String> = c.iter().map(|b| format!("{b:02X}")).collect();
-                println!(
-                    "cmd at frame {}: {}",
-                    clocks / u64::from(FRAME_CLOCKS),
-                    hex.join(" ")
-                );
+                println!("cmd at frame {}: {}", fr, hex.join(" "));
             }
         }
         if let Some(why) = e.stopped() {
-            println!(
-                "stopped at frame {}: {why} (PC={:04X})",
-                clocks / u64::from(FRAME_CLOCKS),
-                e.cpu.pc
-            );
+            println!("stopped at frame {}: {why} (PC={:04X})", fr, e.cpu.pc);
             break;
         }
         if clocks % 4096 < 16 {

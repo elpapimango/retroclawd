@@ -132,6 +132,8 @@ pub(crate) struct HostedMachine {
     cartridge_exit: Option<CartridgeExitPolicy>,
     /// Where the serial-bus printer's text is written at exit.
     printer_out: Option<PathBuf>,
+    /// False once the machine has not answered `GetFrameRate`: its frame is the metadata's, and it is not asked again.
+    reports_frame: std::cell::Cell<bool>,
 }
 
 impl Clone for HostedMachine {
@@ -150,6 +152,7 @@ impl Clone for HostedMachine {
             tape_exit: None,
             cartridge_exit: None,
             printer_out: None,
+            reports_frame: self.reports_frame.clone(),
         }
     }
 }
@@ -608,6 +611,7 @@ pub(crate) fn create_hosted_machine(
         tape_exit: None,
         cartridge_exit: None,
         printer_out: None,
+        reports_frame: std::cell::Cell::new(true),
     })
 }
 
@@ -1631,6 +1635,15 @@ impl Machine for HostedMachine {
     }
 
     fn frame_rate(&self) -> machine::FrameRate {
+        // a machine whose frame changes as it runs says so each time it is asked (`GetFrameRate`)
+        if self.reports_frame.get() {
+            match self.call_machine(MachineCommand::GetFrameRate) {
+                Ok(MachineResponse::FrameRate(num, den)) if num != 0 && den != 0 => {
+                    return machine::FrameRate { num, den };
+                }
+                _ => self.reports_frame.set(false),
+            }
+        }
         match self.metadata.frame_rate {
             (num, den) if num != 0 && den != 0 => machine::FrameRate { num, den },
             _ => machine::FrameRate::whole(u32::try_from(self.frame_hz()).unwrap_or(u32::MAX)),

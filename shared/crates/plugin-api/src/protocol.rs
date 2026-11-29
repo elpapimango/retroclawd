@@ -653,6 +653,10 @@ pub enum MachineCommand {
     /// Takes the first watched port access since the last call, answered as
     /// `MachineResponse::PortHit`.
     TakePortHit,
+    /// The frame the machine runs now, for a machine whose frame length can change as it runs (a console whose video
+    /// registers set it): answered with `FrameRate`, in the units of `MachineMetadata::frame_rate`. The host spends a frame
+    /// of that length and paces by it; a machine that does not answer keeps its metadata's rate.
+    GetFrameRate,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -660,6 +664,8 @@ pub enum MachineResponse {
     Ack,
     ClockHz(u64),
     FrameHz(u64),
+    /// Answer to `GetFrameRate`: (numerator, denominator) as `MachineMetadata::frame_rate`.
+    FrameRate(u32, u32),
     Step(StepResult),
     Halted(bool),
     Pc(u64),

@@ -86,8 +86,8 @@ compare = { mode = "similarity", max_mad = 2.0, reason = "scaling 256 to 512 col
 # S3: Zero Wing (RomM 8782) shows its title, then its demo follows the reference's: its start-up loading needs the drive's
 # record pace (fact D16: the next record at the first 16.25 ms step after the last was taken) and its title's 506-line video
 # frame cut to the encoder's 263 (fact V17); before either, the title came 46 frames late and the demo played another game.
-# RUN goes down at frame 398 here for the reference's 400: the two count frames apart by two (measured with a test disc whose
-# program the System Card loads and starts: the same frame in both only so). The demo moves every frame, so it shows; the
+# RUN goes down at frame 398 here for the reference's 400: with the System Card the two are two frames apart (measured with a test
+# disc whose program the System Card loads and starts: the same frame in both only so; the cause is not found, see pcengine-gaps.md). The demo moves every frame, so it shows; the
 # still screens of S1-S3 above do not need it.
 [[scenario]]
 id = "S3-zw-600"

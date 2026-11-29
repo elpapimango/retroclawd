@@ -27,7 +27,8 @@ Open:
   stretches without ADPCM too (the music or sound generator level, not checked).
 - Zero Wing's start-up and demo follow the reference since 2026-11-29: the drive gives the next record as soon as the last is taken,
   in 16.25 ms steps (fact D16), and a video frame is never longer than the encoder's (fact V17). Probe aids: `ADPCMLOG`, `ADPCMOUT`,
-  `ADPCMRAM`, `CDCMDS`. A frame-numbering note: the probe's `PRESS=398` matches `libretro_run.py`'s input at 400.
+  `ADPCMRAM`, `CDCMDS`. A frame-numbering note: with the System Card the probe's and `rcdd`'s `398` match `libretro_run.py`'s input at 400 (a test
+  disc's program starts at the same frame only so); the cause of those two frames is not found.
 - Timing: the reference has no seek time (D16), so neither has this machine; a read's first record comes after a fixed 1 047 324 master
   clocks and each further one at the first 16.25 ms step after the last was taken, as measured there, not the drive's 75 a second. The CD test tone starts 72 ms
   later and plays 2.4 sectors shorter than in the reference.
@@ -60,10 +61,14 @@ probe `VRAMOUT`, `libretro_run.py --vram-at`, the `timerpoll`, `hpos`, `vdcwait`
   reference's (one frame later there) from frame 10 on, at `$03` and `$0E`, before the demo starts; not followed further.
 - V15's 4 lines are a guess.
 - Since frames follow the encoder's length (fact V17, 2026-11-29; measured with `vblong` variants: 262 lines whenever the encoder
-  is at 262, also with the video controller's registers at 263-309), two games moved within the threshold: Bloody Wolf (7385) from
-  0.07 to 6.77 (no vertical shift: something a frame or two out of step; its 263-line frames had hidden a lead of about 2 frames) and
-  Bullfight Ring no Hasha (7204) from 0.12 to 7.46 (its picture, which runs past the frame's end, 2 rows higher); Toy Shop Boys went
-  from 4.28 to 1.89. Not followed further.
+  is at 262, also with the video controller's registers at 263-309), a game with the encoder at 262 runs 262-line frames. The probe
+  counted a frame as a fixed 263 lines (`FRAME_CLOCKS`), so Bloody Wolf and Bullfight Ring no Hasha (whose 263-line registers had hidden
+  this) drifted a frame every 262 against the reference and fell to 6.77 and 7.46; the probe now counts the video controller's frames
+  and both are back at 0.07 and 0.12 (the `vplace` card shows the picture's place equal in both for their registers).
+- **The host's frame follows the machine (2026-11-29).** A machine can now answer `MachineCommand::GetFrameRate` with the frame it
+  runs now; the host spends that many clocks a frame and paces by it (`plugin_bridge` asks once a frame, a machine that does not
+  answer keeps its metadata's rate). The PC Engine answers with the video controller's frame (262 or 263 lines), so `rcd` runs a
+  262-line game at 60.05 frames a second and `rcdd`'s frame numbers are the reference's.
 
 ## Other
 - **Populous** (a 256 KB card with 32 KB of battery RAM at banks `$40-$43`) and other cards with save RAM have no RAM bank.

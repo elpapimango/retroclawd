@@ -590,6 +590,11 @@ fn handle_machine_command(
     match command {
         MachineCommand::GetClockHz => Ok(MachineResponse::ClockHz(MASTER_HZ)),
         MachineCommand::GetFrameHz => Ok(MachineResponse::FrameHz(60)),
+        // the frame now running: the colour encoder's 262 or 263 lines (facts V16, V17), so the host's frames are the picture's
+        MachineCommand::GetFrameRate => Ok(MachineResponse::FrameRate(
+            MASTER_HZ as u32,
+            record.machine.frame_clocks(),
+        )),
         MachineCommand::RequestInterrupt => Ok(MachineResponse::Ack),
         MachineCommand::Reset => {
             record.machine.reset();

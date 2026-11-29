@@ -33,7 +33,7 @@ CD games: `rcd pcengine-cd --firmware auto --disc game.chd` (or `.cue`/`.iso`, `
 
 ## Tools
 
-`cargo run --release -p pcengine --example probe` (env `ROM`, `FRAMES`, `OUT` PPM, `PRESS=frame:Key,...`, `SUPERGRAFX`, `RC_TRACE`, `RC_TRACE_END`, `RAMOUT`,
+`cargo run --release -p pcengine --example probe` (env `ROM`, `FRAMES` (the video controller's frames, 262 or 263 lines, as the reference counts them), `OUT` PPM, `PRESS=frame:Key,...`, `SUPERGRAFX`, `RC_TRACE`, `RC_TRACE_END`, `RAMOUT`,
 `BRAMOUT`, `VRAMOUT` (compare with `libretro_run.py --vram-at`), `AUDIOOUT` WAV, `VRAMAT`); `scenarios/sweep.py` (games in probe and reference, `--side-by-side DIR`), `audio_compare.py`, `build.py` (the test cards: HuC6280 sources in `scenarios/cards/` built with `rcld` from retroclawd-tools, `RCLD=...`; `--compare` checks them byte for byte against the old Python assembler in the same file), `capture_pce_goldens.py`.
 Debugging recipe that found most defects: run the game in both, dump work RAM at the same frame (`libretro_run.py --ram-at`, probe `RAMOUT`) and
 see which zero-page variables differ.

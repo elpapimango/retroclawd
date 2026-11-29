@@ -1519,6 +1519,8 @@ fn handle_machine_command(
         MachineCommand::SetPortWatches { .. } => {
             Err("the C64 has no I/O-port space (every device is memory-mapped)".to_string())
         }
+        // the frame length is the metadata's, fixed
+        MachineCommand::GetFrameRate => Err("unsupported: GetFrameRate".to_string()),
         MachineCommand::TakePortHit => Ok(MachineResponse::PortHit(None)),
         MachineCommand::RenderFrame => {
             let (width, height, rgb) = record

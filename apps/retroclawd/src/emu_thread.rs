@@ -1195,7 +1195,9 @@ pub(crate) fn spawn(
     let join = thread::Builder::new()
         .name("emu".into())
         .spawn(move || {
-            let tick_duration = Duration::from_secs_f64(1.0 / machine.frame_rate().hz());
+            // the frame's length as the machine reports it; a machine whose frame changes as it runs (a console's video
+            // registers) is asked again every tick
+            let mut tick_duration = Duration::from_secs_f64(1.0 / machine.frame_rate().hz());
             let mut logged_halt = false;
             let diagnostics_enabled = debugger_enabled;
 
@@ -1571,6 +1573,7 @@ pub(crate) fn spawn(
                     logged_halt = halted;
                 }
 
+                tick_duration = Duration::from_secs_f64(1.0 / machine.frame_rate().hz());
                 // Fast-forward shortens the tick period instead of skipping
                 // work: every tick still steps the full cycle budget.
                 let period = if control.fast_forward {
@@ -1831,6 +1834,19 @@ mod tests {
         assert_eq!(rig.said(), ["Disk loaded: second.dsk", "Disk ejected"]);
         assert_eq!(rig.export(Export::Disk), Ok(None));
         assert_eq!(rig.disk_status().original, None);
+    }
+
+    /// A machine that reports its frame as it runs gets that frame's budget; one that does not keeps its metadata's.
+    #[test]
+    fn a_machine_that_reports_its_frame_gets_that_budget() {
+        let plain = Rig::new(MediaSettings::default());
+        assert_eq!(cycle_budget(&plain.machine), 1_000_000 / 50);
+        let mut rig = Rig::new(MediaSettings::default());
+        rig.machine
+            .try_key_event(test_machine_plugin_impl::FRAME_RATE_40_KEY, true)
+            .unwrap();
+        assert_eq!(cycle_budget(&rig.machine), 1_000_000 / 40);
+        assert_eq!(rig.machine.frame_rate().hz(), 40.0);
     }
 
     #[test]
