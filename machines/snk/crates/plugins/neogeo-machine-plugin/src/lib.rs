@@ -686,6 +686,7 @@ static PLUGIN: FnPlugin = FnPlugin {
     step: plugin_step_v1,
     halted: plugin_halted,
     pc: plugin_pc_wide_v1,
+    step_frame: None,
 };
 
 /// The machines of this family, for the host to link in.

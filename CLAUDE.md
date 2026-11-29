@@ -121,7 +121,7 @@ Goldens are never committed (a folder of your own, or RomM by hash); `rctools/sc
 fast loader now returns through the KERNAL's own SEARCHING/LOADING routines, and the C64 dead test's clock (the CIA TOD clock honours CRA
 `TODIN`, so a PAL machine left at 60 Hz runs at 5/6 speed, as VICE and the hardware do). The S6 frame-length gaps were closed 2026-10-19: each machine reports its exact
 frame through `Machine::frame_rate` / `MachineMetadata::frame_rate` (ZX81 312 x 207 T-states, its line corrected from 208 to 207; CPC
-79872; C64/C128 one raster frame, 19656 PAL), and the host paces and budgets by it. A machine whose frame changes as it runs answers `MachineCommand::GetFrameRate` (asked once a frame by `plugin_bridge`; the PC Engine's frame ends just before its vertical blank, every 262 or 263 lines, as the reference's does, 2026-11-29); one that does not answer keeps the metadata's. Details and the compare options are in `rctools/CLAUDE.md`.
+79872; C64/C128 one raster frame, 19656 PAL), and the host paces and budgets by it. A machine whose frame changes as it runs answers `MachineCommand::GetFrameRate` (asked once a frame by `plugin_bridge`; the PC Engine's frame ends just before its vertical blank, every 262 or 263 lines, as the reference's does, 2026-11-29); one that does not answer keeps the metadata's. A machine can also say in which instruction one of its frames ended (`MachinePlugin::step_frame`, `FnPlugin::step_frame`; `None` for the others): the host's frame then ends there, the clock budget doubled as a safety limit (the PC Engine does, fact M15). Details and the compare options are in `rctools/CLAUDE.md`.
 
 ## SNK Neo Geo (2026-10-31, updated 2026-11-27)
 

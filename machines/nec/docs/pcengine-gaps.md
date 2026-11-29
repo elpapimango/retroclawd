@@ -74,9 +74,9 @@ probe `VRAMOUT`, `libretro_run.py --vram-at`, the `timerpoll`, `hpos`, `vdcwait`
   runs now; the host spends that many clocks a frame and paces by it (`plugin_bridge` asks once a frame, a machine that does not
   answer keeps its metadata's rate). The PC Engine answers with the video controller's frame (262 or 263 lines), so `rcd` runs a
   262-line game at 60.05 frames a second and `rcdd`'s frame numbers are the reference's. A frame ends 100 master clocks before
-  the vertical blank (fact M15). Left: the first frame after power-on is worked out from the power-on registers, before the
-  System Card sets its own, and ends a few lines past the first blank (the System Card's frame counter is one ahead at frame 1
-  only).
+  the vertical blank (fact M15). The video controller's own frames and their latching are in since 2026-11-29 (fact V19), so the first frame after
+  power-on now ends where the reference's does (the System Card's RAM equal at frame 1). The machine also says in which instruction a frame ends (`step_frame`, fact M15), so a frame whose blank registers
+  move after it began ends where the reference's does: the System Card's frame counter matches at every frame from power-on.
 
 ## Other
 - **Populous** (a 256 KB card with 32 KB of battery RAM at banks `$40-$43`) and other cards with save RAM have no RAM bank.

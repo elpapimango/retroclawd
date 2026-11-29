@@ -46,6 +46,40 @@ pub struct Vdc {
     /// The colour encoder's frame (262 or 263 lines): a frame is never shorter (fact V16). Set by the machine every line.
     #[serde(skip)]
     min_lines: u16,
+    /// The controller's own frame (fact V19): its line counter, and the display height and frame length latched with
+    /// `active_start` when it began; a display the encoder's sync cut short blanks on the next line. Not in a save state:
+    /// `resync` rebuilds them from the registers and the encoder's line (exact while frames follow the encoder's).
+    #[serde(skip)]
+    vline: u16,
+    #[serde(skip)]
+    latched_height: u16,
+    #[serde(skip)]
+    latched_total: u16,
+    #[serde(skip)]
+    cut_blank: bool,
+    /// The controller's frame began at the encoder's sync (not of itself after its VCR lines).
+    #[serde(skip)]
+    from_sync: bool,
+}
+
+/// The controller's own frame (fact V19) for a save state: kept apart from `Vdc` so that older states still read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct VdcTiming {
+    vline: u16,
+    latched_height: u16,
+    latched_total: u16,
+    cut_blank: bool,
+    from_sync: bool,
+}
+
+impl VdcTiming {
+    /// A saved frame position in range (a frame is never past 1024 lines here, a display never past 512).
+    pub fn validate(&self) -> Result<(), String> {
+        if self.vline > 1024 || self.latched_height > 512 || self.latched_total > 1024 {
+            return Err("the video controller's frame in the save state is out of range".to_string());
+        }
+        Ok(())
+    }
 }
 
 mod serde_words {
@@ -67,7 +101,7 @@ impl Default for Vdc {
 impl Vdc {
     #[must_use]
     pub fn new() -> Self {
-        Self {
+        let mut v = Self {
             vram: vec![0; VRAM_WORDS],
             satb: vec![0; 256],
             reg: [0; 0x14],
@@ -83,7 +117,61 @@ impl Vdc {
             frame: 0,
             frame_total: 263,
             min_lines: 262,
+            vline: 0,
+            latched_height: 0,
+            latched_total: 0,
+            cut_blank: false,
+            from_sync: true,
+        };
+        // at power-on the display runs on past every sync, a blank on the line after it (fact V19): VDW reads as $1FF
+        v.reg[0x0D] = 0x1FF;
+        v.resync(0);
+        v
+    }
+
+    /// Sets the controller's own frame to be at line `line` of a frame begun with the registers as they are now: at
+    /// power-on, and after a save state is loaded (fact V19).
+    pub fn resync(&mut self, line: u16) {
+        self.frame_total = self.min_lines.max(262);
+        self.latch();
+        self.vline = line;
+        self.cut_blank = false;
+        self.from_sync = true;
+    }
+
+    /// The controller's own frame, for a save state.
+    #[must_use]
+    pub fn timing(&self) -> VdcTiming {
+        VdcTiming {
+            vline: self.vline,
+            latched_height: self.latched_height,
+            latched_total: self.latched_total,
+            cut_blank: self.cut_blank,
+            from_sync: self.from_sync,
         }
+    }
+
+    /// Takes back a saved frame position; refused when out of range (a frame is never past 1024 lines here).
+    pub fn set_timing(&mut self, t: VdcTiming) -> Result<(), String> {
+        t.validate()?;
+        self.vline = t.vline;
+        self.latched_height = t.latched_height;
+        self.latched_total = t.latched_total;
+        self.cut_blank = t.cut_blank;
+        self.from_sync = t.from_sync;
+        Ok(())
+    }
+
+    /// A new frame of the controller's own; its registers are latched 2 lines in (`latch`, fact V19).
+    fn restart(&mut self) {
+        self.vline = 0;
+    }
+
+    /// The vertical registers taken for the frame (fact V19).
+    fn latch(&mut self) {
+        self.active_start = self.active_start();
+        self.latched_height = self.display_height();
+        self.latched_total = self.active_start + self.latched_height + (self.reg[0x0E] & 0xFF);
     }
 
     /// The raw VRAM, for debuggers.
@@ -263,19 +351,58 @@ impl Vdc {
         vsw + vds + 2
     }
 
-    /// The line the vertical blank starts on: after the last active line, or on the frame's last line when the display
-    /// registers would carry the picture past the end of the frame (Drop Off: start 23 + 240 lines in a 263-line frame)
-    /// (fact V13).
+    /// Whether the next `start_line` (of encoder line `line`) raises the vertical blank (fact V19).
     #[must_use]
-    pub fn blank_line(&self) -> u16 {
-        (self.active_start + self.display_height()).min(self.frame_total.saturating_sub(1))
+    pub fn blank_at_next_start(&self, line: u16, encoder_lines: u16) -> bool {
+        self.lines_to_blank_limited(line, encoder_lines, 1) == 0
     }
 
-    /// The line the next frame's vertical blank starts on, from the registers as they are now (a frame latches them on its
-    /// first line).
+    /// How many `start_line` calls from now (0: the next) the vertical blank starts on, the next one being encoder line
+    /// `line` of the encoder's `encoder_lines`-line frames; later frames are taken with the registers as they are now (fact
+    /// V19). For the host's frame end.
     #[must_use]
-    pub fn next_blank_line(&self) -> u16 {
-        (self.active_start() + self.display_height()).min(self.min_lines.max(262) - 1)
+    pub fn lines_to_blank(&self, line: u16, encoder_lines: u16) -> u32 {
+        self.lines_to_blank_limited(line, encoder_lines, u32::from(encoder_lines.max(262)) * 2 + 4)
+    }
+
+    fn lines_to_blank_limited(&self, line: u16, encoder_lines: u16, limit: u32) -> u32 {
+        let lines = encoder_lines.max(262);
+        let (mut vline, mut start, mut height, mut total, mut cut, mut from_sync) = (
+            self.vline,
+            self.active_start,
+            self.latched_height,
+            self.latched_total,
+            self.cut_blank,
+            self.from_sync,
+        );
+        let mut l = line % lines;
+        for k in 0..limit {
+            let mut blank = std::mem::take(&mut cut);
+            if l == 0 {
+                if vline == start + height {
+                    blank = true;
+                } else if (from_sync && vline >= start && vline < start + height) || vline + 1 == start + height {
+                    cut = true;
+                }
+                from_sync = true;
+                vline = 0;
+            } else if vline >= total {
+                blank |= vline == start + height;
+                from_sync = false;
+                vline = 0;
+            }
+            if vline == 2 {
+                start = self.active_start();
+                height = self.display_height();
+                total = start + height + (self.reg[0x0E] & 0xFF);
+            }
+            if blank || vline == start + height {
+                return k;
+            }
+            vline += 1;
+            l = (l + 1) % lines;
+        }
+        u32::from(lines)
     }
 
     /// The colour encoder's frame length in lines (262 or 263), the shortest frame (fact V16).
@@ -287,12 +414,33 @@ impl Vdc {
     /// Sets the line-based status flags and, for an active line, draws it into `out` (palette indexes, one per
     /// dot, `display_width()` of them) and returns its row within the picture (0 for the first active line).
     pub fn start_line(&mut self, line: u16, out: &mut Vec<u16>) -> Option<u16> {
+        // a display the last sync cut short blanks on this line (fact V19)
+        let mut blank = std::mem::take(&mut self.cut_blank);
+        let end = self.active_start + self.latched_height;
         if line == 0 {
             self.frame = self.frame.wrapping_add(1);
-            self.active_start = self.active_start();
-            // the colour encoder's sync starts every frame: whatever the registers add up to, the frame has the
-            // encoder's length, longer (fact V16) or shorter (fact V17)
+            // the colour encoder's sync starts every frame of its own (262 or 263 lines, facts V16, V17) and restarts the
+            // controller's (fact V19): a display it ends exactly blanks now; one it cuts short blanks on the next line when
+            // that frame began at the last sync, and not when it began of itself in the middle of the encoder's frame
             self.frame_total = self.min_lines.max(262);
+            if self.vline == end {
+                blank = true;
+            } else if (self.from_sync && self.vline >= self.active_start && self.vline < end) || self.vline + 1 == end {
+                self.cut_blank = true;
+            }
+            self.restart();
+            self.from_sync = true;
+        } else if self.vline >= self.latched_total {
+            // the controller's frame ends of itself after start + height + VCR lines; with VCR 0 that is the blank's line
+            // (fact V19)
+            blank |= self.vline == end;
+            self.restart();
+            self.from_sync = false;
+        }
+        let line = self.vline;
+        self.vline = self.vline.saturating_add(1);
+        if line == 2 {
+            self.latch();
         }
         if self.satb_busy > 0 {
             self.satb_busy -= 1;
@@ -301,7 +449,7 @@ impl Vdc {
             }
         }
         let start = self.active_start;
-        let height = self.display_height();
+        let height = self.latched_height;
         let active = line >= start && line < start + height;
         // raster compare: the counter is 64 on the first active line
         if line >= start {
@@ -310,8 +458,7 @@ impl Vdc {
                 self.status |= ST_RR;
             }
         }
-        let blank_line = self.blank_line();
-        if line == blank_line {
+        if blank || line == start + height {
             if self.reg[5] & 8 != 0 {
                 self.status |= ST_VD;
             }
@@ -475,6 +622,110 @@ mod tests {
         v.write(0, r);
         v.write(2, value as u8);
         v.write(3, (value >> 8) as u8);
+    }
+
+    /// Runs the controller line by line from `from` (an encoder line) for `lines` lines in 262-line encoder frames, applying
+    /// `writes` (encoder line, register, value) as it goes; returns the encoder lines (counted from the start) whose start
+    /// raised the vertical blank.
+    fn blanks(v: &mut Vdc, from: u32, lines: u32, writes: &[(u32, u8, u16)]) -> Vec<u32> {
+        let mut out = Vec::new();
+        let mut buf = Vec::new();
+        v.set_min_lines(262);
+        setup_reg(v, 5, 8); // the blank's flag on
+        for n in 0..lines {
+            for &(at, r, val) in writes {
+                if at == n {
+                    setup_reg(v, r, val);
+                }
+            }
+            v.start_line(((from + n) % 262) as u16, &mut buf);
+            if v.read(0) & ST_VD != 0 {
+                out.push(n);
+            }
+        }
+        out
+    }
+
+    fn usual(v: &mut Vdc) {
+        setup_reg(v, 0x0C, 0x0F02);
+        setup_reg(v, 0x0D, 0x00EF);
+        setup_reg(v, 0x0E, 3);
+    }
+
+    fn gaps(b: &[u32]) -> Vec<u32> {
+        b.windows(2).map(|w| w[1] - w[0]).collect()
+    }
+
+    /// Fact V19, as measured in Beetle PCE Fast with the `latch` cards (lines between vertical blanks).
+    #[test]
+    fn the_vertical_registers_take_effect_at_the_next_frame_start() {
+        // steady with the usual registers: a blank on line 259 of every 262
+        let mut v = Vdc::new();
+        usual(&mut v);
+        let b = blanks(&mut v, 0, 262 * 6, &[]);
+        assert_eq!(&b[1..4], &[259 + 262, 259 + 524, 259 + 786]);
+        // VDW $7F written just after a blank: the next blank on line 147 of the next frame, then every 262 lines (the
+        // controller's second frame of 150 lines is still before its display when the encoder's sync restarts it)
+        let mut v = Vdc::new();
+        usual(&mut v);
+        let b = blanks(&mut v, 0, 262 * 6, &[(262 + 260, 0x0D, 0x7F)]);
+        assert_eq!(gaps(&b[1..])[..3], [150, 262, 262]);
+        // the same written mid-display (line 166): that frame keeps its height, the next has the new one
+        let mut v = Vdc::new();
+        usual(&mut v);
+        let b = blanks(&mut v, 0, 262 * 6, &[(262 + 166, 0x0D, 0x7F)]);
+        assert_eq!(gaps(&b[1..])[..2], [150, 262]);
+    }
+
+    /// Fact V19: a short frame repeats within the encoder's (start + height + VCR lines), the encoder's sync restarting it.
+    #[test]
+    fn a_short_frame_repeats_until_the_encoder_restarts_it() {
+        for (vdw, want) in [(0x3Fu16, vec![86, 86, 90, 86, 86, 90]), (0x5F, vec![118, 144, 118, 144])] {
+            let mut v = Vdc::new();
+            usual(&mut v);
+            let b = blanks(&mut v, 0, 262 * 7, &[(262 + 260, 0x0D, vdw)]);
+            let g = gaps(&b);
+            let first = g.iter().position(|&x| x == 262 - 259 + 19 + vdw as u32 + 1).unwrap();
+            assert_eq!(&g[first + 1..first + 1 + want.len()], &want[..], "VDW {vdw:02X}");
+        }
+        // VCR 0: start + height alone (19 + 11 = 30)
+        let mut v = Vdc::new();
+        usual(&mut v);
+        let b = blanks(&mut v, 0, 262 * 3, &[(262 + 260, 0x0D, 0x0A), (262 + 260, 0x0E, 0)]);
+        assert!(gaps(&b).windows(3).any(|w| w == [30, 30, 30]), "{:?}", gaps(&b));
+    }
+
+    /// Fact V19: the registers are latched 2 lines into the frame: VDW $7F written on line 1 still makes that frame's blank
+    /// line 147; written on line 2 it waits for the next frame (the `l_` cards).
+    #[test]
+    fn the_registers_are_latched_two_lines_into_the_frame() {
+        // a write applied before `start_line(n)` is one made during line n - 1
+        for (at, first) in [(2u32, 147u32), (3, 259)] {
+            let mut v = Vdc::new();
+            usual(&mut v);
+            let b = blanks(&mut v, 0, 262 * 4, &[(262 + at, 0x0D, 0x7F)]);
+            assert_eq!(b[1], 262 + first, "written on line {at}");
+        }
+    }
+
+    /// Fact V19: at the sync a display of a frame that began of itself is cut without a blank, unless it would have ended on
+    /// the next line anyway (VPR 0, VDW $7F: 2 + 128 lines, frames of 133: blanks 133, 133, then 129 lines apart).
+    #[test]
+    fn a_display_ending_on_the_line_after_the_sync_still_blanks() {
+        let mut v = Vdc::new();
+        usual(&mut v);
+        let b = blanks(&mut v, 0, 262 * 6, &[(262 + 260, 0x0C, 0x0000), (262 + 260, 0x0D, 0x7F)]);
+        let g = gaps(&b[1..]);
+        assert!(g.windows(4).any(|w| w == [133, 129, 133, 129]), "{g:?}");
+    }
+
+    /// Fact V19: a display the encoder's sync cuts short ends with a blank on the next line (VPR $1702: 27 + 240 lines).
+    #[test]
+    fn a_display_cut_by_the_sync_blanks_on_the_next_line() {
+        let mut v = Vdc::new();
+        usual(&mut v);
+        let b = blanks(&mut v, 0, 262 * 6, &[(262 + 260, 0x0C, 0x1702)]);
+        assert_eq!(gaps(&b[1..])[..3], [262 - 259 + 263, 262, 262]);
     }
 
     /// After Burner II's registers add up to 259 lines; the frame is the colour encoder's 263 (fact V16).

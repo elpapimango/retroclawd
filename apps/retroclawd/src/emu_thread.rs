@@ -226,7 +226,7 @@ fn budget_for(clock_hz: u64, rate: machine::FrameRate) -> u64 {
 /// site always passes `|_| false`, unconditionally, so a speculative clone
 /// can never trigger or be stopped by a real-machine breakpoint.
 pub(crate) fn advance_one_frame(
-    m: &mut dyn Machine,
+    m: &mut HostedMachine,
     mut should_break: impl FnMut(&dyn Machine) -> bool,
 ) -> u64 {
     // Once per tick, matching real hardware's frame interrupt (see
@@ -237,7 +237,7 @@ pub(crate) fn advance_one_frame(
     // chance to wake back up.
     m.request_interrupt();
 
-    let budget = cycle_budget(&*m);
+    let budget = frame_budget(m);
     let mut spent = 0u64;
     // Deliberately does NOT break early on `m.halted()` -- root cause of a
     // real, reported audio-skipping bug, found by reading `ZxSpectrum::
@@ -260,11 +260,19 @@ pub(crate) fn advance_one_frame(
         if should_break(m) {
             break;
         }
-        if spent >= budget {
+        // a machine that says where its frames end ends the host's frame there
+        if m.take_frame_end() || spent >= budget {
             break;
         }
     }
     spent
+}
+
+/// The most a frame may spend: `cycle_budget`, or for a machine that says where its frames end (a register write can move
+/// that end after the frame began) twice that, a safety limit only.
+fn frame_budget(m: &HostedMachine) -> u64 {
+    let budget = cycle_budget(m);
+    if m.ends_frames() { budget * 2 } else { budget }
 }
 /// Debugger-enabled sibling to `advance_one_frame`: same frame interrupt +
 /// full cycle-budget stepping, but checks debugger breakpoints after each
@@ -273,7 +281,7 @@ pub(crate) fn advance_one_frame(
 fn advance_one_frame_with_debugger(m: &mut HostedMachine, dbg: &mut DebuggerLink) -> u64 {
     m.request_interrupt();
 
-    let budget = cycle_budget(&*m);
+    let budget = frame_budget(m);
     let mut spent = 0u64;
     loop {
         let cycles = m.step() as u64;
@@ -282,7 +290,7 @@ fn advance_one_frame_with_debugger(m: &mut HostedMachine, dbg: &mut DebuggerLink
         if dbg.on_post_step_running(m) {
             break;
         }
-        if spent >= budget {
+        if m.take_frame_end() || spent >= budget {
             break;
         }
     }
@@ -1834,6 +1842,21 @@ mod tests {
         assert_eq!(rig.said(), ["Disk loaded: second.dsk", "Disk ejected"]);
         assert_eq!(rig.export(Export::Disk), Ok(None));
         assert_eq!(rig.disk_status().original, None);
+    }
+
+    /// A machine that says where its frames end ends the host's frame there (here every 100 instructions).
+    #[test]
+    fn a_machine_that_says_where_its_frames_end_ends_the_host_s_frame_there() {
+        let mut rig = Rig::new(MediaSettings::default());
+        let whole = advance_one_frame(&mut rig.machine, |_| false);
+        rig.machine
+            .try_key_event(test_machine_plugin_impl::FRAME_EVERY_100_KEY, true)
+            .unwrap();
+        let first = advance_one_frame(&mut rig.machine, |_| false);
+        let second = advance_one_frame(&mut rig.machine, |_| false);
+        assert_eq!(whole, 1_000_000 / 50, "without frame ends: the clock budget");
+        assert!(first <= 400, "{first}");
+        assert_eq!(second, 100 * 4, "100 instructions of 4 cycles");
     }
 
     /// A machine that reports its frame as it runs gets that frame's budget; one that does not keeps its metadata's.
