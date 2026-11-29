@@ -54,13 +54,21 @@ fn main() {
     }
     let mut clocks = 0u64;
     let mut audio: Vec<f32> = Vec::new();
-    // PRESS=frame:Key,frame:Key... holds a key from that frame on (prefix `-` to release)
-    let presses: Vec<(u64, String)> = std::env::var("PRESS")
+    // PRESS=frame:Key,frame:Key... holds a key from that frame on (prefix `-` to release); `frame.line:Key` from that line of
+    // the frame (the video controller's line, 0 at the frame's start)
+    let mut presses: Vec<(u64, u32, String, bool)> = std::env::var("PRESS")
         .unwrap_or_default()
         .split(',')
         .filter_map(|p| {
-            p.split_once(':')
-                .map(|(f, k)| (f.parse().unwrap_or(0), k.to_string()))
+            p.split_once(':').map(|(f, k)| {
+                let (frame, line) = f.split_once('.').unwrap_or((f, "0"));
+                (
+                    frame.parse().unwrap_or(0),
+                    line.parse().unwrap_or(0),
+                    k.to_string(),
+                    false,
+                )
+            })
         })
         .collect();
     let adpcm_log = std::env::var("ADPCMLOG").is_ok();
@@ -80,23 +88,32 @@ fn main() {
     let mut fade_was = 0u8;
     // frames are the video controller's own (262 or 263 lines, fact V17), as the reference counts them; a fixed 263-line
     // unit drifts a frame every 262 against a 262-line game
-    let f0 = e.vdc().frame;
-    let vframe = |e: &PcEngine| u64::from(e.vdc().frame.wrapping_sub(f0));
-    let mut last_frame = u64::MAX;
-    while vframe(&e) < frames {
-        let now = vframe(&e);
-        let new_frame = now != last_frame;
-        last_frame = now;
-        for (f, k) in &presses {
-            if now == *f && new_frame {
+    // frames end where the vertical blank starts, as the host's and the reference's do: each frame spends the clocks to the
+    // next blank as counted at its start
+    let mut vf = 0u64;
+    let mut budget = u64::from(e.clocks_to_frame_end());
+    let mut spent = 0u64;
+    while vf < frames {
+        let now = vf;
+        let line = e.line();
+        for (f, l, k, done) in &mut presses {
+            if !*done && (now > *f || (now == *f && line >= *l)) {
+                *done = true;
                 match k.strip_prefix('-') {
                     Some(key) => e.set_key(key, false),
                     None => e.set_key(k, true),
                 };
             }
         }
-        clocks += u64::from(e.step());
-        let fr = vframe(&e);
+        let c = u64::from(e.step());
+        clocks += c;
+        spent += c;
+        if spent >= budget {
+            vf += 1;
+            spent = 0;
+            budget = u64::from(e.clocks_to_frame_end());
+        }
+        let fr = vf;
         // ADPCMLOG=1 also prints each new value of the fade register $180F
         if adpcm_log && let Some(cd) = e.cd_mut() {
             let f = cd.read(0x180F);

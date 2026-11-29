@@ -27,8 +27,9 @@ Open:
   stretches without ADPCM too (the music or sound generator level, not checked).
 - Zero Wing's start-up and demo follow the reference since 2026-11-29: the drive gives the next record as soon as the last is taken,
   in 16.25 ms steps (fact D16), and a video frame is never longer than the encoder's (fact V17). Probe aids: `ADPCMLOG`, `ADPCMOUT`,
-  `ADPCMRAM`, `CDCMDS`. A frame-numbering note: with the System Card the probe's and `rcdd`'s `398` match `libretro_run.py`'s input at 400 (a test
-  disc's program starts at the same frame only so); the cause of those two frames is not found.
+  `ADPCMRAM`, `CDCMDS`. Frame numbering: `libretro_run.py` counts frames from 1, so its input at 400 is the probe's and `rcdd`'s 399. The
+  second frame the System Card needed before (398) is solved (fact M15, 2026-11-29): frames ended at line 0, after the blank, so a
+  press missed the System Card's blank-time pad read; they now end just before the blank, as the reference's do.
 - Timing: the reference has no seek time (D16), so neither has this machine; a read's first record comes after a fixed 1 047 324 master
   clocks and each further one at the first 16.25 ms step after the last was taken, as measured there, not the drive's 75 a second. The CD test tone starts 72 ms
   later and plays 2.4 sectors shorter than in the reference.
@@ -68,7 +69,10 @@ probe `VRAMOUT`, `libretro_run.py --vram-at`, the `timerpoll`, `hpos`, `vdcwait`
 - **The host's frame follows the machine (2026-11-29).** A machine can now answer `MachineCommand::GetFrameRate` with the frame it
   runs now; the host spends that many clocks a frame and paces by it (`plugin_bridge` asks once a frame, a machine that does not
   answer keeps its metadata's rate). The PC Engine answers with the video controller's frame (262 or 263 lines), so `rcd` runs a
-  262-line game at 60.05 frames a second and `rcdd`'s frame numbers are the reference's.
+  262-line game at 60.05 frames a second and `rcdd`'s frame numbers are the reference's. A frame ends 100 master clocks before
+  the vertical blank (fact M15). Left: the first frame after power-on is worked out from the power-on registers, before the
+  System Card sets its own, and ends a few lines past the first blank (the System Card's frame counter is one ahead at frame 1
+  only).
 
 ## Other
 - **Populous** (a 256 KB card with 32 KB of battery RAM at banks `$40-$43`) and other cards with save RAM have no RAM bank.

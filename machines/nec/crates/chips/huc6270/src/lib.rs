@@ -270,6 +270,21 @@ impl Vdc {
         vsw + vds + 2
     }
 
+    /// The line the vertical blank starts on: after the last active line, or on the frame's last line when the display
+    /// registers would carry the picture past the end of the frame (Drop Off: start 23 + 240 lines in a 263-line frame)
+    /// (fact V13).
+    #[must_use]
+    pub fn blank_line(&self) -> u16 {
+        (self.active_start + self.display_height()).min(self.frame_total.saturating_sub(1))
+    }
+
+    /// The line the next frame's vertical blank starts on, from the registers as they are now (a frame latches them on its
+    /// first line).
+    #[must_use]
+    pub fn next_blank_line(&self) -> u16 {
+        (self.active_start() + self.display_height()).min(self.min_lines.max(262) - 1)
+    }
+
     /// The colour encoder's frame length in lines (262 or 263), the shortest frame (fact V16).
     pub fn set_min_lines(&mut self, lines: u16) {
         self.min_lines = lines;
@@ -302,9 +317,7 @@ impl Vdc {
                 self.status |= ST_RR;
             }
         }
-        // the vertical blank starts after the last active line, or on the frame's last line when the display registers
-        // would carry the picture past the end of the frame (Drop Off: start 23 + 240 lines in a 263-line frame) (fact V13)
-        let blank_line = (start + height).min(self.frame_total.saturating_sub(1));
+        let blank_line = self.blank_line();
         if line == blank_line {
             if self.reg[5] & 8 != 0 {
                 self.status |= ST_VD;

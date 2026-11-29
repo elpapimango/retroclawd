@@ -590,10 +590,12 @@ fn handle_machine_command(
     match command {
         MachineCommand::GetClockHz => Ok(MachineResponse::ClockHz(MASTER_HZ)),
         MachineCommand::GetFrameHz => Ok(MachineResponse::FrameHz(60)),
-        // the frame now running: the colour encoder's 262 or 263 lines (facts V16, V17), so the host's frames are the picture's
+        // the frame now running ends just before the vertical blank starts, as the reference's do (fact M15: a press set between
+        // frames reaches the System Card's blank-time pad read); asked at each frame's start it is the colour encoder's 262 or
+        // 263 lines (facts V16, V17), less what the last instruction ran past
         MachineCommand::GetFrameRate => Ok(MachineResponse::FrameRate(
             MASTER_HZ as u32,
-            record.machine.frame_clocks(),
+            record.machine.clocks_to_frame_end(),
         )),
         MachineCommand::RequestInterrupt => Ok(MachineResponse::Ack),
         MachineCommand::Reset => {

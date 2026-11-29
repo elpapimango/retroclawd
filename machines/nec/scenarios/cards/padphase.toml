@@ -1,0 +1,7 @@
+machine = "pcengine"
+name = "padphase"
+entry = "start"
+fill = 0xEA
+
+[[input]]
+asm = ["padphase.asm"]
