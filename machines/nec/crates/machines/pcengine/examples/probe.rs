@@ -89,11 +89,8 @@ fn main() {
     let mut fade_was = 0u8;
     // frames are the video controller's own (262 or 263 lines, fact V17), as the reference counts them; a fixed 263-line
     // unit drifts a frame every 262 against a 262-line game
-    // frames end where the vertical blank starts, as the host's and the reference's do: each frame spends the clocks to the
-    // next blank as counted at its start
+    // frames end just before the vertical blank, where the machine says (fact M15), as the host's and the reference's do
     let mut vf = 0u64;
-    let mut budget = u64::from(e.clocks_to_frame_end());
-    let mut spent = 0u64;
     while vf < frames {
         let now = vf;
         let line = e.line();
@@ -106,13 +103,10 @@ fn main() {
                 };
             }
         }
-        let c = u64::from(e.step());
-        clocks += c;
-        spent += c;
-        if spent >= budget {
+        let (c, end) = e.step_frame();
+        clocks += u64::from(c);
+        if end {
             vf += 1;
-            spent = 0;
-            budget = u64::from(e.clocks_to_frame_end());
         }
         let fr = vf;
         // ADPCMLOG=1 also prints each new value of the fade register $180F

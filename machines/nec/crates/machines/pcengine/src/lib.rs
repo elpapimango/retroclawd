@@ -30,7 +30,7 @@ const CANVAS_H: usize = 243;
 const WINDOW_FIRST_LINE: i32 = 16;
 /// The line the machine starts on at power-on and reset: with the cleared registers the vertical blank is line 3 of a
 /// 262-line frame, so the first one comes 259 lines after the start, as in the reference (fact C6).
-const POWER_ON_LINE: u32 = 6;
+const POWER_ON_LINE: u32 = 3;
 /// Timer: one tick every 1024 high-speed CPU cycles.
 const TIMER_CLOCKS: u32 = 3072;
 /// A read of the timer counter falls this many CPU cycles after the start of its instruction (the last cycle of
@@ -474,7 +474,9 @@ impl Bus for SysBus<'_> {
 }
 
 /// The save state's magic and format: 2 since the backup unit.
-const STATE_MAGIC: &[u8] = b"RCPC\x03";
+const STATE_MAGIC: &[u8] = b"RCPC\x04";
+/// Format 3: the same state without the video controllers' own frames (fact V19), rebuilt from the registers on load.
+const STATE_MAGIC_V3: &[u8] = b"RCPC\x03";
 const STATE_MAGIC_V2: &[u8] = b"RCPC\x02";
 
 /// Format 2: the HuCard console before the CD unit.
@@ -519,6 +521,8 @@ pub struct PcEngine {
     line_clock: u32,
     canvas: Vec<u8>,
     line_buf: Vec<u16>,
+    /// A frame end (`FRAME_END_LEAD` before the blank, fact M15) was passed since the last `take_frame_end`.
+    frame_end: bool,
 }
 
 impl PcEngine {
@@ -563,6 +567,7 @@ impl PcEngine {
             line_clock: 0,
             canvas: vec![0; CANVAS_W * CANVAS_H * 3],
             line_buf: Vec::new(),
+            frame_end: false,
         };
         e.reset();
         Ok(e)
@@ -610,6 +615,7 @@ impl PcEngine {
         if on {
             self.hw.sgx = Some(Box::new(Sgx::new()));
             self.hw.ram = vec![0; 0x8000];
+            self.resync_video();
         } else {
             self.hw.sgx = None;
             self.hw.ram = vec![0; 0x2000];
@@ -657,6 +663,16 @@ impl PcEngine {
         self.cpu.reset(&mut bus);
         self.line = POWER_ON_LINE;
         self.line_clock = 0;
+        self.resync_video();
+    }
+
+    /// Puts the video controllers' own frames at the encoder's line (fact V19): after power-on, a reset or a loaded state.
+    fn resync_video(&mut self) {
+        let line = self.line as u16;
+        self.hw.vdc.resync(line);
+        if let Some(s) = &mut self.hw.sgx {
+            s.vdc2.resync(line);
+        }
     }
 
     /// Runs one instruction (or interrupt entry); returns the master clocks it took.
@@ -693,11 +709,38 @@ impl PcEngine {
                 }
             }
         }
-        self.line_clock += master;
-        while self.line_clock >= LINE_CLOCKS {
-            self.line_clock -= LINE_CLOCKS;
-            self.next_line();
+        // the lines, noting a frame end: `FRAME_END_LEAD` before a line whose start raises the blank (fact M15)
+        let end_at = LINE_CLOCKS - FRAME_END_LEAD;
+        let mut left = master;
+        while left > 0 {
+            let step = left.min(LINE_CLOCKS - self.line_clock);
+            if self.line_clock < end_at
+                && self.line_clock + step >= end_at
+                && self
+                    .hw
+                    .vdc
+                    .blank_at_next_start(self.line as u16, self.hw.vce.lines())
+            {
+                self.frame_end = true;
+            }
+            self.line_clock += step;
+            left -= step;
+            if self.line_clock >= LINE_CLOCKS {
+                self.line_clock -= LINE_CLOCKS;
+                self.next_line();
+            }
         }
+    }
+
+    /// Whether a frame end was passed since the last call (fact M15); the host ends its frame there.
+    pub fn take_frame_end(&mut self) -> bool {
+        std::mem::take(&mut self.frame_end)
+    }
+
+    /// One instruction, and whether a frame end was passed in it (fact M15).
+    pub fn step_frame(&mut self) -> (u32, bool) {
+        let clocks = self.step();
+        (clocks, self.take_frame_end())
     }
 
     fn next_line(&mut self) {
@@ -844,16 +887,11 @@ impl PcEngine {
     /// so its frames end where the reference's do and keep doing so after an instruction runs past the end.
     #[must_use]
     pub fn clocks_to_blank(&self) -> u32 {
-        // `line` is the next line to start; the blank starts when `start_line(blank_line)` runs, at a line's beginning
-        let lines = u32::from(self.hw.vdc.frame_lines()).max(1);
-        let line = self.line % lines;
-        let this = u32::from(self.hw.vdc.blank_line());
-        let ahead = if line <= this && self.hw.vdc.frame > 0 {
-            this - line
-        } else {
-            // this frame's blank has passed (or no frame has begun yet): the next frame's, from the registers now
-            lines - line + u32::from(self.hw.vdc.next_blank_line())
-        };
+        // `line` is the next line to start; the blank starts with a line's start (fact V19)
+        let ahead = self
+            .hw
+            .vdc
+            .lines_to_blank(self.line as u16, self.hw.vce.lines());
         ahead * LINE_CLOCKS + (LINE_CLOCKS - self.line_clock)
     }
 
@@ -955,6 +993,15 @@ impl PcEngine {
             bincode::serde::encode_to_vec(&state, bincode::config::standard())
                 .expect("state encodes"),
         );
+        // format 4: the video controllers' own frames follow (fact V19)
+        let timing = (
+            self.hw.vdc.timing(),
+            self.hw.sgx.as_ref().map(|s| s.vdc2.timing()),
+        );
+        out.extend(
+            bincode::serde::encode_to_vec(timing, bincode::config::standard())
+                .expect("timing encodes"),
+        );
         out
     }
 
@@ -966,6 +1013,8 @@ impl PcEngine {
             );
         }
         let config = bincode::config::standard();
+        // format 4 carries the video controllers' own frames after the state; older formats rebuild them (fact V19)
+        let mut timing: Option<(huc6270::VdcTiming, Option<huc6270::VdcTiming>)> = None;
         let state = if let Some(body) = bytes.strip_prefix(STATE_MAGIC_V2) {
             let (v2, _): (SaveStateV2, usize) = bincode::serde::decode_from_slice(body, config)
                 .map_err(|e| format!("corrupt save state: {e}"))?;
@@ -980,14 +1029,29 @@ impl PcEngine {
                 disc_id: None,
                 card_hash: self.card_hash,
             }
+        } else if let Some(body) = bytes.strip_prefix(STATE_MAGIC_V3) {
+            bincode::serde::decode_from_slice::<SaveState, _>(body, config)
+                .map_err(|e| format!("corrupt save state: {e}"))?
+                .0
         } else {
             let body = bytes
                 .strip_prefix(STATE_MAGIC)
                 .ok_or_else(|| "not a PC Engine save state".to_string())?;
-            bincode::serde::decode_from_slice::<SaveState, _>(body, config)
-                .map_err(|e| format!("corrupt save state: {e}"))?
-                .0
+            let (state, used) = bincode::serde::decode_from_slice::<SaveState, _>(body, config)
+                .map_err(|e| format!("corrupt save state: {e}"))?;
+            timing = Some(
+                bincode::serde::decode_from_slice(&body[used..], config)
+                    .map_err(|e| format!("corrupt save state: {e}"))?
+                    .0,
+            );
+            state
         };
+        if let Some((a, b)) = &timing {
+            a.validate()?;
+            if let Some(b) = b {
+                b.validate()?;
+            }
+        }
         if state.card_len != self.card.len() || state.card_hash != self.card_hash {
             return Err(if self.hw.cd.is_some() {
                 "the save state is for a different System Card".to_string()
@@ -1022,6 +1086,15 @@ impl PcEngine {
         self.line = state.line;
         self.line_clock = state.line_clock;
         self.card.set_block(state.block);
+        match timing {
+            Some((vdc, vdc2)) => {
+                self.hw.vdc.set_timing(vdc)?;
+                if let (Some(s), Some(t)) = (&mut self.hw.sgx, vdc2) {
+                    s.vdc2.set_timing(t)?;
+                }
+            }
+            None => self.resync_video(),
+        }
         Ok(())
     }
 }
@@ -1140,6 +1213,39 @@ mod tests {
         assert_eq!(e.clocks_to_frame_end(), e.frame_clocks() - FRAME_END_LEAD);
         e.advance(e.clocks_to_frame_end());
         assert_eq!(e.clocks_to_frame_end(), e.frame_clocks());
+    }
+
+    /// The machine says where each frame ends as it runs (fact M15): `FRAME_END_LEAD` before the blank, also when registers
+    /// set after the frame began move the blank (the System Card's at frame 2), which a length worked out at the frame's
+    /// start cannot follow.
+    #[test]
+    fn the_frame_end_is_flagged_where_the_blank_comes() {
+        let mut e = PcEngine::from_card(tiny_card(), Console::PcEngine).unwrap();
+        let c = e.clocks_to_frame_end();
+        e.advance(c - 1);
+        assert!(!e.take_frame_end(), "not yet");
+        e.advance(1);
+        assert!(e.take_frame_end(), "the first frame ends");
+        // the next frame begins with the power-on registers (a blank after the sync); the usual ones set on its line 1
+        // are latched on line 2 and put the blank on line 259 of this very frame
+        let predicted = e.clocks_to_frame_end();
+        e.advance(LINE_CLOCKS);
+        e.hw.vdc.write(0, 0x0C);
+        e.hw.vdc.write(2, 0x02);
+        e.hw.vdc.write(3, 0x0F);
+        e.hw.vdc.write(0, 0x0D);
+        e.hw.vdc.write(2, 0xEF);
+        e.hw.vdc.write(3, 0x00);
+        let mut spent = LINE_CLOCKS;
+        while !e.take_frame_end() {
+            e.advance(1);
+            spent += 1;
+            assert!(spent < predicted * 2, "no frame end");
+        }
+        assert!(
+            spent < predicted,
+            "the frame ended at the blank the new registers put earlier: {spent} < {predicted}"
+        );
     }
 
     /// The frame the host should spend is the video controller's current one: 262 or 263 lines as the colour encoder says

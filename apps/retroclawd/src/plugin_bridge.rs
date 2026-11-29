@@ -134,6 +134,10 @@ pub(crate) struct HostedMachine {
     printer_out: Option<PathBuf>,
     /// False once the machine has not answered `GetFrameRate`: its frame is the metadata's, and it is not asked again.
     reports_frame: std::cell::Cell<bool>,
+    /// The machine said a frame of its own ended in an instruction since `take_frame_end` (`MachinePlugin::step_frame`).
+    frame_end: bool,
+    /// It has said so at least once: the host's frames end there, the clock budget only a safety limit.
+    ends_frames: bool,
 }
 
 impl Clone for HostedMachine {
@@ -153,6 +157,8 @@ impl Clone for HostedMachine {
             cartridge_exit: None,
             printer_out: None,
             reports_frame: self.reports_frame.clone(),
+            frame_end: false,
+            ends_frames: self.ends_frames,
         }
     }
 }
@@ -237,6 +243,10 @@ impl PluginBackend {
 
     fn step_fast(&self, instance: MachineInstanceHandle) -> u32 {
         self.plugin.step(instance)
+    }
+
+    fn step_frame_fast(&self, instance: MachineInstanceHandle) -> (u32, bool) {
+        self.plugin.step_frame(instance)
     }
 
     fn halted_fast(&self, instance: MachineInstanceHandle) -> bool {
@@ -612,6 +622,8 @@ pub(crate) fn create_hosted_machine(
         cartridge_exit: None,
         printer_out: None,
         reports_frame: std::cell::Cell::new(true),
+        frame_end: false,
+        ends_frames: false,
     })
 }
 
@@ -637,6 +649,10 @@ impl HostedBackend {
 
     fn step_fast(&self, instance: MachineInstanceHandle) -> u32 {
         self.plugin.step_fast(instance)
+    }
+
+    fn step_frame_fast(&self, instance: MachineInstanceHandle) -> (u32, bool) {
+        self.plugin.step_frame_fast(instance)
     }
 
     fn halted_fast(&self, instance: MachineInstanceHandle) -> bool {
@@ -1138,6 +1154,16 @@ impl HostedMachine {
 
     pub(crate) fn frame_rate(&self) -> machine::FrameRate {
         <Self as Machine>::frame_rate(self)
+    }
+
+    /// Whether the machine said one of its frames ended since the last call (`MachinePlugin::step_frame`).
+    pub(crate) fn take_frame_end(&mut self) -> bool {
+        std::mem::take(&mut self.frame_end)
+    }
+
+    /// Whether the machine says where its frames end: then the host's frames end there.
+    pub(crate) fn ends_frames(&self) -> bool {
+        self.ends_frames
     }
 
     pub(crate) fn step(&mut self) -> u32 {
@@ -1678,7 +1704,12 @@ impl Machine for HostedMachine {
         // emulated CPU instruction was paying a full heap-allocating
         // serialize+deserialize round trip even in bundled mode, where no
         // real process/address-space boundary exists to justify one).
-        self.backend.step_fast(self.instance)
+        let (cycles, end) = self.backend.step_frame_fast(self.instance);
+        if end {
+            self.frame_end = true;
+            self.ends_frames = true;
+        }
+        cycles
     }
 
     fn halted(&self) -> bool {

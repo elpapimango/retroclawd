@@ -33,6 +33,11 @@ pub trait MachinePlugin: Sync + Send {
     fn halted(&self, instance: MachineInstanceHandle) -> bool;
     /// Hot path: the program counter at full width.
     fn pc(&self, instance: MachineInstanceHandle) -> u64;
+    /// Hot path: one instruction, and whether a frame of the machine's ended in it (a console that ends its frames where
+    /// its video does). A machine that does not say keeps the host's frame of `frame_rate` clocks.
+    fn step_frame(&self, instance: MachineInstanceHandle) -> (u32, bool) {
+        (self.step(instance), false)
+    }
 }
 
 type InstanceCallFn = fn(
@@ -51,6 +56,8 @@ pub struct FnPlugin {
     pub step: fn(MachineInstanceHandle) -> u32,
     pub halted: fn(MachineInstanceHandle) -> bool,
     pub pc: fn(MachineInstanceHandle) -> u64,
+    /// `MachinePlugin::step_frame`, for a machine that says where its frames end; `None` for the others.
+    pub step_frame: Option<fn(MachineInstanceHandle) -> (u32, bool)>,
 }
 
 impl MachinePlugin for FnPlugin {
@@ -84,5 +91,11 @@ impl MachinePlugin for FnPlugin {
     }
     fn pc(&self, instance: MachineInstanceHandle) -> u64 {
         (self.pc)(instance)
+    }
+    fn step_frame(&self, instance: MachineInstanceHandle) -> (u32, bool) {
+        match self.step_frame {
+            Some(f) => f(instance),
+            None => ((self.step)(instance), false),
+        }
     }
 }

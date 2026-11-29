@@ -39,6 +39,8 @@ struct StubMachine {
     disks: [Option<Vec<u8>>; 3],
     disk_modified: [bool; 3],
     frame_rate: Option<(u32, u32)>,
+    frame_every: u32,
+    steps: u32,
     tape: bool,
 }
 
@@ -50,6 +52,8 @@ impl StubMachine {
             disks: [None, None, None],
             disk_modified: [false; 3],
             frame_rate: None,
+            frame_every: 0,
+            steps: 0,
             tape: false,
         }
     }
@@ -221,6 +225,9 @@ fn stub_drive(drive: u8) -> Result<usize, String> {
     }
 }
 
+/// A key event with this name makes the machine say a frame ended every 100 instructions (`step_frame`).
+pub const FRAME_EVERY_100_KEY: &str = "frame-every-100";
+
 /// A key event with this name makes the machine report a 40 Hz frame through `GetFrameRate` (it answers nothing before).
 pub const FRAME_RATE_40_KEY: &str = "frame-rate-40";
 
@@ -239,6 +246,10 @@ fn handle_machine_command(
             Some((num, den)) => Ok(MachineResponse::FrameRate(num, den)),
             None => Err("unsupported: GetFrameRate".to_string()),
         },
+        MachineCommand::KeyEvent { key, .. } if key == FRAME_EVERY_100_KEY => {
+            m.frame_every = 100;
+            Ok(MachineResponse::Ack)
+        }
         MachineCommand::KeyEvent { key, .. } if key == FRAME_RATE_40_KEY => {
             m.frame_rate = Some((CLOCK_HZ as u32, (CLOCK_HZ / 40) as u32));
             Ok(MachineResponse::Ack)
@@ -568,6 +579,26 @@ fn plugin_instance_call(
     plugin_api::guard::guarded_call("instance_call", || handle_instance_call(instance, request))
 }
 
+fn plugin_step_frame(instance: MachineInstanceHandle) -> (u32, bool) {
+    if plugin_api::guard::has_crashed() {
+        return (4, false);
+    }
+    plugin_api::guard::guarded("step", (4, false), || {
+        let Ok(mut state) = state().lock() else {
+            return (0, false);
+        };
+        state
+            .instances
+            .get_mut(&instance)
+            .map_or((0, false), |record| {
+                let cycles = record.machine.step();
+                let m = &mut record.machine;
+                m.steps += 1;
+                (cycles, m.frame_every != 0 && m.steps % m.frame_every == 0)
+            })
+    })
+}
+
 fn plugin_step(instance: MachineInstanceHandle) -> u32 {
     if plugin_api::guard::has_crashed() {
         return 4;
@@ -609,6 +640,7 @@ static PLUGIN: FnPlugin = FnPlugin {
     step: plugin_step,
     halted: plugin_halted,
     pc: plugin_pc,
+    step_frame: Some(plugin_step_frame),
 };
 
 /// The stub machine, for the host's unit tests to link in.

@@ -722,6 +722,31 @@ fn plugin_step_v1(instance: MachineInstanceHandle) -> u32 {
     })
 }
 
+/// One instruction and whether a frame ended in it: frames end where the video does (fact M15).
+fn plugin_step_frame(instance: MachineInstanceHandle) -> (u32, bool) {
+    if plugin_api::guard::has_crashed() {
+        return (4, false);
+    }
+    plugin_api::guard::guarded("step", (4, false), || {
+        let Ok(mut state) = state().lock() else {
+            return (0, false);
+        };
+        match state.instances.get_mut(&instance) {
+            Some(record) => {
+                let (clocks, end) = record.machine.step_frame();
+                if !record.stop_reported
+                    && let Some(why) = record.machine.stopped()
+                {
+                    eprintln!("pcengine-cd stopped: {why}");
+                    record.stop_reported = true;
+                }
+                (clocks, end)
+            }
+            None => (0, false),
+        }
+    })
+}
+
 fn plugin_halted(instance: MachineInstanceHandle) -> bool {
     plugin_api::guard::has_crashed()
         || !state().lock().is_ok_and(|s| {
@@ -753,6 +778,7 @@ static PLUGIN: FnPlugin = FnPlugin {
     step: plugin_step_v1,
     halted: plugin_halted,
     pc: plugin_pc_wide_v1,
+    step_frame: Some(plugin_step_frame),
 };
 
 /// The machines of this family, for the host to link in.
