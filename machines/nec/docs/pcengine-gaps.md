@@ -23,8 +23,8 @@ Open:
 - ADPCM: confirmed by a game (2026-11-29, fact D20). Zero Wing (RomM 8782, named "Zero 4 Champ" there) plays two samples in its
   demo; copied into a test disc and played alone they match Beetle PCE Fast sample for sample (0.99) once the high nibble goes first
   (it was the low one: four times too loud and the wrong sound). Left: the reference's output drifts 0.05% against ours over a sample
-  (its resampling, as the play times agree to 0.003%) and starts about 3 ms earlier. The demo's mix is about 20% louder here in
-  stretches without ADPCM too (the music or sound generator level, not checked).
+  (its resampling, as the play times agree to 0.003%) and starts about 3 ms earlier. The demo's mix was 20% louder here where the sound generator played: with the CD unit attached the references
+  carry it at 0.678 of its level (fact D22, 2026-11-29); now within 1.1% over the demo's first 12 s.
 - Zero Wing's start-up and demo follow the reference since 2026-11-29: the drive gives the next record as soon as the last is taken,
   in 16.25 ms steps (fact D16), and a video frame is never longer than the encoder's (fact V17). Probe aids: `ADPCMLOG`, `ADPCMOUT`,
   `ADPCMRAM`, `CDCMDS`. Frame numbering: `libretro_run.py` counts frames from 1, so its input at 400 is the probe's and `rcdd`'s 399. The

@@ -54,6 +54,7 @@ fn main() {
     }
     let mut clocks = 0u64;
     let mut audio: Vec<f32> = Vec::new();
+    let (mut psg_part, mut cd_part): (Vec<f32>, Vec<f32>) = (Vec::new(), Vec::new());
     // PRESS=frame:Key,frame:Key... holds a key from that frame on (prefix `-` to release); `frame.line:Key` from that line of
     // the frame (the video controller's line, 0 at the frame's start)
     let mut presses: Vec<(u64, u32, String, bool)> = std::env::var("PRESS")
@@ -155,10 +156,17 @@ fn main() {
             break;
         }
         if clocks % 4096 < 16 {
-            audio.extend(e.drain_audio());
+            let (p, c) = e.drain_audio_parts();
+            mix_parts(&mut audio, &mut psg_part, &mut cd_part, p, c);
         }
     }
-    audio.extend(e.drain_audio());
+    let (p, c) = e.drain_audio_parts();
+    mix_parts(&mut audio, &mut psg_part, &mut cd_part, p, c);
+    // PARTSOUT=prefix: the sound generator and the CD unit apart, as prefix-psg.wav and prefix-cd.wav
+    if let Ok(prefix) = std::env::var("PARTSOUT") {
+        write_wav(&format!("{prefix}-psg.wav"), &psg_part);
+        write_wav(&format!("{prefix}-cd.wav"), &cd_part);
+    }
     if let Some(path) = &adpcm_out
         && let Some(tap) = e.cd_mut().and_then(|cd| cd.adpcm_tap.take())
     {
@@ -321,4 +329,44 @@ fn console() -> Console {
     } else {
         Console::TurboGrafx16
     }
+}
+
+/// Adds one drain's sound generator and CD unit samples to the mix and to each part's own record.
+fn mix_parts(
+    audio: &mut Vec<f32>,
+    psg_part: &mut Vec<f32>,
+    cd_part: &mut Vec<f32>,
+    psg: Vec<f32>,
+    cd: Vec<f32>,
+) {
+    let mut mixed = psg.clone();
+    for (o, c) in mixed.iter_mut().zip(&cd) {
+        *o += c;
+    }
+    let n = psg.len();
+    psg_part.extend(&psg);
+    cd_part.extend(cd.iter().copied().chain(std::iter::repeat(0.0)).take(n));
+    audio.extend(mixed);
+}
+
+/// Interleaved stereo samples as a 16-bit WAV at the sound generator's rate.
+fn write_wav(path: &str, s: &[f32]) {
+    let mut w = Vec::new();
+    let n = (s.len() * 2) as u32;
+    w.extend_from_slice(b"RIFF");
+    w.extend_from_slice(&(36 + n).to_le_bytes());
+    w.extend_from_slice(b"WAVEfmt ");
+    w.extend_from_slice(&16u32.to_le_bytes());
+    w.extend_from_slice(&1u16.to_le_bytes());
+    w.extend_from_slice(&2u16.to_le_bytes());
+    w.extend_from_slice(&pcengine::SAMPLE_RATE.to_le_bytes());
+    w.extend_from_slice(&(pcengine::SAMPLE_RATE * 4).to_le_bytes());
+    w.extend_from_slice(&4u16.to_le_bytes());
+    w.extend_from_slice(&16u16.to_le_bytes());
+    w.extend_from_slice(b"data");
+    w.extend_from_slice(&n.to_le_bytes());
+    for v in s {
+        w.extend_from_slice(&((v.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes());
+    }
+    std::fs::write(path, w).unwrap();
 }

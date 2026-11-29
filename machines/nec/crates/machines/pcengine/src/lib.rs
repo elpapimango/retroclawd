@@ -44,6 +44,10 @@ const TIMER_UNDERFLOW_SHOWN: u32 = 3;
 /// between frames is there before the blank's flag and interrupt.
 pub const FRAME_END_LEAD: u32 = 100;
 
+/// The sound generator's level with the CD unit attached, of its level without (fact D22): 0.1088 against 0.1604 RMS of the
+/// same tone in Beetle PCE Fast (0.1087 in Beetle PCE).
+pub const CD_PSG_GAIN: f32 = 0.678;
+
 pub const BRAM_SIZE: usize = 0x800;
 const BRAM_BANK: u8 = 0xF7;
 
@@ -760,14 +764,29 @@ impl PcEngine {
     }
 
     pub fn drain_audio(&mut self) -> Vec<f32> {
-        let mut out = self.hw.psg.drain();
-        if let Some(cd) = &mut self.hw.cd {
-            // the CD audio counts its samples as the sound generator does, so the two are as long
-            for (o, c) in out.iter_mut().zip(cd.drain_audio()) {
-                *o += c;
-            }
+        let (mut out, cd) = self.drain_audio_parts();
+        // the CD audio counts its samples as the sound generator does, so the two are as long
+        for (o, c) in out.iter_mut().zip(cd) {
+            *o += c;
         }
         out
+    }
+
+    /// The sound generator's samples and the CD unit's (CD audio and ADPCM; empty without the unit) since the last call,
+    /// apart (for measuring).
+    pub fn drain_audio_parts(&mut self) -> (Vec<f32>, Vec<f32>) {
+        let mut psg = self.hw.psg.drain();
+        let cd = match &mut self.hw.cd {
+            Some(c) => {
+                // the CD unit's mix carries the sound generator at a lower level (fact D22)
+                for v in &mut psg {
+                    *v *= CD_PSG_GAIN;
+                }
+                c.drain_audio()
+            }
+            None => Vec::new(),
+        };
+        (psg, cd)
     }
 
     /// Sets a pad button by key name; false for an unknown name.
@@ -1378,6 +1397,28 @@ mod tests {
         assert!(e.hw.bram_unlocked, "$1827 is $1807");
         e.hw.hw_read(0x1823);
         assert!(!e.hw.bram_unlocked, "$1823 is $1803");
+    }
+
+    /// Fact D22: with the CD unit attached, the sound generator is heard at `CD_PSG_GAIN` of its level without it.
+    #[test]
+    fn the_sound_generator_is_quieter_with_the_cd_unit() {
+        let level = |e: &mut PcEngine| {
+            e.hw.psg.write(0, 0); // channel 0
+            e.hw.psg.write(1, 0xFF); // main volume
+            e.hw.psg.write(2, 0xFE);
+            e.hw.psg.write(4, 0x40); // DDA mode
+            e.hw.psg.write(6, 0x1F); // the level held
+            e.hw.psg.write(5, 0xFF);
+            e.hw.psg.write(4, 0xDF); // on, DDA, full level
+            e.advance(FRAME_CLOCKS * 4);
+            let (psg, _) = e.drain_audio_parts();
+            psg.iter().map(|v| v.abs()).fold(0.0f32, f32::max)
+        };
+        let mut card = PcEngine::from_card(tiny_card(), Console::PcEngine).unwrap();
+        let mut cd = cd_machine(SystemCard::Three);
+        let (a, b) = (level(&mut card), level(&mut cd));
+        assert!(a > 0.0);
+        assert!((b / a - CD_PSG_GAIN).abs() < 1e-4, "{a} {b}");
     }
 
     #[test]
