@@ -19,6 +19,7 @@ N1-N35. `neogeo.manifest.toml`: 5 scenarios pass, no gap (S1 Cyber-Lip title, S3
 length). Goldens are FinalBurn Neo's, made by `scenarios/capture_neogeo_goldens.py` (needs `roms/neogeo.zip` and the sets in
 `software/sets/`, both git-ignored).
 
+Measuring programs: `scenarios/probes/run_probe.py X.asm` puts a 68000 program (`lspc.asm`: interrupt lines, timer modes, loop timing) into a patched Cyber-Lip and runs it here and in FinalBurn Neo (its `fbneo-allow-patched-romsets`, from a private system folder), printing the work RAM it leaves side by side.
 Probe: `crates/machines/neogeo/tests/bios.rs` (ignored; env `RC_NEOGEO_ZIP`, `RC_GAME`, `RC_FRAMES`, `RC_OUT` (a PPM), `RC_LIST`, `RC_AT`, `RC_STACK_AT`, `RC_DUMP_WORK`).
 The LSPC timer interrupt is in (fact N41). Next: the Art of Fighting defect, Fatal Fury 2's protection chip, the real envelope and FM details
 (detune, LFO, SSG-EG), the level laws, more games; see `docs/neogeo-gaps.md`. Save states, the backup RAM file (`backup_ram`, default

@@ -135,8 +135,8 @@ check, Z80 handshake), draws the NEO-GEO logo and starts the cartridge: Cyber-Li
 and Aero Fighters 2 show their screens. Sprites are shrunk with the system ROM's table and the YM2610 (`machines/snk/crates/chips/ym2610`: timers, SSG, FM, ADPCM-A and B) plays
 the BIOS jingle and the games' music (FM with detune, the LFO and the exact OPN envelope generator with SSG-EG, facts Y12-Y13). Also in: the timer
 interrupt (N41), the watchdog reset (N51), program banking (N47), Fatal Fury 2's protection chip (N45), NEO-CMC and the scrambled boards (N49, N53), the undecoded `$360000-$37FFFF` reading
-the open bus (N55), save states (RCST schema 5, `crates/machines/neogeo/src/state.rs`), the backup RAM file (option `backup_ram`, `none`
-to keep it in memory) and the memory card (options `memory_card FILE`, `memory_card_protect`; N56). Open (`machines/snk/docs/neogeo-gaps.md`):
+the open bus (N55), save states (RCST schema 6, `crates/machines/neogeo/src/state.rs`), the backup RAM file (option `backup_ram`, `none`
+to keep it in memory) and the memory card (options `memory_card FILE`, `memory_card_protect`; N56). YM2610 channel 3 special mode and CSM (Y14, 2026-11-29). Open (`machines/snk/docs/neogeo-gaps.md`):
 the raster interrupt lines. The calendar chip keeps time from the option `rtc_time` (fact N59).
 Manifest `machines/snk/neogeo.manifest.toml`: 5 pass, no gap.
 

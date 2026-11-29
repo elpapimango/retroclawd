@@ -256,6 +256,7 @@ impl Ym2610 {
             0x27 => {
                 let was = self.control;
                 self.control = value;
+                self.fm.set_mode(value);
                 // a load bit going from 0 to 1 loads the counter (fact Y3)
                 if value & 1 != 0 && was & 1 == 0 {
                     self.counter_a = u32::from(self.timer_a);
@@ -357,6 +358,7 @@ impl Ym2610 {
             if self.counter_a >= 1024 {
                 self.counter_a = u32::from(self.timer_a);
                 self.flags |= 1;
+                self.fm.csm_key_on();
             }
         }
         if self.control & 2 != 0 {

@@ -4,7 +4,10 @@
   spread evenly. Open: whether the pattern applies before or after a horizontal flip (`[H?]`, taken before here).
 - **Frame timing.** The game's own clock starts a few frames from FinalBurn Neo's (the plane of Aero Fighters 2 is about 4 pixels apart at
   frame 1200), so S3 compares the still part of that picture.
-- **Boot offset: found, left as it is (2026-11-27).** The 14 frames this machine is ahead of FinalBurn Neo on Cyber-Lip come almost all from one
+- **Boot offset: found, left as it is (2026-11-27; narrowed 2026-11-29).** The same loop (20 000 bytes) run by the `lspc` program takes
+  the same lines in FinalBurn Neo and here, whether it reads the BIOS ROM, the program ROM or work RAM and whether its code is in the program ROM
+  or work RAM: the reference's longer loop is not the loop's instructions or the ROM reads, so it is the code running from the BIOS ROM or what
+  the BIOS's interrupts do meanwhile (not measured: a program cannot run the BIOS's loop by itself). The 14 frames this machine is ahead of FinalBurn Neo on Cyber-Lip come almost all from one
   loop: the BIOS (`sp-s2`, ver. 6, the reference's default too) sums its own 128 KiB at `$C11C4E` (`move.b d0,$300001` / `add.b (a0)+,d0` /
   `subq.l #1,d7` / `bne`, 131 070 times, 42 cycles each). Work RAM is equal in both up to frame 207, where the loop starts; it ends at frame
   234 line 79 here (27.2 frames, as 42 cycles a byte gives) and between frames 246 and 248 in the reference (39-41 frames, 60-63 cycles a
@@ -15,8 +18,12 @@
   Cyber-Lip (RMS of the left channel): the BIOS jingle 546 against 528 (3-8 s), the title and attract music 1255, 1629, 984 against
   1548, 1883, 1218 (10-20, 25-35, 40-50 s): about 80 percent, peaks 7-8 thousand against 12-13 thousand. The envelope rates, the
   ADPCM-A level law and ADPCM-B are `[H?]` (facts Y5-Y7); the scenario S4 only holds the BIOS's silence at start-up.
-- **Raster effects.** The timer interrupt (level 2) is raised (fact N41); the line of the vertical blank interrupt and of the blank reload
-  are `[H?]`, and stay so (2026-11-28): no set seen shows them (below), and a test program would have to pass as a set the reference knows by name (FinalBurn Neo identifies sets by name and checksums; not tried). Which sets use it (2026-11-27, 3000 frames of each of 23 sets): Metal Slug 2 (about 29 a frame), 8 Man, Aggressors of Dark
+- **Raster effects.** The timer interrupt (level 2) is raised (fact N41). **The lines are measured (2026-11-29):** FinalBurn Neo runs a patched
+  set with its option `fbneo-allow-patched-romsets`, so `scenarios/probes/run_probe.py lspc.asm` puts a measuring program into Cyber-Lip and
+  runs it in both (a private system folder; nothing in the RetroArch install changes). The vertical blank interrupt (counter `$1F0`), a
+  repeating timer and the blank reload's line agree. **Open:** with the blank reload and no repeat (`$50`), FinalBurn Neo fires two more
+  interrupts a frame, at counter `$0F8` and `$110`; the wiki calls the blank reload one-shot and says nothing more, so this machine fires once.
+  A set that uses that mode would show the difference. Which sets use it (2026-11-27, 3000 frames of each of 23 sets): Metal Slug 2 (about 29 a frame), 8 Man, Aggressors of Dark
   Kombat, Art of Fighting and Double Dragon; the other 18 never enable it. 8 Man and Metal Slug 2 compared with FinalBurn Neo at frames 1200,
   1800 and 2400: no broken bands or misplaced splits in either; what differs is frame timing (blinking text, the logo animation).
 - **Burning Fight's stop at frame 1527: resolved 2026-11-27 (fact N55).** It read `$3689C2`, in a range no chip decodes; the read now
@@ -30,8 +37,8 @@
   prints the interrupted program counter (and a RAM byte) whenever the 68000 reaches an interrupt handler.
 - **FM details.** In: detune (fact Y9), the envelope rate law, the saturation of a channel's sum and the output scales (fact Y10). The levels
   now agree with FinalBurn Neo's within 7 percent in all four windows of Cyber-Lip (jingle 574 against 570, music 1518/1574, 1993/1865,
-  1150/1225 RMS), and several partials agree within half a percent (197/196 Hz, 1753/1755, 519/518, jingle 390/391). **Exact envelopes: in (2026-11-28, fact Y13):** the integer OPN envelope generator (counter, rate steps, the attack curve, SSG-EG) replaced the averaged law; the match with FinalBurn Neo stays where it was (the spectra correlate 0.907, 0.941, 0.844 in the music windows), so the remaining difference is not the envelope. The LFO is in since 2026-11-27 (fact Y12). Not done: the
-  separate frequencies for channel 3 (bits 6-7 of `$27`), which no set checked uses. The detune table is from memory (`[H?]`). The
+  1150/1225 RMS), and several partials agree within half a percent (197/196 Hz, 1753/1755, 519/518, jingle 390/391). **Exact envelopes: in (2026-11-28, fact Y13):** the integer OPN envelope generator (counter, rate steps, the attack curve, SSG-EG) replaced the averaged law; the match with FinalBurn Neo stays where it was (the spectra correlate 0.907, 0.941, 0.844 in the music windows), so the remaining difference is not the envelope. The LFO is in since 2026-11-27 (fact Y12). Channel 3's special
+  mode and CSM are in since 2026-11-29 (fact Y14), checked by unit tests only: no set checked uses them. The detune table is from memory (`[H?]`). The
   reference's bass partial at 76 Hz is still about three times ours and its high partials stronger, which the checks above did not explain.
 - **Sweep of 16 sets (2026-10-31, 1500 frames, headless).** 14 run to their attract mode with no stop. Stops: Fatal Fury 2 writes
   `$5555` to `$255552` (a protection chip in the cartridge, not modelled) and V-Liner (a gambling set that is not a normal cartridge) reads
