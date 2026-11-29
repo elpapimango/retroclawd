@@ -7,6 +7,8 @@
 Media (never committed; machines/nec/software/ is ignored):
   software/cd/sfz.chd, software/cd/hd.chd   Space Fantasy Zone and Hyper Dyne SideArms Special, copied from RC_PCECD_DISCS
                                             (default D:\\chd; the owner's CHDs made by rcchd, RomM platform 134)
+  software/cd/zw.chd                        Zero Wing, from RC_PCECD_DISCS or else retroclawd's RomM cache (RomM 8782;
+                                            `rcd pcengine-cd --disc romm:8782 ...` fills it once)
   software/firmware/syscard*.pce            the System Cards, from RC_ORACLE_SYSTEM (RetroArch's system folder)
   software/cd/tone/test.cue                 a test disc (examples/mkdisc.rs) whose program plays its audio track 1, a
                                             1 kHz square of +-8000 for 2 s (cards/cddrive.asm with a two-command table)
@@ -33,7 +35,11 @@ SOFT = NEC / "software"
 CD = SOFT / "cd"
 FW = SOFT / "firmware"
 
-GAMES = {"sfz": "Space Fantasy Zone (Japan).chd", "hd": "Hyper Dyne SideArms Special (Japan).chd"}
+GAMES = {"sfz": "Space Fantasy Zone (Japan).chd", "hd": "Hyper Dyne SideArms Special (Japan).chd",
+         "zw": "Zero Wing (Japan).chd"}
+# a game not in RC_PCECD_DISCS is taken from retroclawd's RomM cache by its RomM id
+ROMM_CACHE = Path(os.environ.get("LOCALAPPDATA", "")) / "retroclawd" / "cache" / "romm"
+ROMM_IDS = {"zw": 8782}
 CARDS = {  # file -> the core's pce_fast_cdbios value
     "syscard1": "System Card 1",
     "syscard2": "System Card 2",
@@ -47,6 +53,11 @@ PICTURES = [(f"S1-{c}-300.png", CD / "sfz.chd", c, 300, None) for c in CARDS] + 
     ("S3-sfz-1500.png", CD / "sfz.chd", "syscard3", 1500, RUN),
     ("S3-hd-2400.png", CD / "hd.chd", "syscard3", 2400, RUN),
     ("S2-hd-menu.png", CD / "hd.chd", "syscard3", 2500, RUN + "2450 down\n2460 -\n"),
+    # Zero Wing: its title, then two moments of its demo, which follows the reference only with the drive's record pace
+    # (fact D16) and the video frame cut to the encoder's (fact V17)
+    ("S3-zw-600.png", CD / "zw.chd", "syscard3", 600, RUN),
+    ("S3-zw-1300.png", CD / "zw.chd", "syscard3", 1300, RUN),
+    ("S3-zw-1700.png", CD / "zw.chd", "syscard3", 1700, RUN),
 ]
 
 
@@ -78,7 +89,10 @@ def main():
     FW.mkdir(parents=True, exist_ok=True)
     for name, file in GAMES.items():
         if not (CD / f"{name}.chd").exists():
-            shutil.copyfile(DISCS / file, CD / f"{name}.chd")
+            src = DISCS / file
+            if not src.exists() and name in ROMM_IDS:
+                src = ROMM_CACHE / f"rom-{ROMM_IDS[name]}" / file
+            shutil.copyfile(src, CD / f"{name}.chd")
     for card in CARDS:
         if not (FW / f"{card}.pce").exists():
             shutil.copyfile(SYSTEM / f"{card}.pce", FW / f"{card}.pce")

@@ -83,6 +83,42 @@ golden = "pcengine-cd/S3-hd-2400.png"
 golden_sha256 = "0a195d499bf054caa81aed8ceeeb1b31cb532efd1d36e1623ccc9fe3592d4068"
 compare = { mode = "similarity", max_mad = 2.0, reason = "scaling 256 to 512 columns" }
 
+# S3: Zero Wing (RomM 8782) shows its title, then its demo follows the reference's: its start-up loading needs the drive's
+# record pace (fact D16: the next record at the first 16.25 ms step after the last was taken) and its title's 506-line video
+# frame cut to the encoder's 263 (fact V17); before either, the title came 46 frames late and the demo played another game.
+# RUN goes down at frame 398 here for the reference's 400: the two count frames apart by two (measured with a test disc whose
+# program the System Card loads and starts: the same frame in both only so). The demo moves every frame, so it shows; the
+# still screens of S1-S3 above do not need it.
+[[scenario]]
+id = "S3-zw-600"
+kind = "screen"
+frames = 600
+actions = ["398:key_down=Joy1Run", "408:key_up=Joy1Run"]
+files = { disc = "nec/software/cd/zw.chd", rom-syscard = "nec/software/firmware/syscard3.pce" }
+golden = "pcengine-cd/S3-zw-600.png"
+golden_sha256 = "40250d363bf821ad2f2db6d5faf93c8f9827e8bffb03cc6e8c39c85534932b1f"
+compare = { mode = "similarity", max_mad = 2.0, reason = "scaling 256 to 512 columns" }
+
+[[scenario]]
+id = "S3-zw-1300"
+kind = "screen"
+frames = 1300
+actions = ["398:key_down=Joy1Run", "408:key_up=Joy1Run"]
+files = { disc = "nec/software/cd/zw.chd", rom-syscard = "nec/software/firmware/syscard3.pce" }
+golden = "pcengine-cd/S3-zw-1300.png"
+golden_sha256 = "90ef0710bd22e74b20df2d84767941bd1f82f6fbbbf026f6db612096755c1f7e"
+compare = { mode = "similarity", max_mad = 2.0, reason = "scaling 256 to 512 columns" }
+
+[[scenario]]
+id = "S3-zw-1700"
+kind = "screen"
+frames = 1700
+actions = ["398:key_down=Joy1Run", "408:key_up=Joy1Run"]
+files = { disc = "nec/software/cd/zw.chd", rom-syscard = "nec/software/firmware/syscard3.pce" }
+golden = "pcengine-cd/S3-zw-1700.png"
+golden_sha256 = "e2346bec8ac1c5ed765981f7b6b7dd822a76cdcfd6a7e8db294ee4ab3d177c19"
+compare = { mode = "similarity", max_mad = 2.0, reason = "scaling 256 to 512 columns" }
+
 # S2: on SideArms' title, Down moves the cursor to BEFORE CHRIST.
 [[scenario]]
 id = "S2-hd-menu"

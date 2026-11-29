@@ -49,7 +49,7 @@ pub struct Adpcm {
     control: u8,
     rate: u8,
     playing: bool,
-    /// The next nibble is the byte's high one (the low one goes first, fact D20).
+    /// The next nibble is the byte's high one (the high one goes first, fact D20).
     high_next: bool,
     /// The decoder: its 12-bit value and step index.
     value: i16,
@@ -83,7 +83,7 @@ impl Adpcm {
             control: 0,
             rate: 0,
             playing: false,
-            high_next: false,
+            high_next: true,
             value: 0,
             index: 0,
             nibble_clock: 0,
@@ -144,7 +144,7 @@ impl Adpcm {
                 }
                 if rising & PLAY != 0 {
                     self.playing = true;
-                    self.high_next = false;
+                    self.high_next = true;
                     self.value = 0;
                     self.index = 0;
                     self.nibble_clock = 0;
@@ -227,7 +227,7 @@ impl Adpcm {
             byte & 0x0F
         };
         self.decode(n);
-        if self.high_next {
+        if !self.high_next {
             self.read_addr = self.read_addr.wrapping_add(1);
             self.length = self.length.saturating_sub(1);
             if self.length <= 0x7FFF {
@@ -262,6 +262,11 @@ impl Adpcm {
             return Err("the ADPCM state in the save state is out of range".to_string());
         }
         Ok(())
+    }
+
+    #[must_use]
+    pub fn debug_view(&self) -> (&[u8], u16, u8) {
+        (&self.ram, self.read_addr, self.rate)
     }
 
     #[must_use]
@@ -398,6 +403,21 @@ mod tests {
         assert_eq!(a.irq_bits() & INT_HALF, 0);
         set(&mut a, SET_SZ, 0x7FFF);
         assert_ne!(a.irq_bits() & INT_HALF, 0);
+    }
+
+    /// Fact D20: the high nibble of each byte plays first (Zero Wing's samples, decoded both ways, match Beetle PCE Fast
+    /// only this way round).
+    #[test]
+    fn the_high_nibble_plays_first() {
+        let mut a = Adpcm::new();
+        a.ram[0] = 0x1F;
+        set(&mut a, SET_SZ, 1);
+        a.write(0x0D, PLAY | AUTO);
+        a.next_nibble();
+        assert_eq!(a.value, 6, "nibble 1 first: + step/8 + step/4 of 16");
+        assert_eq!(a.read_addr, 0, "the byte is not done yet");
+        a.next_nibble();
+        assert_eq!(a.read_addr, 1);
     }
 
     #[test]

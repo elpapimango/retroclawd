@@ -107,6 +107,9 @@ pub struct CdUnit {
     /// A debugging log of the accesses to `$1800-$1808` (the probe's `RC_CDLOG`), when switched on.
     #[serde(skip)]
     pub log: Option<Vec<String>>,
+    /// Debugging: the ADPCM output alone, one value a sample, when switched on (the probe's `ADPCMOUT`).
+    #[serde(skip)]
+    pub adpcm_tap: Option<Vec<f32>>,
 }
 
 impl CdUnit {
@@ -133,6 +136,7 @@ impl CdUnit {
             disc_id,
             stop: None,
             log: None,
+            adpcm_tap: None,
         }
     }
 
@@ -191,6 +195,10 @@ impl CdUnit {
             .adpcm_fade
             .map_or(1.0, |(left, whole)| left as f32 / whole as f32);
         let start = self.audio_out.len() - 2 * samples_len;
+        if let Some(tap) = &mut self.adpcm_tap {
+            tap.extend(adpcm.iter().take(samples_len).map(|v| v * level));
+            tap.resize(tap.len() + samples_len.saturating_sub(adpcm.len()), 0.0);
+        }
         for (k, v) in adpcm.into_iter().enumerate().take(samples_len) {
             self.audio_out[start + 2 * k] += v * level;
             self.audio_out[start + 2 * k + 1] += v * level;
@@ -249,6 +257,11 @@ impl CdUnit {
 
     /// The drive (for the debugger and tests).
     #[must_use]
+    /// The drive, to switch on its debugging list of commands.
+    pub fn drive_mut(&mut self) -> &mut Drive {
+        &mut self.drive
+    }
+
     pub fn drive(&self) -> &Drive {
         &self.drive
     }
@@ -461,6 +474,7 @@ impl CdUnit {
             disc_id: self.disc_id,
             stop: None,
             log: None,
+            adpcm_tap: None,
         }
     }
 

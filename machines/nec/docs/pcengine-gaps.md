@@ -17,14 +17,19 @@ registers, banks and IPL from developer documentation, the drive's replies and t
 mirroring measured with our own test discs (`examples/mkdisc.rs` + `scenarios/cards/cdregs.asm`, `cddrive.asm`, `cdadpcm.asm`;
 `scenarios/cddrive_log.py`) in Beetle PCE and Beetle PCE Fast. Both of the owner's discs (Hyper Dyne SideArms Special, Space Fantasy Zone)
 boot with System Card 3 and match Beetle PCE Fast at frames 900, 1500 and 2400 (mean difference 0.13-0.76); all five System Cards show
-their title screens; SideArms' title music has the reference's RMS within 0.5%. Manifest `pcengine-cd.manifest.toml`: 11 pass, no gap (System Card 2 US as a TurboGrafx-16 boots since the region
+their title screens; SideArms' title music has the reference's RMS within 0.5%. Manifest `pcengine-cd.manifest.toml`: 14 pass, no gap (Zero Wing's title and demo added 2026-11-29; System Card 2 US as a TurboGrafx-16 boots since the region
 bit's polarity was put right, fact M5, 2026-11-29).
 Open:
-- ADPCM: the decoder is the documented OKI algorithm, but over a long test signal it correlates only 0.47 with the reference's output
-  (0.999 over the first 16 nibbles); the nibble order (low first) is a fit, and the reference's output is 8-19% quieter at the fast rates
-  (it seems to filter). Neither disc plays ADPCM in the frames checked, so no game confirms it.
+- ADPCM: confirmed by a game (2026-11-29, fact D20). Zero Wing (RomM 8782, named "Zero 4 Champ" there) plays two samples in its
+  demo; copied into a test disc and played alone they match Beetle PCE Fast sample for sample (0.99) once the high nibble goes first
+  (it was the low one: four times too loud and the wrong sound). Left: the reference's output drifts 0.05% against ours over a sample
+  (its resampling, as the play times agree to 0.003%) and starts about 3 ms earlier. The demo's mix is about 20% louder here in
+  stretches without ADPCM too (the music or sound generator level, not checked).
+- Zero Wing's start-up and demo follow the reference since 2026-11-29: the drive gives the next record as soon as the last is taken,
+  in 16.25 ms steps (fact D16), and a video frame is never longer than the encoder's (fact V17). Probe aids: `ADPCMLOG`, `ADPCMOUT`,
+  `ADPCMRAM`, `CDCMDS`. A frame-numbering note: the probe's `PRESS=398` matches `libretro_run.py`'s input at 400.
 - Timing: the reference has no seek time (D16), so neither has this machine; a read's first record comes after a fixed 1 047 324 master
-  clocks and each further one after 1 047 275 (about 20 a second), as measured there, not the drive's 75. The CD test tone starts 72 ms
+  clocks and each further one at the first 16.25 ms step after the last was taken, as measured there, not the drive's 75 a second. The CD test tone starts 72 ms
   later and plays 2.4 sectors shorter than in the reference.
 - Not modelled: `$1805/$1806` (the CD audio sample readout reads 0), `$1803` bit 1 at the status phase (it varies in the reference with no
   pattern found), the ADPCM transfer's own rate (DMA takes each byte as it comes), the Arcade Card, Games Express, disc swapping.
@@ -54,6 +59,11 @@ probe `VRAMOUT`, `libretro_run.py --vram-at`, the `timerpoll`, `hpos`, `vdcwait`
   `timerstart`/`timerphase` cards, equal to Beetle PCE) and `timerpoll`'s first interval now matches (480). The work RAM differs from the
   reference's (one frame later there) from frame 10 on, at `$03` and `$0E`, before the demo starts; not followed further.
 - V15's 4 lines are a guess.
+- Since frames follow the encoder's length (fact V17, 2026-11-29; measured with `vblong` variants: 262 lines whenever the encoder
+  is at 262, also with the video controller's registers at 263-309), two games moved within the threshold: Bloody Wolf (7385) from
+  0.07 to 6.77 (no vertical shift: something a frame or two out of step; its 263-line frames had hidden a lead of about 2 frames) and
+  Bullfight Ring no Hasha (7204) from 0.12 to 7.46 (its picture, which runs past the frame's end, 2 rows higher); Toy Shop Boys went
+  from 4.28 to 1.89. Not followed further.
 
 ## Other
 - **Populous** (a 256 KB card with 32 KB of battery RAM at banks `$40-$43`) and other cards with save RAM have no RAM bank.
