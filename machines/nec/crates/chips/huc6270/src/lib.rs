@@ -73,7 +73,7 @@ impl Vdc {
             reg: [0; 0x14],
             select: 0,
             status: 0,
-            read_buf: 0,
+            read_buf: 0xFFFF, // fact V18: the data ports read $FF until a read address is set
             low_latch: 0,
             satb_pending: false,
             satb_busy: 0,
@@ -117,22 +117,15 @@ impl Vdc {
                 s
             }
             1 => 0,
-            2 => {
-                if self.select == 2 {
-                    self.read_buf as u8
-                } else {
-                    0
-                }
-            }
+            // the read buffer, whatever register is selected; the high byte moves on to the next word only when VRR is (fact V18)
+            2 => self.read_buf as u8,
             _ => {
+                let v = (self.read_buf >> 8) as u8;
                 if self.select == 2 {
-                    let v = (self.read_buf >> 8) as u8;
                     self.reg[1] = self.reg[1].wrapping_add(self.increment());
                     self.read_buf = self.vram[usize::from(self.reg[1]) & (VRAM_WORDS - 1)];
-                    v
-                } else {
-                    0
                 }
+                v
             }
         }
     }
@@ -511,6 +504,28 @@ mod tests {
         v.set_min_lines(263);
         v.start_line(0, &mut out);
         assert_eq!(v.frame_lines(), 263);
+    }
+
+    /// Fact V18: the data ports read the read buffer whatever register is selected, and move on to the next word only when
+    /// VRR is; the buffer starts at `$FFFF` (Battle Royale keeps what `$00FF` reads at power-on).
+    #[test]
+    fn the_read_buffer_starts_at_ffff_and_reads_with_any_register_selected() {
+        let mut v = Vdc::new();
+        assert_eq!(v.read(2), 0xFF);
+        assert_eq!(v.read(3), 0xFF);
+        setup_reg(&mut v, 0, 0x0100); // MAWR
+        setup_reg(&mut v, 2, 0x1234); // VWR
+        setup_reg(&mut v, 1, 0x0100); // MARR: the buffer takes the word
+        v.write(0, 5);
+        assert_eq!((v.read(2), v.read(3)), (0x34, 0x12));
+        v.write(0, 0);
+        assert_eq!(
+            (v.read(2), v.read(3)),
+            (0x34, 0x12),
+            "not moved on with register 5 selected"
+        );
+        v.write(0, 2);
+        assert_eq!((v.read(2), v.read(3)), (0x34, 0x12));
     }
 
     /// Turrican clears from $4400 on for 16K words: the writes past $7FFF must not wrap onto the map at $0000 (fact V14).

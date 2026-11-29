@@ -57,9 +57,13 @@ away). Measured with test cards in both and added: the extra cycle of every acce
 probe `VRAMOUT`, `libretro_run.py --vram-at`, the `timerpoll`, `hpos`, `vdcwait`, `vbphase` and `vbslow` test cards. Still different:
 - Neutopia II (7395): the same fade 46 frames later. Not a defect here: its start-up delay loop runs in slow mode, which the reference
   does not slow down (fact H5); without the extra video cycle of M14 it was 35 frames later and just within the threshold.
-- Battle Royale's demo goes another way, within the threshold. Not the timer: its start was measured to the cycle on 2026-11-29 (fact M11,
-  `timerstart`/`timerphase` cards, equal to Beetle PCE) and `timerpoll`'s first interval now matches (480). The work RAM differs from the
-  reference's (one frame later there) from frame 10 on, at `$03` and `$0E`, before the demo starts; not followed further.
+- Battle Royale's demo goes another way, within the threshold, and the two references disagree with each other more than we
+  differ from either (2026-11-29). Its random number (`$2003`) follows the timer interrupt, which it runs every 1024 cycles
+  (reload 0; the handler counts them in `$2504`): our count differs from Beetle PCE Fast's by -2 to +2 in no fixed direction
+  (that core does not keep the timer to the cycle, see M11's `timerphase`), and Beetle PCE's count differs from both. At
+  frames 600, 900 and 1200 our picture differs from Beetle PCE Fast's by 5-6, Beetle PCE's from ours by 11-12 and from Beetle
+  PCE Fast's by 9-12: three different fights. Found on the way and fixed: the video controller's read ports (fact V18; Battle
+  Royale keeps what `$00FF` reads at power-on).
 - V15's 4 lines are a guess.
 - Since frames follow the encoder's length (fact V17, 2026-11-29; measured with `vblong` variants: 262 lines whenever the encoder
   is at 262, also with the video controller's registers at 263-309), a game with the encoder at 262 runs 262-line frames. The probe
