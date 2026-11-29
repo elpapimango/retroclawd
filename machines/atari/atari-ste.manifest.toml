@@ -134,7 +134,9 @@ compare = { mode = "exact" }
 status = "known-gap"
 gap = { reason = "the loop counts differ by up to 6 iterations of about 6669 a frame (0.1%): the CPU's slice between two Blitter bursts ends on an instruction boundary in both, at slightly different places; the busy frames, control byte and GPIP are equal in all 105 records", evidence = "timing_probes p34_a_running_blitter_costs_the_cpu_what_it_does_in_hatari_accurate" }
 
-# P30: the Microwire data register's shift.
+# P30: the Microwire data register's shift. The golden is Hatari's dump with the data register reads recomputed at one bit per
+# 8 clocks (a 16-bit transfer takes about 16 microseconds: the STE Developer Information Addendum and the STE specification;
+# scenarios/doc_goldens.py). Hatari 2.6.1 shifts 4, 3, 3, 3 bits a read in the tightest loop.
 [[scenario]]
 id = "P30"
 kind = "memory"
@@ -143,11 +145,9 @@ args = ["--accuracy", "accurate"]
 files = { disk = "atari/software/scenarios/timing/p30.st" }
 start = 49152
 len = 340
-golden = "atari-ste/timing/p30.bin"
-golden_sha256 = "dcfca2634610563ab90b303bbe4201d829a40dea39098f263db5fea02ca21409"
+golden = "atari-ste/timing/p30-doc.bin"
+golden_sha256 = "b7d8582cb03858a446bf97fd5ad64e88c366b45d73ca6be93b8d524eee5539c0"
 compare = { mode = "exact" }
-status = "known-gap"
-gap = { reason = "the first two reads and the end match; between them Hatari shifts 4, 3, 3, 3 bits a read in the tightest loop where the hardware shifts one bit in 8 clocks", evidence = "timing_probes p30_the_microwire_data_register_shifts_out_as_in_hatari" }
 
 
 # S18: ste_tone.bin (--program at $8000, scenarios/ste_tone.s) loops a 32-frame stereo buffer by DMA at 50066 Hz: the left channel

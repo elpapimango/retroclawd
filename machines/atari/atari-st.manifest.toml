@@ -500,7 +500,8 @@ compare = { mode = "exact" }
 status = "known-gap"
 gap = { reason = "Hatari's first-answer latency varies by about 30 loop runs from one start to another (the 6301's loop position); ours is the mean of its figures per class of command, so single loop counts differ, the byte spacing and the answers equal", evidence = "second look 2026-10-23: the first answer comes 427 to 482 runs after the command in Hatari and always 429 to 454 here, the later bytes alternate 169/170 runs in both but in another phase; the content bytes are equal in all cases; timing_probes p20_the_keyboard_answers_with_the_latencies_and_byte_spacing_hatari_shows passes (40 runs for the reset, 70 for the rest)" }
 
-# P21 (MFP transmitter byte time)
+# P21 (timing/p21_mfp_serial_tx.s, MFP transmitter byte time). Hatari 2.6.1 sends at once with no RS-232 device attached, so the
+# golden is the MC68901 data sheet's byte time in loops of the probe (scenarios/doc_goldens.py): 208 at 9600 baud, 1670 at 1200.
 [[scenario]]
 id = "P21"
 kind = "memory"
@@ -509,14 +510,13 @@ args = ["--accuracy", "accurate"]
 files = { disk = "atari/software/scenarios/timing/p21.st" }
 start = 49152
 len = 68
-golden = "atari-st/timing/p21.bin"
-golden_sha256 = "f694e0ead47ba40e140982d240a44e84a2879540c15cbcebf8e46748bd772212"
-compare = { mode = "exact" }
-status = "known-gap"
-gap = { reason = "Hatari 2.6.1 transmits at once with no RS-232 device attached (the buffer is empty after every write), so it has no byte time to match; ours follows the MC68901 data sheet", evidence = "second look 2026-10-23: unchanged, the data sheet is the source and Hatari's instant transmit has none; timing_probes p21_the_transmitter_follows_the_baud_rate_the_data_sheet_gives" }
+golden = "atari-st/timing/p21-doc.bin"
+golden_sha256 = "8c274fa174a2a1bd185abe50430725ab030abd2b73175ad4ed6cc39396cd56b0"
+compare = { mode = "numeric", word_bytes = 4, max_diff = [0, 0, 1, 1, 1, 1, 1, 1, 1, 3, 6, 1, 1, 1, 1, 1, 1], reason = "a byte time measured in 40-clock loops falls on either side of a loop boundary (1); the first two bytes after the rate change also depend on where the transmitter clock and the last 9600-baud character are when the transmitter is enabled again, which the data sheet does not give (3 and 6)" }
 
 # P22 (timing/p22_acsi_timing.s): an ACSI command done at once, TEST UNIT READY and READ(6) of 1, 8 and 32 blocks, from a floppy probe with a
-# blank disk on target 0
+# blank disk on target 0. The golden is Hatari's dump with the DMA address after each read moved on by 512 bytes a block, as the ACSI
+# application notes and the ST spec's DMA chapter have it (scenarios/doc_goldens.py); Hatari 2.6.1 leaves it at $020000.
 [[scenario]]
 id = "P22"
 kind = "memory"
@@ -525,11 +525,9 @@ args = ["--accuracy", "accurate"]
 files = { disk = "atari/software/scenarios/timing/p22.st", acsi0 = "atari/software/scenarios/timing/blank-hd.img" }
 start = 49152
 len = 36
-golden = "atari-st/timing/p22.bin"
-golden_sha256 = "4505fd9827fd845c2f51c456c2af657bc2630a7c69d2131bd2615f98cf639eba"
+golden = "atari-st/timing/p22-doc.bin"
+golden_sha256 = "e683ef43e85b3d856e48cca1d7a1e0bed15d7f270845331d72dc4c1ef6ac3b52"
 compare = { mode = "exact" }
-status = "known-gap"
-gap = { reason = "the completion is as immediate as Hatari's (loops equal), but Hatari leaves the DMA address counter at $020000 after a read where the ACSI notes move it on by the blocks read, as ours does", evidence = "second look 2026-10-23: unchanged, the data-chip documentation moves the address and Hatari leaves it, a documented Hatari quirk; timing_probes p22_an_acsi_command_is_done_at_once_as_in_hatari passes" }
 
 # P09 (timing/gen_p09.py): a high-then-low resolution write pair swept along line 100 (4 clocks a frame); the golden is the video address
 # counter at the entry of line 102 in Hatari. The model reproduces the frames where the right border (+44 bytes) and the left border (+26)
