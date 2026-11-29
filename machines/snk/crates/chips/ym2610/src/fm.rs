@@ -133,25 +133,57 @@ pub struct Channel {
     /// The LFO sensitivities: AMS 0-3 and PMS 0-7 (register `$B4`).
     ams: u8,
     pms: u8,
+    /// Channel 3's special mode (register `$27` bits 6-7, fact Y14): S1, S2 and S3 take their frequency from `own`.
+    split: bool,
+    own: [(u16, u8); 3],
+    /// The keys as register `$28` last set them; a CSM key-on holds all four on for one sample and then returns to these.
+    keys: [bool; 4],
+    csm_release: bool,
 }
 
 impl Channel {
-    /// The key code: the block and two bits made of the top bits of the frequency number (fact Y9).
+    /// The frequency number and block operator `i` (0-3 for S1-S4) runs at (fact Y14).
+    fn freq(&self, i: usize) -> (u16, u8) {
+        if self.split && i < 3 {
+            self.own[i]
+        } else {
+            (self.fnum, self.block)
+        }
+    }
+
+    /// The key code of operator `i`'s frequency.
+    fn keycode_of(&self, i: usize) -> u32 {
+        let (fnum, block) = self.freq(i);
+        keycode(fnum, block)
+    }
+
+    /// The channel's key code.
+    #[cfg(test)]
     fn keycode(&self) -> u32 {
-        let f = u32::from(self.fnum);
+        keycode(self.fnum, self.block)
+    }
+
+    fn key(&mut self, slot: usize, on: bool) {
+        self.keys[slot] = on;
+        self.ops[slot].kon_latch = on;
+    }
+}
+
+/// The key code: the block and two bits made of the top bits of the frequency number (fact Y9).
+fn keycode(fnum: u16, block: u8) -> u32 {
+    {
+        let f = u32::from(fnum);
         let (f11, f10, f9, f8) = ((f >> 10) & 1, (f >> 9) & 1, (f >> 8) & 1, (f >> 7) & 1);
         let n3 = if f11 == 1 {
             f10 | f9 | f8
         } else {
             f10 & f9 & f8
         };
-        u32::from(self.block) << 2 | f11 << 1 | n3
+        u32::from(block) << 2 | f11 << 1 | n3
     }
+}
 
-    fn key(&mut self, slot: usize, on: bool) {
-        self.ops[slot].kon_latch = on;
-    }
-
+impl Channel {
     /// The SSG-EG stage of operator `i`: direction, inversion and the restart, hold and phase reset latches (fact Y13).
     fn ssg_eg(&mut self, i: usize) {
         let op = &mut self.ops[i];
@@ -197,7 +229,7 @@ impl Channel {
             State::Sustain => op.d2r,
             State::Release => op.rr << 1 | 1,
         };
-        let ksv = (self.keycode() >> (op.ks ^ 3)) as u8;
+        let ksv = (self.keycode_of(i) >> (op.ks ^ 3)) as u8;
         let rate = ((r << 1) + ksv).min(63);
         let mut inc = 0;
         if r != 0 && tick.on {
@@ -304,12 +336,13 @@ impl Channel {
         };
         // cycles per sample: fnum x 2^block / 2^21 x multiple (fact Y6)
         // the detune moves the increment of the 20-bit phase by an amount that grows with the key code (fact Y9)
-        let base = ((u32::from(self.fnum) << self.block) >> 1) as f32;
+        let (fnum, block) = self.freq(i);
+        let base = ((u32::from(fnum) << block) >> 1) as f32;
         let mag = usize::from(self.ops[i].dt & 3);
         let step = if mag == 0 {
             0
         } else {
-            DETUNE[mag - 1][self.keycode().min(31) as usize]
+            DETUNE[mag - 1][self.keycode_of(i).min(31) as usize]
         };
         let dt = if self.ops[i].dt & 4 != 0 {
             -f32::from(step)
@@ -413,6 +446,9 @@ struct Lfo {
     am_db: f32,
 }
 
+/// Channel 3 of the OPN family is pair A's code 2, the YM2610's second channel here.
+const CH3: usize = 1;
+
 /// The four channels and the writes that reach them.
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Fm {
@@ -426,13 +462,18 @@ pub struct Fm {
     /// The envelope counter (12 bits) and which of the three samples it moves on (fact Y13).
     eg_timer: u16,
     eg_quotient: u8,
+    /// Register `$27` bit 7: timer A's overflow keys channel 3 on (CSM, fact Y14).
+    csm: bool,
+    /// The high byte of channel 3's own frequencies (`$AC-$AE`), waiting for the low byte.
+    latch3: u8,
 }
 
 impl Fm {
     /// For a state read from a file: the block (a shift) and the operator fields are in their register widths.
     pub fn check_state(&self) -> Result<(), String> {
         let ok = self.channels.iter().all(|c| {
-            c.block <= 7
+            c.own.iter().all(|&(f, b)| f <= 0x7FF && b <= 7)
+                && c.block <= 7
                 && c.fnum <= 0x7FF
                 && c.feedback <= 7
                 && c.algorithm <= 7
@@ -460,6 +501,23 @@ impl Fm {
             Ok(())
         } else {
             Err("an FM channel is out of range".to_string())
+        }
+    }
+
+    /// Register `$27`'s channel 3 bits (fact Y14): bit 6 the special mode, bit 7 CSM (which uses the own frequencies too).
+    pub fn set_mode(&mut self, value: u8) {
+        self.channels[CH3].split = value & 0xC0 != 0;
+        self.csm = value & 0x80 != 0;
+    }
+
+    /// Timer A overflowed: in CSM mode channel 3's four operators are keyed on for one sample (fact Y14).
+    pub fn csm_key_on(&mut self) {
+        if self.csm {
+            let c = &mut self.channels[CH3];
+            for op in &mut c.ops {
+                op.kon_latch = true;
+            }
+            c.csm_release = true;
         }
     }
 
@@ -504,6 +562,20 @@ impl Fm {
             // the operator bits in the order S1, S2, S3, S4 (fact Y6)
             for (n, bit) in [0x10u8, 0x20, 0x40, 0x80].iter().enumerate() {
                 self.channels[ch].key(n, value & bit != 0);
+            }
+            return;
+        }
+        if pair == 0 && matches!(reg, 0xA8..=0xAA | 0xAC..=0xAE) {
+            // channel 3's own frequencies: $A9/$AD S1, $AA/$AE S2, $A8/$AC S3, the high byte latched (fact Y14)
+            if reg >= 0xAC {
+                self.latch3 = value;
+            } else {
+                let own = [2usize, 0, 1][usize::from(reg - 0xA8)];
+                let c = &mut self.channels[CH3];
+                c.own[own] = (
+                    u16::from(self.latch3 & 7) << 8 | u16::from(value),
+                    (self.latch3 >> 3) & 7,
+                );
             }
             return;
         }
@@ -592,6 +664,12 @@ impl Fm {
             let (cl, cr) = c.sample(tri, ramp, tick);
             l += cl;
             r += cr;
+            if c.csm_release {
+                c.csm_release = false;
+                for (op, &key) in c.ops.iter_mut().zip(&c.keys) {
+                    op.kon_latch = key;
+                }
+            }
         }
         (l, r)
     }
@@ -671,6 +749,61 @@ mod tests {
         let w = play(&mut plain, 2 * half);
         let r = peak(&w[half - 200..half + 200]) / peak(&w[200..600]);
         assert!(r > 0.95, "{r}");
+    }
+
+    /// Channel 3 (pair A, code 2) with one audible operator (`op`: 0-3 for S1-S4) at 274.7 Hz on `$A2/$A6` and S1-S3's own
+    /// registers at twice that (fact Y14).
+    fn channel_3(op: usize) -> Fm {
+        let mut fm = Fm::new();
+        fm.write(0, 0xB2, 7);
+        fm.write(0, 0xB6, 0xC0);
+        // register order S1, S3, S2, S4
+        let offsets = [0x02u8, 0x0A, 0x06, 0x0E];
+        for off in offsets {
+            fm.write(0, 0x30 + off, 1);
+            fm.write(0, 0x50 + off, 31);
+            fm.write(0, 0x80 + off, 0x0F);
+            fm.write(0, 0x40 + off, 127);
+        }
+        fm.write(0, 0x40 + offsets[op], 0);
+        fm.write(0, 0xA6, (4 << 3) | 0x02);
+        fm.write(0, 0xA2, 0xA0);
+        for (hi, lo) in [(0xADu8, 0xA9u8), (0xAE, 0xAA), (0xAC, 0xA8)] {
+            fm.write(0, hi, (5 << 3) | 0x02);
+            fm.write(0, lo, 0xA0);
+        }
+        fm.write(0, 0x28, 0xF2);
+        fm
+    }
+
+    #[test]
+    fn channel_3_s_special_mode_gives_s1_to_s3_their_own_frequencies() {
+        for op in 0..3 {
+            let mut normal = channel_3(op);
+            let n = crossings(&play(&mut normal, 5555));
+            assert!((26..=29).contains(&n), "S{} normal: {n}", op + 1);
+            let mut special = channel_3(op);
+            special.set_mode(0x40);
+            let s = crossings(&play(&mut special, 5555));
+            assert!((53..=57).contains(&s), "S{} special: {s}", op + 1);
+        }
+        // S4 keeps the channel's frequency
+        let mut s4 = channel_3(3);
+        s4.set_mode(0x40);
+        let n = crossings(&play(&mut s4, 5555));
+        assert!((26..=29).contains(&n), "S4 special: {n}");
+    }
+
+    #[test]
+    fn csm_keys_channel_3_on() {
+        let mut fm = channel_3(0);
+        fm.write(0, 0x28, 0x02); // all four keys off
+        let quiet = play(&mut fm, 2000);
+        assert!(quiet.iter().all(|v| v.abs() < 0.05), "released");
+        fm.set_mode(0x80);
+        fm.csm_key_on();
+        let v = play(&mut fm, 200);
+        assert!(v.iter().any(|v| v.abs() > 0.5), "keyed on by the timer");
     }
 
     #[test]
