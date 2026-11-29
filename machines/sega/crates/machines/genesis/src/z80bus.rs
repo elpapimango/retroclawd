@@ -6,12 +6,12 @@
 //! (reads `$FF`), and the bank register cannot be read.
 
 use crate::bus::Bus;
-use crate::config::{M68K_DIVIDER, Z80_DIVIDER};
+use crate::config::Z80_DIVIDER;
 
-/// Z80 clocks the Z80 waits for the 68000's bus on average (fact Z13).
-const Z80_BUS_WAIT: u64 = 3;
-/// Master clocks the 68000 loses for each access of the Z80 to its bus (fact Z13).
-const Z80_WINDOW_68K_DELAY: u64 = 10 * M68K_DIVIDER;
+/// Master clocks the Z80 waits for the 68000's bus on average, 2.8 Z80 clocks (fact Z13).
+const Z80_BUS_WAIT: u64 = 42;
+/// Master clocks the 68000 loses for each access of the Z80 to its bus, about 7.4 of its cycles (fact Z13).
+const Z80_WINDOW_68K_DELAY: u64 = 52;
 
 impl Bus {
     /// What the Z80 reads at a 68000 address through its window. Unmapped places read `$FF` (the data bus floats high).
@@ -94,7 +94,10 @@ impl Bus {
             return;
         }
         let t = self.z80_access_clock();
-        let mut wait = Z80_BUS_WAIT;
+        // the wait in whole Z80 clocks, the part of a clock left over carried to the next access
+        self.z80.bus_wait_rem += Z80_BUS_WAIT;
+        let mut wait = self.z80.bus_wait_rem / Z80_DIVIDER;
+        self.z80.bus_wait_rem %= Z80_DIVIDER;
         if t < self.dma_hold_until {
             wait += (self.dma_hold_until - t).div_ceil(Z80_DIVIDER);
         }

@@ -39,7 +39,7 @@ matching SHA-1" line) is reported as `SKIP` with that line and does not fail the
 possible. `normalize = true` stretches each picture's pixel brightness to the full range (a different palette); `anchor_ground =
 true` makes the most common brightness (the paper) full white (a different paper grey beside a brighter white); both are fitted on
 pixels, not grid cells. Keep the crop inside the screen (a border colour is a third tone neither removes) and away from a blinking
-cursor. `mode = "exact"` is for goldens this project made itself. A scenario's own `files` (option flag -> file below `RC_ROMS`)
+cursor. `mode = "exact"` is for goldens this project made itself. **A memory dump whose counters two references themselves disagree on** is compared with `mode = "numeric"` (`word_bytes` 1, 2 or 4, default 2, big-endian; `max_diff` one entry for all numbers or one per number; a `reason` is required when any is above 0). A scenario's own `files` (option flag -> file below `RC_ROMS`)
 and `actions` (`--at FRAME:ACTION`, e.g. `key_down=Enter`) are added to the manifest's; the same flag replaces the manifest's.
 `audio` scenarios check a pitch: `tone_hz` within `tone_tolerance_pct` (the strongest sine in that band, at least `min_amplitude`) or
 `silent_below_rms`; `rc-scenarios audio FILE.wav [--from --to --lo --hi]` measures a recording to write one.

@@ -102,6 +102,9 @@ pub struct Gap {
 pub enum Mode {
     Exact,
     Similarity,
+    /// Memory only: the dump read as big-endian unsigned numbers of `word_bytes` bytes, each within `max_diff` of the golden's
+    /// (counters two references themselves disagree on by a known amount).
+    Numeric,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -131,6 +134,12 @@ pub struct Compare {
     /// the picture also holds brighter whites.
     #[serde(default)]
     pub anchor_ground: bool,
+    /// `numeric`: the size of each number in bytes, 1, 2 or 4 (default 2).
+    #[serde(default)]
+    pub word_bytes: Option<u32>,
+    /// `numeric`: how far each number may be from the golden's: one entry for all, or one per number.
+    #[serde(default)]
+    pub max_diff: Vec<u64>,
     /// Why this tolerance is right. Required whenever a tolerance is set.
     #[serde(default)]
     pub reason: String,
@@ -289,6 +298,29 @@ impl Manifest {
                 let tolerant = match c.mode {
                     Mode::Exact => c.max_pixels > 0,
                     Mode::Similarity => true,
+                    Mode::Numeric => {
+                        if s.kind != Kind::Memory {
+                            return Err(format!(
+                                "scenario {}: `numeric` compares memory only",
+                                s.id
+                            ));
+                        }
+                        let wb = c.word_bytes.unwrap_or(2);
+                        if ![1, 2, 4].contains(&wb) {
+                            return Err(format!("scenario {}: `word_bytes` is 1, 2 or 4", s.id));
+                        }
+                        let words = s.len.unwrap_or(0) / wb;
+                        if s.len.unwrap_or(0) % wb != 0
+                            || c.max_diff.is_empty()
+                            || (c.max_diff.len() != 1 && c.max_diff.len() as u32 != words)
+                        {
+                            return Err(format!(
+                                "scenario {}: `numeric` needs `len` a multiple of `word_bytes` and `max_diff` with one entry or one per number",
+                                s.id
+                            ));
+                        }
+                        c.max_diff.iter().any(|d| *d > 0)
+                    }
                 };
                 if tolerant && c.reason.trim().is_empty() {
                     return Err(format!(
@@ -499,6 +531,7 @@ pub fn compare_screens(ours: &Screen, golden: &Screen, compare: &Compare) -> Res
             }
             Ok(())
         }
+        Mode::Numeric => Err("`numeric` compares memory, not pictures".to_string()),
         Mode::Similarity => {
             const GW: usize = 64;
             const GH: usize = 48;
@@ -634,6 +667,9 @@ fn run_memory(env: &Env, goldens: &Path, manifest: &Manifest, s: &Scenario) -> R
     }
     let out = base_run(env, manifest, s)?.dump32(start, len).go()?;
     let got = out.bytes32(start, len)?;
+    if let Some(c) = s.compare.as_ref().filter(|c| c.mode == Mode::Numeric) {
+        return compare_numbers(&got, &want, start, c);
+    }
     match got.iter().zip(&want).position(|(a, b)| a != b) {
         None => Ok(()),
         Some(i) => Err(format!(
@@ -642,6 +678,37 @@ fn run_memory(env: &Env, goldens: &Path, manifest: &Manifest, s: &Scenario) -> R
             got[i],
             want[i]
         )),
+    }
+}
+
+/// `numeric`: each big-endian number of the dump within its `max_diff` of the golden's.
+pub fn compare_numbers(got: &[u8], want: &[u8], start: u32, c: &Compare) -> Result<(), String> {
+    let wb = c.word_bytes.unwrap_or(2) as usize;
+    let num = |b: &[u8]| b.iter().fold(0u64, |v, x| v << 8 | u64::from(*x));
+    let mut worst = Vec::new();
+    for (i, (a, b)) in got.chunks(wb).zip(want.chunks(wb)).enumerate() {
+        let (a, b) = (num(a), num(b));
+        let limit = c
+            .max_diff
+            .get(i)
+            .or(c.max_diff.first())
+            .copied()
+            .unwrap_or(0);
+        if a.abs_diff(b) > limit {
+            worst.push(format!(
+                "0x{:04X}: {a} here, {b} in the golden (at most {limit} apart)",
+                start as usize + i * wb
+            ));
+        }
+    }
+    if worst.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "{} numbers too far: {}",
+            worst.len(),
+            worst.join("; ")
+        ))
     }
 }
 
@@ -870,7 +937,24 @@ mod tests {
             normalize: false,
             anchor_ground: false,
             reason: "test".to_string(),
+            word_bytes: None,
+            max_diff: Vec::new(),
         }
+    }
+
+    #[test]
+    fn numeric_compares_big_endian_numbers_within_their_tolerance() {
+        let mut c = compare(Mode::Numeric, 0, 0.0);
+        c.max_diff = vec![1, 21];
+        // 00D6 12E0 against 00D6 12DF: 0 and 1 apart
+        assert!(compare_numbers(&[0, 0xD6, 0x12, 0xDF], &[0, 0xD6, 0x12, 0xE0], 0, &c).is_ok());
+        // the second number 22 apart
+        let e = compare_numbers(&[0, 0xD6, 0x12, 0xF6], &[0, 0xD6, 0x12, 0xE0], 0, &c).unwrap_err();
+        assert!(e.contains("4854 here, 4832 in the golden"), "{e}");
+        // one entry applies to every number; bytes
+        c.max_diff = vec![0];
+        c.word_bytes = Some(1);
+        assert!(compare_numbers(&[1, 2], &[1, 3], 0, &c).is_err());
     }
 
     #[test]
