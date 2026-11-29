@@ -11,9 +11,25 @@ of save states (format `RCPC` 2; a format 1 state is refused with a message). La
 after 600 frames its backup RAM equals the reference's byte for byte and the picture is 0.18 apart; manifest scenario `G-ladysword-600` passes.
 Not known: what `$1800-$1BFF` read back with only a backup unit attached (`$FF` here).
 
-## CD-ROM² and Super CD-ROM²
-Not emulated: the CD interface, the ADPCM chip, the CD-DA player and the System Card. The owner's RomM server holds no System
-Card (firmware) and no game for the CD platforms (134 has no entries), so nothing could be tried. HuCards need no firmware.
+## CD-ROM² and Super CD-ROM²: in (2026-11-28), machine `pcengine-cd`
+Design `docs/superpowers/specs/2026-11-28-pcengine-cd-design.md`, plan `docs/superpowers/plans/2026-11-28-pcengine-cd.md`. Facts D1-D21: the
+registers, banks and IPL from developer documentation, the drive's replies and timing, the CD audio, the fade, ADPCM playback and the window's
+mirroring measured with our own test discs (`examples/mkdisc.rs` + `scenarios/cards/cdregs.asm`, `cddrive.asm`, `cdadpcm.asm`;
+`scenarios/cddrive_log.py`) in Beetle PCE and Beetle PCE Fast. Both of the owner's discs (Hyper Dyne SideArms Special, Space Fantasy Zone)
+boot with System Card 3 and match Beetle PCE Fast at frames 900, 1500 and 2400 (mean difference 0.13-0.76); all five System Cards show
+their title screens; SideArms' title music has the reference's RMS within 0.5%. Manifest `pcengine-cd.manifest.toml`: 11 pass, no gap (System Card 2 US as a TurboGrafx-16 boots since the region
+bit's polarity was put right, fact M5, 2026-11-29).
+Open:
+- ADPCM: the decoder is the documented OKI algorithm, but over a long test signal it correlates only 0.47 with the reference's output
+  (0.999 over the first 16 nibbles); the nibble order (low first) is a fit, and the reference's output is 8-19% quieter at the fast rates
+  (it seems to filter). Neither disc plays ADPCM in the frames checked, so no game confirms it.
+- Timing: the reference has no seek time (D16), so neither has this machine; a read's first record comes after a fixed 1 047 324 master
+  clocks and each further one after 1 047 275 (about 20 a second), as measured there, not the drive's 75. The CD test tone starts 72 ms
+  later and plays 2.4 sectors shorter than in the reference.
+- Not modelled: `$1805/$1806` (the CD audio sample readout reads 0), `$1803` bit 1 at the status phase (it varies in the reference with no
+  pattern found), the ADPCM transfer's own rate (DMA takes each byte as it comes), the Arcade Card, Games Express, disc swapping.
+- The Super System Card's 192 KB and ID marks are given to card 3 only (Archaic Pixels' map); the reference has them with every card.
+- The CD level follows Beetle PCE Fast (half scale); Beetle PCE mixes it at 0.6.
 
 ## SuperGrafx: in (2026-11-27), checked with a test card only
 Option `supergrafx` (facts S1-S3): the second video controller, the priority controller (modes, windows, the ST target) and 32 KB of RAM. The

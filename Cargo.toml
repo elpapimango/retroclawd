@@ -62,7 +62,7 @@ members = [
   "machines/sega/crates/chips/rf5c164",
   "machines/sega/crates/chips/mcd-asic",
   "machines/sega/crates/formats/md-cart",
-  "machines/sega/crates/formats/disc",
+  "shared/crates/formats/disc",
   "machines/sega/crates/machines/genesis",
   "machines/sega/crates/machines/segacd",
   "machines/sega/crates/plugins/sega-machine-plugin",

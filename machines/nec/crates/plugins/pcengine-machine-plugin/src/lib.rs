@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use pcengine::{CANVAS_W, Console, FRAME_CLOCKS, MASTER_HZ, PcEngine, SAMPLE_RATE};
+use pcengine::{CANVAS_W, Console, FRAME_CLOCKS, MASTER_HZ, PcEngine, SAMPLE_RATE, SystemCard};
 use plugin_api::{
     AddressSpaceInfo, CpuFamily, CpuInfo, DebugCommand, DebugResponse, DebugValue, DisassemblyLine,
     FnPlugin, ListProfilesRequest, ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION,
@@ -18,6 +18,18 @@ use plugin_api::{
 };
 
 const MACHINE_ID: &str = "pcengine";
+/// The console with the CD-ROM² unit and a System Card (facts D1-D9).
+const CD_MACHINE_ID: &str = "pcengine-cd";
+/// A System Card dump: 256 KB.
+const SYSCARD_SIZE: usize = 0x4_0000;
+/// The System Cards `--firmware auto` knows (`machines/nec/firmware.toml`), by SHA-1.
+const KNOWN_SYSCARDS: [(&str, &str); 5] = [
+    ("syscard1", "a39a66da7de6ba94ab84d04eef7afeec7d4ee66a"),
+    ("syscard2", "88da02e2503f7c32810f5d93a34849d470742b6d"),
+    ("syscard2u", "2bea3dac98f84b2f2f469fa77ea720b8770d598d"),
+    ("syscard3", "79f5ff55dd10187c7fd7b8daab0b3ffbd1f56a2c"),
+    ("syscard3u", "d02611d99921986147c753df14c7349b31d71950"),
+];
 const PLUGIN_ID: &str = "retroclawd.pcengine.machine";
 const PLUGIN_VERSION: &str = build_info::version_tag!();
 
@@ -33,11 +45,15 @@ struct InstanceRecord {
     breakpoints: Vec<u64>,
     /// The backup RAM's file and the contents read from it (written back at exit when they changed).
     backup: Option<(std::path::PathBuf, Vec<u8>)>,
+    /// The machine's stop report has been printed.
+    stop_reported: bool,
 }
 
 /// Where the backup unit's RAM is kept when the `backup_ram` option names no file: one file, as one backup unit
 /// serves every card.
 const DEFAULT_BACKUP: &str = "saves/pcengine-backup.bin";
+/// The CD unit's backup RAM, kept apart from the HuCard console's (owner decision 2026-11-28).
+const DEFAULT_CD_BACKUP: &str = "saves/pcengine-cd-backup.bin";
 
 impl Drop for InstanceRecord {
     /// Writes the backup RAM to its file when the machine changed it (to a temporary file, then renamed).
@@ -125,9 +141,9 @@ fn machine_profile() -> MachineProfile {
                 kind: MachineOptionKind::Enum {
                     choices: vec!["pce".to_string(), "tg16".to_string()],
                 },
-                default: Some(DebugValue::Text("pce".to_string())),
+                default: Some(DebugValue::Text("tg16".to_string())),
                 required: false,
-                description: "Which console to be: the I/O port tells the game (pce = Japanese PC Engine, tg16 = American TurboGrafx-16)".to_string(),
+                description: "Which console to be: the I/O port's bit 6 tells the game (tg16 = American TurboGrafx-16, bit clear, which US and Japanese games both accept; pce = Japanese PC Engine, bit set, which US games refuse)".to_string(),
             },
             MachineOptionInfo {
                 key: "multitap".to_string(),
@@ -168,6 +184,80 @@ fn machine_profile() -> MachineProfile {
     }
 }
 
+/// The `pcengine-cd` profile: the HuCard console's, with the disc and the System Card instead of a card.
+fn cd_profile() -> MachineProfile {
+    let mut p = machine_profile();
+    p.machine_id = CD_MACHINE_ID.to_string();
+    p.display_name = "NEC PC Engine CD-ROM² / Super CD-ROM² (TurboGrafx-CD)".to_string();
+    p.media_kinds = vec![MediaKind::Other("disc-path".to_string())];
+    p.options
+        .retain(|o| matches!(o.key.as_str(), "console" | "multitap" | "backup_ram"));
+    for o in &mut p.options {
+        if o.key == "backup_ram" {
+            o.description = "The CD unit's 2 KB backup RAM (game saves): its file (default saves/pcengine-cd-backup.bin; a missing file is a newly formatted RAM), read at start and written at exit when it changed; none: no file".to_string();
+        }
+    }
+    p.options.insert(
+        0,
+        MachineOptionInfo {
+            key: "disc".to_string(),
+            flag: "disc".to_string(),
+            short: None,
+            kind: MachineOptionKind::Text,
+            default: None,
+            required: true,
+            description: "The CD: a .chd, a .cue sheet (with its .bin files beside it) or an .iso; a .zip or romm:<id> holding one is unpacked first".to_string(),
+        },
+    );
+    p.options.insert(
+        1,
+        MachineOptionInfo {
+            key: "rom_syscard".to_string(),
+            flag: "rom-syscard".to_string(),
+            short: None,
+            kind: MachineOptionKind::File,
+            default: None,
+            required: true,
+            description: "The System Card (262144 bytes), the HuCard that starts CD games; --firmware auto picks the one system_card and console ask for".to_string(),
+        },
+    );
+    p.options.insert(
+        2,
+        MachineOptionInfo {
+            key: "system_card".to_string(),
+            flag: "system-card".to_string(),
+            short: None,
+            kind: MachineOptionKind::Enum {
+                choices: vec!["1".to_string(), "2".to_string(), "3".to_string()],
+            },
+            default: Some(DebugValue::Text("3".to_string())),
+            required: false,
+            description: "Which System Card: 1 or 2 (CD-ROM², 64 KB of RAM) or 3 (Super CD-ROM², 192 KB more, for Super CD games); there is no American card 1".to_string(),
+        },
+    );
+    p
+}
+
+/// A warning for a System Card that is none of the known dumps (it is used anyway).
+fn syscard_warning(bytes: &[u8]) -> Option<String> {
+    use sha1::{Digest, Sha1};
+    let hash: String = Sha1::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    if KNOWN_SYSCARDS.iter().any(|(_, h)| *h == hash) {
+        return None;
+    }
+    let known: Vec<String> = KNOWN_SYSCARDS
+        .iter()
+        .map(|(n, h)| format!("{n} {h}"))
+        .collect();
+    Some(format!(
+        "pcengine-cd: the System Card (SHA-1 {hash}) is none of the known ones ({}); using it anyway",
+        known.join(", ")
+    ))
+}
+
 /// The inputs and their default host keys: arrows, Z (I), X (II), Right Shift (Select), Enter (Run).
 const KEYS: [(&str, &[&str]); 16] = [
     ("Joy1Up", &["up", "arrowup"]),
@@ -194,9 +284,9 @@ fn key_names() -> Vec<MachineKeyInfo> {
         .collect()
 }
 
-fn metadata() -> MachineMetadata {
+fn metadata(machine_id: &str) -> MachineMetadata {
     MachineMetadata {
-        machine_id: MACHINE_ID.to_string(),
+        machine_id: machine_id.to_string(),
         region: Some("ntsc".to_string()),
         frame_rate: (MASTER_HZ as u32, FRAME_CLOCKS),
         // 512 dots across a 4:3 picture of about 240 lines
@@ -210,20 +300,30 @@ fn metadata() -> MachineMetadata {
 const MAX_CARD: usize = 0x28_0200;
 
 fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, String> {
-    if req.machine_id != MACHINE_ID {
-        return Err(format!(
-            "unsupported machine id \"{}\" (plugin supports pcengine)",
-            req.machine_id
-        ));
-    }
-    let mut console = Console::PcEngine;
+    let cd = match req.machine_id.as_str() {
+        MACHINE_ID => false,
+        CD_MACHINE_ID => true,
+        other => {
+            return Err(format!(
+                "unsupported machine id \"{other}\" (plugin supports pcengine and pcengine-cd)"
+            ));
+        }
+    };
+    let id = req.machine_id.clone();
+    let mut console = Console::TurboGrafx16;
     let mut multitap = false;
     let mut backup_option: Option<String> = None;
     let mut supergrafx = false;
+    let mut disc_path: Option<String> = None;
+    let mut system_card = SystemCard::Three;
     for option in &req.options {
         match (option.key.as_str(), &option.value) {
             ("multitap", DebugValue::Bool(v)) => multitap = *v,
-            ("supergrafx", DebugValue::Bool(v)) => supergrafx = *v,
+            ("supergrafx", DebugValue::Bool(v)) if !cd => supergrafx = *v,
+            ("disc", DebugValue::Text(v)) if cd => disc_path = Some(v.clone()),
+            ("system_card", DebugValue::Text(v)) if cd => {
+                system_card = SystemCard::from_option(v)?;
+            }
             ("backup_ram", DebugValue::Text(v)) => backup_option = Some(v.clone()),
             ("console", DebugValue::Text(v)) => {
                 console = match v.as_str() {
@@ -239,34 +339,36 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
             ("execution_mode", _) => {}
             (key, _) => {
                 return Err(format!(
-                    "unsupported machine-create option \"{key}\" for {MACHINE_ID}"
+                    "unsupported machine-create option \"{key}\" for {id}"
                 ));
             }
         }
     }
-    let rom = req
-        .roms
-        .iter()
-        .find(|blob| blob.key.eq_ignore_ascii_case("rom"))
-        .map(|blob| blob.bytes.clone())
-        .ok_or_else(|| "missing required binary blob: rom".to_string())?;
-    if rom.len() > MAX_CARD {
-        return Err(format!(
-            "option \"rom\": {} bytes is more than a HuCard's {MAX_CARD}",
-            rom.len()
-        ));
-    }
-    let mut machine = PcEngine::from_card(rom, console)?;
+    let mut machine = if cd {
+        cd_machine(&req, disc_path, system_card, console)?
+    } else {
+        card_machine(&req, console)?
+    };
     machine.set_multitap(multitap);
-    machine.set_supergrafx(supergrafx);
+    if !cd {
+        machine.set_supergrafx(supergrafx);
+    }
+    if cd && backup_option.as_deref() == Some("off") {
+        return Err("option \"backup_ram\": off is for the HuCard console; the CD unit always has its backup RAM (use none to keep no file)".to_string());
+    }
+    let default_backup = if cd {
+        DEFAULT_CD_BACKUP
+    } else {
+        DEFAULT_BACKUP
+    };
     let backup = match backup_option.as_deref() {
-        Some("off") => {
+        Some("off") if !cd => {
             machine.set_backup_ram(None)?;
             None
         }
         Some("none") => None,
         other => {
-            let path = std::path::PathBuf::from(other.unwrap_or(DEFAULT_BACKUP));
+            let path = std::path::PathBuf::from(other.unwrap_or(default_backup));
             match std::fs::read(&path) {
                 Ok(bytes) => machine
                     .set_backup_ram(Some(bytes))
@@ -288,12 +390,61 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
             machine,
             breakpoints: Vec::new(),
             backup,
+            stop_reported: false,
         },
     );
     Ok(MachineCreateResponse {
         instance,
-        metadata: metadata(),
+        metadata: metadata(&id),
     })
+}
+
+/// The CD-ROM² console: the System Card in the slot and the disc in the drive.
+fn cd_machine(
+    req: &MachineCreateRequest,
+    disc_path: Option<String>,
+    card: SystemCard,
+    console: Console,
+) -> Result<PcEngine, String> {
+    let syscard = req
+        .roms
+        .iter()
+        .find(|blob| blob.key.eq_ignore_ascii_case("rom_syscard"))
+        .map(|blob| blob.bytes.clone())
+        .ok_or_else(|| {
+            "missing required binary blob: rom_syscard (the System Card; --firmware auto finds it)"
+                .to_string()
+        })?;
+    if syscard.len() != SYSCARD_SIZE {
+        return Err(format!(
+            "option \"rom_syscard\": {} bytes is not a System Card ({SYSCARD_SIZE} bytes)",
+            syscard.len()
+        ));
+    }
+    if let Some(w) = syscard_warning(&syscard) {
+        eprintln!("{w}");
+    }
+    let path = disc_path.ok_or_else(|| "missing required option: disc".to_string())?;
+    let disc = disc::Disc::open(std::path::Path::new(&path))
+        .map_err(|e| format!("option \"disc\": {path}: {e}"))?;
+    PcEngine::from_cd(syscard, disc, console, card)
+}
+
+/// The HuCard console.
+fn card_machine(req: &MachineCreateRequest, console: Console) -> Result<PcEngine, String> {
+    let rom = req
+        .roms
+        .iter()
+        .find(|blob| blob.key.eq_ignore_ascii_case("rom"))
+        .map(|blob| blob.bytes.clone())
+        .ok_or_else(|| "missing required binary blob: rom".to_string())?;
+    if rom.len() > MAX_CARD {
+        return Err(format!(
+            "option \"rom\": {} bytes is more than a HuCard's {MAX_CARD}",
+            rom.len()
+        ));
+    }
+    PcEngine::from_card(rom, console)
 }
 
 fn register_snapshot(machine: &PcEngine) -> RegisterSnapshot {
@@ -418,7 +569,13 @@ fn handle_debug_command(
                 lines,
             )))
         }
-        DebugCommand::GetMachineMetadata => Ok(DebugResponse::MachineMetadata(metadata())),
+        DebugCommand::GetMachineMetadata => Ok(DebugResponse::MachineMetadata(metadata(
+            if record.machine.cd().is_some() {
+                CD_MACHINE_ID
+            } else {
+                MACHINE_ID
+            },
+        ))),
         DebugCommand::OnCpu { command, .. } => handle_debug_command(record, *command),
         _ => Err(
             "unsupported: this debug command is not implemented for the pcengine yet".to_string(),
@@ -505,7 +662,7 @@ fn handle_instance_call(
 fn plugin_list_profiles(_request: ListProfilesRequest) -> Result<ListProfilesResponse, String> {
     plugin_api::guard::guarded_call("list_profiles", || {
         Ok(ListProfilesResponse {
-            profiles: vec![machine_profile()],
+            profiles: vec![machine_profile(), cd_profile()],
         })
     })
 }
@@ -543,7 +700,16 @@ fn plugin_step_v1(instance: MachineInstanceHandle) -> u32 {
             return 0;
         };
         match state.instances.get_mut(&instance) {
-            Some(record) => record.machine.step(),
+            Some(record) => {
+                let clocks = record.machine.step();
+                if !record.stop_reported
+                    && let Some(why) = record.machine.stopped()
+                {
+                    eprintln!("pcengine-cd stopped: {why}");
+                    record.stop_reported = true;
+                }
+                clocks
+            }
             None => 0,
         }
     })
@@ -551,9 +717,11 @@ fn plugin_step_v1(instance: MachineInstanceHandle) -> u32 {
 
 fn plugin_halted(instance: MachineInstanceHandle) -> bool {
     plugin_api::guard::has_crashed()
-        || !state()
-            .lock()
-            .is_ok_and(|s| s.instances.contains_key(&instance))
+        || !state().lock().is_ok_and(|s| {
+            s.instances
+                .get(&instance)
+                .is_some_and(|r| r.machine.stopped().is_none())
+        })
 }
 
 fn plugin_pc_wide_v1(instance: MachineInstanceHandle) -> u64 {
@@ -614,6 +782,183 @@ mod tests {
                 .map(|i| i.name.as_str());
             assert_eq!(found, Some(key), "{host}");
         }
+    }
+
+    fn cd_request(options: Vec<(&str, DebugValue)>, syscard: Vec<u8>) -> MachineCreateRequest {
+        MachineCreateRequest {
+            machine_id: CD_MACHINE_ID.to_string(),
+            region: None,
+            roms: vec![plugin_api::BinaryBlob {
+                key: "rom_syscard".to_string(),
+                bytes: syscard,
+            }],
+            options: options
+                .into_iter()
+                .map(|(k, v)| NamedValue {
+                    key: k.to_string(),
+                    value: v,
+                })
+                .collect(),
+        }
+    }
+
+    /// A blank 256 KB "card" whose reset vector points at a spin loop.
+    fn blank_syscard() -> Vec<u8> {
+        let mut rom = vec![0xEAu8; SYSCARD_SIZE];
+        rom[0] = 0x80; // BRA -2
+        rom[1] = 0xFE;
+        rom[0x1FFE] = 0x00;
+        rom[0x1FFF] = 0xE0;
+        rom
+    }
+
+    /// A folder of its own for a test's files (tests run at once, so one shared folder raced):
+    /// `<temp>/retroclawd-pce-plugin-tests/<process>-<tag>-<n>`; the first call of a process removes what earlier
+    /// processes left there.
+    fn scratch_dir(tag: &str) -> std::path::PathBuf {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let root = std::env::temp_dir().join("retroclawd-pce-plugin-tests");
+        let pid = std::process::id();
+        let n = NEXT.fetch_add(1, Ordering::Relaxed);
+        if n == 0
+            && let Ok(entries) = std::fs::read_dir(&root)
+        {
+            let mine = format!("{pid}-");
+            for entry in entries.flatten() {
+                if !entry.file_name().to_string_lossy().starts_with(&mine) {
+                    let _ = std::fs::remove_dir_all(entry.path());
+                }
+            }
+        }
+        let dir = root.join(format!("{pid}-{tag}-{n}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn a_cue() -> String {
+        let cue = disc::builder::write_disc(
+            &scratch_dir("cue"),
+            "t",
+            &[disc::builder::BuildTrack {
+                kind: disc::cue::TrackKind::Mode1Raw,
+                sectors: 4,
+                fill: disc::builder::Fill::Pattern,
+            }],
+        )
+        .unwrap();
+        cue.display().to_string()
+    }
+
+    #[test]
+    fn the_cd_profile_names_its_options() {
+        let p = cd_profile();
+        assert_eq!(p.machine_id, "pcengine-cd");
+        let keys: Vec<&str> = p.options.iter().map(|o| o.key.as_str()).collect();
+        assert_eq!(
+            keys,
+            [
+                "disc",
+                "rom_syscard",
+                "system_card",
+                "console",
+                "multitap",
+                "backup_ram"
+            ]
+        );
+        assert!(p.options[0].required && p.options[1].required);
+        assert_eq!(
+            p.options[2].default,
+            Some(DebugValue::Text("3".to_string()))
+        );
+    }
+
+    #[test]
+    fn card_1_on_a_turbografx_is_accepted() {
+        // a Japanese System Card 1 in a TurboGrafx-16 (through an adapter): the I/O port's bit 6 reads clear, as Beetle
+        // PCE Fast shows for every card
+        let made = create_machine(cd_request(
+            vec![
+                ("disc", DebugValue::Text(a_cue())),
+                ("system_card", DebugValue::Text("1".to_string())),
+                ("console", DebugValue::Text("tg16".to_string())),
+            ],
+            blank_syscard(),
+        ));
+        assert!(made.is_ok(), "{:?}", made.err());
+    }
+
+    #[test]
+    fn the_console_defaults_to_the_turbografx() {
+        // owner decision 2026-11-29: bit 6 clear unless console pce is chosen, so US and Japanese cards both run
+        for profile in [machine_profile(), cd_profile()] {
+            let console = profile.options.iter().find(|o| o.key == "console").unwrap();
+            assert_eq!(console.default, Some(DebugValue::Text("tg16".to_string())));
+        }
+    }
+
+    #[test]
+    fn a_missing_disc_is_named_in_the_error() {
+        let err = create_machine(cd_request(
+            vec![("disc", DebugValue::Text("no/such/game.cue".to_string()))],
+            blank_syscard(),
+        ))
+        .unwrap_err();
+        assert!(err.contains("no/such/game.cue"), "{err}");
+    }
+
+    #[test]
+    fn a_file_that_is_not_a_cd_image_is_refused() {
+        let dir = scratch_dir("bad");
+        let iso = dir.join("bad.iso");
+        std::fs::write(&iso, [0u8; 100]).unwrap();
+        let err = create_machine(cd_request(
+            vec![("disc", DebugValue::Text(iso.display().to_string()))],
+            blank_syscard(),
+        ))
+        .unwrap_err();
+        assert!(err.contains("bad.iso"), "{err}");
+    }
+
+    #[test]
+    fn an_unknown_system_card_is_accepted_with_a_warning() {
+        let warning = syscard_warning(&blank_syscard()).unwrap();
+        assert!(
+            warning.contains("79f5ff55dd10187c7fd7b8daab0b3ffbd1f56a2c"),
+            "{warning}"
+        );
+        let made = create_machine(cd_request(
+            vec![
+                ("disc", DebugValue::Text(a_cue())),
+                ("backup_ram", DebugValue::Text("none".to_string())),
+            ],
+            blank_syscard(),
+        ));
+        assert!(made.is_ok(), "{:?}", made.err());
+    }
+
+    #[test]
+    fn backup_ram_off_is_refused_on_the_cd_console() {
+        let err = create_machine(cd_request(
+            vec![
+                ("disc", DebugValue::Text(a_cue())),
+                ("backup_ram", DebugValue::Text("off".to_string())),
+            ],
+            blank_syscard(),
+        ))
+        .unwrap_err();
+        assert!(err.contains("backup_ram") && err.contains("none"), "{err}");
+        assert!(!std::path::Path::new("off").exists());
+    }
+
+    #[test]
+    fn a_card_of_the_wrong_size_is_refused() {
+        let err = create_machine(cd_request(
+            vec![("disc", DebugValue::Text(a_cue()))],
+            vec![0; 1000],
+        ))
+        .unwrap_err();
+        assert!(err.contains("rom_syscard"), "{err}");
     }
 
     #[test]

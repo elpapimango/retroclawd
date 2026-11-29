@@ -1,16 +1,43 @@
 //! Bring-up probe: `ROM=game.pce FRAMES=120 OUT=frame.ppm cargo run --release -p pcengine --example probe`.
 //! Prints the CPU and the video registers and writes the picture as a PPM; `RC_TRACE=n` also prints the first n
-//! instructions.
-use pcengine::{Console, FRAME_CLOCKS, PcEngine};
+//! instructions. With `DISC=game.chd` (or a `.cue`/`.iso`) it is a CD-ROM² console: `SYSCARD` (or `ROM`) is the System
+//! Card, `SYSTEM_CARD` 1, 2 or 3 (default 3). The console is a TurboGrafx-16 (the plugin's default); `CONSOLE=pce` makes it a
+//! PC Engine (the I/O port's bit 6 set, fact M5).
+use pcengine::{Console, FRAME_CLOCKS, PcEngine, SystemCard};
 
 fn main() {
-    let rom = std::fs::read(std::env::var("ROM").expect("ROM")).unwrap();
+    let rom = std::fs::read(
+        std::env::var("SYSCARD")
+            .or_else(|_| std::env::var("ROM"))
+            .expect("ROM or SYSCARD"),
+    )
+    .unwrap();
     let frames: u64 = std::env::var("FRAMES")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(60);
-    let mut e = PcEngine::from_card(rom, Console::PcEngine).unwrap();
+    let mut e = match std::env::var("DISC") {
+        Ok(d) => {
+            let disc = disc::Disc::open(std::path::Path::new(&d)).expect("DISC");
+            let card = SystemCard::from_option(
+                &std::env::var("SYSTEM_CARD").unwrap_or_else(|_| "3".to_string()),
+            )
+            .unwrap();
+            PcEngine::from_cd(rom, disc, console(), card).unwrap()
+        }
+        Err(_) => PcEngine::from_card(rom, console()).unwrap(),
+    };
     e.set_supergrafx(std::env::var("SUPERGRAFX").is_ok());
+    // RC_CDLOG=n: print the last n accesses to the CD interface at the end
+    let cdlog: usize = std::env::var("RC_CDLOG")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    if cdlog > 0
+        && let Some(cd) = e.cd_mut()
+    {
+        cd.log = Some(Vec::new());
+    }
     let trace: usize = std::env::var("RC_TRACE")
         .ok()
         .and_then(|v| v.parse().ok())
@@ -46,6 +73,14 @@ fn main() {
             }
         }
         clocks += u64::from(e.step());
+        if let Some(why) = e.stopped() {
+            println!(
+                "stopped at frame {}: {why} (PC={:04X})",
+                clocks / u64::from(FRAME_CLOCKS),
+                e.cpu.pc
+            );
+            break;
+        }
         if clocks % 4096 < 16 {
             audio.extend(e.drain_audio());
         }
@@ -89,6 +124,11 @@ fn main() {
             e.line()
         );
         e.step();
+    }
+    if let Some(log) = e.cd().and_then(|c| c.log.as_ref()) {
+        for l in &log[log.len().saturating_sub(cdlog)..] {
+            println!("cd {l}");
+        }
     }
     let c = &e.cpu;
     println!(
@@ -176,5 +216,14 @@ fn main() {
         let mut f = format!("P6\n{w} {h}\n255\n").into_bytes();
         f.extend(rgb);
         std::fs::write(out, f).unwrap();
+    }
+}
+
+/// The console: a TurboGrafx-16 unless `CONSOLE=pce`.
+fn console() -> Console {
+    if std::env::var("CONSOLE").is_ok_and(|c| c == "pce") {
+        Console::PcEngine
+    } else {
+        Console::TurboGrafx16
     }
 }

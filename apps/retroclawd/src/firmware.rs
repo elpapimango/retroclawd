@@ -869,6 +869,65 @@ sha1 = ["01228eae6f066bd9b7b2b6a7fa3f667e41dad393"]
         assert_eq!(some[0].found.as_ref().unwrap().1[0].0.id, 3);
     }
 
+    /// The PC Engine CD's System Card follows `system_card` and `console` (machines/nec/firmware.toml).
+    #[test]
+    fn the_system_card_follows_system_card_and_console() {
+        let entries = parse(include_str!("../../../machines/nec/firmware.toml"), "nec").unwrap();
+        let declared = [file_option("rom_syscard", true)];
+        let cards = [
+            remote(
+                267,
+                "syscard1.pce",
+                "a39a66da7de6ba94ab84d04eef7afeec7d4ee66a",
+            ),
+            remote(
+                268,
+                "syscard2.pce",
+                "88da02e2503f7c32810f5d93a34849d470742b6d",
+            ),
+            remote(
+                269,
+                "syscard2u.pce",
+                "2bea3dac98f84b2f2f469fa77ea720b8770d598d",
+            ),
+            remote(
+                270,
+                "syscard3.pce",
+                "79f5ff55dd10187c7fd7b8daab0b3ffbd1f56a2c",
+            ),
+            remote(
+                265,
+                "syscard3u.pce",
+                "d02611d99921986147c753df14c7349b31d71950",
+            ),
+        ];
+        let pick = |card: &str, console: &str| {
+            let mut values = HashMap::new();
+            values.insert("system_card".to_string(), DebugValue::Text(card.into()));
+            values.insert("console".to_string(), DebugValue::Text(console.into()));
+            plan(
+                &entries,
+                "pcengine-cd",
+                &declared,
+                &values,
+                &HashSet::new(),
+                &cards,
+            )
+            .first()
+            .and_then(|p| p.found.as_ref().ok().map(|f| f.1[0].0.id))
+        };
+        assert_eq!(pick("3", "pce"), Some(270));
+        assert_eq!(pick("3", "tg16"), Some(265));
+        assert_eq!(pick("2", "tg16"), Some(269));
+        assert_eq!(pick("2", "pce"), Some(268));
+        assert_eq!(pick("1", "pce"), Some(267));
+        assert_eq!(
+            pick("1", "tg16"),
+            Some(267),
+            "the Japanese card 1 serves either console"
+        );
+    }
+
     #[test]
     fn parts_need_every_file() {
         let wants = Wants::Parts(vec![H1.into(), H2.into()]);

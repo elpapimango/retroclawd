@@ -113,6 +113,43 @@ fn a_pregap_command_reads_as_silence_and_shifts_the_track() {
     assert!(raw.iter().all(|&b| b == 2));
 }
 
+/// PC Engine CD cues give the data track both a `PREGAP` and an `INDEX 00`: the silent sectors come first, then the
+/// stored `INDEX 00` frames, and the track starts after both (Space Fantasy Zone boots this way in Beetle PCE Fast).
+#[test]
+fn a_pregap_command_before_index_00_puts_the_track_after_both() {
+    let dir = temp("pce");
+    let bin: Vec<u8> = (0..400u32)
+        .flat_map(|f| std::iter::repeat_n(f as u8, RAW_SECTOR))
+        .collect();
+    std::fs::write(dir.join("pce.bin"), bin).unwrap();
+    let cue = "FILE pce.bin BINARY\nTRACK 01 AUDIO\nINDEX 01 00:00:00\n\
+               TRACK 02 MODE1/2352\nPREGAP 00:02:00\nINDEX 00 00:01:00\nINDEX 01 00:02:00\n\
+               TRACK 03 AUDIO\nPREGAP 00:02:00\nINDEX 01 00:04:00\n";
+    std::fs::write(dir.join("pce.cue"), cue).unwrap();
+    let mut d = Disc::open(&dir.join("pce.cue")).unwrap();
+    let t = d.tracks().to_vec();
+    // track 1: 75 file frames; track 2: 150 silent + 75 INDEX 00 frames, data from file frame 150
+    assert_eq!(
+        (t[0].sectors, t[1].pregap_lba, t[1].start_lba),
+        (75, 75, 300)
+    );
+    let mut raw = [9u8; RAW_SECTOR];
+    d.read_raw(100, &mut raw).unwrap();
+    assert!(raw.iter().all(|&b| b == 0), "the PREGAP is silence");
+    d.read_raw(225, &mut raw).unwrap();
+    assert!(
+        raw.iter().all(|&b| b == 75),
+        "the INDEX 00 frames follow it"
+    );
+    d.read_raw(300, &mut raw).unwrap();
+    assert!(
+        raw.iter().all(|&b| b == 150),
+        "the track starts at the file's INDEX 01"
+    );
+    // track 3: another 150 silent sectors after track 2's 150 file frames
+    assert_eq!(t[2].start_lba, 300 + 150 + 150);
+}
+
 #[test]
 fn index_00_data_belongs_to_the_pregap_of_the_track() {
     let dir = temp("idx0");

@@ -13,6 +13,6 @@ genesis = { path = "../genesis" }
 mcd-gate-array = { path = "../../chips/mcd-gate-array" }
 rf5c164 = { path = "../../chips/rf5c164" }
 mcd-asic = { path = "../../chips/mcd-asic" }
-disc = { path = "../../formats/disc" }
+disc = { path = "../../../../../shared/crates/formats/disc" }
 mc68000 = { package = "rc-mc68000", version = "0.1" }
 machine = { package = "rc-machine", version = "0.1" }

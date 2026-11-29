@@ -11,6 +11,9 @@ use huc6270::Vdc;
 use huc6280::{Bus, Cpu, IRQ1, IRQ2, TIMER};
 use huc6280_psg::Psg;
 use pce_card::Card;
+
+mod cd;
+pub use cd::{CdUnit, SystemCard};
 use serde::{Deserialize, Serialize};
 
 pub const MASTER_HZ: u64 = 21_477_272;
@@ -100,6 +103,10 @@ struct Hw {
     bram_unlocked: bool,
     /// A SuperGrafx: its second video controller and priority controller (`ram` is then 32 KB).
     sgx: Option<Box<Sgx>>,
+    /// The CD-ROM² unit, with a System Card as the card (facts D1-D9). Saved apart from the rest (`SaveState::cd`), so
+    /// that format 2 states, which have no CD unit, still read.
+    #[serde(skip)]
+    cd: Option<Box<CdUnit>>,
 }
 
 /// The SuperGrafx's additions (facts S1-S3): a second video controller and the video priority controller.
@@ -197,6 +204,10 @@ impl Hw {
         if self.timer_irq {
             r |= TIMER;
         }
+        // the CD unit's interrupt is IRQ2 (fact D3)
+        if self.cd.as_ref().is_some_and(|c| c.irq()) {
+            r |= IRQ2;
+        }
         r
     }
 
@@ -213,12 +224,14 @@ impl Hw {
         } else {
             pad & 0x0F
         };
+        // bit 6 set on a PC Engine, clear on a TurboGrafx-16 (fact M5)
         let region = match self.console {
-            Console::PcEngine => 0x00,
-            Console::TurboGrafx16 => 0x40,
+            Console::PcEngine => 0x40,
+            Console::TurboGrafx16 => 0x00,
         };
-        // bits 4-5: no CD-ROM unit attached; bit 7 unused
-        (!nibble & 0x0F) | 0x30 | region | 0x80
+        // bits 4-5 read set; bit 7 reads clear with the CD unit attached (facts M5, D8)
+        let no_cd = if self.cd.is_some() { 0 } else { 0x80 };
+        (!nibble & 0x0F) | 0x30 | region | no_cd
     }
 
     /// The RAM index of an address in banks `$F8-$FB`: one 8 KB repeated, or 32 KB on a SuperGrafx (fact S1).
@@ -270,11 +283,15 @@ impl Hw {
                 v
             }
             6 => {
-                // a read of `$1803` locks the backup RAM (fact M9); what the registers read is not known here
-                if self.backup_unit && offset & 0x0F == 3 {
+                // a read of `$1803` locks the backup RAM (fact M9); without the CD unit what the registers read is not
+                // known here
+                if self.backup_unit && self.bram_register(offset) == Some(3) {
                     self.bram_unlocked = false;
                 }
-                0xFF
+                match &mut self.cd {
+                    Some(cd) => cd.read(offset),
+                    None => 0xFF,
+                }
             }
             _ => 0xFF,
         }
@@ -328,9 +345,14 @@ impl Hw {
                 3 => self.timer_irq = false,
                 _ => {}
             },
-            // a write of `$1807` with bit 7 set unlocks the backup RAM (fact M9)
-            6 if self.backup_unit && offset & 0x0F == 7 && v & 0x80 != 0 => {
-                self.bram_unlocked = true;
+            6 => {
+                // a write of `$1807` with bit 7 set unlocks the backup RAM (fact M9)
+                if self.backup_unit && self.bram_register(offset) == Some(7) && v & 0x80 != 0 {
+                    self.bram_unlocked = true;
+                }
+                if let Some(cd) = &mut self.cd {
+                    cd.write(offset, v);
+                }
             }
             _ => {}
         }
@@ -359,6 +381,19 @@ impl Hw {
         self.timer_counter & 0x7F
     }
 
+    /// The register of `$1800-$1BFF` an access reaches, for the backup RAM's lock (fact M9): through the CD unit's window
+    /// (fact D21), or without it only `$1803` and `$1807` themselves (no mirroring is known for the backup unit alone).
+    fn bram_register(&self, offset: u16) -> Option<u8> {
+        if self.cd.is_some() {
+            cd::CdUnit::register_at(offset)
+        } else {
+            match offset & 0x3FF {
+                r @ (3 | 7) => Some(r as u8),
+                _ => None,
+            }
+        }
+    }
+
     /// The backup RAM byte at `off` of bank `$F7`, when the unit is there and unlocked (fact M9).
     fn bram_slot(&mut self, off: u16) -> Option<&mut u8> {
         if self.backup_unit && self.bram_unlocked {
@@ -373,6 +408,9 @@ impl Bus for SysBus<'_> {
     fn read(&mut self, addr: u32) -> u8 {
         let bank = (addr >> 13) as u8;
         let off = (addr & 0x1FFF) as u16;
+        if let Some(ram) = self.hw.cd.as_mut().and_then(|c| c.ram(bank)) {
+            return ram[usize::from(off)];
+        }
         match bank {
             0x00..=0x7F => self.card.read(bank, off),
             BRAM_BANK => self.hw.bram_slot(off).map_or(0xFF, |b| *b),
@@ -385,6 +423,10 @@ impl Bus for SysBus<'_> {
     fn write(&mut self, addr: u32, v: u8) {
         let bank = (addr >> 13) as u8;
         let off = (addr & 0x1FFF) as u16;
+        if let Some(ram) = self.hw.cd.as_mut().and_then(|c| c.ram(bank)) {
+            ram[usize::from(off)] = v;
+            return;
+        }
         match bank {
             0x00..=0x7F => self.card.write(bank, off, v),
             BRAM_BANK => {
@@ -415,10 +457,12 @@ impl Bus for SysBus<'_> {
 }
 
 /// The save state's magic and format: 2 since the backup unit.
-const STATE_MAGIC: &[u8] = b"RCPC\x02";
+const STATE_MAGIC: &[u8] = b"RCPC\x03";
+const STATE_MAGIC_V2: &[u8] = b"RCPC\x02";
 
+/// Format 2: the HuCard console before the CD unit.
 #[derive(Serialize, Deserialize)]
-struct SaveState {
+struct SaveStateV2 {
     cpu: Cpu,
     hw: Hw,
     line: u32,
@@ -427,9 +471,32 @@ struct SaveState {
     card_len: usize,
 }
 
+/// Format 3: format 2's fields, then the CD unit with the identity of its disc and of the card (the System Card).
+#[derive(Serialize, Deserialize)]
+struct SaveState {
+    cpu: Cpu,
+    hw: Hw,
+    line: u32,
+    line_clock: u32,
+    block: u8,
+    card_len: usize,
+    cd: Option<CdUnit>,
+    disc_id: Option<u64>,
+    card_hash: u64,
+}
+
+/// FNV-1a over bytes: an identity for a card or a disc's table of contents in a save state.
+fn fnv(bytes: impl IntoIterator<Item = u8>) -> u64 {
+    bytes.into_iter().fold(0xcbf2_9ce4_8422_2325, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
+    })
+}
+
 pub struct PcEngine {
     pub cpu: Cpu,
     card: Card,
+    /// The card's identity for save states.
+    card_hash: u64,
     hw: Hw,
     line: u32,
     line_clock: u32,
@@ -440,10 +507,12 @@ pub struct PcEngine {
 impl PcEngine {
     /// Builds a console around a HuCard image.
     pub fn from_card(bytes: Vec<u8>, console: Console) -> Result<Self, String> {
+        let card_hash = fnv(bytes.iter().copied());
         let card = Card::from_bytes(bytes).map_err(|e| e.to_string())?;
         let mut e = Self {
             cpu: Cpu::new(),
             card,
+            card_hash,
             hw: Hw {
                 ram: vec![0; 0x2000],
                 vdc: Vdc::new(),
@@ -471,6 +540,7 @@ impl PcEngine {
                 bram: formatted_bram(),
                 bram_unlocked: false,
                 sgx: None,
+                cd: None,
             },
             line: POWER_ON_LINE,
             line_clock: 0,
@@ -479,6 +549,37 @@ impl PcEngine {
         };
         e.reset();
         Ok(e)
+    }
+
+    /// Builds a console with the CD-ROM² unit: `syscard` is the System Card (the HuCard in the slot) and `disc` the disc
+    /// in the drive. The unit has its own backup RAM, as the backup unit does (fact D1).
+    pub fn from_cd(
+        syscard: Vec<u8>,
+        disc: disc::Disc,
+        console: Console,
+        card: SystemCard,
+    ) -> Result<Self, String> {
+        let mut e = Self::from_card(syscard, console)?;
+        e.hw.cd = Some(Box::new(CdUnit::new(disc, card)));
+        e.hw.backup_unit = true;
+        Ok(e)
+    }
+
+    /// The CD unit, when there is one.
+    #[must_use]
+    pub fn cd(&self) -> Option<&CdUnit> {
+        self.hw.cd.as_deref()
+    }
+
+    /// The CD unit, to change (debugging aids such as its access log).
+    pub fn cd_mut(&mut self) -> Option<&mut CdUnit> {
+        self.hw.cd.as_deref_mut()
+    }
+
+    /// Why the machine stopped: an access no hardware fact covers. The host stops running it.
+    #[must_use]
+    pub fn stopped(&self) -> Option<&str> {
+        self.hw.cd.as_ref().and_then(|c| c.stop.as_deref())
     }
 
     /// Plugs in (or removes) a multitap so pads 2-5 can be read.
@@ -559,6 +660,9 @@ impl PcEngine {
     fn advance(&mut self, master: u32) {
         let hw = &mut self.hw;
         hw.psg.run(u64::from(master));
+        if let Some(cd) = &mut hw.cd {
+            cd.run(master);
+        }
         if hw.timer_enabled {
             hw.timer_acc += master;
             while hw.timer_acc >= TIMER_CLOCKS {
@@ -643,7 +747,14 @@ impl PcEngine {
     }
 
     pub fn drain_audio(&mut self) -> Vec<f32> {
-        self.hw.psg.drain()
+        let mut out = self.hw.psg.drain();
+        if let Some(cd) = &mut self.hw.cd {
+            // the CD audio counts its samples as the sound generator does, so the two are as long
+            for (o, c) in out.iter_mut().zip(cd.drain_audio()) {
+                *o += c;
+            }
+        }
+        out
     }
 
     /// Sets a pad button by key name; false for an unknown name.
@@ -758,11 +869,15 @@ impl PcEngine {
                 bram: self.hw.bram.clone(),
                 bram_unlocked: self.hw.bram_unlocked,
                 sgx: self.hw.sgx.clone(),
+                cd: None,
             },
             line: self.line,
             line_clock: self.line_clock,
             block: self.card.block(),
             card_len: self.card.len(),
+            cd: self.hw.cd.as_ref().map(|c| c.snapshot()),
+            disc_id: self.hw.cd.as_ref().and_then(|c| c.disc_id()),
+            card_hash: self.card_hash,
         };
         let mut out = STATE_MAGIC.to_vec();
         out.extend(
@@ -779,22 +894,60 @@ impl PcEngine {
                     .to_string(),
             );
         }
-        let body = bytes
-            .strip_prefix(STATE_MAGIC)
-            .ok_or_else(|| "not a PC Engine save state".to_string())?;
-        let (state, _): (SaveState, usize) =
-            bincode::serde::decode_from_slice(body, bincode::config::standard())
+        let config = bincode::config::standard();
+        let state = if let Some(body) = bytes.strip_prefix(STATE_MAGIC_V2) {
+            let (v2, _): (SaveStateV2, usize) = bincode::serde::decode_from_slice(body, config)
                 .map_err(|e| format!("corrupt save state: {e}"))?;
-        if state.card_len != self.card.len() {
-            return Err("the save state is for a different card".to_string());
+            SaveState {
+                cpu: v2.cpu,
+                hw: v2.hw,
+                line: v2.line,
+                line_clock: v2.line_clock,
+                block: v2.block,
+                card_len: v2.card_len,
+                cd: None,
+                disc_id: None,
+                card_hash: self.card_hash,
+            }
+        } else {
+            let body = bytes
+                .strip_prefix(STATE_MAGIC)
+                .ok_or_else(|| "not a PC Engine save state".to_string())?;
+            bincode::serde::decode_from_slice::<SaveState, _>(body, config)
+                .map_err(|e| format!("corrupt save state: {e}"))?
+                .0
+        };
+        if state.card_len != self.card.len() || state.card_hash != self.card_hash {
+            return Err(if self.hw.cd.is_some() {
+                "the save state is for a different System Card".to_string()
+            } else {
+                "the save state is for a different card".to_string()
+            });
         }
         if state.hw.sgx.is_some() != self.hw.sgx.is_some() {
             return Err(
                 "the save state is for the other console (PC Engine / SuperGrafx)".to_string(),
             );
         }
+        if state.cd.is_some() != self.hw.cd.is_some() {
+            return Err("the save state is for the other console (HuCard / CD-ROM²)".to_string());
+        }
+        if let Some(cd) = &state.cd {
+            if state.disc_id != self.hw.cd.as_ref().and_then(|c| c.disc_id()) {
+                return Err("the save state is for a different disc".to_string());
+            }
+            if Some(cd.card()) != self.hw.cd.as_ref().map(|c| c.card()) {
+                return Err("the save state is for another System Card (system_card)".to_string());
+            }
+            cd.validate()?;
+        }
+        let disc = self.hw.cd.as_mut().and_then(|c| c.take_disc());
         self.cpu = state.cpu;
         self.hw = state.hw;
+        self.hw.cd = state.cd.map(Box::new);
+        if let (Some(cd), Some(disc)) = (&mut self.hw.cd, disc) {
+            cd.put_disc(disc);
+        }
         self.line = state.line;
         self.line_clock = state.line_clock;
         self.card.set_block(state.block);
@@ -815,6 +968,84 @@ mod tests {
         rom[0x1FFE] = 0x00;
         rom[0x1FFF] = 0xE0;
         rom
+    }
+
+    #[test]
+    fn the_joypad_port_reports_the_cd_unit() {
+        let with_cd = PcEngine::from_cd(
+            tiny_card(),
+            cd::test_disc(),
+            Console::PcEngine,
+            SystemCard::Three,
+        )
+        .unwrap();
+        let without = PcEngine::from_card(tiny_card(), Console::PcEngine).unwrap();
+        // bits 4-5 set, bit 7 clear with the CD unit (fact D8)
+        assert_eq!(with_cd.hw.io_read() & 0xB0, 0x30);
+        assert_eq!(without.hw.io_read() & 0x80, 0x80);
+    }
+
+    #[test]
+    fn the_cd_and_super_ram_are_on_the_bus() {
+        let mut e = PcEngine::from_cd(
+            tiny_card(),
+            cd::test_disc(),
+            Console::PcEngine,
+            SystemCard::Three,
+        )
+        .unwrap();
+        let mut bus = SysBus {
+            card: &mut e.card,
+            hw: &mut e.hw,
+        };
+        for bank in [0x68u32, 0x7F, 0x80, 0x87] {
+            bus.write((bank << 13) | 0x123, bank as u8);
+        }
+        for bank in [0x68u32, 0x7F, 0x80, 0x87] {
+            assert_eq!(bus.read((bank << 13) | 0x123), bank as u8);
+        }
+        assert_eq!(bus.read((0x88 << 13) | 0x123), 0xFF);
+        assert_eq!(
+            bus.read(0x1F_F8C1),
+            0xAA,
+            "the Super System Card's ID (fact D8)"
+        );
+        // card 2: banks $68-$7F are the card's (mirrored) ROM
+        let mut two = PcEngine::from_cd(
+            tiny_card(),
+            cd::test_disc(),
+            Console::PcEngine,
+            SystemCard::Two,
+        )
+        .unwrap();
+        let mut bus = SysBus {
+            card: &mut two.card,
+            hw: &mut two.hw,
+        };
+        assert_eq!(bus.read((0x68 << 13) | 0x123), 0xEA);
+    }
+
+    #[test]
+    fn a_cd_interrupt_is_irq2() {
+        let mut e = PcEngine::from_cd(
+            tiny_card(),
+            cd::test_disc(),
+            Console::PcEngine,
+            SystemCard::Three,
+        )
+        .unwrap();
+        e.hw.cd.as_mut().unwrap().raise_for_test(0x40);
+        e.hw.cd.as_mut().unwrap().write(0x1802, 0x40);
+        assert_eq!(e.hw.irq_request() & IRQ2, IRQ2);
+    }
+
+    #[test]
+    fn the_io_port_bit_6_tells_the_console() {
+        // fact M5: bit 6 set on a PC Engine, clear on a TurboGrafx-16 (System Card 2 US hangs with it set)
+        let pce = PcEngine::from_card(tiny_card(), Console::PcEngine).unwrap();
+        let tg = PcEngine::from_card(tiny_card(), Console::TurboGrafx16).unwrap();
+        assert_eq!(pce.hw.io_read() & 0x40, 0x40);
+        assert_eq!(tg.hw.io_read() & 0x40, 0);
     }
 
     #[test]
@@ -1020,6 +1251,133 @@ mod tests {
         assert_eq!(bus.read(page | 0x1402), 0xF8 | 0x02);
         bus.write(page | 0x0800, 0x5A);
         assert_eq!(bus.read(page | 0x0800), 0x5A);
+    }
+
+    fn cd_machine(card: SystemCard) -> PcEngine {
+        PcEngine::from_cd(tiny_card(), cd::test_disc(), Console::PcEngine, card).unwrap()
+    }
+
+    #[test]
+    fn the_backup_ram_lock_follows_the_cd_window() {
+        // fact D21: `$1827` is `$1807` and `$1823` is `$1803`; `$1817` is no register, so it does not unlock (fact M9)
+        let mut e = cd_machine(SystemCard::Three);
+        assert!(e.hw.backup_unit);
+        e.hw.hw_write(0x1817, 0x80);
+        assert!(!e.hw.bram_unlocked, "$1817 is no register");
+        e.hw.hw_write(0x1827, 0x80);
+        assert!(e.hw.bram_unlocked, "$1827 is $1807");
+        e.hw.hw_read(0x1823);
+        assert!(!e.hw.bram_unlocked, "$1823 is $1803");
+    }
+
+    #[test]
+    fn a_cd_state_round_trips() {
+        let mut e = cd_machine(SystemCard::Three);
+        e.hw.cd.as_mut().unwrap().ram(0x80).unwrap()[7] = 0x42;
+        for _ in 0..100 {
+            e.step();
+        }
+        let s = e.save_state();
+        let pc = e.cpu.pc;
+        e.hw.cd.as_mut().unwrap().ram(0x80).unwrap()[7] = 0;
+        for _ in 0..100 {
+            e.step();
+        }
+        e.load_state(&s).unwrap();
+        assert_eq!(e.cpu.pc, pc);
+        assert_eq!(e.hw.cd.as_mut().unwrap().ram(0x80).unwrap()[7], 0x42);
+        assert!(
+            e.cd().unwrap().disc().is_some(),
+            "the machine keeps its disc"
+        );
+    }
+
+    #[test]
+    fn a_state_from_a_disc_with_the_same_contents_table_but_other_data_is_refused() {
+        // the same tracks, starts and lengths: only the data track's first records (the IPL) differ
+        let e = cd_machine(SystemCard::Three);
+        let s = e.save_state();
+        let other = cd::test_disc_with(disc::builder::Fill::Byte(0x5A));
+        let mut f =
+            PcEngine::from_cd(tiny_card(), other, Console::PcEngine, SystemCard::Three).unwrap();
+        let err = f.load_state(&s).unwrap_err();
+        assert!(err.contains("different disc"), "{err}");
+    }
+
+    #[test]
+    fn a_state_from_another_disc_is_refused() {
+        let e = cd_machine(SystemCard::Three);
+        let s = e.save_state();
+        let other = {
+            use disc::builder::{self, BuildTrack, Fill};
+            let dir = cd::scratch_dir("other");
+            let cue = builder::write_disc(
+                &dir,
+                "o",
+                &[BuildTrack {
+                    kind: disc::cue::TrackKind::Mode1Raw,
+                    sectors: 33,
+                    fill: Fill::Pattern,
+                }],
+            )
+            .unwrap();
+            disc::Disc::open(&cue).unwrap()
+        };
+        let mut f =
+            PcEngine::from_cd(tiny_card(), other, Console::PcEngine, SystemCard::Three).unwrap();
+        let err = f.load_state(&s).unwrap_err();
+        assert!(err.contains("different disc"), "{err}");
+    }
+
+    #[test]
+    fn a_state_from_another_system_card_is_refused() {
+        let s = cd_machine(SystemCard::Three).save_state();
+        let err = cd_machine(SystemCard::Two).load_state(&s).unwrap_err();
+        assert!(err.contains("System Card"), "{err}");
+        let mut other_rom = tiny_card();
+        other_rom[100] = 1;
+        let mut f = PcEngine::from_cd(
+            other_rom,
+            cd::test_disc(),
+            Console::PcEngine,
+            SystemCard::Three,
+        )
+        .unwrap();
+        let err = f.load_state(&s).unwrap_err();
+        assert!(err.contains("System Card"), "{err}");
+        // and a HuCard state is not a CD state
+        let card = PcEngine::from_card(tiny_card(), Console::PcEngine)
+            .unwrap()
+            .save_state();
+        assert!(cd_machine(SystemCard::Three).load_state(&card).is_err());
+    }
+
+    #[test]
+    fn an_rcpc2_hucard_state_still_loads() {
+        let mut e = PcEngine::from_card(tiny_card(), Console::PcEngine).unwrap();
+        for _ in 0..50 {
+            e.step();
+        }
+        let s3 = e.save_state();
+        let body = s3.strip_prefix(STATE_MAGIC).unwrap();
+        let (v3, _): (SaveState, usize) =
+            bincode::serde::decode_from_slice(body, bincode::config::standard()).unwrap();
+        let v2 = SaveStateV2 {
+            cpu: v3.cpu,
+            hw: v3.hw,
+            line: v3.line,
+            line_clock: v3.line_clock,
+            block: v3.block,
+            card_len: v3.card_len,
+        };
+        let mut old = STATE_MAGIC_V2.to_vec();
+        old.extend(bincode::serde::encode_to_vec(&v2, bincode::config::standard()).unwrap());
+        let pc = e.cpu.pc;
+        for _ in 0..50 {
+            e.step();
+        }
+        e.load_state(&old).unwrap();
+        assert_eq!(e.cpu.pc, pc);
     }
 
     #[test]

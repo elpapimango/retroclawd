@@ -31,7 +31,7 @@ Rules that apply to every change:
 crates/machines/genesis/            the machine (Machine impl, bus, scheduler)
 crates/machines/segacd/             the Mega-CD as an Expansion on the Genesis bus: sub-CPU, PRG/word/backup RAM
 crates/chips/mcd-gate-array/        Mega-CD gate array registers, mailboxes, timers, interrupts
-crates/formats/disc/                cue/BIN/ISO discs, sectors, TOC, test-disc builder
+(shared/crates/formats/disc/        cue/BIN/ISO/CHD discs, sectors, TOC, test-disc builder; moved to shared/ 2026-11-28)
 crates/plugins/sega-machine-plugin/ profile, options, commands (lib `sega_machine_plugin_impl`)
 crates/plugin-dlls/genesis/         the cdylib (`sega_machine_plugin`), only `export_plugin!`
 docs/                               hardware-facts.md, sources.md

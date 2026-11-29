@@ -4925,6 +4925,7 @@ name = "pcengine"
 version = "0.1.0"
 dependencies = [
  "bincode",
+ "disc",
  "huc6260",
  "huc6270",
  "huc6280-psg",
@@ -4938,10 +4939,12 @@ name = "pcengine-machine-plugin"
 version = "0.1.0"
 dependencies = [
  "build-info",
+ "disc",
  "pcengine",
  "plugin-api",
  "rc-huc6280",
  "serde",
+ "sha1",
 ]
 
 [[package]]
