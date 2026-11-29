@@ -1,0 +1,7 @@
+machine = "pcengine"
+name = "vplace"
+entry = "start"
+fill = 0xEA
+
+[[input]]
+asm = ["vplace.asm"]

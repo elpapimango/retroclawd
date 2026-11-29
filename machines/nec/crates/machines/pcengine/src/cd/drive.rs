@@ -33,8 +33,10 @@ impl Phase {
 /// Master clocks from the last command byte of a read to its first record (fact D16; calibrated with `cards/cddrive.asm`
 /// against the reference).
 pub const READ_DELAY: u32 = 1_047_324;
-/// Master clocks from one record of a read to the next (fact D16; calibrated as `READ_DELAY`).
-pub const RECORD_TIME: u32 = 1_047_275;
+/// After a record the drive looks again every this many master clocks and gives the next record at the first look that
+/// finds the last one taken (fact D16): a third of `READ_DELAY`, so a reader that takes each record at once gets about
+/// 61 a second and one that takes 2048 bytes by hand with the handshake about 20.
+pub const RECORD_STEP: u32 = 349_092;
 
 /// Interrupt bits the drive raises in `$1803` (facts D3, D15).
 pub const INT_DATA_IN: u8 = 0x40;
@@ -77,6 +79,9 @@ const SENSE_END_OF_DISC: u8 = 0x25;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Drive {
+    /// Debugging: every command executed, when switched on (the probe's `CDCMDS`); not saved.
+    #[serde(skip)]
+    pub commands: Option<Vec<Vec<u8>>>,
     phase: Phase,
     /// A byte waits for the handshake (REQ up).
     req: bool,
@@ -141,6 +146,7 @@ impl Drive {
     #[must_use]
     pub fn new() -> Self {
         Self {
+            commands: None,
             phase: Phase::Free,
             req: false,
             ack: false,
@@ -225,7 +231,9 @@ impl Drive {
     pub fn reset(&mut self) {
         let position = self.position;
         let phase = self.sample_phase;
+        let commands = self.commands.take();
         *self = Self::new();
+        self.commands = commands;
         self.position = position;
         self.sample_phase = phase;
     }
@@ -377,6 +385,11 @@ impl Drive {
             return;
         }
         let over = master - self.read_wait;
+        if !self.reply.is_empty() {
+            // the last record is still being taken: look again a step later (fact D16)
+            self.read_wait = RECORD_STEP.saturating_sub(over % RECORD_STEP).max(1);
+            return;
+        }
         let Some(disc) = disc else {
             return;
         };
@@ -390,7 +403,7 @@ impl Drive {
         self.position = self.read_lba;
         self.read_lba += 1;
         self.read_left -= 1;
-        self.read_wait = RECORD_TIME.saturating_sub(over).max(1);
+        self.read_wait = RECORD_STEP.saturating_sub(over % RECORD_STEP).max(1);
         if self.phase == Phase::DataIn {
             // the record is there whatever the handshake is doing; REQ waits for ACK to fall (`release`, fact D4)
             self.irq |= INT_DATA_IN;
@@ -425,6 +438,9 @@ impl Drive {
 
     fn execute(&mut self, disc: Option<&mut disc::Disc>) {
         let c = self.command.clone();
+        if let Some(log) = &mut self.commands {
+            log.push(c.clone());
+        }
         let Some(disc) = disc else {
             return self.fail(SENSE_BAD_COMMAND);
         };
@@ -884,6 +900,39 @@ mod tests {
         assert!(!d.req);
         d.run(1, Some(&mut disc));
         assert!(d.req && d.irq_bits() & INT_DATA_IN != 0);
+    }
+
+    /// Fact D16: after a record the drive looks every `RECORD_STEP` and gives the next one at the first look that finds
+    /// the last one taken: a reader that empties it at once gets one a step, a slower one the next step after it is done.
+    #[test]
+    fn the_next_record_comes_at_the_first_step_after_the_last_one_is_taken() {
+        let (mut d, mut disc) = (Drive::new(), disc());
+        d.select();
+        for b in [0x08, 0, 0, 10, 3, 0] {
+            d.ack(b, Some(&mut disc));
+            d.release();
+        }
+        d.run(READ_DELAY, Some(&mut disc));
+        let take = |d: &mut Drive, disc: &mut disc::Disc| {
+            for _ in 0..disc::USER_SECTOR {
+                d.ack(0, Some(disc));
+                d.release();
+            }
+        };
+        // taken at once: the second record one step later
+        take(&mut d, &mut disc);
+        d.run(RECORD_STEP - 1, Some(&mut disc));
+        assert!(!d.req, "not before the step");
+        d.run(1, Some(&mut disc));
+        assert!(d.req, "the second record");
+        // left untaken for one and a half steps: the third comes at the second step
+        d.run(RECORD_STEP + RECORD_STEP / 2, Some(&mut disc));
+        take(&mut d, &mut disc);
+        assert!(!d.req);
+        d.run(RECORD_STEP / 2 - 1, Some(&mut disc));
+        assert!(!d.req, "not before the second step");
+        d.run(1, Some(&mut disc));
+        assert!(d.req, "the third record at the second step");
     }
 
     #[test]

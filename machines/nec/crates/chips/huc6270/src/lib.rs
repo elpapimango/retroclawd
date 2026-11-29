@@ -282,11 +282,9 @@ impl Vdc {
         if line == 0 {
             self.frame = self.frame.wrapping_add(1);
             self.active_start = self.active_start();
-            let total = u32::from(self.active_start)
-                + u32::from(self.display_height())
-                + u32::from(self.reg[0x0E] & 0xFF);
-            // the colour encoder's sync sets the shortest frame (fact V16)
-            self.frame_total = total.clamp(u32::from(self.min_lines.max(262)), 525) as u16;
+            // the colour encoder's sync starts every frame: whatever the registers add up to, the frame has the
+            // encoder's length, longer (fact V16) or shorter (fact V17)
+            self.frame_total = self.min_lines.max(262);
         }
         if self.satb_busy > 0 {
             self.satb_busy -= 1;
@@ -487,6 +485,19 @@ mod tests {
         v.set_min_lines(262);
         v.start_line(0, &mut out);
         assert_eq!(v.frame_lines(), 262);
+    }
+
+    /// Zero Wing's registers add up to 506 lines; the colour encoder's sync ends the frame at its 263 (fact V17).
+    #[test]
+    fn a_frame_is_never_longer_than_the_colour_encoder_s() {
+        let mut v = Vdc::new();
+        setup_reg(&mut v, 0x0C, 0x0F02);
+        setup_reg(&mut v, 0x0D, 0x00EF);
+        setup_reg(&mut v, 0x0E, 0x00F6);
+        let mut out = Vec::new();
+        v.set_min_lines(263);
+        v.start_line(0, &mut out);
+        assert_eq!(v.frame_lines(), 263);
     }
 
     /// Turrican clears from $4400 on for 16K words: the writes past $7FFF must not wrap onto the map at $0000 (fact V14).

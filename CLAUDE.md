@@ -121,7 +121,7 @@ Goldens are never committed (a folder of your own, or RomM by hash); `rctools/sc
 fast loader now returns through the KERNAL's own SEARCHING/LOADING routines, and the C64 dead test's clock (the CIA TOD clock honours CRA
 `TODIN`, so a PAL machine left at 60 Hz runs at 5/6 speed, as VICE and the hardware do). The S6 frame-length gaps were closed 2026-10-19: each machine reports its exact
 frame through `Machine::frame_rate` / `MachineMetadata::frame_rate` (ZX81 312 x 207 T-states, its line corrected from 208 to 207; CPC
-79872; C64/C128 one raster frame, 19656 PAL), and the host paces and budgets by it. Details and the compare options are in `rctools/CLAUDE.md`.
+79872; C64/C128 one raster frame, 19656 PAL), and the host paces and budgets by it. A machine whose frame changes as it runs answers `MachineCommand::GetFrameRate` (asked once a frame by `plugin_bridge`; the PC Engine's is its video controller's 262 or 263 lines, 2026-11-29); one that does not answer keeps the metadata's. Details and the compare options are in `rctools/CLAUDE.md`.
 
 ## SNK Neo Geo (2026-10-31, updated 2026-11-27)
 
@@ -257,7 +257,7 @@ are done, and since 2026-10-29 so are Codemasters J-Cart pads, cheat codes (opti
 length comes from the video controller's registers) and the picture (512 x 243: the 3 border lines above the first active line plus 240, the reference's
 window; 83 of 84 sampled games match the reference (2026-11-28; the other is a reference deviation), `machines/nec/docs/pcengine-gaps.md`). Run: `rcd pcengine --rom romm:7161` (any of the 417 HuCards on RomM platform 130; a `.zip` is unpacked by the file loader). Options: `console`
 (`pce`/`tg16`), `multitap`, `supergrafx`, `backup_ram`. Facts: `machines/nec/docs/hardware-facts.md` (tags `[H]` documentation recalled, `[O]`/`[T]` observed); what is open:
-`docs/pcengine-gaps.md` (since 2026-11-27 the backup unit, option `backup_ram`, and the SuperGrafx, option `supergrafx`). Since 2026-11-28 the CD-ROM² / Super CD-ROM² unit: machine `pcengine-cd` (`rcd pcengine-cd --firmware auto --disc game.chd`; options `system_card`, `console`, `backup_ram`; facts D1-D21; both of the owner's CD games match Beetle PCE Fast; manifest `machines/nec/pcengine-cd.manifest.toml` 11 pass, no gap; the default console is `tg16`, bit 6 of the I/O port clear, fact M5). Reference: Beetle PCE Fast 1.31 (libretro), black box. Probe:
+`docs/pcengine-gaps.md` (since 2026-11-27 the backup unit, option `backup_ram`, and the SuperGrafx, option `supergrafx`). Since 2026-11-28 the CD-ROM² / Super CD-ROM² unit: machine `pcengine-cd` (`rcd pcengine-cd --firmware auto --disc game.chd`; options `system_card`, `console`, `backup_ram`; facts D1-D21; both of the owner's CD games match Beetle PCE Fast; manifest `machines/nec/pcengine-cd.manifest.toml` 14 pass, no gap (Zero Wing's title and demo too); the default console is `tg16`, bit 6 of the I/O port clear, fact M5). Reference: Beetle PCE Fast 1.31 (libretro), black box. Probe:
 `cargo run --release -p pcengine --example probe` (env `ROM`, `FRAMES`, `OUT`, `PRESS`, `RC_TRACE`, `RC_TRACE_END`, `RAMOUT`, `AUDIOOUT`, `VRAMAT`);
 `machines/nec/scenarios/sweep.py` boots a spread of the owner's games in the probe and the reference and compares the pictures;
 `build.py` builds the test cards (tone, pad) and `capture_pce_goldens.py` the goldens for `machines/nec/pcengine.manifest.toml`.

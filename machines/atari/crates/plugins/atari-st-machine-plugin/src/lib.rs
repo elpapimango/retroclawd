@@ -1239,6 +1239,8 @@ fn handle_machine_command(
         MachineCommand::WriteIo { .. } | MachineCommand::SetPortWatches { .. } => Err(
             "unsupported: the 68000 has no I/O port space (devices are memory-mapped)".to_string(),
         ),
+        // the frame length is the metadata's, fixed
+        MachineCommand::GetFrameRate => Err("unsupported: GetFrameRate".to_string()),
         MachineCommand::TakePortHit => Ok(MachineResponse::PortHit(None)),
         MachineCommand::RenderFrame => {
             let (width, height, rgb) = record

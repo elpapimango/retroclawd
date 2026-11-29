@@ -1460,6 +1460,8 @@ fn handle_machine_command(
             );
             Ok(MachineResponse::Ack)
         }
+        // the frame length is the metadata's, fixed
+        MachineCommand::GetFrameRate => Err("unsupported: GetFrameRate".to_string()),
         MachineCommand::TakePortHit => Ok(MachineResponse::PortHit(
             record
                 .machine

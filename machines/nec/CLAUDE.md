@@ -20,7 +20,7 @@ CD games: `rcd pcengine-cd --firmware auto --disc game.chd` (or `.cue`/`.iso`, `
 - `crates/chips/huc6270` (video: BG, sprites, DMA, interrupts, line at a time), `huc6260` (palette, dot clock), `huc6280-psg` (6 wave channels).
 - `crates/formats/pce-card`: header, bit order, bank mapping (power-of-two, 384 KB two-chip, 2.5 MB Street Fighter II' window).
 - `crates/machines/pcengine`: bus, timer, interrupt registers, I/O port, line scheduler (master clocks), 512 x 243 picture, save state (`RCPC` 3; 2 still reads), the backup unit, the SuperGrafx (`Sgx`), the CD unit (`src/cd/`: `mod.rs` registers, RAM, CD audio and fade; `drive.rs` the SCSI drive; `adpcm.rs`). The disc reader is `shared/crates/formats/disc`.
-- CD test discs: `examples/mkdisc.rs` turns a game's IPL records plus our program (`scenarios/cards/cdregs.asm`, `cddrive.asm`, `cdadpcm.asm`, assembled with `rcasm` for `$4000`) into a cue/bin the System Card boots; `scenarios/cddrive_log.py` prints `cddrive`'s log. In the references use `--device 0=1` and hold RUN from frame 700 (Beetle PCE) or press it at 400 (Beetle PCE Fast). Probe env for CDs: `DISC`, `SYSCARD`, `SYSTEM_CARD`, `RC_CDLOG=n`; `CONSOLE=pce` (HuCards too) makes it a PC Engine.
+- CD test discs: `examples/mkdisc.rs` turns a game's IPL records plus our program (`scenarios/cards/cdregs.asm`, `cddrive.asm`, `cdadpcm.asm`, assembled with `rcasm` for `$4000`) into a cue/bin the System Card boots; `scenarios/cddrive_log.py` prints `cddrive`'s log. In the references use `--device 0=1` and hold RUN from frame 700 (Beetle PCE) or press it at 400 (Beetle PCE Fast). Probe env for CDs: `DISC`, `SYSCARD`, `SYSTEM_CARD`, `RC_CDLOG=n`, `CDCMDS=1` (drive commands with frames), `ADPCMLOG=1`, `ADPCMOUT=f.wav` (ADPCM alone), `ADPCMRAM=dir`; `CONSOLE=pce` (HuCards too) makes it a PC Engine.
 - `crates/plugins/pcengine-machine-plugin`: the host glue.
 
 ## Rules (same as the other families)
@@ -33,7 +33,7 @@ CD games: `rcd pcengine-cd --firmware auto --disc game.chd` (or `.cue`/`.iso`, `
 
 ## Tools
 
-`cargo run --release -p pcengine --example probe` (env `ROM`, `FRAMES`, `OUT` PPM, `PRESS=frame:Key,...`, `SUPERGRAFX`, `RC_TRACE`, `RC_TRACE_END`, `RAMOUT`,
+`cargo run --release -p pcengine --example probe` (env `ROM`, `FRAMES` (the video controller's frames, 262 or 263 lines, as the reference counts them), `OUT` PPM, `PRESS=frame:Key,...`, `SUPERGRAFX`, `RC_TRACE`, `RC_TRACE_END`, `RAMOUT`,
 `BRAMOUT`, `VRAMOUT` (compare with `libretro_run.py --vram-at`), `AUDIOOUT` WAV, `VRAMAT`); `scenarios/sweep.py` (games in probe and reference, `--side-by-side DIR`), `audio_compare.py`, `build.py` (the test cards: HuC6280 sources in `scenarios/cards/` built with `rcld` from retroclawd-tools, `RCLD=...`; `--compare` checks them byte for byte against the old Python assembler in the same file), `capture_pce_goldens.py`.
 Debugging recipe that found most defects: run the game in both, dump work RAM at the same frame (`libretro_run.py --ram-at`, probe `RAMOUT`) and
 see which zero-page variables differ.

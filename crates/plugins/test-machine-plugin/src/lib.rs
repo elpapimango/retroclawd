@@ -38,6 +38,7 @@ struct StubMachine {
     /// Drive A and drive B.
     disks: [Option<Vec<u8>>; 3],
     disk_modified: [bool; 3],
+    frame_rate: Option<(u32, u32)>,
     tape: bool,
 }
 
@@ -48,6 +49,7 @@ impl StubMachine {
             ram: vec![0; 0x10000],
             disks: [None, None, None],
             disk_modified: [false; 3],
+            frame_rate: None,
             tape: false,
         }
     }
@@ -219,6 +221,9 @@ fn stub_drive(drive: u8) -> Result<usize, String> {
     }
 }
 
+/// A key event with this name makes the machine report a 40 Hz frame through `GetFrameRate` (it answers nothing before).
+pub const FRAME_RATE_40_KEY: &str = "frame-rate-40";
+
 /// A key event with this name panics inside the plugin.
 pub const CRASH_KEY: &str = "crash-now";
 
@@ -230,6 +235,14 @@ fn handle_machine_command(
     match command {
         MachineCommand::GetClockHz => Ok(MachineResponse::ClockHz(CLOCK_HZ)),
         MachineCommand::GetFrameHz => Ok(MachineResponse::FrameHz(FRAME_HZ)),
+        MachineCommand::GetFrameRate => match m.frame_rate {
+            Some((num, den)) => Ok(MachineResponse::FrameRate(num, den)),
+            None => Err("unsupported: GetFrameRate".to_string()),
+        },
+        MachineCommand::KeyEvent { key, .. } if key == FRAME_RATE_40_KEY => {
+            m.frame_rate = Some((CLOCK_HZ as u32, (CLOCK_HZ / 40) as u32));
+            Ok(MachineResponse::Ack)
+        }
         // Lets a test crash the plugin on demand (the host's crash handling is tested with it, in a process of its own).
         MachineCommand::KeyEvent { key, .. } if key == CRASH_KEY => {
             panic!("test plugin: crash requested")

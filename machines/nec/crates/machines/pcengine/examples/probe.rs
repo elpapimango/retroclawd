@@ -1,9 +1,9 @@
 //! Bring-up probe: `ROM=game.pce FRAMES=120 OUT=frame.ppm cargo run --release -p pcengine --example probe`.
 //! Prints the CPU and the video registers and writes the picture as a PPM; `RC_TRACE=n` also prints the first n
 //! instructions. With `DISC=game.chd` (or a `.cue`/`.iso`) it is a CD-ROM² console: `SYSCARD` (or `ROM`) is the System
-//! Card, `SYSTEM_CARD` 1, 2 or 3 (default 3). The console is a TurboGrafx-16 (the plugin's default); `CONSOLE=pce` makes it a
+//! Card, `SYSTEM_CARD` 1, 2 or 3 (default 3); `ADPCMLOG=1` prints when ADPCM starts and stops. The console is a TurboGrafx-16 (the plugin's default); `CONSOLE=pce` makes it a
 //! PC Engine (the I/O port's bit 6 set, fact M5).
-use pcengine::{Console, FRAME_CLOCKS, PcEngine, SystemCard};
+use pcengine::{Console, PcEngine, SystemCard};
 
 fn main() {
     let rom = std::fs::read(
@@ -63,9 +63,32 @@ fn main() {
                 .map(|(f, k)| (f.parse().unwrap_or(0), k.to_string()))
         })
         .collect();
-    while clocks < frames * u64::from(FRAME_CLOCKS) {
+    let adpcm_log = std::env::var("ADPCMLOG").is_ok();
+    // ADPCMOUT=file.wav: the ADPCM output alone (mono, the sound generator's rate)
+    let adpcm_out = std::env::var("ADPCMOUT").ok();
+    if adpcm_out.is_some()
+        && let Some(cd) = e.cd_mut()
+    {
+        cd.adpcm_tap = Some(Vec::new());
+    }
+    // CDCMDS=1: each drive command as it executes, with its frame
+    let cd_cmds = std::env::var("CDCMDS").is_ok();
+    if cd_cmds && let Some(cd) = e.cd_mut() {
+        cd.drive_mut().commands = Some(Vec::new());
+    }
+    let mut adpcm_was = false;
+    let mut fade_was = 0u8;
+    // frames are the video controller's own (262 or 263 lines, fact V17), as the reference counts them; a fixed 263-line
+    // unit drifts a frame every 262 against a 262-line game
+    let f0 = e.vdc().frame;
+    let vframe = |e: &PcEngine| u64::from(e.vdc().frame.wrapping_sub(f0));
+    let mut last_frame = u64::MAX;
+    while vframe(&e) < frames {
+        let now = vframe(&e);
+        let new_frame = now != last_frame;
+        last_frame = now;
         for (f, k) in &presses {
-            if clocks / u64::from(FRAME_CLOCKS) == *f && clocks % u64::from(FRAME_CLOCKS) < 400 {
+            if now == *f && new_frame {
                 match k.strip_prefix('-') {
                     Some(key) => e.set_key(key, false),
                     None => e.set_key(k, true),
@@ -73,12 +96,45 @@ fn main() {
             }
         }
         clocks += u64::from(e.step());
+        let fr = vframe(&e);
+        // ADPCMLOG=1 also prints each new value of the fade register $180F
+        if adpcm_log && let Some(cd) = e.cd_mut() {
+            let f = cd.read(0x180F);
+            if f != fade_was {
+                fade_was = f;
+                println!("fade $180F = {f:02X} at frame {}", fr);
+            }
+        }
+        // ADPCMLOG=1: a line whenever the ADPCM block starts or stops playing (frame, length left)
+        if adpcm_log && let Some(cd) = e.cd() {
+            let now = cd.adpcm().playing();
+            if now != adpcm_was {
+                adpcm_was = now;
+                // ADPCMRAM=dir: the ADPCM RAM as each sample starts, dir/<frame>-<address>-<rate>.bin
+                if now && let Ok(dir) = std::env::var("ADPCMRAM") {
+                    let (ram, addr, rate) = cd.adpcm().debug_view();
+                    let frame = fr;
+                    std::fs::write(format!("{dir}/{frame}-{addr:04X}-{rate:X}.bin"), ram).unwrap();
+                }
+                println!(
+                    "adpcm {} at frame {} (length {:04X})",
+                    if now { "starts" } else { "stops" },
+                    fr,
+                    cd.adpcm().length()
+                );
+            }
+        }
+        if cd_cmds
+            && let Some(cd) = e.cd_mut()
+            && let Some(list) = &mut cd.drive_mut().commands
+        {
+            for c in list.drain(..) {
+                let hex: Vec<String> = c.iter().map(|b| format!("{b:02X}")).collect();
+                println!("cmd at frame {}: {}", fr, hex.join(" "));
+            }
+        }
         if let Some(why) = e.stopped() {
-            println!(
-                "stopped at frame {}: {why} (PC={:04X})",
-                clocks / u64::from(FRAME_CLOCKS),
-                e.cpu.pc
-            );
+            println!("stopped at frame {}: {why} (PC={:04X})", fr, e.cpu.pc);
             break;
         }
         if clocks % 4096 < 16 {
@@ -86,6 +142,28 @@ fn main() {
         }
     }
     audio.extend(e.drain_audio());
+    if let Some(path) = &adpcm_out
+        && let Some(tap) = e.cd_mut().and_then(|cd| cd.adpcm_tap.take())
+    {
+        let mut w = Vec::new();
+        let n = tap.len() as u32 * 2;
+        w.extend_from_slice(b"RIFF");
+        w.extend_from_slice(&(36 + n).to_le_bytes());
+        w.extend_from_slice(b"WAVEfmt ");
+        w.extend_from_slice(&16u32.to_le_bytes());
+        w.extend_from_slice(&1u16.to_le_bytes());
+        w.extend_from_slice(&1u16.to_le_bytes());
+        w.extend_from_slice(&pcengine::SAMPLE_RATE.to_le_bytes());
+        w.extend_from_slice(&(pcengine::SAMPLE_RATE * 2).to_le_bytes());
+        w.extend_from_slice(&2u16.to_le_bytes());
+        w.extend_from_slice(&16u16.to_le_bytes());
+        w.extend_from_slice(b"data");
+        w.extend_from_slice(&n.to_le_bytes());
+        for v in tap {
+            w.extend_from_slice(&((v.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes());
+        }
+        std::fs::write(path, w).unwrap();
+    }
     if let Ok(out) = std::env::var("AUDIOOUT") {
         let mut w = Vec::new();
         let data: Vec<u8> = audio

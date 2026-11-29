@@ -799,6 +799,8 @@ impl Instance {
                 samples: self.machine.drain_audio(),
             }),
             MachineCommand::Debug(command) => Ok(MachineResponse::Debug(self.debug(command)?)),
+            // the frame length is the metadata's, fixed
+            MachineCommand::GetFrameRate => Err("unsupported: GetFrameRate".to_string()),
             MachineCommand::TakePortHit => Ok(MachineResponse::PortHit(None)),
             MachineCommand::WriteIo { .. } | MachineCommand::SetPortWatches { .. } => Err(
                 "unsupported: VIC-20 has memory-mapped I/O, not a separate port space".to_string(),
