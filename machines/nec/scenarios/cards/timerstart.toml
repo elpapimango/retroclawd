@@ -1,0 +1,7 @@
+machine = "pcengine"
+name = "timerstart"
+entry = "start"
+fill = 0xEA
+
+[[input]]
+asm = ["timerstart.asm"]

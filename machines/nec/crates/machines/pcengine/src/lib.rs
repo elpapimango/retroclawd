@@ -320,8 +320,16 @@ impl Hw {
                 } else {
                     let on = v & 1 != 0;
                     if on && !self.timer_enabled {
-                        self.timer_counter = self.timer_reload;
-                        self.timer_acc = 0;
+                        // the prescaler starts at this instruction's write cycle, `read_delay` in (fact M11); the clocks
+                        // up to it are counted with the instruction, so the prescaler stands that far short of a tick
+                        // and the counter one above the reload value, which that tick takes back before anything reads
+                        if self.read_delay > 0 {
+                            self.timer_counter = self.timer_reload + 1;
+                            self.timer_acc = TIMER_CLOCKS - self.read_delay;
+                        } else {
+                            self.timer_counter = self.timer_reload;
+                            self.timer_acc = 0;
+                        }
                     }
                     self.timer_enabled = on;
                 }
@@ -1085,6 +1093,28 @@ mod tests {
             e.step();
         }
         assert!(e.hw.timer_irq);
+    }
+
+    /// The prescaler starts at the write cycle of the instruction that starts the timer, 4 cycles in (fact M11): its
+    /// first tick comes a whole period after that, not after the instruction's start.
+    #[test]
+    fn the_timer_counts_from_the_write_cycle() {
+        let mut e = PcEngine::from_card(tiny_card(), Console::PcEngine).unwrap();
+        e.hw.read_delay = TIMER_READ_CYCLES * 3; // a fast-mode instruction
+        e.hw.hw_write(0x0C00, 3);
+        e.hw.hw_write(0x0C01, 1);
+        e.advance(TIMER_CLOCKS + TIMER_READ_CYCLES * 3 - 1);
+        assert_eq!(e.hw.timer_counter & 0x7F, 3, "not yet");
+        e.advance(1);
+        assert_eq!(e.hw.timer_counter & 0x7F, 2);
+        assert!(!e.hw.timer_irq);
+        e.advance(TIMER_CLOCKS * 3);
+        assert!(e.hw.timer_irq, "underflow after 3 + 1 periods");
+        e.hw.timer_irq = false;
+        e.advance(TIMER_CLOCKS * 4 - 1);
+        assert!(!e.hw.timer_irq);
+        e.advance(1);
+        assert!(e.hw.timer_irq, "then every 4 periods");
     }
 
     /// Bank `$F7` reads `$FF` until `$1807` is written with bit 7 set; a read of `$1803` locks it again (fact M9).

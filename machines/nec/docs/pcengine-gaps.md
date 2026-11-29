@@ -50,9 +50,9 @@ away). Measured with test cards in both and added: the extra cycle of every acce
 probe `VRAMOUT`, `libretro_run.py --vram-at`, the `timerpoll`, `hpos`, `vdcwait`, `vbphase` and `vbslow` test cards. Still different:
 - Neutopia II (7395): the same fade 46 frames later. Not a defect here: its start-up delay loop runs in slow mode, which the reference
   does not slow down (fact H5); without the extra video cycle of M14 it was 35 frames later and just within the threshold.
-- Battle Royale's demo goes another way (its random seed comes from the timer; the timer's first interval after a start differs: 480
-  polls there, 660 here on the `timerpoll` card; a start phase of 3060 master clocks gives 480 but breaks the `timer5` cards, so the
-  cause is something else), within the threshold.
+- Battle Royale's demo goes another way, within the threshold. Not the timer: its start was measured to the cycle on 2026-11-29 (fact M11,
+  `timerstart`/`timerphase` cards, equal to Beetle PCE) and `timerpoll`'s first interval now matches (480). The work RAM differs from the
+  reference's (one frame later there) from frame 10 on, at `$03` and `$0E`, before the demo starts; not followed further.
 - V15's 4 lines are a guess.
 
 ## Other
