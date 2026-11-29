@@ -152,6 +152,14 @@ Atari800 7.2.1 Win64, and every golden recaptured by `capture_atari8bit_goldens.
 - Not covered by the keymaps: dead keys and characters with no letter form (`€`, `¿`), non-US EmuTOS keyboard tables, accents typed as
   accents (a machine without them gets the plain letter).
 
+## PC Engine CD: what is parked (2026-11-29)
+
+- **Arcade Card (Arcade CD-ROM²) — ON HOLD.** The owner has no Arcade Card game yet; picked up later when one is on RomM. Needs the
+  2 MB RAM with its four address ports (`$1A00-$1AFF`: base, offset, increment, control), the shift and ID registers (`$1AE0-$1AFF`),
+  System Card 3 as the card, a fact row per register and a manifest scenario against Beetle PCE Fast (which emulates it).
+- **ADPCM against a real game.** The decoder follows the documented algorithm but no game in the manifest plays ADPCM; waits for the
+  owner's next CD games (`machines/nec/docs/pcengine-gaps.md`).
+
 ## Atari ST: closed (2026-10-24); what is parked, and what each item needs
 
 Phases 1 to 4 and the leftovers are done: ST, Mega ST and STE boot EmuTOS and the RomM games in both accuracy modes; every timing fact has a
