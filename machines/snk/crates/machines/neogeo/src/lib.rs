@@ -102,6 +102,8 @@ pub struct Bus {
     /// The master clock at which the clock chip's time was `rtc_start` (power-on, or its last "time set", fact N59).
     #[serde(default)]
     pub rtc_base: u64,
+    /// The master clock at which the one-second time pulse last started (command 8; 0 at power-on), low then (fact N19).
+    pub tp_base: u64,
     /// The writes to REG_RTCCTRL (value, pc) and the reads of REG_STATUS_A (value, pc), in order (a debugging aid).
     #[serde(skip)]
     pub rtc_log: Vec<(char, u8, u32)>,
@@ -172,6 +174,7 @@ impl Bus {
             rtc: rtc::Rtc::default(),
             rtc_start: ((0, 1, 1, 0, 0, 0), 6),
             rtc_base: 0,
+            tp_base: 0,
             rtc_log: Vec::new(),
             p_bank: 0,
             p_window: None,
@@ -406,7 +409,8 @@ impl Bus {
             _ if a & 0xFE_0001 == 0x32_0000 => Some(self.sound.reply),
             _ if a & 0xFE_0001 == 0x32_0001 => Some(
                 (0x07 & !self.pressed_a)
-                    | (((self.clock / self.tp_half_period()) & 1) as u8) << 6
+                    | (((self.clock - self.tp_phase_base()) / self.tp_half_period() & 1) as u8)
+                        << 6
                     | u8::from(self.rtc.data_out) << 7,
             ),
             _ => None,
@@ -473,6 +477,9 @@ impl Bus {
                         self.clock.saturating_sub(self.rtc_base) / MASTER_HZ,
                     );
                     self.rtc.write(v, &now);
+                    if std::mem::take(&mut self.rtc.tp_restart) {
+                        self.tp_base = self.clock;
+                    }
                     // "time set": the clock counts on from the date the program shifted in (fact N59)
                     if let Some(t) = self.rtc.time_set.take() {
                         let d = |v: u8| u32::from(rtc::from_bcd(v));
@@ -509,6 +516,11 @@ impl Bus {
 impl Bus {
     /// Half a period of the clock chip's time pulse in master clocks: one second at power-on and after command 8 (fact N19),
     /// else the rate a command picked (fact N59).
+    /// Where the time pulse's period counts from: the last command 8 for the one-second pulse, power-on for the rates (fact N19).
+    fn tp_phase_base(&self) -> u64 {
+        if self.rtc.tp_hz == 0 { self.tp_base } else { 0 }
+    }
+
     fn tp_half_period(&self) -> u64 {
         match self.rtc.tp_hz {
             0 => MASTER_HZ / 2,
@@ -764,6 +776,32 @@ mod tests {
         b.write(0x38_0011, Size::Byte, 3, FC).unwrap();
         assert_eq!(b.card_bank, 3);
         assert!(b.stop.is_none());
+    }
+
+    /// Command 8 (the one-second interval pulse) starts the pulse again: low at the command, rising half a second later and
+    /// every second after (fact N19; FinalBurn Neo's BIOS waits end half a second after its command 8).
+    #[test]
+    fn command_8_starts_the_one_second_pulse_low_and_it_rises_half_a_second_later() {
+        let mut b = bus();
+        let tp = |b: &mut Bus| b.read(0x32_0001, Size::Byte, FC).unwrap() & 0x40 != 0;
+        b.advance(MASTER_HZ * 7 / 10); // 0.7 s: high, counting from power-on
+        assert!(tp(&mut b));
+        // command 8: four bits, lowest first, then the strobe (REG_RTCCTRL bit 0 data, bit 1 clock, bit 2 strobe)
+        for bit in [0u32, 0, 0, 1] {
+            b.write(0x38_0051, Size::Byte, bit, FC).unwrap();
+            b.write(0x38_0051, Size::Byte, bit | 2, FC).unwrap();
+        }
+        b.write(0x38_0051, Size::Byte, 4, FC).unwrap();
+        b.write(0x38_0051, Size::Byte, 0, FC).unwrap();
+        assert!(!tp(&mut b), "low at the command");
+        b.advance(MASTER_HZ / 2 - 1000);
+        assert!(!tp(&mut b));
+        b.advance(2000);
+        assert!(tp(&mut b), "rises half a second after the command");
+        b.advance(MASTER_HZ / 2);
+        assert!(!tp(&mut b));
+        b.advance(MASTER_HZ / 2);
+        assert!(tp(&mut b), "and every second after");
     }
 
     fn bus() -> Bus {

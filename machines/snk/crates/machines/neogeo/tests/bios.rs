@@ -1,6 +1,6 @@
 //! Runs the BIOS on the bus until the first access no fact covers. Ignored: needs the owner's files.
 //!
-//!   RC_NEOGEO_ZIP=path/to/neogeo.zip  RC_BIOS_NAME=sp-s2.sp1  RC_GAME=path/to/game.zip  cargo test -p neogeo --test bios -- --ignored --nocapture
+//!   RC_NEOGEO_ZIP=path/to/neogeo.zip  RC_BIOS_NAME=sp-s3.sp1  RC_GAME=path/to/game.zip  cargo test -p neogeo --test bios -- --ignored --nocapture
 
 use neogeo::{Bus, system::NeoGeo};
 
@@ -20,7 +20,7 @@ fn first_fetches() {
     else {
         return;
     };
-    let name = std::env::var("RC_BIOS_NAME").unwrap_or_else(|_| "sp-s2.sp1".to_string());
+    let name = std::env::var("RC_BIOS_NAME").unwrap_or_else(|_| "sp-s3.sp1".to_string());
     let mut zip = zip::ZipArchive::new(std::fs::File::open(zip_path).unwrap()).unwrap();
     let mut bios = Vec::new();
     zip.by_name(&name).unwrap().read_to_end(&mut bios).unwrap();
@@ -102,6 +102,17 @@ fn first_fetches() {
             && machine.bus.clock >= from * neogeo::LINE_CLOCKS * neogeo::FRAME_LINES
         {
             *hist.entry(machine.cpu.pc & !3).or_default() += 1;
+        }
+        // RC_REGS_AT=PC: print the frame and the address registers each time the 68000 reaches PC
+        if let Ok(v) = std::env::var("RC_REGS_AT")
+            && machine.cpu.pc == u32::from_str_radix(&v, 16).unwrap()
+        {
+            println!(
+                "at {v} frame {:.2}: a {:X?} d {:X?}",
+                machine.bus.clock as f64 / (neogeo::LINE_CLOCKS * neogeo::FRAME_LINES) as f64,
+                machine.cpu.a,
+                machine.cpu.d
+            );
         }
         if let Ok(v) = std::env::var("RC_COUNT_PC")
             && machine.cpu.pc == u32::from_str_radix(&v, 16).unwrap()

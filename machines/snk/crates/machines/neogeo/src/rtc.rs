@@ -122,6 +122,9 @@ pub struct Rtc {
     /// A "time set" command was given: the register's date and time, for the bus to take as the clock's new time.
     #[serde(skip)]
     pub time_set: Option<DateTime>,
+    /// Command 8 was given: the one-second pulse starts again from now (fact N19), for the bus to take.
+    #[serde(skip)]
+    pub tp_restart: bool,
 }
 
 impl Rtc {
@@ -170,7 +173,10 @@ impl Rtc {
             4 => self.tp_hz = 64,
             5 => self.tp_hz = 256,
             6 => self.tp_hz = 2048,
-            8 => self.tp_hz = 0,
+            8 => {
+                self.tp_hz = 0;
+                self.tp_restart = true;
+            }
             // the other interval and test commands are not modelled (`[H?]`, fact N59)
             _ => {}
         }
