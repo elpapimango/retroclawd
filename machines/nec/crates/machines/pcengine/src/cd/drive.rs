@@ -194,15 +194,9 @@ impl Drive {
             || self.sample_phase >= MASTER_HZ
             || (self.phase == Phase::Command && !command_open)
             || self.command.len() > 10
-            || [
-                self.position,
-                self.search,
-                self.read_lba,
-                self.play_start,
-                self.play_end,
-            ]
-            .iter()
-            .any(|&lba| lba > MAX_LBA)
+            || [self.position, self.read_lba, self.play_start, self.play_end]
+                .iter()
+                .any(|&lba| lba > MAX_LBA)
         {
             return Err("the CD drive's state is out of range".to_string());
         }
@@ -508,24 +502,30 @@ impl Drive {
                 }
             }
             // audio track search: status at once; paused (byte 1 = 0) or stopped there (fact D17)
-            0xD8 => {
-                match address(disc, c[9], c[2], c[3], c[4]).filter(|&lba| lba < disc.lead_out()) {
-                    Some(lba) => {
-                        self.search = lba;
-                        self.audio = if c[1] == 0 {
-                            Audio::Paused
-                        } else {
-                            Audio::Stopped
-                        };
+            // any address is taken, even one off the disc: nothing plays from there (fact D23)
+            0xD8 => match address(disc, c[9], c[2], c[3], c[4]) {
+                Some(lba) => {
+                    self.search = lba;
+                    self.audio = if c[1] == 0 {
+                        Audio::Paused
+                    } else {
+                        Audio::Stopped
+                    };
+                    self.irq &= !INT_SUBCODE;
+                    self.status_only();
+                }
+                None => self.fail(SENSE_BAD_PARAM),
+            },
+            // play audio from the searched point to the end given (fact D17)
+            0xD9 => {
+                match address(disc, c[9], c[2], c[3], c[4]) {
+                    // it starts only when the end is past the search point and that is on the disc; else the status is
+                    // still good and nothing plays (fact D23)
+                    Some(end) if end <= self.search || self.search >= disc.lead_out() => {
+                        self.audio = Audio::Stopped;
                         self.irq &= !INT_SUBCODE;
                         self.status_only();
                     }
-                    None => self.fail(SENSE_BAD_PARAM),
-                }
-            }
-            // play audio from the searched point to the end given (fact D17)
-            0xD9 => {
-                match address(disc, c[9], c[2], c[3], c[4]).filter(|&end| end <= disc.lead_out()) {
                     Some(end) => {
                         self.play_mode = match c[1] {
                             0 => PlayMode::Mute,
@@ -533,7 +533,7 @@ impl Drive {
                             _ => PlayMode::Normal,
                         };
                         self.play_start = self.search;
-                        self.play_end = end.max(self.search + 1);
+                        self.play_end = end.min(disc.lead_out());
                         self.position = self.search;
                         self.play_clock = 0;
                         self.sample = 0;
@@ -592,20 +592,23 @@ impl Drive {
 
 /// An audio command's address (fact D17): an LBA, BCD disc time, a BCD track's start, or (`$C0`) the end of the disc.
 fn address(disc: &disc::Disc, kind: u8, a: u8, b: u8, c: u8) -> Option<u32> {
+    // as the reference reads them (fact D23): an LBA from the last two bytes only, an MSF less the 150-frame lead-in
+    // wrapping round below it (so a lead-in address is far past the end), a track's start or the lead-out for none
     match kind & 0xC0 {
-        0x00 => Some(u32::from(a) << 16 | u32::from(b) << 8 | u32::from(c)),
         0x40 => {
             let t = from_bcd(a)? * 4500 + from_bcd(b)? * 75 + from_bcd(c)?;
-            t.checked_sub(150)
+            Some(t.wrapping_sub(150))
         }
         0x80 => {
             let n = from_bcd(a)?;
-            disc.tracks()
-                .iter()
-                .find(|t| u32::from(t.number) == n)
-                .map(|t| t.start_lba)
+            Some(
+                disc.tracks()
+                    .iter()
+                    .find(|t| u32::from(t.number) == n)
+                    .map_or(disc.lead_out(), |t| t.start_lba),
+            )
         }
-        _ => Some(disc.lead_out()),
+        _ => Some(u32::from(b) << 8 | u32::from(c)),
     }
 }
 
@@ -795,6 +798,66 @@ mod tests {
         assert_eq!(d.audio(), Audio::Stopped, "a normal play stops at its end");
     }
 
+    /// Fact D23: a search into the lead-in (an MSF before 00:02:00) is accepted but leaves nothing to play: the next play
+    /// answers good status and does not start, and a pause then fails as nothing plays; a search to a real address clears it.
+    #[test]
+    fn a_search_into_the_lead_in_leaves_nothing_to_play() {
+        let (mut d, mut disc) = (Drive::new(), disc());
+        let q = |d: &mut Drive, disc: &mut disc::Disc| {
+            exec(d, disc, &[0xDD, 10, 0, 0, 0, 0, 0, 0, 0, 0]).1
+        };
+        let before = q(&mut d, &mut disc);
+        // search MSF 00:00:03
+        assert_eq!(
+            exec(
+                &mut d,
+                &mut disc,
+                &[0xD8, 0, 0x00, 0x00, 0x03, 0, 0, 0, 0, 0x40]
+            )
+            .0,
+            0
+        );
+        assert_eq!(q(&mut d, &mut disc)[0], 0x02, "paused, as after any search");
+        // play to 00:02:05 (LBA 5, inside the test disc)
+        assert_eq!(
+            exec(
+                &mut d,
+                &mut disc,
+                &[0xD9, 3, 0x00, 0x02, 0x05, 0, 0, 0, 0, 0x40]
+            )
+            .0,
+            0
+        );
+        let after = q(&mut d, &mut disc);
+        assert_eq!(after[0], 0x03, "nothing plays");
+        assert_eq!(after[2..], before[2..], "the position is where it was");
+        assert_eq!(
+            exec(&mut d, &mut disc, &[0xDA, 0, 0, 0, 0, 0, 0, 0, 0, 0]).0,
+            1
+        );
+        // a search to LBA 0 plays again
+        assert_eq!(
+            exec(
+                &mut d,
+                &mut disc,
+                &[0xD8, 0, 0x00, 0x02, 0x00, 0, 0, 0, 0, 0x40]
+            )
+            .0,
+            0
+        );
+        assert_eq!(
+            exec(
+                &mut d,
+                &mut disc,
+                &[0xD9, 3, 0x00, 0x02, 0x05, 0, 0, 0, 0, 0x40]
+            )
+            .0,
+            0
+        );
+        assert_eq!(q(&mut d, &mut disc)[0], 0x00, "playing");
+        assert!(d.validate().is_ok());
+    }
+
     #[test]
     fn repeat_play_starts_again() {
         let (mut d, mut disc) = (Drive::new(), disc());
@@ -844,33 +907,50 @@ mod tests {
         );
     }
 
+    /// Fact D23, the cases measured in Beetle PCE Fast and Beetle PCE: search and play never fail on an address; an LBA is
+    /// the last two bytes; a play starts only when its end is past the search point and that is on the disc.
     #[test]
-    fn audio_commands_past_the_lead_out_report_an_error() {
+    fn audio_command_addresses_follow_the_reference() {
         let (mut d, mut disc) = (Drive::new(), disc());
-        assert_eq!(
-            exec(
+        let q = |d: &mut Drive, disc: &mut disc::Disc| {
+            exec(d, disc, &[0xDD, 10, 0, 0, 0, 0, 0, 0, 0, 0]).1[0]
+        };
+        let mut case = |seek: [u8; 4], play: [u8; 4]| {
+            let s = exec(
                 &mut d,
                 &mut disc,
-                &[0xD8, 0, 0x0F, 0xFF, 0xFF, 0, 0, 0, 0, 0x00]
+                &[0xD8, 0, seek[1], seek[2], seek[3], 0, 0, 0, 0, seek[0]],
             )
-            .0,
-            1
-        );
-        assert_eq!(
-            exec(
+            .0;
+            let p = exec(
                 &mut d,
                 &mut disc,
-                &[0xD9, 2, 0x0F, 0xFF, 0xFF, 0, 0, 0, 0, 0x00]
+                &[0xD9, 3, play[1], play[2], play[3], 0, 0, 0, 0, play[0]],
             )
-            .0,
-            1
-        );
-        // the end of the disc itself is a valid play end
-        exec(&mut d, &mut disc, &[0xD8, 0, 0, 0, 0, 0, 0, 0, 0, 0x00]);
+            .0;
+            let state = q(&mut d, &mut disc);
+            exec(&mut d, &mut disc, &[0xDA, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+            (s, p, state)
+        };
+        // the end at the start: nothing plays
+        assert_eq!(case([0x00, 0, 0, 0], [0x00, 0, 0, 0]), (0, 0, 0x03));
+        // LBA 65536 ends at 0 (two bytes); 01 00 01 at 1
+        assert_eq!(case([0x00, 0, 0, 0], [0x00, 1, 0, 0]), (0, 0, 0x03));
+        assert_eq!(case([0x00, 0, 0, 0], [0x00, 1, 0, 1]), (0, 0, 0x00));
+        // an end past the disc plays (to its end): MSF 59:00:00, a missing track, LBA 65535
+        assert_eq!(case([0x00, 0, 0, 0], [0x40, 0x59, 0, 0]), (0, 0, 0x00));
+        assert_eq!(case([0x00, 0, 0, 0], [0x80, 0x09, 0, 0]), (0, 0, 0x00));
+        assert_eq!(case([0x00, 0, 0, 0], [0x00, 0, 0xFF, 0xFF]), (0, 0, 0x00));
+        // a search off the disc is taken, and nothing plays from it
         assert_eq!(
-            exec(&mut d, &mut disc, &[0xD9, 2, 0, 0, 0, 0, 0, 0, 0, 0xC0]).0,
-            0
+            case([0x00, 0, 0xFF, 0xFF], [0x00, 0, 0, 0x05]),
+            (0, 0, 0x03)
         );
+        assert_eq!(case([0x40, 0x59, 0, 0], [0x00, 0, 0, 0x05]), (0, 0, 0x03));
+        assert_eq!(case([0x80, 0x09, 0, 0], [0x00, 0, 0, 0x05]), (0, 0, 0x03));
+        // a search of 01 00 00 is LBA 0
+        assert_eq!(case([0x00, 1, 0, 0], [0x00, 0, 0, 0x05]), (0, 0, 0x00));
+        assert!(d.validate().is_ok());
     }
 
     #[test]
