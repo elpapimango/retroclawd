@@ -111,11 +111,12 @@ more_frames = 100
 files = { rom = "nec/software/roms/airzonk.pce" }
 
 # S6: the colour encoder's long frame is 263 lines of 455 CPU cycles (1365 master clocks); Beetle PCE Fast runs 59.82 frames a second
-# (21 477 272 / 59.82 = 359 030 clocks), we 358 995 (59.83).
+# (21 477 272 / 59.82 = 359 030 clocks), we 358 995 (59.83). Since 2026-11-29 the first frame ends at the first blank after
+# power-on (fact M15), as the reference's does, so it is short: over 1000 frames it moves the average by about 12 clocks.
 [[scenario]]
 id = "S6"
 kind = "timing"
-frames = 100
+frames = 1000
 files = { rom = "nec/software/roms/airzonk.pce" }
 cycles_per_frame = 358995
 cycles_tolerance = 100

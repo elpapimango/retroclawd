@@ -39,6 +39,11 @@ const TIMER_READ_CYCLES: u32 = 4;
 /// For this many master clocks after an underflow the counter reads `$7F` before the reload value is in (fact M11).
 const TIMER_UNDERFLOW_SHOWN: u32 = 3;
 /// The backup unit's RAM: 2 KB at the start of bank `$F7` (fact M9).
+/// How far before the start of the vertical blank a frame ends, in master clocks (fact M15): the reference takes a new pad
+/// state this close before the blank (30 to at least 100 clocks give its timing, 300 and more do not), so a state set
+/// between frames is there before the blank's flag and interrupt.
+pub const FRAME_END_LEAD: u32 = 100;
+
 pub const BRAM_SIZE: usize = 0x800;
 const BRAM_BANK: u8 = 0xF7;
 
@@ -815,6 +820,38 @@ impl PcEngine {
         self.peek(self.cpu.physical(addr))
     }
 
+    /// Master clocks to the next start of the vertical blank, where the reference ends a frame: a new pad state set at
+    /// that point reaches a blank-time pad read in the same blank (the System Card's). The host spends frames of this length,
+    /// so its frames end where the reference's do and keep doing so after an instruction runs past the end.
+    #[must_use]
+    pub fn clocks_to_blank(&self) -> u32 {
+        // `line` is the next line to start; the blank starts when `start_line(blank_line)` runs, at a line's beginning
+        let lines = u32::from(self.hw.vdc.frame_lines()).max(1);
+        let line = self.line % lines;
+        let this = u32::from(self.hw.vdc.blank_line());
+        let ahead = if line <= this && self.hw.vdc.frame > 0 {
+            this - line
+        } else {
+            // this frame's blank has passed (or no frame has begun yet): the next frame's, from the registers now
+            lines - line + u32::from(self.hw.vdc.next_blank_line())
+        };
+        ahead * LINE_CLOCKS + (LINE_CLOCKS - self.line_clock)
+    }
+
+    /// Master clocks to where the frame now running ends: `FRAME_END_LEAD` before the start of the vertical blank, so a pad
+    /// state set between frames is there before the blank's flag and interrupt (fact M15). Asked at a frame's start it is
+    /// the whole frame (less what the last instruction ran past).
+    #[must_use]
+    pub fn clocks_to_frame_end(&self) -> u32 {
+        let lead = FRAME_END_LEAD;
+        let c = self.clocks_to_blank();
+        if c > lead {
+            c - lead
+        } else {
+            c + self.frame_clocks() - lead
+        }
+    }
+
     /// Master clocks of the frame now running: the video controller's lines (the colour encoder's 262 or 263, facts V16,
     /// V17) of 1365 clocks. The host spends a frame of this length, so its frames stay those of the picture.
     #[must_use]
@@ -1061,6 +1098,29 @@ mod tests {
         let tg = PcEngine::from_card(tiny_card(), Console::TurboGrafx16).unwrap();
         assert_eq!(pce.hw.io_read() & 0x40, 0x40);
         assert_eq!(tg.hw.io_read() & 0x40, 0);
+    }
+
+    /// The reference ends a frame where the vertical blank starts (a press then reaches the System Card's blank-time pad
+    /// read that frame): `clocks_to_blank` is the time to the next start of the blank, from any point of the frame.
+    #[test]
+    fn the_host_frame_ends_where_the_vertical_blank_starts() {
+        let mut e = PcEngine::from_card(tiny_card(), Console::PcEngine).unwrap();
+        e.hw.vdc.write(0, 5);
+        e.hw.vdc.write(2, 8); // the vertical blank flag on
+        e.hw.vdc.write(3, 0);
+        for _ in 0..3 {
+            let c = e.clocks_to_blank();
+            e.advance(c - 1);
+            assert_eq!(e.hw.vdc.read(0) & 0x20, 0, "not yet");
+            e.advance(1);
+            assert_eq!(e.hw.vdc.read(0) & 0x20, 0x20, "the blank starts");
+        }
+        // from the start of the blank, the next one is a whole frame away
+        assert_eq!(e.clocks_to_blank(), e.frame_clocks());
+        // the frame ends FRAME_END_LEAD before the blank, and from there the next end is a whole frame away
+        assert_eq!(e.clocks_to_frame_end(), e.frame_clocks() - FRAME_END_LEAD);
+        e.advance(e.clocks_to_frame_end());
+        assert_eq!(e.clocks_to_frame_end(), e.frame_clocks());
     }
 
     /// The frame the host should spend is the video controller's current one: 262 or 263 lines as the colour encoder says

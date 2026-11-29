@@ -86,14 +86,15 @@ compare = { mode = "similarity", max_mad = 2.0, reason = "scaling 256 to 512 col
 # S3: Zero Wing (RomM 8782) shows its title, then its demo follows the reference's: its start-up loading needs the drive's
 # record pace (fact D16: the next record at the first 16.25 ms step after the last was taken) and its title's 506-line video
 # frame cut to the encoder's 263 (fact V17); before either, the title came 46 frames late and the demo played another game.
-# RUN goes down at frame 398 here for the reference's 400: with the System Card the two are two frames apart (measured with a test
-# disc whose program the System Card loads and starts: the same frame in both only so; the cause is not found, see pcengine-gaps.md). The demo moves every frame, so it shows; the
+# RUN goes down at frame 399 here for the reference's 400: `libretro_run.py` counts its frames from 1 (input "400" is held from
+# its 400th frame), rcdd from 0. (Before fact M15 it took 398: frames ended after the blank and the System Card's pad read missed
+# a press for a frame.) The demo moves every frame, so it shows; the
 # still screens of S1-S3 above do not need it.
 [[scenario]]
 id = "S3-zw-600"
 kind = "screen"
 frames = 600
-actions = ["398:key_down=Joy1Run", "408:key_up=Joy1Run"]
+actions = ["399:key_down=Joy1Run", "409:key_up=Joy1Run"]
 files = { disc = "nec/software/cd/zw.chd", rom-syscard = "nec/software/firmware/syscard3.pce" }
 golden = "pcengine-cd/S3-zw-600.png"
 golden_sha256 = "40250d363bf821ad2f2db6d5faf93c8f9827e8bffb03cc6e8c39c85534932b1f"
@@ -103,7 +104,7 @@ compare = { mode = "similarity", max_mad = 2.0, reason = "scaling 256 to 512 col
 id = "S3-zw-1300"
 kind = "screen"
 frames = 1300
-actions = ["398:key_down=Joy1Run", "408:key_up=Joy1Run"]
+actions = ["399:key_down=Joy1Run", "409:key_up=Joy1Run"]
 files = { disc = "nec/software/cd/zw.chd", rom-syscard = "nec/software/firmware/syscard3.pce" }
 golden = "pcengine-cd/S3-zw-1300.png"
 golden_sha256 = "90ef0710bd22e74b20df2d84767941bd1f82f6fbbbf026f6db612096755c1f7e"
@@ -113,7 +114,7 @@ compare = { mode = "similarity", max_mad = 2.0, reason = "scaling 256 to 512 col
 id = "S3-zw-1700"
 kind = "screen"
 frames = 1700
-actions = ["398:key_down=Joy1Run", "408:key_up=Joy1Run"]
+actions = ["399:key_down=Joy1Run", "409:key_up=Joy1Run"]
 files = { disc = "nec/software/cd/zw.chd", rom-syscard = "nec/software/firmware/syscard3.pce" }
 golden = "pcengine-cd/S3-zw-1700.png"
 golden_sha256 = "e2346bec8ac1c5ed765981f7b6b7dd822a76cdcfd6a7e8db294ee4ab3d177c19"
@@ -149,11 +150,12 @@ more_frames = 100
 actions = ["400:key_down=Joy1Run", "410:key_up=Joy1Run"]
 files = { disc = "nec/software/cd/hd.chd", rom-syscard = "nec/software/firmware/syscard3.pce" }
 
-# S6: the CD unit does not change the frame: 263 lines of 1365 master clocks.
+# S6: the CD unit does not change the frame: 263 lines of 1365 master clocks (over 1000 frames: the first, from power-on to the
+# first blank, is short, fact M15).
 [[scenario]]
 id = "S6"
 kind = "timing"
-frames = 100
+frames = 1000
 files = { disc = "nec/software/cd/sfz.chd", rom-syscard = "nec/software/firmware/syscard3.pce" }
 cycles_per_frame = 358995
 cycles_tolerance = 100
