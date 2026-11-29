@@ -21,6 +21,13 @@ Nothing here is committed but this script.
   STE specification say a 16-bit transfer takes about 16 microseconds. The read loop is move.w abs.l,(An)+ 20 + PAD nops x 4
   + dbra 10, the bus aligned to 4: 32 + 4 x PAD clocks, so 4 + PAD / 2 bits a read. Hatari shifts 4, 3, 3, 3 bits a read in
   the tightest loop.
+- P32 (`timing/gen_p32.py`, `atari-megast/timing/p32-doc.bin`): Hatari's dump with bank 1 and the mode register read back as
+  the RP5C15 data sheet has them (Ricoh EK-086-9908, the address mapping and the MODE register): bank 1 is the clock output
+  select (3 bits), ADJ (reads 0), the minute, hour, weekday and day alarms (4, 3, 4, 2, 3, 4, 2 bits), nothing at 9 and 12,
+  the 12/24 select (1 bit) and the leap year counter (2 bits, a write sets what it reads), each read with the upper nibble
+  $F as Hatari shows for registers 2 and 3; the mode register keeps D3, D2 and D0 and reads D1 as 0. Bank 0's time
+  registers are left as Hatari's: Hatari follows the host's clock there and the sheet does not say what a write of an
+  invalid digit ($0F) does, so the manifest does not compare those 39 bytes.
 """
 import argparse
 import hashlib
@@ -63,6 +70,22 @@ def p30(hatari: bytes):
     return bytes(out)
 
 
+P32_BANK1_BITS = [3, 0, 4, 3, 4, 2, 3, 4, 2, 0, 1, 2, 0]  # registers 0-12 of bank 1; ADJ (1) and 9, 12 read 0
+
+
+def p32(hatari: bytes):
+    out = bytearray(hatari)
+    writes = (0x0F, 0x00, 0x05)
+    base = 4 + 48  # bank 1
+    for r, bits in enumerate(P32_BANK1_BITS):
+        for k, v in enumerate(writes):
+            out[base + 3 * r + k] = 0xF0 | (v & ((1 << bits) - 1))
+    mode = 4 + 96
+    for v in range(16):
+        out[mode + v] = 0xF0 | (v & 0x0D)
+    return bytes(out)
+
+
 def main():
     ap = argparse.ArgumentParser()
     default = os.environ.get("RC_GOLDENS") or str(Path(__file__).resolve().parents[4] / "goldens")
@@ -74,7 +97,11 @@ def main():
         "p22-doc.bin": p22((d / "p22.bin").read_bytes()),
     }
     ste = Path(a.goldens) / "atari-ste" / "timing"
-    for folder, name, data in [(d, n, v) for n, v in made.items()] + [(ste, "p30-doc.bin", p30((ste / "p30.bin").read_bytes()))]:
+    mega = Path(a.goldens) / "atari-megast" / "timing"
+    for folder, name, data in [(d, n, v) for n, v in made.items()] + [
+        (ste, "p30-doc.bin", p30((ste / "p30.bin").read_bytes())),
+        (mega, "p32-doc.bin", p32((mega / "p32.bin").read_bytes())),
+    ]:
         (folder / name).write_bytes(data)
         print(f"{folder.parent.name}/timing/{name:12} {hashlib.sha256(data).hexdigest()}")
 
