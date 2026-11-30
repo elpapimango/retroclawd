@@ -57,6 +57,8 @@ manifest's comparison, the tests next to it check the property each probe is abo
 | P40 `gen_p40.py` | a restart with the Y count at zero (EmuTOS's `TAS`), a written zero Y or X count | 4 + 5 x 10, 1500 | `p40_*` |
 | P50 `gen_p50.py` | the STE DMA sound counter's low byte read 240 times (about 16 clocks apart) after a start, in the eight modes: when and by how much the counter steps | 1924, 600 | none (a study for P29/P41) | none |
 | P51 `gen_p51.py` | Read Sector 1 then 2, counting to the first DMA burst and to INTRQ, then a Read Address: where a Read Sector ends against its data and the next header | 100, 600 | none (a study for P17: Hatari raises INTRQ 1024 clocks after the CRC; the command-to-burst count is still 8 loops of 32 above Hatari's 776-783) | none |
+| P52 `gen_p52.py` | P34's shared blit four times with 0, 16, 64, 256 NOP/DBRA turns in the VBL handler | 556, 400 | none (a study for P34: Hatari identical over 10 runs; ours 0.7, 0.7, 1.8, 4.2 loops a frame low; without the Blitter the same as Hatari) | none |
+| P53 `gen_p53.py` | the same with 128 copies of NOP, MULU, LSL.L #8 or MOVE.L (An) in the VBL handler | 684, 420 | none (a study for P34: beyond the plain handler ours is 0.85, 1.4, 0.5, 1.35 loops a frame low; Hatari counts bus accesses, not time, toward the CPU's turn, but the residue follows neither) | none |
 
 `gen_p33.py` holds the shared program (`source(cases, raw, name)`); `gen_p37` to `gen_p39` change the case list and ask for a
 raw dump of 40 destination words from a word offset.
