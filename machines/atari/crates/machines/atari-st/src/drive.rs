@@ -26,11 +26,12 @@ pub const REVOLUTION_CLOCKS: u64 = 1_604_249;
 /// [O] where the disk is when its index timing starts again, a command written with the motor off or the drive selected,
 /// in CPU clocks into the index hole (Hatari 2.6.1 logs "init index" at both). Hatari puts it anywhere in the hole from run to
 /// run (P48 over 30 runs: the hole still passing for 24 to 555 loops of 52 clocks after a motor start, a different place each
-/// run). This value is inside that spread, P16's transfer start lies within Hatari's 30 runs from 24 000 to 29 000, and at it
-/// every number of P17 is within Hatari's 30 runs: its Read Address count 3376 and its index widths 570-571 move by a loop or two
-/// with where the hole falls against the 256-clock byte grid (26 560 gives one 569, 26 624 a 3377). 2 111 before 2026-11-30,
-/// when the index started again only at a motor start.
-pub const INDEX_RESTART_ANGLE: u64 = 26_592;
+/// run), and with it every probe's start against the scan lines. Fitted over 24 000 to 29 000 (where P16's transfer start lies
+/// within Hatari's 30 runs) in steps of 32, then 4: from 24 032 to 24 044 P16, P17 and P48 are within Hatari's runs and P29 has
+/// the fewest numbers outside them (1 of 1409; 2 to 15 elsewhere, by where its counter's line updates fall against its records);
+/// P17's Read Address count and index widths move a loop with where the hole falls in a byte. 2 111 before 2026-11-30, when the
+/// index started again only at a motor start; 26 592 in between.
+pub const INDEX_RESTART_ANGLE: u64 = 24_036;
 /// [O] the spin-up ends at the sixth index pulse after the motor start, which comes this many clocks before six whole
 /// revolutions (the hole is under the head at the start): fitted on P49's restore.
 pub const SPIN_UP_SHORTFALL: u64 = 2_490;
