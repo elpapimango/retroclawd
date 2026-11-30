@@ -24,7 +24,7 @@ others or renumbered, see the ledger in the plan's workspace and `docs/hardware-
 | P46 `gen_p46.py` | 32 one-track seeks at 2 ms started at every phase of the disk | 68, 800 | — | P46 |
 | P47 `gen_p47.py` | 48 keyboard interrogations at 36-clock steps of start phase | 100, 900 | — | evidence on P20 |
 | P48 `gen_p48.py` | the index pulses from a motor start | 72, 1200 | — | P48 |
-| P20 `p20_ikbd_latency` | the keyboard controller's answer latencies and byte spacing for 12 commands | 484, 3000 | `p20_*` | P20 (gap) |
+| P20 `p20_ikbd_latency` | the keyboard controller's answer latencies and byte spacing for 12 commands | 484, 3000 | `p20_*` | P20 |
 | P21 `p21_mfp_serial_tx` | the MFP transmitter's byte time at 9600 and 1200 baud | 68, 1500 | `p21_*` | P21 (gap) |
 | P22 `p22_acsi_timing` | ACSI commands: completion at once, the DMA address after (blank disk on target 0) | 36, 1500 | `p22_*` | P22 (gap) |
 | P23 `p23_boot_time` | TOS's 200 Hz counter when the floppy boot reaches the body | 52, 600 | `p23_*` | |

@@ -515,9 +515,7 @@ start = 49152
 len = 484
 golden = "atari-st/timing/p20.bin"
 golden_sha256 = "f4ccc0e37dfee69206ca6ac3264a772c2417efeee393fcdd45b1ab2cd2e514a2"
-compare = { mode = "exact" }
-status = "known-gap"
-gap = { reason = "Hatari's first-answer latency varies by about 30 loop runs from one start to another (the 6301's loop position); ours is the mean of its figures per class of command, so single loop counts differ, the byte spacing and the answers equal", evidence = "second look 2026-10-23: the first answer comes 427 to 482 runs after the command in Hatari and always 429 to 454 here, the later bytes alternate 169/170 runs in both but in another phase; the content bytes are equal in all cases; timing_probes p20_the_keyboard_answers_with_the_latencies_and_byte_spacing_hatari_shows passes (40 runs for the reset, 70 for the rest); third look 2026-11-29 (probe P47, timing/gen_p47.py: 48 joystick interrogations at 36-clock steps of start phase): Hatari's first answers sit on the keyboard ACIA's bit grid (a period of 1027-1030 clocks fits within 130 clocks) plus 0 to 3 whole extra bit times that follow no main-loop period from 1200 to 6200 clocks (best residual spread 2582 clocks), so the rule behind the extra bits is not recoverable from the black box" }
+compare = { mode = "envelope", header = 4, record = [4, 4, 4, 4, 4, 4, 4, 4, 1, 1, 1, 1, 1, 1, 1, 1], low = "atari-st/timing/p20-low.bin", low_sha256 = "4be6b9bc77d35a0355105b65718fe31946b11bcf140cd9d5cccaab416303c1ca", high = "atari-st/timing/p20-high.bin", high_sha256 = "da012524c319475ac15befc04e5cd7313dda92080699ac7a89f1633d196a559f", reason = "Hatari 2.6.1 gives other latencies from run to run (the 6301's loop position): each loop count must lie between the least and the greatest of 30 runs and the golden; the answers are the same in every run" }
 
 # P21 (timing/p21_mfp_serial_tx.s, MFP transmitter byte time). Hatari 2.6.1 sends at once with no RS-232 device attached, so the
 # golden is the MC68901 data sheet's byte time in loops of the probe (scenarios/doc_goldens.py): 208 at 9600 baud, 1670 at 1200.
