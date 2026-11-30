@@ -104,7 +104,7 @@ impl AtariSt {
             // `fast`: a Blitter takes its turns between instructions, and what a hogging blit cost is charged with the
             // instruction that started it.
             self.advance(clocks);
-            self.bus.blit_tick();
+            self.bus.blit_tick(0);
             let extra = u32::try_from(std::mem::take(&mut self.bus.stall)).unwrap_or(u32::MAX);
             if extra > 0 {
                 self.advance(extra);
