@@ -41,22 +41,23 @@ const BRA_SELF: u16 = 0x60FE;
 
 #[test]
 fn hbl_every_line_and_vbl_every_frame() {
+    // Nothing selects 50 Hz: the 60 Hz the GLUE comes out of reset with stays.
     let mut m = machine(&[BRA_SELF], &[]);
     while m.vbl_count() < 1000 {
         m.step();
     }
-    assert_eq!(m.last_vbl_at(), 1000 * 512 * 313);
-    assert_eq!(m.hbl_count(), 1000 * 313);
+    assert_eq!(m.last_vbl_at(), 1000 * 508 * 263);
+    assert_eq!(m.hbl_count(), 1000 * 263);
 }
 
 #[test]
-fn switching_to_60hz_changes_the_next_frame() {
-    // MOVE.B #0,$FF820A.W; BRA.S *
-    let mut m = machine(&[0x11FC, 0x0000, 0x820A, BRA_SELF], &[]);
+fn switching_to_50hz_changes_the_next_frame() {
+    // MOVE.B #2,$FF820A.W; BRA.S *: the first frame stays the 60 Hz one it started as, the next is 50 Hz.
+    let mut m = machine(&[0x11FC, 0x0002, 0x820A, BRA_SELF], &[]);
     while m.vbl_count() < 2 {
         m.step();
     }
-    assert_eq!(m.last_vbl_at(), 512 * 313 + 508 * 263);
+    assert_eq!(m.last_vbl_at(), 508 * 263 + 512 * 313);
 }
 
 #[test]
@@ -162,11 +163,11 @@ fn timer_c_200hz_bare_metal() {
         0x4E73, // RTE
     ];
     let mut m = machine(&program, &handler);
-    while m.vbl_count() < 50 {
+    while m.now() < 8_012_800 {
         m.step();
     }
     let count = (0..4).fold(0u32, |v, i| v << 8 | m.read_memory(0x1000 + i) as u32);
-    // 50 frames = 8 012 800 clocks = 2 454 825 MFP ticks; one interrupt per 64 × 192 ticks, the timer started a few
+    // 50 PAL frames' time = 8 012 800 clocks = 2 454 825 MFP ticks; one interrupt per 64 × 192 ticks, the timer started a few
     // dozen clocks after reset.
     assert_eq!(count, 199);
 }

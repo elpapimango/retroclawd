@@ -67,11 +67,15 @@ def main():
         key = {int(k) for k in a.key_fields.split(",") if k}
         keys = [f for i, f in enumerate(layout(len(golden), c.get("header", 0), rec, c.get("word_bytes", 2)))
                 if rec and i % len(rec) in key]
+        # the scenario's monitor: a probe made for the mono monitor is captured on one
+        args = s.get("args", [])
+        monitor = args[args.index("--monitor") + 1] if "--monitor" in args else "rgb"
         for k in range(a.runs):
             out = runs_dir / f"{sid}_{k}.bin"
             if not out.exists():
                 subprocess.run([sys.executable, "-I", str(CAPTURE), str(rom), str(disk), str(s["frames"]), hex(s["start"]),
-                                str(s["len"]), str(out), "--hatari", a.hatari, "--machine", machine], check=True,
+                                str(s["len"]), str(out), "--hatari", a.hatari, "--machine", machine,
+                                "--monitor", "mono" if monitor == "mono" else "rgb"], check=True,
                                capture_output=True, timeout=900)
             d = out.read_bytes()
             if len(d) == len(golden) and d[:c.get("header", 0)] == golden[:c.get("header", 0)] and all(

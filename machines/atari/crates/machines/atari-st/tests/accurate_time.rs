@@ -89,18 +89,14 @@ fn accurate_and_fast_agree_when_nothing_timing_sensitive_is_touched() {
         }
         (m.now(), clocks, m.cpu().d, m.cpu().pc, m.bus().peek(0x0600))
     };
-    // The wait states of `accurate` mode make the same program take longer; nothing else differs.
+    // The wait states of `accurate` mode (a RAM cycle waits for its 4-clock slot, ROM code for nothing) make the same program
+    // take as long or longer; nothing else differs.
     let (fast, accurate) = (run(Accuracy::Fast), run(Accuracy::Accurate));
     assert_eq!(
         (fast.2, fast.3, fast.4),
         (accurate.2, accurate.3, accurate.4)
     );
-    assert!(
-        accurate.0 >= fast.0 && accurate.0 % 4 == 0,
-        "{} then {}",
-        fast.0,
-        accurate.0
-    );
+    assert!(accurate.0 >= fast.0, "{} then {}", fast.0, accurate.0);
 }
 
 /// A tiny deterministic generator for the property test.
@@ -119,8 +115,8 @@ impl Lcg {
 #[test]
 fn events_run_in_order_and_time_never_decreases() {
     // Random bus cycles and internal clocks on the bare bus: after each, the lines that have ended are exactly
-    // those whose end time has passed (a line is 512 clocks at 50 Hz), time only moves forward, and an access to a
-    // device does not skip an event.
+    // those whose end time has passed (a line is 508 clocks and a frame 263 lines at the 60 Hz the GLUE comes out of reset
+    // with; nothing here writes the sync mode), time only moves forward, and an access to a device does not skip an event.
     let rom = rom(&[BRA_SELF], &[]);
     let mut bus = StBus::new(&config(rom, Accuracy::Accurate)).unwrap();
     let fc = FunctionCode::SUPERVISOR_DATA;
@@ -156,10 +152,10 @@ fn events_run_in_order_and_time_never_decreases() {
         last = now;
         assert_eq!(
             bus.hbl_count(),
-            now / 512,
+            now / 508,
             "every line that ended by {now} was processed, none early"
         );
-        assert_eq!(bus.vbl_count(), bus.hbl_count() / 313);
+        assert_eq!(bus.vbl_count(), bus.hbl_count() / 263);
     }
 }
 

@@ -49,18 +49,22 @@ fn machine(rom: Vec<u8>, region: Region) -> AtariSt {
 #[test]
 fn a_thousand_frames_take_exactly_a_thousand_frame_periods() {
     // BRA.S * with the interrupt mask at 7 (after reset).
-    let mut m = machine(rom(&[0x60FE], &[]), Region::Pal);
-    assert_eq!(m.cycles_per_frame(), 160_256);
+    // MOVE.B #2,$FF820A.W (50 Hz; the GLUE comes out of reset at 60 Hz), BRA.S *, the interrupt mask at 7 (after reset).
+    let mut m = machine(rom(&[0x11FC, 0x0002, 0x820A, 0x60FE], &[]), Region::Pal);
+    assert_eq!(m.cycles_per_frame(), 133_604);
     while m.vbl_count() < 1000 {
         m.step();
     }
-    assert_eq!(m.last_vbl_at(), 1000 * 160_256);
+    assert_eq!(m.cycles_per_frame(), 160_256);
+    assert_eq!(m.last_vbl_at(), 133_604 + 999 * 160_256);
 }
 
 #[test]
-fn ntsc_frames_are_shorter() {
-    let m = machine(rom(&[0x60FE], &[]), Region::Ntsc);
-    assert_eq!(m.cycles_per_frame(), 133_604);
+fn both_regions_come_out_of_reset_with_the_60_hz_frame() {
+    for region in [Region::Pal, Region::Ntsc] {
+        let m = machine(rom(&[0x60FE], &[]), region);
+        assert_eq!(m.cycles_per_frame(), 133_604, "{region:?}");
+    }
 }
 
 #[test]

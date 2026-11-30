@@ -251,6 +251,7 @@ impl StBus {
             mfp.set_input(line, level);
         }
         let mut shifter = Shifter::new(cfg.region == crate::config::Region::Pal);
+        shifter.reset_sync();
         shifter.set_mono(cfg.monitor == Monitor::Mono);
         shifter.set_ste(chipset == Chipset::Ste);
         let geometry = scheduler::geometry(shifter.sync_50hz(), cfg.monitor)?;
@@ -722,7 +723,9 @@ impl StBus {
     /// The drive selects and side follow PSG port A.
     fn update_drive_select(&mut self) {
         let port_a = self.psg.port_a();
-        self.dma.fdc.floppy.set_port_a(port_a);
+        self.dma
+            .fdc
+            .with_floppy_now(|drives, phase| drives.set_port_a(port_a, phase));
     }
 
     /// GPIP I4 follows the ACIAs' shared IRQ line, at CPU cycle `at`.
@@ -1042,6 +1045,9 @@ impl StBus {
                         value
                     }
                 };
+                if addr == 0xFF_8604 {
+                    self.dma.bus = v as u8;
+                }
                 self.fdc_dirty = true;
                 self.update_fdc_irq(now);
                 self.log_io(addr, size, write, v);
@@ -1281,6 +1287,15 @@ impl StBus {
         }
     }
 
+    /// A cycle that ends in a bus error lasts `BUS_ERROR_EXTRA` clocks longer.
+    fn fault_extra<T>(result: &Result<T, BusFault>) -> u32 {
+        if result.is_err() {
+            crate::waits::BUS_ERROR_EXTRA
+        } else {
+            0
+        }
+    }
+
     fn read_access(&mut self, addr: u32, size: Size, fc: FunctionCode) -> Result<u32, BusFault> {
         if !self.accurate {
             return self.read_cycle(addr, size, fc);
@@ -1288,7 +1303,7 @@ impl StBus {
         let wait = self.wait_clocks(addr, size, false);
         let start = self.begin_cycle(wait, false);
         let result = self.read_cycle(addr, size, fc);
-        self.end_cycle(start, 0);
+        self.end_cycle(start, Self::fault_extra(&result));
         result
     }
 
@@ -1305,7 +1320,7 @@ impl StBus {
         let wait = self.wait_clocks(addr, size, true);
         let start = self.begin_cycle(wait, true);
         let result = self.write_cycle(addr, size, value, fc);
-        self.end_cycle(start, 0);
+        self.end_cycle(start, Self::fault_extra(&result));
         result
     }
 

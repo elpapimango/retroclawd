@@ -191,6 +191,14 @@ impl Shifter {
         }
     }
 
+    /// The sync mode as the GLUE comes out of reset: 0, 60 Hz. [D] *Engineering Hardware Specification* (1986): the reset
+    /// state of the sync mode register is all zeros. [O] Hatari 2.6.1 on a PAL ST: the two frames after power-on are 133 604
+    /// clocks long (263 lines of 508, its `cpu_video_cycles` trace), until EmuTOS selects 50 Hz.
+    pub fn reset_sync(&mut self) {
+        self.sync = 0;
+        self.line_sync = 0;
+    }
+
     /// The CPU cycle the current raster line began on (the machine sets it with [`Shifter::set_line`]).
     pub fn set_line_start(&mut self, cycle: u64) {
         self.line_start = cycle;

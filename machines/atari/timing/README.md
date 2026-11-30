@@ -56,6 +56,7 @@ manifest's comparison, the tests next to it check the property each probe is abo
 | P39 `gen_p39.py` | blits right to left (negative x increments), raw | 4 + 18 x 80, 1500 | `p39_*` |
 | P40 `gen_p40.py` | a restart with the Y count at zero (EmuTOS's `TAS`), a written zero Y or X count | 4 + 5 x 10, 1500 | `p40_*` |
 | P50 `gen_p50.py` | the STE DMA sound counter's low byte read 240 times (about 16 clocks apart) after a start, in the eight modes: when and by how much the counter steps | 1924, 600 | none (a study for P29/P41) | none |
+| P51 `gen_p51.py` | Read Sector 1 then 2, counting to the first DMA burst and to INTRQ, then a Read Address: where a Read Sector ends against its data and the next header | 100, 600 | none (a study for P17: Hatari raises INTRQ 1024 clocks after the CRC; the command-to-burst count is still 8 loops of 32 above Hatari's 776-783) | none |
 
 `gen_p33.py` holds the shared program (`source(cases, raw, name)`); `gen_p37` to `gen_p39` change the case list and ask for a
 raw dump of 40 destination words from a word offset.

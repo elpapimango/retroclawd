@@ -419,7 +419,7 @@ start = 49152
 len = 66
 golden = "atari-st/timing/p14.bin"
 golden_sha256 = "d50216e0ec2d26066880ddbdb85d0662dedb425a1e110f4885f8397d9f361c96"
-compare = { mode = "envelope", header = 4, word_bytes = 2, low = "atari-st/timing/p14-low.bin", low_sha256 = "8ad45cc4ef2f334a9eac91853203691afb468dbf5606956996f7033eb4f907a6", high = "atari-st/timing/p14-high.bin", high_sha256 = "a8cdf24b2e263e53194e00e02aee1a2c2e1792ab0abcf749379614fad36b6f11", reason = "Hatari 2.6.1 gives another dump from run to run (the phase of its interrupts); each number must lie within what it gave over 30 runs and the golden (scenarios/envelope_goldens.py)" }
+compare = { mode = "envelope", header = 4, word_bytes = 2, low = "atari-st/timing/p14-low.bin", low_sha256 = "781a13807dff8ade71152e1f972c39cca3824b5792900333ec423fed3ee5a08b", high = "atari-st/timing/p14-high.bin", high_sha256 = "ca2ee107471baed9933a15c9fa3a9505cfa2968092045f89f9c49df705101a23", reason = "Hatari 2.6.1 gives another dump from run to run (the phase of its interrupts); each number must lie within what it gave over 30 runs and the golden (scenarios/envelope_goldens.py)" }
 
 # P16 (floppy DMA stall: a counted loop while nine sectors are read)
 [[scenario]]
@@ -433,8 +433,6 @@ len = 244
 golden = "atari-st/timing/p16.bin"
 golden_sha256 = "3d07951976138a4b7e6a123a0cc2c6f71986dcf3de85dbe293885169b55ccf5c"
 compare = { mode = "envelope", header = 4, record = [4, 1, 1, 2], low = "atari-st/timing/p16-low.bin", low_sha256 = "879633931dc38ccb0012889609ff41aa86b41a048bb7da95f97051f0a2159ae7", high = "atari-st/timing/p16-high.bin", high_sha256 = "2a3fd4e6f8aec821216648214b3831ca2e6c86089f36f69a07b7a1b61efa80b8", reason = "Hatari 2.6.1 gives another dump from run to run (its E clock and the angle it gives the disk): each number must lie between the least and the greatest of 30 runs and the golden" }
-status = "known-gap"
-gap = { reason = "two differences against 30 Hatari runs: the DMA status read at $FF8606 has upper bits Hatari makes up ($A1 before the probe's command, $93 after it, $03 during the transfer: bits 3-7 are undefined in the documentation and read 0 here), and the transfer starts 64 to 176 bytes later than in any run: Hatari sets drive A's index anew, at an angle that varies, each time the drive is selected (EmuTOS polls the drives every 16 frames), and our boot reaches its first floppy command 1.9 frames later than Hatari's", evidence = "2026-11-30: Hatari's fdc trace (capture_hatari_trace.py --trace-extra fdc) logs 'init index' on every change of selection to drive A, its index times 13 800 clocks early to 27 000 late against a steady rotation; restarting the index at selection (angle 2111, as at a motor start) puts every boot read at Hatari's offset but moves the boot's end, and P02, P09, P14, P17 or P18 then fail for every E-clock offset; the loop counts (the DMA's cost) are within Hatari's range on every frame of the transfer" }
 
 # P17 (floppy index pulse and sector pitch)
 [[scenario]]
@@ -447,7 +445,7 @@ start = 49152
 len = 196
 golden = "atari-st/timing/p17.bin"
 golden_sha256 = "b9e3e660656329917c8181da183e2dd94e0c313a2c598ef9e488481cbae50ab0"
-compare = { mode = "numeric", word_bytes = 4, max_diff = [0, 5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], reason = "the probe polls the index bit and the interrupt request in loops of 52 clocks, so an edge Hatari puts in one loop may fall in the next here (1); the first stretch and the first Read Address also carry where the disk stands when the motor starts, Hatari's own origin, fitted to within 5 and 2 loops (MOTOR_START_ANGLE; P48)" }
+compare = { mode = "envelope", header = 4, word_bytes = 4, low = "atari-st/timing/p17-low.bin", low_sha256 = "6020b595235f7f355e8ae8d6bc2fcd83beafb806f139171df2b3bf7e7c75b554", high = "atari-st/timing/p17-high.bin", high_sha256 = "c0fb670de19435abcc2f24038ee94ea8cdb439b94f4f3fa3085fcee6936028bc", reason = "Hatari 2.6.1 gives another dump from run to run (where its disk is when the drive is selected): each number must lie between the least and the greatest of 30 runs and the golden" }
 
 # P18 (what an access to each I/O register costs)
 [[scenario]]
@@ -487,7 +485,7 @@ start = 49152
 len = 72
 golden = "atari-st/timing/p48.bin"
 golden_sha256 = "ffd198bcc15cd8fa31335dc7726cd6a5842c56c59d203640f50fde9a73ee33c5"
-compare = { mode = "numeric", word_bytes = 4, max_diff = [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], reason = "the probe polls the index bit in loops of 52 clocks: an edge Hatari puts in one loop may fall in the next here" }
+compare = { mode = "envelope", header = 4, record = [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4], low = "atari-st/timing/p48-low.bin", low_sha256 = "1891f72ee90cf26977727081ebeb04fe50933b7d3b13f4a5801b36f8d3eb6732", high = "atari-st/timing/p48-high.bin", high_sha256 = "5b120ba3f5eea14426ea539f5daad314ffa431291d3c230b1bc2cc716e082e17", reason = "Hatari 2.6.1 starts the disk at another angle in its index hole each run: each number must lie between the least and the greatest of the runs that start with the hole passing (as the golden does) and the golden" }
 
 # P46 (timing/gen_p46.py): 32 one-track seeks at 2 ms, each started at another phase of the disk (n x 36 clocks after the one
 # before): Hatari takes 381 loops for every one, so a type I command times its delays from the command write with a fixed start-up
