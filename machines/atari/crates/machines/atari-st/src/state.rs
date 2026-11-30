@@ -20,7 +20,7 @@ use sha1::{Digest, Sha1};
 
 pub const MAGIC: &[u8; 4] = b"RCST";
 /// The envelope and payload layout. Older schemas would migrate by an explicit chain; there is only this one.
-pub const SCHEMA: u16 = 2;
+pub const SCHEMA: u16 = 3;
 /// The `mc68000` crate's saved state layout (its `Cpu` as serialised); bump it with that type.
 pub const CPU_STATE_VERSION: u16 = 1;
 pub const MACHINE_ID: &str = "atari-st";

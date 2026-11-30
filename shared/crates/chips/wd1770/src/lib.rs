@@ -37,6 +37,16 @@ pub trait Floppy {
     fn revolution_bytes(&self) -> u64 {
         0
     }
+    /// One revolution in clocks, for a drive that turns in clocks rather than whole bytes; 0 (the default) uses
+    /// `revolution_bytes`.
+    fn revolution_clocks(&self) -> u64 {
+        0
+    }
+    /// The motor has just started; `phase` clocks have passed since the last whole byte time the disk was turned by. A drive
+    /// whose angle counts from the motor start begins it here.
+    fn motor_started(&mut self, _phase: u64) {}
+    /// `phase` clocks have passed since the last whole byte time the disk was turned by, for an `index` exact to the clock.
+    fn set_phase(&mut self, _phase: u64) {}
     fn track0(&self) -> bool;
     fn write_protect(&self) -> bool;
     /// One step pulse: `inward` moves the head toward higher tracks.
@@ -217,8 +227,10 @@ impl<F: Floppy> Wd1770<F> {
     }
 
     /// The data request line (status bit 1 while a transfer is running).
+    /// The data request line. Status bit 1 is the request only in a type II or III status (`ty` 2, 3, or 0 once such a command
+    /// ended); in the type I status it is the index pulse, which no DMA must take for data.
     pub fn drq(&self) -> bool {
-        self.st.status & IP_DRQ != 0
+        matches!(self.st.ty, 0 | 2 | 3) && self.st.status & IP_DRQ != 0
     }
 
     /// Advances the controller by `cycles` CPU cycles.
@@ -232,6 +244,23 @@ impl<F: Floppy> Wd1770<F> {
         match reg & 3 {
             0 => {
                 self.st.irq = false;
+                // WD177X data sheet, type I status: S1 the index pulse, S2 track 00 and S6 write protect show the drive's
+                // lines while a type I command runs too, not only when idle (Hatari 2.6.1 shows the index pulsing through
+                // a spin-up; P48).
+                if self.st.ty == 1 {
+                    self.catch_up_rotation();
+                    self.floppy.set_phase(self.st.now - self.st.clk);
+                    self.st.status &= !(WP | IP_DRQ | T0_LD);
+                    if self.floppy.index() {
+                        self.st.status |= IP_DRQ;
+                    }
+                    if self.floppy.track0() {
+                        self.st.status |= T0_LD;
+                    }
+                    if self.floppy.write_protect() {
+                        self.st.status |= WP;
+                    }
+                }
                 self.st.status
             }
             1 => self.st.track,
@@ -276,10 +305,20 @@ impl<F: Floppy> Wd1770<F> {
         self.st.command = command;
         self.st.ty = ty;
         self.catch_up_rotation();
-        // A type I command times its delays from its own start, which falls inside a byte time of the disk (`clk` is the
-        // last whole byte): `byte_count`, unused until its verify phase, holds how far inside (P46).
+        // A type I command times its delays from its own write (P46), not from the disk's byte clock `clk`, which only turns
+        // the disk: `tmp` (idle in a type I command, its spin-up start too) is where the delay it waits for began.
         if ty == 1 {
-            self.st.byte_count = (self.st.now - self.st.clk) as i32;
+            self.st.tmp = self.st.now as u32;
+        }
+        // WD177X data sheet, status S0 Busy: "set when command is in progress", so from the command's write on, not after
+        // its preparation (a status read right after the write sees it; P48).
+        if (1..=3).contains(&ty) {
+            self.st.status |= BSY;
+        }
+        // From the write of a type II or III command the status has that type's meaning: bit 1 is the data request, not
+        // the index pulse of the type I status (a DMA reading the request would otherwise take the index hole for data).
+        if ty == 2 || ty == 3 {
+            self.st.status &= !(IP_DRQ | T0_LD);
         }
         self.st.step = 0;
         self.execute();
@@ -318,17 +357,29 @@ impl<F: Floppy> Wd1770<F> {
         }
         let delay = match self.st.step {
             0 => self.prepare() + if self.is1772 { TYPE1_START_1772 } else { 0 },
+            2 if self.floppy.revolution_clocks() != 0 => 6 * self.floppy.revolution_clocks(),
             7 => self.step_rate(),
             9 => self.settling(),
             _ => return None,
         };
-        let at = self.st.clk + self.st.byte_count.max(0) as u64 + delay;
-        Some(at.saturating_sub(self.st.now))
+        Some(delay.saturating_sub(self.type1_elapsed()))
+    }
+
+    /// Cycles from now to the controller's next byte boundary (where a type II or III command moves on), for a host that ticks
+    /// the chip in steps and wants its requests at their own clock.
+    pub fn cycles_to_next_byte(&self) -> u64 {
+        let bt = self.byte_time();
+        bt - (self.st.now - self.st.clk) % bt
+    }
+
+    /// Clocks since the type I delay being waited for began (`tmp`).
+    fn type1_elapsed(&self) -> u64 {
+        u64::from((self.st.now as u32).wrapping_sub(self.st.tmp))
     }
 
     /// A type I delay: `true` once `delay` cycles have passed since `clk` plus the command's start offset (`byte_count`).
     fn due_type1(&self, delay: u64) -> bool {
-        self.st.now >= self.st.clk + self.st.byte_count.max(0) as u64 + delay
+        self.type1_elapsed() >= delay
     }
 
     /// `true` once `us`-scaled `delay` cycles have passed since `clk`.
@@ -352,6 +403,7 @@ impl<F: Floppy> Wd1770<F> {
                 -1 | 0 => {
                     if self.st.ty == -1 {
                         self.st.status &= !(WP | IP_DRQ | T0_LD);
+                        self.floppy.set_phase(self.st.now - self.st.clk);
                         if self.floppy.index() {
                             self.st.status |= IP_DRQ;
                         }
@@ -423,10 +475,14 @@ impl<F: Floppy> Wd1770<F> {
         // step 1: motor already on (or `h` flag) skips the wait.
         if self.st.step == 1 {
             if self.st.cmd & FLAG_H != 0 || self.st.status & MO != 0 {
+                if self.st.status & MO == 0 {
+                    self.floppy.motor_started(self.st.now - self.st.clk);
+                }
                 self.st.status |= MO;
                 self.st.step = 3;
                 return true;
             }
+            self.floppy.motor_started(self.st.now - self.st.clk);
             self.st.status |= MO;
             self.floppy.index_count_reset();
             // The start of the spin-up, for a drive that wants whole revolutions (`tmp` is idle in a type I-III command).
@@ -437,7 +493,15 @@ impl<F: Floppy> Wd1770<F> {
         if self.st.step == 2 {
             self.catch_up_rotation();
             let revolution = self.floppy.revolution_bytes();
-            if revolution == 0 {
+            let revolution_clocks = self.floppy.revolution_clocks();
+            if revolution_clocks != 0 {
+                let elapsed = u64::from((self.st.now as u32).wrapping_sub(self.st.tmp));
+                if elapsed < 6 * revolution_clocks {
+                    return false;
+                }
+                // a type I command's next delay counts from the spin-up's end
+                self.st.tmp = self.st.tmp.wrapping_add((6 * revolution_clocks) as u32);
+            } else if revolution == 0 {
                 if self.floppy.index_count() < 6 {
                     return false;
                 }
@@ -463,7 +527,7 @@ impl<F: Floppy> Wd1770<F> {
                     if !self.due_type1(wait) {
                         return None;
                     }
-                    self.st.clk += wait;
+                    self.st.tmp = self.st.tmp.wrapping_add(wait as u32);
                     self.st.status |= BSY;
                     self.st.status &= !(CRC_ERR | SE_RNF | IP_DRQ | SU_RT);
                     self.st.irq = false;
@@ -524,7 +588,7 @@ impl<F: Floppy> Wd1770<F> {
                     if !self.due_type1(self.step_rate()) {
                         return None;
                     }
-                    self.st.clk += self.step_rate();
+                    self.st.tmp = self.st.tmp.wrapping_add(self.step_rate() as u32);
                     if self.st.cmd < 0x20 {
                         self.st.step = 4;
                         continue;
@@ -542,7 +606,7 @@ impl<F: Floppy> Wd1770<F> {
                     if !self.due_type1(self.settling()) {
                         return None;
                     }
-                    self.st.clk += self.settling();
+                    self.st.tmp = self.st.tmp.wrapping_add(self.settling() as u32);
                     self.floppy.index_count_reset();
                     self.st.sync = false;
                     self.st.step = 10;
@@ -610,7 +674,8 @@ impl<F: Floppy> Wd1770<F> {
             if !self.due(self.settling()) {
                 return None;
             }
-            self.st.clk += self.settling();
+            // the disk turns through the wait (`clk` only follows the disk)
+            self.catch_up_rotation();
             self.st.step = 5;
         }
         Some(())
@@ -624,7 +689,8 @@ impl<F: Floppy> Wd1770<F> {
                     if !self.due(self.prepare()) {
                         return None;
                     }
-                    self.st.clk += self.prepare();
+                    // the disk turns through the wait (`clk` only follows the disk)
+                    self.catch_up_rotation();
                     self.st.status |= BSY;
                     self.st.status &= !(IP_DRQ | T0_LD | SE_RNF | SU_RT | WP);
                     self.st.step = 1;
@@ -841,7 +907,8 @@ impl<F: Floppy> Wd1770<F> {
                     if !self.due(self.prepare()) {
                         return None;
                     }
-                    self.st.clk += self.prepare();
+                    // the disk turns through the wait (`clk` only follows the disk)
+                    self.catch_up_rotation();
                     self.st.status |= BSY;
                     self.st.status &= !(IP_DRQ | T0_LD | SE_RNF | CRC_ERR);
                     self.st.step = 1;

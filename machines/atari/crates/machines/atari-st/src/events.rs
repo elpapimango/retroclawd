@@ -191,7 +191,8 @@ impl StBus {
             // a byte time on, or sooner where a type I delay ends, so its interrupt request comes at its own clock (P46)
             let step = match self.dma.fdc.cycles_to_type1_deadline() {
                 Some(c) if c > 0 => c.min(FDC_BYTE_CYCLES),
-                _ => FDC_BYTE_CYCLES,
+                // on the controller's own byte boundaries, so a type II/III request comes at its clock (P17)
+                _ => self.dma.fdc.cycles_to_next_byte(),
             };
             self.sched
                 .schedule(at + step, CLASS_FDC, Event::FdcTick(generation));

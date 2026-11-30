@@ -450,9 +450,7 @@ start = 49152
 len = 196
 golden = "atari-st/timing/p17.bin"
 golden_sha256 = "b9e3e660656329917c8181da183e2dd94e0c313a2c598ef9e488481cbae50ab0"
-compare = { mode = "exact" }
-status = "known-gap"
-gap = { reason = "the index pulse and the header pitch agree to a few loop runs, but the phase of the revolution at the start is Hatari's own (its origin is the motor start), so the first stretch and the first header time differ", evidence = "second look 2026-10-23: the first stretch is 3937 loop runs here and 2958 in Hatari, every later stretch within 2 runs: the spindle phase origin (see P16); timing_probes p17_the_index_pulse_and_the_sector_pitch_are_hatari_s passes; p17_report lists both" }
+compare = { mode = "numeric", word_bytes = 4, max_diff = [0, 5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], reason = "the probe polls the index bit and the interrupt request in loops of 52 clocks, so an edge Hatari puts in one loop may fall in the next here (1); the first stretch and the first Read Address also carry where the disk stands when the motor starts, Hatari's own origin, fitted to within 5 and 2 loops (MOTOR_START_ANGLE; P48)" }
 
 # P18 (what an access to each I/O register costs)
 [[scenario]]
@@ -481,6 +479,20 @@ len = 24
 golden = "atari-st/timing/p19.bin"
 golden_sha256 = "b315e7055f896453bb4e22b45c2fd2e9563c7c36ab1904a2ccc0a86333585c52"
 compare = { mode = "exact" }
+
+# P48 (timing/gen_p48.py): with the motor stopped, a Restore starts it; sixteen stretches of the index bit from that write, then the
+# loops to idle. Hatari's first index pulse starts under the head at the motor start, its disk turns 1 604 249 clocks a revolution.
+[[scenario]]
+id = "P48"
+kind = "memory"
+frames = 1200
+args = ["--accuracy", "accurate"]
+files = { disk = "atari/software/scenarios/timing/p48.st" }
+start = 49152
+len = 72
+golden = "atari-st/timing/p48.bin"
+golden_sha256 = "ffd198bcc15cd8fa31335dc7726cd6a5842c56c59d203640f50fde9a73ee33c5"
+compare = { mode = "numeric", word_bytes = 4, max_diff = [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], reason = "the probe polls the index bit in loops of 52 clocks: an edge Hatari puts in one loop may fall in the next here" }
 
 # P46 (timing/gen_p46.py): 32 one-track seeks at 2 ms, each started at another phase of the disk (n x 36 clocks after the one
 # before): Hatari takes 381 loops for every one, so a type I command times its delays from the command write with a fixed start-up

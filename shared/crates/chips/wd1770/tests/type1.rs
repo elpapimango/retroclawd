@@ -151,14 +151,15 @@ fn a_size_code_beyond_the_table_uses_its_low_two_bits() {
     assert_eq!(bytes, 1024, "size code $FF read as 3 (1024 bytes)");
 }
 
-/// A command is pending from the write that gives it until it finishes, including the 24 microseconds before Busy is set.
+/// A command is pending from the write that gives it until it finishes, and Busy shows from that write on: the data sheet
+/// leaves the status of the first 24 microseconds open, Hatari 2.6.1 shows Busy at once (Atari ST probe P48).
 #[test]
 fn a_command_is_pending_from_its_write_until_it_finishes() {
     let mut fdc = Wd1770::new(Empty, 8, true);
     assert!(!fdc.command_pending());
     fdc.write(0, 0x0B); // restore, h = 1
     assert!(fdc.command_pending(), "pending at once");
-    assert_eq!(fdc.peek(0) & 1, 0, "Busy is not set yet");
+    assert_eq!(fdc.peek(0) & 1, 1, "Busy at once");
     fdc.tick(100_000);
     assert!(fdc.intrq());
     assert!(!fdc.command_pending(), "finished");

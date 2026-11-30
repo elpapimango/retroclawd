@@ -236,8 +236,8 @@ Every `[H?]` and `[O]` row below not in that section is still unchecked.
 | Fact | Value | Label | Source |
 |---|---|---|---|
 | Selects | PSG port A bit 1 drive 0, bit 2 drive 1, active low; bit 0 side (clear = side 1) | `[D]` | *ST spec* p.21, p.29 (Side0 select active high, drive selects active low, high at reset); `[O]` TOS writes `$07` to deselect, `$05` for drive A |
-| Revolution | 6250 byte times | `[H?]` | 300 rpm, 250 kbit/s |
-| Index pulse | the first 64 byte times of a revolution, only with a disk | `[H?]` | — |
+| Revolution | 1 604 249 CPU clocks (300 rpm at the PAL ST's 8 021 247 Hz), the data bytes every 256 clocks, the revolution's last part-byte a gap; the disk's angle counts from the motor start, which finds the head 2835 clocks into the index hole; the disk turns through every wait of the controller | `[O]` | P17 (index pulses and header pitch within one 52-clock poll of Hatari's), P48 (the index pulses from a motor start); until 2026-11-29 6267 whole byte times from power-on, `[H?]` 6250 at the nominal speed |
+| Index pulse | the first 29 666 CPU clocks of a revolution, only with a disk; the type I status shows it while a type I command runs too, and the DMA never takes it for a data request (status bit 1 is the request only in a type II/III status) | `[O]` / `[D]` | P17, P48; *WD177X* type I status; a read sector started with the hole under the head lost its last bytes to the DMA before (STE boot, 2026-11-29) |
 | No disk | no index pulses, no data, write-protected | `[O]` | status `$E4` |
 | A disk | not write-protected | `[O]` | Hatari statuses `$24`, `$A4`, `$A6` with a disk |
 | Disk swap | write-protect reads set for 0.5 s (15 625 byte times) after a disk goes in or out while running; nothing for a disk there from power-on | `[H?]` | the sensor is blocked by the moving disk; TOS detects a change by it |
