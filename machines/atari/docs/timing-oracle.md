@@ -59,3 +59,20 @@ Then put the dump's SHA-256 in the manifest.
   (`OUT.extra.txt`), which showed when EmuTOS issues each floppy command (Task 46, P23).
 - Hatari's results vary a little from one start to another where it places an interrupt against a 6301 loop or a
   wake-up phase; the tests state their tolerance and the manifest explains each known gap.
+
+## A second reference: ASE 1.15 (2026-11-30)
+
+ASE (Atari System Emulator, <https://github.com/thebitculture/ase>, GPL-3.0, the Moira 68000 core) runs the same probes as a black
+box: `rctools/scripts/capture_ase_mem.py` starts it at maximum speed with a configuration of its own (machine, TOS, 1 MB), presses F11
+in its window and reads the RAM from the snapshot (Windows only; ASE has no command-line dump). It is deterministic: ten runs of P29
+and of P34 are identical. One run of every memory probe of the three manifests (`goldens/ase-runs/*_sweep.bin`, with the same EmuTOS
+images) against Hatari 2.6.1's goldens or 30-run ranges, numbers or bytes outside:
+
+| | equal to Hatari | a few outside | far from Hatari |
+|---|---|---|---|
+| probes | P01, P33, P37, P38, P39 (the Blitter's word results) | P06 2, P14 5, P19 5 B, P21 6, P40 3 B, P41 5, P48 15, P17 24, P18 25 | P02 705, P04 320, P12 264, P09 128, P10 128, P16 94, P20 92, P46 32 B, P31 48 B, P30 28 B, P32 20, P29 431, P34 193 |
+
+So ASE's bus and video timing is a model of its own, further from Hatari than ours is (ours: P29 2, P34 11, every other probe
+inside). Hatari stays the reference; ASE is evidence where the two disagree. Two findings: with the Blitter sharing the bus ASE
+gives the CPU about 50 more loops a frame than Hatari (P34), and it keeps bits 7 and 1-0 of `$FF8921` where Hatari keeps 7 and 3-0
+(P29's read-back).
