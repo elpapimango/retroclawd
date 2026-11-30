@@ -49,6 +49,9 @@ const RAM_DECODE_END: u32 = 0x40_0000;
 const BLIT_BURST_CLOCKS: u32 = 256;
 const BLIT_CPU_CYCLES: u64 = 64;
 const BLIT_FAST_CPU_SLICE: u64 = 384;
+/// [O] CPU bus cycles from the start of a sharing blit to its first turn: P34 against 30 Hatari runs has the fewest numbers
+/// outside their range at 4 or 5 (11; 17 at 0).
+const BLIT_START_CYCLES: u64 = 4;
 /// A blit that hogs the bus runs in bursts of at most a frame, with a CPU slice between them (hostile counts).
 const BLIT_HOG_BURST_CLOCKS: u32 = 160_256;
 const CARTRIDGE: std::ops::Range<u32> = 0xFA_0000..0xFC_0000;
@@ -423,10 +426,11 @@ impl StBus {
     fn start_blit(&mut self) {
         self.ste.blit_timing = crate::ste::BlitTiming {
             credit: 0,
-            // [O] P34: a Blitter that shares the bus takes its first turn as soon as it is started (Hatari 2.6.1's loop
-            // counts follow the turns' phase only so), as the manual's restart note has it a few bus cycles after BUSY.
+            // [O] P34: a Blitter that shares the bus takes its first turn `BLIT_START_CYCLES` CPU bus cycles after it is
+            // started (Hatari 2.6.1's loop counts follow the turns' phase only so), as the manual's restart note has it "a few
+            // bus cycles" after BUSY.
             cpu: if self.accurate {
-                BLIT_CPU_CYCLES
+                BLIT_CPU_CYCLES - BLIT_START_CYCLES
             } else {
                 BLIT_FAST_CPU_SLICE
             },
@@ -1254,6 +1258,9 @@ impl M68kBus for StBus {
             let wait = self.iack_wait_clocks();
             self.pass(wait);
             self.run_events(self.now);
+            // The acknowledge is one of the CPU's bus cycles for a Blitter sharing the bus ([O] P34: 11 numbers outside
+            // Hatari's 30 runs with it, 17 without).
+            self.blit_tick(1);
         }
         self.iack_cycle(level)
     }
