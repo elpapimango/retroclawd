@@ -33,6 +33,10 @@ pub const START_50: u16 = 63;
 pub const START_60: u16 = 34;
 pub const END_50: u16 = 263;
 pub const END_60: u16 = 234;
+/// [O] A line that starts at 60 Hz on line 258 ends the picture, where a 60 Hz frame's vertical blank begins (Hatari 2.6.1,
+/// probe P12: 60 Hz written on line 257 and 50 Hz on the next ends the picture 5 lines early in all 30 runs; other lines
+/// past 234 do not).
+pub const VBLANK_60: u16 = 258;
 
 /// The monochrome monitor: the first picture line of its 501-line frame, the picture's lines and the bytes of a line
 /// (640 pixels in one plane). It has no borders to open and no 50/60 Hz choice.
@@ -134,7 +138,10 @@ impl Fetch {
                 self.started = true;
                 self.first = line;
             }
-        } else if self.started && !self.ended && line == if hz60 { END_60 } else { END_50 } {
+        } else if self.started
+            && !self.ended
+            && (line == if hz60 { END_60 } else { END_50 } || (hz60 && line == VBLANK_60))
+        {
             self.ended = true;
             self.last = line;
         }

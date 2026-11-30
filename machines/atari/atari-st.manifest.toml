@@ -597,7 +597,7 @@ golden = "atari-st/timing/p12.bin"
 golden_sha256 = "c1122cfed51ef8b3927d0fe0bd8327a66a789d1a71feb40e3250c2712d1bfbae"
 compare = { mode = "exact" }
 status = "known-gap"
-gap = { reason = "one effect of Hatari (the picture ends 5 lines early when 60 Hz is written on line 257) is not modelled; the counter at line 120 after the top border differs by 250 bytes", evidence = "second look 2026-10-23: no new experiment; the 60 Hz line-257 effect and lost lines are Hatari's own; p12_moves_the_picture_window_on_the_lines_hatari_does passes for lines 33, 62, 233 and 262 (vertical_report lists both)" }
+gap = { reason = "against 30 Hatari runs, 55 of 768 numbers lie outside Hatari's range: in one of the five E-clock phases the VBL comes due during a line interrupt's exception, Hatari takes it after the line handler's first instruction and we take it first, so that frame's line count is one off; three more counters differ by one word at a mode change mid-line (the P09/P10 rules)", evidence = "2026-11-29: the 60 Hz line-257 effect is modelled (VBLANK_60); an interrupt shadow after every acknowledge brings P12 to 4 outliers but makes S12 match none of 10 Hatari runs, and a window on how late the VBL came (0-32 clocks) does not separate the two: in both the VBL is raised at the same clock relative to the acknowledge, so what Hatari decides by is not seen here" }
 
 # S20 (probe P35, timing/p35_midline_resolution.s): the resolution register is written once on 144 lines, medium at a clock that moves 4 clocks a
 # line along the line (E1) or medium from the handler's start until a clock that moves (E2). Hatari 2.6.1 draws a line whole in the resolution
