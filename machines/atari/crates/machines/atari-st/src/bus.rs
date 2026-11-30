@@ -445,7 +445,10 @@ impl StBus {
         let budget = if hog {
             BLIT_HOG_BURST_CLOCKS
         } else {
-            BLIT_BURST_CLOCKS
+            std::env::var("RC_BB")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(BLIT_BURST_CLOCKS)
         };
         let timing = &mut self.ste.blit_timing;
         timing.credit = timing.credit.saturating_add(budget);
@@ -462,7 +465,17 @@ impl StBus {
             moved * wc
         };
         // [O] P34: handing the bus over costs 8 clocks a turn (2 in 64).
-        let spent = u64::from(work) + if hog { 0 } else { u64::from(work / 32) };
+        let spent = u64::from(work)
+            + if hog {
+                0
+            } else {
+                u64::from(work)
+                    * std::env::var("RC_BH")
+                        .ok()
+                        .and_then(|v| v.parse().ok())
+                        .unwrap_or(8u64)
+                    / 256
+            };
         self.stall += spent;
         self.update_gpip3();
     }
@@ -478,7 +491,17 @@ impl StBus {
         // bursts: the manual has the CPU halted for the whole of it.
         let hog = self.ste.blitter.hog();
         let (gained, turn) = if self.accurate {
-            (bus_cycles, if hog { 1 } else { BLIT_CPU_CYCLES })
+            (
+                bus_cycles,
+                if hog {
+                    1
+                } else {
+                    std::env::var("RC_BC")
+                        .ok()
+                        .and_then(|v| v.parse().ok())
+                        .unwrap_or(BLIT_CPU_CYCLES)
+                },
+            )
         } else {
             (
                 self.now.saturating_sub(self.ste.blit_timing.mark),

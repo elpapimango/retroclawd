@@ -572,8 +572,6 @@ len = 516
 golden = "atari-st/timing/p10.bin"
 golden_sha256 = "c434f4ff0e78d0ebc7ee9afa97cf9b16799809052b11d9c869b9686a8c00f16a"
 compare = { mode = "envelope", header = 4, record = [1, 3], low = "atari-st/timing/p10-low.bin", low_sha256 = "66a033bcf1df7e51b342af08bc5be6154bba6b5a0a09cc82cf99d864af68048d", high = "atari-st/timing/p10-high.bin", high_sha256 = "b11b5f2e202b63bfe4c9fd3507c1a12558c6594daad76da0c1f86195bd14dbe1", reason = "Hatari 2.6.1 gives another dump from run to run (the E clock's phase): each counter must lie between the least and the greatest of 30 runs and the golden" }
-status = "known-gap"
-gap = { reason = "against 30 Hatari runs, 1 of 256 numbers lies outside Hatari's range: frame 120, where Hatari loses a whole line in 17 runs and reads one word less than ours in the other 14 (a lost line is not modelled)", evidence = "2026-11-30: the interrupt rule after an acknowledge, the per-line length, the 60 Hz fetch points and the right-border window at 370-380 brought the outliers from 27 to 1; scenarios/envelope_goldens.py makes the range" }
 
 # P12 (timing/gen_p12.py): the sync mode written 60 Hz on line 10 + frame and 50 Hz on the next line, 256 frames; the golden holds the video address
 # counter at the entry of lines 120 and 300 in Hatari. The top border (60 Hz on line 33), the missed picture (line 62), the early end (line 233) and the
@@ -589,8 +587,6 @@ len = 1796
 golden = "atari-st/timing/p12.bin"
 golden_sha256 = "c1122cfed51ef8b3927d0fe0bd8327a66a789d1a71feb40e3250c2712d1bfbae"
 compare = { mode = "envelope", header = 4, record = [1, 3, 3], low = "atari-st/timing/p12-low.bin", low_sha256 = "5403747305c8bf8c59856c3e6adb493a82d0e1a5235d9e787614a4e9e6d58778", high = "atari-st/timing/p12-high.bin", high_sha256 = "2b4dc7a57de827e99ab7c2d6f5c671424d8a2d942f237a1e47c7fd08d057e415", reason = "Hatari 2.6.1 gives another dump from run to run (the E clock's phase): each number must lie between the least and the greatest of 30 runs and the golden" }
-status = "known-gap"
-gap = { reason = "against 30 Hatari runs, 1 of 768 numbers lies outside Hatari's range: frame 53 (60 Hz written on line 62, 50 Hz on 63), where the picture start is missed and Hatari's counter at line 120 is 58 to 62 bytes past the base while ours is the base: Hatari fetches part of a line there, which is not modelled", evidence = "2026-11-30: the interrupt rule after an acknowledge, the per-line length, the 60 Hz fetch points and the right-border window at 370-380 brought the outliers from 56 to 1; scenarios/envelope_goldens.py makes the range" }
 
 # S20 (probe P35, timing/p35_midline_resolution.s): the resolution register is written once on 144 lines, medium at a clock that moves 4 clocks a
 # line along the line (E1) or medium from the handler's start until a clock that moves (E2). Hatari 2.6.1 draws a line whole in the resolution

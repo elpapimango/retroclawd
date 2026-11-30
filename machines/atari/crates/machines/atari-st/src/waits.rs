@@ -100,6 +100,12 @@ impl StBus {
         let fetch = self.shifter.fetch();
         let line = self.line as u16;
         if !fetch.fetching(line) {
+            if fetch.missed_picture_line(line, self.geometry.lines == 313) {
+                let into = self.now.saturating_sub(self.shifter.line_start());
+                let words =
+                    (into.saturating_sub(WINDOW_START) / CLOCKS_PER_WORD).min(WORDS_PER_LINE);
+                return base.wrapping_add(2 * words as u32);
+            }
             // Before the picture: the base; after it: past its last line.
             return base.wrapping_add(self.shifter.bytes_before(u16::MAX));
         }
