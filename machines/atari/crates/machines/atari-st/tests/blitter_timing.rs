@@ -140,15 +140,26 @@ fn the_blitter_done_interrupt_comes_once_when_the_blit_ends() {
 #[test]
 fn a_hostile_blit_costs_bounded_host_time_and_the_machine_keeps_running() {
     // An X count and a Y count of zero are 2^32 words. Over one word the whole time (increments 0) it never leaves memory:
-    // a hogging blit and a sharing one each take what a frame allows and the machine runs on.
+    // a hogging blit and a sharing one each take what a frame allows and the machine runs on. A hogging one leaves the CPU
+    // one bus cycle between bursts of a frame, so the bound is on machine time (50 frames), not on CPU steps.
+    const FRAME: u64 = 160_256;
     for control in [0xC0, 0x80] {
         let p = blit_lines(0, 0, control, &[], 0);
         let mut m = machine(&p, Accuracy::Fast);
         let t = std::time::Instant::now();
-        for _ in 0..3_000 {
+        let start = m.now();
+        let mut steps = 0;
+        while m.now() - start < 50 * FRAME && steps < 3_000 {
             m.step();
+            steps += 1;
         }
-        assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
+        assert!(
+            t.elapsed().as_secs() < 10,
+            "{control:#x}: {:?}",
+            t.elapsed()
+        );
+        // The hogging blit leaves the CPU about one instruction a frame; it still runs.
+        assert!(steps >= 25, "{control:#x}: the CPU ran {steps} steps");
         assert!(m.io_stop().is_none());
         assert!(m.blitter_busy());
     }
