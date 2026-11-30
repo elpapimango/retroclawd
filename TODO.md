@@ -188,12 +188,17 @@ Parked (not planned; each says what would unblock it):
   probe P51), the DMA status bits 3-7 are the last byte on the chip's bus, only a line begun at 60 Hz starts its fetch early, a frame
   that missed its picture still moves the counter within its lines, the STE DMA sound keeps its FIFO across a stop. The ST manifest
   has no known gap. Left on the STE, each judged against Hatari's own run-to-run range:
-  - **P29** (2 of 1409 numbers, 60 runs): the 12.5 kHz mono counter at record 16 is 2 bytes above Hatari's range (ours sits at the
-    top of it on most records), and the 50 kHz loop counter at record 10 reads 62 where Hatari reads 58, 60, 0 or 2 across the
-    64-byte frame's wrap (between them on the circle, outside a least-to-greatest range).
+  - **P29** (1 of 1409 numbers, 60 runs): the last record of the 16-byte loop at 50 kHz reads 0, Hatari 2 to 8. The counter there
+    beats between the record period and the loop, Hatari's runs fall into a few beat classes, and the floppy index restart angle
+    (which sets the probe's start against the scan lines) moves ours between 1 and 15 outside; 24 036 is the best that keeps P16,
+    P17 and P48 inside.
   - **P34** (11 of 525): with the Blitter sharing the bus our loop counts average 0.6 a frame below the middle of Hatari's range on
     both blits (about 14 clocks of CPU time a frame), and the blits end 60-110 clocks sooner. Turn sizes, turns at instruction
-    ends, other acknowledge counts and E-clock waits were tried and do worse.
+    ends, other acknowledge counts, wait states counted as cycles and E-clock waits were tried and do worse; the angle does not
+    move it.
+  - **ASE 1.15** (a second reference, `rctools/scripts/capture_ase_mem.py`, deterministic) agrees with Hatari only on the Blitter's
+    word results and P01; its bus and video timing is far from Hatari's on most probes (P34: 50 more CPU loops a frame), so it is
+    evidence, not the reference (`machines/atari/docs/timing-oracle.md`).
 - **A switch to high resolution inside the picture and lost lines**: Hatari's own behaviour (it cuts the line short, it loses lines: P10
   above), not modelled.
 - **ACSI details beyond the 1986 table** (INQUIRY/REQUEST SENSE/READ CAPACITY layouts, block count 0 = 256, error codes `$24`/`$25`): `[H?]`

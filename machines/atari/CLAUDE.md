@@ -214,7 +214,8 @@ modified by being read. Never committed; without the variable the tests pass and
 - The boot follows Hatari's instruction by instruction: only RAM cycles wait for the 4-clock slot, ROM code and I/O registers do not;
   a bus error costs 8 clocks more; the GLUE comes out of reset at 60 Hz (`Shifter::reset_sync`). Bare-metal tests that measure the
   RAM rule run their program from RAM (`tests/common::rom_running_in_ram`), those that assume 50 Hz select it.
-- Floppy: selecting a drive restarts its index (`drive.rs` `INDEX_RESTART_ANGLE` 26 592, Hatari's restart is anywhere in the hole);
+- Floppy: selecting a drive restarts its index (`drive.rs` `INDEX_RESTART_ANGLE` 24 036, Hatari's restart is anywhere in the hole;
+  the value also sets every probe's start against the scan lines, so a change moves P29 and the E-clock probes: rescan them);
   a Read Sector ends 1024 clocks after its CRC (`dma.rs` `READ_SECTOR_END_DELAY`, probe P51); the DMA status bits 3-7 are the last
   byte on the chip's bus (`Dma::bus`, state schema 4).
 - STE DMA sound (`dmasound.rs`): the FIFO survives a stop and plays out at the old rate; the counter shows the fetch at the start and
@@ -224,3 +225,5 @@ modified by being read. Never committed; without the variable the tests pass and
 - How the boot comparison was made (for the next time): `capture_hatari_trace.py --kind pc --trace-extra cpu_video_cycles` gives
   Hatari's cycle per instruction (the field before ` : ` is the global cycle); a temporary per-instruction print of ours, aligned by
   PC with a resync after interrupts, shows each instruction whose time differs.
+- ASE 1.15 as a second reference: `rctools/scripts/capture_ase_mem.py` (F11 snapshot, RAM from its `MEM ` chunk); a sweep of every
+  memory probe is in `docs/timing-oracle.md`. Deterministic, but far from Hatari on most timing probes; used as evidence only.
