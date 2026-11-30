@@ -50,10 +50,10 @@ pub(crate) const DMA_BURST_STALL: u64 = 32;
 /// runs), with the free-running E clock (56 before it).
 pub(crate) const WINDOW_START: u64 = 60;
 
-/// The clock of a line at which the first pixel of the picture is on the screen: the Shifter takes 23 clocks from
-/// fetching a word to drawing it. A palette write at clock `c` reaches the pixel `c - PIXEL_START` (probe P07: all 122
-/// rows of Hatari's strips start and end on the same pixel).
-pub(crate) const PIXEL_START: i32 = WINDOW_START as i32 + 23;
+/// The clock of a line at which the first pixel of the picture is on the screen. A palette write at clock `c` reaches the
+/// pixel `c - PIXEL_START`. [O] Hatari 2.6.1, probe P07 (scenarios S12, S13, S21): in each of the five E-clock phases the
+/// strips start and end on the pixels of one of Hatari's runs; fitted on its own, apart from the fetch window.
+pub(crate) const PIXEL_START: i32 = 79;
 
 /// The Shifter fetches one word of the picture every 4 clocks inside its window (160 bytes a line in the colour
 /// resolutions).
@@ -94,22 +94,34 @@ impl StBus {
             return base.wrapping_add(self.shifter.bytes_before(u16::MAX));
         }
         let mono = self.monitor == st_shifter::Monitor::Mono;
-        let (left, right) = self.shifter.current_borders();
-        let line_start = self.last_vbl_at + self.line as u64 * self.geometry.clocks_per_line as u64;
+        let flags = self.shifter.current_flags();
+        let (left, right) = st_shifter::Fetch::split(flags);
+        let (early_start, early_end) = if mono {
+            (false, false)
+        } else {
+            st_shifter::Fetch::edges(flags)
+        };
+        let line_start = self.shifter.line_start();
         let into = self.now.saturating_sub(line_start);
         // A left border opened starts the fetch 52 clocks sooner, a right border runs it 88 clocks longer.
         let start = if mono {
             MONO_WINDOW_START
         } else {
             WINDOW_START
-        } - if left { 52 } else { 0 };
+        } - if left { 52 } else { 0 }
+            - if early_start { 4 } else { 0 };
         let line_words = if mono {
             MONO_WORDS_PER_LINE
         } else {
             WORDS_PER_LINE
         };
-        let words = (into.saturating_sub(start) / CLOCKS_PER_WORD)
-            .min(line_words + if left { 13 } else { 0 } + if right { 22 } else { 0 });
+        let words = (into.saturating_sub(start) / CLOCKS_PER_WORD).min(
+            line_words
+                + if left { 13 } else { 0 }
+                + if right { 22 } else { 0 }
+                + u64::from(early_start)
+                - u64::from(early_end),
+        );
         base.wrapping_add(self.shifter.bytes_before(line) + 2 * words as u32)
     }
 

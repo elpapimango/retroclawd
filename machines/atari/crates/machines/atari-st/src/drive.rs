@@ -519,7 +519,7 @@ mod tests {
         s.drives[0].cylinder = 200;
         assert!(cur.merged_with_state(s).is_err());
         let mut s = drives().stripped_for_state();
-        s.drives[1].pos = TRACK_BYTES;
+        s.drives[1].angle = REVOLUTION_CLOCKS;
         assert!(cur.merged_with_state(s).is_err());
     }
 

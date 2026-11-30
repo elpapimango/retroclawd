@@ -168,11 +168,16 @@ impl StBus {
         }
         self.shifter.set_line(self.line as u16);
         self.shifter.set_line_start(at);
-        self.sched.schedule(
-            at + self.geometry.clocks_per_line as u64,
-            CLASS_VIDEO,
-            Event::LineEnd,
-        );
+        // [O] `accurate` mode, colour monitor: the sync mode as the line starts makes it 512 clocks long (50 Hz) or 508
+        // (60 Hz), whatever the frame's shape (Hatari 2.6.1, probe P10: 60 Hz for 8 clocks near the end of a line, the
+        // next line's counters within Hatari's range over 30 runs only with the length decided there; at points 8 to 500
+        // clocks into the line 1 to 7 numbers fall outside).
+        let len = if self.accurate && self.monitor == st_shifter::Monitor::Colour {
+            if self.shifter.sync_50hz() { 512 } else { 508 }
+        } else {
+            u64::from(self.geometry.clocks_per_line)
+        };
+        self.sched.schedule(at + len, CLASS_VIDEO, Event::LineEnd);
     }
 
     /// One MFP timeout event at the next timer timeout after `at`; any older one is now stale.

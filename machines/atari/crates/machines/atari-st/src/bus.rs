@@ -121,6 +121,8 @@ pub struct StBus {
     /// The GLUE's interrupt latches, cleared by their acknowledge cycles.
     hbl_pending: bool,
     vbl_pending: bool,
+    /// An interrupt was acknowledged in the instruction just run (`interrupt_level`).
+    acked: bool,
     pub(crate) mfp: Mfp,
     pub(crate) shifter: Shifter,
     pub(crate) psg: Psg,
@@ -161,6 +163,7 @@ pub struct BusState {
     mmu: Mmu,
     hbl_pending: bool,
     vbl_pending: bool,
+    acked: bool,
     mfp: Mfp,
     shifter: Shifter,
     psg: crate::psg::PsgState,
@@ -269,6 +272,7 @@ impl StBus {
             stall: 0,
             hbl_pending: false,
             vbl_pending: false,
+            acked: false,
             mfp,
             shifter,
             acias,
@@ -314,6 +318,7 @@ impl StBus {
             mmu: self.mmu.clone(),
             hbl_pending: self.hbl_pending,
             vbl_pending: self.vbl_pending,
+            acked: self.acked,
             mfp: self.mfp.clone(),
             shifter: self.shifter.clone(),
             psg: self.psg.snapshot(),
@@ -352,6 +357,7 @@ impl StBus {
         self.mmu = s.mmu;
         self.hbl_pending = s.hbl_pending;
         self.vbl_pending = s.vbl_pending;
+        self.acked = s.acked;
         self.mfp = s.mfp;
         self.shifter = s.shifter;
         // The monitor is configuration, not state: the picture window of the restored frame follows it.
@@ -370,6 +376,19 @@ impl StBus {
         self.pc = s.pc;
         self.stop = None;
         Ok(())
+    }
+
+    /// The level the CPU is shown after an instruction: none right after it took an interrupt, so the handler's first
+    /// instruction runs before the next interrupt is taken, the highest pending source otherwise. [O] Hatari 2.6.1: a VBL
+    /// that comes due while a line interrupt is taken waits for the line handler's first instruction (probes P09, P10 and
+    /// P12: every fifth frame, the E-clock phase in which that happens, counts its lines as Hatari's 10 to 30 runs do only
+    /// with it).
+    pub fn interrupt_level(&mut self) -> u8 {
+        if std::mem::take(&mut self.acked) {
+            0
+        } else {
+            self.ipl()
+        }
     }
 
     /// The interrupt level the GLUE and the MFP ask for: the highest one pending.
@@ -1198,6 +1217,7 @@ impl M68kBus for StBus {
     /// HBL and VBL are autovectored (VPA); the MFP puts its vector on the bus, and with nothing to give the cycle
     /// ends as spurious.
     fn iack(&mut self, level: u8) -> IackResponse {
+        self.acked = true;
         if self.accurate {
             let wait = self.iack_wait_clocks();
             self.pass(wait);

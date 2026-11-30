@@ -59,9 +59,9 @@ fn a_60_hz_line_before_the_picture_opens_the_top_border() {
     );
     lines_to_from(&mut s, 35, 262);
     assert!(s.fetch().fetching(262));
-    // 229 lines in all: 34 to 262.
+    // 229 lines in all: 34 to 262; line 34 began in 60 Hz, so its fetch started at the 60 Hz point: one word more.
     s.line_boundary(263);
-    assert_eq!(s.fetch().bytes_before(263), 229 * LINE_BYTES);
+    assert_eq!(s.fetch().bytes_before(263), 229 * LINE_BYTES + 2);
 }
 
 #[test]
@@ -105,15 +105,19 @@ fn high_resolution_at_clock_370_and_low_again_opens_the_right_border() {
 }
 
 #[test]
-fn the_sync_sequence_50_60_50_around_clock_364_opens_the_right_border() {
+fn the_sync_sequence_50_60_50_around_clock_372_opens_the_right_border() {
     let mut s = frame();
     lines_to(&mut s, 100);
-    write(&mut s, 100, 364, SYNC, 0);
-    write(&mut s, 100, 372, SYNC, 2);
+    write(&mut s, 100, 372, SYNC, 0);
+    write(&mut s, 100, 380, SYNC, 2);
     s.line_boundary(101);
     assert_eq!(s.fetch().borders(100), (false, true));
+    assert_eq!(
+        s.fetch().bytes_before(101),
+        (100 - 63) * LINE_BYTES + LINE_BYTES + RIGHT_BYTES
+    );
     // Four clocks earlier or later it does not.
-    for first in [356u64, 360, 368] {
+    for first in [364u64, 368, 376] {
         let mut s = frame();
         lines_to(&mut s, 100);
         write(&mut s, 100, first, SYNC, 0);
@@ -125,6 +129,20 @@ fn the_sync_sequence_50_60_50_around_clock_364_opens_the_right_border() {
             "60 Hz from clock {first}"
         );
     }
+}
+
+#[test]
+fn sixty_hz_at_the_60_hz_end_point_ends_the_fetch_a_word_early() {
+    let mut s = frame();
+    lines_to(&mut s, 100);
+    // 60 Hz from clock 100 to the end of the line: the fetch ends at the 60 Hz point (370), one word short.
+    write(&mut s, 100, 100, SYNC, 0);
+    s.line_boundary(101);
+    assert_eq!(s.fetch().borders(100), (false, false));
+    assert_eq!(
+        s.fetch().bytes_before(101),
+        (100 - 63) * LINE_BYTES + LINE_BYTES - 2
+    );
 }
 
 #[test]

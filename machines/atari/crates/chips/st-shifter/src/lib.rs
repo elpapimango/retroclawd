@@ -196,6 +196,11 @@ impl Shifter {
         self.line_start = cycle;
     }
 
+    /// The CPU cycle the current raster line began on.
+    pub fn line_start(&self) -> u64 {
+        self.line_start
+    }
+
     /// A register write at CPU cycle `now`: like [`Shifter::write`], and a write to the sync mode or the resolution
     /// goes into the log with its line and cycle.
     pub fn write_at(&mut self, addr: u32, word: bool, value: u16, now: u64) {
@@ -308,6 +313,20 @@ impl Shifter {
             self.line_sync,
             self.sync_log.iter(),
         ))
+    }
+
+    /// The flags of the current line so far, as for [`Shifter::current_borders`], with the 60 Hz start and end
+    /// ([`Fetch::edges`]).
+    pub fn current_flags(&self) -> u8 {
+        if !self.fetch.fetching(self.line) {
+            return 0;
+        }
+        Fetch::flags(
+            self.line,
+            self.line_res,
+            self.line_sync,
+            self.sync_log.iter(),
+        )
     }
 
     /// Where the data of raster line `line` starts, as bytes past the video base, and whether its left border opened

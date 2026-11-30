@@ -13,7 +13,7 @@
     lea     $c000,a2
     move.l  #$50313100,(a2)+
     moveq   #0,d6               ; frames
-    moveq   #0,d7               ; lines since the VBL
+    move.w  #-1000,d7           ; lines since the VBL (the frame the probe starts in, at a point the boot sets, records nothing)
     lea     slide_end(pc),a1
     lea     $ff820a,a3
     moveq   #2,d4

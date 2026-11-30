@@ -4,7 +4,11 @@
 scenario's capture N times and writes, per number (laid out by the scenario's `header` and `record`), the least and the
 greatest value over the runs and the pinned golden, next to the golden as NAME-low.bin and NAME-high.bin; it prints their pins.
 
-    envelope_goldens.py MANIFEST ID... [--runs 30] [--goldens DIR] [--runs-dir DIR] [--hatari PATH]
+    envelope_goldens.py MANIFEST ID... [--runs 30] [--goldens DIR] [--runs-dir DIR] [--hatari PATH] [--key-fields 0,1]
+
+--key-fields names record fields (counted from 0 within the scenario's `record`) that must equal the golden's in every run
+used: a run whose records are laid out differently (a probe that wrote one record fewer in its first, partial frame) is
+left out instead of being compared number by number with the wrong records.
 
 The runs are kept in --runs-dir (default: DIR/hatari-runs) as ID_k.bin and reused. Nothing here is committed but the script.
 Paths: RC_GOLDENS, RC_HATARI; the firmware is EmuTOS from retroclawd's firmware cache (192K UK for the ST and Mega ST, 256K
@@ -45,6 +49,7 @@ def main():
     ap.add_argument("--goldens", default=os.environ.get("RC_GOLDENS") or str(REPO.parent / "goldens"))
     ap.add_argument("--runs-dir")
     ap.add_argument("--hatari", default=os.environ.get("RC_HATARI", "hatari"))
+    ap.add_argument("--key-fields", default="")
     a = ap.parse_args()
     man = tomllib.load(open(a.manifest, "rb"))
     machine = {"atari-st": "st", "atari-ste": "ste", "atari-mega-st": "megast"}[man["machine"]]
@@ -58,6 +63,10 @@ def main():
         golden = golden_path.read_bytes()
         disk = REPO / "machines" / s["files"]["disk"]
         dumps = [golden]
+        rec = c.get("record", [])
+        key = {int(k) for k in a.key_fields.split(",") if k}
+        keys = [f for i, f in enumerate(layout(len(golden), c.get("header", 0), rec, c.get("word_bytes", 2)))
+                if rec and i % len(rec) in key]
         for k in range(a.runs):
             out = runs_dir / f"{sid}_{k}.bin"
             if not out.exists():
@@ -65,7 +74,8 @@ def main():
                                 str(s["len"]), str(out), "--hatari", a.hatari, "--machine", machine], check=True,
                                capture_output=True, timeout=900)
             d = out.read_bytes()
-            if len(d) == len(golden) and d[:c.get("header", 0)] == golden[:c.get("header", 0)]:
+            if len(d) == len(golden) and d[:c.get("header", 0)] == golden[:c.get("header", 0)] and all(
+                    d[at:at + z] == golden[at:at + z] for at, z in keys):
                 dumps.append(d)
         low, high = bytearray(golden), bytearray(golden)
         for at, z in layout(len(golden), c.get("header", 0), c.get("record", []), c.get("word_bytes", 2)):

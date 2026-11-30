@@ -7,7 +7,9 @@
 //!   and at line 63 when it says 50 Hz, and ends (after 200 lines in a normal frame) at line 234 or 263. A line that starts
 //!   with the other frequency misses the start (no picture at all in that frame) or the end (the picture goes on).
 //! - **Right.** A line fetches 44 bytes more, to the right of the picture, when the resolution is high at clock 370 and
-//!   low again by clock 390, or when the sync mode is 50 Hz at clock 362, 60 Hz at 364 and 50 Hz again at 372.
+//!   low again by clock 390, or when the sync mode is 50 Hz at clock 370, 60 Hz at 372 and 50 Hz again at 380.
+//! - **60 Hz start and end.** The fetch starts at clock 60, or 4 clocks earlier when the sync mode says 60 Hz at 56 (one
+//!   word more), and ends at 380, or at 370 when it says 60 Hz there and the right border stayed shut (one word less).
 //! - **Left.** A line fetches 26 bytes more, before the picture, when it begins in high resolution (the register was
 //!   switched before the end of the line before) and goes back to low within 16 clocks.
 //!
@@ -15,8 +17,7 @@
 //! and P45); Hatari draws no part of a line in another resolution.
 //!
 //! What is not modelled: a switch to high resolution inside the picture, which Hatari answers by cutting the line short
-//! (probe P09, frames 16 to 18), a line lost altogether (frames 91 to 119), and the 60 Hz line near the bottom of the frame
-//! (P12, line 257).
+//! (probe P09, frames 16 to 18), and a line lost altogether (P09 frames 91 to 104, P10 frames 119 and 120 in some runs).
 
 use serde::{Deserialize, Serialize};
 
@@ -46,15 +47,25 @@ pub const MONO_LINE_BYTES: u32 = 80;
 
 const LEFT: u8 = 1;
 const RIGHT: u8 = 2;
+/// The fetch began 4 clocks early, at the 60 Hz start: one word more.
+const EARLY_START: u8 = 4;
+/// The fetch ended 4 clocks early, at the 60 Hz end: one word less.
+const EARLY_END: u8 = 8;
 
 /// Clocks the right-border rules look at (see the module comment).
 const RIGHT_RES_CHECK: u32 = 370;
 const RIGHT_RES_LOW_BY: u32 = 390;
-const RIGHT_SYNC_BEFORE: u32 = 362;
-const RIGHT_SYNC_DURING: u32 = 364;
-const RIGHT_SYNC_AFTER: u32 = 372;
+const RIGHT_SYNC_BEFORE: u32 = 370;
+const RIGHT_SYNC_DURING: u32 = 372;
+const RIGHT_SYNC_AFTER: u32 = 380;
 /// The left border needs the resolution back to low within this many clocks of the line's start.
 const LEFT_LOW_BY: u32 = 16;
+/// [O] A colour line's fetch starts at clock 60 in 50 Hz and 4 clocks earlier, at 56, when the sync mode says 60 Hz
+/// then; it ends at 380 in 50 Hz and at 376 when the sync mode says 60 Hz then (Hatari 2.6.1, probe P12: 60 Hz written
+/// early on line 33 and 50 Hz early on line 34 gives one word more by line 300, 60 Hz early on line 233 or 257 one word
+/// less, in all 30 runs). A line that is 60 Hz throughout fetches its 80 words 4 clocks earlier.
+pub const START_CHECK_60: u32 = 56;
+pub const END_CHECK_60: u32 = 370;
 
 /// The picture window of a frame and the borders of each line of it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -201,7 +212,18 @@ impl Fetch {
         if right_res || right_sync {
             flags |= RIGHT;
         }
+        if flags & LEFT == 0 && sync(START_CHECK_60) & 2 == 0 {
+            flags |= EARLY_START;
+        }
+        if flags & RIGHT == 0 && sync(END_CHECK_60) & 2 == 0 {
+            flags |= EARLY_END;
+        }
         flags
+    }
+
+    /// Whether a line with `flags` started and ended its fetch at the 60 Hz points.
+    pub fn edges(flags: u8) -> (bool, bool) {
+        (flags & EARLY_START != 0, flags & EARLY_END != 0)
     }
 
     /// `flags` as (left, right).
@@ -248,9 +270,17 @@ impl Fetch {
         (self.first..end)
             .map(|l| {
                 let (left, right) = self.borders(l);
+                let f = self
+                    .lines
+                    .get((l - self.first) as usize)
+                    .copied()
+                    .unwrap_or(0);
+                let (early_start, early_end) = Self::edges(f);
                 self.line_bytes()
                     + if left { LEFT_BYTES } else { 0 }
                     + if right { RIGHT_BYTES } else { 0 }
+                    + if early_start { 2 } else { 0 }
+                    - if early_end { 2 } else { 0 }
             })
             .sum()
     }

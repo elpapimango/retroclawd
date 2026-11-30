@@ -339,8 +339,9 @@ golden_sha256 = "7d7d209a6fdd439706781bed68b387e940743064b063228f32169edf37876a2
 compare = { mode = "envelope", header = 4, word_bytes = 2, low = "atari-st/timing/p02-low.bin", low_sha256 = "5a1738dbbdaa130925e6e074d4d74bc2508a297a6ef60a54ce6c137a0481622b", high = "atari-st/timing/p02-high.bin", high_sha256 = "3311f0e38a84d140a89a4010ee60e3b3bab10a41772fe67da3e22ec1c59eadfb", reason = "Hatari 2.6.1 starts its E clock at another phase each run, so its dumps differ between runs; each number must lie within what it gave over 30 runs and the golden (scenarios/envelope_goldens.py)" }
 
 # P04: the video address counter ($FF8205/07/09) read at 128 points along a line, on five lines of the frame
-# (timing/p04_video_counter.s). Hatari's dump is the golden. Border lines agree exactly; inside the picture the counter agrees
-# to one word (tests/timing_probes.rs, p04_video_counter_agrees_with_hatari).
+# (timing/p04_video_counter.s; the frame the probe starts in, at a point the boot sets, records nothing). Hatari gives another dump
+# from run to run (the E clock's phase): every counter lies within Hatari's range over 30 runs (scenarios/envelope_goldens.py
+# --key-fields 0,1).
 [[scenario]]
 id = "P04"
 kind = "memory"
@@ -350,10 +351,8 @@ files = { disk = "atari/software/scenarios/timing/p04.st" }
 start = 49152
 len = 4004
 golden = "atari-st/timing/p04.bin"
-golden_sha256 = "ae3e92a52a27f7067920a32e2fcbfd9af867f5a8466107466a978c6053927733"
-compare = { mode = "exact" }
-status = "known-gap"
-gap = { reason = "inside the picture Hatari's counter differs from ours by one word on about half of the samples: the reads of the three counter bytes take clock-exact slots that the model of the wait states does not reproduce, and the interrupt that starts the sample is placed to a few clocks only", evidence = "second look 2026-10-23: on lines 100 and 250 the differences repeat with period five samples ([0,-2,2,0,2,0,-2,2,0,2]) and sum to zero over a period, and Hatari's counter is not monotonic in the sample order (9758 then 9756) while ours is: Hatari reads the three counter bytes at slots rounded differently from ours; the mean agrees, border lines are exact (sum |d| 0), the pattern is Hatari's rounding with no hardware fact behind it; sum of the absolute differences 94 bytes over 128 samples a line (RC_SHOW=1 cargo test --release -p atari-st --test timing_probes p04_report -- --ignored --nocapture)" }
+golden_sha256 = "2ee26a3d8f1810ecea21c78000c9bcf374e52aef8f570bcc36fb14959616d662"
+compare = { mode = "envelope", header = 4, record = [1, 1, 3], low = "atari-st/timing/p04-low.bin", low_sha256 = "2344708ea36a64deff42a0a83aac6775cb91ff2adc4123685db04d989508e69c", high = "atari-st/timing/p04-high.bin", high_sha256 = "70b32810afeab6b993e32c10329c13fa99c00e1d1f9094ec7ddda177c4d75358", reason = "Hatari 2.6.1 gives another dump from run to run (the E clock's phase): each number must lie between the least and the greatest of 30 runs and the golden" }
 
 # P06: the MFP timer A data register against the time since the control register started the timer (timing/p06_mfp_timer.s): four
 # prescalers, 64 starting points each. Hatari's dump is the golden: all but two reads equal, two off by one because Hatari's MFP
@@ -562,10 +561,8 @@ files = { disk = "atari/software/scenarios/timing/p09.st" }
 start = 49152
 len = 516
 golden = "atari-st/timing/p09.bin"
-golden_sha256 = "d7c60e3f824088a4fc9f159974c7e54510a840bba5024d807c9e65dd615915f6"
-compare = { mode = "exact" }
-status = "known-gap"
-gap = { reason = "Hatari also shows lines cut short (-106 bytes) and lost (-160 bytes) on about a dozen frames of this sweep, and the +-2..4 jitter of its interrupt timing; the model has the borders only", evidence = "second look 2026-10-23: no new experiment; the lost lines are Hatari's own and no fact orders them; sets of frames with +44 and +26 equal; -106 and -160 frames missing (cargo test --release -p atari-st --test timing_probes border_report -- --ignored --nocapture with RC_PROBE=p09)" }
+golden_sha256 = "3d051ce2055a883f95173d228b3f308818fe8e10d6f7089dd7436746b1af5c48"
+compare = { mode = "envelope", header = 4, record = [1, 3], low = "atari-st/timing/p09-low.bin", low_sha256 = "26fb5093eb465cc53cfa8f2ba5f005301e5001c410b10c6042c58eeb58f3f03a", high = "atari-st/timing/p09-high.bin", high_sha256 = "1705764d41d78d824889353bd19a9c303f3ea4888c4e4179ab021b82f3d7f27d", reason = "Hatari 2.6.1 gives another dump from run to run (the E clock's phase): each counter must lie between the least and the greatest of 30 runs and the golden" }
 
 # P10: the same sweep with the sync mode written 60 Hz then 50 Hz; the right border (+44) opens on the frame Hatari's does.
 [[scenario]]
@@ -577,10 +574,10 @@ files = { disk = "atari/software/scenarios/timing/p10.st" }
 start = 49152
 len = 516
 golden = "atari-st/timing/p10.bin"
-golden_sha256 = "030af85ce7d085eaa11ebba2004a386c359af44c0a25ef2166b82d99f3f7e96e"
-compare = { mode = "exact" }
+golden_sha256 = "c434f4ff0e78d0ebc7ee9afa97cf9b16799809052b11d9c869b9686a8c00f16a"
+compare = { mode = "envelope", header = 4, record = [1, 3], low = "atari-st/timing/p10-low.bin", low_sha256 = "66a033bcf1df7e51b342af08bc5be6154bba6b5a0a09cc82cf99d864af68048d", high = "atari-st/timing/p10-high.bin", high_sha256 = "b11b5f2e202b63bfe4c9fd3507c1a12558c6594daad76da0c1f86195bd14dbe1", reason = "Hatari 2.6.1 gives another dump from run to run (the E clock's phase): each counter must lie between the least and the greatest of 30 runs and the golden" }
 status = "known-gap"
-gap = { reason = "the sweep shows the +44 frame as Hatari does, but one more effect of Hatari (a lost line, -158 bytes, at the end of the sweep) is not modelled and the interrupt jitter makes the counters differ by 2 to 4 bytes", evidence = "second look 2026-10-23: no new experiment; the lost lines are Hatari's own and no fact orders them; p09_and_p10_open_the_borders_on_the_frames_hatari_does passes; border_report with RC_PROBE=p10 lists both sweeps" }
+gap = { reason = "against 30 Hatari runs, 1 of 256 numbers lies outside Hatari's range: frame 120, where Hatari loses a whole line in 17 runs and reads one word less than ours in the other 14 (a lost line is not modelled)", evidence = "2026-11-30: the interrupt rule after an acknowledge, the per-line length, the 60 Hz fetch points and the right-border window at 370-380 brought the outliers from 27 to 1; scenarios/envelope_goldens.py makes the range" }
 
 # P12 (timing/gen_p12.py): the sync mode written 60 Hz on line 10 + frame and 50 Hz on the next line, 256 frames; the golden holds the video address
 # counter at the entry of lines 120 and 300 in Hatari. The top border (60 Hz on line 33), the missed picture (line 62), the early end (line 233) and the
@@ -595,9 +592,9 @@ start = 49152
 len = 1796
 golden = "atari-st/timing/p12.bin"
 golden_sha256 = "c1122cfed51ef8b3927d0fe0bd8327a66a789d1a71feb40e3250c2712d1bfbae"
-compare = { mode = "exact" }
+compare = { mode = "envelope", header = 4, record = [1, 3, 3], low = "atari-st/timing/p12-low.bin", low_sha256 = "5403747305c8bf8c59856c3e6adb493a82d0e1a5235d9e787614a4e9e6d58778", high = "atari-st/timing/p12-high.bin", high_sha256 = "2b4dc7a57de827e99ab7c2d6f5c671424d8a2d942f237a1e47c7fd08d057e415", reason = "Hatari 2.6.1 gives another dump from run to run (the E clock's phase): each number must lie between the least and the greatest of 30 runs and the golden" }
 status = "known-gap"
-gap = { reason = "against 30 Hatari runs, 55 of 768 numbers lie outside Hatari's range: in one of the five E-clock phases the VBL comes due during a line interrupt's exception, Hatari takes it after the line handler's first instruction and we take it first, so that frame's line count is one off; three more counters differ by one word at a mode change mid-line (the P09/P10 rules)", evidence = "2026-11-29: the 60 Hz line-257 effect is modelled (VBLANK_60); an interrupt shadow after every acknowledge brings P12 to 4 outliers but makes S12 match none of 10 Hatari runs, and a window on how late the VBL came (0-32 clocks) does not separate the two: in both the VBL is raised at the same clock relative to the acknowledge, so what Hatari decides by is not seen here" }
+gap = { reason = "against 30 Hatari runs, 1 of 768 numbers lies outside Hatari's range: frame 53 (60 Hz written on line 62, 50 Hz on 63), where the picture start is missed and Hatari's counter at line 120 is 58 to 62 bytes past the base while ours is the base: Hatari fetches part of a line there, which is not modelled", evidence = "2026-11-30: the interrupt rule after an acknowledge, the per-line length, the 60 Hz fetch points and the right-border window at 370-380 brought the outliers from 56 to 1; scenarios/envelope_goldens.py makes the range" }
 
 # S20 (probe P35, timing/p35_midline_resolution.s): the resolution register is written once on 144 lines, medium at a clock that moves 4 clocks a
 # line along the line (E1) or medium from the handler's start until a clock that moves (E2). Hatari 2.6.1 draws a line whole in the resolution
