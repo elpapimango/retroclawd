@@ -100,9 +100,9 @@ start = 49152
 len = 2165
 golden = "atari-ste/timing/p29.bin"
 golden_sha256 = "2407bc9e6eee9a754489c4853cbcbec5c2f7b4840b2507922f52e47191b77278"
-compare = { mode = "envelope", header = 52, record = [3, 1, 1, 1], low = "atari-ste/timing/p29-low.bin", low_sha256 = "423ad0488aedfb6cfe1a97884286852017eea09ca2737c91218fb58a79b54a91", high = "atari-ste/timing/p29-high.bin", high_sha256 = "63dbafe2b3fc3aefb18d3172473694164a69e3bed4a78bc6ddd795891bb65f4d", reason = "Hatari 2.6.1 gives another dump from run to run: each number must lie between the least and the greatest of 30 runs and the golden" }
+compare = { mode = "envelope", header = 52, record = [3, 1, 1, 1], low = "atari-ste/timing/p29-low.bin", low_sha256 = "423ad0488aedfb6cfe1a97884286852017eea09ca2737c91218fb58a79b54a91", high = "atari-ste/timing/p29-high.bin", high_sha256 = "9fae35b7aa5826b403c484dd68362a3ddf99372d4db73effb7750ccf5ef31c7d", reason = "Hatari 2.6.1 gives another dump from run to run: each number must lie between the least and the greatest of 60 runs and the golden" }
 status = "known-gap"
-gap = { reason = "against 30 Hatari runs, 180 of 1409 numbers lie outside Hatari's range, nearly all the playback counter: each experiment after the first is off by an amount constant over its 32 records (ours 4 to 6 bytes ahead at 12.5 and 25 kHz, about 4 behind at 50 kHz stereo), and Hatari's first records there read below the 8-byte prefetch, so its DMA keeps state across a stop and a restart; the loop-mode counters wander by 2 to 8", evidence = "2026-11-30: probe P50 (the counter read every 16 clocks after a start) shows Hatari updating the counter once a line, as here, about 80 clocks earlier in the line; keeping the FIFO's bytes across a stop (a start then fetches only what it lacks) takes the outliers only from 180 to 174, since the carry each experiment would need varies from -4 to 6 bytes; the register read-backs, control bytes and GPIP are equal" }
+gap = { reason = "against 60 Hatari runs, 2 of 1409 numbers lie outside Hatari's range, each by 2 bytes: the 12.5 kHz mono counter at record 16 (26 here, 22 to 24 in Hatari: ours sits at the top of Hatari's range on most records), and the 50 kHz loop counter at record 10, where Hatari reads 58, 60, 0 or 2 across the 64-byte frame's wrap and ours reads 62, between them on the circle but outside a least-to-greatest range", evidence = "2026-11-30: the FIFO kept across a stop and played out at the old rate, the counter at the start and 40 clocks into each line, the first frame 16 clocks after the start and the floor rule took the outliers from 180 to 2; probe P50 agrees step by step; a wait on the sound registers, other start latencies and a second latency for restarts with a full FIFO do no better" }
 
 # P41: the DMA sound's byte rate over 6 million clocks.
 [[scenario]]
@@ -116,8 +116,6 @@ len = 24
 golden = "atari-ste/timing/p41.bin"
 golden_sha256 = "c99935a196415de0a95f8cda57cf1a84b1003448422b2e191ca8ce0e94e40609"
 compare = { mode = "envelope", header = 4, record = [3, 1], low = "atari-ste/timing/p41-low.bin", low_sha256 = "ced14ef7538237d5eb4f861861fa2eccacd78572b3f2c6e7826895ac75b43e8e", high = "atari-ste/timing/p41-high.bin", high_sha256 = "93251ac5ed136c78eb8551aea0f95e08b170ce4d1c02a937660f55866d1c7500", reason = "Hatari 2.6.1 gives another dump from run to run: each number must lie between the least and the greatest of 30 runs and the golden" }
-status = "known-gap"
-gap = { reason = "against 30 Hatari runs, 1 of 10 numbers lies outside Hatari's range: at 12.5 kHz mono our counter is 2 bytes above Hatari's highest (18 732 against 18 726 to 18 730); the other rates agree, so the byte rate is right and the offset is the start state P29 shows", evidence = "2026-11-30: the same start-state difference as P29 (each mode here also follows another)" }
 
 # P34: a counted loop's iterations while six blits run.
 [[scenario]]

@@ -761,7 +761,14 @@ impl StBus {
         }
         let mut dma = std::mem::take(&mut self.ste.dma);
         let mut events = Vec::new();
-        dma.advance(cycle, self.cpu_hz, &|a| self.peek(a), &mut events);
+        let line_start = self.shifter.line_start();
+        dma.advance(
+            cycle,
+            self.cpu_hz,
+            line_start,
+            &|a| self.peek(a),
+            &mut events,
+        );
         self.ste.dma = dma;
         self.deliver_sound_events(events);
     }
