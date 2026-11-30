@@ -23,10 +23,13 @@ pub const INDEX_CLOCKS: u64 = 29_666;
 /// loops of 52 clocks); the angle counts from the motor start, as Hatari's does. The data bytes pass every 256 clocks
 /// (`BYTE_CLOCKS`), the last part-byte of the revolution being a gap.
 pub const REVOLUTION_CLOCKS: u64 = 1_604_249;
-/// [O] the angle at the motor start, in CPU clocks into the index hole: Hatari 2.6.1's first index pulse after a motor start
-/// ends 529 loops of 52 clocks after the command that started it (probe P48), its index pulses and sector headers follow
-/// from there (P17); fitted to within 4 loops on P17's first stretch.
-pub const MOTOR_START_ANGLE: u64 = 2_835;
+/// [O] where the disk is when its index timing starts again, a command written with the motor off or the drive selected,
+/// in CPU clocks into the index hole (Hatari 2.6.1 logs "init index" at both): fitted on P48. Hatari's own phase varies from
+/// run to run (P16, P23 captured ten times), so one value from the middle is kept.
+pub const INDEX_RESTART_ANGLE: u64 = 2_111;
+/// [O] the spin-up ends at the sixth index pulse after the motor start, which comes this many clocks before six whole
+/// revolutions (the hole is under the head at the start): fitted on P49's restore.
+pub const SPIN_UP_SHORTFALL: u64 = 2_490;
 /// CPU clocks a data byte takes under the head (250 kbit/s at the controller's 8 MHz).
 pub const BYTE_CLOCKS: u64 = 256;
 /// [H?] how long the write-protect sensor stays blocked while a disk goes in or out, in byte times (0.5 s). TOS
@@ -59,6 +62,16 @@ pub struct StDrive {
 }
 
 impl StDrive {
+    /// The index timing starts again: `INDEX_RESTART_ANGLE` into the hole at this moment (`phase` past the last byte time).
+    fn restart_index(&mut self, phase: u64) {
+        self.restart_index_at(phase, INDEX_RESTART_ANGLE);
+    }
+
+    fn restart_index_at(&mut self, phase: u64, start: u64) {
+        self.angle = (start + REVOLUTION_CLOCKS - phase % REVOLUTION_CLOCKS) % REVOLUTION_CLOCKS;
+        self.phase = 0;
+    }
+
     /// The byte under the head: the angle in whole byte times (the revolution's last part-byte reads the last byte).
     fn pos(&self) -> usize {
         ((self.angle / BYTE_CLOCKS) as usize).min(TRACK_BYTES - 1)
@@ -397,12 +410,15 @@ impl Floppy for Drives {
         REVOLUTION_CLOCKS
     }
 
+    /// The sixth index pulse after a motor start: the hole is under the head at the start (`INDEX_RESTART_ANGLE` into it),
+    /// so the pulses that count begin at the next one (P49: Hatari's spin-up ends there, the data sheet's six index pulses).
+    fn spin_up_clocks(&self) -> u64 {
+        6 * REVOLUTION_CLOCKS - SPIN_UP_SHORTFALL
+    }
+
     fn motor_started(&mut self, phase: u64) {
-        // the shared motor line starts every spindle; the angle counts from here (the index hole's start)
-        for d in &mut self.drives {
-            d.angle = (MOTOR_START_ANGLE + REVOLUTION_CLOCKS - phase % REVOLUTION_CLOCKS)
-                % REVOLUTION_CLOCKS;
-            d.phase = 0;
+        if let Some(n) = self.selected {
+            self.drives[n].restart_index(phase);
         }
     }
 

@@ -42,6 +42,11 @@ pub trait Floppy {
     fn revolution_clocks(&self) -> u64 {
         0
     }
+    /// Clocks from the motor start to the sixth index pulse, which ends the spin-up, for a drive that turns in clocks (0, the
+    /// default: six whole `revolution_clocks`).
+    fn spin_up_clocks(&self) -> u64 {
+        0
+    }
     /// The motor has just started; `phase` clocks have passed since the last whole byte time the disk was turned by. A drive
     /// whose angle counts from the motor start begins it here.
     fn motor_started(&mut self, _phase: u64) {}
@@ -251,7 +256,8 @@ impl<F: Floppy> Wd1770<F> {
                     self.catch_up_rotation();
                     self.floppy.set_phase(self.st.now - self.st.clk);
                     self.st.status &= !(WP | IP_DRQ | T0_LD);
-                    if self.floppy.index() {
+                    // a disk that is not turning shows no index pulse (Hatari: the index appears once the motor runs; P48)
+                    if self.st.status & MO != 0 && self.floppy.index() {
                         self.st.status |= IP_DRQ;
                     }
                     if self.floppy.track0() {
@@ -315,6 +321,11 @@ impl<F: Floppy> Wd1770<F> {
         if (1..=3).contains(&ty) {
             self.st.status |= BSY;
         }
+        // A command written while the motor is off starts the drive's index timing again (Hatari 2.6.1's trace shows "init
+        // index" there; P48).
+        if (1..=3).contains(&ty) && self.st.status & MO == 0 {
+            self.floppy.motor_started(self.st.now - self.st.clk);
+        }
         // From the write of a type II or III command the status has that type's meaning: bit 1 is the data request, not
         // the index pulse of the type I status (a DMA reading the request would otherwise take the index hole for data).
         if ty == 2 || ty == 3 {
@@ -357,7 +368,10 @@ impl<F: Floppy> Wd1770<F> {
         }
         let delay = match self.st.step {
             0 => self.prepare() + if self.is1772 { TYPE1_START_1772 } else { 0 },
-            2 if self.floppy.revolution_clocks() != 0 => 6 * self.floppy.revolution_clocks(),
+            2 if self.floppy.revolution_clocks() != 0 => match self.floppy.spin_up_clocks() {
+                0 => 6 * self.floppy.revolution_clocks(),
+                c => c,
+            },
             7 => self.step_rate(),
             9 => self.settling(),
             _ => return None,
@@ -404,7 +418,7 @@ impl<F: Floppy> Wd1770<F> {
                     if self.st.ty == -1 {
                         self.st.status &= !(WP | IP_DRQ | T0_LD);
                         self.floppy.set_phase(self.st.now - self.st.clk);
-                        if self.floppy.index() {
+                        if self.st.status & MO != 0 && self.floppy.index() {
                             self.st.status |= IP_DRQ;
                         }
                         if self.floppy.track0() {
@@ -475,14 +489,10 @@ impl<F: Floppy> Wd1770<F> {
         // step 1: motor already on (or `h` flag) skips the wait.
         if self.st.step == 1 {
             if self.st.cmd & FLAG_H != 0 || self.st.status & MO != 0 {
-                if self.st.status & MO == 0 {
-                    self.floppy.motor_started(self.st.now - self.st.clk);
-                }
                 self.st.status |= MO;
                 self.st.step = 3;
                 return true;
             }
-            self.floppy.motor_started(self.st.now - self.st.clk);
             self.st.status |= MO;
             self.floppy.index_count_reset();
             // The start of the spin-up, for a drive that wants whole revolutions (`tmp` is idle in a type I-III command).
@@ -495,12 +505,16 @@ impl<F: Floppy> Wd1770<F> {
             let revolution = self.floppy.revolution_bytes();
             let revolution_clocks = self.floppy.revolution_clocks();
             if revolution_clocks != 0 {
+                let spin_up = match self.floppy.spin_up_clocks() {
+                    0 => 6 * revolution_clocks,
+                    c => c,
+                };
                 let elapsed = u64::from((self.st.now as u32).wrapping_sub(self.st.tmp));
-                if elapsed < 6 * revolution_clocks {
+                if elapsed < spin_up {
                     return false;
                 }
                 // a type I command's next delay counts from the spin-up's end
-                self.st.tmp = self.st.tmp.wrapping_add((6 * revolution_clocks) as u32);
+                self.st.tmp = self.st.tmp.wrapping_add(spin_up as u32);
             } else if revolution == 0 {
                 if self.floppy.index_count() < 6 {
                     return false;

@@ -420,9 +420,7 @@ start = 49152
 len = 66
 golden = "atari-st/timing/p14.bin"
 golden_sha256 = "d50216e0ec2d26066880ddbdb85d0662dedb425a1e110f4885f8397d9f361c96"
-compare = { mode = "exact" }
-status = "known-gap"
-gap = { reason = "the first HBL count is 500 here and 501 in Hatari (the HBL pending when the mask came off), and the loop counts differ by the placement of the VBL handler by up to a count", evidence = "second look 2026-10-23: tests/hbl_latch.rs shows a pending HBL is taken at the rte that lowers the mask, so the latch is not the cause; the single missing HBL in the first interval is the VBL/HBL ordering at the frame boundary after twelve masked frames, which Hatari places to its own jitter; cargo test --release -p atari-st --test timing_probes p14 (the test compares lines per frame from the second interval and the loop counts' mean within 1)" }
+compare = { mode = "envelope", header = 4, word_bytes = 2, low = "atari-st/timing/p14-low.bin", low_sha256 = "8ad45cc4ef2f334a9eac91853203691afb468dbf5606956996f7033eb4f907a6", high = "atari-st/timing/p14-high.bin", high_sha256 = "a8cdf24b2e263e53194e00e02aee1a2c2e1792ab0abcf749379614fad36b6f11", reason = "Hatari 2.6.1 gives another dump from run to run (the phase of its interrupts); each number must lie within what it gave over 30 runs and the golden (scenarios/envelope_goldens.py)" }
 
 # P16 (floppy DMA stall: a counted loop while nine sectors are read)
 [[scenario]]
