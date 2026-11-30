@@ -207,3 +207,20 @@ modified by being read. Never committed; without the variable the tests pass and
   carry only took P29 from 180 to 174 outliers), P34 (loop counts 1-3 off with the Blitter sharing the bus).
 - CI runs debug builds: a test bounded by host time must bound machine time, not CPU steps (a hogging blit gives the CPU one bus cycle
   a frame).
+
+## Closed after PR #21 (2026-11-30, branch `close-last-gaps`)
+
+- P10, P12, P16, P41 closed; the ST manifest has no known gap (47 passed), the STE 13 / 2 (P29, P34).
+- The boot follows Hatari's instruction by instruction: only RAM cycles wait for the 4-clock slot, ROM code and I/O registers do not;
+  a bus error costs 8 clocks more; the GLUE comes out of reset at 60 Hz (`Shifter::reset_sync`). Bare-metal tests that measure the
+  RAM rule run their program from RAM (`tests/common::rom_running_in_ram`), those that assume 50 Hz select it.
+- Floppy: selecting a drive restarts its index (`drive.rs` `INDEX_RESTART_ANGLE` 26 592, Hatari's restart is anywhere in the hole);
+  a Read Sector ends 1024 clocks after its CRC (`dma.rs` `READ_SECTOR_END_DELAY`, probe P51); the DMA status bits 3-7 are the last
+  byte on the chip's bus (`Dma::bus`, state schema 4).
+- STE DMA sound (`dmasound.rs`): the FIFO survives a stop and plays out at the old rate; the counter shows the fetch at the start and
+  40 clocks into each line (`COUNTER_UPDATE`, from the Shifter's line start); first frame 16 clocks in; read-ahead `8 + 2 floor(c/2)`.
+- Envelope goldens: `envelope_goldens.py` now passes the scenario's monitor (the old P14 runs were colour captures, kept in
+  `goldens/hatari-runs/P14-colour-wrong/`); P29 is judged against 60 runs, P17 and P48 by 30-run envelopes.
+- How the boot comparison was made (for the next time): `capture_hatari_trace.py --kind pc --trace-extra cpu_video_cycles` gives
+  Hatari's cycle per instruction (the field before ` : ` is the global cycle); a temporary per-instruction print of ours, aligned by
+  PC with a resync after interrupts, shows each instruction whose time differs.

@@ -165,7 +165,7 @@ Atari800 7.2.1 Win64, and every golden recaptured by `capture_atari8bit_goldens.
 ## Atari ST: closed (2026-10-24); what is parked, and what each item needs
 
 Phases 1 to 4 and the leftovers are done: ST, Mega ST and STE boot EmuTOS and the RomM games in both accuracy modes; every timing fact has a
-probe or a source; the manifests are `atari-st` 45 passed / 3 known gaps, `atari-ste` 12 / 3, `atari-mega-st` 1 / 0 (2026-11-30, PR #21;
+probe or a source; the manifests are `atari-st` 47 passed / 0 known gaps, `atari-ste` 13 / 2, `atari-mega-st` 1 / 0 (2026-11-30;
 all gaps are Hatari differences with their evidence in the manifest rows). Since Phase 4: S17-S21, USART flags and break (MC68901 sheet), the RP5C15 and LMC1992
 data sheets (clock, Microwire stream, silent power-up, bass/treble), mid-line resolution (P35, P45), the STE DAC filters, ACSI opcodes
 `$05 $06 $0D $15`, the host ACSI save action, and the 1986 *Engineering Hardware Specification* (rows relabelled `[D]`). See
@@ -182,25 +182,18 @@ Parked (not planned; each says what would unblock it):
 - **DMA status error bit versus the selected register** (specification note 841017G) and **the DMA FIFO's second 16 bytes**: no value or
   probe defines them.
 - **Hatari's other wake-up states** (ws1, ws2, ws4; P04 differs): Hatari is the only oracle, no hardware source; each state needs its own fit.
-- **The 6 known-gap probes left (2026-11-30).** PR #21 closed P02 P04 P06 P09 P14 P17 P18 P19 P20 P21 P22, STE P30 and Mega ST P32
-  (free-running E clock, the interrupt after an acknowledge, per-line length and 60 Hz fetch points, floppy index and spin-up as
-  Hatari's, keyboard answer delays by command, Blitter turns of 64 bus cycles from the 1987 BLiTTER manual). Hatari 2.6.1 gives another
-  dump from run to run, so each of the six is judged by the range of 30 runs plus the golden (`compare = { mode = "envelope" }`, goldens
-  `pNN-low.bin`/`pNN-high.bin` from `scenarios/envelope_goldens.py`, never committed). Each is an effect inside Hatari that shows only as
-  run-to-run spread; closing one needs a new probe aimed at it, and it may still end as "Hatari randomises this":
-  - **P10** (1 of 256 numbers outside): frame 120, Hatari loses a whole line in 17 of 31 runs. Needs a lost-line model.
-  - **P12** (1 of 768): frame 53 (60 Hz on line 62, 50 Hz on 63), the picture start is missed and Hatari still fetches part of a line
-    (counter 58-62 bytes past the base at line 120, ours the base). Needs a part-line fetch model.
-  - **P16** (about 10): the DMA status bits 3-7 at `$FF8606` (undefined in the documentation; Hatari reads `$A1`/`$93`/`$03`, here 0), and the
-    transfer starts 64-176 bytes later because Hatari sets drive A's index anew at a varying angle each time the drive is selected (its fdc
-    trace: "init index"). Restarting our index at selection was tried and reverted: it moves the boot's end and breaks P02/P09/P14/P17/P18.
-    Needs a probe of Hatari's index angle at selection.
-  - **P29** (180 of 1409): Hatari's DMA sound keeps state across a stop and a restart (its counter reads below the 8-byte prefetch after a
-    restart), so each experiment after the first is off by a constant 4-6 bytes. Keeping the FIFO across a stop was tried (180 -> 174) and
-    reverted. Needs a stop/restart probe.
-  - **P41** (1 of 10): 12.5 kHz mono counter 2 bytes above Hatari's highest; the same start state as P29.
-  - **P34** (18 of 525): loop counts 1-3 off on single frames while the Blitter shares the bus; the two shared blits end about 100 clocks
-    sooner than Hatari's.
+- **The 2 known-gap probes left (2026-11-30, branch `close-last-gaps`).** P10, P12, P16 and P41 are closed too: our boot now follows
+  Hatari's instruction by instruction (ROM and I/O cycles without the RAM slot, a bus error 8 clocks longer, the GLUE at 60 Hz out of
+  reset, a drive selection restarting the index 26 592 clocks into the hole, a Read Sector ending 1024 clocks after its CRC: new
+  probe P51), the DMA status bits 3-7 are the last byte on the chip's bus, only a line begun at 60 Hz starts its fetch early, a frame
+  that missed its picture still moves the counter within its lines, the STE DMA sound keeps its FIFO across a stop. The ST manifest
+  has no known gap. Left on the STE, each judged against Hatari's own run-to-run range:
+  - **P29** (2 of 1409 numbers, 60 runs): the 12.5 kHz mono counter at record 16 is 2 bytes above Hatari's range (ours sits at the
+    top of it on most records), and the 50 kHz loop counter at record 10 reads 62 where Hatari reads 58, 60, 0 or 2 across the
+    64-byte frame's wrap (between them on the circle, outside a least-to-greatest range).
+  - **P34** (11 of 525): with the Blitter sharing the bus our loop counts average 0.6 a frame below the middle of Hatari's range on
+    both blits (about 14 clocks of CPU time a frame), and the blits end 60-110 clocks sooner. Turn sizes, turns at instruction
+    ends, other acknowledge counts and E-clock waits were tried and do worse.
 - **A switch to high resolution inside the picture and lost lines**: Hatari's own behaviour (it cuts the line short, it loses lines: P10
   above), not modelled.
 - **ACSI details beyond the 1986 table** (INQUIRY/REQUEST SENSE/READ CAPACITY layouts, block count 0 = 256, error codes `$24`/`$25`): `[H?]`
