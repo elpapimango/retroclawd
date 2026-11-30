@@ -24,9 +24,14 @@ pub const INDEX_CLOCKS: u64 = 29_666;
 /// (`BYTE_CLOCKS`), the last part-byte of the revolution being a gap.
 pub const REVOLUTION_CLOCKS: u64 = 1_604_249;
 /// [O] where the disk is when its index timing starts again, a command written with the motor off or the drive selected,
-/// in CPU clocks into the index hole (Hatari 2.6.1 logs "init index" at both): fitted on P48. Hatari's own phase varies from
-/// run to run (P16, P23 captured ten times), so one value from the middle is kept.
-pub const INDEX_RESTART_ANGLE: u64 = 2_111;
+/// in CPU clocks into the index hole (Hatari 2.6.1 logs "init index" at both). Hatari puts it anywhere in the hole from run to
+/// run (P48 over 30 runs: the hole still passing for 24 to 555 loops of 52 clocks after a motor start, a different place each
+/// run), and with it every probe's start against the scan lines. Fitted over 24 000 to 29 000 (where P16's transfer start lies
+/// within Hatari's 30 runs) in steps of 32, then 4: from 24 032 to 24 044 P16, P17 and P48 are within Hatari's runs and P29 has
+/// the fewest numbers outside them (1 of 1409; 2 to 15 elsewhere, by where its counter's line updates fall against its records);
+/// P17's Read Address count and index widths move a loop with where the hole falls in a byte. 2 111 before 2026-11-30, when the
+/// index started again only at a motor start; 26 592 in between.
+pub const INDEX_RESTART_ANGLE: u64 = 24_036;
 /// [O] the spin-up ends at the sixth index pulse after the motor start, which comes this many clocks before six whole
 /// revolutions (the hole is under the head at the start): fitted on P49's restore.
 pub const SPIN_UP_SHORTFALL: u64 = 2_490;
@@ -310,14 +315,23 @@ impl Drives {
         }
     }
 
-    /// PSG port A's output: drive selects (active low) and side.
-    pub fn set_port_a(&mut self, value: u8) {
+    /// PSG port A's output: drive selects (active low) and side; `phase` is the clocks past the disk's last whole byte time.
+    pub fn set_port_a(&mut self, value: u8, phase: u64) {
         let fitted = |n: usize| n < self.fitted as usize;
-        self.selected = match (value & 0x02 == 0, value & 0x04 == 0) {
+        let selected = match (value & 0x02 == 0, value & 0x04 == 0) {
             (true, _) => Some(0),
             (false, true) if fitted(1) => Some(1),
             _ => None,
         };
+        // [O] Selecting a drive starts its index timing again (Hatari 2.6.1's fdc trace logs "init index" at every selection of
+        // drive A: EmuTOS's media-change poll every 16 frames and its boot read). With it the boot's reads, and every probe's start,
+        // fall where Hatari's do (P16's transfer, P23's boot time).
+        if selected != self.selected
+            && let Some(n) = selected
+        {
+            self.drives[n].restart_index(phase);
+        }
+        self.selected = selected;
         self.side = if value & 0x01 == 0 { 1 } else { 0 };
     }
 

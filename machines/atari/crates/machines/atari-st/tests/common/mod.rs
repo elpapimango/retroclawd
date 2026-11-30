@@ -535,6 +535,28 @@ pub fn rom(program: &[u16], blocks: &[(usize, &[u16])]) -> Vec<u8> {
     rom
 }
 
+/// A ROM that copies `program` to RAM at `$1000` and jumps there: in `accurate` mode RAM cycles wait for their 4-clock slots and
+/// ROM cycles do not, so a test of the RAM rule runs its program from RAM. Returns the ROM and the number of instructions before
+/// the program's first (the copy loop and the jump).
+pub fn rom_running_in_ram(program: &[u16]) -> (Vec<u8>, usize) {
+    let n = program.len();
+    let mut code = vec![
+        0x41F8,
+        0x1000, // LEA $1000.W,A0
+        0x43FA,
+        0x0010, // LEA program(PC),A1 (16 bytes on from the extension word)
+        0x303C,
+        (n - 1) as u16, // MOVE.W #n-1,D0
+        0x30D9,         // copy: MOVE.W (A1)+,(A0)+
+        0x51C8,
+        0xFFFC, // DBRA D0,copy
+        0x4EF8,
+        0x1000, // JMP $1000.W
+    ];
+    code.extend_from_slice(program);
+    (rom(&code, &[]), 3 + 2 * n + 1)
+}
+
 /// `MOVE.B #value,$addr.W` (the short address sign-extends to `$FFxxxx`).
 pub fn move_b(value: u8, addr: u16) -> [u16; 3] {
     [0x11FC, value as u16, addr]

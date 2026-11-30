@@ -8,8 +8,9 @@
 //!   with the other frequency misses the start (no picture at all in that frame) or the end (the picture goes on).
 //! - **Right.** A line fetches 44 bytes more, to the right of the picture, when the resolution is high at clock 370 and
 //!   low again by clock 390, or when the sync mode is 50 Hz at clock 370, 60 Hz at 372 and 50 Hz again at 380.
-//! - **60 Hz start and end.** The fetch starts at clock 60, or 4 clocks earlier when the sync mode says 60 Hz at 56 (one
-//!   word more), and ends at 380, or at 370 when it says 60 Hz there and the right border stayed shut (one word less).
+//! - **60 Hz start and end.** The fetch starts at clock 60, or 4 clocks earlier when the line began at 60 Hz and the sync
+//!   mode still says 60 Hz at 56 (one word more), and ends at 380, or at 370 when it says 60 Hz there and the right border
+//!   stayed shut (one word less).
 //! - **Left.** A line fetches 26 bytes more, before the picture, when it begins in high resolution (the register was
 //!   switched before the end of the line before) and goes back to low within 16 clocks.
 //!
@@ -17,7 +18,8 @@
 //! and P45); Hatari draws no part of a line in another resolution.
 //!
 //! What is not modelled: a switch to high resolution inside the picture, which Hatari answers by cutting the line short
-//! (probe P09, frames 16 to 18), and a line lost altogether (P09 frames 91 to 104, P10 frames 119 and 120 in some runs).
+//! (probe P09, frames 16 to 18), and a line lost altogether (P09 frames 91 to 104, P10 frames 119 and 120 in some of Hatari's
+//! runs; the others fetch the line normally, as here).
 
 use serde::{Deserialize, Serialize};
 
@@ -127,6 +129,18 @@ impl Fetch {
         self.started && line >= self.first && (!self.ended || line < self.last)
     }
 
+    /// Whether `line` is one where the picture of a frame that missed its start would be (`frame_50hz`: a 50 Hz frame). [O]
+    /// Hatari 2.6.1 moves the video address counter within each such line as if it fetched it, from the base each time
+    /// (probe P12 frame 53: base + 58 to 62 at the read on line 120, a normal frame's offset in the line; the base at line 300).
+    pub fn missed_picture_line(&self, line: u16, frame_50hz: bool) -> bool {
+        let (start, end) = if frame_50hz {
+            (START_50, END_50)
+        } else {
+            (START_60, END_60)
+        };
+        !self.mono && !self.started && (start..end).contains(&line)
+    }
+
     /// The frame's first picture line, once it has begun.
     pub fn first_line(&self) -> Option<u16> {
         self.started.then_some(self.first)
@@ -212,7 +226,10 @@ impl Fetch {
         if right_res || right_sync {
             flags |= RIGHT;
         }
-        if flags & LEFT == 0 && sync(START_CHECK_60) & 2 == 0 {
+        // [O] Only a line that began at 60 Hz starts early: one that began at 50 Hz and has 60 Hz only for a moment around
+        // the start check starts at 60 (Hatari 2.6.1, P10 frames 119 and 120: 60 Hz from clock 52 to 60 of a 50 Hz line,
+        // never a word more in 30 runs, the line lost in some).
+        if flags & LEFT == 0 && sync_start & 2 == 0 && sync(START_CHECK_60) & 2 == 0 {
             flags |= EARLY_START;
         }
         if flags & RIGHT == 0 && sync(END_CHECK_60) & 2 == 0 {

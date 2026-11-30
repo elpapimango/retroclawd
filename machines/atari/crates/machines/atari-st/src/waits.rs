@@ -5,8 +5,13 @@ use crate::bus::{Region, StBus};
 use crate::io::{self, Decode, Device};
 use mc68000::Size;
 
-/// A bus cycle starts on a multiple of 4 clocks: the MMU and the Shifter share the RAM in 4-clock slots, so a cycle that
-/// would start between two of them waits for the next (probe P02: every instruction takes a multiple of 4 clocks).
+/// A RAM cycle starts on a multiple of 4 clocks: the MMU and the Shifter share the RAM in 4-clock slots, so a cycle that
+/// would start between two of them waits for the next (probe P02: every instruction of a program in RAM takes a multiple of 4
+/// clocks). [O] Only RAM: Hatari 2.6.1 runs EmuTOS's ROM and reaches the I/O registers with no such wait (its
+/// `cpu_video_cycles` trace of the boot, 2026-11-30: `bra.w` 10 clocks, `cmp.b #n,$FF8001` 16, a write to the MFP 4 more than
+/// the data sheet's; the delay loop `subq.l`/`bpl` in ROM 18 clocks a turn, and EmuTOS's calibration of it counts the same 167
+/// timer D interrupts as Hatari's only so). With these our boot follows Hatari's instruction by instruction, within 60 clocks over
+/// 35 frames.
 pub(crate) fn align4(t: u64) -> u32 {
     ((4 - (t & 3)) & 3) as u32
 }
@@ -14,6 +19,11 @@ pub(crate) fn align4(t: u64) -> u32 {
 /// Extra clocks of a cycle to the MFP, the YM2149 or an ACIA: they sit on the slow bus (probe P02, variants 13, 16, 17:
 /// an access to them costs 4 clocks more than one to RAM).
 pub(crate) const PERIPHERAL_EXTRA: u32 = 4;
+
+/// [O] Clocks a bus cycle that ends in a bus error takes beyond its 4: Hatari 2.6.1 takes 68 clocks for EmuTOS's `tst.w $FFFF8006`
+/// (no register there on an ST) and 64 for `tst.b (a0)` at `$FFFF8A3C` (no Blitter), the next instruction included as here;
+/// 6 to 8 give the same, 8 is two bus cycles (the GLUE's time-out, [H?]).
+pub(crate) const BUS_ERROR_EXTRA: u32 = 8;
 
 /// The 68000's E clock is a tenth of the CPU clock; the acknowledge of an autovectored interrupt waits for it.
 pub(crate) const E_PERIOD: u64 = 10;
@@ -90,6 +100,12 @@ impl StBus {
         let fetch = self.shifter.fetch();
         let line = self.line as u16;
         if !fetch.fetching(line) {
+            if fetch.missed_picture_line(line, self.geometry.lines == 313) {
+                let into = self.now.saturating_sub(self.shifter.line_start());
+                let words =
+                    (into.saturating_sub(WINDOW_START) / CLOCKS_PER_WORD).min(WORDS_PER_LINE);
+                return base.wrapping_add(2 * words as u32);
+            }
             // Before the picture: the base; after it: past its last line.
             return base.wrapping_add(self.shifter.bytes_before(u16::MAX));
         }
@@ -130,20 +146,18 @@ impl StBus {
         let t = self.now;
         match self.region(addr) {
             Region::Io => match io::decode_for(self.chipset, addr & 0xFF_FFFF, size) {
-                Decode::Device(Device::Mfp | Device::Psg) => align4(t) + PERIPHERAL_EXTRA,
-                Decode::Device(Device::Acia) => {
-                    let a = align4(t);
-                    a + self.e_clock_wait(t + a as u64) + ACIA_EXTRA
-                }
+                Decode::Device(Device::Mfp | Device::Psg) => PERIPHERAL_EXTRA,
+                Decode::Device(Device::Acia) => self.e_clock_wait(t) + ACIA_EXTRA,
                 // [O] P18: the FDC/sector count data register (`$FF8604`) and a write of the mode register (`$FF8606`)
                 // take the extra 4 clocks; the status read, the address counter and the other registers do not.
                 Decode::Device(Device::Dma)
                     if (addr & 0xFF) == 0x04 || (write && (addr & 0xFF) == 0x06) =>
                 {
-                    align4(t) + PERIPHERAL_EXTRA
+                    PERIPHERAL_EXTRA
                 }
-                _ => align4(t),
+                _ => 0,
             },
+            Region::Rom(_) => 0,
             _ => align4(t),
         }
     }

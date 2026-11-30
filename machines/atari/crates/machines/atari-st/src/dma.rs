@@ -4,7 +4,7 @@
 //!   write; its upper 8 bits read as 1. `$FF8606` written is the mode register (bit 1 A0, bit 2 A1, bit 3 HDC, bit 4
 //!   sector count, bit 6 DMA off, bit 8 write); read, its low three bits are the status (bit 0 error, bit 1 sector
 //!   count not zero, bit 2 FDC DRQ). [O] bit 0 is set when there was no error (the book prints the opposite; see
-//!   `status`). [H?] its other bits read 0; bit 7 is not decoded.
+//!   `status`). [O] bits 3-7 are those of the last byte on the chip's data bus (`bus`); the upper byte reads 0.
 //! - [H] `$FF8609/0B/0D` are the DMA address high, mid, low, read and write.
 //! - [H?] the DMA moves FDC bytes through a 16-byte FIFO into memory a burst at a time (and, writing, takes the
 //!   FDC's bytes from the FIFO, refilled from memory 16 bytes at a time as it empties), with no bus stall;
@@ -24,6 +24,12 @@ use crate::drive::Drives;
 /// One byte time of the controller, in CPU cycles (32 µs at 8 MHz).
 pub const FDC_BYTE_CYCLES: u64 = 256;
 const FIFO_BYTES: usize = 16;
+/// [O] Clocks from a Read Sector's last CRC byte to its interrupt request, four byte times: Hatari 2.6.1, probe P51 (the same in ten
+/// runs): from the first DMA burst to INTRQ 2897 loops of 40 clocks (2874 with none) and from INTRQ to the next header's Read
+/// Address 333 (357), the sum unchanged, so the data is where it was and only the end comes later; 1024 gives both counts. The
+/// Read Address itself ends on its CRC (P17's Read Address counts agree with none). P17's first index stretch, timed from the
+/// end of the boot's last read, lies in Hatari's range only with it.
+pub const READ_SECTOR_END_DELAY: u64 = 1024;
 const SECTOR_BYTES: u16 = 512;
 
 pub struct Dma {
@@ -36,6 +42,8 @@ pub struct Dma {
     pub(crate) fifo: Vec<u8>,
     bytes_in_sector: u16,
     error: bool,
+    /// The last byte on the DMA chip's data bus: a `$FF8604` access by the CPU or a byte the DMA moved.
+    pub(crate) bus: u8,
     /// The ACSI controller behind the HDC select bit.
     pub(crate) acsi: Acsi,
     /// The generation of the one current controller event.
@@ -64,6 +72,7 @@ pub struct DmaState {
     fifo: Vec<u8>,
     bytes_in_sector: u16,
     error: bool,
+    bus: u8,
     acsi: AcsiState,
     generation: u64,
 }
@@ -80,6 +89,7 @@ impl Dma {
             fifo: self.fifo.clone(),
             bytes_in_sector: self.bytes_in_sector,
             error: self.error,
+            bus: self.bus,
             acsi: self.acsi.state(),
             generation: self.generation,
         }
@@ -101,13 +111,18 @@ impl Dma {
         self.fifo = s.fifo;
         self.bytes_in_sector = s.bytes_in_sector;
         self.error = s.error;
+        self.bus = s.bus;
         self.generation = s.generation;
         Ok(())
     }
 
     pub fn new(drives: u8) -> Self {
         Self {
-            fdc: Wd1770::new(Drives::new(drives), 8, true),
+            fdc: {
+                let mut fdc = Wd1770::new(Drives::new(drives), 8, true);
+                fdc.set_read_sector_end_delay(READ_SECTOR_END_DELAY);
+                fdc
+            },
             fdc_at: 0,
             mode: 0,
             sector_count: 0,
@@ -115,6 +130,7 @@ impl Dma {
             fifo: Vec::with_capacity(FIFO_BYTES),
             bytes_in_sector: 0,
             error: false,
+            bus: 0,
             acsi: Acsi::new(),
             generation: 0,
         }
@@ -140,9 +156,14 @@ impl Dma {
 
     /// The status the CPU reads at `$FF8606`. [O] bit 0 is set when there was no DMA error: Hatari reads `$..b1`
     /// after a good transfer and EmuTOS retries a read that leaves it clear; *Internals* p.58 prints the opposite
-    /// ("0=no error"), a conflict recorded in `docs/hardware-facts.md`.
+    /// ("0=no error"), a conflict recorded in `docs/hardware-facts.md`. [O] Bits 3-7, undefined in the documentation, are
+    /// those of the last byte on the chip's data bus (Hatari 2.6.1, probe P16: `$A1` after EmuTOS read the controller's
+    /// status `$A0`, `$93` after the command byte `$90`, `$03` while the sector's zero bytes are moved).
     pub fn status(&self) -> u16 {
-        (!self.error as u16) | ((self.sector_count != 0) as u16) << 1 | (self.fdc.drq() as u16) << 2
+        u16::from(self.bus & 0xF8)
+            | (!self.error as u16)
+            | ((self.sector_count != 0) as u16) << 1
+            | (self.fdc.drq() as u16) << 2
     }
 
     /// `$FF8604` read, with the FDC up to date.
@@ -240,6 +261,7 @@ impl Dma {
             return;
         }
         let byte = self.fifo.remove(0);
+        self.bus = byte;
         self.fdc.write(3, byte);
         self.bytes_in_sector += 1;
         if self.bytes_in_sector == SECTOR_BYTES {
@@ -258,6 +280,7 @@ impl Dma {
             return None;
         }
         let byte = self.fdc.read(3);
+        self.bus = byte;
         self.fifo.push(byte);
         self.bytes_in_sector += 1;
         if self.bytes_in_sector == SECTOR_BYTES {

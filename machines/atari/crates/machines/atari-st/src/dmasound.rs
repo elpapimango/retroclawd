@@ -7,9 +7,14 @@
 //!   left volume (0-20).
 //! - [O] Hatari 2.6.1 (probes P29, P41): the register masks and read-backs of `registers`; the byte rate is `8 010 613 / N`
 //!   Hz for N = 1280, 640, 320, 160 (stereo moves two bytes a frame) whatever the CPU clock; the DMA reads ahead: after `c`
-//!   bytes were played the counter has fetched `8 + 2 * ceil(c / 2)` bytes; a frame ends when the fetch reaches its end (play
-//!   once: the play bit clears and the counter returns to the base at once; loop: the fetch goes on from the base); each frame
-//!   end is an event for the MFP's timer A input, and GPIP line 7 follows the playing state.
+//!   bytes were played the counter has fetched `8 + 2 * floor(c / 2)` bytes, less what its FIFO still held from the last run
+//!   (below); a frame ends when the fetch reaches its end (play once: the play bit clears and the counter returns to the base at
+//!   once; loop: the fetch goes on from the base); each frame end is an event for the MFP's timer A input, and GPIP line 7
+//!   follows the playing state.
+//! - [O] P29 over 60 Hatari runs, P41, P50 (2026-11-30): the counter register shows the fetch at the start and then at the
+//!   start of each scan line; the first frame plays 16 clocks after the start; a stop keeps the FIFO's bytes (what the counter
+//!   showed fetched, less what was played), they play out at the old rate, the frame being played and those whose time comes
+//!   before the next start, and that start fetches only what the FIFO lacks.
 //!
 //! Audio is a zero-order hold of the last frame played, taken at the machine's 44 100 Hz sample cycles.
 
@@ -21,12 +26,15 @@ use serde::{Deserialize, Serialize};
 const DMA_HZ: u128 = 8_010_613;
 /// Samples kept undrained (two seconds).
 const MAX_SAMPLES: usize = 2 * machine::AUDIO_SAMPLE_RATE as usize;
-/// CPU clocks between the start and the first frame played ([O] P29: the counter's first steps; see `docs/hardware-facts.md`).
-const START_LATENCY: u64 = 640;
+/// CPU clocks between the start and the first frame played ([O] P29, P50: the counter's first steps; see `docs/hardware-facts.md`).
+const START_LATENCY: u64 = 16;
 /// Bytes the DMA fetches ahead of the sample being played.
 const PREFETCH: u64 = 8;
 /// CPU clocks in a scan line (a frame is a whole number of them in every sync mode).
 const LINE_CLOCKS: u64 = 512;
+/// [O] Clocks into a scan line at which the counter register takes the fetch: P29 against 60 Hatari runs has the fewest numbers
+/// outside their range (2 of 352 counters) from 36 to 48.
+const COUNTER_UPDATE: u64 = 40;
 
 /// What a frame end did, at CPU cycle `.0`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -136,6 +144,10 @@ pub struct DmaSound {
     visible: u64,
     /// The frame last played.
     out: (i8, i8),
+    /// Bytes the FIFO still held from the last run when this one started (fetched before `fetched` counts).
+    carry: u64,
+    /// The last stop: its cycle, the bytes left in the FIFO and the mode it played in.
+    stop: (u64, u64, u8),
     pub lmc: Lmc,
     /// The machine's audio sample index and the cycle the sound has been advanced to.
     audio_index: u64,
@@ -158,6 +170,8 @@ impl DmaSound {
             && self.base & 1 == 0
             && self.end & 1 == 0
             && self.mode & 0x70 == 0
+            && self.carry <= PREFETCH
+            && self.stop.1 <= PREFETCH
             && self.samples.len() <= MAX_SAMPLES
     }
 
@@ -226,7 +240,14 @@ impl DmaSound {
                 self.looping = v & 2 != 0;
                 match (self.playing, v & 1 != 0) {
                     (false, true) => self.start_playing(now),
-                    (true, false) => self.playing = false,
+                    (true, false) => {
+                        // What the FIFO holds: the fetch as the counter last showed it, less what was played.
+                        let left = (self.carry + self.visible)
+                            .saturating_sub(self.stream)
+                            .min(PREFETCH);
+                        self.stop = (now, left, self.mode);
+                        self.playing = false;
+                    }
                     _ => {}
                 }
             }
@@ -251,6 +272,15 @@ impl DmaSound {
     }
 
     fn start_playing(&mut self, now: u64) {
+        // The FIFO's bytes from the last run play out at its rate until now, the frame being played at the stop included; the
+        // rest stay and this run fetches only what is missing.
+        let (at, left, mode) = self.stop;
+        let div = 1280u64 >> (mode & 3);
+        let per_frame = if mode & 0x80 == 0 { 2 } else { 1 };
+        let played = (now.saturating_sub(at) / div)
+            .saturating_add(1)
+            .saturating_mul(per_frame);
+        self.carry = left.min(PREFETCH).saturating_sub(played) & !1;
         self.playing = true;
         self.start = now;
         self.frames = 0;
@@ -266,7 +296,9 @@ impl DmaSound {
     /// The prefetch a start does at once; returns the events it makes.
     pub fn prefetch(&mut self, now: u64, events: &mut Vec<(u64, SoundEvent)>) {
         if self.active() && self.fetched == 0 {
-            self.fetch_to(PREFETCH, now, events);
+            self.fetch_to(PREFETCH - self.carry, now, events);
+            // [O] P50: the counter shows the prefetch at once.
+            self.visible = self.fetched;
         }
     }
 
@@ -289,6 +321,7 @@ impl DmaSound {
         &mut self,
         cycle: u64,
         clock_hz: u64,
+        line_start: u64,
         mem: &dyn Fn(u32) -> u8,
         events: &mut Vec<(u64, SoundEvent)>,
     ) {
@@ -300,10 +333,13 @@ impl DmaSound {
             let frame = self
                 .active()
                 .then(|| self.frame_cycle(self.frames, clock_hz));
-            // [O] P29: the counter register changes at the start of a scan line only.
-            let line = self
-                .active()
-                .then(|| (self.at / LINE_CLOCKS + 1) * LINE_CLOCKS);
+            // [O] P29: the counter register changes once a scan line, `COUNTER_UPDATE` clocks into it (the lines are
+            // `LINE_CLOCKS` long from `line_start`, a line start of the machine's).
+            let phase = (line_start + COUNTER_UPDATE) % LINE_CLOCKS;
+            let line = self.active().then(|| {
+                let l = (self.at + LINE_CLOCKS - phase) / LINE_CLOCKS * LINE_CLOCKS + phase;
+                if l <= self.at { l + LINE_CLOCKS } else { l }
+            });
             let t = [Some(audio), frame, line]
                 .into_iter()
                 .flatten()
@@ -350,7 +386,7 @@ impl DmaSound {
         };
         self.stream += if self.stereo() { 2 } else { 1 };
         self.frames += 1;
-        let target = PREFETCH + 2 * self.stream.div_ceil(2);
+        let target = (PREFETCH + 2 * (self.stream / 2)).saturating_sub(self.carry);
         self.fetch_to(target, at, events);
     }
 

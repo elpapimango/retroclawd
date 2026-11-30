@@ -138,6 +138,9 @@ pub fn crc_byte(crc: u16, byte: u8) -> u16 {
     crc
 }
 
+/// The type II step that waits out `read_end_delay` after a Read Sector's last CRC byte.
+const READ_END_STEP: u32 = 20;
+
 /// CRC preset after the `A1 A1 A1 FE` of an ID field.
 pub const CRC_AFTER_IDAM: u16 = 0xB230;
 /// CRC preset after the `A1 A1 A1 FB` of a data field.
@@ -171,6 +174,8 @@ pub struct Wd1770<F: Floppy> {
     /// CPU clock in MHz (scales every delay).
     mhz: u64,
     is1772: bool,
+    /// Clocks between a Read Sector's last CRC byte and the end of the command (INTRQ); configuration, not state.
+    read_end_delay: u64,
 }
 
 impl<F: Floppy> Wd1770<F> {
@@ -197,6 +202,7 @@ impl<F: Floppy> Wd1770<F> {
             },
             mhz: cpu_mhz.max(1),
             is1772,
+            read_end_delay: 0,
         }
     }
 
@@ -236,6 +242,20 @@ impl<F: Floppy> Wd1770<F> {
     /// ended); in the type I status it is the index pulse, which no DMA must take for data.
     pub fn drq(&self) -> bool {
         matches!(self.st.ty, 0 | 2 | 3) && self.st.status & IP_DRQ != 0
+    }
+
+    /// The drive's lines change from outside the controller (another drive selected): the disk is turned up to now first and
+    /// `f` gets the drive with the clocks past its last whole byte time.
+    pub fn with_floppy_now<R>(&mut self, f: impl FnOnce(&mut F, u64) -> R) -> R {
+        self.catch_up_rotation();
+        let phase = self.st.now - self.st.clk;
+        f(&mut self.floppy, phase)
+    }
+
+    /// Clocks between a Read Sector's last CRC byte and its end (the interrupt request, BUSY clear); 0, the default, ends it on
+    /// the byte. For a host whose reference controller ends it later.
+    pub fn set_read_sector_end_delay(&mut self, clocks: u64) {
+        self.read_end_delay = clocks;
     }
 
     /// Advances the controller by `cycles` CPU cycles.
@@ -382,6 +402,11 @@ impl<F: Floppy> Wd1770<F> {
     /// Cycles from now to the controller's next byte boundary (where a type II or III command moves on), for a host that ticks
     /// the chip in steps and wants its requests at their own clock.
     pub fn cycles_to_next_byte(&self) -> u64 {
+        if self.st.ty == 2 && self.st.step == READ_END_STEP {
+            return (self.st.clk + self.read_end_delay)
+                .saturating_sub(self.st.now)
+                .max(1);
+        }
         let bt = self.byte_time();
         bt - (self.st.now - self.st.clk) % bt
     }
@@ -834,6 +859,17 @@ impl<F: Floppy> Wd1770<F> {
                         self.st.sector = self.st.sector.wrapping_add(1);
                         self.st.step = 5;
                         continue;
+                    }
+                    if self.read_end_delay > 0 {
+                        self.st.step = READ_END_STEP;
+                        continue;
+                    }
+                    self.st.ty = 0;
+                    return Some(true);
+                }
+                READ_END_STEP => {
+                    if !self.due(self.read_end_delay) {
+                        return None;
                     }
                     self.st.ty = 0;
                     return Some(true);

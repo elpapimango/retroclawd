@@ -1,27 +1,33 @@
 //! Wait states in `accurate` mode (waits.rs): what P02 showed in Hatari 2.6.1, pinned here without it.
 
 mod common;
-use common::{BRA_SELF, rom};
+use common::{BRA_SELF, rom_running_in_ram};
 
 use atari_st::{Accuracy, AtariSt, Config, Monitor, RamSize, Region};
 use machine::Machine;
 
-fn machine(program: &[u16], accuracy: Accuracy) -> AtariSt {
-    AtariSt::new(Config {
+/// The machine with `program` copied to RAM and started there, and the instructions the copy takes.
+fn machine(program: &[u16], accuracy: Accuracy) -> (AtariSt, usize) {
+    let (rom, prologue) = rom_running_in_ram(program);
+    let m = AtariSt::new(Config {
         ram: RamSize::M1,
         region: Region::Pal,
         accuracy,
         monitor: Monitor::Colour,
-        rom: rom(program, &[]),
+        rom,
         trace_limit: 0,
         io_log_limit: 0,
     })
-    .unwrap()
+    .unwrap();
+    (m, prologue)
 }
 
-/// Clocks each of the first `n` instructions took.
+/// Clocks each of the first `n` instructions of `program` took, run from RAM.
 fn clocks(program: &[u16], accuracy: Accuracy, n: usize) -> Vec<u32> {
-    let mut m = machine(program, accuracy);
+    let (mut m, prologue) = machine(program, accuracy);
+    for _ in 0..prologue {
+        m.step();
+    }
     (0..n).map(|_| m.step()).collect()
 }
 

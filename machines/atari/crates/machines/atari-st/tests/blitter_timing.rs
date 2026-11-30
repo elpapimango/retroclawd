@@ -101,8 +101,14 @@ fn a_blit_that_hogs_the_bus_stops_the_cpu_for_its_words_at_two_nops_each() {
 }
 
 #[test]
-fn a_blit_that_shares_the_bus_takes_162_clocks_for_each_64_it_works() {
-    for accuracy in [Accuracy::Fast, Accuracy::Accurate] {
+fn a_blit_that_shares_the_bus_takes_turns_of_64_bus_cycles_with_the_cpu() {
+    // 8000 clocks of words in Blitter turns of 256 (31.25 of them) with 8 to hand over each, and the CPU's turns between: in
+    // `fast` mode 384 clocks, in `accurate` mode its 64 bus cycles, which the `BRA.S *` it waits in (ROM code, no slot to
+    // wait for) runs in 320 clocks.
+    for (accuracy, range) in [
+        (Accuracy::Fast, 19_500..21_500),
+        (Accuracy::Accurate, 17_000..19_000),
+    ] {
         let mut m = machine(&blit_program(1000, 0x80, &[]), accuracy);
         let start = run_to_start(&mut m);
         assert!(m.blitter_busy());
@@ -110,8 +116,7 @@ fn a_blit_that_shares_the_bus_takes_162_clocks_for_each_64_it_works() {
             m.step();
         }
         let took = m.now() - start;
-        // 8000 clocks of words in bursts of 64 with 2 to hand over and 96 of CPU between: 125 bursts of 162
-        assert!((19_500..21_500).contains(&took), "{accuracy:?}: {took}");
+        assert!(range.contains(&took), "{accuracy:?}: {took}");
     }
 }
 

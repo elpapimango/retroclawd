@@ -77,9 +77,9 @@ fn first_id(track: &[u16]) -> Option<[u16; 4]> {
 fn side_select_reads_the_other_side() {
     let mut f = Drives::new(2);
     f.drive_mut(0).insert(image());
-    f.set_port_a(0x05); // drive 0, side 0
+    f.set_port_a(0x05, 0); // drive 0, side 0
     assert_eq!(first_id(&revolution(&mut f)).unwrap()[1], 0);
-    f.set_port_a(0x04); // drive 0, side 1
+    f.set_port_a(0x04, 0); // drive 0, side 1
     assert_eq!(first_id(&revolution(&mut f)).unwrap()[1], 1);
 }
 
@@ -87,9 +87,9 @@ fn side_select_reads_the_other_side() {
 fn side_change_mid_command() {
     let mut f = Drives::new(2);
     f.drive_mut(0).insert(image());
-    f.set_port_a(0x05);
+    f.set_port_a(0x05, 0);
     let half: Vec<u16> = (0..TRACK_BYTES / 2).map(|_| f.read()).collect();
-    f.set_port_a(0x04);
+    f.set_port_a(0x04, 0);
     let rest: Vec<u16> = (0..TRACK_BYTES).map(|_| f.read()).collect();
     assert!(first_id(&half).is_some());
     assert_eq!(
@@ -103,7 +103,7 @@ fn side_change_mid_command() {
 fn deselected_drive_does_not_rotate_data_into_the_fdc() {
     let mut f = Drives::new(2);
     f.drive_mut(0).insert(image());
-    f.set_port_a(0x07); // nothing selected
+    f.set_port_a(0x07, 0); // nothing selected
     f.index_count_reset();
     let track = revolution(&mut f);
     assert!(first_id(&track).is_none());
@@ -115,7 +115,7 @@ fn deselected_drive_does_not_rotate_data_into_the_fdc() {
 fn drive_b_with_drives_1_is_empty() {
     let mut f = Drives::new(1);
     assert!(f.insert(1, image()).is_err());
-    f.set_port_a(0x03); // drive 1, side 0
+    f.set_port_a(0x03, 0); // drive 1, side 0
     f.index_count_reset();
     f.rotate(3 * TRACK_BYTES as u64);
     assert_eq!(f.index_count(), 0);
@@ -137,7 +137,7 @@ fn a_swap_shows_write_protect_for_a_while() {
     let hold = atari_st::MEDIA_CHANGE_BYTES;
     let mut f = Drives::new(2);
     f.insert(0, image()).unwrap();
-    f.set_port_a(0x05);
+    f.set_port_a(0x05, 0);
     assert!(!f.write_protect(), "in from power-on");
     f.rotate(10);
     f.eject(0);

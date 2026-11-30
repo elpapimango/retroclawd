@@ -140,18 +140,14 @@ impl StBus {
         if wrapped {
             self.vbl_count += 1;
             self.last_vbl_at = at;
-            // `fast` mode raises it with the line-end HBL (its picture and its Hatari I/O trace were made so); `accurate`
-            // mode puts it a little into the first line, where the hardware has it.
-            if self.accurate {
-                let delay = if self.monitor == st_shifter::Monitor::Mono {
-                    crate::waits::MONO_VBL_DELAY
-                } else {
-                    crate::waits::VBL_DELAY
-                };
-                self.sched.schedule(at + delay, CLASS_VIDEO, Event::Vbl);
+            // A little into the first line, where the hardware has it, in both modes: the line-0 HBL is served first (in
+            // `fast` mode too since 2026-11-30: scenario S10's HBL-counted bands then start on Hatari's lines).
+            let delay = if self.monitor == st_shifter::Monitor::Mono {
+                crate::waits::MONO_VBL_DELAY
             } else {
-                self.raise_vbl();
-            }
+                crate::waits::VBL_DELAY
+            };
+            self.sched.schedule(at + delay, CLASS_VIDEO, Event::Vbl);
             self.catch_up_mfp(at);
             self.psg.catch_up(at);
             self.catch_up_fdc(at);

@@ -49,6 +49,9 @@ const RAM_DECODE_END: u32 = 0x40_0000;
 const BLIT_BURST_CLOCKS: u32 = 256;
 const BLIT_CPU_CYCLES: u64 = 64;
 const BLIT_FAST_CPU_SLICE: u64 = 384;
+/// [O] CPU bus cycles from the start of a sharing blit to its first turn: P34 against 30 Hatari runs has the fewest numbers
+/// outside their range at 4 or 5 (11; 17 at 0).
+const BLIT_START_CYCLES: u64 = 4;
 /// A blit that hogs the bus runs in bursts of at most a frame, with a CPU slice between them (hostile counts).
 const BLIT_HOG_BURST_CLOCKS: u32 = 160_256;
 const CARTRIDGE: std::ops::Range<u32> = 0xFA_0000..0xFC_0000;
@@ -251,6 +254,7 @@ impl StBus {
             mfp.set_input(line, level);
         }
         let mut shifter = Shifter::new(cfg.region == crate::config::Region::Pal);
+        shifter.reset_sync();
         shifter.set_mono(cfg.monitor == Monitor::Mono);
         shifter.set_ste(chipset == Chipset::Ste);
         let geometry = scheduler::geometry(shifter.sync_50hz(), cfg.monitor)?;
@@ -422,10 +426,11 @@ impl StBus {
     fn start_blit(&mut self) {
         self.ste.blit_timing = crate::ste::BlitTiming {
             credit: 0,
-            // [O] P34: a Blitter that shares the bus takes its first turn as soon as it is started (Hatari 2.6.1's loop
-            // counts follow the turns' phase only so), as the manual's restart note has it a few bus cycles after BUSY.
+            // [O] P34: a Blitter that shares the bus takes its first turn `BLIT_START_CYCLES` CPU bus cycles after it is
+            // started (Hatari 2.6.1's loop counts follow the turns' phase only so), as the manual's restart note has it "a few
+            // bus cycles" after BUSY.
             cpu: if self.accurate {
-                BLIT_CPU_CYCLES
+                BLIT_CPU_CYCLES - BLIT_START_CYCLES
             } else {
                 BLIT_FAST_CPU_SLICE
             },
@@ -722,7 +727,9 @@ impl StBus {
     /// The drive selects and side follow PSG port A.
     fn update_drive_select(&mut self) {
         let port_a = self.psg.port_a();
-        self.dma.fdc.floppy.set_port_a(port_a);
+        self.dma
+            .fdc
+            .with_floppy_now(|drives, phase| drives.set_port_a(port_a, phase));
     }
 
     /// GPIP I4 follows the ACIAs' shared IRQ line, at CPU cycle `at`.
@@ -758,7 +765,14 @@ impl StBus {
         }
         let mut dma = std::mem::take(&mut self.ste.dma);
         let mut events = Vec::new();
-        dma.advance(cycle, self.cpu_hz, &|a| self.peek(a), &mut events);
+        let line_start = self.shifter.line_start();
+        dma.advance(
+            cycle,
+            self.cpu_hz,
+            line_start,
+            &|a| self.peek(a),
+            &mut events,
+        );
         self.ste.dma = dma;
         self.deliver_sound_events(events);
     }
@@ -1042,6 +1056,9 @@ impl StBus {
                         value
                     }
                 };
+                if addr == 0xFF_8604 {
+                    self.dma.bus = v as u8;
+                }
                 self.fdc_dirty = true;
                 self.update_fdc_irq(now);
                 self.log_io(addr, size, write, v);
@@ -1241,6 +1258,9 @@ impl M68kBus for StBus {
             let wait = self.iack_wait_clocks();
             self.pass(wait);
             self.run_events(self.now);
+            // The acknowledge is one of the CPU's bus cycles for a Blitter sharing the bus ([O] P34: 11 numbers outside
+            // Hatari's 30 runs with it, 17 without).
+            self.blit_tick(1);
         }
         self.iack_cycle(level)
     }
@@ -1281,6 +1301,15 @@ impl StBus {
         }
     }
 
+    /// A cycle that ends in a bus error lasts `BUS_ERROR_EXTRA` clocks longer.
+    fn fault_extra<T>(result: &Result<T, BusFault>) -> u32 {
+        if result.is_err() {
+            crate::waits::BUS_ERROR_EXTRA
+        } else {
+            0
+        }
+    }
+
     fn read_access(&mut self, addr: u32, size: Size, fc: FunctionCode) -> Result<u32, BusFault> {
         if !self.accurate {
             return self.read_cycle(addr, size, fc);
@@ -1288,7 +1317,7 @@ impl StBus {
         let wait = self.wait_clocks(addr, size, false);
         let start = self.begin_cycle(wait, false);
         let result = self.read_cycle(addr, size, fc);
-        self.end_cycle(start, 0);
+        self.end_cycle(start, Self::fault_extra(&result));
         result
     }
 
@@ -1305,7 +1334,7 @@ impl StBus {
         let wait = self.wait_clocks(addr, size, true);
         let start = self.begin_cycle(wait, true);
         let result = self.write_cycle(addr, size, value, fc);
-        self.end_cycle(start, 0);
+        self.end_cycle(start, Self::fault_extra(&result));
         result
     }
 
