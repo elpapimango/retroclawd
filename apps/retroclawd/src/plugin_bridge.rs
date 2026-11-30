@@ -241,10 +241,6 @@ impl PluginBackend {
         self.plugin.instance_call(instance, req)
     }
 
-    fn step_fast(&self, instance: MachineInstanceHandle) -> u32 {
-        self.plugin.step(instance)
-    }
-
     fn step_frame_fast(&self, instance: MachineInstanceHandle) -> (u32, bool) {
         self.plugin.step_frame(instance)
     }
@@ -645,10 +641,6 @@ impl HostedBackend {
         req: MachineInstanceCallRequest,
     ) -> Result<MachineInstanceCallResponse, String> {
         self.plugin.instance_call(instance, req)
-    }
-
-    fn step_fast(&self, instance: MachineInstanceHandle) -> u32 {
-        self.plugin.step_fast(instance)
     }
 
     fn step_frame_fast(&self, instance: MachineInstanceHandle) -> (u32, bool) {
@@ -1698,7 +1690,7 @@ impl Machine for HostedMachine {
     }
 
     fn step(&mut self) -> u32 {
-        // Fast path -- see `PluginHost::step_fast`'s own doc comment. No
+        // Fast path -- see `step_frame_fast`'s own doc comment. No
         // `MachineCommand`/bincode round trip: this is the dominant cost
         // this project's own architecture investigation found (every
         // emulated CPU instruction was paying a full heap-allocating

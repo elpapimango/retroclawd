@@ -113,7 +113,7 @@ impl StBus {
         self.flush_dirty(self.now);
         self.now = start + 4 + extra as u64;
         self.run_events(self.now);
-        self.blit_tick();
+        self.blit_tick(1);
         self.now += std::mem::take(&mut self.stall);
     }
 
@@ -122,7 +122,7 @@ impl StBus {
         self.flush_dirty(self.now);
         self.now += clocks as u64;
         self.run_events(self.now);
-        self.blit_tick();
+        self.blit_tick(0);
         self.now += std::mem::take(&mut self.stall);
     }
 
@@ -143,8 +143,12 @@ impl StBus {
             // `fast` mode raises it with the line-end HBL (its picture and its Hatari I/O trace were made so); `accurate`
             // mode puts it a little into the first line, where the hardware has it.
             if self.accurate {
-                self.sched
-                    .schedule(at + crate::waits::VBL_DELAY, CLASS_VIDEO, Event::Vbl);
+                let delay = if self.monitor == st_shifter::Monitor::Mono {
+                    crate::waits::MONO_VBL_DELAY
+                } else {
+                    crate::waits::VBL_DELAY
+                };
+                self.sched.schedule(at + delay, CLASS_VIDEO, Event::Vbl);
             } else {
                 self.raise_vbl();
             }
@@ -164,11 +168,16 @@ impl StBus {
         }
         self.shifter.set_line(self.line as u16);
         self.shifter.set_line_start(at);
-        self.sched.schedule(
-            at + self.geometry.clocks_per_line as u64,
-            CLASS_VIDEO,
-            Event::LineEnd,
-        );
+        // [O] `accurate` mode, colour monitor: the sync mode as the line starts makes it 512 clocks long (50 Hz) or 508
+        // (60 Hz), whatever the frame's shape (Hatari 2.6.1, probe P10: 60 Hz for 8 clocks near the end of a line, the
+        // next line's counters within Hatari's range over 30 runs only with the length decided there; at points 8 to 500
+        // clocks into the line 1 to 7 numbers fall outside).
+        let len = if self.accurate && self.monitor == st_shifter::Monitor::Colour {
+            if self.shifter.sync_50hz() { 512 } else { 508 }
+        } else {
+            u64::from(self.geometry.clocks_per_line)
+        };
+        self.sched.schedule(at + len, CLASS_VIDEO, Event::LineEnd);
     }
 
     /// One MFP timeout event at the next timer timeout after `at`; any older one is now stale.
@@ -188,8 +197,14 @@ impl StBus {
         self.dma.generation += 1;
         if self.dma.busy() {
             let generation = self.dma.generation;
+            // a byte time on, or sooner where a type I delay ends, so its interrupt request comes at its own clock (P46)
+            let step = match self.dma.fdc.cycles_to_type1_deadline() {
+                Some(c) if c > 0 => c.min(FDC_BYTE_CYCLES),
+                // on the controller's own byte boundaries, so a type II/III request comes at its clock (P17)
+                _ => self.dma.fdc.cycles_to_next_byte(),
+            };
             self.sched
-                .schedule(at + FDC_BYTE_CYCLES, CLASS_FDC, Event::FdcTick(generation));
+                .schedule(at + step, CLASS_FDC, Event::FdcTick(generation));
         }
     }
 

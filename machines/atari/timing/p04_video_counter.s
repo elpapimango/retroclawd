@@ -19,7 +19,7 @@
     lea     vbl(pc),a0
     move.l  a0,$70
     lea     $d000,a3            ; the table of target lines: one byte a line
-    move.w  #159,d0
+    move.w  #319,d0             ; 640 bytes: lines 0-319 and, for the frame the probe starts in, 320-639
 clear:
     clr.w   (a3)+
     dbf     d0,clear
@@ -32,7 +32,8 @@ clear:
     lea     $c000,a2
     move.l  #$50303400,(a2)+    ; "P04" 0
     moveq   #0,d6               ; frames done
-    moveq   #0,d7               ; lines since the VBL
+    move.w  #320,d7             ; lines since the VBL: until the first VBL past every target line, so the frame the
+                                ; probe starts in (at a point the boot sets) records nothing
     lea     slide_end(pc),a1
     move.w  #$2100,sr           ; HBL (2) and VBL (4) may interrupt
 idle:

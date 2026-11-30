@@ -18,10 +18,13 @@ others or renumbered, see the ledger in the plan's workspace and `docs/hardware-
 | P14 `p14_mono_frame` | the mono frame: loops with the HBL masked, HBLs per frame | 66, 700 | `p14_*` | P14 (gap) |
 | P15 `p15_mono_counter` | the video counter at every HBL of a mono frame | 4 + 501 x 3, 700 | `p15_*` | |
 | P16 `p16_dma_stall` | a counted loop while nine sectors are read by DMA: the stall per burst | 4 + 30 x 8, 700 | `p16_*` | P16 (gap) |
-| P17 `p17_floppy_rotation` | the index pulse and the header pitch | 196, 800 | `p17_*` | P17 (gap) |
+| P17 `p17_floppy_rotation` | the index pulse and the header pitch | 196, 800 | `p17_*` | P17 |
 | P18 `gen_p18.py` | what an access to each of 12 registers (and 4 ACIA alignments) costs | 196, 800 | `p18_*` | P18 (gap) |
-| P19 `p19_floppy_step` | 20-track seeks at the four step rates | 24, 800 | `p19_*` | P19 (gap) |
-| P20 `p20_ikbd_latency` | the keyboard controller's answer latencies and byte spacing for 12 commands | 484, 3000 | `p20_*` | P20 (gap) |
+| P19 `p19_floppy_step` | 20-track seeks at the four step rates | 24, 800 | `p19_*` | P19 |
+| P46 `gen_p46.py` | 32 one-track seeks at 2 ms started at every phase of the disk | 68, 800 | — | P46 |
+| P47 `gen_p47.py` | 48 keyboard interrogations at 36-clock steps of start phase | 100, 900 | — | evidence on P20 |
+| P48 `gen_p48.py` | the index pulses from a motor start | 72, 1200 | — | P48 |
+| P20 `p20_ikbd_latency` | the keyboard controller's answer latencies and byte spacing for 12 commands | 484, 3000 | `p20_*` | P20 |
 | P21 `p21_mfp_serial_tx` | the MFP transmitter's byte time at 9600 and 1200 baud | 68, 1500 | `p21_*` | P21 (gap) |
 | P22 `p22_acsi_timing` | ACSI commands: completion at once, the DMA address after (blank disk on target 0) | 36, 1500 | `p22_*` | P22 (gap) |
 | P23 `p23_boot_time` | TOS's 200 Hz counter when the floppy boot reaches the body | 52, 600 | `p23_*` | |
@@ -52,6 +55,7 @@ manifest's comparison, the tests next to it check the property each probe is abo
 | P38 `gen_p38.py` | end masks together with the skew flags, raw | 4 + 27 x 80, 1500 | `p38_*` |
 | P39 `gen_p39.py` | blits right to left (negative x increments), raw | 4 + 18 x 80, 1500 | `p39_*` |
 | P40 `gen_p40.py` | a restart with the Y count at zero (EmuTOS's `TAS`), a written zero Y or X count | 4 + 5 x 10, 1500 | `p40_*` |
+| P50 `gen_p50.py` | the STE DMA sound counter's low byte read 240 times (about 16 clocks apart) after a start, in the eight modes: when and by how much the counter steps | 1924, 600 | none (a study for P29/P41) | none |
 
 `gen_p33.py` holds the shared program (`source(cases, raw, name)`); `gen_p37` to `gen_p39` change the case list and ask for a
 raw dump of 40 destination words from a word offset.

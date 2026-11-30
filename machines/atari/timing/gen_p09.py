@@ -42,7 +42,7 @@ def source(name, reg, v1, v2, what):
     lea     $c000,a2
     move.l  #$50{ord(name[1]):02X}{ord(name[2]):02X}00,(a2)+
     moveq   #0,d6               ; frames
-    moveq   #0,d7               ; lines since the VBL
+    move.w  #-1000,d7           ; lines since the VBL (the frame the probe starts in, at a point the boot sets, records nothing)
     lea     slide_end(pc),a1
     lea     {reg},a3
     moveq   #{v1},d4

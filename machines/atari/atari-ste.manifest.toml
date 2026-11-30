@@ -100,9 +100,9 @@ start = 49152
 len = 2165
 golden = "atari-ste/timing/p29.bin"
 golden_sha256 = "2407bc9e6eee9a754489c4853cbcbec5c2f7b4840b2507922f52e47191b77278"
-compare = { mode = "exact" }
+compare = { mode = "envelope", header = 52, record = [3, 1, 1, 1], low = "atari-ste/timing/p29-low.bin", low_sha256 = "423ad0488aedfb6cfe1a97884286852017eea09ca2737c91218fb58a79b54a91", high = "atari-ste/timing/p29-high.bin", high_sha256 = "63dbafe2b3fc3aefb18d3172473694164a69e3bed4a78bc6ddd795891bb65f4d", reason = "Hatari 2.6.1 gives another dump from run to run: each number must lie between the least and the greatest of 30 runs and the golden" }
 status = "known-gap"
-gap = { reason = "the control, GPIP, timer A and stop records are exact; the counter register differs by up to 16 bytes: Hatari moves it in lumps at scan lines with a per-rate start-up ramp, ours is the bytes fetched ahead of the sample played", evidence = "timing_probes p29_the_dma_sound_registers_and_counter_move_as_in_hatari (counter within 16 bytes)" }
+gap = { reason = "against 30 Hatari runs, 180 of 1409 numbers lie outside Hatari's range, nearly all the playback counter: each experiment after the first is off by an amount constant over its 32 records (ours 4 to 6 bytes ahead at 12.5 and 25 kHz, about 4 behind at 50 kHz stereo), and Hatari's first records there read below the 8-byte prefetch, so its DMA keeps state across a stop and a restart; the loop-mode counters wander by 2 to 8", evidence = "2026-11-30: probe P50 (the counter read every 16 clocks after a start) shows Hatari updating the counter once a line, as here, about 80 clocks earlier in the line; keeping the FIFO's bytes across a stop (a start then fetches only what it lacks) takes the outliers only from 180 to 174, since the carry each experiment would need varies from -4 to 6 bytes; the register read-backs, control bytes and GPIP are equal" }
 
 # P41: the DMA sound's byte rate over 6 million clocks.
 [[scenario]]
@@ -115,9 +115,9 @@ start = 49152
 len = 24
 golden = "atari-ste/timing/p41.bin"
 golden_sha256 = "c99935a196415de0a95f8cda57cf1a84b1003448422b2e191ca8ce0e94e40609"
-compare = { mode = "exact" }
+compare = { mode = "envelope", header = 4, record = [3, 1], low = "atari-ste/timing/p41-low.bin", low_sha256 = "ced14ef7538237d5eb4f861861fa2eccacd78572b3f2c6e7826895ac75b43e8e", high = "atari-ste/timing/p41-high.bin", high_sha256 = "93251ac5ed136c78eb8551aea0f95e08b170ce4d1c02a937660f55866d1c7500", reason = "Hatari 2.6.1 gives another dump from run to run: each number must lie between the least and the greatest of 30 runs and the golden" }
 status = "known-gap"
-gap = { reason = "the counters agree to 16 bytes in 40000 (the rate matches; the lumpiness of Hatari's counter is the difference)", evidence = "timing_probes p41_the_dma_sound_plays_bytes_at_hatari_s_rate_over_a_long_run" }
+gap = { reason = "against 30 Hatari runs, 1 of 10 numbers lies outside Hatari's range: at 12.5 kHz mono our counter is 2 bytes above Hatari's highest (18 732 against 18 726 to 18 730); the other rates agree, so the byte rate is right and the offset is the start state P29 shows", evidence = "2026-11-30: the same start-state difference as P29 (each mode here also follows another)" }
 
 # P34: a counted loop's iterations while six blits run.
 [[scenario]]
@@ -130,11 +130,13 @@ start = 49152
 len = 844
 golden = "atari-ste/timing/p34.bin"
 golden_sha256 = "37c9b4a3febb009550cf650eb419548da2b2c3dfa96840ceefdaf67f0172acd9"
-compare = { mode = "exact" }
+compare = { mode = "envelope", header = 4, record = [4, 1, 1, 1, 1], low = "atari-ste/timing/p34-low.bin", low_sha256 = "0ec09d0c86756901ea5d447c8c1df481e9a5311603c8f4ed26dd0a7923cb8c4e", high = "atari-ste/timing/p34-high.bin", high_sha256 = "e904b95a6179099f6c99bc9df928657f5c875587c51243ffe777f85d1d576366", reason = "Hatari 2.6.1 gives another dump from run to run: each number must lie between the least and the greatest of 30 runs and the golden; the control byte and GPIP are the same in every run" }
 status = "known-gap"
-gap = { reason = "the loop counts differ by up to 6 iterations of about 6669 a frame (0.1%): the CPU's slice between two Blitter bursts ends on an instruction boundary in both, at slightly different places; the busy frames, control byte and GPIP are equal in all 105 records", evidence = "timing_probes p34_a_running_blitter_costs_the_cpu_what_it_does_in_hatari_accurate" }
+gap = { reason = "against 30 Hatari runs, 18 of 525 numbers lie outside Hatari's range, all loop counts: with the Blitter sharing the bus, single frames 1 to 3 iterations (of about 3948) apart, the frames in which the two shared blits end 4 to 6 iterations high (ours ends about 100 clocks sooner), and one frame of the third hogging blit one low; the busy bits and GPIP equal everywhere", evidence = "2026-11-30: turns of 64 bus cycles each, from Atari's BLiTTER manual (15 June 1987, Bus Accesses), took the per-frame swing from 3947-3949 to Hatari's 3942-3953 and its pattern, frame for frame, once the Blitter takes its first turn when started; the outliers went from 29 to 18; over the 28 steady frames ours averages 0.6 iterations a frame below the middle of Hatari's range" }
 
-# P30: the Microwire data register's shift.
+# P30: the Microwire data register's shift. The golden is Hatari's dump with the data register reads recomputed at one bit per
+# 8 clocks (a 16-bit transfer takes about 16 microseconds: the STE Developer Information Addendum and the STE specification;
+# scenarios/doc_goldens.py). Hatari 2.6.1 shifts 4, 3, 3, 3 bits a read in the tightest loop.
 [[scenario]]
 id = "P30"
 kind = "memory"
@@ -143,11 +145,9 @@ args = ["--accuracy", "accurate"]
 files = { disk = "atari/software/scenarios/timing/p30.st" }
 start = 49152
 len = 340
-golden = "atari-ste/timing/p30.bin"
-golden_sha256 = "dcfca2634610563ab90b303bbe4201d829a40dea39098f263db5fea02ca21409"
+golden = "atari-ste/timing/p30-doc.bin"
+golden_sha256 = "b7d8582cb03858a446bf97fd5ad64e88c366b45d73ca6be93b8d524eee5539c0"
 compare = { mode = "exact" }
-status = "known-gap"
-gap = { reason = "the first two reads and the end match; between them Hatari shifts 4, 3, 3, 3 bits a read in the tightest loop where the hardware shifts one bit in 8 clocks", evidence = "timing_probes p30_the_microwire_data_register_shifts_out_as_in_hatari" }
 
 
 # S18: ste_tone.bin (--program at $8000, scenarios/ste_tone.s) loops a 32-frame stereo buffer by DMA at 50066 Hz: the left channel

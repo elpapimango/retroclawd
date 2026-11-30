@@ -102,7 +102,7 @@ impl SteRegs {
             && self.blitter.is_consistent()
             && self.dma.is_consistent()
             && self.blit_timing.credit <= 160_256
-            && self.blit_timing.cpu <= 96 * 8
+            && self.blit_timing.cpu <= 384 * 8
             && self.rtc.is_consistent();
         if ok {
             Ok(())

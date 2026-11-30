@@ -97,11 +97,26 @@ pub struct Gap {
     pub evidence: String,
 }
 
+/// Another pinned golden of the same scenario (another run of the reference).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Alternate {
+    pub golden: String,
+    pub golden_sha256: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Mode {
     Exact,
     Similarity,
+    /// Memory only: the dump read as big-endian unsigned numbers of `word_bytes` bytes, each within `max_diff` of the golden's
+    /// (counters two references themselves disagree on by a known amount).
+    Numeric,
+    /// Memory only: each number (laid out as for `numeric`) between the `low` and the `high` golden's, which hold the least
+    /// and the greatest value a reference that varies from run to run gave there over many runs; the header equal to the
+    /// golden's.
+    Envelope,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -131,6 +146,30 @@ pub struct Compare {
     /// the picture also holds brighter whites.
     #[serde(default)]
     pub anchor_ground: bool,
+    /// `numeric`: the size of each number in bytes, 1, 2 or 4 (default 2).
+    #[serde(default)]
+    pub word_bytes: Option<u32>,
+    /// `numeric`: how far each number may be from the golden's: one entry for all, one per number, or (with `record`) one
+    /// per field of the record.
+    #[serde(default)]
+    pub max_diff: Vec<u64>,
+    /// `envelope`: the golden of the least values, and its SHA-256.
+    #[serde(default)]
+    pub low: Option<String>,
+    #[serde(default)]
+    pub low_sha256: Option<String>,
+    /// `envelope`: the golden of the greatest values, and its SHA-256.
+    #[serde(default)]
+    pub high: Option<String>,
+    #[serde(default)]
+    pub high_sha256: Option<String>,
+    /// `numeric`: bytes at the start compared exactly (a probe's header), before the numbers.
+    #[serde(default)]
+    pub header: u32,
+    /// `numeric`: the dump after `header` as repeated records of numbers of these sizes in bytes (1 to 8), instead of
+    /// `word_bytes` throughout.
+    #[serde(default)]
+    pub record: Vec<u32>,
     /// Why this tolerance is right. Required whenever a tolerance is set.
     #[serde(default)]
     pub reason: String,
@@ -185,6 +224,10 @@ pub struct Scenario {
     /// Lower-case hex SHA-256 of the golden file. Required with `golden`.
     #[serde(default)]
     pub golden_sha256: Option<String>,
+    /// `screen`: more goldens of the same reference, each from another run of it (one that does not give the same picture
+    /// twice); the scenario passes when the comparison holds against the golden or any of these. Each is pinned.
+    #[serde(default)]
+    pub alternates: Vec<Alternate>,
     #[serde(default)]
     pub compare: Option<Compare>,
     /// `memory`: first address (up to 32 bits: the 68000 machines' work RAM is above `$FF0000`) and length (at most 64K).
@@ -289,6 +332,57 @@ impl Manifest {
                 let tolerant = match c.mode {
                     Mode::Exact => c.max_pixels > 0,
                     Mode::Similarity => true,
+                    Mode::Numeric => {
+                        if s.kind != Kind::Memory {
+                            return Err(format!(
+                                "scenario {}: `numeric` compares memory only",
+                                s.id
+                            ));
+                        }
+                        let wb = c.word_bytes.unwrap_or(2);
+                        if ![1, 2, 4].contains(&wb) {
+                            return Err(format!("scenario {}: `word_bytes` is 1, 2 or 4", s.id));
+                        }
+                        let len = s.len.unwrap_or(0);
+                        let body = len.saturating_sub(c.header);
+                        let (sizes_ok, numbers) = if c.record.is_empty() {
+                            (body % wb == 0, body / wb)
+                        } else {
+                            let rec: u32 = c.record.iter().sum();
+                            (
+                                c.record.iter().all(|z| (1..=8).contains(z))
+                                    && body % rec.max(1) == 0,
+                                body / rec.max(1) * c.record.len() as u32,
+                            )
+                        };
+                        if !sizes_ok
+                            || c.header > len
+                            || c.max_diff.is_empty()
+                            || (c.max_diff.len() != 1
+                                && c.max_diff.len() as u32 != numbers
+                                && c.max_diff.len() != c.record.len())
+                        {
+                            return Err(format!(
+                                "scenario {}: `numeric` needs the dump after `header` to be whole numbers (`word_bytes`) or whole records (`record`) and `max_diff` with one entry, one per number or one per record field",
+                                s.id
+                            ));
+                        }
+                        c.max_diff.iter().any(|d| *d > 0)
+                    }
+                    Mode::Envelope => {
+                        if s.kind != Kind::Memory
+                            || c.low.is_none()
+                            || c.high.is_none()
+                            || c.low_sha256.is_none()
+                            || c.high_sha256.is_none()
+                        {
+                            return Err(format!(
+                                "scenario {}: `envelope` compares memory and needs `low`, `high` and their pins",
+                                s.id
+                            ));
+                        }
+                        true
+                    }
                 };
                 if tolerant && c.reason.trim().is_empty() {
                     return Err(format!(
@@ -499,26 +593,11 @@ pub fn compare_screens(ours: &Screen, golden: &Screen, compare: &Compare) -> Res
             }
             Ok(())
         }
+        Mode::Numeric | Mode::Envelope => {
+            Err("this mode compares memory, not pictures".to_string())
+        }
         Mode::Similarity => {
-            const GW: usize = 64;
-            const GH: usize = 48;
-            let a = luminance_grid(
-                ours,
-                compare.crop,
-                GW,
-                GH,
-                compare.normalize,
-                compare.anchor_ground,
-            );
-            let b = luminance_grid(
-                golden,
-                compare.golden_crop.or(compare.crop),
-                GW,
-                GH,
-                compare.normalize,
-                compare.anchor_ground,
-            );
-            let mad = a.iter().zip(&b).map(|(p, q)| (p - q).abs()).sum::<f64>() / (GW * GH) as f64;
+            let mad = similarity_mad(ours, golden, compare);
             if mad > compare.max_mad {
                 return Err(format!(
                     "the picture differs from the golden by {mad:.2} (0 to 255) on average, at most {} allowed",
@@ -528,6 +607,29 @@ pub fn compare_screens(ours: &Screen, golden: &Screen, compare: &Compare) -> Res
             Ok(())
         }
     }
+}
+
+/// The `similarity` distance of two pictures: the mean absolute difference of their 64x48 luminance grids (0 to 255).
+pub fn similarity_mad(ours: &Screen, golden: &Screen, compare: &Compare) -> f64 {
+    const GW: usize = 64;
+    const GH: usize = 48;
+    let a = luminance_grid(
+        ours,
+        compare.crop,
+        GW,
+        GH,
+        compare.normalize,
+        compare.anchor_ground,
+    );
+    let b = luminance_grid(
+        golden,
+        compare.golden_crop.or(compare.crop),
+        GW,
+        GH,
+        compare.normalize,
+        compare.anchor_ground,
+    );
+    a.iter().zip(&b).map(|(p, q)| (p - q).abs()).sum::<f64>() / (GW * GH) as f64
 }
 
 /// Writes `ours` and the golden side by side with their difference, for a failing screen scenario.
@@ -613,7 +715,26 @@ fn run_screen(env: &Env, goldens: &Path, manifest: &Manifest, s: &Scenario) -> R
     let out = base_run(env, manifest, s)?.screen().go()?;
     let ours = out.screen()?;
     let compare = s.compare.as_ref().expect("validated");
-    compare_screens(ours, &golden, compare).inspect_err(|_| {
+    let first = compare_screens(ours, &golden, compare);
+    if first.is_ok() {
+        return first;
+    }
+    let mut others = Vec::new();
+    for alt in &s.alternates {
+        let (path, _) = read_golden(goldens, &alt.golden, &alt.golden_sha256)?;
+        match compare_screens(ours, &Screen::read(&path)?, compare) {
+            Ok(()) => return Ok(()),
+            Err(e) => others.push(format!("{}: {e}", alt.golden)),
+        }
+    }
+    let first = first.map_err(|e| {
+        if others.is_empty() {
+            e
+        } else {
+            format!("{e}; the alternates: {}", others.join("; "))
+        }
+    });
+    first.inspect_err(|_| {
         let diff = out_dir().join(format!("diff-{}-{}.png", manifest.machine, s.id));
         let _ = write_diff(&diff, ours, &golden);
     })
@@ -634,6 +755,22 @@ fn run_memory(env: &Env, goldens: &Path, manifest: &Manifest, s: &Scenario) -> R
     }
     let out = base_run(env, manifest, s)?.dump32(start, len).go()?;
     let got = out.bytes32(start, len)?;
+    if let Some(c) = s.compare.as_ref().filter(|c| c.mode == Mode::Numeric) {
+        return compare_numbers(&got, &want, start, c);
+    }
+    if let Some(c) = s.compare.as_ref().filter(|c| c.mode == Mode::Envelope) {
+        let (_, low) = read_golden(
+            goldens,
+            c.low.as_deref().unwrap_or_default(),
+            c.low_sha256.as_deref().unwrap_or_default(),
+        )?;
+        let (_, high) = read_golden(
+            goldens,
+            c.high.as_deref().unwrap_or_default(),
+            c.high_sha256.as_deref().unwrap_or_default(),
+        )?;
+        return compare_envelope(&got, &want, &low, &high, start, c);
+    }
     match got.iter().zip(&want).position(|(a, b)| a != b) {
         None => Ok(()),
         Some(i) => Err(format!(
@@ -642,6 +779,125 @@ fn run_memory(env: &Env, goldens: &Path, manifest: &Manifest, s: &Scenario) -> R
             got[i],
             want[i]
         )),
+    }
+}
+
+/// `numeric`: the header equal, then each big-endian number of the dump within its `max_diff` of the golden's.
+pub fn compare_numbers(got: &[u8], want: &[u8], start: u32, c: &Compare) -> Result<(), String> {
+    let num = |b: &[u8]| b.iter().fold(0u64, |v, x| v << 8 | u64::from(*x));
+    let header = (c.header as usize).min(got.len()).min(want.len());
+    if let Some(i) = (0..header).find(|&i| got[i] != want[i]) {
+        return Err(format!(
+            "the header differs at 0x{:04X}: {:02X} here, {:02X} in the golden",
+            start as usize + i,
+            got[i],
+            want[i]
+        ));
+    }
+    let sizes: Vec<usize> = if c.record.is_empty() {
+        vec![c.word_bytes.unwrap_or(2) as usize]
+    } else {
+        c.record.iter().map(|&z| z as usize).collect()
+    };
+    let per_field = !c.record.is_empty() && c.max_diff.len() == c.record.len();
+    let mut worst = Vec::new();
+    let (mut at, mut i) = (header, 0usize);
+    while at < got.len().min(want.len()) {
+        let field = i % sizes.len();
+        let end = (at + sizes[field]).min(got.len()).min(want.len());
+        let (a, b) = (num(&got[at..end]), num(&want[at..end]));
+        let limit = if per_field {
+            c.max_diff[field]
+        } else {
+            c.max_diff
+                .get(i)
+                .or(c.max_diff.first())
+                .copied()
+                .unwrap_or(0)
+        };
+        if a.abs_diff(b) > limit {
+            worst.push(format!(
+                "0x{:04X}: {a} here, {b} in the golden (at most {limit} apart)",
+                start as usize + at
+            ));
+        }
+        at = end;
+        i += 1;
+    }
+    if worst.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "{} numbers too far: {}",
+            worst.len(),
+            worst.join("; ")
+        ))
+    }
+}
+
+/// The dump's numbers as `numeric` lays them out: the header's length and each number's (offset, size).
+fn layout(len: usize, c: &Compare) -> (usize, Vec<(usize, usize)>) {
+    let header = (c.header as usize).min(len);
+    let sizes: Vec<usize> = if c.record.is_empty() {
+        vec![c.word_bytes.unwrap_or(2) as usize]
+    } else {
+        c.record.iter().map(|&z| z as usize).collect()
+    };
+    let (mut at, mut i, mut out) = (header, 0usize, Vec::new());
+    while at < len {
+        let end = (at + sizes[i % sizes.len()]).min(len);
+        out.push((at, end - at));
+        at = end;
+        i += 1;
+    }
+    (header, out)
+}
+
+/// `envelope`: the header equal to the golden's, each number between the low and the high golden's.
+pub fn compare_envelope(
+    got: &[u8],
+    want: &[u8],
+    low: &[u8],
+    high: &[u8],
+    start: u32,
+    c: &Compare,
+) -> Result<(), String> {
+    let len = got.len().min(want.len()).min(low.len()).min(high.len());
+    if len != got.len() || len != low.len() || len != high.len() {
+        return Err("the dump and the low and high goldens differ in length".to_string());
+    }
+    let num = |b: &[u8]| b.iter().fold(0u64, |v, x| v << 8 | u64::from(*x));
+    let (header, fields) = layout(len, c);
+    if let Some(i) = (0..header).find(|&i| got[i] != want[i]) {
+        return Err(format!(
+            "the header differs at 0x{:04X}: {:02X} here, {:02X} in the golden",
+            start as usize + i,
+            got[i],
+            want[i]
+        ));
+    }
+    let mut out = Vec::new();
+    for (at, size) in fields {
+        let (v, lo, hi) = (
+            num(&got[at..at + size]),
+            num(&low[at..at + size]),
+            num(&high[at..at + size]),
+        );
+        if v < lo || v > hi {
+            out.push(format!(
+                "0x{:04X}: {v} here, the reference gave {lo} to {hi}",
+                start as usize + at
+            ));
+        }
+    }
+    if out.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "{} numbers outside the reference's range: {}",
+            out.len(),
+            out.iter().take(8).cloned().collect::<Vec<_>>().join("; ")
+        ))
     }
 }
 
@@ -870,7 +1126,59 @@ mod tests {
             normalize: false,
             anchor_ground: false,
             reason: "test".to_string(),
+            word_bytes: None,
+            max_diff: Vec::new(),
+            header: 0,
+            record: Vec::new(),
+            low: None,
+            low_sha256: None,
+            high: None,
+            high_sha256: None,
         }
+    }
+
+    #[test]
+    fn envelope_holds_each_number_between_the_low_and_high_goldens() {
+        let mut c = compare(Mode::Envelope, 0, 0.0);
+        c.header = 1;
+        c.record = vec![2];
+        let (want, low, high) = ([7, 0, 10], [7, 0, 9], [7, 0, 12]);
+        assert!(compare_envelope(&[7, 0, 11], &want, &low, &high, 0, &c).is_ok());
+        assert!(compare_envelope(&[7, 0, 13], &want, &low, &high, 0, &c).is_err());
+        assert!(
+            compare_envelope(&[8, 0, 10], &want, &low, &high, 0, &c).is_err(),
+            "the header"
+        );
+    }
+
+    #[test]
+    fn numeric_records_have_fields_of_their_own_size_and_tolerance() {
+        let mut c = compare(Mode::Numeric, 0, 0.0);
+        c.header = 2;
+        c.record = vec![1, 3];
+        c.max_diff = vec![0, 16];
+        // header 'P0', then (frame 1, counter $010203) against (1, $010210): 13 apart, within 16
+        let want = [0x50, 0x30, 1, 0x01, 0x02, 0x10];
+        assert!(compare_numbers(&[0x50, 0x30, 1, 0x01, 0x02, 0x03], &want, 0, &c).is_ok());
+        // the frame byte must be exact
+        assert!(compare_numbers(&[0x50, 0x30, 2, 0x01, 0x02, 0x10], &want, 0, &c).is_err());
+        // the header too
+        assert!(compare_numbers(&[0x51, 0x30, 1, 0x01, 0x02, 0x10], &want, 0, &c).is_err());
+    }
+
+    #[test]
+    fn numeric_compares_big_endian_numbers_within_their_tolerance() {
+        let mut c = compare(Mode::Numeric, 0, 0.0);
+        c.max_diff = vec![1, 21];
+        // 00D6 12E0 against 00D6 12DF: 0 and 1 apart
+        assert!(compare_numbers(&[0, 0xD6, 0x12, 0xDF], &[0, 0xD6, 0x12, 0xE0], 0, &c).is_ok());
+        // the second number 22 apart
+        let e = compare_numbers(&[0, 0xD6, 0x12, 0xF6], &[0, 0xD6, 0x12, 0xE0], 0, &c).unwrap_err();
+        assert!(e.contains("4854 here, 4832 in the golden"), "{e}");
+        // one entry applies to every number; bytes
+        c.max_diff = vec![0];
+        c.word_bytes = Some(1);
+        assert!(compare_numbers(&[1, 2], &[1, 3], 0, &c).is_err());
     }
 
     #[test]

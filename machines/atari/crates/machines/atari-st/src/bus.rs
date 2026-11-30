@@ -41,10 +41,14 @@ pub const ROM_BASE: u32 = 0xFC_0000;
 /// TOS 1.0x and the EmuTOS 192 KB images.
 pub const ROM_SIZE: usize = 196_608;
 const RAM_DECODE_END: u32 = 0x40_0000;
-/// [O] P34 (Hatari 2.6.1): a Blitter that does not hog the bus takes the bus for 64 clocks of words and 2 clocks to hand it over,
-/// then the CPU runs 96 clocks: the CPU keeps 96/162 of the time (59.3%; Hatari's loops: 59.2%).
-const BLIT_BURST_CLOCKS: u32 = 64;
-const BLIT_CPU_SLICE: u64 = 96;
+/// [D] A Blitter that does not hog the bus and the CPU take turns, "each will get 64 bus cycles while the other is halted"
+/// (Atari, *BLiTTER* user manual, 15 June 1987, "Bus Accesses", HOG): the Blitter's turn is 64 bus cycles of 4 clocks, the
+/// CPU's 64 of its own bus cycles (in `accurate` mode counted as they happen; `fast` mode has no bus cycles and gives the CPU
+/// 384 clocks, 64 cycles at the 6 clocks a cycle of probe P34's loop takes). [O] P34 (Hatari 2.6.1): handing the bus over costs
+/// 8 clocks a turn; the CPU then keeps 384 of 648 clocks (59.3%; Hatari's loops: 59.2%).
+const BLIT_BURST_CLOCKS: u32 = 256;
+const BLIT_CPU_CYCLES: u64 = 64;
+const BLIT_FAST_CPU_SLICE: u64 = 384;
 /// A blit that hogs the bus runs in bursts of at most a frame, with a CPU slice between them (hostile counts).
 const BLIT_HOG_BURST_CLOCKS: u32 = 160_256;
 const CARTRIDGE: std::ops::Range<u32> = 0xFA_0000..0xFC_0000;
@@ -121,6 +125,8 @@ pub struct StBus {
     /// The GLUE's interrupt latches, cleared by their acknowledge cycles.
     hbl_pending: bool,
     vbl_pending: bool,
+    /// An interrupt was acknowledged in the instruction just run (`interrupt_level`).
+    acked: bool,
     pub(crate) mfp: Mfp,
     pub(crate) shifter: Shifter,
     pub(crate) psg: Psg,
@@ -161,6 +167,7 @@ pub struct BusState {
     mmu: Mmu,
     hbl_pending: bool,
     vbl_pending: bool,
+    acked: bool,
     mfp: Mfp,
     shifter: Shifter,
     psg: crate::psg::PsgState,
@@ -269,6 +276,7 @@ impl StBus {
             stall: 0,
             hbl_pending: false,
             vbl_pending: false,
+            acked: false,
             mfp,
             shifter,
             acias,
@@ -314,6 +322,7 @@ impl StBus {
             mmu: self.mmu.clone(),
             hbl_pending: self.hbl_pending,
             vbl_pending: self.vbl_pending,
+            acked: self.acked,
             mfp: self.mfp.clone(),
             shifter: self.shifter.clone(),
             psg: self.psg.snapshot(),
@@ -352,6 +361,7 @@ impl StBus {
         self.mmu = s.mmu;
         self.hbl_pending = s.hbl_pending;
         self.vbl_pending = s.vbl_pending;
+        self.acked = s.acked;
         self.mfp = s.mfp;
         self.shifter = s.shifter;
         // The monitor is configuration, not state: the picture window of the restored frame follows it.
@@ -370,6 +380,19 @@ impl StBus {
         self.pc = s.pc;
         self.stop = None;
         Ok(())
+    }
+
+    /// The level the CPU is shown after an instruction: none right after it took an interrupt, so the handler's first
+    /// instruction runs before the next interrupt is taken, the highest pending source otherwise. [O] Hatari 2.6.1: a VBL
+    /// that comes due while a line interrupt is taken waits for the line handler's first instruction (probes P09, P10 and
+    /// P12: every fifth frame, the E-clock phase in which that happens, counts its lines as Hatari's 10 to 30 runs do only
+    /// with it).
+    pub fn interrupt_level(&mut self) -> u8 {
+        if std::mem::take(&mut self.acked) {
+            0
+        } else {
+            self.ipl()
+        }
     }
 
     /// The interrupt level the GLUE and the MFP ask for: the highest one pending.
@@ -399,7 +422,13 @@ impl StBus {
     fn start_blit(&mut self) {
         self.ste.blit_timing = crate::ste::BlitTiming {
             credit: 0,
-            cpu: 0,
+            // [O] P34: a Blitter that shares the bus takes its first turn as soon as it is started (Hatari 2.6.1's loop
+            // counts follow the turns' phase only so), as the manual's restart note has it a few bus cycles after BUSY.
+            cpu: if self.accurate {
+                BLIT_CPU_CYCLES
+            } else {
+                BLIT_FAST_CPU_SLICE
+            },
             mark: self.now + self.stall,
         };
         self.update_gpip3();
@@ -431,26 +460,35 @@ impl StBus {
             self.ste.blit_timing.credit = 0;
             moved * wc
         };
-        // [O] P34: handing the bus over costs 2 clocks in 64.
+        // [O] P34: handing the bus over costs 8 clocks a turn (2 in 64).
         let spent = u64::from(work) + if hog { 0 } else { u64::from(work / 32) };
         self.stall += spent;
         self.update_gpip3();
     }
 
-    /// The CPU's clocks pass; a Blitter that shares the bus takes its burst each time the CPU has had its slice (a hogging
-    /// one that outlasts its burst of a frame takes the next the same way).
-    pub(crate) fn blit_tick(&mut self) {
+    /// The CPU's time passes (`bus_cycles` of its bus cycles in `accurate` mode); a Blitter that shares the bus takes its
+    /// burst each time the CPU has had its turn (a hogging one that outlasts its burst of a frame takes the next the same
+    /// way).
+    pub(crate) fn blit_tick(&mut self, bus_cycles: u64) {
         if !self.ste.blitter.busy() {
             return;
         }
+        // A hogging blit longer than its burst of a frame lets the CPU have one bus cycle (4 clocks in `fast` mode) between
+        // bursts: the manual has the CPU halted for the whole of it.
+        let hog = self.ste.blitter.hog();
+        let (gained, turn) = if self.accurate {
+            (bus_cycles, if hog { 1 } else { BLIT_CPU_CYCLES })
+        } else {
+            (
+                self.now.saturating_sub(self.ste.blit_timing.mark),
+                if hog { 4 } else { BLIT_FAST_CPU_SLICE },
+            )
+        };
         let timing = &mut self.ste.blit_timing;
         // At most a few bursts come due at once, however long the CPU ran (and whatever a state said).
-        timing.cpu = timing
-            .cpu
-            .saturating_add(self.now.saturating_sub(timing.mark))
-            .min(BLIT_CPU_SLICE * 8);
-        while self.ste.blit_timing.cpu >= BLIT_CPU_SLICE && self.ste.blitter.busy() {
-            self.ste.blit_timing.cpu -= BLIT_CPU_SLICE;
+        timing.cpu = timing.cpu.saturating_add(gained).min(turn * 8);
+        while self.ste.blit_timing.cpu >= turn && self.ste.blitter.busy() {
+            self.ste.blit_timing.cpu -= turn;
             self.blit_burst();
         }
         self.ste.blit_timing.mark = self.now + self.stall;
@@ -1198,6 +1236,7 @@ impl M68kBus for StBus {
     /// HBL and VBL are autovectored (VPA); the MFP puts its vector on the bus, and with nothing to give the cycle
     /// ends as spurious.
     fn iack(&mut self, level: u8) -> IackResponse {
+        self.acked = true;
         if self.accurate {
             let wait = self.iack_wait_clocks();
             self.pass(wait);

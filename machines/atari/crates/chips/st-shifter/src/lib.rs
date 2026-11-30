@@ -164,7 +164,7 @@ const UNKNOWN_RES: u8 = 0xFF;
 /// The clock of a line at which the resolution register decides how the line is drawn: a line is drawn in the resolution the
 /// register has at this clock, whole ([O] P35 and P45: Hatari 2.6.1, which draws no part of a line in another resolution; the
 /// lines P35 draws in medium are the same for 464 to 467 and change at 460 and 468).
-pub const RES_SAMPLE_CLOCK: u64 = 464;
+pub const RES_SAMPLE_CLOCK: u64 = 468;
 
 impl Shifter {
     /// Power-on: every register 0 except sync mode, 50 Hz on a PAL machine and 60 Hz on an NTSC one ([H?]: TOS
@@ -194,6 +194,11 @@ impl Shifter {
     /// The CPU cycle the current raster line began on (the machine sets it with [`Shifter::set_line`]).
     pub fn set_line_start(&mut self, cycle: u64) {
         self.line_start = cycle;
+    }
+
+    /// The CPU cycle the current raster line began on.
+    pub fn line_start(&self) -> u64 {
+        self.line_start
     }
 
     /// A register write at CPU cycle `now`: like [`Shifter::write`], and a write to the sync mode or the resolution
@@ -308,6 +313,20 @@ impl Shifter {
             self.line_sync,
             self.sync_log.iter(),
         ))
+    }
+
+    /// The flags of the current line so far, as for [`Shifter::current_borders`], with the 60 Hz start and end
+    /// ([`Fetch::edges`]).
+    pub fn current_flags(&self) -> u8 {
+        if !self.fetch.fetching(self.line) {
+            return 0;
+        }
+        Fetch::flags(
+            self.line,
+            self.line_res,
+            self.line_sync,
+            self.sync_log.iter(),
+        )
     }
 
     /// Where the data of raster line `line` starts, as bytes past the video base, and whether its left border opened

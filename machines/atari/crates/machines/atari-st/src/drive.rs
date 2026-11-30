@@ -2,8 +2,8 @@
 //!
 //! - [H] *Internals* p.60, PSG port A: bit 0 side select, bit 1 drive 0 select, bit 2 drive 1 select; [H?] the
 //!   selects are active low (the `$07` TOS writes deselects both, [O]) and bit 0 clear chooses side 1.
-//! - [O] one revolution is `st_floppy::TRACK_BYTES` byte times (300 rpm); the index pulse is the
-//!   first [`INDEX_BYTES`] bytes of the revolution, and only a disk turning in a drive makes one.
+//! - [O] one revolution is [`REVOLUTION_CLOCKS`] CPU clocks (300 rpm), counted from the motor start; the index pulse is
+//!   the first [`INDEX_CLOCKS`] of it, and only a disk turning in a drive makes one.
 //! - [O] a drive without a disk reads write-protected (status `$E4` in Hatari), one with a disk does not (`$24`,
 //!   `$A4`).
 //! - Writing: a byte the controller writes goes into the track under the head (the bytes the drive keeps for the
@@ -17,8 +17,21 @@ use serde::{Deserialize, Serialize};
 use st_floppy::{Image, TRACK_BYTES};
 use wd1770::Floppy;
 
-/// [O] how long the index sensor sees the hole, in byte times: Hatari 2.6.1 (probe P17) holds the index bit for 29 666 clocks.
-pub const INDEX_BYTES: usize = 116;
+/// [O] how long the index sensor sees the hole, in CPU clocks: Hatari 2.6.1 (probe P17) holds the index bit for 29 666 clocks.
+pub const INDEX_CLOCKS: u64 = 29_666;
+/// [O] one revolution in CPU clocks: 300 rpm at the PAL ST's 8 021 247 Hz, as Hatari 2.6.1 turns the disk (probe P17: 30 850
+/// loops of 52 clocks); the angle counts from the motor start, as Hatari's does. The data bytes pass every 256 clocks
+/// (`BYTE_CLOCKS`), the last part-byte of the revolution being a gap.
+pub const REVOLUTION_CLOCKS: u64 = 1_604_249;
+/// [O] where the disk is when its index timing starts again, a command written with the motor off or the drive selected,
+/// in CPU clocks into the index hole (Hatari 2.6.1 logs "init index" at both): fitted on P48. Hatari's own phase varies from
+/// run to run (P16, P23 captured ten times), so one value from the middle is kept.
+pub const INDEX_RESTART_ANGLE: u64 = 2_111;
+/// [O] the spin-up ends at the sixth index pulse after the motor start, which comes this many clocks before six whole
+/// revolutions (the hole is under the head at the start): fitted on P49's restore.
+pub const SPIN_UP_SHORTFALL: u64 = 2_490;
+/// CPU clocks a data byte takes under the head (250 kbit/s at the controller's 8 MHz).
+pub const BYTE_CLOCKS: u64 = 256;
 /// [H?] how long the write-protect sensor stays blocked while a disk goes in or out, in byte times (0.5 s). TOS
 /// notices a disk change by this transition.
 pub const MEDIA_CHANGE_BYTES: u64 = 15_625;
@@ -30,8 +43,11 @@ const MAX_CYLINDER: u8 = 85;
 pub struct StDrive {
     image: Option<Image>,
     cylinder: u8,
-    /// Byte position under the head within the revolution.
-    pos: usize,
+    /// The disk's angle under the head within the revolution, in CPU clocks since the index hole's start.
+    angle: u64,
+    /// Clocks past the last whole byte the controller turned the disk by (for `index`; not part of a state).
+    #[serde(skip)]
+    phase: u64,
     index_count: u32,
     /// The track under the head, synthesized from the image (cylinder, side, bytes).
     track: Option<(u8, u8, Vec<u16>)>,
@@ -46,6 +62,21 @@ pub struct StDrive {
 }
 
 impl StDrive {
+    /// The index timing starts again: `INDEX_RESTART_ANGLE` into the hole at this moment (`phase` past the last byte time).
+    fn restart_index(&mut self, phase: u64) {
+        self.restart_index_at(phase, INDEX_RESTART_ANGLE);
+    }
+
+    fn restart_index_at(&mut self, phase: u64, start: u64) {
+        self.angle = (start + REVOLUTION_CLOCKS - phase % REVOLUTION_CLOCKS) % REVOLUTION_CLOCKS;
+        self.phase = 0;
+    }
+
+    /// The byte under the head: the angle in whole byte times (the revolution's last part-byte reads the last byte).
+    fn pos(&self) -> usize {
+        ((self.angle / BYTE_CLOCKS) as usize).min(TRACK_BYTES - 1)
+    }
+
     pub fn new() -> Self {
         Self::default()
     }
@@ -134,7 +165,7 @@ impl StDrive {
         if self.image.is_none() {
             return 0;
         }
-        let pos = self.pos;
+        let pos = self.pos();
         let byte = self.track_bytes(side)[pos];
         self.rotate(1);
         byte
@@ -143,7 +174,7 @@ impl StDrive {
 
 impl Floppy for StDrive {
     fn index(&self) -> bool {
-        self.image.is_some() && self.pos < INDEX_BYTES
+        self.image.is_some() && (self.angle + self.phase) % REVOLUTION_CLOCKS < INDEX_CLOCKS
     }
 
     fn index_count(&self) -> u32 {
@@ -158,11 +189,12 @@ impl Floppy for StDrive {
         if self.image.is_none() {
             return;
         }
-        let total = self.pos as u64 + bytes;
+        let total = self.angle + bytes * BYTE_CLOCKS;
         self.index_count = self
             .index_count
-            .saturating_add((total / TRACK_BYTES as u64) as u32);
-        self.pos = (total % TRACK_BYTES as u64) as usize;
+            .saturating_add((total / REVOLUTION_CLOCKS) as u32);
+        self.angle = total % REVOLUTION_CLOCKS;
+        self.phase = 0;
     }
 
     fn track0(&self) -> bool {
@@ -194,7 +226,7 @@ impl StDrive {
     /// The controller writes `byte` (bit 8 = sync mark) under the head on `side`; the disk turns by one byte.
     fn write_side(&mut self, side: u8, byte: u16) {
         if self.image.is_some() && !self.write_protected {
-            let pos = self.pos;
+            let pos = self.pos();
             self.track_bytes(side);
             if let Some((_, _, t)) = self.track.as_mut()
                 && let Some(slot) = t.get_mut(pos)
@@ -313,7 +345,7 @@ impl Drives {
             return Err("the drive state selects a drive or a side that does not exist".into());
         }
         for d in &self.drives {
-            if d.cylinder > MAX_CYLINDER || d.pos >= TRACK_BYTES {
+            if d.cylinder > MAX_CYLINDER || d.angle >= REVOLUTION_CLOCKS {
                 return Err("the drive state puts the head outside the disk".into());
             }
             if let Some((_, side, bytes)) = &d.track
@@ -374,8 +406,26 @@ impl Drives {
 }
 
 impl Floppy for Drives {
-    fn revolution_bytes(&self) -> u64 {
-        TRACK_BYTES as u64
+    fn revolution_clocks(&self) -> u64 {
+        REVOLUTION_CLOCKS
+    }
+
+    /// The sixth index pulse after a motor start: the hole is under the head at the start (`INDEX_RESTART_ANGLE` into it),
+    /// so the pulses that count begin at the next one (P49: Hatari's spin-up ends there, the data sheet's six index pulses).
+    fn spin_up_clocks(&self) -> u64 {
+        6 * REVOLUTION_CLOCKS - SPIN_UP_SHORTFALL
+    }
+
+    fn motor_started(&mut self, phase: u64) {
+        if let Some(n) = self.selected {
+            self.drives[n].restart_index(phase);
+        }
+    }
+
+    fn set_phase(&mut self, phase: u64) {
+        for d in &mut self.drives {
+            d.phase = phase;
+        }
     }
 
     fn index(&self) -> bool {
@@ -469,7 +519,7 @@ mod tests {
         s.drives[0].cylinder = 200;
         assert!(cur.merged_with_state(s).is_err());
         let mut s = drives().stripped_for_state();
-        s.drives[1].pos = TRACK_BYTES;
+        s.drives[1].angle = REVOLUTION_CLOCKS;
         assert!(cur.merged_with_state(s).is_err());
     }
 

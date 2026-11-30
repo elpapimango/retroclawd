@@ -18,7 +18,7 @@ use vdp::Vdp;
 const MAGIC: &[u8; 4] = b"RCST";
 const MACHINE_ID: &[u8] = b"genesis";
 /// The payload layout: bump when a field is added, removed or reordered.
-const SCHEMA: u16 = 3;
+const SCHEMA: u16 = 4;
 /// The most a state may hold (the machine's RAM and chips come to well under 2 MB).
 pub const MAX_STATE_BYTES: usize = 64 * 1024 * 1024;
 

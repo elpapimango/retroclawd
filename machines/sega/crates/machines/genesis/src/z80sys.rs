@@ -32,6 +32,8 @@ pub struct Z80Sys {
     /// Z80 clocks the instruction being executed waited for the 68000's bus (included in `offset`).
     #[serde(skip)]
     pub wait: u64,
+    /// Master clocks of waits for the 68000's bus not yet a whole Z80 clock (fact Z13: the wait is 42 master clocks).
+    pub bus_wait_rem: u64,
 }
 
 impl Z80Sys {
@@ -46,12 +48,13 @@ impl Z80Sys {
             time: 0,
             offset: 0,
             wait: 0,
+            bus_wait_rem: 0,
         }
     }
 
     /// Whether a value read back from a saved state is usable.
     pub fn validate(&self) -> Result<(), String> {
-        if self.ram.len() != Z80_RAM_SIZE || self.bank > 0x1FF {
+        if self.ram.len() != Z80_RAM_SIZE || self.bank > 0x1FF || self.bus_wait_rem >= Z80_DIVIDER {
             return Err("the Z80 RAM or bank register is out of range".to_string());
         }
         Ok(())

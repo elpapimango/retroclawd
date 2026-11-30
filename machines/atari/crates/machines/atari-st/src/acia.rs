@@ -53,7 +53,7 @@ pub const IKBD_FRAME_CYCLES: u64 = ikbd::BYTE_CYCLES;
 /// The keyboard controller with the answer delays measured in Hatari (probe P20).
 fn timed_ikbd() -> Ikbd {
     let mut k = Ikbd::new();
-    k.set_reply_delays(ikbd::QUERY_REPLY_DELAY, ikbd::STATUS_REPLY_DELAY);
+    k.set_reply_delays(ikbd::ST_REPLY_DELAYS);
     k
 }
 
@@ -174,7 +174,7 @@ impl Port {
     pub(crate) fn restore(&mut self, s: PortState) {
         self.chip = s.chip;
         if let Some(mut k) = s.ikbd {
-            k.set_reply_delays(ikbd::QUERY_REPLY_DELAY, ikbd::STATUS_REPLY_DELAY);
+            k.set_reply_delays(ikbd::ST_REPLY_DELAYS);
             self.peer = Peer::Ikbd(Box::new(k));
         }
         self.phase = s.phase;

@@ -98,13 +98,13 @@ impl AtariSt {
                 self.bus.now >= start + clocks as u64,
                 "the bus cycles and the internal clocks cover the instruction's clocks"
             );
-            self.cpu.set_ipl(self.bus.ipl());
+            self.cpu.set_ipl(self.bus.interrupt_level());
             (self.bus.now - start) as u32
         } else {
             // `fast`: a Blitter takes its turns between instructions, and what a hogging blit cost is charged with the
             // instruction that started it.
             self.advance(clocks);
-            self.bus.blit_tick();
+            self.bus.blit_tick(0);
             let extra = u32::try_from(std::mem::take(&mut self.bus.stall)).unwrap_or(u32::MAX);
             if extra > 0 {
                 self.advance(extra);
@@ -116,7 +116,7 @@ impl AtariSt {
     /// Lets `clocks` pass (events due run at their own times) and shows the CPU the interrupt level that results.
     fn advance(&mut self, clocks: u32) {
         self.bus.advance(clocks);
-        self.cpu.set_ipl(self.bus.ipl());
+        self.cpu.set_ipl(self.bus.interrupt_level());
     }
 
     /// The current frame's length in CPU clocks.

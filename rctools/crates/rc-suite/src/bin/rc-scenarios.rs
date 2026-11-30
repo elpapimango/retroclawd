@@ -45,6 +45,12 @@ enum Cmd {
     },
     /// Check that manifests parse and keep the rules.
     Check { manifests: Vec<PathBuf> },
+    /// The `similarity` distance between pictures: the first against each of the others (two runs of a reference, say).
+    Similarity {
+        pictures: Vec<PathBuf>,
+        #[arg(long)]
+        normalize: bool,
+    },
 }
 
 fn main() -> ExitCode {
@@ -60,6 +66,27 @@ fn main() -> ExitCode {
 
 fn real_main(cli: Cli) -> Result<bool, String> {
     match cli.command {
+        Cmd::Similarity {
+            pictures,
+            normalize,
+        } => {
+            let read = |p: &PathBuf| {
+                rc_suite::Screen::read(p).map_err(|e| format!("{}: {e}", p.display()))
+            };
+            let first = read(pictures.first().ok_or("give two or more pictures")?)?;
+            let compare: rc_suite::scenario::Compare = toml::from_str(&format!(
+                "mode = \"similarity\"
+max_mad = 0.0
+normalize = {normalize}
+reason = \"cli\""
+            ))
+            .map_err(|e| e.to_string())?;
+            for p in &pictures[1..] {
+                let mad = rc_suite::scenario::similarity_mad(&first, &read(p)?, &compare);
+                println!("{mad:.2}  {}", p.display());
+            }
+            Ok(true)
+        }
         Cmd::Hash { files } => {
             for f in files {
                 let bytes = std::fs::read(&f).map_err(|e| format!("{}: {e}", f.display()))?;

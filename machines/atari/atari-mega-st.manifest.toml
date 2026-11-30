@@ -7,7 +7,8 @@ emulator = "hatari"
 version = "2.6.1"
 command = "rctools/scripts/capture_hatari_mem.py ROM FLOPPY VBLS ADDR LEN OUT --machine megast"
 
-# P32: the real-time clock's registers in both banks.
+# P32: the real-time clock's registers in both banks. The golden is Hatari's dump with bank 1 and the mode register as the RP5C15
+# data sheet has them (scenarios/doc_goldens.py); bank 0's time registers (39 bytes) are not compared (see the reason).
 [[scenario]]
 id = "P32"
 kind = "memory"
@@ -15,9 +16,7 @@ frames = 600
 files = { disk = "atari/software/scenarios/timing/p32.st" }
 start = 49152
 len = 116
-golden = "atari-megast/timing/p32.bin"
-golden_sha256 = "ca4e50d488dab70268a74d0c2c4dfef838167002291cb154bcc30f880b81d234"
-compare = { mode = "exact" }
-status = "known-gap"
-gap = { reason = "Hatari's time registers follow the host clock and its bank 1 has no alarm registers but 2 and 3; ours counts machine time from rtc_time; three more differences follow the RP5C15 data sheet and not Hatari: the mode register's bit 1 reads 0, the 10-minute alarm register has three bits, bank 1 registers 0, 1, 9 and 12 are not the time", evidence = "timing_probes p32_the_clock_registers_that_do_not_follow_the_host_read_back_as_in_hatari (mode, test, reset and alarm registers 2 and 3 equal)" }
+golden = "atari-megast/timing/p32-doc.bin"
+golden_sha256 = "4ce01b5d3a5eb9e2ccd6cda8be1cfd574859a32e3edf62f6429454d198130181"
+compare = { mode = "numeric", word_bytes = 1, max_diff = [0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], reason = "bank 0's time registers are not compared: Hatari 2.6.1 takes them from the host's clock and the RP5C15 data sheet does not say what writing an invalid digit ($0F) does; every other byte must equal the golden" }
 
