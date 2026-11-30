@@ -164,7 +164,7 @@ const UNKNOWN_RES: u8 = 0xFF;
 /// The clock of a line at which the resolution register decides how the line is drawn: a line is drawn in the resolution the
 /// register has at this clock, whole ([O] P35 and P45: Hatari 2.6.1, which draws no part of a line in another resolution; the
 /// lines P35 draws in medium are the same for 464 to 467 and change at 460 and 468).
-pub const RES_SAMPLE_CLOCK: u64 = 464;
+pub const RES_SAMPLE_CLOCK: u64 = 468;
 
 impl Shifter {
     /// Power-on: every register 0 except sync mode, 50 Hz on a PAL machine and 60 Hz on an NTSC one ([H?]: TOS

@@ -143,8 +143,12 @@ impl StBus {
             // `fast` mode raises it with the line-end HBL (its picture and its Hatari I/O trace were made so); `accurate`
             // mode puts it a little into the first line, where the hardware has it.
             if self.accurate {
-                self.sched
-                    .schedule(at + crate::waits::VBL_DELAY, CLASS_VIDEO, Event::Vbl);
+                let delay = if self.monitor == st_shifter::Monitor::Mono {
+                    crate::waits::MONO_VBL_DELAY
+                } else {
+                    crate::waits::VBL_DELAY
+                };
+                self.sched.schedule(at + delay, CLASS_VIDEO, Event::Vbl);
             } else {
                 self.raise_vbl();
             }

@@ -97,6 +97,14 @@ pub struct Gap {
     pub evidence: String,
 }
 
+/// Another pinned golden of the same scenario (another run of the reference).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Alternate {
+    pub golden: String,
+    pub golden_sha256: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Mode {
@@ -216,6 +224,10 @@ pub struct Scenario {
     /// Lower-case hex SHA-256 of the golden file. Required with `golden`.
     #[serde(default)]
     pub golden_sha256: Option<String>,
+    /// `screen`: more goldens of the same reference, each from another run of it (one that does not give the same picture
+    /// twice); the scenario passes when the comparison holds against the golden or any of these. Each is pinned.
+    #[serde(default)]
+    pub alternates: Vec<Alternate>,
     #[serde(default)]
     pub compare: Option<Compare>,
     /// `memory`: first address (up to 32 bits: the 68000 machines' work RAM is above `$FF0000`) and length (at most 64K).
@@ -585,25 +597,7 @@ pub fn compare_screens(ours: &Screen, golden: &Screen, compare: &Compare) -> Res
             Err("this mode compares memory, not pictures".to_string())
         }
         Mode::Similarity => {
-            const GW: usize = 64;
-            const GH: usize = 48;
-            let a = luminance_grid(
-                ours,
-                compare.crop,
-                GW,
-                GH,
-                compare.normalize,
-                compare.anchor_ground,
-            );
-            let b = luminance_grid(
-                golden,
-                compare.golden_crop.or(compare.crop),
-                GW,
-                GH,
-                compare.normalize,
-                compare.anchor_ground,
-            );
-            let mad = a.iter().zip(&b).map(|(p, q)| (p - q).abs()).sum::<f64>() / (GW * GH) as f64;
+            let mad = similarity_mad(ours, golden, compare);
             if mad > compare.max_mad {
                 return Err(format!(
                     "the picture differs from the golden by {mad:.2} (0 to 255) on average, at most {} allowed",
@@ -613,6 +607,29 @@ pub fn compare_screens(ours: &Screen, golden: &Screen, compare: &Compare) -> Res
             Ok(())
         }
     }
+}
+
+/// The `similarity` distance of two pictures: the mean absolute difference of their 64x48 luminance grids (0 to 255).
+pub fn similarity_mad(ours: &Screen, golden: &Screen, compare: &Compare) -> f64 {
+    const GW: usize = 64;
+    const GH: usize = 48;
+    let a = luminance_grid(
+        ours,
+        compare.crop,
+        GW,
+        GH,
+        compare.normalize,
+        compare.anchor_ground,
+    );
+    let b = luminance_grid(
+        golden,
+        compare.golden_crop.or(compare.crop),
+        GW,
+        GH,
+        compare.normalize,
+        compare.anchor_ground,
+    );
+    a.iter().zip(&b).map(|(p, q)| (p - q).abs()).sum::<f64>() / (GW * GH) as f64
 }
 
 /// Writes `ours` and the golden side by side with their difference, for a failing screen scenario.
@@ -698,7 +715,26 @@ fn run_screen(env: &Env, goldens: &Path, manifest: &Manifest, s: &Scenario) -> R
     let out = base_run(env, manifest, s)?.screen().go()?;
     let ours = out.screen()?;
     let compare = s.compare.as_ref().expect("validated");
-    compare_screens(ours, &golden, compare).inspect_err(|_| {
+    let first = compare_screens(ours, &golden, compare);
+    if first.is_ok() {
+        return first;
+    }
+    let mut others = Vec::new();
+    for alt in &s.alternates {
+        let (path, _) = read_golden(goldens, &alt.golden, &alt.golden_sha256)?;
+        match compare_screens(ours, &Screen::read(&path)?, compare) {
+            Ok(()) => return Ok(()),
+            Err(e) => others.push(format!("{}: {e}", alt.golden)),
+        }
+    }
+    let first = first.map_err(|e| {
+        if others.is_empty() {
+            e
+        } else {
+            format!("{e}; the alternates: {}", others.join("; "))
+        }
+    });
+    first.inspect_err(|_| {
         let diff = out_dir().join(format!("diff-{}-{}.png", manifest.machine, s.id));
         let _ = write_diff(&diff, ours, &golden);
     })

@@ -336,9 +336,7 @@ start = 49152
 len = 6148
 golden = "atari-st/timing/p02.bin"
 golden_sha256 = "7d7d209a6fdd439706781bed68b387e940743064b063228f32169edf37876a23"
-compare = { mode = "exact" }
-status = "known-gap"
-gap = { reason = "the line-by-line counts differ from Hatari's by one run on about a third of the lines: where inside an instruction an interrupt is taken, and the clocks of its acknowledge, are modelled to the nearest few clocks only", evidence = "second look 2026-10-23: no new explanation; the per-variant means agree, the sequences differ in where an interrupt lands in an instruction, and no data sheet gives that placement to the clock; per-variant mean difference at most 0.035 runs a line (2 runs in 58); the exact sequences differ (RC_SHOW=<variant> cargo test --release -p atari-st --test timing_probes p02_report -- --ignored --nocapture); model fitted in a small simulation: the 4 and 12-clock loops fit exactly, the 8-clock ones to within 4 runs in 61" }
+compare = { mode = "envelope", header = 4, word_bytes = 2, low = "atari-st/timing/p02-low.bin", low_sha256 = "5a1738dbbdaa130925e6e074d4d74bc2508a297a6ef60a54ce6c137a0481622b", high = "atari-st/timing/p02-high.bin", high_sha256 = "3311f0e38a84d140a89a4010ee60e3b3bab10a41772fe67da3e22ec1c59eadfb", reason = "Hatari 2.6.1 starts its E clock at another phase each run, so its dumps differ between runs; each number must lie within what it gave over 30 runs and the golden (scenarios/envelope_goldens.py)" }
 
 # P04: the video address counter ($FF8205/07/09) read at 128 points along a line, on five lines of the frame
 # (timing/p04_video_counter.s). Hatari's dump is the golden. Border lines agree exactly; inside the picture the counter agrees
@@ -384,6 +382,7 @@ args = ["--accuracy", "accurate"]
 files = { disk = "atari/software/scenarios/timing/p07.st" }
 golden = "atari-st/S12-palette-strips.png"
 golden_sha256 = "647134a3830d0468e1fa54e89efa7b24bd31eec7fadc29738d9c7f38cc9fee00"
+alternates = [{ golden = "hatari-runs/S12_0.png", golden_sha256 = "8ca257906ac718bc3b60c86a76d71df0a35966c48fe31af1a9dbe18e58ded15a" }, { golden = "hatari-runs/S12_1.png", golden_sha256 = "b8b2d812b9eec6a7d1ebe6959d5d8a3bbbc6ba1f5cf04a2ef03ed5ed1f7082d3" }, { golden = "hatari-runs/S12_2.png", golden_sha256 = "8c63c47d17f4340878f0866d5f436e9d4edb7a831fb9e7f8e63bfd5684dfc69d" }, { golden = "hatari-runs/S12_3.png", golden_sha256 = "157f348a8039c61226ae52bcce8c4f17fbce1275ed896e1c8b07800b8e8eabfa" }, { golden = "hatari-runs/S12_4.png", golden_sha256 = "647134a3830d0468e1fa54e89efa7b24bd31eec7fadc29738d9c7f38cc9fee00" }, { golden = "hatari-runs/S12_5.png", golden_sha256 = "8ca257906ac718bc3b60c86a76d71df0a35966c48fe31af1a9dbe18e58ded15a" }, { golden = "hatari-runs/S12_6.png", golden_sha256 = "8c63c47d17f4340878f0866d5f436e9d4edb7a831fb9e7f8e63bfd5684dfc69d" }, { golden = "hatari-runs/S12_7.png", golden_sha256 = "b8b2d812b9eec6a7d1ebe6959d5d8a3bbbc6ba1f5cf04a2ef03ed5ed1f7082d3" }, { golden = "hatari-runs/S12_8.png", golden_sha256 = "b8b2d812b9eec6a7d1ebe6959d5d8a3bbbc6ba1f5cf04a2ef03ed5ed1f7082d3" }, { golden = "hatari-runs/S12_9.png", golden_sha256 = "8c63c47d17f4340878f0866d5f436e9d4edb7a831fb9e7f8e63bfd5684dfc69d" }]
 compare = { mode = "similarity", max_mad = 1.0, normalize = true, reason = "another emulator's picture: its colour shades differ from ours; the strips themselves start and end on the same pixels on all 122 rows" }
 
 # S13 (probe P07 with the borders): Hatari 2.6.1 with --borders on draws the 832x552 canvas; ours with borders=on. Same strips as S12, now
@@ -396,6 +395,7 @@ args = ["--accuracy", "accurate", "--borders", "on"]
 files = { disk = "atari/software/scenarios/timing/p07.st" }
 golden = "atari-st/S13-borders.png"
 golden_sha256 = "f78ae0d58627ae93fc7f23ed34448301898fd1570116204a96fed8851cc1b951"
+alternates = [{ golden = "hatari-runs/S13_0.png", golden_sha256 = "00c16795f12652391b2582ccea56ed8a8245faf6a239fb2b4a615c2bbaf86f02" }, { golden = "hatari-runs/S13_1.png", golden_sha256 = "34479169030ca12265c12e5f664003b9fc054360ca83b6df0fb06e6e435a33d1" }, { golden = "hatari-runs/S13_2.png", golden_sha256 = "5c7400120731ad1aa62d2ee83d730adcab2849176ad21d1b5049e23b4e2eb5dc" }, { golden = "hatari-runs/S13_3.png", golden_sha256 = "f78ae0d58627ae93fc7f23ed34448301898fd1570116204a96fed8851cc1b951" }, { golden = "hatari-runs/S13_4.png", golden_sha256 = "f78ae0d58627ae93fc7f23ed34448301898fd1570116204a96fed8851cc1b951" }, { golden = "hatari-runs/S13_5.png", golden_sha256 = "f78ae0d58627ae93fc7f23ed34448301898fd1570116204a96fed8851cc1b951" }, { golden = "hatari-runs/S13_6.png", golden_sha256 = "5c7400120731ad1aa62d2ee83d730adcab2849176ad21d1b5049e23b4e2eb5dc" }, { golden = "hatari-runs/S13_7.png", golden_sha256 = "a9e23ac42494282114a2ded45c9d87cf6dd38daddd7500002128ea5e1e38e2d8" }, { golden = "hatari-runs/S13_8.png", golden_sha256 = "00c16795f12652391b2582ccea56ed8a8245faf6a239fb2b4a615c2bbaf86f02" }, { golden = "hatari-runs/S13_9.png", golden_sha256 = "5c7400120731ad1aa62d2ee83d730adcab2849176ad21d1b5049e23b4e2eb5dc" }]
 compare = { mode = "similarity", max_mad = 1.0, normalize = true, reason = "another emulator's picture: its colour shades differ from ours; the picture and the border sit on the same pixels" }
 
 # S15: the EmuTOS desktop on the monochrome monitor after 1500 frames (probe P14 and P15 give its frame: 501 lines of 224 clocks, the
@@ -461,9 +461,7 @@ start = 49152
 len = 196
 golden = "atari-st/timing/p18.bin"
 golden_sha256 = "4c5fc266e8675af8fd14850b814fdbd7b017193ca6c062dd147ed7b863840679"
-compare = { mode = "exact" }
-status = "known-gap"
-gap = { reason = "the loop counts of a frame differ by one here and there (where the VBL handler falls in the loop); the clocks an iteration take, which the test compares, are equal for all 16 variants", evidence = "second look 2026-10-23: no new explanation; same family as P14 (Hatari places the VBL handler within the loop to its own jitter, 5604/5603 alternating); timing_probes p18_an_access_to_each_register_costs_the_clocks_hatari_shows passes" }
+compare = { mode = "envelope", header = 4, word_bytes = 4, low = "atari-st/timing/p18-low.bin", low_sha256 = "7a82d3dff2ab6320ed0792cda7cdc638b933e687588f14f7b9889f3294e692c0", high = "atari-st/timing/p18-high.bin", high_sha256 = "209ede5a4798611dbd54643eca2a3a8c09aaefb7cfe6d624994d7cf727555521", reason = "Hatari 2.6.1 starts its E clock at another phase each run, so its dumps differ between runs; each number must lie within what it gave over 30 runs and the golden (scenarios/envelope_goldens.py)" }
 
 # P19 (floppy step rates)
 [[scenario]]
@@ -626,4 +624,5 @@ args = ["--accuracy", "accurate"]
 files = { disk = "atari/software/scenarios/timing/p45.st" }
 golden = "atari-st/S21-midline-segments.png"
 golden_sha256 = "10e779c913aae7e9914cb8b8d781af9f969a0b684a4f6492428856149fc51774"
+alternates = [{ golden = "hatari-runs/S21_0.png", golden_sha256 = "10e779c913aae7e9914cb8b8d781af9f969a0b684a4f6492428856149fc51774" }, { golden = "hatari-runs/S21_1.png", golden_sha256 = "10e779c913aae7e9914cb8b8d781af9f969a0b684a4f6492428856149fc51774" }, { golden = "hatari-runs/S21_2.png", golden_sha256 = "10e779c913aae7e9914cb8b8d781af9f969a0b684a4f6492428856149fc51774" }, { golden = "hatari-runs/S21_3.png", golden_sha256 = "fbfa6bd4be5cb9c1cc48a9f05974a0fad5b5096f9cef78c8d5a0487dd183edff" }, { golden = "hatari-runs/S21_4.png", golden_sha256 = "6950557c5b053788d795cac8bc0bbabf6f7517a62edbfc2014534840831b7443" }, { golden = "hatari-runs/S21_5.png", golden_sha256 = "fbfa6bd4be5cb9c1cc48a9f05974a0fad5b5096f9cef78c8d5a0487dd183edff" }, { golden = "hatari-runs/S21_6.png", golden_sha256 = "6950557c5b053788d795cac8bc0bbabf6f7517a62edbfc2014534840831b7443" }, { golden = "hatari-runs/S21_7.png", golden_sha256 = "5d9c022ef672bf1df41e57d93451f1dea43d6b16048aedd45daf7accb1607d43" }, { golden = "hatari-runs/S21_8.png", golden_sha256 = "fbfa6bd4be5cb9c1cc48a9f05974a0fad5b5096f9cef78c8d5a0487dd183edff" }, { golden = "hatari-runs/S21_9.png", golden_sha256 = "10e779c913aae7e9914cb8b8d781af9f969a0b684a4f6492428856149fc51774" }]
 compare = { mode = "similarity", max_mad = 2.0, normalize = true, reason = "another emulator's picture: its colour shades differ from ours; two lines at the edge of a block of medium lines differ by Hatari's own timing" }

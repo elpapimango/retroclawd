@@ -27,22 +27,28 @@ pub(crate) const IACK_EXTRA: u32 = 8;
 /// interrupt acknowledge's, the other access that waits for the E clock.
 pub(crate) const ACIA_EXTRA: u32 = 8;
 
-/// The E clock's phase against the start of the frame: its edges fall at this many clocks past a multiple of 10 (probe
-/// P02, fitted together with the VBL delay below).
-pub(crate) const E_PHASE: u64 = 6;
+/// [O] The E clock runs freely from power-on: its edges fall `E_OFFSET` clocks before each multiple of 10. A frame of 160 256
+/// clocks is no multiple of 10, so its phase against the picture moves on each frame; Hatari 2.6.1 starts it at another
+/// phase each run (its dumps of P02 fall into five classes over 30 runs), and with this offset each of our P02 and P18
+/// numbers lies within Hatari's range. Before 2026-11-29 the phase restarted at every frame (6 clocks past its start).
+pub(crate) const E_OFFSET: u64 = 2;
 
 /// Clocks between the end of a frame (the line-0 HBL) and the VBL request: the GLUE raises the VBL a little into the
 /// first line, so the HBL of the line boundary is served first and an HBL counted from the VBL numbers the lines as
 /// Hatari does (probes P02 and P04: with no delay HBL number n came one line early).
 pub(crate) const VBL_DELAY: u64 = 64;
 
+/// [O] The same on the monochrome monitor: probe P14 (the line interrupts counted between two VBLs on the 224-clock lines)
+/// lies within Hatari's range over 30 runs from 82 to 84 clocks, with the free-running E clock.
+pub(crate) const MONO_VBL_DELAY: u64 = 84;
+
 /// Clocks a 16-byte floppy DMA burst holds the CPU off the bus: 8 words at 4 clocks. [O] Hatari 2.6.1, probe P16: a counted
 /// loop loses 1060 clocks in a frame in which the DMA moved 528 bytes (33 bursts), 32 clocks a burst.
 pub(crate) const DMA_BURST_STALL: u64 = 32;
 
-/// The clocks into a line at which the Shifter starts fetching the picture: a fit to probe P04 (Hatari), within
-/// one word.
-pub(crate) const WINDOW_START: u64 = 56;
+/// The clocks into a line at which the Shifter starts fetching the picture: a fit to probe P04 (Hatari's range over 30
+/// runs), with the free-running E clock (56 before it).
+pub(crate) const WINDOW_START: u64 = 60;
 
 /// The clock of a line at which the first pixel of the picture is on the screen: the Shifter takes 23 clocks from
 /// fetching a word to drawing it. A palette write at clock `c` reaches the pixel `c - PIXEL_START` (probe P07: all 122
@@ -130,16 +136,21 @@ impl StBus {
         }
     }
 
+    /// Where clock `t` falls in the E clock's period (0 on an edge): the E clock runs freely, its edges `E_OFFSET` clocks
+    /// before each multiple of 10 since power-on.
+    fn e_phase_at(&self, t: u64) -> u64 {
+        (t + E_OFFSET) % E_PERIOD
+    }
+
     /// The clocks from `t` to the next edge of the E clock (0 when `t` is on one).
     fn e_clock_wait(&self, t: u64) -> u32 {
-        let phase = (t + E_PERIOD - E_PHASE - self.last_vbl_at % E_PERIOD) % E_PERIOD;
+        let phase = self.e_phase_at(t);
         ((E_PERIOD - phase) % E_PERIOD) as u32
     }
 
-    /// The clocks the interrupt acknowledge that would start now waits: for the next E clock edge, counted from the
-    /// frame start, and then `IACK_EXTRA`.
+    /// The clocks the interrupt acknowledge that would start now waits: for the next E clock edge, then `IACK_EXTRA`.
     pub(crate) fn iack_wait_clocks(&self) -> u32 {
-        let phase = (self.now + E_PERIOD - E_PHASE - self.last_vbl_at % E_PERIOD) % E_PERIOD;
+        let phase = self.e_phase_at(self.now);
         ((E_PERIOD - phase) % E_PERIOD) as u32 + IACK_EXTRA
     }
 }
