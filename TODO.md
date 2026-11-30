@@ -111,7 +111,7 @@ No real hardware is available, so these stay parked until someone has it; everyt
 Done: the machine (68000 + Z80, VDP, YM2612, SN76489, I/O, pads), cartridges (mirroring, SSF2, battery SRAM, serial EEPROM boards,
 Sonic & Knuckles lock-on, TMSS), interlace modes 1 and 2 (single field output), save states, the plugin and its debugger (two CPUs),
 probes `p00`-`p50` (PAL V28/V30 DMA `p49*`, HBLANK flag `p50`) against Genesis Plus GX, PicoDrive, BlastEm and clownmdemu (and MAME as a tie-break for game logic), a manifest of
-30 scenarios (one `known-gap`), a 30-game RomM sweep (no stops, no crashes) and a frame comparison against Genesis Plus GX
+31 scenarios (no `known-gap` since 2026-11-30), a 30-game RomM sweep (no stops, no crashes) and a frame comparison against Genesis Plus GX
 (`scenarios/batch_compare.py`: most games identical at most sampled frames, the rest differ in animation phase).
 
 Frame offsets in title animations (Ecco, Aladdin, Sonic 3D Blast, Golden Axe at 600+ frames): analysed on Aladdin
@@ -125,10 +125,12 @@ Open, each with what it needs:
 - **FIFO slots** are fitted to Genesis Plus GX (about 16 clocks). Mid-line CRAM/backdrop writes show from the pixel they happen at
   (fact V34, probe `p48`, compared with BlastEm; Genesis Plus GX does not do it). Other mid-line register effects, DMA slot
   interleave with the 68000 and pixel-level HBLANK flags are not modelled beyond the per-line rates.
-- **Z80 access to the 68000's bus**: 10 CPU cycles lost by the 68000 (Genesis Plus GX 10.3 on average, BlastEm 8): `P30B` known gap.
+- **Z80 access to the 68000's bus**: 10 CPU cycles lost by the 68000 (Genesis Plus GX 10.3 on average, BlastEm 8). `P30B` closed
+  2026-11-30 (PR #21): judged against BlastEm with PicoDrive's spread as the tolerance (1 and 21 iterations); Genesis Plus GX is left
+  aside because its Z80 is slow in P30A's RAM loop too (fact Z13).
 - **Done 2026-10-29**: J-Cart, cheat codes (Game Genie decode, raw patches), mouse, 4-way play, Menacer, weave interlace, Sonic 2
   lock-on chip mechanism (no dump, untested), `--execution-mode fast|accurate`, tile-row picture cache (`docs/benchmarks.md`), fuzz
-  tests for cheats and cartridge headers, PAL V30 DMA verification (V35), HBLANK flag check (V36). P30B: GPGX is the outlier (PicoDrive, BlastEm and here agree within 2 %), so it stays a gap. Sega CD: slices 1-3 done 2026-10-29 (disc crate, sub-CPU, gate array, CDD/CDC, graphics unit; real BIOS boots Dragon's Lair and Silpheed; backup RAM file persists), PCM and CD-DA audio and the backup RAM file work (Lunar and Shining Force CD run once formatted); RomM/zip discs unpack through `media_set.rs` (2026-10-30); CHD discs and Mega-CD save states done 2026-10-30 (and `rcchd`, the chdman-compatible CHD tool, in `rctools`); Final Fight CD works since 2026-10-30 (a dropped 1M-mode CD transfer to word RAM, fact E18); Snatcher and Eternal Champions work too (word RAM mode switch keeps its contents, E19; track digit in the TOC report, E20); Earthworm Jim works too (the CDC DMA address reads back, E21); the ten-disc boot sweep is in `machines/sega/CLAUDE.md`, see `docs/superpowers/specs/2026-10-29-sega-cd-design.md`. Not started: 32X, Pico, real Game Genie/Action Replay ROMs.
+  tests for cheats and cartridge headers, PAL V30 DMA verification (V35), HBLANK flag check (V36). Sega CD: slices 1-3 done 2026-10-29 (disc crate, sub-CPU, gate array, CDD/CDC, graphics unit; real BIOS boots Dragon's Lair and Silpheed; backup RAM file persists), PCM and CD-DA audio and the backup RAM file work (Lunar and Shining Force CD run once formatted); RomM/zip discs unpack through `media_set.rs` (2026-10-30); CHD discs and Mega-CD save states done 2026-10-30 (and `rcchd`, the chdman-compatible CHD tool, in `rctools`); Final Fight CD works since 2026-10-30 (a dropped 1M-mode CD transfer to word RAM, fact E18); Snatcher and Eternal Champions work too (word RAM mode switch keeps its contents, E19; track digit in the TOC report, E20); Earthworm Jim works too (the CDC DMA address reads back, E21); the ten-disc boot sweep is in `machines/sega/CLAUDE.md`, see `docs/superpowers/specs/2026-10-29-sega-cd-design.md`. Not started: 32X, Pico, real Game Genie/Action Replay ROMs.
 - **Sega CD left (2026-10-30)**: all ten boot-sweep discs boot, `segacd.manifest.toml` 11 pass and no gap. Open: (1) accurate execution mode (the Mega-CD runs the fast model only); (2) FMV speed, unmeasured (needs a full FMV disc, the ones held are truncated 40 MB copies); (3) real probe programs run on both Genesis Plus GX and here for facts taken from its source only: C8 (1M DMNA request, either value), C12 (H-INT vector), G5 (stamp turn sense and flip order), G9 (graphics unit busy time), E21 (DMA address), C11, C16, P6; (4) C15's LED bits read back as written (not modelled: it needs a new gate-array state field and a save-state schema bump); (5) S2 (BIOS control panel button scenario) and scenarios for games past their loading; (6) the other `[H?]` facts (C6 VDP dot clock, C9, C18-C21, D2, E12 STAT bits, E15, C22, G-facts rotation unit details); (7) Snatcher and Eternal Champions show backup RAM prompts that differ from Genesis Plus GX's only because its backup RAM is formatted by default, so no picture golden compares them past the first screen.
 - **Neo Geo (2026-10-31)**: `machines/snk`, see its `CLAUDE.md` and `docs/neogeo-gaps.md`. Next: the timer interrupt, exact YM2610 envelopes and FM details (detune, LFO, SSG-EG), ADPCM level laws, save states and backup RAM files, more games from RomM platform 79 (139 sets), CI hook-up (`tools/check_all.sh` lists the family; the manifest needs the BIOS and sets in `machines/snk/roms` and `software/sets`).
 - **EEPROM**: tested against the data sheets' sequences and by booting NBA Jam (no oracle sets the lines; a game that saves to it
@@ -163,8 +165,8 @@ Atari800 7.2.1 Win64, and every golden recaptured by `capture_atari8bit_goldens.
 ## Atari ST: closed (2026-10-24); what is parked, and what each item needs
 
 Phases 1 to 4 and the leftovers are done: ST, Mega ST and STE boot EmuTOS and the RomM games in both accuracy modes; every timing fact has a
-probe or a source; the manifests are `atari-st` 32 passed / 14 known gaps, `atari-ste` 11 / 4, `atari-mega-st` 0 / 1 (all gaps are Hatari
-differences with their evidence in the manifest rows). Since Phase 4: S17-S21, USART flags and break (MC68901 sheet), the RP5C15 and LMC1992
+probe or a source; the manifests are `atari-st` 45 passed / 3 known gaps, `atari-ste` 12 / 3, `atari-mega-st` 1 / 0 (2026-11-30, PR #21;
+all gaps are Hatari differences with their evidence in the manifest rows). Since Phase 4: S17-S21, USART flags and break (MC68901 sheet), the RP5C15 and LMC1992
 data sheets (clock, Microwire stream, silent power-up, bass/treble), mid-line resolution (P35, P45), the STE DAC filters, ACSI opcodes
 `$05 $06 $0D $15`, the host ACSI save action, and the 1986 *Engineering Hardware Specification* (rows relabelled `[D]`). See
 `machines/atari/CLAUDE.md` and `docs/hardware-facts.md`.
@@ -180,10 +182,27 @@ Parked (not planned; each says what would unblock it):
 - **DMA status error bit versus the selected register** (specification note 841017G) and **the DMA FIFO's second 16 bytes**: no value or
   probe defines them.
 - **Hatari's other wake-up states** (ws1, ws2, ws4; P04 differs): Hatari is the only oracle, no hardware source; each state needs its own fit.
-- **The 14 known-gap probes** (P02 P04 P06 P09 P10 P12 P14 P16 P17 P18 P20 P21 P22 and P29/P30, P32/P34/P41 on the STE): Hatari's jitter,
-  lost lines, its instant USART, its unchanged ACSI DMA address, its counter ramp and shift rate; P16/P17 would also need a motor-start hook
-  in the shared `Floppy` trait. Looked at twice, none closable without a Hatari-specific fit.
-- **A switch to high resolution inside the picture and lost lines** (P09 frames 16-18, 91-119): Hatari's own behaviour, not modelled.
+- **The 6 known-gap probes left (2026-11-30).** PR #21 closed P02 P04 P06 P09 P14 P17 P18 P19 P20 P21 P22, STE P30 and Mega ST P32
+  (free-running E clock, the interrupt after an acknowledge, per-line length and 60 Hz fetch points, floppy index and spin-up as
+  Hatari's, keyboard answer delays by command, Blitter turns of 64 bus cycles from the 1987 BLiTTER manual). Hatari 2.6.1 gives another
+  dump from run to run, so each of the six is judged by the range of 30 runs plus the golden (`compare = { mode = "envelope" }`, goldens
+  `pNN-low.bin`/`pNN-high.bin` from `scenarios/envelope_goldens.py`, never committed). Each is an effect inside Hatari that shows only as
+  run-to-run spread; closing one needs a new probe aimed at it, and it may still end as "Hatari randomises this":
+  - **P10** (1 of 256 numbers outside): frame 120, Hatari loses a whole line in 17 of 31 runs. Needs a lost-line model.
+  - **P12** (1 of 768): frame 53 (60 Hz on line 62, 50 Hz on 63), the picture start is missed and Hatari still fetches part of a line
+    (counter 58-62 bytes past the base at line 120, ours the base). Needs a part-line fetch model.
+  - **P16** (about 10): the DMA status bits 3-7 at `$FF8606` (undefined in the documentation; Hatari reads `$A1`/`$93`/`$03`, here 0), and the
+    transfer starts 64-176 bytes later because Hatari sets drive A's index anew at a varying angle each time the drive is selected (its fdc
+    trace: "init index"). Restarting our index at selection was tried and reverted: it moves the boot's end and breaks P02/P09/P14/P17/P18.
+    Needs a probe of Hatari's index angle at selection.
+  - **P29** (180 of 1409): Hatari's DMA sound keeps state across a stop and a restart (its counter reads below the 8-byte prefetch after a
+    restart), so each experiment after the first is off by a constant 4-6 bytes. Keeping the FIFO across a stop was tried (180 -> 174) and
+    reverted. Needs a stop/restart probe.
+  - **P41** (1 of 10): 12.5 kHz mono counter 2 bytes above Hatari's highest; the same start state as P29.
+  - **P34** (18 of 525): loop counts 1-3 off on single frames while the Blitter shares the bus; the two shared blits end about 100 clocks
+    sooner than Hatari's.
+- **A switch to high resolution inside the picture and lost lines**: Hatari's own behaviour (it cuts the line short, it loses lines: P10
+  above), not modelled.
 - **ACSI details beyond the 1986 table** (INQUIRY/REQUEST SENSE/READ CAPACITY layouts, block count 0 = 256, error codes `$24`/`$25`): `[H?]`
   choices; needs the AHDI/ACSI specification pages that were poor scans.
 - **LMC1992 mixer meaning** (the ST wiring of input select: YM at full level for 1, 12 dB down for 0) and **the board's tone capacitors**:

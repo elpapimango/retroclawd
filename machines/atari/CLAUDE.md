@@ -189,4 +189,21 @@ modified by being read. Never committed; without the variable the tests pass and
 - Also 2026-10-24: STE DAC output filters (`src/dac.rs`: 4 poles at 40 % of the sample rate and 2 poles at 16 kHz, Butterworth by
   choice), ACSI opcodes `$05`/`$06`/`$0D`/`$15` accepted (nothing changes, `Transfer::Discard` for MODE SELECT's list). Tried and
   reverted: the sync mode reset of 0 (60 Hz) breaks the Hatari boot-phase comparisons (see `hardware-facts.md`).
-- Not modelled: a switch to high resolution inside the picture (Hatari cuts the line short; P09 frames 16-18), lost lines (P09/P10).
+- Not modelled: a switch to high resolution inside the picture (Hatari cuts the line short), lost lines (P10).
+
+## Known gaps after PR #21 (2026-11-30)
+
+- Closed: ST P02 P04 P06 P09 P14 P17 P18 P19 P20 P21 P22, STE P30, Mega ST P32. Manifests `atari-st` 45 / 3 known gaps, `atari-ste`
+  12 / 3, `atari-mega-st` 1 / 0. Rules and their facts: `docs/hardware-facts.md` "Timing (Phase 3)" (E clock free-running, interrupt
+  after an acknowledge, line length by the sync mode at its start, 60 Hz fetch 56-370, right border 370-380, keyboard answer delays by
+  command, Blitter turns of 64 bus cycles).
+- Hatari 2.6.1 varies from run to run (E-clock phase; drive A's index re-set at a varying angle at each selection). A probe whose dump
+  varies is compared with `mode = "envelope"`: every number within the range of 30 Hatari runs plus the golden (`scenarios/envelope_goldens.py
+  --key-fields` drops runs whose record layout differs; low/high goldens in `RC_GOLDENS`, never committed). The P34 loops and the DMA counter
+  are judged this way too (no fixed tolerance any more).
+- Open (each an effect inside Hatari; needs a new probe aimed at it): P10 (frame 120, Hatari loses a line), P12 (frame 53, Hatari fetches
+  part of a line after a missed picture start), P16 (DMA status bits 3-7 undefined, Hatari's index angle at drive selection; restarting
+  our index at selection breaks P02/P09/P14/P17/P18), P29 and P41 (Hatari's DMA sound keeps state across a stop and a restart; a FIFO
+  carry only took P29 from 180 to 174 outliers), P34 (loop counts 1-3 off with the Blitter sharing the bus).
+- CI runs debug builds: a test bounded by host time must bound machine time, not CPU steps (a hogging blit gives the CPU one bus cycle
+  a frame).
