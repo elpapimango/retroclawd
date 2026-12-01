@@ -175,7 +175,12 @@ fn load_with_limit(zip_bytes: &[u8], limit: u64) -> Result<NeoSet, SetError> {
             if set.p.len() == 0x80_0000 {
                 let (p1, p2) = set.p.split_at(0x40_0000);
                 let mut woven = Vec::with_capacity(set.p.len());
-                for (a, b) in p1.chunks_exact(2).zip(p2.chunks_exact(2)) {
+                for (a, b) in p1
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .zip(p2.as_chunks::<2>().0.iter())
+                {
                     woven.extend_from_slice(a);
                     woven.extend_from_slice(b);
                 }

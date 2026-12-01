@@ -280,9 +280,8 @@ impl Ym2610 {
         match reg {
             0x00 => {
                 // bit 7 set stops the channels named in bits 5-0, clear starts them (fact Y4)
-                for c in 0..6 {
+                for (c, ch) in self.adpcm_a.iter_mut().enumerate().take(6) {
                     if value & (1 << c) != 0 {
-                        let ch = &mut self.adpcm_a[c];
                         if value & 0x80 != 0 {
                             ch.playing = false;
                         } else {

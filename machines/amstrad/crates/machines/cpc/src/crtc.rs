@@ -293,8 +293,8 @@ impl Crtc {
     /// what is already stored (a real chip never held bits it can't store).
     pub fn set_crtc_type(&mut self, crtc_type: CrtcType) {
         self.crtc_type = crtc_type;
-        for register in 0..16 {
-            self.registers[register] &= crtc_type.write_mask(register);
+        for (register, value) in self.registers.iter_mut().enumerate().take(16) {
+            *value &= crtc_type.write_mask(register);
         }
     }
 

@@ -653,6 +653,7 @@ impl SegaCdExp {
                 _ => gate.hint_vector() as u8,
             }),
             0..=0x01_FFFF => Some(self.side.bios[addr as usize]),
+            0x40_0000..=0x7F_FFFF => Some(0xFF), // the mode 1 windows: nothing in a disc boot (fact C16)
             0x02_0000..=0x03_FFFF => {
                 if !gate.sub_bus_granted() {
                     return Some(0); // the sub-CPU owns program RAM: nothing answers usefully (fact C1)
@@ -692,7 +693,8 @@ impl SegaCdExp {
     fn main_write_byte(&mut self, addr: u32, v: u8) -> bool {
         let addr = alias(addr);
         match addr {
-            0..=0x01_FFFF => true, // the BIOS is ROM
+            0..=0x01_FFFF => true,         // the BIOS is ROM
+            0x40_0000..=0x7F_FFFF => true, // the mode 1 windows: nothing in a disc boot (fact C16)
             0x02_0000..=0x03_FFFF => {
                 let gate = &self.side.gate;
                 if gate.sub_bus_granted() {
@@ -798,13 +800,11 @@ impl SegaCdExp {
     }
 }
 
-/// The cartridge-boot (mode 1) windows of fact C16 show the same memory as the CD-boot map: the BIOS at `$400000`, the program
-/// RAM window at `$420000`, word RAM at `$600000`.
+/// Word RAM repeats every 256 KB up to the end of its megabyte (fact C21). The cartridge-boot (mode 1) windows at `$400000`
+/// and `$600000` are not mapped in a disc boot (fact C16, probe `windows`): they read as open bus.
 fn alias(addr: u32) -> u32 {
     match addr {
-        0x40_0000..=0x43_FFFF => addr - 0x40_0000,
-        // word RAM repeats every 256 KB up to the end of its megabyte, in both places (fact C21)
-        0x24_0000..=0x3F_FFFF | 0x60_0000..=0x7F_FFFF => 0x20_0000 | (addr & 0x3_FFFF),
+        0x24_0000..=0x3F_FFFF => 0x20_0000 | (addr & 0x3_FFFF),
         _ => addr,
     }
 }
@@ -1205,21 +1205,21 @@ mod tests {
         assert_eq!(e.read(0x74, Size::Word, 0), Some(0));
     }
 
+    /// Fact C16, probe `windows`: in a disc boot the cartridge-boot windows are not mapped; they read as open bus and a write
+    /// goes nowhere (Genesis Plus GX reads `$FFFF`, PicoDrive 0; the BIOS reads `$400100` at start-up and accepts either).
     #[test]
-    fn the_cartridge_boot_windows_show_the_same_memory() {
+    fn the_cartridge_boot_windows_are_open_bus_in_a_disc_boot() {
         let mut bios = vec![0u8; BIOS_SIZE];
         bios[0x100..0x104].copy_from_slice(b"SEGA");
         let mut e = SegaCdExp::new(bios, NTSC).unwrap();
-        assert_eq!(e.read(0x40_0100, Size::Word, 0), Some(0x5345));
         assert_eq!(e.read(0x00_0100, Size::Word, 0), Some(0x5345));
+        for window in [0x40_0100, 0x42_0010, 0x60_0000, 0x50_0000] {
+            assert_eq!(e.read(window, Size::Word, 0), Some(0xFFFF), "{window:X}");
+        }
         assert!(e.write(0x42_0010, Size::Word, 0xABCD, 0));
-        assert_eq!(e.prg_ram()[0x10], 0xAB);
+        assert_eq!(e.prg_ram()[0x10], 0);
         assert!(e.write(0x60_0000, Size::Word, 0x1234, 0));
-        assert_eq!(e.word_ram()[1], 0x34);
-        assert_eq!(e.read(0x20_0000, Size::Word, 0), Some(0x1234));
-        // the rest of the cartridge space is not answered
-        assert_eq!(e.read(0x50_0000, Size::Word, 0), None);
-        assert_eq!(e.peek(0x40_0100), b'S');
+        assert_eq!(e.word_ram()[1], 0);
     }
 
     #[test]
@@ -1228,9 +1228,8 @@ mod tests {
         for (i, w) in [0x1111u32, 0x2222, 0x3333].iter().enumerate() {
             assert!(e.write(0x20_0000 + 2 * i as u32, Size::Word, *w, 0));
         }
-        // asking for word 2 gives word 1; the cartridge-boot window behaves the same
+        // asking for word 2 gives word 1
         assert_eq!(e.dma_read_word(0x20_0004), Some(0x2222));
-        assert_eq!(e.dma_read_word(0x60_0004), Some(0x2222));
         // the BIOS area is not delayed
         assert_eq!(e.dma_read_word(0x00_0004), Some(0));
     }
@@ -1526,13 +1525,13 @@ mod tests {
         let mut stop = vec![0u8; BIOS_SIZE];
         stop[0..4].copy_from_slice(&0x00FF_FE00u32.to_be_bytes());
         stop[4..8].copy_from_slice(&0x200u32.to_be_bytes());
-        for (i, w) in [0x3039u16, 0x0050, 0x0000, 0x60FE].iter().enumerate() {
+        for (i, w) in [0x3039u16, 0x0090, 0x0000, 0x60FE].iter().enumerate() {
             stop[0x200 + 2 * i..0x202 + 2 * i].copy_from_slice(&w.to_be_bytes());
         }
         let mut m = new_machine(SegaCdConfig::new(stop, Region::Usa)).unwrap();
         m.step();
         assert!(m.halted());
-        assert!(m.take_stop_report().unwrap().contains("$500000"));
+        assert!(m.take_stop_report().unwrap().contains("$900000"));
     }
 
     #[test]

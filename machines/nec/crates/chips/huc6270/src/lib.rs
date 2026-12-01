@@ -480,10 +480,7 @@ impl Vdc {
         if !active {
             return None;
         }
-        if line == start {
-            self.bg_y = self.reg[8] & 0x1FF;
-            self.byr_reload = false;
-        } else if self.byr_reload {
+        if line == start || self.byr_reload {
             self.bg_y = self.reg[8] & 0x1FF;
             self.byr_reload = false;
         } else {
