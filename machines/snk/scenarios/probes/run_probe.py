@@ -10,6 +10,10 @@ its option `fbneo-allow-patched-romsets` it takes the set from `<system>/fbneo/p
 system folder (the BIOS copied in) under --work and leaves the RetroArch install as it is. Nothing here is committed: the
 sets, the BIOS and the outputs stay under --work.
 
+With `--mame MAME.EXE` MAME runs it as a third column: the patched set and a `neogeo.zip` (MAME's own from `roms/` beside
+MAME.EXE, else the reference's) go into a private rompath, and an autoboot Lua script writes the work RAM after the same number of frames
+(MAME loads the set with a checksum warning; nothing in its install changes).
+
 Paths: RC_NEOGEO_SETS (default machines/snk/software/sets), RC_ORACLE_CORES, RC_ORACLE_SYSTEM, RCASM.
 """
 import argparse
@@ -97,6 +101,42 @@ def run_reference(game, frames, work):
     return ram.read_bytes()
 
 
+MAME_LUA = """
+local frames, target, path = 0, %d, [[%s]]
+local function done()
+  frames = frames + 1
+  if frames == target then
+    local mem = manager.machine.devices[":maincpu"].spaces["program"]
+    local f = io.open(path, "wb")
+    for a = 0x100000, 0x1000FF do f:write(string.char(mem:read_u8(a))) end
+    f:close()
+    manager.machine:exit()
+  end
+end
+if emu.add_machine_frame_notifier then _G.rc_sub = emu.add_machine_frame_notifier(done) else emu.register_frame_done(done) end
+"""
+
+
+def run_mame(game, frames, work, mame):
+    roms = work / "mame-roms"
+    roms.mkdir(exist_ok=True)
+    bios = Path(mame).parent / "roms" / "neogeo.zip"
+    shutil.copyfile(bios if bios.exists() else SYSTEM / "fbneo" / "neogeo.zip", roms / "neogeo.zip")
+    shutil.copyfile(game, roms / "cyberlip.zip")
+    ram = work / "mame.bin"
+    if ram.exists():
+        ram.unlink()
+    lua = work / "dump.lua"
+    lua.write_text(MAME_LUA % (frames, ram))
+    cmd = [str(mame), "cyberlip", "-rompath", str(roms), "-autoboot_script", str(lua), "-nothrottle", "-video", "none",
+           "-sound", "none", "-skip_gameinfo", "-nomouse", "-window", "-cfg_directory", str(work / "mame-cfg"),
+           "-nvram_directory", str(work / "mame-nvram")]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800, cwd=str(Path(mame).parent))
+    if not ram.exists():
+        sys.exit(f"MAME wrote no RAM: {r.stdout[-1500:]} {r.stderr[-1500:]}")
+    return ram.read_bytes()
+
+
 def words(ram, swapped):
     """The first 128 words of work RAM, big-endian as the 68000 sees them."""
     b = ram[:256]
@@ -110,6 +150,7 @@ def main():
     ap.add_argument("source")
     ap.add_argument("--frames", type=int, default=600)
     ap.add_argument("--work", default=str(REPO / "target" / "neogeo-probe"))
+    ap.add_argument("--mame", help="mame.exe: add MAME as a third column")
     args = ap.parse_args()
     work = Path(args.work)
     work.mkdir(parents=True, exist_ok=True)
@@ -121,11 +162,13 @@ def main():
     ref = words(ref_raw, True)
     if ref[1] > 0x1000 and words(ref_raw, False)[1] < 0x1000:
         ref = words(ref_raw, False)
-    print(f"{'off':>5} {'ours':>6} {'ref':>6}")
+    mame = words(run_mame(game, args.frames, work, args.mame), False) if args.mame else None
+    print(f"{'off':>5} {'ours':>6} {'ref':>6}" + (f" {'mame':>6}" if mame else ""))
     for i, (a, b) in enumerate(zip(ours, ref)):
-        if a or b:
-            mark = "" if a == b else "  <>"
-            print(f"${2 * i:03X}  {a:04X}   {b:04X}{mark}")
+        c = mame[i] if mame else None
+        if a or b or c:
+            mark = "" if a == b and (c is None or c == b) else "  <>"
+            print(f"${2 * i:03X}  {a:04X}   {b:04X}" + (f"   {c:04X}" if mame else "") + mark)
 
 
 main()
