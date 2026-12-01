@@ -136,8 +136,8 @@ and Aero Fighters 2 show their screens. Sprites are shrunk with the system ROM's
 the BIOS jingle and the games' music (FM with detune, the LFO and the exact OPN envelope generator with SSG-EG, facts Y12-Y13). Also in: the timer
 interrupt (N41), the watchdog reset (N51), program banking (N47), Fatal Fury 2's protection chip (N45), NEO-CMC and the scrambled boards (N49, N53), the undecoded `$360000-$37FFFF` reading
 the open bus (N55), save states (RCST schema 6, `crates/machines/neogeo/src/state.rs`), the backup RAM file (option `backup_ram`, `none`
-to keep it in memory) and the memory card (options `memory_card FILE`, `memory_card_protect`; N56). YM2610 channel 3 special mode and CSM (Y14, 2026-11-29). Open (`machines/snk/docs/neogeo-gaps.md`):
-the raster interrupt lines. The calendar chip keeps time from the option `rtc_time` (fact N59).
+to keep it in memory) and the memory card (options `memory_card FILE`, `memory_card_protect`; N56). YM2610 channel 3 special mode and CSM (Y14, 2026-11-29). The raster interrupt lines agree with MAME 0.289 (a second reference since 2026-11-30, `scenarios/probes/run_probe.py --mame`;
+FinalBurn Neo's two extra blank-reload interrupts are its own, `machines/snk/docs/neogeo-gaps.md`). The calendar chip keeps time from the option `rtc_time` (fact N59).
 Manifest `machines/snk/neogeo.manifest.toml`: 5 pass, no gap.
 
 ## Atari 8-bit experimental support
@@ -157,8 +157,11 @@ and CAS load/execution through CIO. The sector peripherals use actual
 PIA/POKEY pins. State v5 preserves profile/MMU/Media/control phases and reads
 v1-v4 only on 800; preserve original files for rollback.
 Accurate Acid800 reaches 56/1/1 on 800 (XL-only banking fails) and 57/0/1
-on XL/XE. Reference keyboard/CAS/RMS capture and diagnostic screen parity
-remain explicit gaps (every pinned golden is reproducible: 2026-10-30, `rctools/scripts/capture_atari8bit_goldens.py`, manifests 44/0/10 each); original Atari firmware and general games are not proven.
+on XL/XE. Since 2026-11-30 typed input (S2) and a cassette boot (S3-cas) are compared with the Atari800 libretro core
+(`rctools/scripts/capture_atari8bit_libretro.py`; the standalone 7.2.1 takes no printable keys) and S7 is judged by Acid800's own
+verdict lines (`machines/atari/scenarios/acid800_verdict.py`; the reference fails 31 tests itself); S4 is compared with the core by pitch and duty cycle
+(its level is its own output scale). Manifests 58/0/2 each, the gaps being fast mode's S7 (instruction batching). Every other golden is reproducible with
+`rctools/scripts/capture_atari8bit_goldens.py` (2026-10-30); original Atari firmware and general games are not proven.
 Read the Family intakes and
 `machines/atari/docs/atari800-gaps.md` before extending it. C16/Plus4 stay parked.
 

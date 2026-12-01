@@ -6,7 +6,7 @@ The NEC family of retroclawd (`machines/nec`): the PC Engine / TurboGrafx-16 wit
 ## Status (2026-11-22)
 
 HuCards boot to their title screens: 83 of 84 games sampled across the owner's 417 files agree with Beetle PCE Fast, Mednafen's PC Engine core
-(libretro), within a mean luminance difference of 8, most within 1 (`scenarios/sweep.py`; 68 before 2026-11-27); the 1 that does not (Neutopia II: the reference ignores slow mode) is in `docs/pcengine-gaps.md`. `pcengine.manifest.toml`: 17 scenarios pass, no gap. Since 2026-11-27: the backup unit (2 KB at bank `$F7`, option `backup_ram`) and the
+(libretro), within a mean luminance difference of 8, most within 1 (`scenarios/sweep.py`; 68 before 2026-11-27); the 1 that does not (Neutopia II: the reference ignores slow mode) is in `docs/pcengine-gaps.md`. `pcengine.manifest.toml`: 18 scenarios pass, no gap (V10-sprcoll since 2026-12-01: the collision flag). Since 2026-11-27: the backup unit (2 KB at bank `$F7`, option `backup_ram`) and the
 SuperGrafx (option `supergrafx`, checked with the `sgx` test card against Beetle PCE, the accurate core). Since 2026-11-28 the CD-ROM² / Super CD-ROM² unit: machine `pcengine-cd` (see below); its open points are in `docs/pcengine-gaps.md`.
 What a reviewer should check first: `docs/review-notes.md`.
 

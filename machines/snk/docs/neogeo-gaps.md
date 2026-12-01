@@ -18,7 +18,11 @@
   Cyber-Lip (RMS of the left channel): the BIOS jingle 546 against 528 (3-8 s), the title and attract music 1255, 1629, 984 against
   1548, 1883, 1218 (10-20, 25-35, 40-50 s): about 80 percent, peaks 7-8 thousand against 12-13 thousand. The envelope rates, the
   ADPCM-A level law and ADPCM-B are `[H?]` (facts Y5-Y7); the scenario S4 only holds the BIOS's silence at start-up.
-- **Raster effects.** The timer interrupt (level 2) is raised (fact N41). **The lines are measured (2026-11-29):** FinalBurn Neo runs a patched
+- **Raster effects: closed 2026-11-30.** The blank reload without repeat fires once a frame, 10 lines after `$1F0` in the probe,
+  here and in MAME 0.289 (a second reference: `scenarios/probes/run_probe.py lspc.asm --mame mame.exe` runs the patched set from a
+  private rompath with an autoboot Lua script that writes the work RAM); FinalBurn Neo's two extra interrupts at `$0F8` and `$110` have
+  neither the wiki nor MAME behind them and are taken as that emulator's own. Phase 1 (the 30-line repeat) agrees in all three. History:
+  The timer interrupt (level 2) is raised (fact N41). **The lines are measured (2026-11-29):** FinalBurn Neo runs a patched
   set with its option `fbneo-allow-patched-romsets`, so `scenarios/probes/run_probe.py lspc.asm` puts a measuring program into Cyber-Lip and
   runs it in both (a private system folder; nothing in the RetroArch install changes). The vertical blank interrupt (counter `$1F0`), a
   repeating timer and the blank reload's line agree. **Open:** with the blank reload and no repeat (`$50`), FinalBurn Neo fires two more

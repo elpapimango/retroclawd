@@ -561,7 +561,9 @@ impl Vdc {
             self.status |= ST_OR;
         }
         let bg_line = out.to_vec();
-        let mut sprite0_mask = vec![false; out.len()];
+        // the dots the other sprites drew: sprite 0 comes last (the lowest index is drawn last), and a dot of it over one
+        // of these is a collision (fact V10: only sprite 0 collides)
+        let mut others = vec![false; out.len()];
         // draw in reverse so a lower index lands on top; `owner` records the winner for the priority test
         for &i in chosen.iter().rev() {
             let y = i32::from(self.satb[i * 4] & 0x3FF) - 64;
@@ -609,12 +611,10 @@ impl Vdc {
                     continue;
                 }
                 let d = dx as usize;
-                if i == 0 {
-                    sprite0_mask[d] = true;
-                } else if sprite0_mask[d] {
-                    if self.reg[5] & 1 != 0 {
-                        self.status |= ST_CR;
-                    }
+                if i != 0 {
+                    others[d] = true;
+                } else if others[d] && self.reg[5] & 1 != 0 {
+                    self.status |= ST_CR;
                 }
                 let behind = attr & 0x80 == 0 && bg_opaque[d];
                 // a lower-numbered sprite wins the dot even when it hides behind the background
@@ -898,6 +898,36 @@ mod tests {
                 assert_eq!(line[12], 256 + (5 << 4) + 1);
             }
         }
+    }
+
+    /// Fact V10, the `sprcoll` card in Beetle PCE Fast and Beetle PCE: sprite 0 over another sprite raises the collision
+    /// flag (with CR bit 0), two other sprites over each other do not.
+    #[test]
+    fn only_sprite_0_over_another_sprite_raises_the_collision_flag() {
+        let collided = |pair: [usize; 2]| {
+            let mut v = Vdc::new();
+            v.vram[64] = 0xFFFF; // pattern 1, row 0: 16 dots of colour 1
+            for (k, &i) in pair.iter().enumerate() {
+                v.satb[i * 4] = 64 + 10;
+                v.satb[i * 4 + 1] = 32 + 8 + 4 * k as u16;
+                v.satb[i * 4 + 2] = 1 << 1;
+                v.satb[i * 4 + 3] = 0x0080;
+            }
+            setup_reg(&mut v, 5, 0x0041); // sprites on, collision flag enabled
+            setup_reg(&mut v, 0x0B, 0x001F);
+            setup_reg(&mut v, 0x0D, 0x00EF);
+            setup_reg(&mut v, 0x0C, 0x0F02);
+            let start = v.active_start();
+            let mut line = Vec::new();
+            for l in 0..start + 12 {
+                v.start_line(l, &mut line);
+            }
+            v.read(0) & ST_CR != 0
+        };
+        assert!(collided([0, 1]), "sprite 0 and sprite 1");
+        assert!(collided([0, 5]), "sprite 0 and sprite 5");
+        assert!(!collided([1, 2]), "sprites 1 and 2");
+        assert!(!collided([5, 6]), "sprites 5 and 6");
     }
 
     #[test]

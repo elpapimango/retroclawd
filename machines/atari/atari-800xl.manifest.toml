@@ -89,33 +89,37 @@ golden_sha256 = "49203dcf0fc322d87322897435b1ce49d255f5a4478eac913dfd0c44df309f8
 id = "S2"
 kind = "screen"
 frames = 500
-args = ["--type-after", "150", "--type", "PRINT 12*34\n"]
-status = "known-gap"
-gap = { reason = "Host keyboard execution produces 408, but the reference monitor/SDL automation accepted Return and no printable characters. No typed reference golden was captured; do not substitute Host output.", evidence = "docs/atari800-gaps.md#s2-reference-keyboard" }
+args = ["--type-after", "250", "--type", "PRINT 12*34\n"]
+golden = "atari-800xl/S2-pal.png"
+golden_sha256 = "eef9c5187e19dad603848c271c50f485ce89dec6dbad3e48dd8449a84fb9ee49"
+compare = { mode = "similarity", max_mad = 0.01, normalize = true, crop = [0.08333333333333333, 0.1, 0.9166666666666666, 0.3], golden_crop = [0.023809523809523808, 0.1, 0.9761904761904762, 0.3], reason = "Rows 1-6 (banner, Ready, PRINT 12*34, 408, blank, Ready) over the 320-pixel text width; the next row is the blinking cursor. The reference is the Atari800 libretro core 7.0.0 (capture_atari8bit_libretro.py, SIO acceleration off, typed at frame 250), with its own border and palette: normalize removes only those." }
 
 [[scenario]]
 id = "S2-accurate"
 kind = "screen"
 frames = 500
-args = ["--execution-mode", "accurate", "--type-after", "150", "--type", "PRINT 12*34\n"]
-status = "known-gap"
-gap = { reason = "Local POKEY keyboard execution passes; printable reference input remains blocked and no golden is captured.", evidence = "docs/atari800-gaps.md#s2-reference-keyboard" }
+args = ["--execution-mode", "accurate", "--type-after", "250", "--type", "PRINT 12*34\n"]
+golden = "atari-800xl/S2-pal.png"
+golden_sha256 = "eef9c5187e19dad603848c271c50f485ce89dec6dbad3e48dd8449a84fb9ee49"
+compare = { mode = "similarity", max_mad = 0.01, normalize = true, crop = [0.08333333333333333, 0.1, 0.9166666666666666, 0.3], golden_crop = [0.023809523809523808, 0.1, 0.9761904761904762, 0.3], reason = "Rows 1-6 (banner, Ready, PRINT 12*34, 408, blank, Ready) over the 320-pixel text width; the next row is the blinking cursor. The reference is the Atari800 libretro core 7.0.0 (capture_atari8bit_libretro.py, SIO acceleration off, typed at frame 250), with its own border and palette: normalize removes only those." }
 
 [[scenario]]
 id = "S2-ntsc"
 kind = "screen"
 frames = 500
-args = ["--region", "ntsc", "--type-after", "150", "--type", "PRINT 12*34\n"]
-status = "known-gap"
-gap = { reason = "Local POKEY keyboard execution passes; printable reference input remains blocked and no golden is captured.", evidence = "docs/atari800-gaps.md#s2-reference-keyboard" }
+args = ["--region", "ntsc", "--type-after", "250", "--type", "PRINT 12*34\n"]
+golden = "atari-800xl/S2-ntsc.png"
+golden_sha256 = "9d082e1c9575ac18001544722304628667fe5e9770b40d5e627f250a44e281fa"
+compare = { mode = "similarity", max_mad = 0.01, normalize = true, crop = [0.08333333333333333, 0.1, 0.9166666666666666, 0.3], golden_crop = [0.023809523809523808, 0.1, 0.9761904761904762, 0.3], reason = "Rows 1-6 (banner, Ready, PRINT 12*34, 408, blank, Ready) over the 320-pixel text width; the next row is the blinking cursor. The reference is the Atari800 libretro core 7.0.0 (capture_atari8bit_libretro.py, SIO acceleration off, typed at frame 250), with its own border and palette: normalize removes only those." }
 
 [[scenario]]
 id = "S2-ntsc-accurate"
 kind = "screen"
 frames = 500
-args = ["--region", "ntsc", "--execution-mode", "accurate", "--type-after", "150", "--type", "PRINT 12*34\n"]
-status = "known-gap"
-gap = { reason = "Local POKEY keyboard execution passes; printable reference input remains blocked and no golden is captured.", evidence = "docs/atari800-gaps.md#s2-reference-keyboard" }
+args = ["--region", "ntsc", "--execution-mode", "accurate", "--type-after", "250", "--type", "PRINT 12*34\n"]
+golden = "atari-800xl/S2-ntsc.png"
+golden_sha256 = "9d082e1c9575ac18001544722304628667fe5e9770b40d5e627f250a44e281fa"
+compare = { mode = "similarity", max_mad = 0.01, normalize = true, crop = [0.08333333333333333, 0.1, 0.9166666666666666, 0.3], golden_crop = [0.023809523809523808, 0.1, 0.9761904761904762, 0.3], reason = "Rows 1-6 (banner, Ready, PRINT 12*34, 408, blank, Ready) over the 320-pixel text width; the next row is the blinking cursor. The reference is the Atari800 libretro core 7.0.0 (capture_atari8bit_libretro.py, SIO acceleration off, typed at frame 250), with its own border and palette: normalize removes only those." }
 
 [[scenario]]
 id = "S3-program"
@@ -261,12 +265,12 @@ id = "S7"
 kind = "memory"
 frames = 5000
 files = { disk = "atari/software/diagnostics/acid800.atr" }
-start = 40000
-len = 960
-golden = "atari-800xl/S7-pal.bin"
-golden_sha256 = "e0df7accaac52db57435098159bd0764afe8d06bf14d664bb5d7967e70f178c5"
+start = 40840
+len = 80
+golden = "atari-800xl/S7-verdict.bin"
+golden_sha256 = "033e397f8d6ea807ce05621de1ffa9de1ec10846dcd128a29da73dafad2ed363"
 status = "known-gap"
-gap = { reason = "Acid800 completes: fast 44 passed/13 failed/1 skipped versus the independently captured Atari800 XL/XE result. Instruction batching retains 13 phase failures; XL banking passes. The reference itself fails hardware tests, so its screen is not a conformance target.", evidence = "docs/atari800-gaps.md#xlxe-and-media-close-out" }
+gap = { reason = "Acid800 is the judge (its verdict lines; the Atari800 7.2.1 screen is not a conformance target, it fails 31 tests itself). Fast mode completes 44 passed/13 failed/1 skipped: instruction batching keeps 13 phase-sensitive failures (CPU NMI/BRK, WSYNC, DLI and DMA timing, POKEY IRQ/init timing, P/M DMA). Accurate mode passes; fast mode is not meant to.", evidence = "docs/atari800-gaps.md#xlxe-and-media-close-out" }
 
 [[scenario]]
 id = "S7-accurate"
@@ -274,12 +278,10 @@ kind = "memory"
 frames = 5000
 files = { disk = "atari/software/diagnostics/acid800.atr" }
 args = ["--execution-mode", "accurate"]
-start = 40000
-len = 960
-golden = "atari-800xl/S7-pal.bin"
-golden_sha256 = "e0df7accaac52db57435098159bd0764afe8d06bf14d664bb5d7967e70f178c5"
-status = "known-gap"
-gap = { reason = "Acid800 completes: accurate 57 passed/0 failed/1 skipped. All applicable hardware tests, including XL banking, pass. Atari800 7.2.1 retains hardware failures, so the preserved full reference screen differs. No golden or tolerance is changed.", evidence = "docs/atari800-gaps.md#xlxe-and-media-close-out" }
+start = 40840
+len = 80
+golden = "atari-800xl/S7-verdict.bin"
+golden_sha256 = "033e397f8d6ea807ce05621de1ffa9de1ec10846dcd128a29da73dafad2ed363"
 
 [[scenario]]
 id = "S7-ntsc"
@@ -287,12 +289,12 @@ kind = "memory"
 frames = 5000
 files = { disk = "atari/software/diagnostics/acid800.atr" }
 args = ["--region", "ntsc"]
-start = 40000
-len = 960
-golden = "atari-800xl/S7-ntsc.bin"
-golden_sha256 = "e0df7accaac52db57435098159bd0764afe8d06bf14d664bb5d7967e70f178c5"
+start = 40840
+len = 80
+golden = "atari-800xl/S7-verdict.bin"
+golden_sha256 = "033e397f8d6ea807ce05621de1ffa9de1ec10846dcd128a29da73dafad2ed363"
 status = "known-gap"
-gap = { reason = "NTSC Acid800 completes: fast 44 passed/13 failed/1 skipped, identical to PAL. Fast execution remains instruction-batched; the reference screen is not a hardware conformance target.", evidence = "docs/atari800-gaps.md#xlxe-and-media-close-out" }
+gap = { reason = "Acid800 is the judge (its verdict lines; the Atari800 7.2.1 screen is not a conformance target, it fails 31 tests itself). Fast mode completes 44 passed/13 failed/1 skipped: instruction batching keeps 13 phase-sensitive failures (CPU NMI/BRK, WSYNC, DLI and DMA timing, POKEY IRQ/init timing, P/M DMA). Accurate mode passes; fast mode is not meant to.", evidence = "docs/atari800-gaps.md#xlxe-and-media-close-out" }
 
 [[scenario]]
 id = "S7-ntsc-accurate"
@@ -300,13 +302,10 @@ kind = "memory"
 frames = 5000
 files = { disk = "atari/software/diagnostics/acid800.atr" }
 args = ["--region", "ntsc", "--execution-mode", "accurate"]
-start = 40000
-len = 960
-golden = "atari-800xl/S7-ntsc.bin"
-golden_sha256 = "e0df7accaac52db57435098159bd0764afe8d06bf14d664bb5d7967e70f178c5"
-status = "known-gap"
-gap = { reason = "NTSC Acid800 completes: accurate 57 passed/0 failed/1 skipped, identical to PAL. All applicable hardware tests, including XL banking, pass. The independently captured reference still fails applicable hardware tests; preserve its original golden.", evidence = "docs/atari800-gaps.md#xlxe-and-media-close-out" }
-
+start = 40840
+len = 80
+golden = "atari-800xl/S7-verdict.bin"
+golden_sha256 = "033e397f8d6ea807ce05621de1ffa9de1ec10846dcd128a29da73dafad2ed363"
 # Both reference Regions and both Media paths independently reproduce the same
 # complete 256-byte pattern as S3 raw Program; the pinned bytes are unchanged.
 [[scenario]]
@@ -513,17 +512,85 @@ golden = "atari-800xl/S3-xfd-ntsc.bin"
 golden_sha256 = "7aefa1511529d5ae13d675c4f032d61d5b0c3df71a31e179d3384c7a8ae734dd"
 
 [[scenario]]
-id = "S3-cas-reference"
+id = "S3-cas"
 kind = "memory"
-frames = 1500
+frames = 2000
+files = { tape = "atari/software/scenarios/atari800-boot.cas" }
+actions = ["0:key_down=Start", "60:key_up=Start", "120:key_down=Space", "126:key_up=Space"]
 start = 16384
 len = 256
-status = "known-gap"
-gap = { reason = "All four real replacement OS profiles load and execute a cassette Program through CIO and actual motor/serial pins. A matching reference CIO automation/golden is not captured; a separate boot-tape fixture did not execute. CAS boot and reference acceptance are not claimed.", evidence = "docs/atari800-gaps.md#xlxe-and-media-close-out" }
+golden = "atari-800xl/S3-cas-pal.bin"
+golden_sha256 = "7aefa1511529d5ae13d675c4f032d61d5b0c3df71a31e179d3384c7a8ae734dd"
 
 [[scenario]]
-id = "S4-reference-rms"
+id = "S3-cas-accurate"
+kind = "memory"
+frames = 2000
+files = { tape = "atari/software/scenarios/atari800-boot.cas" }
+args = ["--execution-mode", "accurate"]
+actions = ["0:key_down=Start", "60:key_up=Start", "120:key_down=Space", "126:key_up=Space"]
+start = 16384
+len = 256
+golden = "atari-800xl/S3-cas-pal.bin"
+golden_sha256 = "7aefa1511529d5ae13d675c4f032d61d5b0c3df71a31e179d3384c7a8ae734dd"
+
+[[scenario]]
+id = "S3-cas-ntsc"
+kind = "memory"
+frames = 2000
+files = { tape = "atari/software/scenarios/atari800-boot.cas" }
+args = ["--region", "ntsc"]
+actions = ["0:key_down=Start", "60:key_up=Start", "120:key_down=Space", "126:key_up=Space"]
+start = 16384
+len = 256
+golden = "atari-800xl/S3-cas-ntsc.bin"
+golden_sha256 = "7aefa1511529d5ae13d675c4f032d61d5b0c3df71a31e179d3384c7a8ae734dd"
+
+[[scenario]]
+id = "S3-cas-ntsc-accurate"
+kind = "memory"
+frames = 2000
+files = { tape = "atari/software/scenarios/atari800-boot.cas" }
+args = ["--region", "ntsc", "--execution-mode", "accurate"]
+actions = ["0:key_down=Start", "60:key_up=Start", "120:key_down=Space", "126:key_up=Space"]
+start = 16384
+len = 256
+golden = "atari-800xl/S3-cas-ntsc.bin"
+golden_sha256 = "7aefa1511529d5ae13d675c4f032d61d5b0c3df71a31e179d3384c7a8ae734dd"
+
+# The same tone against the Atari800 libretro core (7.0.0, the XEX, SIO acceleration off; `rc-scenarios audio` over 2-10 s):
+# 209.72 Hz PAL / 211.65 Hz NTSC, duty 49.99-50.00%. Its level (0.144 peak to peak for one channel at volume 15, here 0.250) is
+# that emulator's own output scale, not the hardware's, so only what a scale cannot change is compared: the pitch (0.1%) and
+# the duty cycle (0.5 points: a 210-sample period quantizes it to about 0.5%).
+
+[[scenario]]
+id = "S4-reference"
 kind = "audio"
 frames = 150
-status = "known-gap"
-gap = { reason = "S4 checks documented pitch and an audible signal, not reference RMS. Reference recording and analogue mixer calibration remain unverified.", evidence = "docs/atari800-gaps.md#s4-audio-and-s6-timing-limits" }
+files = { program = "atari/software/scenarios/atari800-program.bin" }
+args = ["--org", "0x2000"]
+audio = { from_s = 0.5, to_s = 2.0, tone_hz = 209.72, tone_tolerance_pct = 0.1, min_amplitude = 0.01, duty_pct = 50.0, duty_tolerance_pct = 0.5 }
+
+[[scenario]]
+id = "S4-reference-accurate"
+kind = "audio"
+frames = 150
+files = { program = "atari/software/scenarios/atari800-program.bin" }
+args = ["--execution-mode", "accurate", "--org", "0x2000"]
+audio = { from_s = 0.5, to_s = 2.0, tone_hz = 209.72, tone_tolerance_pct = 0.1, min_amplitude = 0.01, duty_pct = 50.0, duty_tolerance_pct = 0.5 }
+
+[[scenario]]
+id = "S4-reference-ntsc"
+kind = "audio"
+frames = 150
+files = { program = "atari/software/scenarios/atari800-program.bin" }
+args = ["--region", "ntsc", "--org", "0x2000"]
+audio = { from_s = 0.5, to_s = 2.0, tone_hz = 211.65, tone_tolerance_pct = 0.1, min_amplitude = 0.01, duty_pct = 50.0, duty_tolerance_pct = 0.5 }
+
+[[scenario]]
+id = "S4-reference-ntsc-accurate"
+kind = "audio"
+frames = 150
+files = { program = "atari/software/scenarios/atari800-program.bin" }
+args = ["--region", "ntsc", "--execution-mode", "accurate", "--org", "0x2000"]
+audio = { from_s = 0.5, to_s = 2.0, tone_hz = 211.65, tone_tolerance_pct = 0.1, min_amplitude = 0.01, duty_pct = 50.0, duty_tolerance_pct = 0.5 }

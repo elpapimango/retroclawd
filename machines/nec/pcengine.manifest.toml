@@ -188,3 +188,16 @@ golden = "pcengine/SGX-win-b.png"
 golden_sha256 = "f78318c9552937133f9a21fd5cb355ff0485f51578c9cb6581673a80aa82a7cd"
 compare = { mode = "similarity", max_mad = 2.5, reason = "another emulator's rasterisation after scaling 256 to 512 columns: sprite and window edges fall on other dots (measured 0.3-1.8)" }
 # windows $C0/$80: the same regions the other way round
+
+# Fact V10: which sprites raise the collision flag. The sprcoll card (scenarios/cards/sprcoll.asm, built by build.py) ORs the
+# status over three frames in four layouts (sprites 1+2, 0+1, 5+6, 0+5 overlapping) into $2040-$2043; Beetle PCE Fast and
+# Beetle PCE both give $20 $21 $20 $21: only sprite 0 collides. Golden: the reference's work RAM $40-$4F at frame 60.
+[[scenario]]
+id = "V10-sprcoll"
+kind = "memory"
+frames = 60
+files = { rom = "nec/software/scenarios/pce-sprcoll.pce" }
+start = 8256
+len = 16
+golden = "pcengine/V10-sprcoll.bin"
+golden_sha256 = "99ea358721d8989935364f65e20fb077a9f862f09b8e381e01141bee0916f1ad"

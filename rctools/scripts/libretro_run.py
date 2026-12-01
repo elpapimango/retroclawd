@@ -12,6 +12,10 @@ RetroArch installation), and usable with any libretro core.
 The input script has one line per change: `FRAME BUTTON[,BUTTON...]` (RetroPad names: b y select start up down left right
 a x l r; `-` for none). The buttons stay held from FRAME until the next line. Port 1 only.
 
+--type FRAME:TEXT types TEXT on the keyboard from frame FRAME, each character held for --type-hold frames with as many up
+after it (`\n` is Return; a capital or a shifted US symbol holds Shift with it). Both ways a core reads the keyboard are
+served: the keyboard callback it registers and RETRO_DEVICE_KEYBOARD polling.
+
 --out-ram writes RETRO_MEMORY_SYSTEM_RAM (see --swap16) after the last frame, --ram-at writes it after frame N (1-based).
 Core, ROM and system files are untrusted input to this script: nothing in them is printed.
 """
@@ -47,6 +51,35 @@ ENV_SET_SYSTEM_AV_INFO = 32
 ENV_SET_CONTROLLER_INFO = 35
 ENV_SET_GEOMETRY = 37
 ENV_GET_LANGUAGE = 39
+
+RETROK_LSHIFT, RETROK_RETURN = 304, 13
+# US layout: the shifted symbols and the key that makes each.
+SHIFTED = {'!': '1', '@': '2', '#': '3', '$': '4', '%': '5', '^': '6', '&': '7', '*': '8', '(': '9', ')': '0', '_': '-',
+           '+': '=', '{': '[', '}': ']', '|': '\\', ':': ';', '"': "'", '<': ',', '>': '.', '?': '/', '~': '`'}
+KEYBOARD_CB = ctypes.CFUNCTYPE(None, ctypes.c_bool, ctypes.c_uint, ctypes.c_uint32, ctypes.c_uint16)
+
+
+def key_events(start, text, hold, raw_symbols=False):
+    """(frame, down, keycode, character) for typing `text` from frame `start`: each key held `hold` frames, then up as long."""
+    out, f = [], start
+    for ch in text:
+        if ch == "\n":
+            code, shift = RETROK_RETURN, False
+        elif ch.isalpha():
+            code, shift = ord(ch.lower()), ch.isupper()
+        elif ch in SHIFTED and not raw_symbols:
+            code, shift = ord(SHIFTED[ch]), True
+        else:
+            code, shift = ord(ch), False
+        if shift:
+            out.append((f, True, RETROK_LSHIFT, 0))
+        out.append((f, True, code, ord(ch) if ch != "\n" else 13))
+        out.append((f + hold, False, code, 0))
+        if shift:
+            out.append((f + hold, False, RETROK_LSHIFT, 0))
+        f += 2 * hold
+    return out
+
 
 BUTTON_IDS = {
     "b": 0, "y": 1, "select": 2, "start": 3, "up": 4, "down": 5, "left": 6, "right": 7,
@@ -209,9 +242,13 @@ class Frontend:
                     self.declared[arr[i].key.decode()] = (arr[i].value or b"").decode(errors="replace")
                     i += 1
                 return True
+            if cmd == ENV_SET_KEYBOARD_CALLBACK:
+                fn = ctypes.cast(data, ctypes.POINTER(ctypes.c_void_p))[0]
+                self.key_cb = KEYBOARD_CB(fn) if fn else None
+                return True
             if cmd in (ENV_SET_INPUT_DESCRIPTORS, ENV_SET_CONTROLLER_INFO, ENV_SET_GEOMETRY,
                        ENV_SET_SYSTEM_AV_INFO, ENV_SET_PERFORMANCE_LEVEL, ENV_SET_SUPPORT_NO_GAME, ENV_SET_ROTATION,
-                       ENV_SET_MESSAGE, ENV_SET_KEYBOARD_CALLBACK):
+                       ENV_SET_MESSAGE):
                 return True
             if cmd == ENV_GET_LANGUAGE:
                 ctypes.cast(data, ctypes.POINTER(ctypes.c_uint))[0] = 0
@@ -264,12 +301,16 @@ class Frontend:
             if device == 4 and self.gun_port >= 0:  # RETRO_DEVICE_LIGHTGUN
                 x, y, trigger = self.gun
                 return {13: x, 14: y, 15: 0, 2: trigger & 1, 3: (trigger >> 1) & 1, 4: (trigger >> 2) & 1}.get(ident, 0)
+            if device == 3:  # RETRO_DEVICE_KEYBOARD: the key codes held now
+                return 1 if ident in self.keys_down else 0
             if device == 2 and port == self.mouse_port:  # RETRO_DEVICE_MOUSE
                 if ident in (0, 1):
                     return self.mouse_delta[ident]
                 return {2: self.mouse_buttons & 1, 3: (self.mouse_buttons >> 1) & 1, 6: (self.mouse_buttons >> 2) & 1}.get(ident, 0)
             return 0
 
+        self.key_cb = None
+        self.keys_down = set()
         self.mouse_port = -1
         self.gun_port = -1
         self.gun = (0, 0, 0)
@@ -287,6 +328,14 @@ class Frontend:
     def load(self, rom_path):
         info = SystemInfo()
         self.core.retro_get_system_info(ctypes.byref(info))
+        if rom_path is None:
+            # No content: the machine boots on its own (a core that declared it supports that).
+            if not self.core.retro_load_game(None):
+                raise SystemExit("the core refused to start without content")
+            av = AvInfo()
+            self.core.retro_get_system_av_info(ctypes.byref(av))
+            self.av = av
+            return
         game = GameInfo()
         self.rom_bytes = open(rom_path, "rb").read()
         self.rom_buf = ctypes.create_string_buffer(self.rom_bytes, len(self.rom_bytes))
@@ -316,6 +365,16 @@ class Frontend:
         if not self.core.retro_serialize(buf, size):
             return b""
         return buf.raw
+
+    def key(self, down, code, char):
+        """A key event: held for polling, and handed to the core's keyboard callback if it registered one."""
+        if down:
+            self.keys_down.add(code)
+        else:
+            self.keys_down.discard(code)
+        if self.key_cb:
+            mods = 1 if RETROK_LSHIFT in self.keys_down else 0
+            self.key_cb(down, code, char, mods)
 
     def run(self):
         self.core.retro_run()
@@ -350,6 +409,13 @@ def main():
                     "pixel X,Y of a WIDTH x HEIGHT picture (default 256x224); buttons are letters t a b for trigger, aux a, aux b")
     ap.add_argument("--mouse", action="append", default=[],
                     help="FRAME:DX,DY[:lrm]: the mouse moves by DX,DY during that frame; letters l r m hold buttons then")
+    ap.add_argument("--no-game", action="store_true", help="start the core without content (a machine that boots on its own)")
+    ap.add_argument("--type", action="append", default=[], help="FRAME:TEXT: type TEXT on the keyboard from frame FRAME")
+    ap.add_argument("--symbols", choices=["us", "raw"], default="us",
+                    help="how a symbol is typed: us (its US key with Shift) or raw (its own key code, e.g. RETROK_ASTERISK)")
+    ap.add_argument("--key-hold", action="append", default=[],
+                    help="FROM:TO:CODE: hold the keyboard key with this RETROK code from frame FROM until frame TO (e.g. 285, F4)")
+    ap.add_argument("--type-hold", type=int, default=3, help="frames each typed key is held (and released)")
     ap.add_argument("--unload", action="store_true",
                     help="unload the game and deinit the core at the end, as a frontend does on exit (cores write their "
                          "save files then, e.g. FinalBurn Neo's memory card, into --system-dir)")
@@ -361,18 +427,18 @@ def main():
     options = dict(o.split("=", 1) for o in args.option)
     fe = Frontend(args.core, args.system_dir, options)
     fe.swap16 = args.swap16
-    if args.info or not args.rom:
+    if args.info or not (args.rom or args.no_game):
         info = SystemInfo()
         fe.core.retro_get_system_info(ctypes.byref(info))
         print(info.name.decode(), info.version.decode())
-        if not args.rom:
+        if not (args.rom or args.no_game):
             return
     if args.list_options:
-        fe.load(args.rom)
+        fe.load(None if args.no_game else args.rom)
         for k, v in fe.declared.items():
             print(k, "=", v)
         return
-    fe.load(args.rom)
+    fe.load(None if args.no_game else args.rom)
     if args.info:
         print("fps %.6f rate %.1f %dx%d" % (fe.av.timing.fps, fe.av.timing.sample_rate, fe.av.geometry.base_width,
                                             fe.av.geometry.base_height))
@@ -402,7 +468,17 @@ def main():
     ram_at = {int(s.split(":", 1)[0]): s.split(":", 1)[1] for s in args.ram_at}
     save_at = {int(s.split(":", 1)[0]): s.split(":", 1)[1] for s in args.save_at}
     vram_at = {int(s.split(":", 1)[0]): s.split(":", 1)[1] for s in args.vram_at}
+    keys = []
+    for t in args.type:
+        f, text = t.split(":", 1)
+        keys += key_events(int(f), text.replace("\\n", "\n"), args.type_hold, args.symbols == "raw")
+    for k in args.key_hold:
+        start, end, code = (int(x) for x in k.split(":"))
+        keys += [(start, True, code, 0), (end, False, code, 0)]
     for n in range(1, args.frames + 1):
+        for frame, down, code, char in keys:
+            if frame == n:
+                fe.key(down, code, char)
         for frame, mask in steps:
             if frame <= n:
                 fe.pad = mask

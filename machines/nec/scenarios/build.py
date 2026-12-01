@@ -9,6 +9,7 @@ the same. Output goes to the git-ignored `machines/nec/software/scenarios/` fold
 Cards:
   pce-tone.pce    channel 0 plays a 32-step square wave at register value $0FE (440.4 Hz) at full volume.
   pce-input.pce   shows the first pad's eight buttons as eight bars on the background layer (S2).
+  pce-sprcoll.pce the collision flag with sprite 0 and with two other sprites over each other (rcld only).
   pce-sgx-*.sgx   SuperGrafx cards (`cards/sgx.asm`): both video controllers draw, the priority controller's mode and windows
                   differ per card. Built with rcld only (the Python assembler has no SuperGrafx card).
 """
@@ -260,6 +261,10 @@ CARDS = {
     "pce-timer5i.pce": ("timer", ["RELOAD=5", "IRQ=1"]),
     "pce-timer0a.pce": ("timer", ["RELOAD=0", "ACK=1"]),
     "pce-timer5a.pce": ("timer", ["RELOAD=5", "ACK=1"]),
+    # which sprites raise the collision flag (fact V10): four status bytes at $2040
+    "pce-sprcoll.pce": ("sprcoll", []),
+    # how long the VRAM and sprite table DMAs take, in status polls (evidence only: the references disagree)
+    "pce-dmatime.pce": ("dmatime", []),
     # SuperGrafx: modes 0, 1 and 2 everywhere (region 3, both windows 0), then two window layouts with the four
     # regions showing nothing / VDC 1 / VDC 2 / both
     "pce-sgx-mode0.sgx": ("sgx", ["VPC8=0", "VPC9=0x30"]),

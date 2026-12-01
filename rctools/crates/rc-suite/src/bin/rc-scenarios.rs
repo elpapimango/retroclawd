@@ -31,7 +31,8 @@ enum Cmd {
     },
     /// Print the SHA-256 of files, for pinning goldens.
     Hash { files: Vec<PathBuf> },
-    /// Measure a `.wav` (16-bit mono PCM): the level and the strongest tone, for writing an `audio` expectation from a reference.
+    /// Measure a `.wav` (16-bit PCM, the first channel of a stereo file): the level, the strongest tone and the duty cycle, for
+    /// writing an `audio` expectation from a reference.
     Audio {
         file: PathBuf,
         #[arg(long, default_value_t = 0.0)]
@@ -101,18 +102,25 @@ reason = \"cli\""
             lo,
             hi,
         } => {
-            let audio = rc_suite::Audio::read(&file)?;
+            let whole = rc_suite::Audio::read(&file)?;
+            // A stereo file is measured on its first channel.
+            let audio = if whole.channels > 1 {
+                whole.channel(0)?
+            } else {
+                whole
+            };
             let end = to.min(audio.samples.len() as f64 / f64::from(audio.rate));
             let coarse = audio.dominant(lo, hi.min(f64::from(audio.rate) / 2.0), from, end);
             let (freq, amp) = audio.peak(coarse * 0.99, coarse * 1.01, from, end);
             println!(
-                "{}: {} Hz, {:.2} s analysed, rms {:.4}, strongest tone {:.2} Hz at amplitude {:.4}",
+                "{}: {} Hz, {:.2} s analysed, rms {:.4}, strongest tone {:.2} Hz at amplitude {:.4}, duty {:.2}%",
                 file.display(),
                 audio.rate,
                 end - from,
                 audio.rms(from, end),
                 freq,
-                amp
+                amp,
+                audio.duty(from, end) * 100.0
             );
             Ok(true)
         }

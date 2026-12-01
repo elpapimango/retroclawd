@@ -385,6 +385,21 @@ impl Audio {
             .sqrt()
     }
 
+    /// The share of the samples from `from_s` to `to_s` above the midpoint of the wave's two levels (0.5 for a square wave
+    /// high half the time). The levels are the 1st and 99th percentiles, so a filtered output that rings past them for a
+    /// few samples at each edge does not move the midpoint; unlike the RMS this does not depend on the output's scale.
+    pub fn duty(&self, from_s: f64, to_s: f64) -> f64 {
+        let w = self.window(from_s, to_s);
+        if w.is_empty() {
+            return 0.0;
+        }
+        let mut sorted = w.to_vec();
+        sorted.sort_by(f32::total_cmp);
+        let at = |p: f64| sorted[((sorted.len() - 1) as f64 * p) as usize];
+        let mid = (at(0.01) + at(0.99)) / 2.0;
+        w.iter().filter(|&&x| x > mid).count() as f64 / w.len() as f64
+    }
+
     /// The amplitude of a sine of `freq` Hz in the samples from `from_s` to `to_s` (a single-bin Goertzel/DFT): a square
     /// wave of that frequency and peak `p` reads about `4p/pi`, a tone at another frequency near zero.
     pub fn tone(&self, freq: f64, from_s: f64, to_s: f64) -> f64 {
@@ -963,6 +978,41 @@ mod audio_tests {
         let (f, a) = audio.peak(515.0, 525.0, 0.5, 1.5);
         assert!((f - 520.8).abs() < 0.3, "found {f}");
         assert!((a - 0.5).abs() < 0.05, "amplitude {a}");
+    }
+
+    fn square(freq: f64, duty: f64, low: f32, high: f32, rate: u32, seconds: f64) -> Audio {
+        let samples = (0..(f64::from(rate) * seconds) as usize)
+            .map(|n| {
+                let phase = (n as f64 * freq / f64::from(rate)).fract();
+                if phase < duty { high } else { low }
+            })
+            .collect();
+        Audio {
+            rate,
+            samples,
+            channels: 1,
+        }
+    }
+
+    #[test]
+    fn duty_is_the_share_of_the_wave_spent_high() {
+        let half = square(210.0, 0.5, 0.1, 0.35, 44100, 1.0);
+        assert!((half.duty(0.0, 1.0) - 0.5).abs() < 0.01);
+        let quarter = square(210.0, 0.25, -0.2, 0.0, 44100, 1.0);
+        assert!((quarter.duty(0.0, 1.0) - 0.25).abs() < 0.01);
+    }
+
+    #[test]
+    fn duty_ignores_a_few_overshooting_samples_at_the_edges() {
+        // A filtered output rings past both levels at each edge; the levels come from the 1st and 99th
+        // percentiles, so the midpoint stays between the plateaus.
+        let mut ringing = square(210.0, 0.5, 0.0, 0.144, 44100, 1.0);
+        for n in 1..ringing.samples.len() {
+            if ringing.samples[n] > ringing.samples[n - 1] {
+                ringing.samples[n] = 0.9;
+            }
+        }
+        assert!((ringing.duty(0.0, 1.0) - 0.5).abs() < 0.01);
     }
 }
 

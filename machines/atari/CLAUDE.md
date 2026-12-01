@@ -61,8 +61,9 @@ crates/plugin-dlls/atari-8bit/       thin export only
 Read `atari-800.intake.toml` and `docs/atari800-gaps.md` before changing the
 8-bit Machine; do not infer its hardware from the ST. Sources: Altirra Hardware
 Reference 2026-01-02 chapters 2/4/5/6/14 and pinned Atari800 7.2.1.
-Each `atari-*.manifest.toml` records both Regions and modes; reference input,
-cassette, RMS and diagnostic mismatches remain evidence-backed gaps.
+Each `atari-*.manifest.toml` records both Regions and modes. S2 (typed BASIC) and S3-cas (cassette boot, START held at
+power-on) come from the Atari800 libretro core (`rctools/scripts/capture_atari8bit_libretro.py`, SIO acceleration off), S7 is
+Acid800's own verdict (`scenarios/acid800_verdict.py`), S4-reference the core's pitch and duty cycle; fast mode's S7 remains a gap.
 `atari-media` owns strict ATR/XFD, CAS, CAR/raw cartridge and XEX formats without
 a Machine dependency. The Machine owns ordered INITAD/RUNAD, two writable sector
 peripherals and motor-gated cassette playback on actual PIA/POKEY pins.

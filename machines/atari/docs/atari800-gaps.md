@@ -45,7 +45,9 @@ No game/demo/application compatibility claim follows from these small scenarios.
 `rctools/scripts/capture_atari8bit_goldens.py MACHINE` recaptures all 46 goldens of the four manifests with the reference
 (S1 picture and screen memory, S3 program/cartridge/disk, S7 Acid800) and **every SHA-256 equals the pinned `golden_sha256`**. The four
 manifests then run 44 passed, 0 failed, 10 known gaps each (the gaps are the documented ones: S2/S3 CAS/S4 reference RMS and the
-S7 Acid800 comparison against a reference that itself fails hardware tests). Original Atari OS dumps exist on the author's machine
+S7 Acid800 comparison against a reference that itself fails hardware tests). **Since 2026-11-30** (S2 and S3-cas from the libretro core, S7 by
+Acid800's verdict) each runs 58 passed, 0 failed, 2 known gaps: S7 and S7-ntsc in fast mode (S4-reference-rms became the four S4-reference
+waveform rows the same day). Original Atari OS dumps exist on the author's machine
 (`REV02(800XL-65XE-130XE)`, `Atari OS vB`, `BASIC revC`) but are not what the manifests pin, so they stay untested here.
 
 Reference: Atari800 7.2.1 Win64, source
@@ -85,19 +87,19 @@ compares content, not the currently uncalibrated GTIA hue.
 
 ## S2 reference keyboard
 
-The reference's own screenshots and RAM captures establish the blocker:
-posting Win32 key-down/up messages between monitor-controlled frames produces
-no printable characters; Return advances the input cursor. Explicit WM_CHAR
-messages and bringing the matching SDL window to the foreground did not fix
-printable input. Private artifacts are `reference-screen-monitor.txt`,
-`screenshot-ram.bin` and the corresponding native PNG; local Host artifacts
-are `host-typed.png` and screen RAM at `$9C40`.
+**Closed 2026-11-30.** The standalone Atari800 7.2.1 takes no printable keys from its monitor or SDL automation (posted
+key messages, WM_CHAR and a foreground SDL window all failed; only Return moved the cursor), so S2 is captured with the same
+emulator as a libretro core instead: Atari800 7.0.0 4e7fbc7 (RetroArch's `atari800_libretro.dll`), driven by
+`rctools/scripts/libretro_run.py --type` through the core's keyboard callback, a black box run without content.
+`rctools/scripts/capture_atari8bit_libretro.py MACHINE` makes `S2-pal.png` and `S2-ntsc.png`: the core's built-in AltirraOS and
+Altirra BASIC 1.59 (the banner equals ours), `atari800_sioaccel = disabled`, 336x240.
 
-The Host screen contains the real BASIC line `PRINT 12*34` and result `408`.
-The reference screen still contains only the initial banner, Ready and moved
-cursor, so it is **not** a valid typed golden. The manifest omits that golden,
-reports S2 as not run, and never substitutes the Host's picture. Further work
-must use a working reference input path and capture the actual result.
+SIO acceleration matters: with it the core skips the OS's boot attempt on the absent disk and takes keys from about frame 40;
+without it the OS waits for its serial time-outs, and keys typed before about frame 185 are lost in the core exactly as in
+retroclawd (checked key by key, typing `ABCDEFGH` from frames 140, 160, 170, 180, 190: the same letters survive in both). The old
+scenario typed from frame 150 and lost `PRINT `; S2 now types from frame 250. The four profiles' goldens are byte-identical (the
+core has no 65XE; it is captured as an 800XL). The comparison is `similarity` over rows 1-6 (banner, Ready, the line, 408, Ready),
+normalized for palette and border; typing `PRINT 12*35` instead fails all four variants (0.40 against 0.01 allowed).
 
 ## S3 Media and State
 
@@ -157,11 +159,26 @@ silently repaired. Its exact development schema is unverified. A separate
 build of the old published Plugin for additional binary-to-binary proof was
 blocked by execution approval; do not treat that additional check as passed.
 
+**Cassette boot (S3-cas, 2026-11-30).** `scenarios/atari800/make_cas.py` wraps the same one-record boot program as the ATR
+(`atari800-boot.bin`) into `atari800-boot.cas` (FUJI, 600 baud, a 20 s leader, one full record, an end-of-file record).
+Holding START from power-on to frame 60 and pressing Space at frame 120 boots it through the OS's cassette path, and the program
+writes the S3 pattern: in retroclawd on every profile, region and mode, and in the Atari800 libretro core (`capture_atari8bit_libretro.py
+--cas`, the same keys: the core's F4 is START). The core's own `atari800_cassboot` option is not used: on its 400/800 it does not
+hold START and the tape is never read. Every capture has the S3 hash below. The earlier failed cassette boot attempt had no
+end-of-file record and no boot header; CIO loading through `C:` is still covered by the firmware test.
+
 State v5 and the supported CAS/CAR/XFD/D2 surfaces are described in the close-out
 below. Unsupported Media requests return an explicit Plugin error. No silent
 loader trap or generic PRG parser is used as an Atari format implementation.
 
 ## S4 audio and S6 timing limits
+
+**Against the reference (2026-11-30).** The same tone program, run as its XEX in the Atari800 libretro core (SIO acceleration off),
+measures 209.72 Hz PAL and 211.65 Hz NTSC (the 800 too), duty 49.99-50.00%, RMS 0.0721 (0.144 peak to peak for one channel at
+volume 15); here 209.68 / 211.68 Hz, duty 49.95-49.98%, RMS 0.1250 (0.250). The level is each emulator's own output scale and
+neither is the hardware's analogue level, so the old `S4-reference-rms` gap became four `S4-reference` rows that compare what no
+scale changes: the pitch within 0.1% and the duty cycle within 0.5 points (`rc-suite`'s `duty_pct`). Expecting 40% fails them.
+Absolute level and analogue mixing stay unverified, as below.
 
 The raw Program selects AUDF1=150, AUDC1=$AF, AUDCTL=0, SKCTL=3 and STIMER.
 Altirra Hardware Reference chapter 5 gives pure tone
@@ -180,6 +197,13 @@ integer clock divided by the raster period. This is a stated rounding limit,
 not a claim of the exact physical crystal frequency.
 
 ## S7 Acid800
+
+**Judged by Acid800's verdict (2026-11-30).** The reference screen is not a conformance target (Atari800 7.2.1 fails 31 of
+the tests itself), so every S7 row now compares the two lines Acid800 prints when it is done (screen rows 22-23, address 40840,
+80 bytes) with goldens `scenarios/acid800_verdict.py` writes from text: XL/XE `Passed: 57  Failed: 0  Skipped: 1`, 800 `Passed: 56
+Failed: 1  Skipped: 1` (the one failure is `MMU: XL banking`, which needs the XL's PORTB banking; the reference's 800 fails it too;
+the skipped test is skipped on the reference as well). Accurate mode passes on every profile and region; fast mode stays a known
+gap (44/13/1, 43/14/1 on the 800), as below.
 
 Acid800 1.2 was fetched privately from
 <https://www.virtualdub.org/downloads/Acid800-1.2.7z>.
