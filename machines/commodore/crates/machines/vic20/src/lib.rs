@@ -873,11 +873,11 @@ impl VicBus {
         }
         loop {
             let old = (low_a, low_b);
-            for column in 0..8 {
+            for (column, &key) in h.keys.iter().enumerate().take(8) {
                 if low_b & (1 << column) != 0 {
-                    low_a |= h.keys[column];
+                    low_a |= key;
                 }
-                if h.keys[column] & low_a != 0 {
+                if key & low_a != 0 {
                     low_b |= 1 << column;
                 }
             }

@@ -587,8 +587,8 @@ impl Ym2612 {
                 let bit = |n: u32| d >> n & 1 != 0;
                 match self.write_fm_mode_a {
                     0x21 => {
-                        for i in 0..8 {
-                            self.mode_test_21[i] = bit(i as u32);
+                        for (i, flag) in self.mode_test_21.iter_mut().enumerate() {
+                            *flag = bit(i as u32);
                         }
                     }
                     0x22 => {
@@ -615,8 +615,8 @@ impl Ym2612 {
                         self.timer_b_reset = bit(5);
                     }
                     0x28 => {
-                        for i in 0..4 {
-                            self.mode_kon_operator[i] = bit(4 + i as u32);
+                        for (i, flag) in self.mode_kon_operator.iter_mut().enumerate() {
+                            *flag = bit(4 + i as u32);
                         }
                         self.mode_kon_channel = if d & 3 == 3 {
                             0xFF
@@ -630,8 +630,8 @@ impl Ym2612 {
                     }
                     0x2B => self.dacen = d >> 7 & 1 != 0,
                     0x2C => {
-                        for i in 0..8 {
-                            self.mode_test_2c[i] = bit(i as u32);
+                        for (i, flag) in self.mode_test_2c.iter_mut().enumerate() {
+                            *flag = bit(i as u32);
                         }
                         self.dacdata &= 0x1FE;
                         self.dacdata |= i16::from(self.mode_test_2c[3]);

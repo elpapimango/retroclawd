@@ -28,10 +28,10 @@ Machines:
 | Sinclair | ZX81; ZX Spectrum 48K, 128K, +2, +2A, +3 | Z80 |
 | Amstrad | CPC464, CPC664, CPC6128, CPC464+/6128+, GX4000 | Z80 |
 | Commodore | Experimental VIC-20; C64, C128 (8502 and Z80, 40/80 columns), 1541/1570/1571/1581 drives | 6502, 6510/8502, Z80 |
-| Atari | Experimental 800/800XL/65XE/130XE; ST, Mega ST, STE | 6502, 68000 |
-| Sega | Mega Drive / Genesis, Mega-CD | 68000, Z80 |
-| SNK | Neo Geo (MVS and AES sets) | 68000, Z80 |
-| NEC | PC Engine / TurboGrafx-16 (HuCards; no CD-ROM unit yet) | HuC6280 |
+| Atari | Experimental 800/800XL/65XE/130XE; ST, Mega ST, STE (floppies, ACSI hard disks, Blitter, DMA sound) | 6502, 68000 |
+| Sega | Mega Drive / Genesis (cartridges, lock-on, J-Cart, EEPROM); Mega-CD (real BIOS, `.cue`/`.iso`/`.chd` discs) | 68000, Z80 |
+| SNK | Neo Geo (MVS and AES sets, memory card, backup RAM) | 68000, Z80 |
+| NEC | PC Engine / TurboGrafx-16 (HuCards, backup unit, SuperGrafx); CD-ROM² and Super CD-ROM² (no Arcade Card) | HuC6280 |
 
 The CPU cores (Z80, validated with ZEXALL/ZEXDOC; NMOS 6502 with the illegal opcodes, validated with Klaus
 Dormann's and Tom Seddon's suites; 68000, validated against SingleStepTests) and the chips several families share
@@ -54,7 +54,7 @@ cd retroclawd
 tools/build_all.sh            # release; --dev for a debug-profile build, --tools for the assemblers and test tools
 ```
 
-On Windows use PowerShell: `toolsuild_all.ps1` (same arguments; also `smoke_test.ps1`). The `.ps1` files only start the
+On Windows use PowerShell: `tools\build_all.ps1` (same arguments; also `smoke_test.ps1`). The `.ps1` files only start the
 bash scripts through Git for Windows' bash, so you need Git for Windows and Rust installed, nothing else. (The `.sh`
 files keep LF line endings through `.gitattributes`; a CRLF copy fails in bash.)
 
@@ -106,9 +106,11 @@ target/release/rcd <machine> [--rom <path-to-rom>] [options]      # after tools/
 
 `<machine>` is a positional argument and must come first (e.g. `retroclawd
 cpc6128 --rom machines/amstrad/roms/cpc/cpc6128.rom`), the same convention `git`/`cargo`/`docker` use
-for their own leading subcommand-like argument. Machine ids are whatever libraries were found
-(`rcd -lm` prints the live list): `zx81`, `zx-spectrum`, `zx-spectrum-128`, `zx-spectrum-2a3`, `cpc464`,
-`cpc664`, `cpc6128`, `cpc464plus`, `cpc6128plus`, `gx4000`, `c64`, `c128`. The machine (and every other setting)
+for their own leading subcommand-like argument. Machine ids are the machines linked into the
+program (`rcd -lm` prints the list): `zx81`, `zx-spectrum`, `zx-spectrum-128`, `zx-spectrum-2a3`, `cpc464`,
+`cpc664`, `cpc6128`, `cpc464plus`, `cpc6128plus`, `gx4000`, `c64`, `c128`, `vic20`, `atari-800`, `atari-800xl`,
+`atari-65xe`, `atari-130xe`, `atari-st`, `atari-mega-st`, `atari-ste`, `genesis`, `segacd`, `neogeo`, `pcengine`,
+`pcengine-cd`. The machine (and every other setting)
 can also come entirely from `--game-config`/`retroclawd.toml` -- see
 **Machine-specific options** below -- so `rcd cpc6128 --disk
 game.dsk` works with no `--rom` flag at all once that machine's ROM path is
@@ -173,6 +175,23 @@ ram_banks = 3
 7 = "amsdos.rom"
 ```
 
+### Atari ST, Sega, Neo Geo and PC Engine at a glance
+
+Each family's `CLAUDE.md` and `docs/` hold the detail; these are the entry points.
+
+```
+rcd atari-st --firmware auto --disk game.st            # also atari-mega-st, atari-ste; EmuTOS by --firmware auto; --acsi0 hd.img, --program x.prg
+rcd genesis --rom game.md                              # region from the header (--console-region overrides); --cheats, --lock-on
+rcd segacd --firmware auto --disc game.cue             # the real Mega-CD BIOS; .cue, .iso or .chd, or romm:<id>; backup RAM in a file
+rcd neogeo --firmware auto --rom romm:7017             # a set as .zip or romm:<id>; the system set neogeo.zip by --firmware auto
+rcd pcengine --rom game.pce                            # HuCards, no firmware; --supergrafx, --backup-ram
+rcd pcengine-cd --firmware auto --disc game.chd        # System Card by --firmware auto (--system-card 1|2|3); press Run to start
+```
+
+The Atari ST family has save states, floppy and hard-disk writing, an accurate (`--accuracy accurate`) mode that follows every
+bus cycle, and the Blitter and DMA sound on the STE. The Mega-CD has save states and CHD discs; the Neo Geo a memory card
+and a backup RAM file. Open points and what is parked are in `TODO.md`.
+
 ### RomM (firmware and games from your own server)
 
 `retroclawd` can read firmware and games from a [RomM](https://romm.app) server you run. Set `ROMM_URL` and
@@ -231,8 +250,8 @@ batch mode means it spins forever) -- `--max-cycles` caps it, or Ctrl+C.
   same lines head `--help`, and `--list-plugins` shows them per plugin. A line reads `retroclawd 0.1.0 build 39 (6bdc7515ff, 2026-10-17)`:
   the **build number** is the number of commits in the repository up to the one built from, the hash and date are that **commit**'s (the
   one that was pushed, once it has been), and `dirty` is added when tracked files differ from it. The host reports the retroclawd
-  repository, each plugin the machine repository it was built in (sinclair, amstrad, commodore), so a stale plugin next to a new
-  executable shows at a glance. Built without git, set `RC_BUILD_NUMBER`, `RC_GIT_COMMIT`, `RC_GIT_DATE` (and `RC_GIT_DIRTY=1`).
+  repository (every machine is linked into the same executable, so there is one build to report; `rcd -lm` lists the
+  machines). Built without git, set `RC_BUILD_NUMBER`, `RC_GIT_COMMIT`, `RC_GIT_DATE` (and `RC_GIT_DIRTY=1`).
 - `--list-machine` (alias `-lm`) -- print discovered machine ids and exit
 - `--list-plugins` (alias `-lp`) -- print discovered machine/debugger
   plugin libraries and exit (debugger entries include selector names and
@@ -771,8 +790,7 @@ rcd cpc6128 --rom machines/amstrad/roms/cpc/cpc6128.rom --ram-banks 3 --rom-slot
 
 **Atari 8-bit (`atari-800`, `atari-800xl`, `atari-65xe`, `atari-130xe`, experimental)**
 
-The Atari Family builds `atari_8bit_machine_plugin` alongside its existing ST
-Plugin. Required `--rom-os` is 10240 bytes on 800, 16384 on XL/XE;
+The Atari Family's 8-bit machines (`atari_8bit_machine_plugin`, linked in beside the ST family's). Required `--rom-os` is 10240 bytes on 800, 16384 on XL/XE;
 optional `--rom-basic` is 8192 bytes.
 `--region pal|ntsc` and `--execution-mode fast|accurate` select real raster and
 instruction-batched/per-bus-cycle Chip clocks. The Machine reuses the shared NMOS
@@ -797,17 +815,15 @@ State v5 adds explicit profile/MMU/Media/control history and reads v1-v4 on
 800 without changing their serialized layouts or the Plugin ABI.
 Preserve old files for rollback.
 
-Per-Machine manifests pin actual Atari800 7.2.1 reference captures without
-changing existing tolerances: each reports 44 passed, 0 failed and 10 known
-gaps. Reference keyboard/CAS/RMS capture and the
-reference's failing diagnostic screen remain known gaps. Original Atari
-firmware, general games, cassette boot, analogue output and all abnormal DMA
+Per-machine manifests compare against Atari800 (7.2.1 for pictures and memory, its libretro core 7.0.0 for typed input and
+cassette boot, which the standalone program cannot do) and judge Acid800 by its own verdict lines (the reference fails 31 of
+its tests): each reports 58 passed, 0 failed and 2 known gaps (fast mode's Acid800, instruction batching). Cassette boot
+(`--tape` with START held at power-on) works. Original Atari firmware, general games, analogue output and all abnormal DMA
 overlaps remain unverified. See `machines/atari/docs/atari800-gaps.md`.
 
 **Commodore VIC-20 (`vic20`, experimental)**
 
-The Commodore Family builds `vic20_machine_plugin` alongside its existing
-libraries; no machine code is linked into the Host. It provides an NMOS 6502,
+The Commodore Family's VIC-20 (`vic20_machine_plugin`, linked in like every machine) provides an NMOS 6502,
 VIC-I video/sound, two VIAs, keyboard/joystick, PAL/NTSC, expansion RAM, raw/PRG
 programs, debugger integration and save states. Required firmware flags are
 `--rom-basic`, `--rom-kernal` and `--rom-char`. `--ram-expansion` selects
@@ -868,27 +884,40 @@ See the Commodore Family README for fidelity limits and real-time media settings
 Debugger UI now supports reverse stepping, watches, conditional breakpoints, step-over, typed
 register editing, `.POK` trainer import, machine-provided Bitmap Explorer palettes/defaults, and
 ZRCP transport. Disassembly and the single-instruction assembler follow the CPU that runs (Z80 or
-6502, the C128 switches with its running CPU), with symbol names (see **Debugger symbols**). Machines run through `plugin-api`; machines load from shared
-libraries. Remaining roadmap focus: remove superseded app-side diagnostic paths, then resume machine
-parity work. See `TODO.md` for order.
+6502, the C128 switches with its running CPU), with symbol names (see **Debugger symbols**). Machines run through `plugin-api`'s typed protocol and are linked into the program (no
+libraries are loaded). See `TODO.md` for what is open and what is parked.
 
 ## Development
 
 ```
-cargo test --workspace     # unit tests
-cargo clippy -- -D warnings
-cargo fmt
+cargo test --workspace --features debug   # unit tests (with the feature: the debug hooks have tests)
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all
 ```
 
-This repository's tests use `crates/plugins/test-machine-plugin`, a do-nothing machine; the real
-machines are tested in their family repositories. Set `RETROCLAWD_TEST_MACHINE_LIBRARY` to a built
-machine library to also run the "a real library loads" check. The screenshot-hash smoke test that
-used to live here (`render_plugin_screens.sh`) needs all machines at once and has not been rebuilt
-for the split yet (see `TODO.md`).
+The app's own tests use `crates/plugins/test-machine-plugin`, a do-nothing machine; each machine has its own unit
+tests. `cargo clippy` is not yet clean workspace-wide: about 135 lints from newer toolchains remain, nearly all
+`unsafe` blocks in old plugin-glue test modules (see `TODO.md`).
 
-CPU accuracy is checked in the `retroclawd-crates` repository (`shared/`): Z80 against the ZEXALL/ZEXDOC
-suites (`cargo run --release -p z80 --example zexall -- zexall`, also `zexdoc`) and the 6502 against Klaus
-Dormann's and Tom Seddon's suites (part of `cargo test -p mos6502`).
+### How the machines are checked
+
+Against outside facts, never against our own earlier output:
+
+- **Scenario manifests** (`machines/<family>/<machine>.manifest.toml`, run by `rc-scenarios` from `rctools/` against
+  `rcdd`): boot picture, typed input, media, audio pitch and duty, save states and frame timing, with goldens made by a
+  reference emulator (pinned by hash, never committed). A known gap is written down with its reason and fails the run
+  when it starts passing. `tools/check_all.sh` runs them all.
+- **Reference emulators, as black boxes** (ZEsarUX, VICE, Caprice32, Hatari and ASE, Atari800, Genesis Plus GX and
+  PicoDrive, FinalBurn Neo and MAME, the Beetle PC Engine cores), driven from `rctools/scripts/` (`libretro_run.py` is a
+  minimal libretro frontend that also types and holds keys). Where two references disagree, the documentation and the
+  second reference decide.
+- **Probe programs** run in the emulator and the references: 68000 timing probes for the Atari ST, test discs for the
+  Mega-CD (`machines/sega/scenarios/mcd/`, booted through the real BIOS), test cards for the PC Engine. Every hardware
+  fact in a machine is a row of its family's `docs/hardware-facts.md`, tagged by its source.
+- **CPU cores** (in retroclawd-core): Z80 against ZEXALL/ZEXDOC, the 6502 against Klaus Dormann's and Tom Seddon's
+  suites, the 68000 against SingleStepTests.
+- **Third-party diagnostics** the author recorded on real hardware (CPC Acid Tests Suite, Acid800, z80test and others),
+  fetched by `tools/fetch_diagnostics.sh`, never committed.
 
 See `CLAUDE.md` for the workspace's crate layout and architecture notes.
 

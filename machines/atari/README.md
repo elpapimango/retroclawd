@@ -86,9 +86,9 @@ Build scenario Media with `scenarios/build.sh <rctools executable folder>`.
 Run `rc-scenarios run atari-800.manifest.toml` with `RETROCLAWD_BIN`,
 `RETROCLAWD_MACHINE_PLUGIN_DIRS`, `RC_ROMS` (parent of this Family) and
 `RC_GOLDENS` set. ROMs, generated Media and goldens stay out of git.
-All four manifests report **44 passed, 0 failed, 10 known gaps, 0 newly
-closed gaps** each. The gaps cover reference input/CAS/audio capture and the
-reference's failing diagnostic screen; see `docs/atari800-gaps.md`.
+All four 8-bit manifests report **58 passed, 0 failed, 2 known gaps** each (since 2026-11-30: typed input and cassette boot
+against the Atari800 libretro core, Acid800 judged by its own verdict lines, the audio compared by pitch and duty cycle). The
+two gaps are fast mode's Acid800 (instruction batching); see `docs/atari800-gaps.md`.
 
 ## Licence
 

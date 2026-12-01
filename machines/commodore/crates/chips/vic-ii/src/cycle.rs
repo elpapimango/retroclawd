@@ -452,9 +452,9 @@ impl Vic {
         // The flip flop reads as set for any sprite that is not Y-expanded.
         let ff = self.engine.expansion_ff | !y_expand;
         if cyc == MCBASE_ADVANCE_A {
-            for n in 0..SPRITE_COUNT {
+            for (n, base) in self.engine.mcbase.iter_mut().enumerate().take(SPRITE_COUNT) {
                 if ff & (1 << n) != 0 {
-                    self.engine.mcbase[n] = self.engine.mcbase[n].wrapping_add(2) & 0x3F;
+                    *base = base.wrapping_add(2) & 0x3F;
                 }
             }
         }

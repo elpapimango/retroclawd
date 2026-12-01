@@ -458,12 +458,10 @@ Atari800 7.2.1 itself scores 25/32/1 on 800 and 26/31/1 on XL/XE.
 Its captured failing screen remains pinned; a better hardware result is still
 a reference mismatch, not a reason to rewrite a golden.
 
-Each manifest also records uncaptured S2 input, S3 CAS and reference RMS.
-The final release runs report **44 passed, 0 failed, 10 known gaps and
-0 newly closed gaps on each of 800, 800XL, 65XE and 130XE**: 176 passes and
-40 gap variants total. Per profile, the gaps are four input variants,
-four diagnostic-screen mismatches, one CAS reference and one reference RMS.
-These are repeated scenario variants, not forty distinct hardware bugs.
+(Historical, 2026-10-30: each manifest then recorded uncaptured S2 input, S3 CAS and reference RMS and reported **44 passed,
+0 failed, 10 known gaps** on each of 800, 800XL, 65XE and 130XE. Since 2026-11-30 they report **58 passed, 0 failed, 2 known
+gaps** (fast mode's S7 only): S2 and S3-cas come from the Atari800 libretro core, S4 compares pitch and duty cycle, S7 is
+judged by Acid800's verdict lines.)
 
 Native cassette load/execution works locally, but matching reference CIO
 automation is not captured. `scenarios/build.sh` uses Tools to build
