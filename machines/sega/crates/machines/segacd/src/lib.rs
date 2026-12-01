@@ -1297,9 +1297,9 @@ mod tests {
         assert_eq!(side.word[0x2_0000], 0x73);
         assert_eq!(side.sub_byte(0x08_0000), Some(7));
         assert_eq!(side.sub_byte(0x0C_0000), Some(0x73));
-        // a swap: the main CPU asks, the sub-CPU answers by writing RET
+        // a swap: the main CPU asks (DMNA = 0, fact C8), the sub-CPU answers by writing RET
         side = &mut e.side;
-        assert!(side.gate.main_write_byte(3, 0x02));
+        assert!(side.gate.main_write_byte(3, 0x00));
         assert_eq!(
             side.gate.main_read_byte(3).unwrap() & 3,
             0b10,

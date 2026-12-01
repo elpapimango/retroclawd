@@ -108,3 +108,16 @@ same frame (`discsweep.py` style: `retroclawd segacd --disc X.cue --firmware aut
 300 and 600 and the "press start" screen at 900), S3 (Dragon's Lair, Silpheed and Lunar at frame 1200), S5 (save state determinism and reload, which the CD state work made possible) and S6 (frame length 896040 master clocks),
 all passing, and S4 (the BIOS CD player plays the 440 Hz tone disc: Start at frame 600, Up at 700, A at 800, found with Genesis Plus GX, RMS 8485 there and 8481 here) passing too: 11 pass, no gap. The pictures are Genesis Plus GX's, made by `scenarios/capture_segacd_goldens.py` (which prints the pins); `similarity` thresholds are the colour-level conversion (3.0 and 2.7 on the animation, 0.13 to 0.35 on
 the later screens). The tone disc is built by `scenarios/make_tone_disc.py`; the cursor of the player snaps from button to button, so Up from its start position lands on play. Not covered: S2, games past their loading.
+
+## Mega-CD probes (2026-12-01)
+
+`scenarios/mcd/`: our own main- and sub-CPU programs booted by the real USA BIOS from a probe disc, run here, in Genesis Plus GX and in
+PicoDrive (`run_mcd_probe.py NAME [--frames 1800] [--words N] [--diff-only] [--audio]`, results the main CPU leaves at `$FFF000`).
+`make_probe_disc.py` takes the header and the region's security block from a donor disc of the owner's (all ten USA discs share
+the 0x584 bytes `$200-$783`; the disc is written under `target/`, never committed). What the discs taught: the BIOS loads only the
+IP up to disc offset `$7FF`, so the IP holds a 0x7C-byte stub (`stub_main.s`) that takes the sub-CPU's bus (SBRQ) and copies the
+probe's main program from program RAM (`$7000`, behind the sub program) to `$FF1000` (a first loader through word RAM never got
+it: the BIOS leaves word RAM in 1M mode, where the 2M hand-over does nothing; a probe that wants 2M mode switches first); the
+sub's level 3 vector leads to the jump table entry `$5F82`. Probes: `regs` (C12, E21, C11 read-back), `timer` (C11 period),
+`wram` (C8: found that only a DMNA write of 0 requests a 1M swap), `asic` (G5), `asictime` (G9), `pcm` (P6, `--audio`). The fact
+rows say what each oracle gave; PicoDrive differs on the timer period's n + 1 (no), the graphics unit's time (a third) and the PCM sign.

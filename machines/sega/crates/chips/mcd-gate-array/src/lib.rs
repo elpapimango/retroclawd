@@ -317,10 +317,12 @@ impl GateArray {
             }
             0x03 => {
                 self.bank = v >> 6;
-                // DMNA (bit 1): writing 1 gives the 2M RAM to the sub-CPU (fact C7); in 1M mode either value asks
-                // the sub-CPU to swap the banks (fact C8)
+                // DMNA (bit 1): writing 1 gives the 2M RAM to the sub-CPU (fact C7); in 1M mode writing 0 asks the
+                // sub-CPU to swap the banks and writing 1 does nothing (fact C8, probe `wram`)
                 if self.mode_1m {
-                    self.swap_request = true;
+                    if v & 2 == 0 {
+                        self.swap_request = true;
+                    }
                 } else if v & 2 != 0 {
                     self.owner = WordRamOwner::Sub;
                 }
@@ -876,22 +878,27 @@ mod tests {
         rs
     }
 
+    /// Fact C8, probe `wram` (Genesis Plus GX and PicoDrive agree): writing DMNA = 0 asks for a swap, which stays pending
+    /// until the sub-CPU writes RET; writing DMNA = 1 does nothing.
     #[test]
-    fn in_one_megabit_mode_either_value_written_to_dmna_asks_for_a_swap_until_the_sub_cpu_answers()
-    {
+    fn in_one_megabit_mode_a_dmna_write_of_zero_asks_for_a_swap_and_a_write_of_one_does_nothing() {
         let mut g = GateArray::new();
-        assert!(g.sub_write_word(0x02, 0x0004)); // 1M mode
-        for v in [0x02u8, 0x00] {
-            assert_eq!(g.main_read_byte(0x03).unwrap() & 2, 0, "nothing pending");
-            assert!(g.main_write_byte(0x03, v));
-            assert_eq!(
-                g.main_read_byte(0x03).unwrap() & 2,
-                2,
-                "pending after writing {v}"
-            );
-            let ret = u16::from(g.main_read_byte(0x03).unwrap() & 1 ^ 1);
-            assert!(g.sub_write_word(0x02, 0x0004 | ret));
-        }
+        assert!(g.sub_write_word(0x02, 0x0005)); // 1M mode, RET 1
+        assert_eq!(g.main_read_byte(0x03), Some(0x05));
+        assert!(g.main_write_byte(0x03, 0x00));
+        assert_eq!(
+            g.main_read_byte(0x03),
+            Some(0x07),
+            "pending after writing 0"
+        );
+        assert!(g.sub_write_word(0x02, 0x0004)); // the sub-CPU answers by toggling RET
+        assert_eq!(g.main_read_byte(0x03), Some(0x04), "answered");
+        assert!(g.main_write_byte(0x03, 0x02));
+        assert_eq!(
+            g.main_read_byte(0x03),
+            Some(0x04),
+            "writing 1 asks for nothing"
+        );
     }
 
     #[test]
