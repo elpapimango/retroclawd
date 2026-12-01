@@ -1,6 +1,6 @@
 # TODO / Roadmap
 
-Updated 2026-09-28.
+Updated 2026-12-01.
 
 This file is the current backlog, not a development diary. Completed implementation detail belongs
 in `CLAUDE.md`, source comments, `CREDITS.md`, and git history.
@@ -12,6 +12,27 @@ Status labels:
 - **BLOCKED** — requires verified external information or another prerequisite.
 - **PARKED** — deliberately inactive; do not let it drive unrelated design.
 - **DONE** — retained only when it defines the baseline for remaining work.
+
+## Parked, and why (2026-12-01)
+
+What is left after the gap-closing rounds of 2026-11-30 and 2026-12-01 (Atari ST, Atari 8-bit, Neo Geo, Sega CD, PC Engine). Nothing here is
+a known defect with a cheap fix; each item says what would reopen it.
+
+- **Atari 8-bit, fast-mode Acid800** (S7, S7-ntsc: 44/13/1, 43/14/1 on the 800): instruction batching, by design; accurate mode passes everywhere.
+  Reopen only to make fast mode cycle-exact, which `accurate` already is.
+- **Atari STE P29 (1 number of 1409) and P34 (11 of 525):** Hatari counts bus accesses where we count time; ASE is far from Hatari (evidence only).
+  The owner chose to stop on P34 (2026-11-30). Reopen with a third reference or a hardware capture.
+- **CPC FDC acid programs** (72 sub-tests in `BASELINE`, `rctools/crates/rc-suite/tests/cpc_acid.rs`): mostly test bugs (a result pointer overwritten, a
+  deleted mark the program writes itself, a result buffer past `&FFFF`) or drive behaviour the tables do not pin down (spin-down, ready change). The only
+  second reference that runs them, WinAPE 2.0b2, has no text or memory output (screenshots of a 1.2x window, a 6128 Plus with ParaDOS) and is an emulator too.
+- **PC Engine VRAM and sprite DMA durations:** measured with the `dmatime` card; Beetle PCE Fast and Beetle PCE disagree (the accurate core moves words
+  only in the blank). Reopen when a game polls the busy bit and breaks, or with a third source. Fact V15's 4 lines stay a guess.
+- **PC Engine Populous (save RAM at banks `$40-$43`) and the Arcade Card:** no such game on RomM, so nothing to compare with.
+- **Sega CD:** accurate execution mode, FMV speed (needs a full FMV disc), the remaining `[H?]` facts (C6, C9, C18-C21, D2, E12, E15, C22, G rotation
+  details), the LED bits of C15. The probe tooling (`machines/sega/scenarios/mcd/`) is ready for each.
+- **Neo Geo:** nothing open on the raster lines (closed with MAME as a second reference); see `machines/snk/docs/neogeo-gaps.md` for sound details.
+- **`cargo clippy --workspace --all-targets -- -D warnings`:** about 135 lints remain on a newer toolchain, 128 of them "unnecessary `unsafe` block" in the
+  test modules of the `*-machine-plugin` crates (left from the C ABI), plus a few in `mcd-asic` tests and `neogeo`. A mechanical cleanup, not started.
 
 ## Test review: acid tests, not exhaustive validation (2026-10-17)
 
@@ -131,7 +152,7 @@ Open, each with what it needs:
 - **Done 2026-10-29**: J-Cart, cheat codes (Game Genie decode, raw patches), mouse, 4-way play, Menacer, weave interlace, Sonic 2
   lock-on chip mechanism (no dump, untested), `--execution-mode fast|accurate`, tile-row picture cache (`docs/benchmarks.md`), fuzz
   tests for cheats and cartridge headers, PAL V30 DMA verification (V35), HBLANK flag check (V36). Sega CD: slices 1-3 done 2026-10-29 (disc crate, sub-CPU, gate array, CDD/CDC, graphics unit; real BIOS boots Dragon's Lair and Silpheed; backup RAM file persists), PCM and CD-DA audio and the backup RAM file work (Lunar and Shining Force CD run once formatted); RomM/zip discs unpack through `media_set.rs` (2026-10-30); CHD discs and Mega-CD save states done 2026-10-30 (and `rcchd`, the chdman-compatible CHD tool, in `rctools`); Final Fight CD works since 2026-10-30 (a dropped 1M-mode CD transfer to word RAM, fact E18); Snatcher and Eternal Champions work too (word RAM mode switch keeps its contents, E19; track digit in the TOC report, E20); Earthworm Jim works too (the CDC DMA address reads back, E21); the ten-disc boot sweep is in `machines/sega/CLAUDE.md`, see `docs/superpowers/specs/2026-10-29-sega-cd-design.md`. Not started: 32X, Pico, real Game Genie/Action Replay ROMs.
-- **Sega CD left (2026-10-30)**: all ten boot-sweep discs boot, `segacd.manifest.toml` 11 pass and no gap. Open: (1) accurate execution mode (the Mega-CD runs the fast model only); (2) FMV speed, unmeasured (needs a full FMV disc, the ones held are truncated 40 MB copies); (3) probes for the facts once taken from Genesis Plus GX's source: done 2026-12-01 (`machines/sega/scenarios/mcd/`, run here, in Genesis Plus GX and in PicoDrive) for C8 (it found a bug: in 1M mode only a DMNA write of 0 asks for a swap), C11, C12, E21, G5, G9 and P6; C16 (the cartridge-boot windows) is left, it needs a mode 1 cartridge probe; (4) C15's LED bits read back as written (not modelled: it needs a new gate-array state field and a save-state schema bump); (5) S2 (BIOS control panel button scenario) and scenarios for games past their loading; (6) the other `[H?]` facts (C6 VDP dot clock, C9, C18-C21, D2, E12 STAT bits, E15, C22, G-facts rotation unit details); (7) Snatcher and Eternal Champions show backup RAM prompts that differ from Genesis Plus GX's only because its backup RAM is formatted by default, so no picture golden compares them past the first screen.
+- **Sega CD left (2026-10-30)**: all ten boot-sweep discs boot, `segacd.manifest.toml` 11 pass and no gap. Open: (1) accurate execution mode (the Mega-CD runs the fast model only); (2) FMV speed, unmeasured (needs a full FMV disc, the ones held are truncated 40 MB copies); (3) probes for the facts once taken from Genesis Plus GX's source: done 2026-12-01 (`machines/sega/scenarios/mcd/`, run here, in Genesis Plus GX and in PicoDrive) for C8 (it found a bug: in 1M mode only a DMNA write of 0 asks for a swap), C11, C12, E21, G5, G9 and P6; C16 too (probe `windows`: the mode 1 windows are not mapped in a disc boot, fixed); (4) C15's LED bits read back as written (not modelled: it needs a new gate-array state field and a save-state schema bump); (5) S2 (BIOS control panel button scenario) and scenarios for games past their loading; (6) the other `[H?]` facts (C6 VDP dot clock, C9, C18-C21, D2, E12 STAT bits, E15, C22, G-facts rotation unit details); (7) Snatcher and Eternal Champions show backup RAM prompts that differ from Genesis Plus GX's only because its backup RAM is formatted by default, so no picture golden compares them past the first screen.
 - **Neo Geo (2026-10-31)**: `machines/snk`, see its `CLAUDE.md` and `docs/neogeo-gaps.md`. Next: the timer interrupt, exact YM2610 envelopes and FM details (detune, LFO, SSG-EG), ADPCM level laws, save states and backup RAM files, more games from RomM platform 79 (139 sets), CI hook-up (`tools/check_all.sh` lists the family; the manifest needs the BIOS and sets in `machines/snk/roms` and `software/sets`).
 - **EEPROM**: tested against the data sheets' sequences and by booting NBA Jam (no oracle sets the lines; a game that saves to it
   was not played through).
@@ -146,8 +167,8 @@ plugin as a program file; the VIC-20 manifest is closed (62/62) with goldens mad
 `rctools/scripts/capture_vic20_goldens.py`, note `+virtualdev` is `+trapdevice` in 3.10).
 
 **Atari 8-bit manifests closed (2026-10-30):** the Altirra ROMs come from the Atari800 sources (`atari800_roms_from_source.py`), the reference is
-Atari800 7.2.1 Win64, and every golden recaptured by `capture_atari8bit_goldens.py` has the pinned SHA-256; each manifest runs 44 passed, 0 failed,
-10 known gaps (all documented). Setup on a fresh machine: fetch the three `src/roms/*.c` files at commit `63a38188...`, run the ROM script,
+Atari800 7.2.1 Win64, and every golden recaptured by `capture_atari8bit_goldens.py` has the pinned SHA-256; each manifest ran 44 passed, 0 failed,
+10 known gaps then (58 / 0 / 2 since 2026-11-30, see "Parked, and why"). Setup on a fresh machine: fetch the three `src/roms/*.c` files at commit `63a38188...`, run the ROM script,
 `machines/atari/scenarios/build.sh`, put `acid800.atr` in `software/diagnostics/`.
 
 **Open:**
@@ -1222,8 +1243,8 @@ Accurate Acid800 scores 56/1/1 on 800 (only XL banking fails) and 57/0/1 on
 XL/XE; fast scores 43/14/1 and 44/13/1. PAL/NTSC agree. State v5 retains
 readers for v1-v4 on 800 and preserves their Core/Chip field layouts.
 Per-profile manifests pin real reference boot and raw/XEX/ATR/XFD/CAR captures.
-Final release acceptance: 44 passed / 0 failed / 10 known gaps per profile
-(176 passes, 40 repeated gap variants total). Tools reproduces CAR and XFD
+Release acceptance 2026-10-30: 44 passed / 0 failed / 10 known gaps per profile
+(58 / 0 / 2 since 2026-11-30). Tools reproduces CAR and XFD
 fixtures byte for byte; CAS creation remains a tooling gap.
 Reference input/CAS/RMS, diagnostic-screen mismatch, original Atari firmware,
 games, cassette boot and remaining abnormal/analogue hardware remain explicit
