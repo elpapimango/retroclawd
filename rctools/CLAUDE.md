@@ -64,6 +64,11 @@ A second Atari ST reference since 2026-11-30: ASE 1.15 (Atari System Emulator, G
 command-line dump, so the script starts it at maximum speed from a configuration of its own, presses F11 in its window and reads
 the RAM from the uncompressed snapshot's `MEM ` chunk; the window comes to the front for that). ASE is deterministic (ten runs of
 P29 and P34 identical) but far from Hatari on the STE Blitter's bus sharing and a few bytes off on the DMA sound counter.
+`scripts/libretro_run.py` (a minimal libretro frontend, standard library only) also types and holds keys since 2026-11-30: `--type
+FRAME:TEXT` through the core's keyboard callback and `RETRO_DEVICE_KEYBOARD` polling (`--symbols raw` sends a symbol's own key code,
+which the Atari800 core wants; `us`, the default, sends the US key with Shift), `--key-hold FROM:TO:RETROK` (the Atari800 core's F4
+is START), and `--no-game` starts a core that boots on its own. The Atari 8-bit S2 and S3-cas goldens come from it
+(`scripts/capture_atari8bit_libretro.py`).
 The Atari ST's reference is Hatari 2.6.1, run as a black box: `scripts/capture_hatari_screen.py ROM VBLS OUT.png`
 (a debugger breakpoint at that VBL takes `screenshot`; 640x400 with `--borders off --statusbar off`, byte-identical on
 repeated runs) and `scripts/capture_hatari_trace.py` (`--kind pc|io`, `--disk-a`, `--trace-extra`). Hatari cannot be
