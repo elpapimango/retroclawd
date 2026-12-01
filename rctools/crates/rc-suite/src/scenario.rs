@@ -191,6 +191,13 @@ pub struct AudioExpect {
     pub tone_tolerance_pct: f64,
     #[serde(default)]
     pub min_amplitude: f64,
+    /// The wave's duty cycle in percent (`Audio::duty`: the share of the window above the midpoint of its two levels), the
+    /// part of a square wave's shape that does not depend on an emulator's output scale.
+    #[serde(default)]
+    pub duty_pct: Option<f64>,
+    /// Accept `duty_pct` within this many percentage points. Default 0.
+    #[serde(default)]
+    pub duty_tolerance_pct: f64,
     /// The window must be silent: the level (mean removed) stays below this.
     #[serde(default)]
     pub silent_below_rms: Option<f64>,
@@ -928,6 +935,15 @@ fn run_audio(env: &Env, manifest: &Manifest, s: &Scenario) -> Result<(), String>
         if rms >= limit {
             return Err(format!(
                 "expected silence below {limit}, the level is {rms:.4}"
+            ));
+        }
+    }
+    if let Some(duty) = want.duty_pct {
+        let got = audio.duty(want.from_s, want.to_s) * 100.0;
+        if (got - duty).abs() > want.duty_tolerance_pct {
+            return Err(format!(
+                "duty cycle {got:.2}%, expected {duty}% (within {} points)",
+                want.duty_tolerance_pct
             ));
         }
     }

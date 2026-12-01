@@ -557,9 +557,40 @@ start = 16384
 len = 256
 golden = "atari-65xe/S3-cas-ntsc.bin"
 golden_sha256 = "7aefa1511529d5ae13d675c4f032d61d5b0c3df71a31e179d3384c7a8ae734dd"
+
+# The same tone against the Atari800 libretro core (7.0.0, the XEX, SIO acceleration off; `rc-scenarios audio` over 2-10 s):
+# 209.72 Hz PAL / 211.65 Hz NTSC, duty 49.99-50.00%. Its level (0.144 peak to peak for one channel at volume 15, here 0.250) is
+# that emulator's own output scale, not the hardware's, so only what a scale cannot change is compared: the pitch (0.1%) and
+# the duty cycle (0.5 points: a 210-sample period quantizes it to about 0.5%).
+
 [[scenario]]
-id = "S4-reference-rms"
+id = "S4-reference"
 kind = "audio"
 frames = 150
-status = "known-gap"
-gap = { reason = "S4 checks documented pitch and an audible signal, not reference RMS. Reference recording and analogue mixer calibration remain unverified.", evidence = "docs/atari800-gaps.md#s4-audio-and-s6-timing-limits" }
+files = { program = "atari/software/scenarios/atari800-program.bin" }
+args = ["--org", "0x2000"]
+audio = { from_s = 0.5, to_s = 2.0, tone_hz = 209.72, tone_tolerance_pct = 0.1, min_amplitude = 0.01, duty_pct = 50.0, duty_tolerance_pct = 0.5 }
+
+[[scenario]]
+id = "S4-reference-accurate"
+kind = "audio"
+frames = 150
+files = { program = "atari/software/scenarios/atari800-program.bin" }
+args = ["--execution-mode", "accurate", "--org", "0x2000"]
+audio = { from_s = 0.5, to_s = 2.0, tone_hz = 209.72, tone_tolerance_pct = 0.1, min_amplitude = 0.01, duty_pct = 50.0, duty_tolerance_pct = 0.5 }
+
+[[scenario]]
+id = "S4-reference-ntsc"
+kind = "audio"
+frames = 150
+files = { program = "atari/software/scenarios/atari800-program.bin" }
+args = ["--region", "ntsc", "--org", "0x2000"]
+audio = { from_s = 0.5, to_s = 2.0, tone_hz = 211.65, tone_tolerance_pct = 0.1, min_amplitude = 0.01, duty_pct = 50.0, duty_tolerance_pct = 0.5 }
+
+[[scenario]]
+id = "S4-reference-ntsc-accurate"
+kind = "audio"
+frames = 150
+files = { program = "atari/software/scenarios/atari800-program.bin" }
+args = ["--region", "ntsc", "--execution-mode", "accurate", "--org", "0x2000"]
+audio = { from_s = 0.5, to_s = 2.0, tone_hz = 211.65, tone_tolerance_pct = 0.1, min_amplitude = 0.01, duty_pct = 50.0, duty_tolerance_pct = 0.5 }

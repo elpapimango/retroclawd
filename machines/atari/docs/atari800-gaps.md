@@ -46,7 +46,8 @@ No game/demo/application compatibility claim follows from these small scenarios.
 (S1 picture and screen memory, S3 program/cartridge/disk, S7 Acid800) and **every SHA-256 equals the pinned `golden_sha256`**. The four
 manifests then run 44 passed, 0 failed, 10 known gaps each (the gaps are the documented ones: S2/S3 CAS/S4 reference RMS and the
 S7 Acid800 comparison against a reference that itself fails hardware tests). **Since 2026-11-30** (S2 and S3-cas from the libretro core, S7 by
-Acid800's verdict) each runs 54 passed, 0 failed, 3 known gaps: S7 and S7-ntsc in fast mode and S4-reference-rms. Original Atari OS dumps exist on the author's machine
+Acid800's verdict) each runs 58 passed, 0 failed, 2 known gaps: S7 and S7-ntsc in fast mode (S4-reference-rms became the four S4-reference
+waveform rows the same day). Original Atari OS dumps exist on the author's machine
 (`REV02(800XL-65XE-130XE)`, `Atari OS vB`, `BASIC revC`) but are not what the manifests pin, so they stay untested here.
 
 Reference: Atari800 7.2.1 Win64, source
@@ -171,6 +172,13 @@ below. Unsupported Media requests return an explicit Plugin error. No silent
 loader trap or generic PRG parser is used as an Atari format implementation.
 
 ## S4 audio and S6 timing limits
+
+**Against the reference (2026-11-30).** The same tone program, run as its XEX in the Atari800 libretro core (SIO acceleration off),
+measures 209.72 Hz PAL and 211.65 Hz NTSC (the 800 too), duty 49.99-50.00%, RMS 0.0721 (0.144 peak to peak for one channel at
+volume 15); here 209.68 / 211.68 Hz, duty 49.95-49.98%, RMS 0.1250 (0.250). The level is each emulator's own output scale and
+neither is the hardware's analogue level, so the old `S4-reference-rms` gap became four `S4-reference` rows that compare what no
+scale changes: the pitch within 0.1% and the duty cycle within 0.5 points (`rc-suite`'s `duty_pct`). Expecting 40% fails them.
+Absolute level and analogue mixing stay unverified, as below.
 
 The raw Program selects AUDF1=150, AUDC1=$AF, AUDCTL=0, SKCTL=3 and STIMER.
 Altirra Hardware Reference chapter 5 gives pure tone

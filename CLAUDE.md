@@ -159,8 +159,8 @@ v1-v4 only on 800; preserve original files for rollback.
 Accurate Acid800 reaches 56/1/1 on 800 (XL-only banking fails) and 57/0/1
 on XL/XE. Since 2026-11-30 typed input (S2) and a cassette boot (S3-cas) are compared with the Atari800 libretro core
 (`rctools/scripts/capture_atari8bit_libretro.py`; the standalone 7.2.1 takes no printable keys) and S7 is judged by Acid800's own
-verdict lines (`machines/atari/scenarios/acid800_verdict.py`; the reference fails 31 tests itself): manifests 54/0/3 each, the gaps
-being fast mode's S7 (instruction batching) and the reference RMS. Every other golden is reproducible with
+verdict lines (`machines/atari/scenarios/acid800_verdict.py`; the reference fails 31 tests itself); S4 is compared with the core by pitch and duty cycle
+(its level is its own output scale). Manifests 58/0/2 each, the gaps being fast mode's S7 (instruction batching). Every other golden is reproducible with
 `rctools/scripts/capture_atari8bit_goldens.py` (2026-10-30); original Atari firmware and general games are not proven.
 Read the Family intakes and
 `machines/atari/docs/atari800-gaps.md` before extending it. C16/Plus4 stay parked.
