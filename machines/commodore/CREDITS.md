@@ -22,7 +22,7 @@ claims that VICE rejects the same inputs. Canonical writing has synthetic
 round-trip proof, not a VICE executable or real tape-load verification.
 No source code, firmware or software image was copied.
 
-## Experimental VIC-20 (`vic-i`, `vic20`, `vic20-machine-plugin`)
+## VIC-20 (`vic-i`, `vic20`, `vic20-machine-plugin`)
 
 The VICE raw-tape specification (manual section 17.1) establishes VIC-20
 platform 1, PAL/NTSC timer clocks and TAP-v0/v1 pulse encoding.

@@ -28,7 +28,7 @@ Layout (every directory is a workspace member crate or holds them):
 | `shared/` | `plugin-api` (the machine protocol types and the `MachinePlugin` trait; nothing foreign-function), `ay-3-8910`, `nec765`, `wd1770`, `mc6850`, `pia-6520`, `build-info`, the `huc6280` core and `disc` (CD images: cue/bin, ISO, CHD; Mega-CD and PC Engine CD). The `machine` trait crate, the `z80`, `mos6502`, `mc68000` cores and the file formats (`dsk`, `zx-tape`, `d64`, `chd`, the snapshot crates...) moved to retroclawd-core (crates.io `rc-*`, imported under the short names) |
 | `machines/sinclair` | ZX81, ZX Spectrum 48K/128K/+2/+2A/+3, snapshot formats `.z80/.sna/.szx/.p`, Sinclair keyboard |
 | `machines/amstrad` | CPC464/664/6128, CPC+ / GX4000, `.cpr` cartridges, SNA snapshots, i8255 |
-| `machines/commodore` | Experimental VIC-20/VIC-I; C64, C128, 1541/1570/1571/1581, VIC-II, SID, CIAs, VIA, WD1770, VDC, CBM disk formats |
+| `machines/commodore` | VIC-20/VIC-I; C64, C128, 1541/1570/1571/1581, VIC-II, SID, CIAs, VIA, WD1770, VDC, CBM disk formats |
 | `machines/atari` | Atari ST/STF/STFM/Mega ST/STE (`atari-st`) and the 8-bit Atari 800/XL/XE/130XE (`atari-8bit`) |
 | `machines/snk` | SNK Neo Geo (`neogeo`) |
 | `machines/sega` | Sega Mega Drive / Genesis and Mega-CD |
@@ -62,7 +62,7 @@ explicit selection through the other key. Contradictory selections are errors;
 configuration precedence applies per key, not across aliases. Existing state
 engine metadata preserves deterministic restoration. No ABI change is involved.
 
-**Experimental VIC-20:** the Commodore submodule supplies `vic20_machine_plugin`,
+**VIC-20:** the Commodore submodule supplies `vic20_machine_plugin`,
 with no Host machine-specific code. It uses the common execution Option:
 instruction-batched or per-CPU-bus-cycle peripheral clocks, on PAL and NTSC.
 Raw programs, PRG/P00 Host parsing and read-only VIC-20 TAP-v0/v1 playback work;
@@ -140,7 +140,7 @@ to keep it in memory) and the memory card (options `memory_card FILE`, `memory_c
 FinalBurn Neo's two extra blank-reload interrupts are its own, `machines/snk/docs/neogeo-gaps.md`). The calendar chip keeps time from the option `rtc_time` (fact N59).
 Manifest `machines/snk/neogeo.manifest.toml`: 5 pass, no gap.
 
-## Atari 8-bit experimental support
+## Atari 8-bit support
 
 `machines/atari` also builds `atari_8bit_machine_plugin`, exposing
 `atari-800`/`atari-800xl`/`atari-65xe`/`atari-130xe`.

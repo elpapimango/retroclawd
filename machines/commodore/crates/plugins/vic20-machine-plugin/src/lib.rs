@@ -109,7 +109,7 @@ fn file_option(key: &str, flag: &str, description: &str) -> MachineOptionInfo {
 
 fn profile() -> MachineProfile {
     MachineProfile {
-        machine_id: "vic20".to_string(), display_name: "Commodore VIC-20 (experimental)".to_string(),
+        machine_id: "vic20".to_string(), display_name: "Commodore VIC-20".to_string(),
         cpu_family: CpuFamily::Mos6502, default_region: Some("pal".to_string()),
         contract_version: MACHINE_PROFILE_CONTRACT_VERSION,
         debug_capabilities: REQUIRED_MACHINE_DEBUG_CAPABILITIES.to_vec(),
@@ -290,7 +290,7 @@ impl Instance {
             machine_id: "vic20".to_string(), model: Some("vic20".to_string()),
             region: Some(match self.machine.vic().standard() { Standard::Pal => "pal", Standard::Ntsc => "ntsc" }.to_string()),
             notes: vec![
-                "Experimental: no firmware boot or reference comparison has been verified".to_string(),
+                "Verified against VICE 3.9 with real firmware (docs/vic20-gaps.md); not implemented: banking, flash and RAM cartridges, VIC CRT".to_string(),
                 "Sub-clock VIC effects, interlace, paddles, light pen, cassette, cartridge and disk Media are not implemented".to_string(),
                 format!("execution_mode={:?}; ram_expansion={:?}", self.machine.timing(), self.machine.expansion()),
             ],

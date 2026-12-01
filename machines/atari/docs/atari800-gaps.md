@@ -1,4 +1,4 @@
-# Atari 8-bit experimental acceptance
+# Atari 8-bit acceptance
 
 ## Verified slice
 

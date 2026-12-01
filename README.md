@@ -27,8 +27,8 @@ Machines:
 |---|---|---|
 | Sinclair | ZX81; ZX Spectrum 48K, 128K, +2, +2A, +3 | Z80 |
 | Amstrad | CPC464, CPC664, CPC6128, CPC464+/6128+, GX4000 | Z80 |
-| Commodore | Experimental VIC-20; C64, C128 (8502 and Z80, 40/80 columns), 1541/1570/1571/1581 drives | 6502, 6510/8502, Z80 |
-| Atari | Experimental 800/800XL/65XE/130XE; ST, Mega ST, STE (floppies, ACSI hard disks, Blitter, DMA sound) | 6502, 68000 |
+| Commodore | VIC-20; C64, C128 (8502 and Z80, 40/80 columns), 1541/1570/1571/1581 drives | 6502, 6510/8502, Z80 |
+| Atari | 800/800XL/65XE/130XE; ST, Mega ST, STE (floppies, ACSI hard disks, Blitter, DMA sound) | 6502, 68000 |
 | Sega | Mega Drive / Genesis (cartridges, lock-on, J-Cart, EEPROM); Mega-CD (real BIOS, `.cue`/`.iso`/`.chd` discs) | 68000, Z80 |
 | SNK | Neo Geo (MVS and AES sets, memory card, backup RAM) | 68000, Z80 |
 | NEC | PC Engine / TurboGrafx-16 (HuCards, backup unit, SuperGrafx); CD-ROM² and Super CD-ROM² (no Arcade Card) | HuC6280 |
@@ -788,7 +788,7 @@ rcd cpc6128 --rom machines/amstrad/roms/cpc/cpc6128.rom --ram-banks 3 --rom-slot
 ```
 
 
-**Atari 8-bit (`atari-800`, `atari-800xl`, `atari-65xe`, `atari-130xe`, experimental)**
+**Atari 8-bit (`atari-800`, `atari-800xl`, `atari-65xe`, `atari-130xe`)**
 
 The Atari Family's 8-bit machines (`atari_8bit_machine_plugin`, linked in beside the ST family's). Required `--rom-os` is 10240 bytes on 800, 16384 on XL/XE;
 optional `--rom-basic` is 8192 bytes.
@@ -821,7 +821,7 @@ its tests): each reports 58 passed, 0 failed and 2 known gaps (fast mode's Acid8
 (`--tape` with START held at power-on) works. Original Atari firmware, general games, analogue output and all abnormal DMA
 overlaps remain unverified. See `machines/atari/docs/atari800-gaps.md`.
 
-**Commodore VIC-20 (`vic20`, experimental)**
+**Commodore VIC-20 (`vic20`)**
 
 The Commodore Family's VIC-20 (`vic20_machine_plugin`, linked in like every machine) provides an NMOS 6502,
 VIC-I video/sound, two VIAs, keyboard/joystick, PAL/NTSC, expansion RAM, raw/PRG
@@ -849,7 +849,7 @@ read-only mapping and ROM-identified Save states work. Overlapping RAM expansion
 is rejected; banking, flash, cartridge RAM, VIC CRT and multi-file assembly are unsupported.
 Calibrated single-voice RMS agrees within 1%;
 see `machines/commodore/docs/vic20-gaps.md`. Do not apply the broader media
-support claims for other machines to this experimental Plugin.
+support claims for other machines to the VIC-20.
 
 The Family also supplies a shared C16/Plus4 TAP-v2 parser/writer, consumed by
 the `rctape` feature branch for inspection, structural validation and exact

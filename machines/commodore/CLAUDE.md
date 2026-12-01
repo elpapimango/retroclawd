@@ -4,7 +4,7 @@ Guidance for Claude Code (claude.ai/code) working in this repo.
 
 ## What this repository is
 
-The Commodore (experimental VIC-20, C64, C128, drives) machine family of retroclawd, split out of the main repository (`elpapimango/retroclawd`, the application, referred to as "the host"). Everything here builds into `*_machine_plugin` shared libraries that the host application loads at run time. Shared crates (`machine`, `plugin-api`, `z80`, `mos6502`, `ay-3-8910`, `nec765`, `dsk`, `zx-tape`) come from `elpapimango/retroclawd-crates` as a git dependency pinned to a commit (`rev`); changing that rev means checking `docs/plugin-abi.md` in that repository. Directory layout is the same as in the host (tests find ROMs/software at `CARGO_MANIFEST_DIR/../../../roms|software`).
+The Commodore (VIC-20, C64, C128, drives) machine family of retroclawd, split out of the main repository (`elpapimango/retroclawd`, the application, referred to as "the host"). Everything here builds into `*_machine_plugin` shared libraries that the host application loads at run time. Shared crates (`machine`, `plugin-api`, `z80`, `mos6502`, `ay-3-8910`, `nec765`, `dsk`, `zx-tape`) come from `elpapimango/retroclawd-crates` as a git dependency pinned to a commit (`rev`); changing that rev means checking `docs/plugin-abi.md` in that repository. Directory layout is the same as in the host (tests find ROMs/software at `CARGO_MANIFEST_DIR/../../../roms|software`).
 
 ## Commands
 
@@ -30,7 +30,7 @@ payloads are capped at 32 MiB; canonical output never rounds or clips cycles.
 Tests cover exact-duration round trips, malformed headers/escapes, truncation,
 limits and C64-parser rejection. No C16/Plus4 firmware/reference run is claimed.
 
-`vic-i` and `vic20` implement an experimental MOS 6560/6561 Machine with the
+`vic-i` and `vic20` implement a MOS 6560/6561 Machine with the
 existing NMOS `mos6502` Core and two `via6522` Chips. `vic20-machine-plugin`
 owns its Options, matrix-derived keys, shifted combos, debug contract and C ABI;
 `plugin-dlls/vic20` only exports its entry. Fast clocks Chips after an instruction,
