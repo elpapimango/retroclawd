@@ -19,8 +19,9 @@ Status labels:
   machine's sound as AAC, through an `ffmpeg` found on PATH or a built-in encoder) and/or an animated PNG (`.apng`, no extra tools), at the
   machine's own frame rate, with `--video-from`/`--video-frames` to pick a stretch (and `--at` actions still working). Same framebuffer and
   audio the window gets, so scenario runs and bug reports can ship a clip. The existing `--dump-screen`/`--dump-audio` are the starting point.
-- **NEXT: a builtin firmware list** (every ROM the machines were tested with, with SHA-1 and SHA-256, region and variant), checkable by a command
-  and shaped so it can be submitted to the Abdess/retrobios collection. See `machines/*/firmware.toml`.
+- **DONE 2026-12-01: the builtin firmware list** (`docs/firmware.md`, `rcd firmware list|check`). Left: submit the 17 files RetroBIOS lacks (listed at the
+  end of `docs/firmware.md`; EmuTOS and the Altirra replacements are free software, the CPC and ZX81/Spectrum variants are the usual ROM dumps) to
+  `bios/Manufacturer/Console/`; run the script again when a machine gets new firmware (the Amiga next).
 - **NEXT: Amiga 500 and 1200** (Denise 2.9 in `Emulators\denise_win64_v2.9` as the reference; firmware from RomM).
 
 ## Parked, and why (2026-12-01)

@@ -1630,7 +1630,7 @@ mod tests {
     fn payload(result: RcCallResult) -> Vec<u8> {
         assert_eq!(result.status.code, StatusCode::Ok as u32);
         // SAFETY: tests consume payload exactly once.
-        unsafe { result.payload.into_vec() }
+        result.payload.into_vec()
     }
 
     fn create_request(machine_id: &str) -> MachineCreateRequest {
@@ -1765,7 +1765,7 @@ mod tests {
         };
         let req_bytes = plugin_api::encode_message(&req).expect("encode request");
         // SAFETY: test shim over `plugin_api::testkit`; the request bytes outlive the call.
-        let result = unsafe { plugin_list_profiles_v1(RcSlice::from_bytes(&req_bytes)) };
+        let result = { plugin_list_profiles_v1(RcSlice::from_bytes(&req_bytes)) };
         let bytes = payload(result);
         let response: plugin_api::ListProfilesResponse =
             plugin_api::decode_message(&bytes).expect("decode response");
@@ -1786,7 +1786,7 @@ mod tests {
         let create_req =
             plugin_api::encode_message(&create_request("zx-spectrum")).expect("encode create req");
         // SAFETY: test shim over `plugin_api::testkit`; the request bytes outlive the call.
-        let create_result = unsafe { plugin_create_instance_v1(RcSlice::from_bytes(&create_req)) };
+        let create_result = { plugin_create_instance_v1(RcSlice::from_bytes(&create_req)) };
         let create_payload = payload(create_result);
         let create: MachineCreateResponse =
             plugin_api::decode_message(&create_payload).expect("decode create response");
@@ -1796,9 +1796,8 @@ mod tests {
         };
         let call_req_bytes = plugin_api::encode_message(&call_req).expect("encode call request");
         // SAFETY: test shim over `plugin_api::testkit`; the request bytes outlive the call.
-        let call_result = unsafe {
-            plugin_instance_call_v1(create.instance, RcSlice::from_bytes(&call_req_bytes))
-        };
+        let call_result =
+            { plugin_instance_call_v1(create.instance, RcSlice::from_bytes(&call_req_bytes)) };
         let call_payload = payload(call_result);
         let call: MachineInstanceCallResponse =
             plugin_api::decode_message(&call_payload).expect("decode call response");
@@ -1806,7 +1805,7 @@ mod tests {
         assert_eq!(call.response, MachineResponse::Pc(0));
 
         // SAFETY: instance handle came from create response above.
-        let status = unsafe { plugin_destroy_instance_v1(create.instance) };
+        let status = { plugin_destroy_instance_v1(create.instance) };
         assert!(status.is_ok());
     }
 
@@ -1815,7 +1814,7 @@ mod tests {
         let create_req =
             plugin_api::encode_message(&create_request("zx-spectrum")).expect("encode create req");
         // SAFETY: test shim over `plugin_api::testkit`; the request bytes outlive the call.
-        let create_result = unsafe { plugin_create_instance_v1(RcSlice::from_bytes(&create_req)) };
+        let create_result = { plugin_create_instance_v1(RcSlice::from_bytes(&create_req)) };
         let create_payload = payload(create_result);
         let create: MachineCreateResponse =
             plugin_api::decode_message(&create_payload).expect("decode create response");
@@ -1825,8 +1824,7 @@ mod tests {
             let req = plugin_api::encode_message(&MachineInstanceCallRequest { command })
                 .expect("encode command request");
             // SAFETY: test shim over `plugin_api::testkit`; the request bytes outlive the call.
-            let result =
-                unsafe { plugin_instance_call_v1(create.instance, RcSlice::from_bytes(&req)) };
+            let result = { plugin_instance_call_v1(create.instance, RcSlice::from_bytes(&req)) };
             let payload = payload(result);
             let response: MachineInstanceCallResponse =
                 plugin_api::decode_message(&payload).expect("decode command response");
@@ -1841,7 +1839,7 @@ mod tests {
         .expect("encode snapshot save request");
         // SAFETY: test shim over `plugin_api::testkit`; the request bytes outlive the call.
         let save_result =
-            unsafe { plugin_instance_call_v1(create.instance, RcSlice::from_bytes(&save_req)) };
+            { plugin_instance_call_v1(create.instance, RcSlice::from_bytes(&save_req)) };
         let save_payload = payload(save_result);
         let save_response: MachineInstanceCallResponse =
             plugin_api::decode_message(&save_payload).expect("decode snapshot save response");
@@ -1851,7 +1849,7 @@ mod tests {
         assert!(!bytes.is_empty());
 
         // SAFETY: instance handle came from create response above.
-        let status = unsafe { plugin_destroy_instance_v1(create.instance) };
+        let status = { plugin_destroy_instance_v1(create.instance) };
         assert!(status.is_ok());
     }
 
@@ -1859,7 +1857,7 @@ mod tests {
         let create_req = plugin_api::encode_message(&create_request("zx-spectrum-2a3"))
             .expect("encode create req");
         // SAFETY: test shim over `plugin_api::testkit`; the request bytes outlive the call.
-        let create_result = unsafe { plugin_create_instance_v1(RcSlice::from_bytes(&create_req)) };
+        let create_result = { plugin_create_instance_v1(RcSlice::from_bytes(&create_req)) };
         let create_payload = payload(create_result);
         let create: MachineCreateResponse =
             plugin_api::decode_message(&create_payload).expect("decode create response");
@@ -1869,9 +1867,8 @@ mod tests {
         };
         let call_req_bytes = plugin_api::encode_message(&call_req).expect("encode call request");
         // SAFETY: test shim over `plugin_api::testkit`; the request bytes outlive the call.
-        let call_result = unsafe {
-            plugin_instance_call_v1(create.instance, RcSlice::from_bytes(&call_req_bytes))
-        };
+        let call_result =
+            { plugin_instance_call_v1(create.instance, RcSlice::from_bytes(&call_req_bytes)) };
         let call_payload = payload(call_result);
         let call: MachineInstanceCallResponse =
             plugin_api::decode_message(&call_payload).expect("decode call response");
@@ -1901,7 +1898,7 @@ mod tests {
         );
 
         // SAFETY: instance handle came from create response above.
-        let status = unsafe { plugin_destroy_instance_v1(create.instance) };
+        let status = { plugin_destroy_instance_v1(create.instance) };
         assert!(status.is_ok());
     }
 
@@ -1909,7 +1906,7 @@ mod tests {
         let create_req =
             plugin_api::encode_message(&create_request("zx-spectrum")).expect("encode create req");
         // SAFETY: test shim over `plugin_api::testkit`; the request bytes outlive the call.
-        let create_result = unsafe { plugin_create_instance_v1(RcSlice::from_bytes(&create_req)) };
+        let create_result = { plugin_create_instance_v1(RcSlice::from_bytes(&create_req)) };
         let create_payload = payload(create_result);
         let create: MachineCreateResponse =
             plugin_api::decode_message(&create_payload).expect("decode create response");
@@ -1919,9 +1916,8 @@ mod tests {
         };
         let call_req_bytes = plugin_api::encode_message(&call_req).expect("encode call request");
         // SAFETY: test shim over `plugin_api::testkit`; the request bytes outlive the call.
-        let call_result = unsafe {
-            plugin_instance_call_v1(create.instance, RcSlice::from_bytes(&call_req_bytes))
-        };
+        let call_result =
+            { plugin_instance_call_v1(create.instance, RcSlice::from_bytes(&call_req_bytes)) };
         let call_payload = payload(call_result);
         let call: MachineInstanceCallResponse =
             plugin_api::decode_message(&call_payload).expect("decode call response");
@@ -1947,7 +1943,7 @@ mod tests {
         );
 
         // SAFETY: instance handle came from create response above.
-        let status = unsafe { plugin_destroy_instance_v1(create.instance) };
+        let status = { plugin_destroy_instance_v1(create.instance) };
         assert!(status.is_ok());
     }
     /// Merged (every check kept): `debug_chip_snapshots_expose_generic_overlay_chip_for_gui_panel`, `debug_chip_snapshots_generic_overlay_omits_disk_fields_on_48k`.

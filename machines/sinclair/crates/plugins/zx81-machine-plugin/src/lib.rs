@@ -1037,7 +1037,7 @@ mod tests {
     fn payload(result: RcCallResult) -> Vec<u8> {
         assert_eq!(result.status.code, StatusCode::Ok as u32);
         // SAFETY: tests consume payload exactly once.
-        unsafe { result.payload.into_vec() }
+        result.payload.into_vec()
     }
 
     fn zx81_request() -> MachineCreateRequest {
@@ -1059,7 +1059,7 @@ mod tests {
         };
         let req_bytes = plugin_api::encode_message(&req).expect("encode request");
         // SAFETY: test shim over `plugin_api::testkit`; the request bytes outlive the call.
-        let result = unsafe { plugin_list_profiles_v1(RcSlice::from_bytes(&req_bytes)) };
+        let result = { plugin_list_profiles_v1(RcSlice::from_bytes(&req_bytes)) };
         let bytes = payload(result);
         let response: plugin_api::ListProfilesResponse =
             plugin_api::decode_message(&bytes).expect("decode response");
@@ -1071,7 +1071,7 @@ mod tests {
     fn create_instance_and_get_pc_round_trip() {
         let create_req = plugin_api::encode_message(&zx81_request()).expect("encode create req");
         // SAFETY: test shim over `plugin_api::testkit`; the request bytes outlive the call.
-        let create_result = unsafe { plugin_create_instance_v1(RcSlice::from_bytes(&create_req)) };
+        let create_result = { plugin_create_instance_v1(RcSlice::from_bytes(&create_req)) };
         let create_payload = payload(create_result);
         let create: MachineCreateResponse =
             plugin_api::decode_message(&create_payload).expect("decode create response");
@@ -1081,9 +1081,8 @@ mod tests {
         };
         let call_req_bytes = plugin_api::encode_message(&call_req).expect("encode call request");
         // SAFETY: test shim over `plugin_api::testkit`; the request bytes outlive the call.
-        let call_result = unsafe {
-            plugin_instance_call_v1(create.instance, RcSlice::from_bytes(&call_req_bytes))
-        };
+        let call_result =
+            { plugin_instance_call_v1(create.instance, RcSlice::from_bytes(&call_req_bytes)) };
         let call_payload = payload(call_result);
         let call: MachineInstanceCallResponse =
             plugin_api::decode_message(&call_payload).expect("decode call response");
@@ -1091,7 +1090,7 @@ mod tests {
         assert_eq!(call.response, MachineResponse::Pc(0));
 
         // SAFETY: instance handle came from create response above.
-        let status = unsafe { plugin_destroy_instance_v1(create.instance) };
+        let status = { plugin_destroy_instance_v1(create.instance) };
         assert!(status.is_ok());
     }
 
@@ -1103,7 +1102,7 @@ mod tests {
     fn write_memory_with_a_space_is_a_clear_error() {
         let create_req = plugin_api::encode_message(&zx81_request()).expect("encode create req");
         // SAFETY: test shim over `plugin_api::testkit`; the request bytes outlive the call.
-        let create_result = unsafe { plugin_create_instance_v1(RcSlice::from_bytes(&create_req)) };
+        let create_result = { plugin_create_instance_v1(RcSlice::from_bytes(&create_req)) };
         let create: MachineCreateResponse =
             plugin_api::decode_message(&payload(create_result)).expect("decode create response");
 
@@ -1117,11 +1116,11 @@ mod tests {
         let write_bytes = plugin_api::encode_message(&write_req).expect("encode write request");
         // SAFETY: test shim over `plugin_api::testkit`; the request bytes outlive the call.
         let write_result =
-            unsafe { plugin_instance_call_v1(create.instance, RcSlice::from_bytes(&write_bytes)) };
+            { plugin_instance_call_v1(create.instance, RcSlice::from_bytes(&write_bytes)) };
         assert_ne!(write_result.status.code, StatusCode::Ok as u32);
 
         // SAFETY: instance handle came from create response above.
-        let status = unsafe { plugin_destroy_instance_v1(create.instance) };
+        let status = { plugin_destroy_instance_v1(create.instance) };
         assert!(status.is_ok());
     }
 

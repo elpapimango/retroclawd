@@ -130,6 +130,13 @@ ROM images are copyrighted and are not bundled with the application -- supply yo
 `docs/firmware.md` says where each file goes and the exact size the machine expects; `--firmware auto` can fetch
 them from a RomM server by hash.
 
+**The built-in firmware list.** `docs/firmware.md` lists every firmware file the machines accept, with its size, MD5, SHA-1 and
+SHA-256, its region, whether this project has tested it, and where it sits in the [RetroBIOS](https://github.com/Abdess/retrobios)
+collection. It starts with the 27 files that run everything tested, then every variant and regional file. The program carries the
+same list: `rcd firmware list [machine]` prints it, and `rcd firmware check <file or folder>...` says which of your files are on it
+(by hash, names do not matter) and which machines they make ready to run. `rctools/scripts/firmware_registry.py` regenerates it from
+the `firmware.toml` files; a unit test fails when a manifest names a hash the list lacks.
+
 ### Machine-specific options
 
 Every machine plugin declares its own options -- ROM paths, and anything

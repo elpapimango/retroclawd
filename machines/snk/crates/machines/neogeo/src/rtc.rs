@@ -80,9 +80,12 @@ pub fn weekday(year: u32, month: u32, day: u32) -> u32 {
     (6 + days + day - 1) % 7
 }
 
+/// Year, month, day, hour, minute, second of a calendar time.
+pub type Calendar = (u32, u32, u32, u32, u32, u32);
+
 /// Reads `YYYY-MM-DD HH:MM:SS` (2000 to 2099) as the start of `add_seconds`: the two-digit year, month, day, hour, minute,
 /// second, and the weekday of that day.
-pub fn parse_time(s: &str) -> Result<((u32, u32, u32, u32, u32, u32), u32), String> {
+pub fn parse_time(s: &str) -> Result<(Calendar, u32), String> {
     let bad = || format!("{s:?} is not YYYY-MM-DD HH:MM:SS between 2000 and 2099");
     let (date, time) = s.trim().split_once(' ').ok_or_else(bad)?;
     let n: Vec<u32> = date

@@ -158,7 +158,7 @@ fn first_fetches() {
         {
             let frame_clocks = neogeo::LINE_CLOCKS * neogeo::FRAME_LINES;
             let frame = machine.bus.clock / frame_clocks;
-            if frame != dump_last && frame % n == 0 {
+            if frame != dump_last && frame.is_multiple_of(n) {
                 dump_last = frame;
                 std::fs::write(format!("{dir}/w{frame}.bin"), &machine.bus.work[..]).unwrap();
             }

@@ -513,7 +513,7 @@ mod tests {
         assert_eq!(a.read_word(0x64, 101), Some(2));
         assert!(!a.take_finished(101));
         // two lines of 16 dots: 3 clocks for each of 4 + 2 x 16 + (16 + 3) / 4 word RAM accesses (fact G9)
-        let end = 100 + 2 * 3 * (4 + 2 * 16 + (16 + 3) / 4);
+        let end = 100 + 2 * 3 * (4 + 2 * 16 + 16_u64.div_ceil(4));
         assert!(a.take_finished(end));
         assert!(!a.take_finished(end + 1), "once");
         assert_eq!(a.read_word(0x58, end).unwrap() & 0x8000, 0);

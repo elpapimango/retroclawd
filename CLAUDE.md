@@ -43,6 +43,12 @@ A machine family crate set is `crates/machines/<machine>` (the emulation), `crat
 registered in `apps/retroclawd/src/families.rs`). The per-family `CLAUDE.md` files hold the detailed notes; the
 pre-split status narrative is in `docs/project-status-before-split.md`.
 
+**Firmware list (2026-12-01):** `docs/firmware-registry.toml` (generated, hashes only) and `docs/firmware.md` list every firmware file the machines
+accept with MD5/SHA-1/SHA-256/CRC32, region, role (preferred, alternate, part), `tested` or `accepted`, and the RetroBIOS path where that
+collection holds the file; `rctools/scripts/firmware_registry.py` builds both from the `firmware.toml` files, the `roms/` folders, the
+firmware cache and RetroBIOS' `database.json`. `rcd firmware list|check` (`apps/retroclawd/src/firmware_list.rs`) embeds it. A unit test fails
+when a `firmware.toml` hash is missing from the list: rerun the script after changing a manifest.
+
 The scripts `tools/check_all.sh` (build, unit tests, smoke test, every scenario manifest, the rc-suite cases; `--acid`
 adds the CPC acid suite) and `tools/smoke_test.sh` (boots every machine headless and compares the boot screens) run
 against `rcd`; the scenario manifests and the rc-suite run against `rcdd` (they use trace and diagnostic options only

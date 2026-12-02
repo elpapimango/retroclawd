@@ -18,6 +18,7 @@ mod dialogs;
 mod emu_thread;
 mod families;
 mod firmware;
+mod firmware_list;
 mod gui;
 mod host_files;
 mod inputs;
@@ -1936,6 +1937,15 @@ fn run_text_verb(args: &[OsString]) -> ExitCode {
         .skip(1)
         .map(|a| a.to_string_lossy().into_owned())
         .collect();
+    if words.first().map(String::as_str) == Some("firmware") {
+        return match firmware_list::run(&words[1..], &mut std::io::stdout().lock()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if words.iter().any(|w| w == "-h" || w == "--help") {
         println!("{}", romm::USAGE);
         return ExitCode::SUCCESS;
@@ -1974,7 +1984,7 @@ pub fn run() -> ExitCode {
     // `retroclawd romm ...` / `retroclawd cache ...`: plain text verbs, no machine.
     if matches!(
         normalized_args.get(1).and_then(|a| a.to_str()),
-        Some("romm" | "cache")
+        Some("romm" | "cache" | "firmware")
     ) {
         return run_text_verb(&normalized_args);
     }
