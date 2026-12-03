@@ -450,8 +450,7 @@ pub(crate) fn sync_pipeline(
     let source_size = UVec2::new(base.width, base.height);
     let count = pipeline.passes.len();
     let mut input_size = source_size;
-    for index in 0..count {
-        let pass = &pipeline.passes[index];
+    for (index, pass) in pipeline.passes.iter_mut().enumerate() {
         let last = index + 1 == count;
         let size = if last {
             viewport
@@ -496,7 +495,7 @@ pub(crate) fn sync_pipeline(
             material.params = wanted;
         }
         input_size = size;
-        pipeline.passes[index].size = size;
+        pass.size = size;
     }
 }
 

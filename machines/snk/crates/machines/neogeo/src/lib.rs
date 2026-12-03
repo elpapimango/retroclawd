@@ -409,7 +409,7 @@ impl Bus {
             _ if a & 0xFE_0001 == 0x32_0000 => Some(self.sound.reply),
             _ if a & 0xFE_0001 == 0x32_0001 => Some(
                 (0x07 & !self.pressed_a)
-                    | (((self.clock - self.tp_phase_base()) / self.tp_half_period() & 1) as u8)
+                    | ((((self.clock - self.tp_phase_base()) / self.tp_half_period()) & 1) as u8)
                         << 6
                     | u8::from(self.rtc.data_out) << 7,
             ),

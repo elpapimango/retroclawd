@@ -69,6 +69,7 @@ pub(crate) fn all() -> Vec<&'static dyn MachinePlugin> {
 
 /// The `firmware.toml` of every family in this build: which ROM file fills which machine option, and where
 /// `--firmware auto` finds it.
+#[allow(clippy::vec_init_then_push)] // every push is behind a cargo feature
 pub(crate) fn firmware_manifests() -> Vec<(&'static str, &'static str)> {
     let mut manifests: Vec<(&'static str, &'static str)> = Vec::new();
     #[cfg(feature = "sinclair")]

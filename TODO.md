@@ -13,6 +13,17 @@ Status labels:
 - **PARKED** — deliberately inactive; do not let it drive unrelated design.
 - **DONE** — retained only when it defines the baseline for remaining work.
 
+## Next up (2026-12-01)
+
+- **BACKLOG: video output in `--headless`.** A flag such as `--video-out FILE` that records the run as a video: `.mp4` (H.264 with the
+  machine's sound as AAC, through an `ffmpeg` found on PATH or a built-in encoder) and/or an animated PNG (`.apng`, no extra tools), at the
+  machine's own frame rate, with `--video-from`/`--video-frames` to pick a stretch (and `--at` actions still working). Same framebuffer and
+  audio the window gets, so scenario runs and bug reports can ship a clip. The existing `--dump-screen`/`--dump-audio` are the starting point.
+- **DONE 2026-12-01: the builtin firmware list** (`docs/firmware.md`, `rcd firmware list|check`). Left: submit the 17 files RetroBIOS lacks (listed at the
+  end of `docs/firmware.md`; EmuTOS and the Altirra replacements are free software, the CPC and ZX81/Spectrum variants are the usual ROM dumps) to
+  `bios/Manufacturer/Console/`; run the script again when a machine gets new firmware (the Amiga next).
+- **NEXT: Amiga 500 and 1200** (Denise 2.9 in `Emulators\denise_win64_v2.9` as the reference; firmware from RomM).
+
 ## Parked, and why (2026-12-01)
 
 What is left after the gap-closing rounds of 2026-11-30 and 2026-12-01 (Atari ST, Atari 8-bit, Neo Geo, Sega CD, PC Engine). Nothing here is
@@ -1190,7 +1201,7 @@ for the test suite), `.atari800` state is not needed.
 
 ### DONE: original baseline (historical)
 
-Experimental `atari-800` now boots explicit Altirra replacement OS/BASIC ROMs
+`atari-800` now boots explicit Altirra replacement OS/BASIC ROMs
 through a dynamic Plugin in PAL/NTSC and fast/accurate modes. Initial ANTIC,
 GTIA and POKEY reuse shared NMOS 6502 and MOS 6520 PIA. Keyboard/BASIC execution,
 raw Programs, digital joysticks, tone pitch, State, warm reset, frame budgets and

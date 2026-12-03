@@ -1355,10 +1355,6 @@ mod tests {
     // Byte-level shims over the typed functions, so these tests still check what a message looks like serialised.
     use plugin_api::testkit::{RcCallResult, RcSlice, RcStatus, StatusCode};
 
-    fn plugin_list_profiles_v1(req: RcSlice) -> RcCallResult {
-        RcCallResult::of(plugin_api::decode_message(req.as_bytes()).and_then(plugin_list_profiles))
-    }
-
     fn plugin_create_instance_v1(req: RcSlice) -> RcCallResult {
         RcCallResult::of(
             plugin_api::decode_message(req.as_bytes()).and_then(plugin_create_instance),
@@ -1382,7 +1378,7 @@ mod tests {
     fn payload(result: RcCallResult) -> Vec<u8> {
         assert_eq!(result.status.code, StatusCode::Ok as u32);
         // SAFETY: tests consume payload exactly once.
-        unsafe { result.payload.into_vec() }
+        result.payload.into_vec()
     }
 
     fn request() -> MachineCreateRequest {
@@ -1407,7 +1403,7 @@ mod tests {
     fn create() -> MachineInstanceHandle {
         let bytes = plugin_api::encode_message(&request()).unwrap();
         // SAFETY: test shim over `plugin_api::testkit`; the request bytes outlive the call.
-        let result = unsafe { plugin_create_instance_v1(RcSlice::from_bytes(&bytes)) };
+        let result = { plugin_create_instance_v1(RcSlice::from_bytes(&bytes)) };
         let response: MachineCreateResponse = plugin_api::decode_message(&payload(result)).unwrap();
         response.instance
     }
@@ -1415,7 +1411,7 @@ mod tests {
     fn call(instance: MachineInstanceHandle, command: MachineCommand) -> RcCallResult {
         let bytes = plugin_api::encode_message(&MachineInstanceCallRequest { command }).unwrap();
         // SAFETY: test shim over `plugin_api::testkit`; the request bytes outlive the call.
-        unsafe { plugin_instance_call_v1(instance, RcSlice::from_bytes(&bytes)) }
+        plugin_instance_call_v1(instance, RcSlice::from_bytes(&bytes))
     }
 
     fn response(result: RcCallResult) -> MachineResponse {
@@ -1459,7 +1455,7 @@ mod tests {
         assert_eq!(lines[0].bytes, vec![0x3E, 0x05]);
         assert_eq!(lines[1].address, 0x2002);
         // SAFETY: instance handle came from create().
-        assert!(unsafe { plugin_destroy_instance_v1(instance) }.is_ok());
+        assert!({ plugin_destroy_instance_v1(instance) }.is_ok());
     }
 
     fn the_profile_declares_the_five_roms_and_the_drive_options() {
@@ -1500,7 +1496,7 @@ mod tests {
     fn create_with(req: &MachineCreateRequest) -> RcCallResult {
         let bytes = plugin_api::encode_message(req).unwrap();
         // SAFETY: test shim over `plugin_api::testkit`; the request bytes outlive the call.
-        unsafe { plugin_create_instance_v1(RcSlice::from_bytes(&bytes)) }
+        plugin_create_instance_v1(RcSlice::from_bytes(&bytes))
     }
 
     fn vic_accuracy_cycle_creates_a_machine_that_steps_with_bus_cycles() {
@@ -1510,7 +1506,7 @@ mod tests {
         // The BIOS is a NOP sled; a step costs real clock cycles.
         assert!(plugin_step_v1(create.instance) >= 1);
         // SAFETY: instance handle came from the create response above.
-        assert!(unsafe { plugin_destroy_instance_v1(create.instance) }.is_ok());
+        assert!({ plugin_destroy_instance_v1(create.instance) }.is_ok());
     }
 
     fn vic_accuracy_cycle_on_ntsc_and_unknown_values_are_refused() {
@@ -1519,8 +1515,7 @@ mod tests {
             let result = create_with(&accuracy_request(region, value));
             assert_ne!(result.status.code, StatusCode::Ok as u32);
             // SAFETY: tests consume payload exactly once.
-            let message =
-                String::from_utf8_lossy(&unsafe { result.payload.into_vec() }).to_string();
+            let message = String::from_utf8_lossy(&{ result.payload.into_vec() }).to_string();
             assert!(message.contains(expect), "{message}");
         }
     }
@@ -1586,8 +1581,8 @@ mod tests {
                 );
             }
             // SAFETY: both handles came from successful creation above.
-            assert!(unsafe { plugin_destroy_instance_v1(selected) }.is_ok());
-            assert!(unsafe { plugin_destroy_instance_v1(alias) }.is_ok());
+            assert!({ plugin_destroy_instance_v1(selected) }.is_ok());
+            assert!({ plugin_destroy_instance_v1(alias) }.is_ok());
         }
     }
 
@@ -1621,7 +1616,7 @@ mod tests {
         });
         let instance = create_machine(req).unwrap().instance;
         // SAFETY: handle came from successful creation above.
-        assert!(unsafe { plugin_destroy_instance_v1(instance) }.is_ok());
+        assert!({ plugin_destroy_instance_v1(instance) }.is_ok());
     }
 
     fn a_missing_or_wrong_sized_rom_is_a_clear_error() {
@@ -1647,7 +1642,7 @@ mod tests {
         );
         assert_ne!(result.status.code, StatusCode::Ok as u32);
         // SAFETY: instance handle came from create above.
-        assert!(unsafe { plugin_destroy_instance_v1(instance) }.is_ok());
+        assert!({ plugin_destroy_instance_v1(instance) }.is_ok());
     }
     /// Merged (every check kept): `a_missing_or_wrong_sized_rom_is_a_clear_error`, `a_disk_without_a_true_drive_says_how_to_get_one`.
     #[test]
@@ -1679,7 +1674,7 @@ mod tests {
         let ack = response(call(instance, MachineCommand::LoadState { bytes: blob }));
         assert_eq!(ack, MachineResponse::Ack);
         // SAFETY: instance handle came from create above.
-        assert!(unsafe { plugin_destroy_instance_v1(instance) }.is_ok());
+        assert!({ plugin_destroy_instance_v1(instance) }.is_ok());
     }
 
     fn attach_program(instance: MachineInstanceHandle, org: u32, bytes: Vec<u8>) {
@@ -1726,7 +1721,7 @@ mod tests {
             "held until the machine is idle"
         );
         // SAFETY: instance handle came from create above.
-        assert!(unsafe { plugin_destroy_instance_v1(instance) }.is_ok());
+        assert!({ plugin_destroy_instance_v1(instance) }.is_ok());
     }
 
     fn the_basic_relink_fixes_links_and_reports_the_program_end() {

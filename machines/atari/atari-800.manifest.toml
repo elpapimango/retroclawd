@@ -17,7 +17,7 @@ kind = "screen"
 frames = 300
 golden = "atari-800/S1-pal.png"
 golden_sha256 = "5ebcc2676340d4cc8e19fda2fd4fdf3f927ca5aafb6b8118331d2175358a5081"
-compare = { mode = "similarity", max_mad = 0.01, normalize = true, crop = [0.08333333333333333, 0.1, 0.9166666666666666, 0.16666666666666666], golden_crop = [0.023809523809523808, 0.1, 0.9761904761904762, 0.16666666666666666], reason = "Compare all 320x16 pixels containing the stable replacement BASIC banner and Ready prompt; the next row is a blinking cursor. Remove only border geometry and palette differences, not glyph differences. Full video fidelity remains experimental." }
+compare = { mode = "similarity", max_mad = 0.01, normalize = true, crop = [0.08333333333333333, 0.1, 0.9166666666666666, 0.16666666666666666], golden_crop = [0.023809523809523808, 0.1, 0.9761904761904762, 0.16666666666666666], reason = "Compare all 320x16 pixels containing the stable replacement BASIC banner and Ready prompt; the next row is a blinking cursor. Remove only border geometry and palette differences, not glyph differences. Full video fidelity is not claimed." }
 
 [[scenario]]
 id = "S1-accurate"

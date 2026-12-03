@@ -1,6 +1,6 @@
 # VIC-20 implementation and open acceptance scenarios
 
-Status: experimental, 2026-10-20. **Real PAL/NTSC firmware boots, BASIC typing,
+Status: 2026-10-20, updated 2026-12-01. **Real PAL/NTSC firmware boots, BASIC typing,
 tone pitch, state continuation and frame budgets pass in fast and accurate
 modes.** Boot/input images match the installed VICE 3.9 reference after
 palette and framing normalization. Tools-built PRG output also matches.

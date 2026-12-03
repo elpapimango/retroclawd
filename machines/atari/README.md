@@ -24,7 +24,7 @@ Options: `--ram`, `--monitor` (colour; mono is refused until its frame is source
 (drive A), `--disk-b`; key names are the host's (`KeyA`, `Escape`, `Help`, `Undo`, ...), joysticks `Joy1*` (the
 joystick port) and `Joy2*` (the mouse port).
 
-**Atari 8-bit support is experimental.** `atari-800`, `atari-800xl`, `atari-65xe`
+**Atari 8-bit:** `atari-800`, `atari-800xl`, `atari-65xe`
 and `atari-130xe` boot explicitly identified Altirra replacement OS/BASIC ROMs
 in PAL/NTSC and fast/accurate modes. ANTIC,
 GTIA and POKEY reuse the shared NMOS 6502 and MOS 6520 PIA. Raw/XEX Programs,

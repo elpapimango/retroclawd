@@ -1,6 +1,6 @@
 # retroclawd-commodore
 
-Commodore (experimental VIC-20, C64, C128 and the 1541/1570/1571/1581 drives) emulation for [retroclawd](https://github.com/elpapimango/retroclawd), split out of the main repository.
+Commodore (VIC-20, C64, C128 and the 1541/1570/1571/1581 drives) emulation for [retroclawd](https://github.com/elpapimango/retroclawd), split out of the main repository.
 The machine logic lives here; the retroclawd application links none of it. It loads the
 shared libraries this workspace builds (`vic20_machine_plugin`, `c64_machine_plugin`, `c128_machine_plugin`) at run time.
 
@@ -15,7 +15,7 @@ shared libraries this workspace builds (`vic20_machine_plugin`, `c64_machine_plu
 
 The ROM files and how to call each machine: `docs/firmware.md`.
 
-`vic20` is experimental: NMOS 6502, VIC-I video/sound, two VIAs, PAL/NTSC,
+`vic20`: NMOS 6502, VIC-I video/sound, two VIAs, PAL/NTSC,
 keyboard, joystick, selectable RAM expansion, raw/PRG programs, read-only VIC-20
 TAP-v0/v1 playback, a real 1541 for writable D64 Media, read-only generic ROM cartridges and deterministic
 save states. It reuses `mos6502` and `via6522`, not VIC-II or SID. Real PAL/NTSC

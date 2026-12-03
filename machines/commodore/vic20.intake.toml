@@ -4,7 +4,7 @@ family = "commodore"
 default_region = "pal"
 
 [implementation]
-status = "experimental"
+status = "implemented"
 boot_verified = true
 note = "Real PAL/NTSC boots, BASIC input, tools-built PRG/cassette/disk LOAD and generic cartridge startup, calibrated audio, state continuation, frame budgets and external Dead Test results pass in fast and accurate modes. VICE 3.9 goldens are hash-pinned. Additional fidelity work remains open. See docs/vic20-gaps.md."
 
@@ -147,7 +147,7 @@ optional = ["S8 instruction trace"]
 removed = []
 overrides = []
 hardware_diagnostics = "VIC-20 Dead Test v1.1.01 by Simon Rowe / Greg McCarthy / Piers Finlayson, GPL-3.0 at the release source pin below. Cartridge + base RAM checks real regional ROM CRCs; replacement regional KERNAL + 35k expansion passes all 42 displayed RAM checks. All eight mode/region/configuration runs match 1024 reference memory bytes exactly. No test plugs required. This does not test VIA/IEC/tape/analogue fidelity or BLK5 expansion RAM."
-status = "62 passed, 0 failed, 0 known scenario gaps: S1-S7 cover both modes and regions with real firmware; PAL volume-7, complete Drive state, raw/addressed cartridge/reset/state and both external diagnostic configurations also pass. Experimental fidelity limits remain documented."
+status = "62 passed, 0 failed, 0 known scenario gaps: S1-S7 cover both modes and regions with real firmware; PAL volume-7, complete Drive state, raw/addressed cartridge/reset/state and both external diagnostic configurations also pass. Fidelity limits remain documented."
 note = "Do not create passing manifest entries or weaken tolerances from this intake. Preserve all standard scenarios."
 
 [[source]]

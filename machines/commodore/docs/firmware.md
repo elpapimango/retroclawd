@@ -7,7 +7,7 @@ ROM images are copyrighted and are **not** part of this repository. Put your own
 ROMs; supply your own dumps. The application checks the size of every ROM and refuses a mismatch (a
 Spectrum ROM is not silently loaded into a ZX81).
 
-## Commodore VIC-20 (experimental)
+## Commodore VIC-20
 
 `vic20` requires three separate images. Supply lawful local dumps; no VIC-20
 firmware is bundled. Hash-verified PAL/NTSC boots are recorded in `docs/vic20-gaps.md`.
