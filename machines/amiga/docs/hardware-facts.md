@@ -67,3 +67,19 @@ Tags as elsewhere: [H] manual, [O] observed in PUAE through probe `p15_blit` (12
 | T5 | Shifts: A and B barrel shifters take the bits shifted out of the previous word; masks AFWM/ALWM are applied before the shift; descending swaps the direction | [H] [O] |
 | T6 | Fill (descending only): inclusive and exclusive, carry-in from BLTCON1 bit 2, applied after the logic function | [H] [O] |
 | T7 | Line mode: BLTCON1 bit 4 CLEAR = Y-major, SET = X-major (opposite of a first reading of the manual); bit 3 = minor step goes up/left, bit 2 = major step goes up/left; SIGN is bit 6, ONEDOT bit 1 | [O] |
+
+## Beam, copper, display, registers (B, K, D, R)
+
+[O] = observed in PUAE through the probes named; [H] = HRM.
+
+| Id | Fact | Source |
+|---|---|---|
+| B1 | PAL line = 227 colour clocks (hpos 0-226), frame = 313 lines (V 0-312), LOF always 1 non-interlaced; frame = 71051 cc = 142102 CPU clocks = 49.92 Hz | [O] p10, p11, p12 |
+| B2 | VPOSR bit 15 = LOF, bits 14-8 = chip ID (0 for OCS PAL), bit 0 = V8; VHPOSR high byte V7-V0, low byte hpos in colour clocks | [O] p10 |
+| K1 | The copper executes on odd colour clocks only; MOVE takes 2 fetches. WAIT compares `(V7-V0<<8 | hpos&$FE) & (BFD,$8000 | ir2&$7FFE) >= ir1 & mask`. Registers below $40 halt it, $40-$7E need CDANG; it restarts from COP1LC at vpos 0 | [H] |
+| D1 | The reference canvas is 720 x 287 raster pixels (raster = 4 px per colour clock) starting at raster x 218 of line 26, the line wrapping at the right edge; the Kickstart 1.3 insert-disk screen then matches pixel for pixel (colours within 6 per channel: the reference's 4-bit to 8-bit curve differs from x*17) | [O] ks13 goldens, `compare_frame.py` |
+| D2 | Bitplane DMA: lores group of 8 cc with slot order -,4,6,2,-,3,5,1, hires 4 cc with 4,2,3,1; groups start at DDFSTRT while the group start <= DDFSTOP. Display pixel (lores) = 2*DDFSTRT+17 | [H] [O] |
+| D3 | The reference's two right-most canvas columns are black; the cause is not known, reproduced in `Amiga::frame` | [O] |
+| D4 | Disk: deselected drives read ones on PA5-PA2; selected with motor off RDY = the ID bit (0), TK0 low at track 0; motor on with no disk RDY = 1; no disk keeps /CHNG low (Kickstart's trackdisk waits forever otherwise); stepping on a /STEP falling edge, DIR high = outward | [O] p14 (probe ran with the probe ADF inserted) |
+| R1 | Reads of write-only or unused custom registers return $FFFF (242 of 256 offsets) | [O] p13 |
+| R2 | CLXDAT reads $8000, SERDATR $3800, JOYxDAT/POTxDAT 0 with nothing moving | [O] p13 |

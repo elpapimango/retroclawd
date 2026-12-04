@@ -57,6 +57,16 @@ fn main() {
         }
         std::fs::write(path, out).expect("write RASTEROUT");
     }
+    if let Ok(path) = std::env::var("FRAMEOUT") {
+        let mut out = format!("P6
+{} {}
+255
+", amiga::machine::CANVAS_W, amiga::machine::CANVAS_H).into_bytes();
+        for p in m.frame() {
+            out.extend_from_slice(&[(p >> 16) as u8, (p >> 8) as u8, p as u8]);
+        }
+        std::fs::write(path, out).expect("write FRAMEOUT");
+    }
     if let Ok(path) = std::env::var("MEMOUT") {
         // chip 0-$7FFFF, slow $C00000-$CFFFFF, fast at $200000-$2FFFFF, in that order
         let mut v = Vec::new();

@@ -13,6 +13,12 @@ pub struct Amiga {
     frames: u64,
 }
 
+/// The reference canvas (fact D1): 720 x 287 raster pixels starting at raster pixel 218 of line 26.
+pub const CANVAS_W: usize = 720;
+pub const CANVAS_H: usize = 287;
+pub const CANVAS_X0: usize = 218;
+pub const CANVAS_Y0: usize = 26;
+
 impl Amiga {
     /// # Errors
     /// The configuration's refusal message.
@@ -115,6 +121,23 @@ impl Amiga {
     #[must_use]
     pub fn raster(&self) -> &[u32] {
         &self.bus.raster
+    }
+
+    /// The picture as the reference core's canvas shows it (facts D1-D3): `CANVAS_W` x `CANVAS_H` pixels of 0x00RRGGBB, the raster cut at
+    /// (`CANVAS_X0`, `CANVAS_Y0`) with the line wrapping at the right edge.
+    #[must_use]
+    pub fn frame(&self) -> Vec<u32> {
+        use crate::custom::{RASTER_H, RASTER_W};
+        let r = self.raster();
+        let mut out = Vec::with_capacity(CANVAS_W * CANVAS_H);
+        for y in 0..CANVAS_H {
+            let ry = (y + CANVAS_Y0) % RASTER_H;
+            for x in 0..CANVAS_W {
+                // The reference's two right-most columns are black (fact D3, [O]; its cause is not known).
+                out.push(if x >= CANVAS_W - 2 { 0 } else { r[ry * RASTER_W + (x + CANVAS_X0) % RASTER_W] });
+            }
+        }
+        out
     }
 
     #[must_use]
