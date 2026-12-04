@@ -72,8 +72,12 @@ def main():
     ap.add_argument("--core", default=str(RETROARCH / "cores" / "puae_libretro.dll"))
     ap.add_argument("--system-dir")
     ap.add_argument("--print-options", action="store_true")
+    ap.add_argument("--opt", action="append", default=[], metavar="KEY=VALUE", help="another core option, e.g. puae_cpu_model=68040")
     a = ap.parse_args()
     opts = options(a)
+    for kv in a.opt:
+        k, _, v = kv.partition("=")
+        opts[k] = v
     if a.print_options:
         for k, v in opts.items():
             print(f"{k} = {v}")

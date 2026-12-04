@@ -14,3 +14,9 @@ Newest first. Each entry: what was found, what is needed.
 - **Needs you:** `--firmware auto` found Kickstart 1.3 here, so RomM or the cache already has it. Kickstart 2.04 and 1.2 are accepted by hash but untested (no scenario yet).
 
 - **Good news, no action:** the Amiga Hardware Reference Manual is online (http://amigadev.elowar.com/read/ADCD_2.1/Hardware_Manual_guide/node0000.html), so the register facts are sourced from it. https://amiga.resource.cx/ has no chip documentation (it is an expansion-card database).
+
+## 2026-12-04 (68k family work)
+
+- **68040 FPU traps:** real silicon sends the transcendental functions, FDBcc, FScc and FTRAPcc to the software package through vector 11; the reference (PUAE) runs them (fact X7). `rc-m68881`'s `Variant::Mc68040` runs them too. Do you want a strict mode that traps like the silicon (needed to run the Motorola software package), as an option later? Default stays "run everything".
+- **68040 line F frame:** the reference stacks format 4 for line F on a 68040 (fact X6); the core stacks format 0. The size of the format 4 frame is not known here; no machine depends on it yet.
+- **68040 MMU:** `rc-mmu040` is written from recalled manual material and hand-built page tables, not checked against the reference. A probe that builds tables and runs them in PUAE is the next step before an A4000 uses it.

@@ -32,6 +32,10 @@ def main():
     ap.add_argument("--ours", action="store_true")
     ap.add_argument("--ks", default="kick34005.A500")
     ap.add_argument("--model", default="A500")
+    ap.add_argument("--opt", action="append", default=[], help="a PUAE core option KEY=VALUE (puae_cpu_model=68040)")
+    ap.add_argument("--chip", default="1")
+    ap.add_argument("--slow", default="4")
+    ap.add_argument("--fast", default="1")
     ap.add_argument("--from", dest="start", type=lambda s: int(s, 0), default=0x40000)
     ap.add_argument("--len", type=lambda s: int(s, 0), default=0x100)
     a = ap.parse_args()
@@ -57,7 +61,8 @@ def main():
         run([TOOLS / "rcasm", "--cpu", "68000", "-f", "bin", a.probe, "-o", binf, "--force"])
         run([sys.executable, HERE / "make_probe_adf.py", binf, adf])
     run([sys.executable, REPO / "rctools" / "scripts" / "capture_amiga_puae.py", a.model, a.ks, "--frames", str(a.frames),
-         "--chip", "1", "--slow", "4", "--fast", "1", "--adf", adf, "--out-ram", puae])
+         "--chip", a.chip, "--slow", a.slow, "--fast", a.fast, "--adf", adf, "--out-ram", puae]
+        + [x for o in a.opt for x in ("--opt", o)])
     p = puae.read_bytes()[a.start:a.start + a.len]
     print(f"PUAE   {a.start:#x}: {p.hex()}")
     if not a.ours:
