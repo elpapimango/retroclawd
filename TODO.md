@@ -22,7 +22,7 @@ Status labels:
 - **DONE 2026-12-01: the builtin firmware list** (`docs/firmware.md`, `rcd firmware list|check`). Left: submit the 17 files RetroBIOS lacks (listed at the
   end of `docs/firmware.md`; EmuTOS and the Altirra replacements are free software, the CPC and ZX81/Spectrum variants are the usual ROM dumps) to
   `bios/Manufacturer/Console/`; run the script again when a machine gets new firmware (the Amiga next).
-- **NEXT: Amiga 500, then 1200, then CDTV and CD32** (Kickstart 1.3 and 2.04 on the A500, 3.1 on the A1200). Design draft: `docs/superpowers/specs/2026-12-03-amiga-design.md` (awaiting approval). Reference: the PUAE libretro core in RetroArch (checked: boots, reproducible); Denise 2.9 to look at things. Firmware: `docs/firmware-wanted.md` (A500/A1200 all on RomM; CD32/CDTV ROMs only in the RetroArch folder, to add to RomM).
+- **Amiga 500: slices 1-3 and the blitter done (2026-12-03, branch `amiga-recon`, not pushed); next slice 4 on: disk DMA and the drive (slice 6), sprites, Paula audio, keyboard/mouse/joystick, CPU/DMA slot contention, Kickstart 2.04, NTSC, ECS. Then 1200, CDTV, CD32.** Original note: Amiga 500, then 1200, then CDTV and CD32 (Kickstart 1.3 and 2.04 on the A500, 3.1 on the A1200). Design draft: `docs/superpowers/specs/2026-12-03-amiga-design.md` (awaiting approval). Reference: the PUAE libretro core in RetroArch (checked: boots, reproducible); Denise 2.9 to look at things. Firmware: `docs/firmware-wanted.md` (A500/A1200 all on RomM; CD32/CDTV ROMs only in the RetroArch folder, to add to RomM).
 
 ## Parked, and why (2026-12-01)
 

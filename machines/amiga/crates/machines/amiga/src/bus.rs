@@ -73,6 +73,13 @@ impl Bus {
         Ok(Self::build(cfg))
     }
 
+    /// `new` with the firmware hash check off (the memory options are still validated): for tests with a made-up ROM.
+    #[doc(hidden)]
+    pub fn new_unhashed(cfg: &Config) -> Result<Self, String> {
+        cfg.validate_with(false)?;
+        Ok(Self::build(cfg))
+    }
+
     /// A bus without the firmware hash check: for tests that map a made-up ROM image.
     #[doc(hidden)]
     #[must_use]
@@ -327,6 +334,30 @@ impl Bus {
 }
 
 impl Bus {
+    /// Writes a byte of RAM with no side effects; false where no RAM is mapped.
+    pub fn poke8(&mut self, addr: u32, v: u8) -> bool {
+        let a = addr & 0xFF_FFFF;
+        match a {
+            0..=0x1F_FFFF => {
+                let n = self.chip.len();
+                self.chip[a as usize & (n - 1)] = v;
+                true
+            }
+            0x20_0000..=0x9F_FFFF => match self.zorro.base() {
+                Some(b) if a >= b && ((a - b) as usize) < self.fast.len() => {
+                    self.fast[(a - b) as usize] = v;
+                    true
+                }
+                _ => false,
+            },
+            0xC0_0000..=0xD7_FFFF if ((a - 0xC0_0000) as usize) < self.slow.len() => {
+                self.slow[(a - 0xC0_0000) as usize] = v;
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// A byte of the RAM or ROM at an address, with no side effects (0 elsewhere): for tools and tests.
     #[must_use]
     pub fn peek8(&self, addr: u32) -> u8 {

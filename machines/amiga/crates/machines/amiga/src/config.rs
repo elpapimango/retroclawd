@@ -38,6 +38,14 @@ impl Config {
     /// # Errors
     /// A message naming the offending option and the limit.
     pub fn validate(&self) -> Result<(), String> {
+        self.validate_with(true)
+    }
+
+    /// `validate`, with the firmware hash check optional (a test ROM is made up).
+    ///
+    /// # Errors
+    /// A message naming the offending option and the limit.
+    pub fn validate_with(&self, check_hash: bool) -> Result<(), String> {
         // M1: the original chip set decodes 512 KiB of chip RAM; the ECS Agnus 1 MiB (slice 8), the AGA machines 2 MiB.
         if self.chip_kib != 512 {
             return Err(format!("chip_kib {}: only 512 is supported on the OCS chip set (facts M1)", self.chip_kib));
@@ -59,7 +67,7 @@ impl Config {
             n => return Err(format!("kickstart image of {n} bytes: expected 262144 or 524288")),
         }
         let sha = self.kickstart_sha1();
-        if !KICKSTARTS.iter().any(|(h, _)| *h == sha) {
+        if check_hash && !KICKSTARTS.iter().any(|(h, _)| *h == sha) {
             return Err(format!("unknown Kickstart image (SHA-1 {sha}); see docs/firmware.md for the accepted ones"));
         }
         Ok(())

@@ -11,6 +11,8 @@ pub struct Amiga {
     e_acc: u32,
     cc_acc: u32,
     frames: u64,
+    cfg: Config,
+    hashed: bool,
 }
 
 /// The reference canvas (fact D1): 720 x 287 raster pixels starting at raster pixel 218 of line 26.
@@ -23,10 +25,50 @@ impl Amiga {
     /// # Errors
     /// The configuration's refusal message.
     pub fn new(cfg: Config) -> Result<Self, String> {
-        let mut bus = Bus::new(&cfg)?;
+        Self::build(cfg, true)
+    }
+
+    /// `new` without the Kickstart hash check, for tests that run a made-up ROM.
+    ///
+    /// # Errors
+    /// The configuration's refusal message (the memory options are still checked).
+    #[doc(hidden)]
+    pub fn new_unhashed(cfg: Config) -> Result<Self, String> {
+        Self::build(cfg, false)
+    }
+
+    fn build(cfg: Config, hashed: bool) -> Result<Self, String> {
+        let mut bus = if hashed { Bus::new(&cfg)? } else { Bus::new_unhashed(&cfg)? };
         let mut cpu = Cpu::new();
         cpu.reset(&mut bus);
-        Ok(Self { cpu, bus, clocks: 0, e_acc: 0, cc_acc: 0, frames: 0 })
+        Ok(Self { cpu, bus, clocks: 0, e_acc: 0, cc_acc: 0, frames: 0, cfg, hashed })
+    }
+
+    /// Power-on reset: the same configuration, all state back to its start.
+    ///
+    /// # Errors
+    /// Never in practice (the configuration was accepted by `new`).
+    pub fn reset(&mut self) -> Result<(), String> {
+        *self = Self::build(self.cfg.clone(), self.hashed)?;
+        Ok(())
+    }
+
+    /// Writes a byte of RAM (chip, slow or fast) without bus side effects, for tools and the debugger. False when no RAM is mapped there.
+    pub fn poke8(&mut self, addr: u32, v: u8) -> bool {
+        self.bus.poke8(addr, v)
+    }
+
+    /// The CPU registers: D0-D7, A0-A7, SR, PC.
+    #[must_use]
+    pub fn registers(&self) -> ([u32; 8], [u32; 8], u16, u32) {
+        let mut a = [0u32; 8];
+        a[..7].copy_from_slice(&self.cpu.a);
+        a[7] = self.cpu.a7();
+        (self.cpu.d, a, self.cpu.sr(), self.cpu.pc)
+    }
+
+    pub fn set_pc(&mut self, pc: u32) {
+        self.cpu.pc = pc;
     }
 
     /// Runs one instruction; returns the 68000 clocks it took (0 when the machine is stopped).
