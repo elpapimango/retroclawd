@@ -10,5 +10,6 @@ mc68000 = { package = "rc-mc68000", version = "0.1" }
 cia-8520 = { path = "../../chips/cia-8520" }
 paula = { path = "../../chips/paula" }
 agnus = { path = "../../chips/agnus" }
+denise = { path = "../../chips/denise" }
 serde = { version = "1", features = ["derive"] }
 sha1 = "0.10"

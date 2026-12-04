@@ -2,7 +2,8 @@
 
 use crate::autoconfig::Zorro2Ram;
 use crate::config::Config;
-use agnus::{Beam, Dmacon};
+use agnus::{Beam, Bitplane, Copper, Dmacon};
+use denise::Denise;
 use cia_8520::Cia;
 use mc68000::{BusFault, FunctionCode, IackResponse, M68kBus, Size};
 use paula::Interrupts;
@@ -19,7 +20,17 @@ pub struct Bus {
     pub(crate) cia_a: Cia,
     pub(crate) cia_b: Cia,
     pub(crate) ints: Interrupts,
+    pub(crate) drives: crate::drive::Drives,
     pub(crate) beam: Beam,
+    pub(crate) copper: Copper,
+    pub(crate) bitplane: Bitplane,
+    pub(crate) denise: Denise,
+    /// Registers that are only stored for now (audio, disk, serial, pot, blitter, sprites): the last word written, by word offset / 2 (facts R1-R3).
+    pub(crate) shadow: [u16; 256],
+    pub(crate) adkcon: u16,
+    pub(crate) potgo: u16,
+    /// The raw raster: 4 hires pixels per colour clock, 227 colour clocks, 313 lines (0x00RRGGBB).
+    pub(crate) raster: Vec<u32>,
     pub(crate) dmacon: Dmacon,
     /// The last word that crossed the data bus: what a read of an address no device answers returns (fact G9).
     last_word: u16,
@@ -31,7 +42,8 @@ pub struct Bus {
     /// The program counter of the access that stopped the machine, for the report.
     pub(crate) pc_hint: u32,
     /// Development aid (never in the player): unknown custom registers are logged here instead of stopping the machine.
-    pub lax: Option<std::collections::BTreeMap<(u16, bool), (u64, u16)>>,
+    pub trace_cia: bool,
+    pub lax: Option<std::collections::BTreeMap<String, u64>>,
 }
 
 /// Where an address lands.
@@ -78,13 +90,22 @@ impl Bus {
             cia_a,
             cia_b,
             ints: Interrupts::new(),
+            drives: crate::drive::Drives::new(),
             beam: Beam::new(cfg.region),
+            copper: Copper::new(),
+            bitplane: Bitplane::new(),
+            denise: Denise::new(),
+            shadow: [0; 256],
+            adkcon: 0,
+            potgo: 0,
+            raster: vec![0; crate::custom::RASTER_W * crate::custom::RASTER_H],
             dmacon: Dmacon::new(),
             last_word: 0,
             stop: None,
             unmapped_reads: 0,
             unmapped_writes: 0,
             pc_hint: 0,
+            trace_cia: false,
             lax: None,
         }
     }
@@ -152,7 +173,11 @@ impl Bus {
         }
     }
 
-    fn stop_with(&mut self, what: String) {
+    pub(crate) fn stop_with(&mut self, what: String) {
+        if let Some(log) = self.lax.as_mut() {
+            *log.entry(what).or_insert(0) += 1;
+            return;
+        }
         if self.stop.is_none() {
             self.stop = Some(what);
         }
@@ -168,52 +193,6 @@ impl Bus {
         let cb = (a & 0x2000 == 0 && even_lane).then_some(reg);
         (ca, cb)
     }
-
-    fn custom_read(&mut self, off: u32, size: Size) -> u32 {
-        let word_off = off & 0x1FE;
-        let w = match word_off {
-            0x02 => Some(self.dmacon.read(false, true)),
-            0x04 => Some(self.beam.vposr()),
-            0x06 => Some(self.beam.vhposr()),
-            0x1C => Some(self.ints.intenar()),
-            0x1E => Some(self.ints.intreqr()),
-            _ => None,
-        };
-        let Some(w) = w else {
-            if let Some(log) = self.lax.as_mut() {
-                let e = log.entry((word_off as u16, false)).or_insert((0, 0));
-                e.0 += 1;
-                return 0;
-            }
-            self.stop_with(format!("read of custom register ${word_off:03X} {} (no fact row yet)", crate::regnames::name(word_off as u16).unwrap_or("(unnamed)")));
-            return 0xFFFF;
-        };
-        match size {
-            Size::Word => u32::from(w),
-            Size::Byte => u32::from(if off & 1 == 0 { (w >> 8) as u8 } else { w as u8 }),
-        }
-    }
-
-    fn custom_write(&mut self, off: u32, size: Size, v: u32) {
-        // A byte write puts the byte on both lanes (fact G11, [H?]).
-        let w = match size {
-            Size::Word => v as u16,
-            Size::Byte => u16::from(v as u8) << 8 | u16::from(v as u8),
-        };
-        match off & 0x1FE {
-            0x2A => self.beam.write_vposw(w),
-            0x2C => self.beam.write_vhposw(w),
-            0x96 => self.dmacon.write(w),
-            0x9A => self.ints.write_intena(w),
-            0x9C => self.ints.write_intreq(w),
-            o if self.lax.is_some() => {
-                let e = self.lax.as_mut().unwrap().entry((o as u16, true)).or_insert((0, 0));
-                e.0 += 1;
-                e.1 = w;
-            }
-            o => self.stop_with(format!("write ${w:04X} to custom register ${o:03X} {} (no fact row yet)", crate::regnames::name(o as u16).unwrap_or("(unnamed)"))),
-        }
-    }
 }
 
 impl M68kBus for Bus {
@@ -226,8 +205,20 @@ impl M68kBus for Bus {
             Target::Fast(i) => Self::ram_read(&self.fast, i, size),
             Target::Cia => {
                 let (ca, cb) = Self::cia_select(a, size);
+                if ca == Some(cia_8520::reg::PRA) {
+                    // Port A's input pins: the fire buttons (released) and the drive status lines (facts C17, D1-D3).
+                    self.cia_a.set_port_inputs(0xC3 | self.drives.status_pins(), 0xFF);
+                }
                 let lo = ca.map_or(0xFF, |r| self.cia_a.read(r));
                 let hi = cb.map_or(0xFF, |r| self.cia_b.read(r));
+                if self.trace_cia {
+                    if let Some(r) = ca {
+                        eprintln!("A r{r:X} -> {lo:02X}");
+                    }
+                    if let Some(r) = cb {
+                        eprintln!("B r{r:X} -> {hi:02X}");
+                    }
+                }
                 match size {
                     Size::Byte => u32::from(if a & 1 == 1 { lo } else { hi }),
                     Size::Word => u32::from(hi) << 8 | u32::from(lo),
@@ -274,12 +265,24 @@ impl M68kBus for Bus {
             Target::Fast(i) => Self::ram_write(&mut self.fast, i, size, value),
             Target::Cia => {
                 let (ca, cb) = Self::cia_select(a, size);
+                if self.trace_cia {
+                    if let Some(r) = ca {
+                        eprintln!("A w{r:X} <- {:02X}", value as u8);
+                    }
+                    if let Some(r) = cb {
+                        eprintln!("B w{r:X} <- {:02X}", if size == Size::Word { (value >> 8) as u8 } else { value as u8 });
+                    }
+                }
                 if let Some(r) = ca {
                     self.cia_a.write(r, value as u8);
                 }
                 if let Some(r) = cb {
                     let b = if size == Size::Word { (value >> 8) as u8 } else { value as u8 };
                     self.cia_b.write(r, b);
+                    if r == cia_8520::reg::PRB || r == cia_8520::reg::DDRB {
+                        let (level, driven) = self.cia_b.port_b_output();
+                        self.drives.write_prb(level | !driven);
+                    }
                 }
             }
             Target::Custom(o) => self.custom_write(o, size, value),
@@ -313,5 +316,23 @@ impl Bus {
     #[must_use]
     pub fn stop_report(&self) -> Option<&str> {
         self.stop.as_deref()
+    }
+}
+
+impl Bus {
+    /// A byte of the RAM or ROM at an address, with no side effects (0 elsewhere): for tools and tests.
+    #[must_use]
+    pub fn peek8(&self, addr: u32) -> u8 {
+        let a = addr & 0xFF_FFFF;
+        match a {
+            0..=0x1F_FFFF => self.chip[a as usize & (self.chip.len() - 1)],
+            0x20_0000..=0x9F_FFFF => match self.zorro.base() {
+                Some(b) if a >= b && ((a - b) as usize) < self.fast.len() => self.fast[(a - b) as usize],
+                _ => 0,
+            },
+            0xC0_0000..=0xD7_FFFF if ((a - 0xC0_0000) as usize) < self.slow.len() => self.slow[(a - 0xC0_0000) as usize],
+            0xE0_0000..=0xE7_FFFF | 0xF8_0000..=0xFF_FFFF => self.rom[a as usize & (self.rom.len() - 1)],
+            _ => 0,
+        }
     }
 }

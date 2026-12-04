@@ -4,6 +4,8 @@
 pub mod autoconfig;
 pub mod bus;
 pub mod config;
+pub mod custom;
+pub mod drive;
 pub mod machine;
 pub mod regnames;
 

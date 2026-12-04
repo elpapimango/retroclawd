@@ -53,14 +53,17 @@ impl Amiga {
         self.cc_acc += c;
         let cc = self.cc_acc / 2;
         self.cc_acc %= 2;
-        let ev = self.bus.beam.advance(cc);
-        for _ in 0..ev.new_line {
-            self.bus.cia_b.tod_pulse();
-        }
-        for _ in 0..ev.frame_start {
-            self.frames += 1;
-            self.bus.cia_a.tod_pulse();
-            self.bus.ints.raise(paula::bit::VERTB);
+        for _ in 0..cc {
+            self.bus.chip_cycle();
+            let ev = self.bus.beam.advance(1);
+            if ev.new_line > 0 {
+                self.bus.cia_b.tod_pulse();
+            }
+            if ev.frame_start > 0 {
+                self.frames += 1;
+                self.bus.cia_a.tod_pulse();
+                self.bus.ints.raise(paula::bit::VERTB);
+            }
         }
         // The CIA interrupt pins are level sensitive: INT2 (CIA-A) and INT6 (CIA-B) (fact C18).
         if self.bus.cia_a.irq() {
@@ -86,6 +89,12 @@ impl Amiga {
         &self.bus.chip
     }
 
+    /// Reads a byte of the 24-bit address space without side effects (chip, slow and fast RAM and the ROM), for tools.
+    #[must_use]
+    pub fn peek8(&self, addr: u32) -> u8 {
+        self.bus.peek8(addr)
+    }
+
     #[must_use]
     pub fn pc(&self) -> u32 {
         self.cpu.pc
@@ -96,10 +105,51 @@ impl Amiga {
         self.bus.lax = Some(std::collections::BTreeMap::new());
     }
 
-    /// The accesses logged in lax mode: `(register, is_write) -> (count, last value written)`.
+    /// The accesses logged in lax mode: what would have stopped the machine, with a count.
     #[must_use]
-    pub fn lax_log(&self) -> Option<&std::collections::BTreeMap<(u16, bool), (u64, u16)>> {
+    pub fn lax_log(&self) -> Option<&std::collections::BTreeMap<String, u64>> {
         self.bus.lax.as_ref()
+    }
+
+    /// The raw raster of the last frame drawn: `RASTER_W` x `RASTER_H` pixels of 0x00RRGGBB.
+    #[must_use]
+    pub fn raster(&self) -> &[u32] {
+        &self.bus.raster
+    }
+
+    #[must_use]
+    pub fn cia_dump(&self) -> String {
+        format!("A: {}
+B: {}", self.bus.cia_a.dump(), self.bus.cia_b.dump())
+    }
+
+    pub fn set_trace_cia(&mut self) {
+        self.bus.trace_cia = true;
+    }
+
+    /// A one-line summary of the display state, for debugging.
+    #[must_use]
+    pub fn debug_state(&self) -> String {
+        let b = &self.bus;
+        format!(
+            "DMACON ${:04X} BPLCON0 ${:04X} BPU {} DIW ${:04X}/${:04X} DDF ${:04X}/${:04X} BPL1PT ${:05X} COPPC ${:05X} copper halted {} COLOR00 ${:03X} COLOR01 ${:03X} INTENA ${:04X} INTREQ ${:04X} ipl {} sr ${:04X}",
+            b.dmacon.raw(),
+            b.bitplane.bplcon0,
+            b.bitplane.planes(),
+            b.bitplane.diwstrt,
+            b.bitplane.diwstop,
+            b.bitplane.ddfstrt,
+            b.bitplane.ddfstop,
+            b.bitplane.pointer(0),
+            b.copper.pc(),
+            b.copper.halted(),
+            b.denise.color(0),
+            b.denise.color(1),
+            b.ints.intenar(),
+            b.ints.intreqr(),
+            b.ints.level(),
+            self.cpu.sr()
+        )
     }
 
     #[must_use]

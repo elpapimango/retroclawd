@@ -1,0 +1,197 @@
+//! The custom chip registers: CPU and Copper access, and the per-colour-clock chip cycle (facts R1-R6, K1-K8, D1-D12).
+
+use crate::bus::Bus;
+use agnus::{ChipBus, CopperAction};
+use mc68000::Size;
+
+/// The raw raster: 227 colour clocks of 4 hires pixels by 313 lines.
+pub const RASTER_W: usize = 227 * 4;
+pub const RASTER_H: usize = 313;
+
+struct ChipView<'a>(&'a [u8]);
+
+impl ChipBus for ChipView<'_> {
+    fn read_chip(&mut self, addr: u32) -> u16 {
+        let m = self.0.len() as u32 - 1;
+        let i = (addr & m & !1) as usize;
+        u16::from(self.0[i]) << 8 | u16::from(self.0[i + 1])
+    }
+}
+
+fn reg_name(off: u16) -> &'static str {
+    crate::regnames::name(off).unwrap_or("(unnamed)")
+}
+
+impl Bus {
+    /// A word or byte read of a custom register (the offset is within `$DFF000`).
+    pub(crate) fn custom_read(&mut self, off: u32, size: Size) -> u32 {
+        let o = (off & 0x1FE) as u16;
+        let w = match o {
+            0x02 => self.dmacon.read(false, true),
+            0x04 => self.beam.vposr(),
+            0x06 => self.beam.vhposr(),
+            // The mouse/joystick counters and the pot counters read 0 with nothing moving (fact R2, observed).
+            0x0A | 0x0C | 0x12 | 0x14 => 0,
+            // CLXDAT: collisions none, bit 15 reads 1 (fact R2, observed).
+            0x0E => 0x8000,
+            0x10 => self.adkcon,
+            0x16 => self.potgor(),
+            // SERDATR: transmit buffer and shift register empty, RXD high (fact R3, observed).
+            0x18 => 0x3800,
+            // DSKBYTR: no disk data (fact R3).
+            0x1A => 0x0000,
+            0x1C => self.ints.intenar(),
+            0x1E => self.ints.intreqr(),
+            // A read of a write-only or unused register returns all ones (fact R1, observed on 242 of 256 offsets).
+            _ if o < 0x1E || crate::regnames::name(o).is_some() || o < 0x200 => 0xFFFF,
+            _ => 0xFFFF,
+        };
+        match size {
+            Size::Word => u32::from(w),
+            Size::Byte => u32::from(if off & 1 == 0 { (w >> 8) as u8 } else { w as u8 }),
+        }
+    }
+
+    /// POTGOR: the pot pins. A pin driven by POTGO reads what it was told; the others are pulled up, except DATRX, which was observed low (fact R4).
+    fn potgor(&self) -> u16 {
+        let g = self.potgo;
+        let mut v = 0u16;
+        for (out, dat, default) in [(1u16 << 9, 1u16 << 8, 1u16), (1 << 11, 1 << 10, 1), (1 << 13, 1 << 12, 0), (1 << 15, 1 << 14, 1)] {
+            let bit = if g & out != 0 { g & dat != 0 } else { default != 0 };
+            if bit {
+                v |= dat;
+            }
+        }
+        v
+    }
+
+    pub(crate) fn custom_write(&mut self, off: u32, size: Size, v: u32) {
+        // A byte write puts the byte on both lanes of the word (fact G11, [H?]).
+        let w = match size {
+            Size::Word => v as u16,
+            Size::Byte => u16::from(v as u8) << 8 | u16::from(v as u8),
+        };
+        self.write_reg((off & 0x1FE) as u16, w);
+    }
+
+    /// A register write from the CPU or the Copper.
+    pub(crate) fn write_reg(&mut self, o: u16, w: u16) {
+        match o {
+            0x24 => self.disk_len(w),
+            0x2A => self.beam.write_vposw(w),
+            0x2C => self.beam.write_vhposw(w),
+            0x2E => self.copper.write_copcon(w),
+            0x34 => self.potgo = w,
+            0x58 => self.blitter_start(w),
+            0x80 => self.copper.write_cop1lc(true, w),
+            0x82 => self.copper.write_cop1lc(false, w),
+            0x84 => self.copper.write_cop2lc(true, w),
+            0x86 => self.copper.write_cop2lc(false, w),
+            0x88 => self.copper.strobe_cop1(),
+            0x8A => self.copper.strobe_cop2(),
+            0x8E => self.bitplane.diwstrt = w,
+            0x90 => self.bitplane.diwstop = w,
+            0x92 => self.bitplane.ddfstrt = w & 0xFE,
+            0x94 => self.bitplane.ddfstop = w & 0xFE,
+            0x96 => self.dmacon.write(w),
+            0x9A => self.ints.write_intena(w),
+            0x9C => self.ints.write_intreq(w),
+            0x9E => {
+                let b = w & 0x7FFF;
+                if w & 0x8000 != 0 {
+                    self.adkcon |= b;
+                } else {
+                    self.adkcon &= !b;
+                }
+            }
+            0x100 => {
+                self.bitplane.bplcon0 = w;
+                self.denise.write_bplcon0(w);
+            }
+            0x102 => self.denise.write_bplcon1(w),
+            0x104 => self.denise.write_bplcon2(w),
+            0x108 => self.bitplane.write_bplmod(true, w),
+            0x10A => self.bitplane.write_bplmod(false, w),
+            0xE0..=0xF6 => {
+                let plane = ((o - 0xE0) / 4) as usize;
+                self.bitplane.write_bplpt(plane, o & 2 == 0, w);
+            }
+            0x180..=0x1BE => self.denise.write_color(((o - 0x180) / 2) as usize, w),
+            // Registers whose effect arrives with a later slice are stored; the ones that would change memory or the picture stop the machine
+            // when they are used (the blitter, disk DMA and sprite DMA checks are in `blitter_start`, `disk_len` and `sprite_check`).
+            0x20 | 0x22 | 0x26 | 0x30 | 0x32 | 0x36..=0x3E | 0x40..=0x56 | 0x5A..=0x66 | 0x70..=0x76 | 0x7E | 0x98 | 0xA0..=0xDA | 0x110..=0x11A
+            | 0x120..=0x17E | 0x8C | 0x1FE => self.shadow[(o / 2) as usize] = w,
+            _ => self.stop_with(format!("write ${w:04X} to custom register ${o:03X} {} (no fact row yet)", reg_name(o))),
+        }
+    }
+
+    fn blitter_start(&mut self, w: u16) {
+        self.shadow[0x58 / 2] = w;
+        let con0 = self.shadow[0x40 / 2];
+        let con1 = self.shadow[0x42 / 2];
+        // A blit with no channel enabled and no line mode moves nothing: it finishes at once (fact R5, [H?]); anything else is the blitter slice.
+        if self.dmacon.enabled(agnus::dmacon::bit::BLITTER) && (con0 & 0x0F00 != 0 || con1 & 1 != 0) {
+            self.stop_with(format!("blitter started (BLTCON0 ${con0:04X}, BLTCON1 ${con1:04X}, BLTSIZE ${w:04X}): the blitter is not implemented yet"));
+        }
+    }
+
+    fn disk_len(&mut self, w: u16) {
+        // Two consecutive writes with bit 15 set start disk DMA; with no disk in the drive no data ever arrives (fact R6, [H?]).
+        self.shadow[0x24 / 2] = w;
+    }
+
+    /// One colour clock of the chip set: the beam is at `(vpos, hpos)` (before it advances).
+    pub(crate) fn chip_cycle(&mut self) {
+        let vpos = self.beam.vpos();
+        let hpos = self.beam.hpos();
+        if hpos == 0 {
+            self.bitplane.end_line();
+            if vpos == 0 {
+                self.bitplane.start_frame();
+                self.copper.vertical_restart();
+            }
+            self.bitplane.start_line(vpos);
+            self.denise.start_line();
+        }
+        // Copper
+        let cop_on = self.dmacon.enabled(agnus::dmacon::bit::COPPER);
+        let action = {
+            let view = ChipView(&self.chip);
+            let mut view = view;
+            self.copper.tick(&mut view, vpos, hpos, cop_on)
+        };
+        if let CopperAction::Write { reg, value } = action {
+            self.write_reg(reg, value);
+        }
+        // Bitplane DMA
+        if self.dmacon.enabled(agnus::dmacon::bit::BITPLANE) {
+            let chip = &self.chip;
+            let m = chip.len() as u32 - 1;
+            let f = self.bitplane.fetch(hpos, |a| {
+                let i = (a & m & !1) as usize;
+                u16::from(chip[i]) << 8 | u16::from(chip[i + 1])
+            });
+            if let Some(f) = f {
+                self.denise.feed_bitplane_word(f.plane, f.word);
+                if f.last_of_group {
+                    self.denise.group_complete(hpos);
+                }
+            }
+        }
+        // Pixels: the display window in lores pixels (fact D4).
+        let (hs, he) = self.bitplane.h_window();
+        let v_ok = self.bitplane.v_active();
+        let mut disp = [false; 4];
+        for (i, d) in disp.iter_mut().enumerate() {
+            let lx = 2 * hpos + (i as u16) / 2;
+            *d = v_ok && lx >= hs && lx < he;
+        }
+        let px = self.denise.colour_clock(disp);
+        if (vpos as usize) < RASTER_H && (hpos as usize) < 227 {
+            let base = vpos as usize * RASTER_W + hpos as usize * 4;
+            for (i, c) in px.iter().enumerate() {
+                self.raster[base + i] = u32::from(c[0]) << 16 | u32::from(c[1]) << 8 | u32::from(c[2]);
+            }
+        }
+    }
+}

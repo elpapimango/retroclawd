@@ -170,6 +170,13 @@ impl Cia {
 
     /// The IRQ pin is low (an enabled interrupt is pending).
     #[must_use]
+    pub fn dump(&self) -> String {
+        format!(
+            "CRA {:02X} CRB {:02X} TA {:04X}/{:04X} TB {:04X}/{:04X} ICRdata {:02X} mask {:02X} tod {:06X} alarm {:06X} stopped {}",
+            self.cra, self.crb, self.a.counter, self.a.latch, self.b.counter, self.b.latch, self.icr_data, self.icr_mask, self.tod, self.alarm, self.tod_stopped
+        )
+    }
+
     pub fn irq(&self) -> bool {
         self.icr_data & self.icr_mask & 0x1F != 0
     }
