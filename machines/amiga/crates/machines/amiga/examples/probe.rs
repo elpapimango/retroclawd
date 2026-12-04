@@ -7,7 +7,12 @@ fn main() {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(120);
-    let mut cfg = Config::a500(std::fs::read(&ks).expect("read KS"));
+    let image = std::fs::read(&ks).expect("read KS");
+    let mut cfg = if std::env::var("MODEL").is_ok_and(|m| m.eq_ignore_ascii_case("a1200")) {
+        Config::a1200(image)
+    } else {
+        Config::a500(image)
+    };
     if let Ok(v) = std::env::var("FAST") {
         cfg.fast_kib = v.parse().expect("FAST in KiB");
     }
@@ -37,7 +42,11 @@ fn main() {
     println!("{}", m.cia_dump());
     if std::env::var("PCHIST").is_ok() {
         let mut h = std::collections::BTreeMap::new();
-        for _ in 0..20000 {
+        for _ in 0..std::env::var("PCSTEPS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(20000u32)
+        {
             *h.entry(m.pc()).or_insert(0u32) += 1;
             m.step();
         }
@@ -49,6 +58,80 @@ fn main() {
         for (what, n) in log {
             println!("x{n} {what}");
         }
+    }
+    if std::env::var("EXEC").is_ok() {
+        // The running task and the memory lists as exec keeps them (SysBase at $4).
+        let long =
+            |m: &amiga::Amiga, a: u32| (0..4).fold(0u32, |v, i| v << 8 | u32::from(m.peek8(a + i)));
+        let text = |m: &amiga::Amiga, a: u32| {
+            (0..40)
+                .map(|i| m.peek8(a + i))
+                .take_while(|&b| b != 0)
+                .map(|b| b as char)
+                .collect::<String>()
+        };
+        let sys = long(&m, 4);
+        let task = long(&m, sys + 0x114);
+        println!(
+            "SysBase ${sys:08X} ThisTask ${task:08X} name {:?}",
+            text(&m, long(&m, task + 10))
+        );
+        println!(
+            "ChipRevBits/AttnFlags ${:04X} MaxLocMem ${:08X}",
+            long(&m, sys + 0x128) >> 16,
+            long(&m, sys + 0x3E)
+        );
+        let mut node = long(&m, sys + 0x142);
+        for _ in 0..16 {
+            if node == 0 || long(&m, node) == 0 {
+                break;
+            }
+            println!(
+                "mem ${node:08X} {:?} lower ${:08X} upper ${:08X} free ${:08X}",
+                text(&m, long(&m, node + 10)),
+                long(&m, node + 0x14),
+                long(&m, node + 0x18),
+                long(&m, node + 0x1C)
+            );
+            node = long(&m, node);
+        }
+    }
+    if let Ok(v) = std::env::var("RING_AT") {
+        // RING_AT=0xADDR: after the run, step until the pc reaches the address (up to 20 million steps) and print the last 40 pcs.
+        let at = u32::from_str_radix(v.trim_start_matches("0x"), 16).unwrap();
+        let mut ring = std::collections::VecDeque::new();
+        for _ in 0..20_000_000u32 {
+            if m.pc() == at {
+                break;
+            }
+            ring.push_back((m.pc(), m.registers()));
+            if ring.len() > 400000 {
+                ring.pop_front();
+            }
+            m.step();
+        }
+        let v: Vec<_> = ring.iter().collect();
+        let from = v
+            .iter()
+            .rposition(|(pc, _)| *pc < 0xF80000 && *pc >= 0xF70000 && false)
+            .unwrap_or(0);
+        let _ = from;
+        let mut jumps = 0;
+        for w in v.windows(2) {
+            let (p, (_, _, _, _)) = w[0];
+            let q = w[1].0;
+            if q.abs_diff(*p) > 12 && jumps < 400 {
+                jumps += 1;
+                println!("jump ${p:06X} -> ${q:06X}");
+            }
+        }
+        for (pc, (d, a, sr, _)) in v.iter().rev().take(3) {
+            println!(
+                "pc ${pc:06X} sr {sr:04X} d0 {:08X} d1 {:08X} a0 {:08X} a1 {:08X} a7 {:08X}",
+                d[0], d[1], a[0], a[1], a[7]
+            );
+        }
+        println!("reached ${:06X}", m.pc());
     }
     if let Ok(path) = std::env::var("RASTEROUT") {
         let mut out = format!(

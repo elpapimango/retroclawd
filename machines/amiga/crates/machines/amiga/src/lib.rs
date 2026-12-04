@@ -11,5 +11,5 @@ pub mod machine;
 pub mod regnames;
 
 pub use bus::Bus;
-pub use config::{Config, Region};
+pub use config::{Config, Model, Region};
 pub use machine::Amiga;

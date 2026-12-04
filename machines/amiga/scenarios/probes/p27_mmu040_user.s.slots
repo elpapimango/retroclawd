@@ -1,0 +1,22 @@
+0x40000 sup read p0 (SRP tree)
+0x40004 user read p0 (URP tree)
+0x40008 sup read p1 (S page)
+0x4000c user read p1 (S page)
+0x40010 faults so far
+0x40014 ptestr p0 dfc=1
+0x40018 ptestr p1 dfc=1 (S page)
+0x4001c ptestr p1 dfc=5 (S page)
+0x40020 ptestr p2 dfc=5 (global)
+0x40024 read p2 after descriptor change and pflushn (global kept)
+0x40028 read p2 after pflush (a0)
+0x4002c read p3 (plain) first
+0x40030 read p3 after change and pflushn (plain flushed)
+0x40034 read p2 after pflushan (global kept)
+0x40038 read p3 after pflushan (plain flushed)
+0x4003c read p2 after pflusha
+0x40040 phys p0 after the write through a W pointer descriptor
+0x40044 faults so far
+0x40048 phys user p0 after the user write
+0x4004c user tree page 0 descriptor after the write
+0x40050 super tree page 0 descriptor (untouched)
+0x40054 faults in all
