@@ -163,10 +163,10 @@ impl Copper {
     }
 
     fn check_wait(&mut self, vpos: u16, hpos: u16) {
-        if let State::Wait { ir1, ir2 } = self.state {
-            if Self::beam_reached(ir1, ir2, vpos, hpos) {
-                self.state = State::WakeUp;
-            }
+        if let State::Wait { ir1, ir2 } = self.state
+            && Self::beam_reached(ir1, ir2, vpos, hpos)
+        {
+            self.state = State::WakeUp;
         }
     }
 }

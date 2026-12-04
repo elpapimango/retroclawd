@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Wraps a position-independent 68000 program in the boot block of an 880 KiB ADF, so Kickstart runs it at start-up.
 
-    make_probe_adf.py CODE.bin OUT.adf
+    make_probe_adf.py CODE.bin OUT.adf [PAYLOAD.bin]
 
 The boot block is the first two sectors (1024 bytes): `DOS\0`, a checksum, the root block number (880) and the code from offset 12.
 Kickstart checks the checksum (the sum of the 256 longwords with the carry added back must be 0xFFFFFFFF) before it runs the code.
@@ -38,17 +38,20 @@ def boot_block(code):
     return bytes(block)
 
 
-def make_adf(code):
+def make_adf(code, payload=b""):
+    """`payload` goes at disk offset 1024 (sector 2): a boot block too small for the program loads it with trackdisk."""
     adf = bytearray(ADF_SIZE)
     adf[:BOOT_SIZE] = boot_block(code)
+    adf[BOOT_SIZE:BOOT_SIZE + len(payload)] = payload
     return bytes(adf)
 
 
 def main():
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (3, 4):
         raise SystemExit(__doc__)
     code = open(sys.argv[1], "rb").read()
-    open(sys.argv[2], "wb").write(make_adf(code))
+    payload = open(sys.argv[3], "rb").read() if len(sys.argv) > 3 else b""
+    open(sys.argv[2], "wb").write(make_adf(code, payload))
     return 0
 
 

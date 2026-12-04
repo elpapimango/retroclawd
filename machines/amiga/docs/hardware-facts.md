@@ -53,3 +53,17 @@ A register or address with no row here stops the machine with a report.
 | M5 | er_Type: bits 7-6 = 11 Zorro II, bit 5 MEMLIST (link the RAM into the free list), bit 4 diag valid, bit 3 chained, bits 2-0 size (0 = 8 MiB, 1 = 64 KiB, 2 = 128 KiB ... 7 = 4 MiB) | [H] | `libraries/configregs.h` |
 | M6 | Once assigned, the board no longer answers at `$E80000` (the next board in the chain would; there is none) | [H] | configregs.h "ConfigIn/ConfigOut" description; what the window returns then is G9 |
 | M7 | The board's manufacturer number is the test ID 2011 (`$07DB`) the includes reserve; Kickstart's configuration does not look at it | [H?] | coded; a probe will show the base Kickstart 1.3 assigns (open) |
+
+## Blitter (T)
+
+Tags as elsewhere: [H] manual, [O] observed in PUAE through probe `p15_blit` (127 cases, `scenarios/gen_blit_probe.py`; `tests/blitter_vs_puae.rs` compares byte for byte).
+
+| Id | Fact | Source |
+|---|---|---|
+| T1 | A blit starts when BLTSIZE is written, only with DMACON DMAEN and BLTEN set. Height = bits 15-6 (0 = 1024), width = bits 5-0 (0 = 64) | [H] |
+| T2 | DMACONR bit 14 (BBUSY) is set while a blit runs, bit 13 (BZERO) holds the zero flag; the BLIT interrupt (level 3) is raised at the end | [H] |
+| T3 | Clocks per word: 4 base, +2 with B, +2 when both C and D are used; line mode 8 per pixel. Executed at once here and the end is scheduled (clocks/2 colour clocks): CPU or display reads of the destination during a blit are a gap | [H] |
+| T4 | Area mode matches PUAE word for word on all channel combinations, shifts, masks, descending, fill, modulos. D is written one word after its sources of the next word are read (a C and D overlap showed it) | [O] |
+| T5 | Shifts: A and B barrel shifters take the bits shifted out of the previous word; masks AFWM/ALWM are applied before the shift; descending swaps the direction | [H] [O] |
+| T6 | Fill (descending only): inclusive and exclusive, carry-in from BLTCON1 bit 2, applied after the logic function | [H] [O] |
+| T7 | Line mode: BLTCON1 bit 4 CLEAR = Y-major, SET = X-major (opposite of a first reading of the manual); bit 3 = minor step goes up/left, bit 2 = major step goes up/left; SIGN is bit 6, ONEDOT bit 1 | [O] |

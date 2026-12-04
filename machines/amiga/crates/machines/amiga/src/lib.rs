@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 pub mod autoconfig;
+pub mod blitter;
 pub mod bus;
 pub mod config;
 pub mod custom;

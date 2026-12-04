@@ -109,9 +109,11 @@ fn unmapped_read_returns_the_last_bus_word_and_is_counted() {
 #[test]
 fn unknown_custom_register_stops_the_machine_with_a_report() {
     let mut b = bus();
-    let _ = b.read(0xDFF1A0, Size::Word, FC);
+    // reads of unused registers return $FFFF (fact R1); a write to one is a bug in the program or in us, and stops the machine
+    assert_eq!(rd(&mut b, 0xDFF1C0), 0xFFFF);
+    wr(&mut b, 0xDFF1C0, 1);
     // the stop is a field of the bus; the machine reports it
-    assert!(b.stop_report().unwrap().contains("$1A0"));
+    assert!(b.stop_report().unwrap().contains("$1C0"));
 }
 
 #[test]

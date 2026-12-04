@@ -113,7 +113,7 @@ mod tests {
     fn stepping_moves_the_head_and_tk0_follows() {
         let mut d = Drives::new();
         d.write_prb(0xF7 | 0x02); // DF0 selected, DIR high (outwards), step high
-        d.write_prb(0xF7 & !1 & !2 | 0x00); // DIR low: inwards; /STEP falls
+        d.write_prb(0xF7 & !1 & !2); // DIR low: inwards; /STEP falls
         assert_eq!(d.track(0), 1);
         assert_eq!(d.status_pins() & 0x10, 0x10, "TK0 is inactive away from track 0");
     }

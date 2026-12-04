@@ -27,7 +27,7 @@ impl Bus {
     pub(crate) fn custom_read(&mut self, off: u32, size: Size) -> u32 {
         let o = (off & 0x1FE) as u16;
         let w = match o {
-            0x02 => self.dmacon.read(false, true),
+            0x02 => self.dmacon.read(self.blit_end.is_some(), self.blitter.zero),
             0x04 => self.beam.vposr(),
             0x06 => self.beam.vhposr(),
             // The mouse/joystick counters and the pot counters read 0 with nothing moving (fact R2, observed).
@@ -82,6 +82,27 @@ impl Bus {
             0x2C => self.beam.write_vhposw(w),
             0x2E => self.copper.write_copcon(w),
             0x34 => self.potgo = w,
+            0x40 => self.blitter.con0 = w,
+            0x42 => self.blitter.con1 = w,
+            0x44 => self.blitter.afwm = w,
+            0x46 => self.blitter.alwm = w,
+            0x48..=0x56 => {
+                // CPT, BPT, APT, DPT pairs at $48, $4C, $50, $54
+                let ch = match (o - 0x48) / 4 {
+                    0 => 2,
+                    1 => 1,
+                    2 => 0,
+                    _ => 3,
+                };
+                self.blitter.write_ptr(ch, o & 2 == 0, w);
+            }
+            0x60 => self.blitter.modulo[2] = w as i16,
+            0x62 => self.blitter.modulo[1] = w as i16,
+            0x64 => self.blitter.modulo[0] = w as i16,
+            0x66 => self.blitter.modulo[3] = w as i16,
+            0x70 => self.blitter.cdat = w,
+            0x72 => self.blitter.bdat = w,
+            0x74 => self.blitter.adat = w,
             0x58 => self.blitter_start(w),
             0x80 => self.copper.write_cop1lc(true, w),
             0x82 => self.copper.write_cop1lc(false, w),
@@ -119,7 +140,7 @@ impl Bus {
             0x180..=0x1BE => self.denise.write_color(((o - 0x180) / 2) as usize, w),
             // Registers whose effect arrives with a later slice are stored; the ones that would change memory or the picture stop the machine
             // when they are used (the blitter, disk DMA and sprite DMA checks are in `blitter_start`, `disk_len` and `sprite_check`).
-            0x20 | 0x22 | 0x26 | 0x30 | 0x32 | 0x36..=0x3E | 0x40..=0x56 | 0x5A..=0x66 | 0x70..=0x76 | 0x7E | 0x98 | 0xA0..=0xDA | 0x110..=0x11A
+            0x20 | 0x22 | 0x26 | 0x30 | 0x32 | 0x36..=0x3E | 0x5A..=0x5E | 0x68..=0x6E | 0x76 | 0x7E | 0x98 | 0xA0..=0xDA | 0x110..=0x11A
             | 0x120..=0x17E | 0x8C | 0x1FE => self.shadow[(o / 2) as usize] = w,
             _ => self.stop_with(format!("write ${w:04X} to custom register ${o:03X} {} (no fact row yet)", reg_name(o))),
         }
@@ -127,12 +148,21 @@ impl Bus {
 
     fn blitter_start(&mut self, w: u16) {
         self.shadow[0x58 / 2] = w;
-        let con0 = self.shadow[0x40 / 2];
-        let con1 = self.shadow[0x42 / 2];
-        // A blit with no channel enabled and no line mode moves nothing: it finishes at once (fact R5, [H?]); anything else is the blitter slice.
-        if self.dmacon.enabled(agnus::dmacon::bit::BLITTER) && (con0 & 0x0F00 != 0 || con1 & 1 != 0) {
-            self.stop_with(format!("blitter started (BLTCON0 ${con0:04X}, BLTCON1 ${con1:04X}, BLTSIZE ${w:04X}): the blitter is not implemented yet"));
+        // A blit runs only with blitter DMA enabled (fact T1, [H]).
+        if !self.dmacon.enabled(agnus::dmacon::bit::BLITTER) {
+            return;
         }
+        let h = match (w >> 6) as usize {
+            0 => 1024,
+            n => n,
+        };
+        let wd = match (w & 0x3F) as usize {
+            0 => 64,
+            n => n,
+        };
+        let clocks = if self.blitter.line_mode() { self.blitter.run_line(&mut self.chip, h) } else { self.blitter.run_area(&mut self.chip, wd, h) };
+        // 7.09 MHz clocks to colour clocks; at least one so the busy flag is seen (fact T2).
+        self.blit_end = Some(self.cc_total + u64::from(clocks / 2).max(1));
     }
 
     fn disk_len(&mut self, w: u16) {
@@ -142,6 +172,11 @@ impl Bus {
 
     /// One colour clock of the chip set: the beam is at `(vpos, hpos)` (before it advances).
     pub(crate) fn chip_cycle(&mut self) {
+        self.cc_total += 1;
+        if self.blit_end.is_some_and(|e| self.cc_total >= e) {
+            self.blit_end = None;
+            self.ints.raise(paula::bit::BLIT);
+        }
         let vpos = self.beam.vpos();
         let hpos = self.beam.hpos();
         if hpos == 0 {

@@ -23,6 +23,10 @@ pub struct Bus {
     pub(crate) drives: crate::drive::Drives,
     pub(crate) beam: Beam,
     pub(crate) copper: Copper,
+    pub(crate) blitter: crate::blitter::Blitter,
+    /// Colour clocks since reset, and the one at which the running blit ends.
+    pub(crate) cc_total: u64,
+    pub(crate) blit_end: Option<u64>,
     pub(crate) bitplane: Bitplane,
     pub(crate) denise: Denise,
     /// Registers that are only stored for now (audio, disk, serial, pot, blitter, sprites): the last word written, by word offset / 2 (facts R1-R3).
@@ -93,6 +97,9 @@ impl Bus {
             drives: crate::drive::Drives::new(),
             beam: Beam::new(cfg.region),
             copper: Copper::new(),
+            blitter: crate::blitter::Blitter::new(),
+            cc_total: 0,
+            blit_end: None,
             bitplane: Bitplane::new(),
             denise: Denise::new(),
             shadow: [0; 256],

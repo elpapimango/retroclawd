@@ -39,8 +39,23 @@ def main():
     name = Path(a.probe).stem
     binf, adf = OUT / f"{name}.bin", OUT / f"{name}.adf"
     puae, ours = OUT / f"{name}.puae.ram", OUT / f"{name}.ours.ram"
-    run([TOOLS / "rcasm", "--cpu", "68000", "-f", "bin", a.probe, "-o", binf, "--force"])
-    run([sys.executable, HERE / "make_probe_adf.py", binf, adf])
+    src = Path(a.probe).read_text()
+    if ".org $30000" in src:
+        # a big probe: the boot block loads it from sector 2 to $30000 with trackdisk's DoIO (A1 = the IORequest, A6 = SysBase at boot)
+        payload = OUT / f"{name}.payload.bin"
+        run([TOOLS / "rcasm", "--cpu", "68000", "-f", "bin", a.probe, "-o", payload, "--force"])
+        size = (payload.stat().st_size + 511) // 512 * 512
+        loader = OUT / f"{name}.loader.s"
+        loader.write_text(
+            "    .org $0\n    move.w  #2,28(a1)\n"
+            f"    move.l  #{size},36(a1)\n"
+            "    move.l  #$30000,40(a1)\n    move.l  #1024,44(a1)\n    jsr     -456(a6)\n    jmp     $30000\n"
+        )
+        run([TOOLS / "rcasm", "--cpu", "68000", "-f", "bin", loader, "-o", binf, "--force"])
+        run([sys.executable, HERE / "make_probe_adf.py", binf, adf, payload])
+    else:
+        run([TOOLS / "rcasm", "--cpu", "68000", "-f", "bin", a.probe, "-o", binf, "--force"])
+        run([sys.executable, HERE / "make_probe_adf.py", binf, adf])
     run([sys.executable, REPO / "rctools" / "scripts" / "capture_amiga_puae.py", a.model, a.ks, "--frames", str(a.frames),
          "--chip", "1", "--slow", "4", "--fast", "1", "--adf", adf, "--out-ram", puae])
     p = puae.read_bytes()[a.start:a.start + a.len]
