@@ -18,5 +18,5 @@ Newest first. Each entry: what was found, what is needed.
 ## 2026-12-04 (68k family work)
 
 - **68040 FPU traps:** real silicon sends the transcendental functions, FDBcc, FScc and FTRAPcc to the software package through vector 11; the reference (PUAE) runs them (fact X7). `rc-m68881`'s `Variant::Mc68040` runs them too. Do you want a strict mode that traps like the silicon (needed to run the Motorola software package), as an option later? Default stays "run everything".
-- **68040 line F frame:** the reference stacks format 4 for line F on a 68040 (fact X6); the core stacks format 0. The size of the format 4 frame is not known here; no machine depends on it yet.
-- **68040 MMU:** `rc-mmu040` is written from recalled manual material and hand-built page tables, not checked against the reference. A probe that builds tables and runs them in PUAE is the next step before an A4000 uses it.
+- **68040 line F frame:** resolved 2026-12-04: the core stacks the reference's 16-byte format 4 frame (fact X13, probe p23). The strict-FPU-trap question above stays open.
+- **68040 MMU:** resolved 2026-12-04 for supervisor mode: probe p22 (page tables, PTEST, PFLUSH, 8 KiB pages, fault frames) agrees with PUAE byte for byte (facts X9-X12). Not probed: user mode and the SRP/URP split, the transparent translation registers beyond one case, the G bit and PFLUSHN, cache modes, access fault write-back buffers 1 and 2.

@@ -30,6 +30,7 @@ def main():
     ap.add_argument("probe")
     ap.add_argument("--frames", type=int, default=300)
     ap.add_argument("--ours", action="store_true")
+    ap.add_argument("--cpu", default="68000", help="the processor rcasm assembles the big probe for (the boot block loader is 68000)")
     ap.add_argument("--ks", default="kick34005.A500")
     ap.add_argument("--model", default="A500")
     ap.add_argument("--opt", action="append", default=[], help="a PUAE core option KEY=VALUE (puae_cpu_model=68040)")
@@ -47,7 +48,7 @@ def main():
     if ".org $30000" in src:
         # a big probe: the boot block loads it from sector 2 to $30000 with trackdisk's DoIO (A1 = the IORequest, A6 = SysBase at boot)
         payload = OUT / f"{name}.payload.bin"
-        run([TOOLS / "rcasm", "--cpu", "68000", "-f", "bin", a.probe, "-o", payload, "--force"])
+        run([TOOLS / "rcasm", "--cpu", a.cpu, "-f", "bin", a.probe, "-o", payload, "--force"])
         size = (payload.stat().st_size + 511) // 512 * 512
         loader = OUT / f"{name}.loader.s"
         loader.write_text(
@@ -66,6 +67,18 @@ def main():
     p = puae.read_bytes()[a.start:a.start + a.len]
     print(f"PUAE   {a.start:#x}: {p.hex()}")
     if not a.ours:
+        return 0
+    if a.cpu != "68000":
+        # a 68010-68040 probe runs in rc-m68k (retroclawd-core's rc-mmu040 example): a flat program at $30000 in supervisor mode
+        core = Path(os.environ.get("RC_CORE") or REPO.parent / "retroclawd-core")
+        run(["cargo", "run", "--release", "-q", "-p", "rc-mmu040", "--example", "run_probe", "--", payload, "30000", ours], cwd=core)
+        o = ours.read_bytes()[a.start:a.start + a.len]
+        print(f"ours   {a.start:#x}: {o.hex()}")
+        if o != p:
+            diff = [i for i in range(len(p)) if p[i] != o[i]]
+            print(f"DIFFERENT at {len(diff)} of {len(p)} bytes, first at {a.start + diff[0]:#x}")
+            return 1
+        print("same")
         return 0
     key = os.environ.get("RC_KICKSTART")
     if not key:
