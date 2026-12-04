@@ -83,3 +83,20 @@ Tags as elsewhere: [H] manual, [O] observed in PUAE through probe `p15_blit` (12
 | D4 | Disk: deselected drives read ones on PA5-PA2; selected with motor off RDY = the ID bit (0), TK0 low at track 0; motor on with no disk RDY = 1; no disk keeps /CHNG low (Kickstart's trackdisk waits forever otherwise); stepping on a /STEP falling edge, DIR high = outward | [O] p14 (probe ran with the probe ADF inserted) |
 | R1 | Reads of write-only or unused custom registers return $FFFF (242 of 256 offsets) | [O] p13 |
 | R2 | CLXDAT reads $8000, SERDATR $3800, JOYxDAT/POTxDAT 0 with nothing moving | [O] p13 |
+
+## 68000-family behaviour seen in the reference (CPU, 2026-12-04)
+
+[O] = observed in PUAE (`puae_cpu_model`, `puae_fpu_model`; A1200, Kickstart 3.1) with `scenarios/probes/p20_cpu_id.s` and the generated `p21_unimpl.s` (`gen_unimpl_probe.py`, 83 cases, each run in supervisor mode with every vector pointing at one handler that records the frame's format/vector word). The core `rc-m68k` follows these rows.
+
+| Id | Fact | Source |
+|---|---|---|
+| X1 | The boot block runs in user mode; `MOVEC` needs `Supervisor()` (exec LVO -30, routine in A5) | [O] p20 |
+| X2 | 68040 CACR keeps bits 31 and 15 only (writing $80008000 reads back $80008000); on the default 68EC020 it reads 0 | [O] p20 |
+| X3 | A 68040 runs every 68030 integer instruction: CHK2, CMP2, CAS, CAS2, 32- and 64-bit MULx.L/DIVx.L, PACK, UNPK, MOVEP, bit fields, EXTB, TRAPcc, LINK.L. Only CALLM and RTM take vector 4. (Vector 61, unimplemented integer instruction, is the 68060's) | [O] p21 |
+| X4 | 68040 MOVEC: TC ($003), ITT0/1, DTT0/1 ($004-$007), MMUSR ($805), URP ($806), SRP ($807) work; CAAR ($802), PCR ($808) and BUSCR ($008) take vector 4 | [O] p21 |
+| X5 | 68040 line F: MOVE16 ($F6xx), CINV/CPUSH ($F4xx), PFLUSH ($F500-$F51F), PTEST ($F548-$F54F, $F568-$F56F) execute; $F520-$F53F and the 68030 PMMU instructions (`pmove`, `pflusha`, `ptest`) take vector 11 | [O] p21 |
+| X6 | A 68040 with no FPU takes vector 11 with frame format 4 ($402C) for every FPU instruction; a 68030 with no FPU takes format 0 ($002C) | [O] p21 |
+| X7 | With the FPU enabled (`puae_fpu_model=auto`, or 68882 on a 68030) every FPU instruction runs on the 68040 too, FSIN and FDADD included: the reference does not model the silicon's unimplemented-FPU-instruction trap | [O] p21 |
+| X8 | `FDBcc` with extension $0000 takes vector 11 on every model in the probe (an artefact of the probe's operands, not investigated) | [O] p21 |
+
+Not observed: the 68040 MMU tables (PUAE's translation was not probed), the exact line F frame size, the 68008 (no reference core has one).
