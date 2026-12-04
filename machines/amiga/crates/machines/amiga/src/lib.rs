@@ -1,2 +1,11 @@
 //! Commodore Amiga 500 (OCS): the machine crate.
 #![forbid(unsafe_code)]
+
+pub mod autoconfig;
+pub mod bus;
+pub mod config;
+pub mod machine;
+
+pub use bus::Bus;
+pub use config::{Config, Region};
+pub use machine::Amiga;

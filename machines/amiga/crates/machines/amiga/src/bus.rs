@@ -1,0 +1,293 @@
+//! The 68000's bus: memory map, overlay, CIAs, custom registers (facts G1-G12).
+
+use crate::autoconfig::Zorro2Ram;
+use crate::config::Config;
+use cia_8520::Cia;
+use mc68000::{BusFault, FunctionCode, IackResponse, M68kBus, Size};
+use paula::Interrupts;
+
+const CHIP_WINDOW: u32 = 0x20_0000;
+
+/// The machine's memory and devices as the 68000 sees them.
+pub struct Bus {
+    pub(crate) rom: Vec<u8>,
+    pub(crate) chip: Vec<u8>,
+    pub(crate) slow: Vec<u8>,
+    pub(crate) fast: Vec<u8>,
+    pub(crate) zorro: Zorro2Ram,
+    pub(crate) cia_a: Cia,
+    pub(crate) cia_b: Cia,
+    pub(crate) ints: Interrupts,
+    /// The last word that crossed the data bus: what a read of an address no device answers returns (fact G9).
+    last_word: u16,
+    /// A report that stopped the machine (an access without a fact row).
+    pub(crate) stop: Option<String>,
+    /// Reads of unmapped addresses, for the diagnostic report (never silent).
+    pub(crate) unmapped_reads: u64,
+    pub(crate) unmapped_writes: u64,
+    /// The program counter of the access that stopped the machine, for the report.
+    pub(crate) pc_hint: u32,
+}
+
+/// Where an address lands.
+#[derive(Debug, PartialEq, Eq)]
+enum Target {
+    Rom(u32),
+    Chip(u32),
+    Slow(u32),
+    Fast(u32),
+    Cia,
+    Custom(u32),
+    Autoconfig(u32),
+    /// Reads as all ones (fact G10).
+    Ones,
+    Floating,
+}
+
+impl Bus {
+    /// # Errors
+    /// The configuration's refusal message.
+    pub fn new(cfg: &Config) -> Result<Self, String> {
+        cfg.validate()?;
+        Ok(Self::build(cfg))
+    }
+
+    /// A bus without the firmware hash check: for tests that map a made-up ROM image.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn unchecked(cfg: &Config) -> Self {
+        Self::build(cfg)
+    }
+
+    fn build(cfg: &Config) -> Self {
+        let mut cia_a = Cia::new();
+        // The overlay line (PA0) has a pull-up: the overlay is on until the system drives it low (fact G2).
+        cia_a.set_port_inputs(0xFF, 0xFF);
+        let cia_b = Cia::new();
+        Self {
+            rom: cfg.kickstart.clone(),
+            chip: vec![0; cfg.chip_kib as usize * 1024],
+            slow: vec![0; cfg.slow_kib as usize * 1024],
+            fast: vec![0; cfg.fast_kib as usize * 1024],
+            zorro: Zorro2Ram::new(cfg.fast_kib),
+            cia_a,
+            cia_b,
+            ints: Interrupts::new(),
+            last_word: 0,
+            stop: None,
+            unmapped_reads: 0,
+            unmapped_writes: 0,
+            pc_hint: 0,
+        }
+    }
+
+    /// The level of the overlay pin: PA0 of CIA-A, an output driven by the system or the pull-up (fact G2).
+    #[must_use]
+    pub fn overlay(&self) -> bool {
+        let (level, driven) = self.cia_a.port_a_output();
+        if driven & 1 != 0 { level & 1 != 0 } else { true }
+    }
+
+    fn decode(&self, a: u32) -> Target {
+        let a = a & 0xFF_FFFF;
+        if a < CHIP_WINDOW && self.overlay() {
+            return Target::Rom(a);
+        }
+        match a {
+            0..=0x1F_FFFF => Target::Chip(a),
+            0x20_0000..=0x9F_FFFF => match self.zorro.base() {
+                Some(base) if a >= base && a - base < self.fast.len() as u32 => Target::Fast(a - base),
+                _ => Target::Floating,
+            },
+            0xA0_0000..=0xBE_FFFF => Target::Ones,
+            0xBF_0000..=0xBF_FFFF => Target::Cia,
+            0xC0_0000..=0xD7_FFFF => {
+                if ((a - 0xC0_0000) as usize) < self.slow.len() {
+                    Target::Slow(a - 0xC0_0000)
+                } else {
+                    Target::Ones
+                }
+            }
+            0xDF_F000..=0xDF_FFFF => Target::Custom(a & 0x1FF),
+            0xE0_0000..=0xE7_FFFF | 0xF8_0000..=0xFF_FFFF => Target::Rom(a),
+            0xE8_0000..=0xE8_FFFF => Target::Autoconfig(a & 0xFFFF),
+            _ => Target::Floating,
+        }
+    }
+
+    fn rom_read(&self, a: u32, size: Size) -> u32 {
+        // A 256 KiB image repeats through every window it is mapped into; a 512 KiB image fills $F80000-$FFFFFF (fact G6).
+        let n = self.rom.len() as u32;
+        let i = (a & (n - 1)) as usize;
+        match size {
+            Size::Byte => u32::from(self.rom[i]),
+            Size::Word => u32::from(self.rom[i]) << 8 | u32::from(self.rom[(i + 1) % self.rom.len()]),
+        }
+    }
+
+    fn ram_read(buf: &[u8], i: u32, size: Size) -> u32 {
+        let i = i as usize;
+        match size {
+            Size::Byte => u32::from(buf[i]),
+            Size::Word => u32::from(buf[i]) << 8 | u32::from(buf[i + 1]),
+        }
+    }
+
+    fn ram_write(buf: &mut [u8], i: u32, size: Size, v: u32) {
+        let i = i as usize;
+        match size {
+            Size::Byte => buf[i] = v as u8,
+            Size::Word => {
+                buf[i] = (v >> 8) as u8;
+                buf[i + 1] = v as u8;
+            }
+        }
+    }
+
+    fn stop_with(&mut self, what: String) {
+        if self.stop.is_none() {
+            self.stop = Some(what);
+        }
+    }
+
+    /// Which CIA answers an address in `$BF0000-$BFFFFF` on which byte lane (fact G4): CIA-A on the odd byte with A12 low, CIA-B on the
+    /// even byte with A13 low; the register is A11-A8.
+    fn cia_select(a: u32, size: Size) -> (Option<u8>, Option<u8>) {
+        let reg = ((a >> 8) & 0xF) as u8;
+        let odd_lane = size == Size::Word || a & 1 == 1;
+        let even_lane = size == Size::Word || a & 1 == 0;
+        let ca = (a & 0x1000 == 0 && odd_lane).then_some(reg);
+        let cb = (a & 0x2000 == 0 && even_lane).then_some(reg);
+        (ca, cb)
+    }
+
+    fn custom_read(&mut self, off: u32, size: Size) -> u32 {
+        let word_off = off & 0x1FE;
+        let w = match word_off {
+            0x1C => Some(self.ints.intenar()),
+            0x1E => Some(self.ints.intreqr()),
+            _ => None,
+        };
+        let Some(w) = w else {
+            self.stop_with(format!("read of custom register ${:03X} (no fact row yet)", word_off));
+            return 0xFFFF;
+        };
+        match size {
+            Size::Word => u32::from(w),
+            Size::Byte => u32::from(if off & 1 == 0 { (w >> 8) as u8 } else { w as u8 }),
+        }
+    }
+
+    fn custom_write(&mut self, off: u32, size: Size, v: u32) {
+        // A byte write puts the byte on both lanes (fact G11, [H?]).
+        let w = match size {
+            Size::Word => v as u16,
+            Size::Byte => u16::from(v as u8) << 8 | u16::from(v as u8),
+        };
+        match off & 0x1FE {
+            0x9A => self.ints.write_intena(w),
+            0x9C => self.ints.write_intreq(w),
+            o => self.stop_with(format!("write ${w:04X} to custom register ${o:03X} (no fact row yet)")),
+        }
+    }
+}
+
+impl M68kBus for Bus {
+    fn read(&mut self, addr: u32, size: Size, _fc: FunctionCode) -> Result<u32, BusFault> {
+        let a = addr & 0xFF_FFFF;
+        let v = match self.decode(a) {
+            Target::Rom(i) => self.rom_read(i, size),
+            Target::Chip(i) => Self::ram_read(&self.chip, i & (self.chip.len() as u32 - 1), size),
+            Target::Slow(i) => Self::ram_read(&self.slow, i, size),
+            Target::Fast(i) => Self::ram_read(&self.fast, i, size),
+            Target::Cia => {
+                let (ca, cb) = Self::cia_select(a, size);
+                let lo = ca.map_or(0xFF, |r| self.cia_a.read(r));
+                let hi = cb.map_or(0xFF, |r| self.cia_b.read(r));
+                match size {
+                    Size::Byte => u32::from(if a & 1 == 1 { lo } else { hi }),
+                    Size::Word => u32::from(hi) << 8 | u32::from(lo),
+                }
+            }
+            Target::Custom(o) => self.custom_read(o, size),
+            Target::Autoconfig(o) => match self.zorro.read_word(o & 0xFFFE) {
+                Some(w) => match size {
+                    Size::Word => u32::from(w),
+                    Size::Byte => u32::from(if a & 1 == 0 { (w >> 8) as u8 } else { w as u8 }),
+                },
+                None => {
+                    self.unmapped_reads += 1;
+                    self.floating(size)
+                }
+            },
+            Target::Ones => {
+                self.unmapped_reads += 1;
+                if size == Size::Word { 0xFFFF } else { 0xFF }
+            }
+            Target::Floating => {
+                self.unmapped_reads += 1;
+                self.floating(size)
+            }
+        };
+        if size == Size::Word {
+            self.last_word = v as u16;
+        }
+        Ok(v)
+    }
+
+    fn write(&mut self, addr: u32, size: Size, value: u32, _fc: FunctionCode) -> Result<(), BusFault> {
+        let a = addr & 0xFF_FFFF;
+        if size == Size::Word {
+            self.last_word = value as u16;
+        }
+        match self.decode(a) {
+            Target::Rom(_) => {}
+            Target::Chip(i) => {
+                let m = self.chip.len() as u32 - 1;
+                Self::ram_write(&mut self.chip, i & m, size, value);
+            }
+            Target::Slow(i) => Self::ram_write(&mut self.slow, i, size, value),
+            Target::Fast(i) => Self::ram_write(&mut self.fast, i, size, value),
+            Target::Cia => {
+                let (ca, cb) = Self::cia_select(a, size);
+                if let Some(r) = ca {
+                    self.cia_a.write(r, value as u8);
+                }
+                if let Some(r) = cb {
+                    let b = if size == Size::Word { (value >> 8) as u8 } else { value as u8 };
+                    self.cia_b.write(r, b);
+                }
+            }
+            Target::Custom(o) => self.custom_write(o, size, value),
+            Target::Autoconfig(o) => {
+                let w = if size == Size::Word { value as u16 } else { (value as u16) << 8 };
+                if let Some(base) = self.zorro.write(o & 0xFFFE, w) {
+                    let _ = base;
+                }
+            }
+            Target::Ones | Target::Floating => self.unmapped_writes += 1,
+        }
+        Ok(())
+    }
+
+    fn iack(&mut self, _level: u8) -> IackResponse {
+        IackResponse::Autovector
+    }
+}
+
+impl Bus {
+    fn floating(&self, size: Size) -> u32 {
+        match size {
+            Size::Word => u32::from(self.last_word),
+            Size::Byte => u32::from(self.last_word as u8),
+        }
+    }
+}
+
+impl Bus {
+    /// The report that stopped the machine, if any.
+    #[must_use]
+    pub fn stop_report(&self) -> Option<&str> {
+        self.stop.as_deref()
+    }
+}
