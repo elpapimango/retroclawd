@@ -1,0 +1,9 @@
+[package]
+name = "agnus"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Amiga Agnus: beam counter, DMA slot table, copper, bitplane DMA (blitter follows)"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }

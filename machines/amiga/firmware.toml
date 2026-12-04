@@ -1,0 +1,10 @@
+# Which firmware satisfies which machine option (see machines/atari/firmware.toml for the format).
+#
+# Kickstart ROMs are Commodore/Cloanto firmware: never committed. `--firmware auto` finds them by SHA-1 on a RomM server
+# (firmware 280 and 281) or in the cache. Preference order: 1.3 (the A500's own), 2.04, 1.2.
+
+[[rom]]
+machines = ["amiga-500"]
+option = "rom_kickstart"
+label = "Kickstart 1.3 (34.5, 256 KiB)"
+sha1 = ["891e9a547772fe0c6c19b610baf8bc4ea7fcb785", "c5839f5cb98a7a8947065c3ed2f14f5f42e334a1", "11f9e62cf299f72184835b7b2a70a16333fc0d88"]

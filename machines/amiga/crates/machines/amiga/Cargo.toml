@@ -1,0 +1,15 @@
+[package]
+name = "amiga"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Commodore Amiga 500: the 68000's bus, memory map, scheduler and the custom chips' glue"
+
+[dependencies]
+mc68000 = { package = "rc-mc68000", version = "0.1" }
+cia-8520 = { path = "../../chips/cia-8520" }
+paula = { path = "../../chips/paula" }
+agnus = { path = "../../chips/agnus" }
+denise = { path = "../../chips/denise" }
+serde = { version = "1", features = ["derive"] }
+sha1 = "0.10"

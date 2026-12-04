@@ -44,6 +44,7 @@ atari-st-machine-plugin = { path = "../../machines/atari/crates/plugins/atari-st
 atari-8bit-machine-plugin = { path = "../../machines/atari/crates/plugins/atari-8bit-machine-plugin", optional = true }
 neogeo-machine-plugin = { path = "../../machines/snk/crates/plugins/neogeo-machine-plugin", optional = true }
 sega-machine-plugin = { path = "../../machines/sega/crates/plugins/sega-machine-plugin", optional = true }
+amiga-machine-plugin = { path = "../../machines/amiga/crates/plugins/amiga-machine-plugin", optional = true }
 pcengine-machine-plugin = { path = "../../machines/nec/crates/plugins/pcengine-machine-plugin", optional = true }
 tiny_http = { version = "0.12", optional = true }
 tracing-subscriber = { version = "0.3", features = ["fmt", "time"], optional = true }
@@ -54,7 +55,7 @@ tracing-subscriber = { version = "0.3", features = ["fmt", "time"], optional = t
 default = ["all-machines"]
 all-machines = ["home", "console", "arcade"]
 # The machines, by kind. A family feature links that family's machines into the program.
-home = ["sinclair", "amstrad", "commodore", "atari"]
+home = ["sinclair", "amstrad", "commodore", "atari", "amiga"]
 console = ["sega", "snk", "nec"]
 arcade = ["snk"]
 # The single-kind programs: rcda (arcade), rcdc (console), rcdh (home). Build each with `--no-default-features`
@@ -70,11 +71,12 @@ atari = ["dep:atari-st-machine-plugin", "dep:atari-8bit-machine-plugin"]
 snk = ["dep:neogeo-machine-plugin"]
 sega = ["dep:sega-machine-plugin"]
 nec = ["dep:pcengine-machine-plugin"]
+amiga = ["dep:amiga-machine-plugin"]
 # Everything for developing: the debuggers and every trace/diagnostic hook in the program and the machines.
 debug = [
     "debug-ui", "debug-zrcp", "debug-log", "machine/debug",
     "zx81-machine-plugin?/debug", "zx-spectrum-machine-plugin?/debug", "cpc-machine-plugin?/debug",
-    "atari-st-machine-plugin?/debug", "sega-machine-plugin?/debug", "neogeo-machine-plugin?/debug", "pcengine-machine-plugin?/debug",
+    "atari-st-machine-plugin?/debug", "sega-machine-plugin?/debug", "neogeo-machine-plugin?/debug", "pcengine-machine-plugin?/debug", "amiga-machine-plugin?/debug",
 ]
 debug-ui = ["dep:tiny_http", "dep:pok"]
 debug-zrcp = []
