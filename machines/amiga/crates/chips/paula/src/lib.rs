@@ -101,7 +101,11 @@ impl Interrupts {
             return 0;
         }
         let pending = self.ena & self.req & REQ_MASK;
-        (0..14).filter(|b| pending & (1 << b) != 0).map(level_of).max().unwrap_or(0)
+        (0..14)
+            .filter(|b| pending & (1 << b) != 0)
+            .map(level_of)
+            .max()
+            .unwrap_or(0)
     }
 }
 

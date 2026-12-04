@@ -36,12 +36,27 @@ impl Default for Bitplane {
 impl Bitplane {
     #[must_use]
     pub fn new() -> Self {
-        Self { pt: [0; 6], mod1: 0, mod2: 0, ddfstrt: 0, ddfstop: 0, diwstrt: 0, diwstop: 0, bplcon0: 0, v_active: false, fetched: false }
+        Self {
+            pt: [0; 6],
+            mod1: 0,
+            mod2: 0,
+            ddfstrt: 0,
+            ddfstop: 0,
+            diwstrt: 0,
+            diwstop: 0,
+            bplcon0: 0,
+            v_active: false,
+            fetched: false,
+        }
     }
 
     pub fn write_bplpt(&mut self, plane: usize, hi: bool, v: u16) {
         let p = &mut self.pt[plane];
-        *p = if hi { (*p & 0xFFFF) | (u32::from(v & 7) << 16) } else { (*p & 0x7_0000) | u32::from(v & 0xFFFE) };
+        *p = if hi {
+            (*p & 0xFFFF) | (u32::from(v & 7) << 16)
+        } else {
+            (*p & 0x7_0000) | u32::from(v & 0xFFFE)
+        };
     }
 
     pub fn write_bplmod(&mut self, odd: bool, v: u16) {
@@ -68,7 +83,11 @@ impl Bitplane {
     pub fn v_window(&self) -> (u16, u16) {
         let start = self.diwstrt >> 8;
         let stop_lo = self.diwstop >> 8;
-        let stop = if stop_lo & 0x80 == 0 { stop_lo | 0x100 } else { stop_lo };
+        let stop = if stop_lo & 0x80 == 0 {
+            stop_lo | 0x100
+        } else {
+            stop_lo
+        };
         (start, stop)
     }
 
@@ -105,7 +124,11 @@ impl Bitplane {
         if n == 0 || !self.v_active || hpos < self.ddfstrt {
             return None;
         }
-        let (group, last_group_start) = if self.hires() { (4u16, self.ddfstop) } else { (8u16, self.ddfstop) };
+        let (group, last_group_start) = if self.hires() {
+            (4u16, self.ddfstop)
+        } else {
+            (8u16, self.ddfstop)
+        };
         // The groups start at DDFSTRT and every `group` clocks while at or before DDFSTOP (fact D7).
         let rel = hpos - self.ddfstrt;
         let g_start = hpos - rel % group;
@@ -133,7 +156,11 @@ impl Bitplane {
         self.fetched = true;
         let word = read(self.pt[plane as usize]);
         self.pt[plane as usize] = (self.pt[plane as usize] + 2) & 0x7_FFFE;
-        Some(Fetch { plane, word, last_of_group: plane == 0 })
+        Some(Fetch {
+            plane,
+            word,
+            last_of_group: plane == 0,
+        })
     }
 
     /// The end of a line that fetched: the modulos are added to the pointers (odd planes BPL1MOD, even planes BPL2MOD) (fact D8).

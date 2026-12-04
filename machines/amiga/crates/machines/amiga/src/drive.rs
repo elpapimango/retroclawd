@@ -21,7 +21,12 @@ impl Default for Drives {
 impl Drives {
     #[must_use]
     pub fn new() -> Self {
-        Self { present: [true, false, false, false], motor: [false; 4], track: [0; 4], prb: 0xFF }
+        Self {
+            present: [true, false, false, false],
+            motor: [false; 4],
+            track: [0; 4],
+            prb: 0xFF,
+        }
     }
 
     /// CIA-B port B changed (the pins as the drives see them). Bit 7 /MTR, 6-3 /SEL3../SEL0, 2 /SIDE, 1 DIR, 0 /STEP.
@@ -115,6 +120,10 @@ mod tests {
         d.write_prb(0xF7 | 0x02); // DF0 selected, DIR high (outwards), step high
         d.write_prb(0xF7 & !1 & !2); // DIR low: inwards; /STEP falls
         assert_eq!(d.track(0), 1);
-        assert_eq!(d.status_pins() & 0x10, 0x10, "TK0 is inactive away from track 0");
+        assert_eq!(
+            d.status_pins() & 0x10,
+            0x10,
+            "TK0 is inactive away from track 0"
+        );
     }
 }

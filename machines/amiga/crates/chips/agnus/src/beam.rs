@@ -33,7 +33,12 @@ impl Beam {
     #[must_use]
     pub fn new(region: Region) -> Self {
         // The long frame flag stays set while nothing interlaces (fact B3, observed on a PAL A500).
-        Self { region, hpos: 0, vpos: 0, lof: true }
+        Self {
+            region,
+            hpos: 0,
+            vpos: 0,
+            lof: true,
+        }
     }
 
     #[must_use]

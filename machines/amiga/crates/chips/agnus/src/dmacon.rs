@@ -46,7 +46,9 @@ impl Dmacon {
     /// `DMACONR`: the enables with the blitter status bits (busy, zero) passed in by the caller.
     #[must_use]
     pub fn read(&self, blitter_busy: bool, blitter_zero: bool) -> u16 {
-        self.bits | if blitter_busy { bit::BBUSY } else { 0 } | if blitter_zero { bit::BZERO } else { 0 }
+        self.bits
+            | if blitter_busy { bit::BBUSY } else { 0 }
+            | if blitter_zero { bit::BZERO } else { 0 }
     }
 
     /// A channel is enabled when its own bit and the master enable are both set.

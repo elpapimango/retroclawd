@@ -35,7 +35,12 @@ pub const PRODUCT: u8 = 1;
 impl Zorro2Ram {
     #[must_use]
     pub fn new(size_kib: u32) -> Self {
-        Self { size_kib, base: None, shut_up: false, low_nibble: 0 }
+        Self {
+            size_kib,
+            base: None,
+            shut_up: false,
+            low_nibble: 0,
+        }
     }
 
     #[must_use]
@@ -76,7 +81,11 @@ impl Zorro2Ram {
         }
         let nibble_index = (offset / 2) as usize;
         let byte = self.rom_byte(nibble_index / 2);
-        let nib = if nibble_index.is_multiple_of(2) { byte >> 4 } else { byte & 0xF };
+        let nib = if nibble_index.is_multiple_of(2) {
+            byte >> 4
+        } else {
+            byte & 0xF
+        };
         // Everything but er_Type (nibbles 0 and 1) is stored inverted.
         let nib = if nibble_index < 2 { nib } else { !nib & 0xF };
         Some(u16::from(nib) << 12 | 0x0FFF)

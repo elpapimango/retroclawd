@@ -35,7 +35,11 @@ fn vhposr_counts_colour_clocks_in_the_low_byte() {
     b.advance(219);
     assert_eq!(b.vhposr() & 0xFF, 219);
     b.advance(31);
-    assert_eq!(b.vhposr(), 1 << 8 | 23, "219 + 31 wraps the 227-clock line to 23 on the next line (probe p10)");
+    assert_eq!(
+        b.vhposr(),
+        1 << 8 | 23,
+        "219 + 31 wraps the 227-clock line to 23 on the next line (probe p10)"
+    );
 }
 
 #[test]
@@ -44,7 +48,11 @@ fn ntsc_lines_alternate_227_and_228() {
     b.advance(227);
     assert_eq!((b.vpos(), b.hpos()), (1, 0));
     b.advance(227);
-    assert_eq!((b.vpos(), b.hpos()), (1, 227), "line 1 is the 228-clock line");
+    assert_eq!(
+        (b.vpos(), b.hpos()),
+        (1, 227),
+        "line 1 is the 228-clock line"
+    );
 }
 
 #[test]

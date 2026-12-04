@@ -3,7 +3,10 @@ use amiga::{Amiga, Config};
 
 fn main() {
     let ks = std::env::var("KS").expect("KS=path to a Kickstart image");
-    let frames: u64 = std::env::var("FRAMES").ok().and_then(|v| v.parse().ok()).unwrap_or(120);
+    let frames: u64 = std::env::var("FRAMES")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(120);
     let mut cfg = Config::a500(std::fs::read(&ks).expect("read KS"));
     if let Ok(v) = std::env::var("FAST") {
         cfg.fast_kib = v.parse().expect("FAST in KiB");
@@ -48,20 +51,30 @@ fn main() {
         }
     }
     if let Ok(path) = std::env::var("RASTEROUT") {
-        let mut out = format!("P6
+        let mut out = format!(
+            "P6
 {} {}
 255
-", amiga::custom::RASTER_W, amiga::custom::RASTER_H).into_bytes();
+",
+            amiga::custom::RASTER_W,
+            amiga::custom::RASTER_H
+        )
+        .into_bytes();
         for p in m.raster() {
             out.extend_from_slice(&[(p >> 16) as u8, (p >> 8) as u8, *p as u8]);
         }
         std::fs::write(path, out).expect("write RASTEROUT");
     }
     if let Ok(path) = std::env::var("FRAMEOUT") {
-        let mut out = format!("P6
+        let mut out = format!(
+            "P6
 {} {}
 255
-", amiga::machine::CANVAS_W, amiga::machine::CANVAS_H).into_bytes();
+",
+            amiga::machine::CANVAS_W,
+            amiga::machine::CANVAS_H
+        )
+        .into_bytes();
         for p in m.frame() {
             out.extend_from_slice(&[(p >> 16) as u8, (p >> 8) as u8, p as u8]);
         }

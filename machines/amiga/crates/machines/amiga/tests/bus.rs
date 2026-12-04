@@ -36,7 +36,11 @@ fn overlay_maps_rom_at_zero_until_ovl_output_cleared() {
     assert_eq!(rd(&mut b, 0), rom_word, "ROM answers at 0 after reset");
     drop_overlay(&mut b);
     wr(&mut b, 0, 0x1234);
-    assert_eq!(rd(&mut b, 0), 0x1234, "chip RAM answers at 0 once OVL is an output driven low");
+    assert_eq!(
+        rd(&mut b, 0),
+        0x1234,
+        "chip RAM answers at 0 once OVL is an output driven low"
+    );
 }
 
 #[test]
@@ -94,7 +98,11 @@ fn slow_ram_sits_at_c00000() {
     wr(&mut b, 0xCFFFFE, 0x8888);
     assert_eq!(rd(&mut b, 0xC00000), 0x7777);
     assert_eq!(rd(&mut b, 0xCFFFFE), 0x8888);
-    assert_eq!(rd(&mut b, 0xD00000), 0xFFFF, "beyond the installed slow RAM reads as ones (fact G10)");
+    assert_eq!(
+        rd(&mut b, 0xD00000),
+        0xFFFF,
+        "beyond the installed slow RAM reads as ones (fact G10)"
+    );
 }
 
 #[test]

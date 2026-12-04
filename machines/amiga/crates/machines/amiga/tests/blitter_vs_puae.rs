@@ -14,7 +14,10 @@ fn lcg_fill(mem: &mut [u8], base: usize, words: usize, w: &mut u16) {
 #[test]
 fn blits_equal_the_reference() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../../target/amiga");
-    let (Ok(json), Ok(ram)) = (std::fs::read_to_string(root.join("p15_blit.json")), std::fs::read(root.join("p15_blit.puae.ram"))) else {
+    let (Ok(json), Ok(ram)) = (
+        std::fs::read_to_string(root.join("p15_blit.json")),
+        std::fs::read(root.join("p15_blit.puae.ram")),
+    ) else {
         eprintln!("skipped: no p15 table or reference dump");
         return;
     };
@@ -44,7 +47,12 @@ fn blits_equal_the_reference() {
             b.write_ptr(ch, true, (g(k) >> 16) as u16);
             b.write_ptr(ch, false, g(k) as u16);
         }
-        b.modulo = [g("amod") as u16 as i16, g("bmod") as u16 as i16, g("cmod") as u16 as i16, g("dmod") as u16 as i16];
+        b.modulo = [
+            g("amod") as u16 as i16,
+            g("bmod") as u16 as i16,
+            g("cmod") as u16 as i16,
+            g("dmod") as u16 as i16,
+        ];
         b.cdat = g("cdat") as u16;
         b.bdat = g("bdat") as u16;
         b.adat = g("adat") as u16;
@@ -67,18 +75,34 @@ fn blits_equal_the_reference() {
         if want != got {
             let first = (0..256).find(|&i| want[i] != got[i]).unwrap();
             if only.is_some() {
-                let ch = |v: &[u8]| (0..256).filter(|&i| v[i] != orig[i]).map(|i| format!("{i:#x}:{:02X}->{:02X}", orig[i], v[i])).collect::<Vec<_>>().join(" ");
+                let ch = |v: &[u8]| {
+                    (0..256)
+                        .filter(|&i| v[i] != orig[i])
+                        .map(|i| format!("{i:#x}:{:02X}->{:02X}", orig[i], v[i]))
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                };
                 eprintln!("REF  changed: {}", ch(want));
                 eprintln!("OURS changed: {}", ch(got));
                 for r in 0..8 {
                     let o = 0x80 + r * 0x28 - 0x28;
                     if o + 8 <= 256 {
-                        eprintln!("+{o:#04x} want {:02X?} got {:02X?}", &want[o..o + 8], &got[o..o + 8]);
+                        eprintln!(
+                            "+{o:#04x} want {:02X?} got {:02X?}",
+                            &want[o..o + 8],
+                            &got[o..o + 8]
+                        );
                     }
                 }
             }
             bad.push(format!("case {n}: con0 {:04X} con1 {:04X} size {:04X}: first difference at +{first:#x} (want {:02X} got {:02X}), {} bytes differ", g("con0"), g("con1"), size, want[first], got[first], (0..256).filter(|&i| want[i] != got[i]).count()));
         }
     }
-    assert!(bad.is_empty(), "{} of {} cases differ:\n{}", bad.len(), cases.len(), bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{} of {} cases differ:\n{}",
+        bad.len(),
+        cases.len(),
+        bad.join("\n")
+    );
 }

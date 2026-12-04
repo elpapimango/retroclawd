@@ -30,12 +30,20 @@ const D: usize = 3;
 impl Blitter {
     #[must_use]
     pub fn new() -> Self {
-        Self { afwm: 0xFFFF, alwm: 0xFFFF, ..Self::default() }
+        Self {
+            afwm: 0xFFFF,
+            alwm: 0xFFFF,
+            ..Self::default()
+        }
     }
 
     pub fn write_ptr(&mut self, ch: usize, hi: bool, v: u16) {
         let p = &mut self.pt[ch];
-        *p = if hi { (*p & 0xFFFF) | (u32::from(v & 7) << 16) } else { (*p & 0x7_0000) | u32::from(v & 0xFFFE) };
+        *p = if hi {
+            (*p & 0xFFFF) | (u32::from(v & 7) << 16)
+        } else {
+            (*p & 0x7_0000) | u32::from(v & 0xFFFE)
+        };
     }
 
     #[must_use]
@@ -80,7 +88,11 @@ impl Blitter {
             let a: u16 = 0x8000 >> x_bit;
             let b: u16 = if self.bdat >> tex & 1 != 0 { 0xFFFF } else { 0 };
             let ci = (cpt & mask & !1) as usize;
-            let c = if use_c { u16::from(mem[ci]) << 8 | u16::from(mem[ci + 1]) } else { self.cdat };
+            let c = if use_c {
+                u16::from(mem[ci]) << 8 | u16::from(mem[ci + 1])
+            } else {
+                self.cdat
+            };
             let mut d = 0u16;
             for bit in 0..16 {
                 let idx = ((a >> bit & 1) << 2 | (b >> bit & 1) << 1 | (c >> bit & 1)) as u8;
@@ -155,7 +167,12 @@ impl Blitter {
             let i = (a & mask & !1) as usize;
             u16::from(mem[i]) << 8 | u16::from(mem[i + 1])
         };
-        let use_ch = [self.con0 & 0x0800 != 0, self.con0 & 0x0400 != 0, self.con0 & 0x0200 != 0, self.con0 & 0x0100 != 0];
+        let use_ch = [
+            self.con0 & 0x0800 != 0,
+            self.con0 & 0x0400 != 0,
+            self.con0 & 0x0200 != 0,
+            self.con0 & 0x0100 != 0,
+        ];
         let desc = self.con1 & 2 != 0;
         let ash = u32::from(self.con0 >> 12);
         let bsh = u32::from(self.con1 >> 12);
@@ -237,7 +254,8 @@ impl Blitter {
             for ch in 0..4 {
                 if use_ch[ch] {
                     let m = i32::from(self.modulo[ch]);
-                    self.pt[ch] = (self.pt[ch] as i32 + if desc { -m } else { m }) as u32 & 0x7_FFFE;
+                    self.pt[ch] =
+                        (self.pt[ch] as i32 + if desc { -m } else { m }) as u32 & 0x7_FFFE;
                 }
             }
         }

@@ -38,10 +38,23 @@ impl Amiga {
     }
 
     fn build(cfg: Config, hashed: bool) -> Result<Self, String> {
-        let mut bus = if hashed { Bus::new(&cfg)? } else { Bus::new_unhashed(&cfg)? };
+        let mut bus = if hashed {
+            Bus::new(&cfg)?
+        } else {
+            Bus::new_unhashed(&cfg)?
+        };
         let mut cpu = Cpu::new();
         cpu.reset(&mut bus);
-        Ok(Self { cpu, bus, clocks: 0, e_acc: 0, cc_acc: 0, frames: 0, cfg, hashed })
+        Ok(Self {
+            cpu,
+            bus,
+            clocks: 0,
+            e_acc: 0,
+            cc_acc: 0,
+            frames: 0,
+            cfg,
+            hashed,
+        })
     }
 
     /// Power-on reset: the same configuration, all state back to its start.
@@ -176,7 +189,11 @@ impl Amiga {
             let ry = (y + CANVAS_Y0) % RASTER_H;
             for x in 0..CANVAS_W {
                 // The reference's two right-most columns are black (fact D3, [O]; its cause is not known).
-                out.push(if x >= CANVAS_W - 2 { 0 } else { r[ry * RASTER_W + (x + CANVAS_X0) % RASTER_W] });
+                out.push(if x >= CANVAS_W - 2 {
+                    0
+                } else {
+                    r[ry * RASTER_W + (x + CANVAS_X0) % RASTER_W]
+                });
             }
         }
         out
@@ -184,8 +201,12 @@ impl Amiga {
 
     #[must_use]
     pub fn cia_dump(&self) -> String {
-        format!("A: {}
-B: {}", self.bus.cia_a.dump(), self.bus.cia_b.dump())
+        format!(
+            "A: {}
+B: {}",
+            self.bus.cia_a.dump(),
+            self.bus.cia_b.dump()
+        )
     }
 
     pub fn set_trace_cia(&mut self) {

@@ -28,7 +28,10 @@ fn fast_not_a_power_of_two_refused() {
 #[test]
 fn unknown_kickstart_hash_refused_with_its_sha1() {
     let e = cfg().validate().unwrap_err();
-    assert!(e.contains("unknown Kickstart") && e.contains("SHA-1"), "{e}");
+    assert!(
+        e.contains("unknown Kickstart") && e.contains("SHA-1"),
+        "{e}"
+    );
 }
 
 #[test]

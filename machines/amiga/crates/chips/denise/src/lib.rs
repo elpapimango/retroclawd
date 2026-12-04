@@ -113,7 +113,11 @@ impl Denise {
         for (i, s) in start.iter_mut().enumerate() {
             *s = base + if i % 2 == 0 { s_odd } else { s_even };
         }
-        self.pending.push(Pending { start, words: self.latch, planes: self.planes() as u8 });
+        self.pending.push(Pending {
+            start,
+            words: self.latch,
+            planes: self.planes() as u8,
+        });
         // At most two groups are ever pending (the next arrives 16 pixels later).
         if self.pending.len() > 3 {
             self.pending.remove(0);
@@ -148,7 +152,8 @@ impl Denise {
                 }
             }
         }
-        self.pending.retain(|p| p.start.iter().any(|&s| s != i32::MAX));
+        self.pending
+            .retain(|p| p.start.iter().any(|&s| s != i32::MAX));
         self.px += 1;
         idx
     }
@@ -159,7 +164,11 @@ impl Denise {
         if planes == 6 && self.bplcon0 & 0x0800 == 0 && self.bplcon0 & 0x0400 == 0 {
             // Extra half-brite: indices 32-63 are the half-bright versions of 0-31 (fact D12).
             let c = expand(self.colors[idx & 31]);
-            return if idx & 32 != 0 { [c[0] / 2, c[1] / 2, c[2] / 2] } else { c };
+            return if idx & 32 != 0 {
+                [c[0] / 2, c[1] / 2, c[2] / 2]
+            } else {
+                c
+            };
         }
         expand(self.colors[idx & 31])
     }

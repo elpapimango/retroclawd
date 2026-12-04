@@ -62,7 +62,12 @@ struct Timer {
 
 impl Timer {
     fn new() -> Self {
-        Self { counter: 0xFFFF, latch: 0xFFFF, toggle: false, pulse: false }
+        Self {
+            counter: 0xFFFF,
+            latch: 0xFFFF,
+            toggle: false,
+            pulse: false,
+        }
     }
 }
 
@@ -152,7 +157,11 @@ impl Cia {
         for (timer, ctl, bit) in [(&self.a, self.cra, 0x40u8), (&self.b, self.crb, 0x80u8)] {
             if ctl & PBON != 0 {
                 driven |= bit;
-                let out = if ctl & OUTMODE_TOGGLE != 0 { timer.toggle } else { timer.pulse };
+                let out = if ctl & OUTMODE_TOGGLE != 0 {
+                    timer.toggle
+                } else {
+                    timer.pulse
+                };
                 level = if out { level | bit } else { level & !bit };
             }
         }
@@ -173,7 +182,17 @@ impl Cia {
     pub fn dump(&self) -> String {
         format!(
             "CRA {:02X} CRB {:02X} TA {:04X}/{:04X} TB {:04X}/{:04X} ICRdata {:02X} mask {:02X} tod {:06X} alarm {:06X} stopped {}",
-            self.cra, self.crb, self.a.counter, self.a.latch, self.b.counter, self.b.latch, self.icr_data, self.icr_mask, self.tod, self.alarm, self.tod_stopped
+            self.cra,
+            self.crb,
+            self.a.counter,
+            self.a.latch,
+            self.b.counter,
+            self.b.latch,
+            self.icr_data,
+            self.icr_mask,
+            self.tod,
+            self.alarm,
+            self.tod_stopped
         )
     }
 
@@ -305,7 +324,11 @@ impl Cia {
             reg::TODMID => 8,
             _ => 16,
         };
-        let target = if self.crb & CRB_ALARM != 0 { &mut self.alarm } else { &mut self.tod };
+        let target = if self.crb & CRB_ALARM != 0 {
+            &mut self.alarm
+        } else {
+            &mut self.tod
+        };
         *target = (*target & !(0xFF << shift)) | (u32::from(v) << shift);
         if self.crb & CRB_ALARM == 0 {
             // [H?] a write of the time stops the clock until the least significant byte is written; a write of the alarm does not.
@@ -318,14 +341,21 @@ impl Cia {
         for _ in 0..e_clocks {
             self.a.pulse = false;
             self.b.pulse = false;
-            let a_under = self.cra & START != 0 && self.cra & CRA_INMODE_CNT == 0 && Self::count(&mut self.a, &mut self.cra);
+            let a_under = self.cra & START != 0
+                && self.cra & CRA_INMODE_CNT == 0
+                && Self::count(&mut self.a, &mut self.cra);
             if a_under {
                 self.timer_a_underflow();
             }
             let b_under = match (self.crb >> 5) & 3 {
                 0 => self.crb & START != 0 && Self::count(&mut self.b, &mut self.crb),
                 2 => self.crb & START != 0 && a_under && Self::count(&mut self.b, &mut self.crb),
-                3 => self.crb & START != 0 && a_under && self.cnt_level && Self::count(&mut self.b, &mut self.crb),
+                3 => {
+                    self.crb & START != 0
+                        && a_under
+                        && self.cnt_level
+                        && Self::count(&mut self.b, &mut self.crb)
+                }
                 _ => false,
             };
             if b_under {
@@ -384,10 +414,16 @@ impl Cia {
 
     /// A rising edge on CNT from outside: counts into a timer set to CNT input and shifts the serial register in input mode.
     pub fn cnt_edge(&mut self, sp: bool) {
-        if self.cra & CRA_INMODE_CNT != 0 && self.cra & START != 0 && Self::count(&mut self.a, &mut self.cra) {
+        if self.cra & CRA_INMODE_CNT != 0
+            && self.cra & START != 0
+            && Self::count(&mut self.a, &mut self.cra)
+        {
             self.timer_a_underflow();
         }
-        if (self.crb >> 5) & 3 == 1 && self.crb & START != 0 && Self::count(&mut self.b, &mut self.crb) {
+        if (self.crb >> 5) & 3 == 1
+            && self.crb & START != 0
+            && Self::count(&mut self.b, &mut self.crb)
+        {
             self.timer_b_underflow();
         }
         if self.cra & CRA_SPMODE_OUT == 0 {
@@ -433,7 +469,11 @@ mod tests {
         assert_eq!(c.read(reg::DDRA), 0);
         assert_eq!(c.read(reg::CRA), 0);
         assert_eq!(c.a.latch, 0xFFFF);
-        assert_eq!(c.read(reg::PRA), 0xFF, "passive pull-ups: an unconnected input reads high");
+        assert_eq!(
+            c.read(reg::PRA),
+            0xFF,
+            "passive pull-ups: an unconnected input reads high"
+        );
     }
 
     #[test]
@@ -475,7 +515,11 @@ mod tests {
         assert_eq!(c.read(reg::TAHI), 0x12);
         c.write(reg::CRA, START);
         c.write(reg::TAHI, 0x77);
-        assert_eq!(c.read(reg::TAHI), 0x12, "the running counter keeps counting from its own value");
+        assert_eq!(
+            c.read(reg::TAHI),
+            0x12,
+            "the running counter keeps counting from its own value"
+        );
     }
 
     #[test]
@@ -622,7 +666,11 @@ mod tests {
         let mut c = started(PBON | OUTMODE_TOGGLE, 0);
         let (level, driven) = c.port_b_output();
         assert_eq!(driven & 0x40, 0x40);
-        assert_eq!(level & 0x40, 0x40, "toggle output is set high when the timer starts");
+        assert_eq!(
+            level & 0x40,
+            0x40,
+            "toggle output is set high when the timer starts"
+        );
         c.tick(1);
         assert_eq!(c.port_b_output().0 & 0x40, 0);
     }

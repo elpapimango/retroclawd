@@ -3,8 +3,8 @@
 use crate::autoconfig::Zorro2Ram;
 use crate::config::Config;
 use agnus::{Beam, Bitplane, Copper, Dmacon};
-use denise::Denise;
 use cia_8520::Cia;
+use denise::Denise;
 use mc68000::{BusFault, FunctionCode, IackResponse, M68kBus, Size};
 use paula::Interrupts;
 
@@ -128,7 +128,11 @@ impl Bus {
     #[must_use]
     pub fn overlay(&self) -> bool {
         let (level, driven) = self.cia_a.port_a_output();
-        if driven & 1 != 0 { level & 1 != 0 } else { true }
+        if driven & 1 != 0 {
+            level & 1 != 0
+        } else {
+            true
+        }
     }
 
     fn decode(&self, a: u32) -> Target {
@@ -139,7 +143,9 @@ impl Bus {
         match a {
             0..=0x1F_FFFF => Target::Chip(a),
             0x20_0000..=0x9F_FFFF => match self.zorro.base() {
-                Some(base) if a >= base && a - base < self.fast.len() as u32 => Target::Fast(a - base),
+                Some(base) if a >= base && a - base < self.fast.len() as u32 => {
+                    Target::Fast(a - base)
+                }
                 _ => Target::Floating,
             },
             0xA0_0000..=0xBE_FFFF => Target::Ones,
@@ -164,7 +170,9 @@ impl Bus {
         let i = (a & (n - 1)) as usize;
         match size {
             Size::Byte => u32::from(self.rom[i]),
-            Size::Word => u32::from(self.rom[i]) << 8 | u32::from(self.rom[(i + 1) % self.rom.len()]),
+            Size::Word => {
+                u32::from(self.rom[i]) << 8 | u32::from(self.rom[(i + 1) % self.rom.len()])
+            }
         }
     }
 
@@ -221,7 +229,8 @@ impl M68kBus for Bus {
                 let (ca, cb) = Self::cia_select(a, size);
                 if ca == Some(cia_8520::reg::PRA) {
                     // Port A's input pins: the fire buttons (released) and the drive status lines (facts C17, D1-D3).
-                    self.cia_a.set_port_inputs(0xC3 | self.drives.status_pins(), 0xFF);
+                    self.cia_a
+                        .set_port_inputs(0xC3 | self.drives.status_pins(), 0xFF);
                 }
                 let lo = ca.map_or(0xFF, |r| self.cia_a.read(r));
                 let hi = cb.map_or(0xFF, |r| self.cia_b.read(r));
@@ -264,7 +273,13 @@ impl M68kBus for Bus {
         Ok(v)
     }
 
-    fn write(&mut self, addr: u32, size: Size, value: u32, _fc: FunctionCode) -> Result<(), BusFault> {
+    fn write(
+        &mut self,
+        addr: u32,
+        size: Size,
+        value: u32,
+        _fc: FunctionCode,
+    ) -> Result<(), BusFault> {
         let a = addr & 0xFF_FFFF;
         if size == Size::Word {
             self.last_word = value as u16;
@@ -284,14 +299,25 @@ impl M68kBus for Bus {
                         eprintln!("A w{r:X} <- {:02X}", value as u8);
                     }
                     if let Some(r) = cb {
-                        eprintln!("B w{r:X} <- {:02X}", if size == Size::Word { (value >> 8) as u8 } else { value as u8 });
+                        eprintln!(
+                            "B w{r:X} <- {:02X}",
+                            if size == Size::Word {
+                                (value >> 8) as u8
+                            } else {
+                                value as u8
+                            }
+                        );
                     }
                 }
                 if let Some(r) = ca {
                     self.cia_a.write(r, value as u8);
                 }
                 if let Some(r) = cb {
-                    let b = if size == Size::Word { (value >> 8) as u8 } else { value as u8 };
+                    let b = if size == Size::Word {
+                        (value >> 8) as u8
+                    } else {
+                        value as u8
+                    };
                     self.cia_b.write(r, b);
                     if r == cia_8520::reg::PRB || r == cia_8520::reg::DDRB {
                         let (level, driven) = self.cia_b.port_b_output();
@@ -301,7 +327,11 @@ impl M68kBus for Bus {
             }
             Target::Custom(o) => self.custom_write(o, size, value),
             Target::Autoconfig(o) => {
-                let w = if size == Size::Word { value as u16 } else { (value as u16) << 8 };
+                let w = if size == Size::Word {
+                    value as u16
+                } else {
+                    (value as u16) << 8
+                };
                 if let Some(base) = self.zorro.write(o & 0xFFFE, w) {
                     let _ = base;
                 }
@@ -365,11 +395,17 @@ impl Bus {
         match a {
             0..=0x1F_FFFF => self.chip[a as usize & (self.chip.len() - 1)],
             0x20_0000..=0x9F_FFFF => match self.zorro.base() {
-                Some(b) if a >= b && ((a - b) as usize) < self.fast.len() => self.fast[(a - b) as usize],
+                Some(b) if a >= b && ((a - b) as usize) < self.fast.len() => {
+                    self.fast[(a - b) as usize]
+                }
                 _ => 0,
             },
-            0xC0_0000..=0xD7_FFFF if ((a - 0xC0_0000) as usize) < self.slow.len() => self.slow[(a - 0xC0_0000) as usize],
-            0xE0_0000..=0xE7_FFFF | 0xF8_0000..=0xFF_FFFF => self.rom[a as usize & (self.rom.len() - 1)],
+            0xC0_0000..=0xD7_FFFF if ((a - 0xC0_0000) as usize) < self.slow.len() => {
+                self.slow[(a - 0xC0_0000) as usize]
+            }
+            0xE0_0000..=0xE7_FFFF | 0xF8_0000..=0xFF_FFFF => {
+                self.rom[a as usize & (self.rom.len() - 1)]
+            }
             _ => 0,
         }
     }

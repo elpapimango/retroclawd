@@ -48,7 +48,11 @@ impl Bus {
         };
         match size {
             Size::Word => u32::from(w),
-            Size::Byte => u32::from(if off & 1 == 0 { (w >> 8) as u8 } else { w as u8 }),
+            Size::Byte => u32::from(if off & 1 == 0 {
+                (w >> 8) as u8
+            } else {
+                w as u8
+            }),
         }
     }
 
@@ -56,8 +60,17 @@ impl Bus {
     fn potgor(&self) -> u16 {
         let g = self.potgo;
         let mut v = 0u16;
-        for (out, dat, default) in [(1u16 << 9, 1u16 << 8, 1u16), (1 << 11, 1 << 10, 1), (1 << 13, 1 << 12, 0), (1 << 15, 1 << 14, 1)] {
-            let bit = if g & out != 0 { g & dat != 0 } else { default != 0 };
+        for (out, dat, default) in [
+            (1u16 << 9, 1u16 << 8, 1u16),
+            (1 << 11, 1 << 10, 1),
+            (1 << 13, 1 << 12, 0),
+            (1 << 15, 1 << 14, 1),
+        ] {
+            let bit = if g & out != 0 {
+                g & dat != 0
+            } else {
+                default != 0
+            };
             if bit {
                 v |= dat;
             }
@@ -140,9 +153,26 @@ impl Bus {
             0x180..=0x1BE => self.denise.write_color(((o - 0x180) / 2) as usize, w),
             // Registers whose effect arrives with a later slice are stored; the ones that would change memory or the picture stop the machine
             // when they are used (the blitter, disk DMA and sprite DMA checks are in `blitter_start`, `disk_len` and `sprite_check`).
-            0x20 | 0x22 | 0x26 | 0x30 | 0x32 | 0x36..=0x3E | 0x5A..=0x5E | 0x68..=0x6E | 0x76 | 0x7E | 0x98 | 0xA0..=0xDA | 0x110..=0x11A
-            | 0x120..=0x17E | 0x8C | 0x1FE => self.shadow[(o / 2) as usize] = w,
-            _ => self.stop_with(format!("write ${w:04X} to custom register ${o:03X} {} (no fact row yet)", reg_name(o))),
+            0x20
+            | 0x22
+            | 0x26
+            | 0x30
+            | 0x32
+            | 0x36..=0x3E
+            | 0x5A..=0x5E
+            | 0x68..=0x6E
+            | 0x76
+            | 0x7E
+            | 0x98
+            | 0xA0..=0xDA
+            | 0x110..=0x11A
+            | 0x120..=0x17E
+            | 0x8C
+            | 0x1FE => self.shadow[(o / 2) as usize] = w,
+            _ => self.stop_with(format!(
+                "write ${w:04X} to custom register ${o:03X} {} (no fact row yet)",
+                reg_name(o)
+            )),
         }
     }
 
@@ -160,7 +190,11 @@ impl Bus {
             0 => 64,
             n => n,
         };
-        let clocks = if self.blitter.line_mode() { self.blitter.run_line(&mut self.chip, h) } else { self.blitter.run_area(&mut self.chip, wd, h) };
+        let clocks = if self.blitter.line_mode() {
+            self.blitter.run_line(&mut self.chip, h)
+        } else {
+            self.blitter.run_area(&mut self.chip, wd, h)
+        };
         // 7.09 MHz clocks to colour clocks; at least one so the busy flag is seen (fact T2).
         self.blit_end = Some(self.cc_total + u64::from(clocks / 2).max(1));
     }
@@ -225,7 +259,8 @@ impl Bus {
         if (vpos as usize) < RASTER_H && (hpos as usize) < 227 {
             let base = vpos as usize * RASTER_W + hpos as usize * 4;
             for (i, c) in px.iter().enumerate() {
-                self.raster[base + i] = u32::from(c[0]) << 16 | u32::from(c[1]) << 8 | u32::from(c[2]);
+                self.raster[base + i] =
+                    u32::from(c[0]) << 16 | u32::from(c[1]) << 8 | u32::from(c[2]);
             }
         }
     }

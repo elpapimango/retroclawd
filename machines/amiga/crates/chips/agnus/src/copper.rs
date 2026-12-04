@@ -12,16 +12,24 @@ pub trait ChipBus {
 pub enum CopperAction {
     None,
     /// A MOVE: write `value` to the custom register at byte offset `reg`.
-    Write { reg: u16, value: u16 },
+    Write {
+        reg: u16,
+        value: u16,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 enum State {
     /// Fetch the first instruction word at the next odd colour clock.
     Fetch1,
-    Fetch2 { ir1: u16 },
+    Fetch2 {
+        ir1: u16,
+    },
     /// A WAIT in progress: `ir1`/`ir2` as fetched; the beam is compared at every odd colour clock.
-    Wait { ir1: u16, ir2: u16 },
+    Wait {
+        ir1: u16,
+        ir2: u16,
+    },
     /// The wake-up slot after a satisfied WAIT.
     WakeUp,
     /// A MOVE to a register the Copper may not write (or the end of the list): stopped until the next restart.
@@ -49,7 +57,14 @@ impl Default for Copper {
 impl Copper {
     #[must_use]
     pub fn new() -> Self {
-        Self { lc1: 0, lc2: 0, pc: 0, state: State::Halted, danger: false, skip: false }
+        Self {
+            lc1: 0,
+            lc2: 0,
+            pc: 0,
+            state: State::Halted,
+            danger: false,
+            skip: false,
+        }
     }
 
     /// A write to `COP1LCH`/`COP1LCL` (`hi` selects the high word; the pointer is 19 bits on the OCS chips, bit 0 always 0).
@@ -102,7 +117,13 @@ impl Copper {
     }
 
     /// One colour clock. `vpos`/`hpos` are the beam counters; `dma_on` is COPEN and the master enable.
-    pub fn tick(&mut self, bus: &mut impl ChipBus, vpos: u16, hpos: u16, dma_on: bool) -> CopperAction {
+    pub fn tick(
+        &mut self,
+        bus: &mut impl ChipBus,
+        vpos: u16,
+        hpos: u16,
+        dma_on: bool,
+    ) -> CopperAction {
         // The Copper uses odd colour clocks only (fact K2, HRM chapter 2).
         if !dma_on || hpos & 1 == 0 {
             return CopperAction::None;
