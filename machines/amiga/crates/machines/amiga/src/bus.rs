@@ -2,6 +2,7 @@
 
 use crate::autoconfig::Zorro2Ram;
 use crate::config::Config;
+use agnus::{Beam, Dmacon};
 use cia_8520::Cia;
 use mc68000::{BusFault, FunctionCode, IackResponse, M68kBus, Size};
 use paula::Interrupts;
@@ -18,6 +19,8 @@ pub struct Bus {
     pub(crate) cia_a: Cia,
     pub(crate) cia_b: Cia,
     pub(crate) ints: Interrupts,
+    pub(crate) beam: Beam,
+    pub(crate) dmacon: Dmacon,
     /// The last word that crossed the data bus: what a read of an address no device answers returns (fact G9).
     last_word: u16,
     /// A report that stopped the machine (an access without a fact row).
@@ -27,6 +30,8 @@ pub struct Bus {
     pub(crate) unmapped_writes: u64,
     /// The program counter of the access that stopped the machine, for the report.
     pub(crate) pc_hint: u32,
+    /// Development aid (never in the player): unknown custom registers are logged here instead of stopping the machine.
+    pub lax: Option<std::collections::BTreeMap<(u16, bool), (u64, u16)>>,
 }
 
 /// Where an address lands.
@@ -73,11 +78,14 @@ impl Bus {
             cia_a,
             cia_b,
             ints: Interrupts::new(),
+            beam: Beam::new(cfg.region),
+            dmacon: Dmacon::new(),
             last_word: 0,
             stop: None,
             unmapped_reads: 0,
             unmapped_writes: 0,
             pc_hint: 0,
+            lax: None,
         }
     }
 
@@ -164,12 +172,20 @@ impl Bus {
     fn custom_read(&mut self, off: u32, size: Size) -> u32 {
         let word_off = off & 0x1FE;
         let w = match word_off {
+            0x02 => Some(self.dmacon.read(false, true)),
+            0x04 => Some(self.beam.vposr()),
+            0x06 => Some(self.beam.vhposr()),
             0x1C => Some(self.ints.intenar()),
             0x1E => Some(self.ints.intreqr()),
             _ => None,
         };
         let Some(w) = w else {
-            self.stop_with(format!("read of custom register ${:03X} (no fact row yet)", word_off));
+            if let Some(log) = self.lax.as_mut() {
+                let e = log.entry((word_off as u16, false)).or_insert((0, 0));
+                e.0 += 1;
+                return 0;
+            }
+            self.stop_with(format!("read of custom register ${word_off:03X} {} (no fact row yet)", crate::regnames::name(word_off as u16).unwrap_or("(unnamed)")));
             return 0xFFFF;
         };
         match size {
@@ -185,9 +201,17 @@ impl Bus {
             Size::Byte => u16::from(v as u8) << 8 | u16::from(v as u8),
         };
         match off & 0x1FE {
+            0x2A => self.beam.write_vposw(w),
+            0x2C => self.beam.write_vhposw(w),
+            0x96 => self.dmacon.write(w),
             0x9A => self.ints.write_intena(w),
             0x9C => self.ints.write_intreq(w),
-            o => self.stop_with(format!("write ${w:04X} to custom register ${o:03X} (no fact row yet)")),
+            o if self.lax.is_some() => {
+                let e = self.lax.as_mut().unwrap().entry((o as u16, true)).or_insert((0, 0));
+                e.0 += 1;
+                e.1 = w;
+            }
+            o => self.stop_with(format!("write ${w:04X} to custom register ${o:03X} {} (no fact row yet)", crate::regnames::name(o as u16).unwrap_or("(unnamed)"))),
         }
     }
 }

@@ -5,6 +5,7 @@ pub mod autoconfig;
 pub mod bus;
 pub mod config;
 pub mod machine;
+pub mod regnames;
 
 pub use bus::Bus;
 pub use config::{Config, Region};

@@ -1,22 +1,15 @@
 //! The machine: the 68000 on the bus, the CIAs' clock and the stop report.
 
 use crate::bus::Bus;
-use crate::config::{Config, Region};
+use crate::config::Config;
 use mc68000::Cpu;
-
-/// 68000 clocks in a PAL frame: 312 lines of 227.5 colour clocks, two CPU clocks to the colour clock (fact T1, [H], HRM chapter 1).
-const PAL_FRAME_CLOCKS: u64 = 141_960;
-const NTSC_FRAME_CLOCKS: u64 = 262 * 455;
-const LINE_CLOCKS: u64 = 455;
 
 pub struct Amiga {
     pub(crate) cpu: Cpu,
     pub(crate) bus: Bus,
-    region: Region,
     clocks: u64,
     e_acc: u32,
-    frame_acc: u64,
-    line_acc: u64,
+    cc_acc: u32,
     frames: u64,
 }
 
@@ -27,7 +20,7 @@ impl Amiga {
         let mut bus = Bus::new(&cfg)?;
         let mut cpu = Cpu::new();
         cpu.reset(&mut bus);
-        Ok(Self { cpu, bus, region: cfg.region, clocks: 0, e_acc: 0, frame_acc: 0, line_acc: 0, frames: 0 })
+        Ok(Self { cpu, bus, clocks: 0, e_acc: 0, cc_acc: 0, frames: 0 })
     }
 
     /// Runs one instruction; returns the 68000 clocks it took (0 when the machine is stopped).
@@ -55,18 +48,19 @@ impl Amiga {
             self.bus.cia_a.tick(e);
             self.bus.cia_b.tick(e);
         }
-        // TOD inputs: CIA-A counts vertical syncs, CIA-B horizontal syncs (fact C8); a stub until Agnus owns the beam (fact T1).
-        self.line_acc += u64::from(c);
-        while self.line_acc >= LINE_CLOCKS {
-            self.line_acc -= LINE_CLOCKS;
+        // The beam: two 68000 clocks to the colour clock (fact B5, [H]). CIA-A's TOD counts vertical syncs, CIA-B's horizontal syncs (fact C8);
+        // VERTB is requested at the start of line 0 (fact P4).
+        self.cc_acc += c;
+        let cc = self.cc_acc / 2;
+        self.cc_acc %= 2;
+        let ev = self.bus.beam.advance(cc);
+        for _ in 0..ev.new_line {
             self.bus.cia_b.tod_pulse();
         }
-        self.frame_acc += u64::from(c);
-        let frame = if self.region == Region::Pal { PAL_FRAME_CLOCKS } else { NTSC_FRAME_CLOCKS };
-        while self.frame_acc >= frame {
-            self.frame_acc -= frame;
+        for _ in 0..ev.frame_start {
             self.frames += 1;
             self.bus.cia_a.tod_pulse();
+            self.bus.ints.raise(paula::bit::VERTB);
         }
         // The CIA interrupt pins are level sensitive: INT2 (CIA-A) and INT6 (CIA-B) (fact C18).
         if self.bus.cia_a.irq() {
@@ -95,6 +89,17 @@ impl Amiga {
     #[must_use]
     pub fn pc(&self) -> u32 {
         self.cpu.pc
+    }
+
+    /// Development aid: log unknown custom register accesses instead of stopping.
+    pub fn set_lax(&mut self) {
+        self.bus.lax = Some(std::collections::BTreeMap::new());
+    }
+
+    /// The accesses logged in lax mode: `(register, is_write) -> (count, last value written)`.
+    #[must_use]
+    pub fn lax_log(&self) -> Option<&std::collections::BTreeMap<(u16, bool), (u64, u16)>> {
+        self.bus.lax.as_ref()
     }
 
     #[must_use]

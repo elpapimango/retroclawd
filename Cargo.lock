@@ -162,6 +162,7 @@ dependencies = [
 name = "amiga"
 version = "0.1.0"
 dependencies = [
+ "agnus",
  "cia-8520",
  "paula",
  "rc-mc68000",

@@ -2,13 +2,7 @@
 
 use sha1::{Digest, Sha1};
 
-/// The video standard: sets the frame length and the colour clock.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum Region {
-    #[default]
-    Pal,
-    Ntsc,
-}
+pub use agnus::Region;
 
 /// The Kickstart images the family accepts (SHA-1, version label).
 pub const KICKSTARTS: [(&str, &str); 3] = [
