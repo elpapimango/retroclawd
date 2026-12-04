@@ -1,7 +1,7 @@
 //! The 68000's bus: memory map, overlay, CIAs, custom registers (facts G1-G12).
 
 use crate::autoconfig::Zorro2Ram;
-use crate::config::Config;
+use crate::config::{Config, Model};
 use agnus::{Beam, Bitplane, Copper, Dmacon};
 use cia_8520::Cia;
 use denise::Denise;
@@ -12,6 +12,9 @@ const CHIP_WINDOW: u32 = 0x20_0000;
 
 /// The machine's memory and devices as the 68000 sees them.
 pub struct Bus {
+    pub(crate) model: Model,
+    /// The A1200's Gayle: the position in its identification byte (fact X15).
+    pub(crate) gayle_id_pos: u8,
     pub(crate) rom: Vec<u8>,
     pub(crate) chip: Vec<u8>,
     pub(crate) slow: Vec<u8>,
@@ -60,6 +63,8 @@ enum Target {
     Cia,
     Custom(u32),
     Autoconfig(u32),
+    /// The A1200's Gayle window `$D80000-$DEFFFF` (observed in PUAE, probes p24 and p25).
+    Gayle(u32),
     /// Reads as all ones (fact G10).
     Ones,
     Floating,
@@ -93,6 +98,8 @@ impl Bus {
         cia_a.set_port_inputs(0xFF, 0xFF);
         let cia_b = Cia::new();
         Self {
+            model: cfg.model,
+            gayle_id_pos: 0,
             rom: cfg.kickstart.clone(),
             chip: vec![0; cfg.chip_kib as usize * 1024],
             slow: vec![0; cfg.slow_kib as usize * 1024],
@@ -139,6 +146,17 @@ impl Bus {
         let a = a & 0xFF_FFFF;
         if a < CHIP_WINDOW && self.overlay() {
             return Target::Rom(a);
+        }
+        if self.model == Model::A1200 {
+            match a {
+                // The PCMCIA windows read ones here (fact X15: PUAE shows the opcode in the instruction register, which this core's missing
+                // prefetch cannot produce, and a ones answer keeps the boot code's card check false); the diagnostic cartridge window reads ones (X16: PUAE shows its own
+                // boot ROM there, an artefact, the hardware has nothing).
+                0xA0_0000..=0xBE_FFFF => return Target::Ones,
+                0xF0_0000..=0xF7_FFFF => return Target::Ones,
+                0xD8_0000..=0xDB_FFFF | 0xDD_0000..=0xDE_FFFF => return Target::Gayle(a),
+                _ => {}
+            }
         }
         match a {
             0..=0x1F_FFFF => Target::Chip(a),
@@ -248,6 +266,7 @@ impl M68kBus for Bus {
                 }
             }
             Target::Custom(o) => self.custom_read(o, size),
+            Target::Gayle(a) => self.gayle_read(a, size),
             Target::Autoconfig(o) => match self.zorro.read_word(o & 0xFFFE) {
                 Some(w) => match size {
                     Size::Word => u32::from(w),
@@ -326,6 +345,7 @@ impl M68kBus for Bus {
                 }
             }
             Target::Custom(o) => self.custom_write(o, size, value),
+            Target::Gayle(a) => self.gayle_write(a),
             Target::Autoconfig(o) => {
                 let w = if size == Size::Word {
                     value as u16
@@ -346,7 +366,73 @@ impl M68kBus for Bus {
     }
 }
 
+/// The 68020's view of the bus: longs are two word cycles of the same 16-bit decode (the chip RAM of the A1200 is 32 bits wide, its
+/// timing is a later pass; the registers are the same). A refused access cannot happen here.
+impl m68k::Bus for Bus {
+    fn read(&mut self, addr: u32, size: m68k::Size, fc: u8) -> u32 {
+        let fc = FunctionCode(fc);
+        match size {
+            m68k::Size::B => M68kBus::read(self, addr, Size::Byte, fc).unwrap_or(0),
+            m68k::Size::W => M68kBus::read(self, addr, Size::Word, fc).unwrap_or(0),
+            m68k::Size::L => {
+                let hi = M68kBus::read(self, addr, Size::Word, fc).unwrap_or(0);
+                let lo = M68kBus::read(self, addr.wrapping_add(2), Size::Word, fc).unwrap_or(0);
+                hi << 16 | lo
+            }
+        }
+    }
+
+    fn write(&mut self, addr: u32, size: m68k::Size, value: u32, fc: u8) {
+        let fc = FunctionCode(fc);
+        let _ = match size {
+            m68k::Size::B => M68kBus::write(self, addr, Size::Byte, value & 0xFF, fc),
+            m68k::Size::W => M68kBus::write(self, addr, Size::Word, value & 0xFFFF, fc),
+            m68k::Size::L => {
+                let _ = M68kBus::write(self, addr, Size::Word, value >> 16, fc);
+                M68kBus::write(self, addr.wrapping_add(2), Size::Word, value & 0xFFFF, fc)
+            }
+        };
+    }
+}
+
 impl Bus {
+    /// A read in the Gayle window. Observed points (facts X15): `$D80000-$DBFFFF` and `$DD0000` words read ones, bytes at
+    /// `$DA0000-$DA3FFF` too; the IDE and PCMCIA register bytes read 0 except `$DAA000` ($6C); `$DE1000` is the identification
+    /// byte, one bit a read in bit 7, most significant first ($D1 as PUAE shows it), 0 after the eighth.
+    fn gayle_read(&mut self, a: u32, size: Size) -> u32 {
+        const ID: u8 = 0xD1;
+        let byte = |v: u8| u32::from(v);
+        if a & 0xFFF000 == 0xDE1000 {
+            let bit = if self.gayle_id_pos < 8 {
+                (ID >> (7 - self.gayle_id_pos)) & 1
+            } else {
+                0
+            };
+            self.gayle_id_pos = self.gayle_id_pos.saturating_add(1).min(8);
+            return match size {
+                Size::Byte => byte(bit << 7),
+                Size::Word => u32::from(bit) << 15,
+            };
+        }
+        let (word, b): (u32, u8) = match a {
+            0xD8_0000..=0xDA_3FFF | 0xDB_0000..=0xDB_FFFF | 0xDD_0000..=0xDD_0FFF => (0xFFFF, 0xFF),
+            0xDA_AFFF..=0xDA_AFFF => (0, 0),
+            0xDA_A000 => (0x6C00, 0x6C),
+            _ => (0, 0),
+        };
+        match size {
+            Size::Word => word,
+            Size::Byte => byte(b),
+        }
+    }
+
+    /// Any write at `$DE1000` restarts the identification byte; the rest of Gayle is not modelled (writes are dropped).
+    fn gayle_write(&mut self, a: u32) {
+        if a & 0xFFF000 == 0xDE1000 {
+            self.gayle_id_pos = 0;
+        }
+    }
+
     fn floating(&self, size: Size) -> u32 {
         match size {
             Size::Word => u32::from(self.last_word),

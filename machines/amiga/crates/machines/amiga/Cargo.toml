@@ -7,6 +7,7 @@ description = "Commodore Amiga 500: the 68000's bus, memory map, scheduler and t
 
 [dependencies]
 mc68000 = { package = "rc-mc68000", version = "0.1" }
+m68k = { package = "rc-m68k", version = "0.2.1" }
 cia-8520 = { path = "../../chips/cia-8520" }
 paula = { path = "../../chips/paula" }
 agnus = { path = "../../chips/agnus" }
