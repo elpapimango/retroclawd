@@ -61,8 +61,9 @@ Recommendation: 1 and 3's cycle-based core, family directory `machines/amiga` (o
     faster), and `fpu = none | 68881 | 68882` for the 68030. The 68010 and 68030 cards are modelled as the CPU replacing the 68000 on the A500's bus
     (a 68030 card with its own 32-bit fast RAM is an option set, not a separate emulation of the card).
   - **Floppies**: up to four (`--floppy0..3`, the 3 external drives), 880 KiB ADF.
-  - **Hard disks**: an external SCSI-style host on the A500 side (the A590/GVP class) and the A1200's internal IDE (Gayle), both as raw `.hdf`
-    images. Which A500 host the owner means is an open question (section 10).
+  - **Hard disks**: the **Commodore A590** on the A500 side (owner's machine: a 20 MB drive; it hangs on the expansion port, carries a hard disk
+    controller, a DMA chip and its own autoboot ROM, with an optional RAM expansion [H?]) and the A1200's internal IDE (Gayle), both as raw `.hdf`
+    images. The A590's boot ROM is firmware this project does not hold yet (section 10).
   A selection the hardware cannot do (a 68030 with the 24-bit A500 address bus and no mapping, chip RAM beyond what the Agnus decodes) is
   refused with a message naming the combination, never silently adjusted.
 - **A500 model** (slices 1 to 9): 68000 at 7.093790 MHz (PAL) and 7.159090 MHz (NTSC), OCS Agnus and Denise, Paula, two 8520 CIAs, a Kickstart ROM of
@@ -167,11 +168,18 @@ Decided:
    A1200 are to be supported.
 5. **Core work is in scope** ("fix what is needed in the core repo"): see section 11.
 
+Decided later the same day: the sizes are **2 MB slow and 8 MB fast** (the A500's slow RAM tops out at 1.75 MiB, Zorro II fast RAM at 8 MiB); the
+A500's external disk was an **A590 with a 20 MB drive**; the A500's CPU card is unknown (a 68010 or a 68020, the owner does not remember), the A1200's
+was a **68030** (a 68040 was wanted, never fitted: **68040 is a non-goal** for now, the `cpu` option leaves room for it).
+
 Still open:
-- The sizes: "2 GB slow" and "8 GB fast" read as **2 MB and 8 MB** (an A500's slow RAM tops out at 1.75 MiB; Zorro II fast RAM at 8 MiB). Confirm.
-- Which external hard disk interface the A500 had (an A590 or a GVP/Zorro SCSI board, or an accelerator's own controller)? The emulation target
-  is a host adapter plus `.hdf`; the register set differs per board.
-- Which 68010 and 68030 cards (clock, own fast RAM, whether a 68881/68882 was fitted), as the `cpu`, `cpu_clock`, `fpu` and `fast_ram` defaults.
+- **A590 firmware**: it autoboots from its own ROM, which neither RomM nor the RetroArch `system` folder holds (searched 2026-12-03: no `590`, `2091` or
+  `scsi` Amiga ROM there; only an unrelated `fx-scsi.rom`). Without it a Kickstart 1.3 A500 cannot boot a hard disk through the A590: the owner is asked
+  to add the A590 ROM (and the A2091's, which shares the DMA chip) to RomM. Fallback if none can be had: a plain autoconfig `.hdf` device defined by us (what the UAE
+  cores offer), not the A590 itself.
+- **Facts about the A590** (its controller's registers, the DMA chip, autoconfig IDs and the RAM socket) come from documentation we do not hold; the owner's
+  tip is the Amiga Resource site (https://amiga.resource.cx/), to be read and cited fact by fact (`[H]` with the page named) before any register is coded.
+- The CPU card choice for the A500 (68010 or 68020) is not needed to start: both are options of the same `cpu` setting.
 - AGA disks on RomM: none carry `AGA` in the name yet (section 1).
 
 ## 11. Core repository work (`retroclawd-core`, a separate repo on crates.io)
