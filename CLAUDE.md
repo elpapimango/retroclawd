@@ -274,3 +274,10 @@ window; 83 of 84 sampled games match the reference (2026-11-28; the other is a r
 `cargo run --release -p pcengine --example probe` (env `ROM`, `FRAMES`, `OUT`, `PRESS`, `RC_TRACE`, `RC_TRACE_END`, `RAMOUT`, `AUDIOOUT`, `VRAMAT`);
 `machines/nec/scenarios/sweep.py` boots a spread of the owner's games in the probe and the reference and compares the pictures (30 of 30 within 8 on 2026-12-01); since 2026-12-01 only sprite 0 collides (the `sprcoll` card, manifest `V10-sprcoll`, 18 scenarios pass; before it the flag was never raised), and the VRAM and sprite DMA durations are measured with the `dmatime` card but not modelled because Beetle PCE Fast and Beetle PCE disagree (`machines/nec/docs/pcengine-gaps.md`); Populous's save RAM and the Arcade Card are on hold (no such game on RomM);
 `build.py` builds the test cards (tone, pad) and `capture_pce_goldens.py` the goldens for `machines/nec/pcengine.manifest.toml`.
+
+## Amiga 500 (2026-12-03, branch `amiga-recon`: slices 1-3 and the blitter)
+
+`machines/amiga` builds the `amiga-500` machine (OCS PAL; 512 KiB chip, 1 MiB slow, 1 MiB fast by default). Design `docs/superpowers/specs/2026-12-03-amiga-design.md`, plan
+`docs/superpowers/plans/2026-12-03-amiga-slices1-3.md`; facts in `machines/amiga/docs/hardware-facts.md` (HRM nodes online; PUAE observed through probes). Kickstart 1.3 boots to the insert-disk
+screen and the picture equals PUAE's (`rc-scenarios run machines/amiga/amiga-500.manifest.toml`, 2 pass). Frame = 142 102 CPU clocks at 7 093 790 Hz. Open questions for the owner:
+`machines/amiga/docs/questions.md`. Not yet: drive/disk DMA, sprites, audio, input, NTSC, save states, slot contention.

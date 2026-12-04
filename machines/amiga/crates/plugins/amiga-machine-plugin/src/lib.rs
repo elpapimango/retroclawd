@@ -1,0 +1,717 @@
+//! The Amiga machine plugin: profile, options and commands over the `amiga` crate. Linked into the program and answering the
+//! host through `plugin_api::MachinePlugin`.
+//!
+//! Slices 1-3 of the Amiga plan: the A500 runs Kickstart to the insert-disk screen. No disk, audio, keyboard or sprites yet; the commands for
+//! those answer "unsupported" with the slice that brings them.
+
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+
+use amiga::machine::{Amiga, CANVAS_H, CANVAS_W};
+use amiga::{Config, Region};
+use plugin_api::{
+    AddressSpaceInfo, BinaryBlob, ChipSnapshot, CpuFamily, DebugCommand, DebugResponse, DebugValue,
+    DisassemblyLine, FnPlugin, ListProfilesRequest, ListProfilesResponse,
+    MACHINE_PROFILE_CONTRACT_VERSION, MachineCapability, MachineCommand, MachineCreateRequest,
+    MachineCreateResponse, MachineInstanceCallRequest, MachineInstanceCallResponse,
+    MachineInstanceHandle, MachineMetadata, MachineOptionInfo, MachineOptionKind, MachinePlugin,
+    MachineProfile, MachineResponse, MediaSnapshot, NamedValue,
+    REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField, RegisterSnapshot, StepResult,
+};
+
+const PLUGIN_ID: &str = "retroclawd.amiga.machine";
+const PLUGIN_VERSION: &str = build_info::version_tag!();
+/// The A500's machine id.
+pub const AMIGA_500: &str = "amiga-500";
+
+/// The PAL CPU clock (fact B1: 7 093 790 Hz) and the clocks of one frame (142 102, fact B1).
+const CLOCK_HZ: u64 = 7_093_790;
+const FRAME_CLOCKS: u32 = 142_102;
+
+static STATE: OnceLock<Mutex<PluginState>> = OnceLock::new();
+
+struct InstanceRecord {
+    machine: Amiga,
+    paused: bool,
+    breakpoints: Vec<u64>,
+}
+
+struct PluginState {
+    next_instance: MachineInstanceHandle,
+    instances: HashMap<MachineInstanceHandle, InstanceRecord>,
+}
+
+fn state() -> &'static Mutex<PluginState> {
+    STATE.get_or_init(|| {
+        Mutex::new(PluginState {
+            next_instance: 1,
+            instances: HashMap::new(),
+        })
+    })
+}
+
+fn option(
+    key: &str,
+    kind: MachineOptionKind,
+    default: Option<DebugValue>,
+    required: bool,
+    description: &str,
+) -> MachineOptionInfo {
+    MachineOptionInfo {
+        key: key.to_string(),
+        flag: key.replace('_', "-"),
+        short: None,
+        kind,
+        default,
+        required,
+        description: description.to_string(),
+    }
+}
+
+fn profile() -> MachineProfile {
+    MachineProfile {
+        machine_id: AMIGA_500.to_string(),
+        display_name: "Commodore Amiga 500".to_string(),
+        cpu_family: CpuFamily::M68k,
+        default_region: Some("pal".to_string()),
+        contract_version: MACHINE_PROFILE_CONTRACT_VERSION,
+        debug_capabilities: REQUIRED_MACHINE_DEBUG_CAPABILITIES.to_vec(),
+        capabilities: vec![MachineCapability::Video, MachineCapability::Debug],
+        media_kinds: Vec::new(),
+        options: vec![
+            option(
+                "rom_kickstart",
+                MachineOptionKind::File,
+                None,
+                true,
+                "Kickstart ROM image (256 or 512 KiB; 1.3, 2.04 or 1.2)",
+            ),
+            option(
+                "chip_ram",
+                MachineOptionKind::Int {
+                    min: Some(512),
+                    max: Some(512),
+                },
+                Some(DebugValue::U64(512)),
+                false,
+                "Chip RAM in KiB (OCS: 512)",
+            ),
+            option(
+                "slow_ram",
+                MachineOptionKind::Int {
+                    min: Some(0),
+                    max: Some(1536),
+                },
+                Some(DebugValue::U64(1024)),
+                false,
+                "Slow (trapdoor) RAM at $C00000 in KiB, steps of 256",
+            ),
+            option(
+                "fast_ram",
+                MachineOptionKind::Int {
+                    min: Some(0),
+                    max: Some(8192),
+                },
+                Some(DebugValue::U64(1024)),
+                false,
+                "Fast RAM (one autoconfig Zorro II board) in KiB, a power of two from 64",
+            ),
+        ],
+        key_names: Vec::new(),
+        cpus: Vec::new(),
+        axis_names: Vec::new(),
+    }
+}
+
+fn metadata() -> MachineMetadata {
+    MachineMetadata {
+        machine_id: AMIGA_500.to_string(),
+        model: Some("A500 (OCS)".to_string()),
+        region: Some("pal".to_string()),
+        notes: vec!["Runs Kickstart to the insert-disk screen; no disk, audio, keyboard, sprites or blitter-timing yet (Amiga slices 1-3)".to_string()],
+        frame_rate: (CLOCK_HZ as u32, FRAME_CLOCKS),
+        ..MachineMetadata::default()
+    }
+}
+
+fn blob<'a>(roms: &'a [BinaryBlob], key: &str) -> Option<&'a [u8]> {
+    roms.iter()
+        .find(|b| b.key == key)
+        .map(|b| b.bytes.as_slice())
+}
+
+/// Builds the configuration from the request, refusing what the machine cannot represent with a message that names the option.
+fn config_from(req: &MachineCreateRequest, hashed: bool) -> Result<Config, String> {
+    if !req.machine_id.eq_ignore_ascii_case(AMIGA_500) {
+        return Err(format!(
+            "unsupported machine id \"{}\" (this plugin supports only {AMIGA_500})",
+            req.machine_id
+        ));
+    }
+    match req.region.as_deref() {
+        None | Some("pal") => {}
+        Some(other) => {
+            return Err(format!(
+                "region \"{other}\": only PAL is supported so far (NTSC comes with a later slice)"
+            ));
+        }
+    }
+    let kickstart = blob(&req.roms, "rom_kickstart")
+        .ok_or_else(|| "missing required binary blob: rom_kickstart".to_string())?;
+    let mut cfg = Config::a500(kickstart.to_vec());
+    cfg.region = Region::Pal;
+    for NamedValue { key, value } in &req.options {
+        match (key.as_str(), value) {
+            ("chip_ram", DebugValue::U64(v)) => {
+                cfg.chip_kib =
+                    u32::try_from(*v).map_err(|_| format!("chip_ram {v}: out of range"))?
+            }
+            ("slow_ram", DebugValue::U64(v)) => {
+                cfg.slow_kib =
+                    u32::try_from(*v).map_err(|_| format!("slow_ram {v}: out of range"))?
+            }
+            ("fast_ram", DebugValue::U64(v)) => {
+                cfg.fast_kib =
+                    u32::try_from(*v).map_err(|_| format!("fast_ram {v}: out of range"))?
+            }
+            ("chip_ram" | "slow_ram" | "fast_ram", other) => {
+                return Err(format!(
+                    "option {key}: expected a number of KiB, got {other:?}"
+                ));
+            }
+            // Options the host passes for every machine and that mean nothing here.
+            _ => {}
+        }
+    }
+    cfg.validate_with(hashed)
+        .map_err(|e| format!("{e}; Kickstart SHA-1 {}", cfg.kickstart_sha1()))?;
+    Ok(cfg)
+}
+
+fn create_machine(
+    req: MachineCreateRequest,
+    hashed: bool,
+) -> Result<MachineCreateResponse, String> {
+    let cfg = config_from(&req, hashed)?;
+    let machine = if hashed {
+        Amiga::new(cfg)?
+    } else {
+        Amiga::new_unhashed(cfg)?
+    };
+    let mut st = state()
+        .lock()
+        .map_err(|_| "plugin state mutex poisoned".to_string())?;
+    let instance = st.next_instance;
+    st.next_instance = st.next_instance.wrapping_add(1).max(1);
+    st.instances.insert(
+        instance,
+        InstanceRecord {
+            machine,
+            paused: false,
+            breakpoints: Vec::new(),
+        },
+    );
+    Ok(MachineCreateResponse {
+        instance,
+        metadata: metadata(),
+    })
+}
+
+fn frame_rgb(m: &Amiga) -> Vec<u8> {
+    let mut rgb = Vec::with_capacity(CANVAS_W * CANVAS_H * 3);
+    for p in m.frame() {
+        rgb.extend_from_slice(&[(p >> 16) as u8, (p >> 8) as u8, p as u8]);
+    }
+    rgb
+}
+
+fn read_memory(m: &Amiga, address: u64, len: u32) -> Vec<u8> {
+    (0..u64::from(len))
+        .map(|o| m.peek8(((address + o) & 0xFF_FFFF) as u32))
+        .collect()
+}
+
+fn write_memory(m: &mut Amiga, address: u64, bytes: &[u8]) -> u32 {
+    let mut n = 0;
+    for (o, b) in bytes.iter().enumerate() {
+        if m.poke8(((address + o as u64) & 0xFF_FFFF) as u32, *b) {
+            n += 1;
+        }
+    }
+    n
+}
+
+fn registers(m: &Amiga) -> RegisterSnapshot {
+    let (d, a, sr, pc) = m.registers();
+    let field = |name: String, value: u32, width_bits: u16| RegisterField {
+        bank: "main".to_string(),
+        name,
+        value: u64::from(value),
+        width_bits,
+    };
+    let mut registers = Vec::new();
+    for (i, v) in d.iter().enumerate() {
+        registers.push(field(format!("D{i}"), *v, 32));
+    }
+    for (i, v) in a.iter().enumerate() {
+        registers.push(field(format!("A{i}"), *v, 32));
+    }
+    registers.push(field("SR".to_string(), u32::from(sr), 16));
+    registers.push(field("PC".to_string(), pc, 32));
+    RegisterSnapshot {
+        cpu_family: CpuFamily::M68k,
+        registers,
+        flags: Vec::new(),
+    }
+}
+
+fn unsupported(what: &str) -> String {
+    format!("unsupported: {what} (not in the Amiga's slices 1-3)")
+}
+
+fn handle_machine_command(
+    record: &mut InstanceRecord,
+    command: MachineCommand,
+) -> Result<MachineResponse, String> {
+    let m = &mut record.machine;
+    match command {
+        MachineCommand::GetClockHz => Ok(MachineResponse::ClockHz(CLOCK_HZ)),
+        MachineCommand::GetFrameHz => Ok(MachineResponse::FrameHz(50)),
+        MachineCommand::GetFrameRate => {
+            Ok(MachineResponse::FrameRate(CLOCK_HZ as u32, FRAME_CLOCKS))
+        }
+        MachineCommand::Step => {
+            let cycles = m.step();
+            Ok(MachineResponse::Step(StepResult {
+                cycles,
+                pc: u64::from(m.pc()),
+                halted: m.stopped().is_some(),
+            }))
+        }
+        MachineCommand::IsHalted => Ok(MachineResponse::Halted(m.stopped().is_some())),
+        MachineCommand::GetPc => Ok(MachineResponse::Pc(u64::from(m.pc()))),
+        MachineCommand::SetPc { address } => {
+            m.set_pc(address as u32);
+            Ok(MachineResponse::Ack)
+        }
+        MachineCommand::Reset => {
+            m.reset()?;
+            Ok(MachineResponse::Ack)
+        }
+        MachineCommand::ReadMemory { address, len, .. } => {
+            Ok(MachineResponse::Memory(read_memory(m, address, len)))
+        }
+        MachineCommand::WriteMemory { address, bytes, .. }
+        | MachineCommand::LoadBytes { address, bytes } => Ok(MachineResponse::BytesWritten(
+            write_memory(m, address, &bytes),
+        )),
+        MachineCommand::RenderFrame => Ok(MachineResponse::Frame {
+            width: CANVAS_W as u32,
+            height: CANVAS_H as u32,
+            rgb: frame_rgb(m),
+        }),
+        MachineCommand::DrainAudio => Ok(MachineResponse::AudioPcm {
+            channels: 2,
+            sample_rate: machine::AUDIO_SAMPLE_RATE,
+            samples: Vec::new(),
+        }),
+        // Input arrives with the keyboard (CIA-A serial port) and the mouse/joystick ports; until then it is accepted and dropped.
+        MachineCommand::KeyEvent { .. }
+        | MachineCommand::MouseMotion { .. }
+        | MachineCommand::MouseButton { .. }
+        | MachineCommand::MouseWheel { .. }
+        | MachineCommand::AxisEvent { .. }
+        | MachineCommand::SetBorder { .. }
+        | MachineCommand::SetPortWatches { .. } => Ok(MachineResponse::Ack),
+        MachineCommand::TakePortHit => Ok(MachineResponse::PortHit(None)),
+        MachineCommand::GetMediaSnapshot => Ok(MachineResponse::MediaSnapshot(MediaSnapshot {
+            tape: None,
+            disks: Vec::new(),
+            cartridge: None,
+        })),
+        MachineCommand::Debug(c) => handle_debug_command(record, c).map(MachineResponse::Debug),
+        MachineCommand::RequestInterrupt => Err(unsupported("RequestInterrupt")),
+        MachineCommand::WriteIo { .. } => {
+            Err("unsupported: the 68000 has no I/O port space".to_string())
+        }
+        MachineCommand::SaveState
+        | MachineCommand::LoadState { .. }
+        | MachineCommand::SaveSnapshot { .. } => Err(unsupported("save states")),
+        MachineCommand::AttachMedia { .. } | MachineCommand::DetachMedia { .. } => {
+            Err(unsupported("floppy disks (the drive comes in slice 6)"))
+        }
+        MachineCommand::ExportDisk { .. } | MachineCommand::MarkDiskSaved { .. } => {
+            Err(unsupported("floppy disks"))
+        }
+        MachineCommand::ExportTape { .. }
+        | MachineCommand::Freeze
+        | MachineCommand::ExportCartridge
+        | MachineCommand::ExportPrinter => Err(
+            "unsupported: the Amiga has no tape, freezer, cartridge or printer here".to_string(),
+        ),
+    }
+}
+
+fn handle_debug_command(
+    record: &mut InstanceRecord,
+    command: DebugCommand,
+) -> Result<DebugResponse, String> {
+    match command {
+        DebugCommand::Pause => {
+            record.paused = true;
+            Ok(DebugResponse::Ack)
+        }
+        DebugCommand::Resume => {
+            record.paused = false;
+            Ok(DebugResponse::Ack)
+        }
+        DebugCommand::StepInstruction | DebugCommand::StepOver => {
+            record.machine.step();
+            Ok(DebugResponse::Ack)
+        }
+        DebugCommand::SetBreakpoint { address } => {
+            if !record.breakpoints.contains(&address) {
+                record.breakpoints.push(address);
+                record.breakpoints.sort_unstable();
+            }
+            Ok(DebugResponse::Ack)
+        }
+        DebugCommand::ClearBreakpoint { address } => {
+            record.breakpoints.retain(|bp| *bp != address);
+            Ok(DebugResponse::Ack)
+        }
+        DebugCommand::ClearAllBreakpoints => {
+            record.breakpoints.clear();
+            Ok(DebugResponse::Ack)
+        }
+        DebugCommand::ListBreakpoints => Ok(DebugResponse::Breakpoints(record.breakpoints.clone())),
+        DebugCommand::GetRegisters => Ok(DebugResponse::Registers(registers(&record.machine))),
+        DebugCommand::SetRegister { name, value } => {
+            if name.eq_ignore_ascii_case("pc") {
+                record.machine.set_pc(value as u32);
+                Ok(DebugResponse::Ack)
+            } else {
+                Err(format!("register {name} cannot be set yet (only PC)"))
+            }
+        }
+        DebugCommand::GetAddressSpaces => {
+            Ok(DebugResponse::AddressSpaces(vec![AddressSpaceInfo {
+                name: "main".to_string(),
+                addr_width_bits: 24,
+                bank_context: Vec::new(),
+            }]))
+        }
+        DebugCommand::ReadMemory { address, len, .. } => Ok(DebugResponse::Memory(read_memory(
+            &record.machine,
+            address,
+            len,
+        ))),
+        DebugCommand::WriteMemory { address, bytes, .. } => {
+            write_memory(&mut record.machine, address, &bytes);
+            Ok(DebugResponse::Ack)
+        }
+        // No 68000 disassembler is linked into the plugin yet: the words are shown as data.
+        DebugCommand::GetDisassembly { start, lines } => {
+            let mut cursor = start.unwrap_or_else(|| u64::from(record.machine.pc()));
+            let mut out = Vec::with_capacity(lines as usize);
+            for _ in 0..lines {
+                let bytes = read_memory(&record.machine, cursor, 2);
+                let text = format!("dc.w ${:02X}{:02X}", bytes[0], bytes[1]);
+                out.push(DisassemblyLine {
+                    address: cursor,
+                    bytes,
+                    text,
+                });
+                cursor += 2;
+            }
+            Ok(DebugResponse::Disassembly(out))
+        }
+        DebugCommand::GetMediaSnapshot => Ok(DebugResponse::MediaSnapshot(MediaSnapshot {
+            tape: None,
+            disks: Vec::new(),
+            cartridge: None,
+        })),
+        DebugCommand::GetChipSnapshots => {
+            Ok(DebugResponse::ChipSnapshots(Vec::<ChipSnapshot>::new()))
+        }
+        DebugCommand::OnCpu { cpu, command } => {
+            if cpu == "main" {
+                handle_debug_command(record, *command)
+            } else {
+                Err(format!(
+                    "unknown cpu \"{cpu}\" (this machine has only \"main\")"
+                ))
+            }
+        }
+        DebugCommand::GetMachineMetadata => Ok(DebugResponse::MachineMetadata(metadata())),
+    }
+}
+
+fn plugin_list_profiles(_req: ListProfilesRequest) -> Result<ListProfilesResponse, String> {
+    plugin_api::guard::guarded_call("list_profiles", || {
+        Ok(ListProfilesResponse {
+            profiles: vec![profile()],
+        })
+    })
+}
+
+fn plugin_create_instance(req: MachineCreateRequest) -> Result<MachineCreateResponse, String> {
+    plugin_api::guard::guarded_call("create_instance", || create_machine(req, true))
+}
+
+fn plugin_destroy_instance(i: MachineInstanceHandle) -> Result<(), String> {
+    plugin_api::guard::guarded_call("destroy_instance", || {
+        let mut st = state()
+            .lock()
+            .map_err(|_| "plugin state mutex poisoned".to_string())?;
+        if st.instances.remove(&i).is_some() {
+            Ok(())
+        } else {
+            Err(format!("unknown machine instance handle {i}"))
+        }
+    })
+}
+
+fn plugin_instance_call(
+    i: MachineInstanceHandle,
+    req: MachineInstanceCallRequest,
+) -> Result<MachineInstanceCallResponse, String> {
+    plugin_api::guard::guarded_call("instance_call", || {
+        let mut st = state()
+            .lock()
+            .map_err(|_| "plugin state mutex poisoned".to_string())?;
+        let record = st
+            .instances
+            .get_mut(&i)
+            .ok_or_else(|| format!("unknown machine instance handle {i}"))?;
+        let response = handle_machine_command(record, req.command)?;
+        Ok(MachineInstanceCallResponse { response })
+    })
+}
+
+fn plugin_step(i: MachineInstanceHandle) -> u32 {
+    if plugin_api::guard::has_crashed() {
+        return 4;
+    }
+    plugin_api::guard::guarded("step", 4, || {
+        let Ok(mut st) = state().lock() else { return 0 };
+        // A stopped machine still advances the host's clock by a little so a paused or stalled run is not a busy loop.
+        st.instances.get_mut(&i).map_or(0, |r| {
+            r.machine
+                .step()
+                .max(if r.machine.stopped().is_some() { 4 } else { 0 })
+        })
+    })
+}
+
+fn plugin_halted(i: MachineInstanceHandle) -> bool {
+    if plugin_api::guard::has_crashed() {
+        return true;
+    }
+    plugin_api::guard::guarded("halted", true, || {
+        let Ok(st) = state().lock() else { return true };
+        st.instances
+            .get(&i)
+            .is_none_or(|r| r.machine.stopped().is_some())
+    })
+}
+
+fn plugin_pc(i: MachineInstanceHandle) -> u64 {
+    plugin_api::guard::guarded("pc", 0, || {
+        let Ok(st) = state().lock() else { return 0 };
+        st.instances
+            .get(&i)
+            .map_or(0, |r| u64::from(r.machine.pc()))
+    })
+}
+
+static PLUGIN: FnPlugin = FnPlugin {
+    id: PLUGIN_ID,
+    version: PLUGIN_VERSION,
+    list_profiles: plugin_list_profiles,
+    create_instance: plugin_create_instance,
+    destroy_instance: plugin_destroy_instance,
+    instance_call: plugin_instance_call,
+    step: plugin_step,
+    halted: plugin_halted,
+    pc: plugin_pc,
+    step_frame: None,
+};
+
+/// The machines of this family, for the host to link in.
+#[must_use]
+pub fn plugin() -> &'static dyn MachinePlugin {
+    &PLUGIN
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use plugin_api::BinaryBlob;
+
+    fn rom(len: usize) -> BinaryBlob {
+        // A ROM whose reset vectors point at a loop: initial SSP $1000, initial PC $FC0008, `bra.s *` there.
+        let mut b = vec![0u8; len];
+        b[0..4].copy_from_slice(&0x1000u32.to_be_bytes());
+        b[4..8].copy_from_slice(&0x00FC_0008u32.to_be_bytes());
+        b[8..10].copy_from_slice(&0x60FEu16.to_be_bytes());
+        BinaryBlob {
+            key: "rom_kickstart".to_string(),
+            bytes: b,
+        }
+    }
+
+    fn request(options: Vec<NamedValue>) -> MachineCreateRequest {
+        MachineCreateRequest {
+            machine_id: AMIGA_500.to_string(),
+            region: None,
+            roms: vec![rom(262_144)],
+            options,
+        }
+    }
+
+    fn opt(key: &str, v: u64) -> NamedValue {
+        NamedValue {
+            key: key.to_string(),
+            value: DebugValue::U64(v),
+        }
+    }
+
+    fn call(i: MachineInstanceHandle, command: MachineCommand) -> MachineResponse {
+        plugin_instance_call(i, MachineInstanceCallRequest { command })
+            .expect("call")
+            .response
+    }
+
+    #[test]
+    fn profile_lists_amiga_500_with_stock_defaults() {
+        let p = profile();
+        assert_eq!(p.machine_id, "amiga-500");
+        assert_eq!(p.cpu_family, CpuFamily::M68k);
+        let default = |k: &str| {
+            p.options
+                .iter()
+                .find(|o| o.key == k)
+                .and_then(|o| o.default.clone())
+        };
+        assert_eq!(default("chip_ram"), Some(DebugValue::U64(512)));
+        assert_eq!(default("slow_ram"), Some(DebugValue::U64(1024)));
+        assert_eq!(default("fast_ram"), Some(DebugValue::U64(1024)));
+        assert!(
+            p.options
+                .iter()
+                .any(|o| o.key == "rom_kickstart" && o.required)
+        );
+    }
+
+    #[test]
+    fn create_refuses_unknown_kickstart_with_its_hash() {
+        // A 256 KiB image that is not a known Kickstart still runs (a probe ROM); the hash is reported when the configuration is refused.
+        let mut req = request(vec![opt("slow_ram", 100)]);
+        req.roms = vec![rom(262_144)];
+        let err = plugin_create_instance(req).unwrap_err();
+        assert!(err.contains("slow_kib 100"), "{err}");
+        assert!(err.contains("Kickstart SHA-1"), "{err}");
+        let mut req = request(Vec::new());
+        req.roms = vec![BinaryBlob {
+            key: "rom_kickstart".to_string(),
+            bytes: vec![0; 1000],
+        }];
+        assert!(
+            plugin_create_instance(req)
+                .unwrap_err()
+                .contains("1000 bytes")
+        );
+    }
+
+    #[test]
+    fn memory_options_reach_the_machine() {
+        let r = create_machine(
+            request(vec![opt("slow_ram", 512), opt("fast_ram", 0)]),
+            false,
+        )
+        .expect("create");
+        // $C00000 is slow RAM: 512 KiB present, so $C7FFFF is writable and $C80000 is not.
+        let MachineResponse::BytesWritten(n) = call(
+            r.instance,
+            MachineCommand::WriteMemory {
+                address: 0xC7_FFFF,
+                bytes: vec![0x5A],
+                space: None,
+            },
+        ) else {
+            panic!("expected BytesWritten");
+        };
+        assert_eq!(n, 1);
+        let MachineResponse::BytesWritten(n) = call(
+            r.instance,
+            MachineCommand::WriteMemory {
+                address: 0xC8_0000,
+                bytes: vec![0x5A],
+                space: None,
+            },
+        ) else {
+            panic!("expected BytesWritten");
+        };
+        assert_eq!(n, 0);
+        plugin_destroy_instance(r.instance).expect("destroy");
+    }
+
+    #[test]
+    fn reset_restores_the_overlay() {
+        let r = create_machine(request(Vec::new()), false).expect("create");
+        // After reset the ROM is overlaid at $0: its first long word is the initial SSP.
+        let rom_at_zero = |i| {
+            let MachineResponse::Memory(m) = call(
+                i,
+                MachineCommand::ReadMemory {
+                    address: 0,
+                    len: 4,
+                    space: None,
+                },
+            ) else {
+                panic!("memory")
+            };
+            m
+        };
+        let before = rom_at_zero(r.instance);
+        call(
+            r.instance,
+            MachineCommand::WriteMemory {
+                address: 0x100,
+                bytes: vec![1, 2, 3, 4],
+                space: None,
+            },
+        );
+        for _ in 0..50 {
+            call(r.instance, MachineCommand::Step);
+        }
+        call(r.instance, MachineCommand::Reset);
+        assert_eq!(rom_at_zero(r.instance), before);
+        let MachineResponse::Memory(m) = call(
+            r.instance,
+            MachineCommand::ReadMemory {
+                address: 0x100,
+                len: 4,
+                space: None,
+            },
+        ) else {
+            panic!("memory")
+        };
+        assert_eq!(m, vec![0, 0, 0, 0], "reset clears chip RAM");
+        plugin_destroy_instance(r.instance).expect("destroy");
+    }
+
+    #[test]
+    fn frame_has_the_canvas_size() {
+        let r = create_machine(request(Vec::new()), false).expect("create");
+        let MachineResponse::Frame { width, height, rgb } =
+            call(r.instance, MachineCommand::RenderFrame)
+        else {
+            panic!("frame")
+        };
+        assert_eq!((width as usize, height as usize), (CANVAS_W, CANVAS_H));
+        assert_eq!(rgb.len(), CANVAS_W * CANVAS_H * 3);
+        plugin_destroy_instance(r.instance).expect("destroy");
+    }
+}

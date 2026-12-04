@@ -1,0 +1,182 @@
+//! Bitplane DMA: the display window, the data fetch window and the plane pointers (facts D1-D12).
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Bitplane {
+    pt: [u32; 6],
+    mod1: i16,
+    mod2: i16,
+    pub ddfstrt: u16,
+    pub ddfstop: u16,
+    pub diwstrt: u16,
+    pub diwstop: u16,
+    /// BPLCON0: bit 15 HIRES, bits 14-12 BPU, bit 11 HAM, bit 10 DBLPF, bit 9 COLOR, bit 2 LACE.
+    pub bplcon0: u16,
+    /// Inside the vertical display window on the current line.
+    v_active: bool,
+    fetched: bool,
+}
+
+/// A word fetched for a plane at this colour clock.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Fetch {
+    pub plane: u8,
+    pub word: u16,
+    /// This was the last word of the group: Denise's shifters take the group (the BPL1DAT write, fact D6).
+    pub last_of_group: bool,
+}
+
+impl Default for Bitplane {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Bitplane {
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            pt: [0; 6],
+            mod1: 0,
+            mod2: 0,
+            ddfstrt: 0,
+            ddfstop: 0,
+            diwstrt: 0,
+            diwstop: 0,
+            bplcon0: 0,
+            v_active: false,
+            fetched: false,
+        }
+    }
+
+    pub fn write_bplpt(&mut self, plane: usize, hi: bool, v: u16) {
+        let p = &mut self.pt[plane];
+        *p = if hi {
+            (*p & 0xFFFF) | (u32::from(v & 7) << 16)
+        } else {
+            (*p & 0x7_0000) | u32::from(v & 0xFFFE)
+        };
+    }
+
+    pub fn write_bplmod(&mut self, odd: bool, v: u16) {
+        if odd {
+            self.mod1 = v as i16;
+        } else {
+            self.mod2 = v as i16;
+        }
+    }
+
+    #[must_use]
+    pub fn planes(&self) -> u8 {
+        let n = ((self.bplcon0 >> 12) & 7) as u8;
+        if self.hires() { n.min(4) } else { n.min(6) }
+    }
+
+    #[must_use]
+    pub fn hires(&self) -> bool {
+        self.bplcon0 & 0x8000 != 0
+    }
+
+    /// First and last vertical line of the window (fact D3): the start is V7-V0 of DIWSTRT (V8 = 0), the stop is V7-V0 of DIWSTOP with V8 the inverse of V7.
+    #[must_use]
+    pub fn v_window(&self) -> (u16, u16) {
+        let start = self.diwstrt >> 8;
+        let stop_lo = self.diwstop >> 8;
+        let stop = if stop_lo & 0x80 == 0 {
+            stop_lo | 0x100
+        } else {
+            stop_lo
+        };
+        (start, stop)
+    }
+
+    /// First and last horizontal position of the window in lores pixels (fact D4): H8 is 0 for the start and 1 for the stop.
+    #[must_use]
+    pub fn h_window(&self) -> (u16, u16) {
+        (self.diwstrt & 0xFF, 0x100 | (self.diwstop & 0xFF))
+    }
+
+    /// The beam is at the start of a line: decides whether the line is inside the vertical window.
+    pub fn start_line(&mut self, vpos: u16) {
+        let (start, stop) = self.v_window();
+        if vpos == start {
+            self.v_active = true;
+        }
+        if vpos == stop {
+            self.v_active = false;
+        }
+    }
+
+    pub fn start_frame(&mut self) {
+        self.v_active = false;
+    }
+
+    #[must_use]
+    pub fn v_active(&self) -> bool {
+        self.v_active
+    }
+
+    /// The fetch (if any) at colour clock `hpos` of the current line. The caller supplies `read` for the chip RAM word at an address and calls
+    /// `end_line` at the end of every line that fetched.
+    pub fn fetch(&mut self, hpos: u16, mut read: impl FnMut(u32) -> u16) -> Option<Fetch> {
+        let n = self.planes();
+        if n == 0 || !self.v_active || hpos < self.ddfstrt {
+            return None;
+        }
+        let (group, last_group_start) = if self.hires() {
+            (4u16, self.ddfstop)
+        } else {
+            (8u16, self.ddfstop)
+        };
+        // The groups start at DDFSTRT and every `group` clocks while at or before DDFSTOP (fact D7).
+        let rel = hpos - self.ddfstrt;
+        let g_start = hpos - rel % group;
+        if g_start > last_group_start {
+            return None;
+        }
+        let off = rel % group;
+        // The slot of each plane within a group (HRM figures 6-11 and 6-12): lores slots 0..7 -> -,4,6,2,-,3,5,1; hires 0..3 -> 4,2,3,1.
+        let plane = if self.hires() {
+            [3u8, 1, 2, 0][off as usize]
+        } else {
+            match off {
+                1 => 3,
+                2 => 5,
+                3 => 1,
+                5 => 2,
+                6 => 4,
+                7 => 0,
+                _ => return None,
+            }
+        };
+        if plane >= n {
+            return None;
+        }
+        self.fetched = true;
+        let word = read(self.pt[plane as usize]);
+        self.pt[plane as usize] = (self.pt[plane as usize] + 2) & 0x7_FFFE;
+        Some(Fetch {
+            plane,
+            word,
+            last_of_group: plane == 0,
+        })
+    }
+
+    /// The end of a line that fetched: the modulos are added to the pointers (odd planes BPL1MOD, even planes BPL2MOD) (fact D8).
+    pub fn end_line(&mut self) {
+        if !self.fetched {
+            return;
+        }
+        self.fetched = false;
+        for i in 0..6 {
+            let m = if i % 2 == 0 { self.mod1 } else { self.mod2 };
+            self.pt[i] = self.pt[i].wrapping_add(i32::from(m) as u32) & 0x7_FFFE;
+        }
+    }
+
+    #[must_use]
+    pub fn pointer(&self, plane: usize) -> u32 {
+        self.pt[plane]
+    }
+}

@@ -26,7 +26,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
-FAMILIES = ["sinclair", "amstrad", "commodore", "atari", "sega", "snk", "nec"]
+FAMILIES = ["sinclair", "amstrad", "commodore", "atari", "sega", "snk", "nec", "amiga"]
 CACHE = Path(os.environ.get("RETROCLAWD_CACHE_DIR") or Path(os.environ.get("LOCALAPPDATA", Path.home())) / "retroclawd" / "cache")
 
 

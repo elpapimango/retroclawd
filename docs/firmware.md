@@ -148,9 +148,17 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | pcengine-cd | rom_syscard | syscard3.pce | system_card=3, console=pce | preferred | 262144 | `79f5ff55dd10187c7fd7b8daab0b3ffbd1f56a2c` | `e11527b3b96ce112a037138988ca72fd117a6b0779c2480d9e03eaebece3d9ce` | tested | NEC/PC Engine/syscard3.pce |
 | pcengine-cd | rom_syscard | syscard3u.pce | system_card=3, console=tg16 | preferred | 262144 | `d02611d99921986147c753df14c7349b31d71950` | `cadac2725711b3c442bcf237b02f5a5210c96f17625c35fa58f009e0ed39e4db` | tested | NEC/PC Engine/syscard3u.pce |
 
+## amiga
+
+| machines | option | file | region | role | size | SHA-1 | SHA-256 | status | RetroBIOS |
+|---|---|---|---|---|---|---|---|---|---|
+| amiga-500 | rom_kickstart | Kickstart-v1.3-rev34.5-1987-Commodore-A500-A1000-A2000-CDTV.rom | any | preferred | 262144 | `891e9a547772fe0c6c19b610baf8bc4ea7fcb785` | `ee05862d8102a08436ac4056da7d549db31625c7d47b24dfb7b3c9a5c113ca53` | accepted | Commodore/Amiga/Kickstart-v1.3-rev34.5-1987-Commodore-A500-A1000-A2000-CDTV.rom |
+| amiga-500 | rom_kickstart | amiga-os-204.rom | any | alternate | 524288 | `c5839f5cb98a7a8947065c3ed2f14f5f42e334a1` | `d0b70e8a1772614b897f92c33cb299bed3fc8e3de488fc12f67f97fc2486eb79` | accepted | Commodore/Amiga/amiga-os-204.rom |
+| amiga-500 | rom_kickstart | amiga-os-120.rom | any | alternate | 262144 | `11f9e62cf299f72184835b7b2a70a16333fc0d88` | `87cddb1f499e32758de20145e73031a84bab299e3f6e5c8487e76d02b2ee9d16` | accepted | Commodore/Amiga/amiga-os-120.rom |
+
 ## Not yet in RetroBIOS
 
-17 of the 61 distinct files are not in the [RetroBIOS](https://github.com/Abdess/retrobios) collection by hash: candidates to submit (`bios/Manufacturer/Console/filename`, see its CONTRIBUTING.md). EmuTOS and the Altirra OS/BASIC replacements are free software.
+17 of the 64 distinct files are not in the [RetroBIOS](https://github.com/Abdess/retrobios) collection by hash: candidates to submit (`bios/Manufacturer/Console/filename`, see its CONTRIBUTING.md). EmuTOS and the Altirra OS/BASIC replacements are free software.
 
 | file | machines | status | size | SHA-1 |
 |---|---|---|---|---|

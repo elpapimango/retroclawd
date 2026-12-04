@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Assembles a probe (a 68000 program for the boot block), makes its ADF, runs it in the PUAE reference core and, with --ours, in this
+project's machine, then compares the chip RAM the two dumped.
+
+    run_probe.py PROBE.s [--frames N] [--ours] [--ks kick34005.A500] [--model A500] [--from OFFSET --len N]
+
+Output goes to target/amiga/<probe>.{bin,adf,puae.ram,ours.ram}. RC_TOOLS names the folder with rcasm (default ../retroclawd-tools/target/release).
+A probe's convention: switch the OS off (INTENA and DMACON to $7FFF), write results to chip RAM from $40000, then loop. Standard library only."""
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent.parent.parent
+OUT = REPO / "target" / "amiga"
+TOOLS = Path(os.environ.get("RC_TOOLS") or REPO.parent / "retroclawd-tools" / "target" / "release")
+
+
+def run(cmd, **kw):
+    r = subprocess.run(cmd, capture_output=True, text=True, **kw)
+    if r.returncode != 0:
+        raise SystemExit(f"{' '.join(map(str, cmd[:3]))}: {(r.stderr or r.stdout)[-600:]}")
+    return r.stdout
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("probe")
+    ap.add_argument("--frames", type=int, default=300)
+    ap.add_argument("--ours", action="store_true")
+    ap.add_argument("--ks", default="kick34005.A500")
+    ap.add_argument("--model", default="A500")
+    ap.add_argument("--from", dest="start", type=lambda s: int(s, 0), default=0x40000)
+    ap.add_argument("--len", type=lambda s: int(s, 0), default=0x100)
+    a = ap.parse_args()
+    OUT.mkdir(parents=True, exist_ok=True)
+    name = Path(a.probe).stem
+    binf, adf = OUT / f"{name}.bin", OUT / f"{name}.adf"
+    puae, ours = OUT / f"{name}.puae.ram", OUT / f"{name}.ours.ram"
+    src = Path(a.probe).read_text()
+    if ".org $30000" in src:
+        # a big probe: the boot block loads it from sector 2 to $30000 with trackdisk's DoIO (A1 = the IORequest, A6 = SysBase at boot)
+        payload = OUT / f"{name}.payload.bin"
+        run([TOOLS / "rcasm", "--cpu", "68000", "-f", "bin", a.probe, "-o", payload, "--force"])
+        size = (payload.stat().st_size + 511) // 512 * 512
+        loader = OUT / f"{name}.loader.s"
+        loader.write_text(
+            "    .org $0\n    move.w  #2,28(a1)\n"
+            f"    move.l  #{size},36(a1)\n"
+            "    move.l  #$30000,40(a1)\n    move.l  #1024,44(a1)\n    jsr     -456(a6)\n    jmp     $30000\n"
+        )
+        run([TOOLS / "rcasm", "--cpu", "68000", "-f", "bin", loader, "-o", binf, "--force"])
+        run([sys.executable, HERE / "make_probe_adf.py", binf, adf, payload])
+    else:
+        run([TOOLS / "rcasm", "--cpu", "68000", "-f", "bin", a.probe, "-o", binf, "--force"])
+        run([sys.executable, HERE / "make_probe_adf.py", binf, adf])
+    run([sys.executable, REPO / "rctools" / "scripts" / "capture_amiga_puae.py", a.model, a.ks, "--frames", str(a.frames),
+         "--chip", "1", "--slow", "4", "--fast", "1", "--adf", adf, "--out-ram", puae])
+    p = puae.read_bytes()[a.start:a.start + a.len]
+    print(f"PUAE   {a.start:#x}: {p.hex()}")
+    if not a.ours:
+        return 0
+    key = os.environ.get("RC_KICKSTART")
+    if not key:
+        raise SystemExit("--ours needs RC_KICKSTART (the Kickstart file)")
+    env = dict(os.environ, KS=key, ADF=str(adf), FRAMES=str(a.frames), RAMOUT=str(ours))
+    run(["cargo", "run", "--release", "-q", "-p", "amiga", "--example", "probe"], cwd=REPO, env=env)
+    o = ours.read_bytes()[a.start:a.start + a.len]
+    print(f"ours   {a.start:#x}: {o.hex()}")
+    if o != p:
+        diff = [i for i in range(len(p)) if p[i] != o[i]]
+        print(f"DIFFERENT at {len(diff)} of {len(p)} bytes, first at {a.start + diff[0]:#x}")
+        return 1
+    print("same")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

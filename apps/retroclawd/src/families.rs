@@ -9,6 +9,7 @@ use plugin_api::MachinePlugin;
         feature = "amstrad",
         feature = "commodore",
         feature = "atari",
+        feature = "amiga",
         feature = "sega",
         feature = "nec"
     )
@@ -22,7 +23,8 @@ compile_error!(
         feature = "sinclair",
         feature = "amstrad",
         feature = "commodore",
-        feature = "atari"
+        feature = "atari",
+        feature = "amiga"
     )
 ))]
 compile_error!(
@@ -58,6 +60,8 @@ pub(crate) fn all() -> Vec<&'static dyn MachinePlugin> {
         plugins.push(atari_st_machine_plugin_impl::plugin());
         plugins.push(atari_8bit_machine_plugin_impl::plugin());
     }
+    #[cfg(feature = "amiga")]
+    plugins.push(amiga_machine_plugin_impl::plugin());
     #[cfg(feature = "snk")]
     plugins.push(neogeo_machine_plugin_impl::plugin());
     #[cfg(feature = "sega")]
@@ -91,6 +95,11 @@ pub(crate) fn firmware_manifests() -> Vec<(&'static str, &'static str)> {
     manifests.push((
         "machines/atari/firmware.toml",
         include_str!("../../../machines/atari/firmware.toml"),
+    ));
+    #[cfg(feature = "amiga")]
+    manifests.push((
+        "machines/amiga/firmware.toml",
+        include_str!("../../../machines/amiga/firmware.toml"),
     ));
     #[cfg(feature = "snk")]
     manifests.push((

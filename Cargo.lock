@@ -102,6 +102,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "agnus"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "ahash"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -149,6 +156,32 @@ checksum = "ad7569085a265dd3f607ebecce7458eaab2132a84393534c95b18dcbc3f31e04"
 dependencies = [
  "libc",
  "pkg-config",
+]
+
+[[package]]
+name = "amiga"
+version = "0.1.0"
+dependencies = [
+ "agnus",
+ "cia-8520",
+ "denise",
+ "paula",
+ "rc-mc68000",
+ "serde",
+ "serde_json",
+ "sha1",
+]
+
+[[package]]
+name = "amiga-machine-plugin"
+version = "0.1.0"
+dependencies = [
+ "amiga",
+ "build-info",
+ "plugin-api",
+ "rc-machine",
+ "serde",
+ "sha1",
 ]
 
 [[package]]
@@ -2270,6 +2303,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6e4de3bc4ea267985becf712dc6d9eed8b04c953b3fcfb339ebc87acd9804901"
 
 [[package]]
+name = "cia-8520"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "cia6526"
 version = "0.1.0"
 dependencies = [
@@ -2681,6 +2721,13 @@ name = "data-encoding"
 version = "2.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4583a4551df46e2792f82ceeac45e850d2e2d5debba0b91f102385cda5b11f06"
+
+[[package]]
+name = "denise"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "deranged"
@@ -4917,6 +4964,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "paula"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "pce-card"
 version = "0.1.0"
 
@@ -5788,6 +5842,7 @@ dependencies = [
 name = "retroclawd"
 version = "0.1.0"
 dependencies = [
+ "amiga-machine-plugin",
  "app-config",
  "arboard",
  "atari-8bit-machine-plugin",

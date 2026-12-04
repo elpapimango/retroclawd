@@ -1,0 +1,9 @@
+[package]
+name = "cia-8520"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "MOS/CSG 8520 complex interface adapter (Amiga): two 8-bit ports, timers A and B, 24-bit TOD with alarm, serial register, interrupt control"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }

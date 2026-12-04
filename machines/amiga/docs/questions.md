@@ -1,0 +1,16 @@
+# Open questions for the owner
+
+Newest first. Each entry: what was found, what is needed.
+
+## 2026-12-03 (autonomous run)
+
+- **Rulings taken without you (check them):**
+  1. Reads of unmapped addresses return the last word on the bus and are counted; the machine does not stop on them (real hardware floats the bus). Writes to an unknown custom register still stop the machine with a report (a `lax` development mode logs them instead).
+  2. Slow RAM tops out at 1536 KiB (HRM appendix D), not 1792 KiB.
+  3. Blitter timing: a blit is executed at once at BLTSIZE and BBUSY stays up for the HRM's clock count; a CPU or display read of the destination during a blit sees the finished result (gap, no fact yet). Line mode semantics are observed in PUAE (BLTCON1 bit 4 clear = Y-major), not taken from the manual's table.
+  4. Disk DMA is stored but not run, sprite DMA is ignored, audio is silent, the keyboard and mouse are accepted and dropped: slices 4-7 of the plan.
+  5. The PUAE canvas has two black columns at the right edge (fact D3); `Amiga::frame` reproduces them so the golden is pixel exact. If you would rather draw the real picture there, say so.
+  6. Pixel aspect is left square in the metadata; the Amiga's 720 x 287 non-interlaced canvas is displayed with 1:2 pixels on a real monitor. Which do you want in the window: square, or 1:2 corrected?
+- **Needs you:** `--firmware auto` found Kickstart 1.3 here, so RomM or the cache already has it. Kickstart 2.04 and 1.2 are accepted by hash but untested (no scenario yet).
+
+- **Good news, no action:** the Amiga Hardware Reference Manual is online (http://amigadev.elowar.com/read/ADCD_2.1/Hardware_Manual_guide/node0000.html), so the register facts are sourced from it. https://amiga.resource.cx/ has no chip documentation (it is an expansion-card database).

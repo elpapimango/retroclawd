@@ -2,6 +2,12 @@
 resolver = "2"
 members = [
   "shared/crates/plugin-api",
+  "machines/amiga/crates/chips/cia-8520",
+  "machines/amiga/crates/chips/paula",
+  "machines/amiga/crates/chips/agnus",
+  "machines/amiga/crates/chips/denise",
+  "machines/amiga/crates/machines/amiga",
+  "machines/amiga/crates/plugins/amiga-machine-plugin",
   "machines/nec/crates/chips/huc6270",
   "machines/nec/crates/chips/huc6260",
   "machines/nec/crates/chips/huc6280-psg",
@@ -103,6 +109,9 @@ opt-level = 3
 opt-level = 3
 
 [profile.release.package.rc-atari-media]
+opt-level = 3
+
+[profile.release.package.amiga]
 opt-level = 3
 
 [profile.release.package.atari-st]

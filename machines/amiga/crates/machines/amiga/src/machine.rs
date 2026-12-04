@@ -1,0 +1,267 @@
+//! The machine: the 68000 on the bus, the CIAs' clock and the stop report.
+
+use crate::bus::Bus;
+use crate::config::Config;
+use mc68000::Cpu;
+
+pub struct Amiga {
+    pub(crate) cpu: Cpu,
+    pub(crate) bus: Bus,
+    clocks: u64,
+    e_acc: u32,
+    cc_acc: u32,
+    frames: u64,
+    cfg: Config,
+    hashed: bool,
+}
+
+/// The reference canvas (fact D1): 720 x 287 raster pixels starting at raster pixel 218 of line 26.
+pub const CANVAS_W: usize = 720;
+pub const CANVAS_H: usize = 287;
+pub const CANVAS_X0: usize = 218;
+pub const CANVAS_Y0: usize = 26;
+
+impl Amiga {
+    /// # Errors
+    /// The configuration's refusal message.
+    pub fn new(cfg: Config) -> Result<Self, String> {
+        Self::build(cfg, true)
+    }
+
+    /// `new` without the Kickstart hash check, for tests that run a made-up ROM.
+    ///
+    /// # Errors
+    /// The configuration's refusal message (the memory options are still checked).
+    #[doc(hidden)]
+    pub fn new_unhashed(cfg: Config) -> Result<Self, String> {
+        Self::build(cfg, false)
+    }
+
+    fn build(cfg: Config, hashed: bool) -> Result<Self, String> {
+        let mut bus = if hashed {
+            Bus::new(&cfg)?
+        } else {
+            Bus::new_unhashed(&cfg)?
+        };
+        let mut cpu = Cpu::new();
+        cpu.reset(&mut bus);
+        Ok(Self {
+            cpu,
+            bus,
+            clocks: 0,
+            e_acc: 0,
+            cc_acc: 0,
+            frames: 0,
+            cfg,
+            hashed,
+        })
+    }
+
+    /// Power-on reset: the same configuration, all state back to its start.
+    ///
+    /// # Errors
+    /// Never in practice (the configuration was accepted by `new`).
+    pub fn reset(&mut self) -> Result<(), String> {
+        *self = Self::build(self.cfg.clone(), self.hashed)?;
+        Ok(())
+    }
+
+    /// Writes a byte of RAM (chip, slow or fast) without bus side effects, for tools and the debugger. False when no RAM is mapped there.
+    pub fn poke8(&mut self, addr: u32, v: u8) -> bool {
+        self.bus.poke8(addr, v)
+    }
+
+    /// The CPU registers: D0-D7, A0-A7, SR, PC.
+    #[must_use]
+    pub fn registers(&self) -> ([u32; 8], [u32; 8], u16, u32) {
+        let mut a = [0u32; 8];
+        a[..7].copy_from_slice(&self.cpu.a);
+        a[7] = self.cpu.a7();
+        (self.cpu.d, a, self.cpu.sr(), self.cpu.pc)
+    }
+
+    pub fn set_pc(&mut self, pc: u32) {
+        self.cpu.pc = pc;
+    }
+
+    /// Runs one instruction; returns the 68000 clocks it took (0 when the machine is stopped).
+    pub fn step(&mut self) -> u32 {
+        if self.bus.stop.is_some() {
+            return 0;
+        }
+        self.cpu.set_ipl(self.bus.ints.level());
+        let pc0 = self.cpu.pc;
+        let c = self.cpu.step(&mut self.bus);
+        self.advance(c);
+        if self.bus.stop.is_some() && self.bus.pc_hint == 0 {
+            self.bus.pc_hint = pc0;
+        }
+        c
+    }
+
+    fn advance(&mut self, c: u32) {
+        self.clocks += u64::from(c);
+        // The E clock is a tenth of the 68000 clock (fact C0, [H]).
+        self.e_acc += c;
+        let e = self.e_acc / 10;
+        self.e_acc %= 10;
+        if e > 0 {
+            self.bus.cia_a.tick(e);
+            self.bus.cia_b.tick(e);
+        }
+        // The beam: two 68000 clocks to the colour clock (fact B5, [H]). CIA-A's TOD counts vertical syncs, CIA-B's horizontal syncs (fact C8);
+        // VERTB is requested at the start of line 0 (fact P4).
+        self.cc_acc += c;
+        let cc = self.cc_acc / 2;
+        self.cc_acc %= 2;
+        for _ in 0..cc {
+            self.bus.chip_cycle();
+            let ev = self.bus.beam.advance(1);
+            if ev.new_line > 0 {
+                self.bus.cia_b.tod_pulse();
+            }
+            if ev.frame_start > 0 {
+                self.frames += 1;
+                self.bus.cia_a.tod_pulse();
+                self.bus.ints.raise(paula::bit::VERTB);
+            }
+        }
+        // The CIA interrupt pins are level sensitive: INT2 (CIA-A) and INT6 (CIA-B) (fact C18).
+        if self.bus.cia_a.irq() {
+            self.bus.ints.raise(paula::bit::PORTS);
+        }
+        if self.bus.cia_b.irq() {
+            self.bus.ints.raise(paula::bit::EXTER);
+        }
+    }
+
+    /// Runs until the next frame boundary (or the machine stops).
+    pub fn run_frame(&mut self) {
+        let target = self.frames + 1;
+        while self.frames < target && self.bus.stop.is_none() {
+            if self.step() == 0 {
+                break;
+            }
+        }
+    }
+
+    #[must_use]
+    pub fn chip_ram(&self) -> &[u8] {
+        &self.bus.chip
+    }
+
+    /// Reads a byte of the 24-bit address space without side effects (chip, slow and fast RAM and the ROM), for tools.
+    #[must_use]
+    pub fn peek8(&self, addr: u32) -> u8 {
+        self.bus.peek8(addr)
+    }
+
+    #[must_use]
+    pub fn pc(&self) -> u32 {
+        self.cpu.pc
+    }
+
+    /// Development aid: log unknown custom register accesses instead of stopping.
+    pub fn set_lax(&mut self) {
+        self.bus.lax = Some(std::collections::BTreeMap::new());
+    }
+
+    /// The accesses logged in lax mode: what would have stopped the machine, with a count.
+    #[must_use]
+    pub fn lax_log(&self) -> Option<&std::collections::BTreeMap<String, u64>> {
+        self.bus.lax.as_ref()
+    }
+
+    /// The raw raster of the last frame drawn: `RASTER_W` x `RASTER_H` pixels of 0x00RRGGBB.
+    #[must_use]
+    pub fn raster(&self) -> &[u32] {
+        &self.bus.raster
+    }
+
+    /// The picture as the reference core's canvas shows it (facts D1-D3): `CANVAS_W` x `CANVAS_H` pixels of 0x00RRGGBB, the raster cut at
+    /// (`CANVAS_X0`, `CANVAS_Y0`) with the line wrapping at the right edge.
+    #[must_use]
+    pub fn frame(&self) -> Vec<u32> {
+        use crate::custom::{RASTER_H, RASTER_W};
+        let r = self.raster();
+        let mut out = Vec::with_capacity(CANVAS_W * CANVAS_H);
+        for y in 0..CANVAS_H {
+            let ry = (y + CANVAS_Y0) % RASTER_H;
+            for x in 0..CANVAS_W {
+                // The reference's two right-most columns are black (fact D3, [O]; its cause is not known).
+                out.push(if x >= CANVAS_W - 2 {
+                    0
+                } else {
+                    r[ry * RASTER_W + (x + CANVAS_X0) % RASTER_W]
+                });
+            }
+        }
+        out
+    }
+
+    #[must_use]
+    pub fn cia_dump(&self) -> String {
+        format!(
+            "A: {}
+B: {}",
+            self.bus.cia_a.dump(),
+            self.bus.cia_b.dump()
+        )
+    }
+
+    pub fn set_trace_cia(&mut self) {
+        self.bus.trace_cia = true;
+    }
+
+    /// A one-line summary of the display state, for debugging.
+    #[must_use]
+    pub fn debug_state(&self) -> String {
+        let b = &self.bus;
+        format!(
+            "DMACON ${:04X} BPLCON0 ${:04X} BPU {} DIW ${:04X}/${:04X} DDF ${:04X}/${:04X} BPL1PT ${:05X} COPPC ${:05X} copper halted {} COLOR00 ${:03X} COLOR01 ${:03X} INTENA ${:04X} INTREQ ${:04X} ipl {} sr ${:04X}",
+            b.dmacon.raw(),
+            b.bitplane.bplcon0,
+            b.bitplane.planes(),
+            b.bitplane.diwstrt,
+            b.bitplane.diwstop,
+            b.bitplane.ddfstrt,
+            b.bitplane.ddfstop,
+            b.bitplane.pointer(0),
+            b.copper.pc(),
+            b.copper.halted(),
+            b.denise.color(0),
+            b.denise.color(1),
+            b.ints.intenar(),
+            b.ints.intreqr(),
+            b.ints.level(),
+            self.cpu.sr()
+        )
+    }
+
+    #[must_use]
+    pub fn frames(&self) -> u64 {
+        self.frames
+    }
+
+    #[must_use]
+    pub fn stopped(&self) -> Option<&str> {
+        self.bus.stop.as_deref()
+    }
+
+    /// A bounded report for the stop, if any.
+    #[must_use]
+    pub fn take_stop_report(&mut self) -> Option<String> {
+        let what = self.bus.stop.clone()?;
+        Some(format!(
+            "amiga stopped: {what}\n  pc ${:06X} (the instruction that stopped it), frame {}, cpu clocks {}\n  unmapped reads {}, writes {}\n  INTENA ${:04X} INTREQ ${:04X} overlay {}",
+            self.bus.pc_hint,
+            self.frames,
+            self.clocks,
+            self.bus.unmapped_reads,
+            self.bus.unmapped_writes,
+            self.bus.ints.intenar(),
+            self.bus.ints.intreqr(),
+            self.bus.overlay()
+        ))
+    }
+}

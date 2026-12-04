@@ -1,0 +1,29 @@
+machine = "amiga-500"
+# Kickstart 1.3 (34.5, SHA-1 891e9a54...) from `--firmware auto` (RomM firmware 280/281 or the cache); never committed.
+args = ["--firmware", "auto"]
+
+[reference]
+emulator = "PUAE (libretro core in RetroArch)"
+version = "see rctools/scripts/capture_amiga_puae.py"
+command = "rctools/scripts/capture_amiga_puae.py A500 kick34005.A500 --frames 400 --png OUT.png   (A500, 512 KiB chip + 1 MiB slow + 1 MiB fast, no disk)"
+
+# S1: the Kickstart 1.3 insert-disk screen after 400 frames. The picture is pixel for pixel the reference's (fact D1: a 720 x 287 canvas
+# cut from the raster at (218, 26)); only the 4-bit to 8-bit colour curve differs (the reference's $77C is (115,117,206), ours (119,119,204)),
+# so the comparison allows a small mean absolute difference instead of `exact`. Measured: 0 pixels differ beyond 6 per channel
+# (`machines/amiga/scenarios/compare_frame.py`).
+[[scenario]]
+id = "S1-boot-kickstart13"
+kind = "screen"
+frames = 400
+golden = "amiga-500/S1-kickstart13.png"
+golden_sha256 = "9fb522008a1ff8761db670f414ef7cc5b06efc7c0c63cadd3e2664a8b7024002"
+compare = { mode = "similarity", max_mad = 1.0, reason = "the reference converts the 4-bit colours with its own curve (at most 4 per channel from ours); the picture is otherwise identical" }
+
+# S6: a PAL frame is 313 lines of 227 colour clocks = 142 102 CPU clocks (facts B1; measured in the reference with probes p11 and p12 as 14210.3 E ticks).
+# The machine runs whole instructions, so a frame ends up to one instruction late (at most 170 clocks, the longest 68000 instruction).
+[[scenario]]
+id = "S6-frame-length"
+kind = "timing"
+frames = 100
+cycles_per_frame = 142102
+cycles_tolerance = 170
