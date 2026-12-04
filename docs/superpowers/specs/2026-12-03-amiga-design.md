@@ -4,7 +4,7 @@ Status: **draft for owner approval** (revised 2026-12-03: stock hardware only). 
 
 Brief (owner, 2026-12-03): add the Amiga 500 and the Amiga 1200, then the CDTV and the CD32. Kickstart **1.3 and 2.04 on the A500, 3.1 on the
 A1200**. Stock hardware first: **no hard disk, no 68030 or 68040, no accelerators**. Once these boot and run games, next steps are decided then.
-Default memory: **1 MB slow and 1 MB fast** on top of the machine's own chip RAM. Reference: a RetroArch core (PUAE; Amiberry and a WinUAE-based
+Default memory: A500 **1 MB slow and 1 MB fast**, A1200 **2 MB chip and 2 MB fast**, on top of the A500's own 512 KiB chip RAM. Reference: a RetroArch core (PUAE; Amiberry and a WinUAE-based
 core are installed too), not MAME, which is slow; Denise (`Emulators\denise_win64_v2.9`) is for looking at things. Firmware from the owner's
 RomM server and the RetroArch `system` folder.
 
@@ -53,8 +53,8 @@ https://amiga.resource.cx/, read and cited page by page).
 - **Kickstart**: the file option `rom_kickstart`; `--firmware auto` picks 1.3 for `amiga-500` (2.04 with `--kickstart 2.04`, or by passing
   the file), 3.1 for `amiga-1200`; 1.2 and 3.0 are accepted alternates.
 - **Memory as options, stock defaults**: `chip_ram` (A500 512 KiB, A1200 2 MiB; the A500 option 1 MiB arrives with ECS), `slow_ram` (the
-  `$C00000` memory, default **1 MiB**, 0 to 1.75 MiB), `fast_ram` (Zorro II autoconfig RAM from `$200000`, default **1 MiB**, 0 to 8 MiB; on the
-  A1200 the same option at `$200000` or higher, 32-bit). Fast RAM is announced through the autoconfig protocol (`$E80000`), so that protocol is
+  `$C00000` memory, default **1 MiB** on the A500, none on the A1200 (the A1200 has no such memory in stock form), 0 to 1.75 MiB), `fast_ram`
+  (Zorro II autoconfig RAM from `$200000`, default **1 MiB on the A500 and 2 MiB on the A1200**, 0 to 8 MiB; on the A1200 it is 32-bit). Fast RAM is announced through the autoconfig protocol (`$E80000`), so that protocol is
   part of the machine. A combination the hardware cannot do is refused with a message naming it.
 - **CPU**: stock only: 68000 at 7.093790 MHz PAL / 7.159090 MHz NTSC on the A500; 68EC020 at 14.18 MHz (24-bit address space) on the A1200.
   No `cpu` option for now (a later one would offer 68010 to 68030; the 68040 and accelerator cards are not goals).
@@ -149,7 +149,7 @@ CPUs) are decided by the owner then.
 1. Family directory `machines/amiga`.
 2. No Amiga Hardware Reference Manual or AGA documents; facts come from probes and search (Amiga Resource tip).
 3. The RomM `amiga` platform holds the owner's disks; AGA titles are for the A1200 and expected to fail on the A500.
-4. Stock hardware first: no hard disk, no 030/040. Defaults 1 MiB slow and 1 MiB fast RAM; chip RAM is the machine's own (A500 512 KiB, A1200 2 MiB).
+4. Stock hardware first: no hard disk, no 030/040. Defaults: A500 512 KiB chip + 1 MiB slow + 1 MiB fast; A1200 2 MiB chip + 2 MiB fast (no slow RAM).
 5. Order: A500, A1200, CDTV, CD32; Kickstart 1.3 and 2.04 on the A500, 3.1 on the A1200.
 
 Open (none blocks slice 1): where the AGA disks are on RomM (none named `AGA` in the platform list yet); whether the A500 should offer a 1 MiB
