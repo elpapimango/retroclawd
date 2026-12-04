@@ -19,11 +19,11 @@ bounded report. Clean-room rules unchanged: reference emulators are black boxes;
 - **Firmware**: all Kickstarts for the A500 and A1200 are on RomM and hash-identical to the RetroArch `system` folder
   (`docs/firmware-wanted.md`): 1.3 `891e9a54...`, 2.04 `c5839f5c...`, 3.1 `e2154572...`, alternates 1.2 and 3.0. CD32 and CDTV ROMs (and the
   CD32 and CDTV extended ROMs) are in the RetroArch folder only; they go to RomM before their slices.
-- **Software**: RomM has **no Amiga, CD32 or CDTV games** (platforms 8, 9, 10, 38: 0 ROMs). Test programs are our own (`rcasm --cpu 68000`,
-  hunk executables and ADF disks written with `rc-amiga`, already in the lockfile). Commercial disks only if the owner adds some.
-- **CPU**: `rc-mc68000` is bus-cycle exact (SingleStepTests, used by Atari ST and Mega Drive). `rc-m68k` has the 68020 instruction set, exact
-  in registers and memory, but **no prefetch or cycle timing, no caches, no bus errors** (its own doc comment). The A500 needs cycle accuracy;
-  the A1200 (68EC020) runs on the estimated clocks at first.
+- **Software**: RomM platform `amiga` (id 8) now lists **176 entries** (2026-12-03): 175 ADF images of 901120 bytes (many titles in several
+  copies) and one of 934912 bytes; CD32 and CDTV (platforms 10, 38) and Amiga CD (9) still list 0. None of the 176 names carries `AGA`, so the AGA
+  titles the owner added are not visible yet (or are named differently): to re-check before slice 11. Our own test programs (`rcasm --cpu 68000`,
+  hunk executables and ADF disks written with `rc-amiga`) remain the main test material; the RomM disks are a boot sweep like the Sega CD's ten discs.
+- **CPU**: `rc-mc68000` is bus-cycle exact (SingleStepTests, used by Atari ST and Mega Drive). The retroclawd-core repository (local clone, `retroclawd-core`, main) already holds `rc-m68k` 0.1.3 (68000, 68010, 68020 and 68030 integer units, instruction-exact), `rc-pmmu` (68030 PMMU with a restartable `Bus::translate` hook) and `rc-m68881` (FPU), and `rc-amiga` (hunk, ADF). **Not modelled in `rc-m68k`** (its own doc comment): prefetch queue and cycle timing (`step` returns an estimate), the instruction and data caches (control registers are only stored) and the 68030's burst and dynamic bus sizing. This workspace does not use `rc-m68k` yet (its lockfile holds only `rc-mc68000` and `rc-amiga`).
 - **Reference**: `puae_libretro.dll` (also `puae2021_libretro.dll`, `amiberry_libretro.dll`) in `RetroArch-Win64\cores`, driven by
   `rctools/scripts/libretro_run.py --no-game --system-dir D --option puae_model=A500|A1200 --option puae_kickstart=kick34005.A500|...`.
   Checked 2026-12-03 [O]: A500 1.3, A500 2.04 and A1200 3.1 boot to their insert-disk screens; two runs give byte-identical pictures and
@@ -48,15 +48,29 @@ Recommendation: 1 and 3's cycle-based core, family directory `machines/amiga` (o
 
 ## 3. Decisions [P]
 
-- **Machine ids** in one plugin library `amiga_machine_plugin`: `amiga-500`, `amiga-1200`; later `amiga-cdtv` and `amiga-cd32` (same
-  plugin, more profiles).
-- **A500 model** (slices 1 to 9): 68000 at 7.093790 MHz (PAL) and 7.159090 MHz (NTSC), OCS Agnus and Denise, Paula, two 8520 CIAs, 512 KiB
-  chip RAM (1 MiB chip with the ECS Agnus, an option), 512 KiB slow RAM at `$C00000` (A501), a Kickstart ROM of 256 or 512 KiB mapped at
-  `$F80000` and overlaid at `$000000` until CIA-A's OVL bit clears, the real-time clock at `$DC0000`, Gary's address decoding with
+- **Machine ids** in one plugin library `amiga_machine_plugin`: `amiga-500` (OCS), `amiga-500plus` (ECS, 1 MiB chip, Kickstart 2.04 default),
+  `amiga-1200` (AGA); later `amiga-cdtv` and `amiga-cd32` (same plugin, more profiles). A500 with Kickstart 1.3 or 2.04 is the same id; the ROM
+  is the `rom_kickstart` file option (`--firmware auto` picks 1.3 for `amiga-500`, 2.04 for `amiga-500plus`, 3.1 for `amiga-1200`; `--rom-kickstart` or
+  the RomM name overrides; 1.2 and 3.0 are accepted alternates).
+- **Configurable like the owner's real machines (owner, 2026-12-03)**: the hardware is a set of options, not a fixed profile.
+  - **Memory**: `chip_ram` 512 KiB / 1 MiB / 2 MiB (OCS Agnus decodes 512 KiB, ECS 1 or 2 MiB, AGA 2 MiB); `slow_ram` (the `$C00000` "ranger"
+    memory, up to 1.75 MiB / 1792 KiB); `fast_ram` (Zorro II autoconfig RAM from `$200000`, up to 8 MiB; the A1200's 32-bit fast RAM is a separate
+    option). Defaults: A500 512 KiB chip + 512 KiB slow (the owner's minimum), A500+ 1 MiB chip, A1200 2 MiB chip. Memory that needs autoconfig
+    (Zorro II fast RAM) is configured by Kickstart's expansion library, so the autoconfig protocol (`$E80000`) is part of the machine.
+  - **CPU**: `cpu = 68000 | 68010 | 68020 | 68030` (A500 default 68000, A1200 default 68EC020), `cpu_clock` (a multiplier; the owner's accelerators ran
+    faster), and `fpu = none | 68881 | 68882` for the 68030. The 68010 and 68030 cards are modelled as the CPU replacing the 68000 on the A500's bus
+    (a 68030 card with its own 32-bit fast RAM is an option set, not a separate emulation of the card).
+  - **Floppies**: up to four (`--floppy0..3`, the 3 external drives), 880 KiB ADF.
+  - **Hard disks**: an external SCSI-style host on the A500 side (the A590/GVP class) and the A1200's internal IDE (Gayle), both as raw `.hdf`
+    images. Which A500 host the owner means is an open question (section 10).
+  A selection the hardware cannot do (a 68030 with the 24-bit A500 address bus and no mapping, chip RAM beyond what the Agnus decodes) is
+  refused with a message naming the combination, never silently adjusted.
+- **A500 model** (slices 1 to 9): 68000 at 7.093790 MHz (PAL) and 7.159090 MHz (NTSC), OCS Agnus and Denise, Paula, two 8520 CIAs, a Kickstart ROM of
+  256 or 512 KiB mapped at `$F80000` and overlaid at `$000000` until CIA-A's OVL bit clears, the real-time clock at `$DC0000`, Gary's address decoding with
   an unmapped region that stops the machine until a fact exists. `--region pal|ntsc`; `--execution-mode fast|accurate`.
-- **A1200 model** (slices 10 to 13): 68EC020 at 14.18 MHz (the `rc-m68k` core, 24-bit address space), AGA chipset (Alice, Lisa: 24-bit
-  colour, 8 bitplanes, 64-bit fetch, new sprite widths), 2 MiB chip RAM, Gayle (IDE and PCMCIA register decoding and the interrupt), Kickstart
-  3.1 at `$F80000`, optional Zorro-less fast RAM (a 32-bit region at `$200000` or higher, `--fast-ram N`). IDE hard disks as raw images are
+- **A1200 model** (slices 11 to 14): 68EC020 at 14.18 MHz (24-bit address space; with `cpu = 68030` the full 32 bits), AGA chipset (Alice, Lisa:
+  24-bit colour, 8 bitplanes, 64-bit fetch, new sprite widths), 2 MiB chip RAM, Gayle (IDE and PCMCIA register decoding and the interrupt), Kickstart
+  3.1 at `$F80000`, 32-bit fast RAM (the owner ran 8 MiB; `fast_ram` up to 8 MiB at `$200000`, a larger 32-bit region later). IDE hard disks as raw images are
   in the A1200 slices because Workbench 3.1 boots from them.
 - **Media**: ADF floppies through the `rc-amiga` format crate (read, then write, like the Atari ST: Paula's disk DMA with MFM encode and
   decode; the drive model is the Atari ST's lesson: a rotation model with a fixed track length in the machine, an index pulse and a motor
@@ -83,14 +97,15 @@ Recommendation: 1 and 3's cycle-based core, family directory `machines/amiga` (o
 | 7 | Keyboard and mouse and joystick, RTC, region, 2.04 compatibility (`LoadView`, the ROM's different start-up), 1 MiB chip, slow RAM | Kickstart 2.04 screen, typed input in a program |
 | 8 | HAM, EHB, interlace, genlock bits, ECS Denise/Agnus features (the `BEAMCON0` modes, 1 MiB chip) | picture cards; 1.3 and 2.04 both |
 | 9 | Save states, `--execution-mode fast`, fuzz and sweep, manifest `machines/amiga/amiga-500.manifest.toml` | A500 exit table |
-| 10 | 68EC020 (`rc-m68k`), 24-bit bus, the cache registers; A1200 memory map and Gayle ID | Kickstart 3.1 reaches its insert-disk screen |
-| 11 | AGA: Lisa/Alice: 8 bitplanes, 24-bit palette, fetch widths and burst modes, sprite widths, HAM8, scrolling | AGA pictures equal PUAE's |
-| 12 | Gayle IDE (`.hdf`), PCMCIA (register stubs), the A1200 keyboard and CIA changes | Workbench 3.1 boots from a made HDF |
-| 13 | Timing pass for the 020 (clock estimates, chip RAM wait states), manifest `amiga-1200.manifest.toml`, benchmarks | A1200 exit table |
-| 14 | CDTV: the extra hardware (DMAC, 6525 PIA, CD drive protocol, the extended ROM), disc via the shared `disc` crate | the CDTV ROM boots a disc |
-| 15 | CD32: Akiko (chunky-to-planar, CD controller, NVRAM), the CD32 pad, the extended ROM, FMV cartridge (later) | the CD32 ROM boots a disc |
+| 10 | **Core work** in `retroclawd-core` (below): cycle timing and caches for the 68010/68020/68030, then published and taken here | `rc-m68k` timing tests pass; a 68010 and a 68030 A500 run the same probes as the 68000 |
+| 11 | 68EC020/68030 on the A1200 bus (`rc-m68k`, `rc-pmmu` hook), 24-bit/32-bit memory maps, the cache registers, Gayle ID | Kickstart 3.1 reaches its insert-disk screen |
+| 12 | AGA: Lisa/Alice: 8 bitplanes, 24-bit palette, fetch widths and burst modes, sprite widths, HAM8, scrolling | AGA pictures equal PUAE's |
+| 13 | Gayle IDE (`.hdf`), PCMCIA (register stubs), the A1200 keyboard and CIA changes | Workbench 3.1 boots from a made HDF |
+| 14 | Timing pass for the 020 (clock estimates, chip RAM wait states), manifest `amiga-1200.manifest.toml`, benchmarks | A1200 exit table |
+| 15 | CDTV: the extra hardware (DMAC, 6525 PIA, CD drive protocol, the extended ROM), disc via the shared `disc` crate | the CDTV ROM boots a disc |
+| 16 | CD32: Akiko (chunky-to-planar, CD controller, NVRAM), the CD32 pad, the extended ROM, FMV cartridge (later) | the CD32 ROM boots a disc |
 
-Slices 14 and 15 are scoped properly in their own design pass once the A1200 exists (they reuse its AGA chipset and the CD stack from the
+Slices 15 and 16 are scoped properly in their own design pass once the A1200 exists (they reuse its AGA chipset and the CD stack from the
 Sega CD); this document only reserves them.
 
 ## 5. Verification
@@ -139,10 +154,39 @@ with evidence; fast and accurate modes both boot. A1200: the same with 3.1, AGA 
 - **Fact sources**: the Amiga Hardware Reference Manual (3rd edition) is the primary document; whether it is available to read is
   open (see below).
 
-## 10. Open questions for the owner
+## 10. Owner decisions (2026-12-03) and what is still open
 
-1. Family directory: `machines/amiga` (recommended) or inside `machines/commodore`?
-2. The Amiga Hardware Reference Manual and the A1200/AGA documents: do you have PDFs or a place to read them, as with the Mega-CD manual? If
-   not, the facts come from probes on PUAE plus what search finds.
-3. Any Amiga game disks (ADF) you want to see run? RomM has none.
-4. Should the A500 start with 512 KiB chip plus 512 KiB slow (the common "1 MB" A500) or plain 512 KiB? Proposal: plain 512 KiB default, slow RAM an option.
+Decided:
+1. Family directory `machines/amiga`.
+2. No Amiga Hardware Reference Manual or AGA documents to hand: facts come from probes on the reference cores plus what search finds, labelled
+   `[O]`/`[H?]` accordingly. (Section 9: this makes hardware facts slower to source than the Mega-CD's.)
+3. Games: RomM platform `amiga` holds the owner's disks (176 entries, section 1). AGA titles run on the A1200 and not on the A500: a boot sweep
+   of the AGA disks on the A1200 profile is a slice 12 check, and "refuses or fails on the A500" is expected behaviour there, not a bug.
+4. Memory: 512 KiB chip + 512 KiB slow is the A500's minimum; the owner's machines had 1 MiB chip (an A500+), slow RAM and, on the A1200, 2 MiB chip
+   and a large fast RAM. All are options (section 3). Four floppy drives, an external hard disk, a 68010 card on the A500 and a 68030 on the
+   A1200 are to be supported.
+5. **Core work is in scope** ("fix what is needed in the core repo"): see section 11.
+
+Still open:
+- The sizes: "2 GB slow" and "8 GB fast" read as **2 MB and 8 MB** (an A500's slow RAM tops out at 1.75 MiB; Zorro II fast RAM at 8 MiB). Confirm.
+- Which external hard disk interface the A500 had (an A590 or a GVP/Zorro SCSI board, or an accelerator's own controller)? The emulation target
+  is a host adapter plus `.hdf`; the register set differs per board.
+- Which 68010 and 68030 cards (clock, own fast RAM, whether a 68881/68882 was fitted), as the `cpu`, `cpu_clock`, `fpu` and `fast_ram` defaults.
+- AGA disks on RomM: none carry `AGA` in the name yet (section 1).
+
+## 11. Core repository work (`retroclawd-core`, a separate repo on crates.io)
+
+What the machine needs from the CPU crates and what exists today (local clone, 2026-12-03):
+
+| Need | State | Work |
+|---|---|---|
+| 68000 on the A500 | `rc-mc68000`: bus-cycle exact | none (the Atari ST and Genesis already use it) |
+| 68010 (loop mode, vector base, `MOVEC`) | `rc-m68k`: instruction-exact; no timing | cycle timing and the 68010 loop mode (it executes a tight `DBcc` loop from its prefetch queue: visible in copper-wait and blitter-wait loops) |
+| 68EC020 / 68020 | instruction-exact; estimated clocks; no caches | 020 prefetch queue and cycle timing, the 256-byte instruction cache (the Amiga's busy-wait and self-modifying code depend on it), 24-bit address mask for the EC |
+| 68030 + PMMU + FPU | `rc-m68k` 0.1.3, `rc-pmmu` 0.1.0 (restartable bus errors via `Bus::translate`), `rc-m68881` 0.1.0 | 030 instruction and data caches, burst fill, dynamic bus sizing (an 8/16-bit target, the A1200's 32-bit chip bus is 16-bit), timing |
+| Bus errors and exact address-error frames | bus errors through `translate`; address-error frame fields "as far as known" | verified against probes on the reference cores |
+| Cycle-exact bus interface for the machine | `mc68000` reports bus transactions; `rc-m68k` returns a clock estimate | a bus-transaction interface (read/write cycles with a size and address, so the Agnus slot scheduler can stall the CPU as it does the 68000) |
+
+The order: slice 10 does the 68010 and 68030 bus-cycle work needed by the A500 accelerator cards and the A1200; the 020 timing needed by slice 14
+follows. Each change is a release of `rc-m68k` (and `rc-pmmu`), then the workspace dependency is bumped. The reference for CPU timing is the
+PUAE core's cycle-exact mode (`puae_cpu_multiplier`, `puae_cpu_compatibility = exact`) as a black box, as for everything else.
