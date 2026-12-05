@@ -32,6 +32,7 @@ pub struct Bus {
     pub(crate) blit_end: Option<u64>,
     pub(crate) bitplane: Bitplane,
     pub(crate) denise: Denise,
+    pub(crate) sprite_dma: agnus::SpriteDma,
     /// Registers that are only stored for now (audio, disk, serial, pot, blitter, sprites): the last word written, by word offset / 2 (facts R1-R3).
     pub(crate) shadow: [u16; 256],
     pub(crate) adkcon: u16,
@@ -116,6 +117,7 @@ impl Bus {
             blit_end: None,
             bitplane: Bitplane::new(),
             denise: Denise::new(),
+            sprite_dma: agnus::SpriteDma::new(),
             shadow: [0; 256],
             adkcon: 0,
             potgo: 0,

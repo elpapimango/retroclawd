@@ -1,7 +1,10 @@
 //! Amiga Denise (OCS): colour registers, bitplane shifters and the pixel output (facts D1-D20).
 #![forbid(unsafe_code)]
 
+pub mod sprite;
+
 use serde::{Deserialize, Serialize};
+use sprite::{SpriteSample, Sprites};
 
 /// A colour as the machine outputs it: 8 bits per channel (a 12-bit nibble `n` shows as `n * 17`, fact D1).
 #[must_use]
@@ -29,6 +32,9 @@ pub struct Denise {
     /// For each plane the pixel position its current word started at.
     started: [i32; 6],
     active: [bool; 6],
+    sprites: Sprites,
+    /// False while the beam is above or below the vertical display window: the reference draws no sprite there (fact S11, observed with p29).
+    sprites_enabled: bool,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -58,6 +64,8 @@ impl Denise {
             px: 0,
             started: [i32::MIN; 6],
             active: [false; 6],
+            sprites: Sprites::new(),
+            sprites_enabled: true,
         }
     }
 
@@ -80,6 +88,20 @@ impl Denise {
 
     pub fn write_bplcon2(&mut self, v: u16) {
         self.bplcon2 = v;
+    }
+
+    /// A write to a sprite register: sprite `n`, register `k` (0 SPRxPOS, 1 SPRxCTL, 2 SPRxDATA, 3 SPRxDATB).
+    pub fn write_sprite(&mut self, n: usize, k: usize, v: u16) {
+        self.sprites.write(n, k, v);
+    }
+
+    pub fn write_clxcon(&mut self, v: u16) {
+        self.sprites.write_clxcon(v);
+    }
+
+    /// CLXDAT (clears on reading).
+    pub fn read_clxdat(&mut self) -> u16 {
+        self.sprites.read_clxdat()
     }
 
     #[must_use]
@@ -173,34 +195,50 @@ impl Denise {
         expand(self.colors[idx & 31])
     }
 
+    /// The colour of one pixel: playfield index `pf` (0 transparent) against the frontmost sprite pixel, by BPLCON2.
+    fn compose(&self, pf: usize, sprite: Option<(u8, u8)>, in_window: bool) -> [u8; 3] {
+        let pf_visible = in_window && pf != 0;
+        if let Some((reg, group)) = sprite {
+            // With a single playfield its place among the sprites is PF2P, BPLCON2 bits 5-3 (fact S10, observed: PF2P alone moves it; the
+            // manual's "be careful" note for non-dual playfields says the same).
+            let pf1p = ((self.bplcon2 >> 3) & 7).min(4) as u8;
+            if !pf_visible || group < pf1p {
+                return expand(self.colors[usize::from(reg)]);
+            }
+        }
+        if in_window {
+            self.color_of(pf)
+        } else {
+            expand(self.colors[0])
+        }
+    }
+
     /// Two colour-clock pixels: the colours of the four hires pixels of one colour clock (lores pixels are doubled). `display` says whether the
     /// beam is inside the display window; outside it the border (background) colour shows.
+    /// Whether the beam is inside the vertical display window; sprites are only drawn (and collide) there.
+    pub fn set_vertical_window(&mut self, open: bool) {
+        self.sprites_enabled = open;
+    }
+
     pub fn colour_clock(&mut self, display: [bool; 4]) -> [[u8; 3]; 4] {
         let bg = expand(self.colors[0]);
         let mut out = [bg; 4];
-        if self.hires() {
-            // Hires: four pixels per colour clock from planes fetched at double rate (not implemented beyond lores timing: fact gap).
-            let a = self.next_lores_index();
-            let b = self.next_lores_index();
-            let ca = self.color_of(a);
-            let cb = self.color_of(b);
-            let px = [ca, ca, cb, cb];
-            for i in 0..4 {
-                if display[i] {
-                    out[i] = px[i];
-                }
-            }
-        } else {
-            let a = self.next_lores_index();
-            let b = self.next_lores_index();
-            let ca = self.color_of(a);
-            let cb = self.color_of(b);
-            let px = [ca, ca, cb, cb];
-            for i in 0..4 {
-                if display[i] {
-                    out[i] = px[i];
-                }
-            }
+        // Two lores pixels per colour clock; each is drawn twice across the four raster pixels (hires is not drawn at its own resolution yet).
+        let p0 = self.px;
+        let idx = [self.next_lores_index(), self.next_lores_index()];
+        let mut sp: [SpriteSample; 2] = [self.sprites.sample(p0), self.sprites.sample(p0 + 1)];
+        if !self.sprites_enabled {
+            sp = [SpriteSample::default(); 2];
+        }
+        for k in 0..2 {
+            let shown = if display[2 * k] { idx[k] } else { 0 };
+            self.sprites
+                .collide(&sp[k], shown, self.bplcon0 & 0x0400 != 0);
+        }
+        for i in 0..4 {
+            let k = i / 2;
+            let pf = if display[i] { idx[k] } else { 0 };
+            out[i] = self.compose(pf, sp[k].front, display[i]);
         }
         out
     }

@@ -157,6 +157,23 @@ impl Amiga {
         self.cpu.set_pc(pc);
     }
 
+    /// Test and probe aid: copies `code` into RAM at `addr` and starts it there as the boot block would run (user mode, A6 = SysBase,
+    /// interrupts masked, USP at `usp`). Only the 68000 model; the Kickstart should have finished its start-up (a couple of hundred frames).
+    pub fn inject_program(&mut self, addr: u32, code: &[u8], usp: u32) {
+        for (i, b) in code.iter().enumerate() {
+            self.bus.poke8(addr + i as u32, *b);
+        }
+        let sys = (0..4).fold(0u32, |v, i| v << 8 | u32::from(self.bus.peek8(4 + i)));
+        if let Cpu::M68000(c) = &mut self.cpu {
+            c.a[6] = sys;
+            c.usp = usp;
+            c.set_sr(0x0700);
+            c.pc = addr;
+            let w = |bus: &Bus, a: u32| u16::from(bus.peek8(a)) << 8 | u16::from(bus.peek8(a + 1));
+            c.set_prefetch([w(&self.bus, addr), w(&self.bus, addr + 2)]);
+        }
+    }
+
     /// Runs one instruction; returns the 68000 clocks it took (0 when the machine is stopped).
     pub fn step(&mut self) -> u32 {
         if self.bus.stop.is_some() {

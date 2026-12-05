@@ -37,6 +37,7 @@ def main():
     ap.add_argument("--chip", default="1")
     ap.add_argument("--slow", default="4")
     ap.add_argument("--fast", default="1")
+    ap.add_argument("--compare-frame", action="store_true", help="also compare the pictures (PUAE PNG against ours, compare_frame.py)")
     ap.add_argument("--from", dest="start", type=lambda s: int(s, 0), default=0x40000)
     ap.add_argument("--len", type=lambda s: int(s, 0), default=0x100)
     a = ap.parse_args()
@@ -44,6 +45,7 @@ def main():
     name = Path(a.probe).stem
     binf, adf = OUT / f"{name}.bin", OUT / f"{name}.adf"
     puae, ours = OUT / f"{name}.puae.ram", OUT / f"{name}.ours.ram"
+    png, ppm = OUT / f"{name}.puae.png", OUT / f"{name}.ours.ppm"
     src = Path(a.probe).read_text()
     if ".org $30000" in src:
         # a big probe: the boot block loads it from sector 2 to $30000 with trackdisk's DoIO (A1 = the IORequest, A6 = SysBase at boot)
@@ -63,7 +65,7 @@ def main():
         run([sys.executable, HERE / "make_probe_adf.py", binf, adf])
     run([sys.executable, REPO / "rctools" / "scripts" / "capture_amiga_puae.py", a.model, a.ks, "--frames", str(a.frames),
          "--chip", a.chip, "--slow", a.slow, "--fast", a.fast, "--adf", adf, "--out-ram", puae]
-        + [x for o in a.opt for x in ("--opt", o)])
+        + [x for o in a.opt for x in ("--opt", o)] + (["--out-frame", str(png)] if a.compare_frame else []))
     p = puae.read_bytes()[a.start:a.start + a.len]
     print(f"PUAE   {a.start:#x}: {p.hex()}")
     if not a.ours:
@@ -83,16 +85,21 @@ def main():
     key = os.environ.get("RC_KICKSTART")
     if not key:
         raise SystemExit("--ours needs RC_KICKSTART (the Kickstart file)")
-    env = dict(os.environ, KS=key, ADF=str(adf), FRAMES=str(a.frames), RAMOUT=str(ours))
+    # no floppy emulation yet: the probe code is injected after Kickstart has started (Amiga::inject_program); the ADF is for the reference only
+    env = dict(os.environ, KS=key, INJECT=str(payload if ".org $30000" in src else binf), FRAMES=str(a.frames), RAMOUT=str(ours), FRAMEOUT=str(ppm))
     run(["cargo", "run", "--release", "-q", "-p", "amiga", "--example", "probe"], cwd=REPO, env=env)
     o = ours.read_bytes()[a.start:a.start + a.len]
     print(f"ours   {a.start:#x}: {o.hex()}")
+    bad = 0
     if o != p:
         diff = [i for i in range(len(p)) if p[i] != o[i]]
         print(f"DIFFERENT at {len(diff)} of {len(p)} bytes, first at {a.start + diff[0]:#x}")
-        return 1
-    print("same")
-    return 0
+        bad = 1
+    else:
+        print("same")
+    if a.compare_frame:
+        bad |= subprocess.run([sys.executable, HERE / "compare_frame.py", ppm, png]).returncode
+    return bad
 
 
 if __name__ == "__main__":

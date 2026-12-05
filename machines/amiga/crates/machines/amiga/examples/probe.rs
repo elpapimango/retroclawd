@@ -30,6 +30,21 @@ fn main() {
         }
         m.set_trace_cia();
     }
+    if let Ok(path) = std::env::var("INJECT") {
+        // INJECT=file: run Kickstart to frame INJECT_FRAME (default 250), then start the file's code at INJECT_AT (default $30000) as a boot block would.
+        let at = std::env::var("INJECT_AT")
+            .ok()
+            .and_then(|v| u32::from_str_radix(v.trim_start_matches("0x"), 16).ok())
+            .unwrap_or(0x30000);
+        let from: u64 = std::env::var("INJECT_FRAME")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(250);
+        while m.frames() < from && m.stopped().is_none() {
+            m.run_frame();
+        }
+        m.inject_program(at, &std::fs::read(path).expect("read INJECT"), 0x7_F000);
+    }
     while m.frames() < frames && m.stopped().is_none() {
         m.run_frame();
     }

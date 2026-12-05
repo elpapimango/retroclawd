@@ -37,8 +37,8 @@ impl Bus {
             0x06 => self.beam.vhposr(),
             // The mouse/joystick counters and the pot counters read 0 with nothing moving (fact R2, observed).
             0x0A | 0x0C | 0x12 | 0x14 => 0,
-            // CLXDAT: collisions none, bit 15 reads 1 (fact R2, observed).
-            0x0E => 0x8000,
+            // CLXDAT: the collisions since the last read, bit 15 reads 1 (facts R2, S8).
+            0x0E => self.denise.read_clxdat(),
             0x10 => self.adkcon,
             0x16 => self.potgor(),
             // SERDATR: transmit buffer and shift register empty, RXD high (fact R3, observed).
@@ -122,6 +122,15 @@ impl Bus {
             0x72 => self.blitter.bdat = w,
             0x74 => self.blitter.adat = w,
             0x58 => self.blitter_start(w),
+            0x98 => self.denise.write_clxcon(w),
+            // The sprite pointers and the eight sprites' position, control and data registers (facts S1-S9).
+            0x120..=0x13E => self
+                .sprite_dma
+                .write_pt(usize::from((o - 0x120) / 4), o & 2 == 0, w),
+            0x140..=0x17E => {
+                let n = usize::from((o - 0x140) / 8);
+                self.denise.write_sprite(n, usize::from((o & 7) / 2), w);
+            }
             0x80 => self.copper.write_cop1lc(true, w),
             0x82 => self.copper.write_cop1lc(false, w),
             0x84 => self.copper.write_cop2lc(true, w),
@@ -172,10 +181,8 @@ impl Bus {
             | 0x68..=0x6E
             | 0x76
             | 0x7E
-            | 0x98
             | 0xA0..=0xDA
             | 0x110..=0x11A
-            | 0x120..=0x17E
             | 0x8C
             | 0x1FE => self.shadow[(o / 2) as usize] = w,
             _ => self.stop_with(format!(
@@ -227,6 +234,7 @@ impl Bus {
             if vpos == 0 {
                 self.bitplane.start_frame();
                 self.copper.vertical_restart();
+                self.sprite_dma.start_frame();
             }
             self.bitplane.start_line(vpos);
             self.denise.start_line();
@@ -240,6 +248,27 @@ impl Bus {
         };
         if let CopperAction::Write { reg, value } = action {
             self.write_reg(reg, value);
+        }
+        // Sprite DMA
+        let spr = {
+            let chip = &self.chip;
+            let m = chip.len() as u32 - 1;
+            let on = self.dmacon.enabled(agnus::dmacon::bit::SPRITE);
+            self.sprite_dma.slot(vpos, hpos, on, |a| {
+                let i = (a & m & !1) as usize;
+                u16::from(chip[i]) << 8 | u16::from(chip[i + 1])
+            })
+        };
+        match spr {
+            Some(agnus::SpriteWrite::Control { sprite, pos, ctl }) => {
+                self.denise.write_sprite(usize::from(sprite), 0, pos);
+                self.denise.write_sprite(usize::from(sprite), 1, ctl);
+            }
+            Some(agnus::SpriteWrite::Data { sprite, a, b }) => {
+                self.denise.write_sprite(usize::from(sprite), 3, b);
+                self.denise.write_sprite(usize::from(sprite), 2, a);
+            }
+            None => {}
         }
         // Bitplane DMA
         if self.dmacon.enabled(agnus::dmacon::bit::BITPLANE) {
@@ -264,6 +293,7 @@ impl Bus {
             let lx = 2 * hpos + (i as u16) / 2;
             *d = v_ok && lx >= hs && lx < he;
         }
+        self.denise.set_vertical_window(v_ok);
         let px = self.denise.colour_clock(disp);
         if (vpos as usize) < RASTER_H && (hpos as usize) < 227 {
             let base = vpos as usize * RASTER_W + hpos as usize * 4;
