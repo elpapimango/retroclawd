@@ -17,6 +17,10 @@ Newest first. Each entry: what was found, what is needed.
 
 ## 2026-12-04 (68k family work)
 
-- **68040 FPU traps:** real silicon sends the transcendental functions, FDBcc, FScc and FTRAPcc to the software package through vector 11; the reference (PUAE) runs them (fact X7). `rc-m68881`'s `Variant::Mc68040` runs them too. Do you want a strict mode that traps like the silicon (needed to run the Motorola software package), as an option later? Default stays "run everything".
+- **68040 FPU traps:** real silicon sends the transcendental functions, FDBcc, FScc and FTRAPcc to the software package through vector 11; the reference (PUAE) runs them (fact X7). `rc-m68881`'s `Variant::Mc68040` runs them too. Resolved 2026-12-04: `Fpu::strict` (retroclawd-core PR #5) traps like the silicon; default stays "run everything".
 - **68040 line F frame:** resolved 2026-12-04: the core stacks the reference's 16-byte format 4 frame (fact X13, probe p23). The strict-FPU-trap question above stays open.
-- **68040 MMU:** resolved 2026-12-04 for supervisor mode: probe p22 (page tables, PTEST, PFLUSH, 8 KiB pages, fault frames) agrees with PUAE byte for byte (facts X9-X12). Not probed: user mode and the SRP/URP split, the transparent translation registers beyond one case, the G bit and PFLUSHN, cache modes, access fault write-back buffers 1 and 2.
+- **68040 MMU:** resolved 2026-12-04 for supervisor mode: probe p22 (page tables, PTEST, PFLUSH, 8 KiB pages, fault frames) agrees with PUAE byte for byte (facts X9-X12). User mode, the URP/SRP split, the S and G bits, PFLUSHN/PFLUSHAN and the W bit at the pointer level were probed later the same day (p27, fact X17) and agree too. Not probed: the transparent translation registers beyond one case, cache modes, access fault write-back buffers 1 and 2.
+
+## 2026-12-04 (A1200 slice 10, partial)
+
+- **A1200 status (updated):** slice 10 is done: `Config::a1200` (rc-m68k 68020, 24-bit bus, 2 MiB chip, 2 MiB fast, Gayle ID, AGA identification, AGA registers stored) runs Kickstart 3.1 through the ROM checksum, the card and Gayle probes and exec to the insert-disk screen (state at frame 250 equals frame 700). The picture is garbage because Denise and Agnus are OCS: no FMODE fetch widths, no 8 bitplanes, 12-bit colour only, hires drawn as doubled lores. That is slice 11 (AGA video), a separate plan; the target is PUAE's frame (`capture_amiga_puae.py A1200 kick40068.A1200 --chip 4 --slow 0 --fast 2 --frames 700`).

@@ -130,6 +130,8 @@ fn metadata() -> MachineMetadata {
         region: Some("pal".to_string()),
         notes: vec!["Runs Kickstart to the insert-disk screen; no disk, audio, keyboard, sprites or blitter-timing yet (Amiga slices 1-3)".to_string()],
         frame_rate: (CLOCK_HZ as u32, FRAME_CLOCKS),
+        // The 720 x 287 canvas is hires pixels on non-interlaced lines: a pixel is half as wide as it is tall on a 4:3 monitor (owner's decision 2026-12-04).
+        pixel_aspect: (1, 2),
         ..MachineMetadata::default()
     }
 }

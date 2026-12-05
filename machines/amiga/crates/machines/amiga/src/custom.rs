@@ -1,6 +1,7 @@
 //! The custom chip registers: CPU and Copper access, and the per-colour-clock chip cycle (facts R1-R6, K1-K8, D1-D12).
 
 use crate::bus::Bus;
+use crate::config::Model;
 use agnus::{ChipBus, CopperAction};
 use mc68000::Size;
 
@@ -28,7 +29,11 @@ impl Bus {
         let o = (off & 0x1FE) as u16;
         let w = match o {
             0x02 => self.dmacon.read(self.blit_end.is_some(), self.blitter.zero),
+            // The AGA Alice: chip identification $23 (PAL) in bits 14-8, fact X14 [O] p24.
+            0x04 if self.model == Model::A1200 => (self.beam.vposr() & 0x8001) | 0x2300,
             0x04 => self.beam.vposr(),
+            // DENISEID: the AGA Lisa reads $F8 (fact X14 [O] p24).
+            0x7C if self.model == Model::A1200 => 0x00F8,
             0x06 => self.beam.vhposr(),
             // The mouse/joystick counters and the pot counters read 0 with nothing moving (fact R2, observed).
             0x0A | 0x0C | 0x12 | 0x14 => 0,
@@ -149,6 +154,10 @@ impl Bus {
             0xE0..=0xF6 => {
                 let plane = ((o - 0xE0) / 4) as usize;
                 self.bitplane.write_bplpt(plane, o & 2 == 0, w);
+            }
+            // The AGA registers (BPLCON3/4, the ECS/AGA beam registers, DIWHIGH, FMODE) are stored on the A1200 until slice 11 gives them an effect.
+            0x106 | 0x10C | 0x1C0..=0x1EE | 0x1FC if self.model == Model::A1200 => {
+                self.shadow[(o / 2) as usize] = w;
             }
             0x180..=0x1BE => self.denise.write_color(((o - 0x180) / 2) as usize, w),
             // Registers whose effect arrives with a later slice are stored; the ones that would change memory or the picture stop the machine

@@ -166,6 +166,7 @@ dependencies = [
  "cia-8520",
  "denise",
  "paula",
+ "rc-m68k",
  "rc-mc68000",
  "serde",
  "serde_json",
@@ -5497,6 +5498,15 @@ name = "rc-ines"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f170f5c625b99b23841b444a864fd040618cc87e999623625f3fd7a47b58982d"
+
+[[package]]
+name = "rc-m68k"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "24e14422fdf574fd9e743359df9c98408aa8d840e84cd70f209b624fafebd72d"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "rc-machine"

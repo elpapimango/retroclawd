@@ -2,10 +2,85 @@
 
 use crate::bus::Bus;
 use crate::config::Config;
-use mc68000::Cpu;
+use crate::config::Model;
+
+/// The processor: the bus-cycle exact 68000 of the A500, or `rc-m68k`'s 68EC020 of the A1200 (instruction exact, clocks estimated, the
+/// address bus 24 bits wide).
+pub(crate) enum Cpu {
+    M68000(mc68000::Cpu),
+    M68k(Box<m68k::Cpu>),
+}
+
+impl Cpu {
+    fn new(model: Model, bus: &mut Bus) -> Self {
+        match model {
+            Model::A500 => {
+                let mut cpu = mc68000::Cpu::new();
+                cpu.reset(bus);
+                Cpu::M68000(cpu)
+            }
+            Model::A1200 => {
+                let mut cpu = m68k::Cpu::new(m68k::Model::M68020);
+                cpu.address_mask = 0x00FF_FFFF;
+                cpu.reset(bus);
+                Cpu::M68k(Box::new(cpu))
+            }
+        }
+    }
+
+    fn pc(&self) -> u32 {
+        match self {
+            Cpu::M68000(c) => c.pc,
+            Cpu::M68k(c) => c.pc,
+        }
+    }
+
+    fn set_pc(&mut self, pc: u32) {
+        match self {
+            Cpu::M68000(c) => c.pc = pc,
+            Cpu::M68k(c) => c.pc = pc,
+        }
+    }
+
+    fn sr(&self) -> u16 {
+        match self {
+            Cpu::M68000(c) => c.sr(),
+            Cpu::M68k(c) => c.sr(),
+        }
+    }
+
+    fn registers(&self) -> ([u32; 8], [u32; 8]) {
+        match self {
+            Cpu::M68000(c) => {
+                let mut a = [0u32; 8];
+                a[..7].copy_from_slice(&c.a);
+                a[7] = c.a7();
+                (c.d, a)
+            }
+            Cpu::M68k(c) => (c.d, c.a),
+        }
+    }
+
+    /// Runs one instruction; the clocks it took in 68000 clocks (7.09 MHz; the 68EC020 runs at twice that: `half` carries the odd one).
+    fn step(&mut self, bus: &mut Bus, half: &mut u32) -> u32 {
+        match self {
+            Cpu::M68000(c) => {
+                c.set_ipl(bus.ints.level());
+                c.step(bus)
+            }
+            Cpu::M68k(c) => {
+                c.ipl = bus.ints.level();
+                let n = c.step(bus) + *half;
+                *half = n & 1;
+                (n / 2).max(1)
+            }
+        }
+    }
+}
 
 pub struct Amiga {
     pub(crate) cpu: Cpu,
+    half: u32,
     pub(crate) bus: Bus,
     clocks: u64,
     e_acc: u32,
@@ -43,10 +118,10 @@ impl Amiga {
         } else {
             Bus::new_unhashed(&cfg)?
         };
-        let mut cpu = Cpu::new();
-        cpu.reset(&mut bus);
+        let cpu = Cpu::new(cfg.model, &mut bus);
         Ok(Self {
             cpu,
+            half: 0,
             bus,
             clocks: 0,
             e_acc: 0,
@@ -74,14 +149,12 @@ impl Amiga {
     /// The CPU registers: D0-D7, A0-A7, SR, PC.
     #[must_use]
     pub fn registers(&self) -> ([u32; 8], [u32; 8], u16, u32) {
-        let mut a = [0u32; 8];
-        a[..7].copy_from_slice(&self.cpu.a);
-        a[7] = self.cpu.a7();
-        (self.cpu.d, a, self.cpu.sr(), self.cpu.pc)
+        let (d, a) = self.cpu.registers();
+        (d, a, self.cpu.sr(), self.cpu.pc())
     }
 
     pub fn set_pc(&mut self, pc: u32) {
-        self.cpu.pc = pc;
+        self.cpu.set_pc(pc);
     }
 
     /// Runs one instruction; returns the 68000 clocks it took (0 when the machine is stopped).
@@ -89,9 +162,8 @@ impl Amiga {
         if self.bus.stop.is_some() {
             return 0;
         }
-        self.cpu.set_ipl(self.bus.ints.level());
-        let pc0 = self.cpu.pc;
-        let c = self.cpu.step(&mut self.bus);
+        let pc0 = self.cpu.pc();
+        let c = self.cpu.step(&mut self.bus, &mut self.half);
         self.advance(c);
         if self.bus.stop.is_some() && self.bus.pc_hint == 0 {
             self.bus.pc_hint = pc0;
@@ -158,7 +230,7 @@ impl Amiga {
 
     #[must_use]
     pub fn pc(&self) -> u32 {
-        self.cpu.pc
+        self.cpu.pc()
     }
 
     /// Development aid: log unknown custom register accesses instead of stopping.

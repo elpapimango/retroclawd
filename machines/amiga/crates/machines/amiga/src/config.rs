@@ -5,7 +5,7 @@ use sha1::{Digest, Sha1};
 pub use agnus::Region;
 
 /// The Kickstart images the family accepts (SHA-1, version label).
-pub const KICKSTARTS: [(&str, &str); 3] = [
+pub const KICKSTARTS: [(&str, &str); 4] = [
     (
         "891e9a547772fe0c6c19b610baf8bc4ea7fcb785",
         "Kickstart 1.3 (34.5)",
@@ -18,7 +18,21 @@ pub const KICKSTARTS: [(&str, &str); 3] = [
         "11f9e62cf299f72184835b7b2a70a16333fc0d88",
         "Kickstart 1.2 (33.180)",
     ),
+    (
+        "e21545723fe8374e91342617604f1b3d703094f1",
+        "Kickstart 3.1 (40.68, A1200)",
+    ),
 ];
+
+/// The machine the configuration describes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Model {
+    /// OCS chip set, 68000 (bus-cycle exact core).
+    #[default]
+    A500,
+    /// AGA chip set, 68EC020 (24-bit address bus), Gayle.
+    A1200,
+}
 
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -27,6 +41,7 @@ pub struct Config {
     pub slow_kib: u32,
     pub fast_kib: u32,
     pub region: Region,
+    pub model: Model,
 }
 
 impl Config {
@@ -39,6 +54,20 @@ impl Config {
             slow_kib: 1024,
             fast_kib: 1024,
             region: Region::Pal,
+            model: Model::A500,
+        }
+    }
+
+    /// An A1200 as the owner's defaults: 2 MiB chip, no slow RAM, 2 MiB fast (spec section 3).
+    #[must_use]
+    pub fn a1200(kickstart: Vec<u8>) -> Self {
+        Self {
+            kickstart,
+            chip_kib: 2048,
+            slow_kib: 0,
+            fast_kib: 2048,
+            region: Region::Pal,
+            model: Model::A1200,
         }
     }
 
@@ -65,9 +94,19 @@ impl Config {
     /// A message naming the offending option and the limit.
     pub fn validate_with(&self, check_hash: bool) -> Result<(), String> {
         // M1: the original chip set decodes 512 KiB of chip RAM; the ECS Agnus 1 MiB (slice 8), the AGA machines 2 MiB.
-        if self.chip_kib != 512 {
+        let (chip_ok, chip_note) = match self.model {
+            Model::A500 => (
+                self.chip_kib == 512,
+                "only 512 is supported on the OCS chip set",
+            ),
+            Model::A1200 => (
+                matches!(self.chip_kib, 512 | 1024 | 2048),
+                "512, 1024 or 2048 on the AGA chip set",
+            ),
+        };
+        if !chip_ok {
             return Err(format!(
-                "chip_kib {}: only 512 is supported on the OCS chip set (facts M1)",
+                "chip_kib {}: {chip_note} (facts M1)",
                 self.chip_kib
             ));
         }
