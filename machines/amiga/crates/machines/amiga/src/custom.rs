@@ -142,6 +142,11 @@ impl Bus {
             0x70 => self.blitter.cdat = w,
             0x72 => self.blitter.bdat = w,
             0x74 => self.blitter.adat = w,
+            // BLTCON0L: the ECS Agnus' write of the minterm byte alone (fact B3).
+            0x5A if self.model != Model::A500 => {
+                self.shadow[(o / 2) as usize] = w;
+                self.blitter.con0 = self.blitter.con0 & 0xFF00 | w & 0x00FF;
+            }
             0x58 => self.blitter_start(w),
             0x5E if self.model != Model::A500 => self.blitter_start_big(w),
             0x98 => self.denise.write_clxcon(w),

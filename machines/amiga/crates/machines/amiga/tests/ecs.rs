@@ -70,3 +70,26 @@ fn diwhigh_and_beamcon0_are_accepted_on_the_plus_and_diwhigh_stops_the_plain_a50
         "no ECS register on the OCS chips"
     );
 }
+
+/// BLTCON0L ($05A, fact B3): on the ECS and AGA chips a write sets the minterm byte of BLTCON0 and leaves the channel enables and the shift. Kickstart 3.1's
+/// text drawing writes the minterm of each plane this way ($DFF05B), so without it every plane got the first plane's minterm and the text was drawn
+/// in the background colour.
+#[test]
+fn bltcon0l_sets_the_minterm_byte_of_bltcon0_on_the_ecs_chips() {
+    for cfg in [
+        Config::a500_plus(vec![0; 262_144]),
+        Config::a1200(vec![0; 262_144]),
+    ] {
+        let mut b = bus(&cfg);
+        b.write(0xDFF096, Size::Word, 0x8240, FC).unwrap(); // SET | DMAEN | BLTEN
+        b.write(0xDFF040, Size::Word, 0x0100, FC).unwrap(); // D only, minterm 0
+        b.write(0xDFF042, Size::Word, 0x0000, FC).unwrap();
+        b.write(0xDFF044, Size::Word, 0xFFFF, FC).unwrap();
+        b.write(0xDFF046, Size::Word, 0xFFFF, FC).unwrap();
+        b.write(0xDFF054, Size::Word, 0x0000, FC).unwrap();
+        b.write(0xDFF056, Size::Word, 0x1000, FC).unwrap();
+        b.write(0xDFF05A, Size::Word, 0x00FF, FC).unwrap(); // minterm 1 everywhere
+        b.write(0xDFF058, Size::Word, 0x0041, FC).unwrap(); // one line, one word
+        assert_eq!(rd16(&mut b, 0x1000), 0xFFFF);
+    }
+}

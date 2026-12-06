@@ -36,9 +36,9 @@ Newest first. Each entry: what was found, what is needed.
 
 ## A1200 screen (2026-12-06, Tasks 7-8)
 
-Update 2026-12-06: the displacement was DIWHIGH (fact V19) and the DDF fetch count (fact V18), both fixed; the logo now matches. At frame 700 4338 of 206640 pixels
-still differ: the four ROM-version text lines are not drawn here (their strings are read from ROM but never reach the bitplanes; cause open) and the floppy icon
-shows a different animation phase (disk-insert timing). Kickstart 3.1 boots to its insert-disk screen in the reference at frame 250. Earlier text, before the fix: ours drew the same images shifted right by 145 pixels and wrapped along the
+Update 2026-12-06: the displacement was DIWHIGH (fact V19) and the DDF fetch count (fact V18); the missing text was BLTCON0L (fact B3: Kickstart 3.1 writes each plane's
+minterm byte to $DFF05B, which was ignored, so the text was drawn in pen 0). Logo and text now match; at frame 700 2814 of 206640 pixels still differ, all in the floppy icon,
+which shows a different phase of its animation (disk-insert timing; the picture repeats a cycle). Kickstart 3.1 boots to its insert-disk screen in the reference at frame 250. Earlier text, before the fix: ours drew the same images shifted right by 145 pixels and wrapped along the
 70-byte lines, without the text (manifest `amiga-1200`, scenario S1, known gap). What was ruled out by probes against the reference on the A1200: the palette
 writes (p50, 0 pixels differ), the blitter table (`p15_blit`, same cases on the A1200), 600 random 68020 cases of MULx.L, DIVx.L, the bit-field
 instructions, EXTB.L and scaled indexing (`gen_cpu020_probe.py`, p51), unaligned accesses (same generator), memory contents of probes that fill the planes
