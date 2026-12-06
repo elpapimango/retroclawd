@@ -24,6 +24,17 @@ pub const KICKSTARTS: [(&str, &str); 4] = [
     ),
 ];
 
+/// How closely the machine keeps time (fact Z1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Execution {
+    /// Every device at its own rate (the default).
+    #[default]
+    Accurate,
+    /// A blit is busy for one colour clock and a disk transfer completes where it starts; the picture, the audio and the processor are as in
+    /// `Accurate`. A program that times itself against the blitter or the disk rate may differ.
+    Fast,
+}
+
 /// The machine the configuration describes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Model {
@@ -46,6 +57,7 @@ pub struct Config {
     pub model: Model,
     /// The clock's start time, Unix seconds (default 2000-01-01 00:00:00 UTC, so a run is reproducible).
     pub rtc_time: i64,
+    pub execution: Execution,
 }
 
 impl Config {
@@ -60,6 +72,7 @@ impl Config {
             region: Region::Pal,
             model: Model::A500,
             rtc_time: crate::rtc::DEFAULT_TIME,
+            execution: Execution::Accurate,
         }
     }
 
@@ -85,6 +98,7 @@ impl Config {
             region: Region::Pal,
             model: Model::A1200,
             rtc_time: crate::rtc::DEFAULT_TIME,
+            execution: Execution::Accurate,
         }
     }
 

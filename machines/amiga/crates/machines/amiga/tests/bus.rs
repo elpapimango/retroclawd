@@ -132,3 +132,20 @@ fn intena_and_intreq_are_wired_to_paula() {
     wr(&mut b, 0xDFF09C, 0x8008);
     assert_eq!(rd(&mut b, 0xDFF01E), 0x0008);
 }
+
+#[test]
+fn writes_the_hardware_ignores_do_not_stop_the_machine() {
+    let mut b = Bus::unchecked(&Config::a500(vec![0u8; 262_144]));
+    for reg in [
+        0x002u32, 0x016, 0x01E, 0x07C, 0x0BC, 0x0CC, 0x106, 0x10C, 0x10E, 0x1E8, 0x1F2, 0x1FC,
+    ] {
+        b.write(0xDFF000 + reg, Size::Word, 0, FC).unwrap();
+        assert!(
+            b.stop_report().is_none(),
+            "register ${reg:03X} stopped the machine"
+        );
+    }
+    // an unknown register that is not on the list still stops it
+    b.write(0xDFF1C0, Size::Word, 1, FC).unwrap();
+    assert!(b.stop_report().is_some());
+}

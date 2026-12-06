@@ -112,6 +112,47 @@ impl DiskDma {
         v
     }
 
+    /// Fast mode (fact Z1): the whole transfer happens at the word passing the head now. A read with WORDSYNC set looks for the sync word
+    /// in the track from here; when the track has none it carries on at the disk's own rate.
+    fn run_to_end(
+        &mut self,
+        pos: u16,
+        wordsync: bool,
+        chip: &mut [u8],
+        drives: &mut Drives,
+        mut ev: DiskEvents,
+    ) -> DiskEvents {
+        let mask = chip.len() as u32 - 1;
+        let Some(a) = self.active else { return ev };
+        let mut at = pos;
+        if !a.write && wordsync {
+            let found = (0..crate::adf::TRACK_WORDS as u16).find(|k| {
+                drives.track_word((pos + k) % crate::adf::TRACK_WORDS as u16) == self.dsksync
+            });
+            let Some(k) = found else { return ev };
+            at = (pos + k + 1) % crate::adf::TRACK_WORDS as u16;
+        }
+        for _ in 0..a.remaining {
+            let i = (self.cur & mask & !1) as usize;
+            if a.write {
+                let w = u16::from(chip[i]) << 8 | u16::from(chip[i + 1]);
+                drives.write_word(at, w);
+            } else {
+                let w = drives.track_word(at);
+                chip[i] = (w >> 8) as u8;
+                chip[i + 1] = w as u8;
+            }
+            self.cur = self.cur.wrapping_add(2);
+            at = (at + 1) % crate::adf::TRACK_WORDS as u16;
+        }
+        self.active = None;
+        ev.blk = true;
+        if a.write {
+            drives.commit_write();
+        }
+        ev
+    }
+
     /// One colour clock. `dma_enabled` = DMAEN and DSKEN, `wordsync` = ADKCON bit 10.
     pub fn tick(
         &mut self,
@@ -120,6 +161,7 @@ impl DiskDma {
         wordsync: bool,
         chip: &mut [u8],
         drives: &mut Drives,
+        fast: bool,
     ) -> DiskEvents {
         let mut ev = DiskEvents::default();
         if let Some(b) = t.byte {
@@ -144,6 +186,9 @@ impl DiskDma {
             self.active = None;
             ev.blk = true;
             return ev;
+        }
+        if fast && !a.empty {
+            return self.run_to_end(pos, wordsync, chip, drives, ev);
         }
         if a.write {
             let i = (self.cur & mask & !1) as usize;

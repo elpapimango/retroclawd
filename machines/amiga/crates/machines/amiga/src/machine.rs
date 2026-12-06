@@ -4,14 +4,41 @@ use crate::bus::Bus;
 use crate::config::Config;
 use crate::config::Model;
 
+/// What `save_state` stores besides the envelope.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct MachineState {
+    cpu: Cpu,
+    half: u32,
+    clocks: u64,
+    e_acc: u32,
+    cc_acc: u32,
+    frames: u64,
+    bus: crate::bus::BusState,
+}
+
 /// The processor: the bus-cycle exact 68000 of the A500, or `rc-m68k`'s 68EC020 of the A1200 (instruction exact, clocks estimated, the
 /// address bus 24 bits wide).
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) enum Cpu {
     M68000(mc68000::Cpu),
     M68k(Box<m68k::Cpu>),
 }
 
 impl Cpu {
+    fn clone_state(&self) -> Cpu {
+        match self {
+            Cpu::M68000(c) => Cpu::M68000(c.clone()),
+            Cpu::M68k(c) => Cpu::M68k(c.clone()),
+        }
+    }
+
+    fn same_kind(&self, other: &Cpu) -> bool {
+        matches!(
+            (self, other),
+            (Cpu::M68000(_), Cpu::M68000(_)) | (Cpu::M68k(_), Cpu::M68k(_))
+        )
+    }
+
     fn new(model: Model, bus: &mut Bus) -> Self {
         match model {
             Model::A500 | Model::A500Plus => {
@@ -253,9 +280,73 @@ impl Amiga {
         }
     }
 
+    fn identity(&self) -> crate::state::Identity {
+        crate::state::Identity {
+            model: match self.cfg.model {
+                Model::A500 => 0,
+                Model::A500Plus => 1,
+                Model::A1200 => 2,
+            },
+            region: u8::from(self.cfg.region == crate::Region::Ntsc),
+            fast_mode: u8::from(self.cfg.execution == crate::config::Execution::Fast),
+            chip_kib: self.cfg.chip_kib,
+            kickstart_sha1: crate::state::sha1_of(&self.cfg.kickstart),
+        }
+    }
+
+    /// The machine's state as an `RCST` envelope (docs: `state.rs`).
+    ///
+    /// # Errors
+    /// The machine has stopped at an access that is not emulated: there is nothing to resume.
+    pub fn save_state(&self) -> Result<Vec<u8>, crate::state::StateError> {
+        if self.bus.stop.is_some() {
+            return Err(crate::state::StateError::Stopped);
+        }
+        let payload = crate::state::encode_payload(&MachineState {
+            cpu: self.cpu.clone_state(),
+            half: self.half,
+            clocks: self.clocks,
+            e_acc: self.e_acc,
+            cc_acc: self.cc_acc,
+            frames: self.frames,
+            bus: self.bus.snapshot(),
+        });
+        Ok(crate::state::encode(&self.identity(), &payload))
+    }
+
+    /// Replaces the running machine with a saved state. Nothing changes when the state is refused.
+    ///
+    /// # Errors
+    /// The first thing that does not fit, by name (`StateError`).
+    pub fn load_state(&mut self, bytes: &[u8]) -> Result<(), crate::state::StateError> {
+        let payload = crate::state::decode(bytes, &self.identity())?;
+        let s: MachineState = crate::state::decode_payload(payload)?;
+        if !self.cpu.same_kind(&s.cpu) {
+            return Err(crate::state::StateError::Payload(
+                "the processor differs".into(),
+            ));
+        }
+        self.bus
+            .restore(s.bus)
+            .map_err(crate::state::StateError::Payload)?;
+        self.cpu = s.cpu;
+        self.half = s.half;
+        self.clocks = s.clocks;
+        self.e_acc = s.e_acc;
+        self.cc_acc = s.cc_acc;
+        self.frames = s.frames;
+        Ok(())
+    }
+
     /// The audio produced since the last call: interleaved stereo 16-bit at `mixer::RATE`.
     pub fn drain_audio(&mut self) -> Vec<i16> {
         self.bus.mixer.drain()
+    }
+
+    /// What is held on a joystick port: the plugin resumes its own record from this after a state load.
+    #[must_use]
+    pub fn joystick_bits(&self, port: usize) -> crate::JoyBits {
+        self.bus.ports[port & 1].joy
     }
 
     /// A key goes down or up (raw Amiga key code; the keyboard queue holds ten codes, fact I4).

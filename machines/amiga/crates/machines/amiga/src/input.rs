@@ -1,7 +1,7 @@
 //! The two controller ports: the mouse counters and the joystick decode of `JOY0DAT`/`JOY1DAT`, the buttons (facts I7-I12).
 
 /// What is pressed on a joystick: bit flags.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct JoyBits(pub u8);
 
 impl JoyBits {
@@ -23,7 +23,7 @@ impl JoyBits {
 }
 
 /// One controller port: the counters of a mouse and the buttons.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Port {
     /// The mouse counters (wrap at 256, fact I8).
     pub x: u8,

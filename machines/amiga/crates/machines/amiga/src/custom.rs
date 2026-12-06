@@ -223,6 +223,11 @@ impl Bus {
             | 0x110..=0x11A
             | 0x8C
             | 0x1FE => self.shadow[(o / 2) as usize] = w,
+            // Writes the hardware ignores (facts V18-V20): the read-only registers, BPLCON3 and the AGA registers the OCS chips do not have. Games
+            // write them blind (they probe for newer chips) and run on in the reference.
+            0x02..=0x1E | 0x7C | 0x0BC | 0x0CC | 0x106 | 0x10C | 0x10E | 0x1E8 | 0x1F2 | 0x1FC => {
+                self.unmapped_writes += 1
+            }
             _ => self.stop_with(format!(
                 "write ${w:04X} to custom register ${o:03X} {} (no fact row yet)",
                 reg_name(o)
@@ -261,7 +266,12 @@ impl Bus {
             self.blitter.run_area(&mut self.chip, wd, h)
         };
         // 7.09 MHz clocks to colour clocks; at least one so the busy flag is seen (fact T2).
-        self.blit_end = Some(self.cc_total + u64::from(clocks / 2).max(1));
+        let busy = if self.fast_mode {
+            1
+        } else {
+            u64::from(clocks / 2).max(1)
+        };
+        self.blit_end = Some(self.cc_total + busy);
     }
 
     /// One colour clock of the chip set: the beam is at `(vpos, hpos)` (before it advances).
@@ -341,6 +351,7 @@ impl Bus {
             self.adkcon & 0x0400 != 0,
             &mut self.chip,
             &mut self.drives,
+            self.fast_mode,
         );
         if ev.blk {
             self.ints.raise(paula::bit::DSKBLK);

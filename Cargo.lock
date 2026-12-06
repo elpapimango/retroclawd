@@ -163,7 +163,9 @@ name = "amiga"
 version = "0.1.0"
 dependencies = [
  "agnus",
+ "bincode",
  "cia-8520",
+ "crc32fast",
  "denise",
  "paula",
  "rc-m68k",

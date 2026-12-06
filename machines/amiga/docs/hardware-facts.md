@@ -184,6 +184,18 @@ Tags as elsewhere: [H] manual, [O] observed in PUAE through probe `p15_blit` (12
 | V14 | SHRES (BPLCON0 bit 6, super-hires) is an ECS Denise mode: not modelled; a program that sets it shows the hires picture | [H?] |
 | V15 | The other ECS registers ($1C0-$1E2, $1E6-$1EE, $1FC) still stop the machine, on both models | [H?] |
 | V17 | KNOWN GAP: a hires screen with DDFSTRT $38 (the overscan start; $3C works) shows other data than the reference's, in every pixel (no horizontal shift matches); not understood, no program needing it is known (Kickstart 2.04's hires screen uses $3C) | [O] p40_h38, p40_h38s, p40_hires_scroll2 |
+| V18 | A write to BPLCON3 ($106) on the OCS and ECS chips does nothing a program can see; 24 of the 341 RomM disks write it (copper lists and start-up code probing for newer chips) and run on in the reference | [O] sweep, e.g. RomM 9037 Alien 3 |
+| V19 | A write to a read-only register (the registers $002-$01E: DMACONR, VPOSR, VHPOSR, JOY0DAT, ..., POTGOR, INTREQR; and DENISEID $07C) does nothing; 13 disks write INTREQR, POTGOR or DMACONR by mistake or by a blind block store | [O] sweep, e.g. RomM 9088 Commando |
+| V20 | A write to $0BC, $0CC, $10C and $10E (BPLCON4 and CLXCON2 on AGA), $1E8, $1F2 or $1FC (nothing on the OCS chips; FMODE and others on AGA) does nothing and the program runs on | [O] sweep, e.g. RomM 9178 Jurassic Park |
 | V16 | Kickstart 2.04's screen after hires: see `sweep-a500.md` | [O] |
+
+## Save states and fast mode (Z, Task 6; design choices, not hardware)
+
+| # | Fact | Source |
+|---|------|--------|
+| Z1 | Fast mode (`execution_mode = fast`): a blit is busy for one colour clock (its data lands at the start as in accurate mode); a disk transfer completes at the first word that passes the head (a read with WORDSYNC looks for the sync word in the track from there and starts after it; a track without one carries on at the disk's rate; a write goes onto the track from the head's position); the picture, the audio, the processor and the Copper are unchanged. A program that times itself against the blitter or the disk rate may differ. Accurate is the default. Kickstart 1.3 reaches the same screen in both modes. | design, tests/fast_mode.rs |
+| Z2 | A state is an `RCST` envelope (magic, schema 1, machine id `amiga`, CPU state version, model, region, mode, chip KiB, the Kickstart image's SHA-1, payload length, CRC-32) around a bincode payload (64 MiB cap). It is refused by name when the machine, schema, model, region, mode, chip size or Kickstart differs, when the CRC or length is wrong, or when the machine has stopped. Every vector length and drive index is checked before anything changes. | design, tests/state.rs |
+| Z3 | The disks are in the payload (the whole image of an inserted disk, with the track buffer): a state taken in the middle of a disk transfer resumes it, and the disks of the machine that loads it are replaced by the state's | design |
+| Z4 | The picture of the last frame (both fields) is in the payload, so the first picture after a load is the saved one | design |
 
 Not observed: the 68040 MMU tables (PUAE's translation was not probed), the exact line F frame size, the 68008 (no reference core has one).

@@ -24,3 +24,12 @@ Newest first. Each entry: what was found, what is needed.
 ## 2026-12-04 (A1200 slice 10, partial)
 
 - **A1200 status (updated):** slice 10 is done: `Config::a1200` (rc-m68k 68020, 24-bit bus, 2 MiB chip, 2 MiB fast, Gayle ID, AGA identification, AGA registers stored) runs Kickstart 3.1 through the ROM checksum, the card and Gayle probes and exec to the insert-disk screen (state at frame 250 equals frame 700). The picture is garbage because Denise and Agnus are OCS: no FMODE fetch widths, no 8 bitplanes, 12-bit colour only, hires drawn as doubled lores. That is slice 11 (AGA video), a separate plan; the target is PUAE's frame (`capture_amiga_puae.py A1200 kick40068.A1200 --chip 4 --slow 0 --fast 2 --frames 700`).
+
+## 2026-12-06 (A500 usable: Tasks 4-6)
+
+- **Interlace output:** the picture is always woven from the two fields (574 lines PAL, 484 NTSC), as the reference shows it; there is no `interlace_output=field` option. Say if you want one.
+- **ECS:** the A500 Plus (`amiga-500plus`, 1 MiB chip) has the ECS identification and chip decode only; DIWHIGH, BEAMCON0 and SHRES are stored and have no effect (facts V13, V14). Hires with DDFSTRT $38 differs from the reference (fact V17, no known program needs it).
+- **Performance:** 1.5x real time (13 ms a frame) on this host, `docs/benchmarks.md`; fast mode barely helps because the chip clock loop dominates. A slower host would not keep 50 frames a second. Profiling and a faster pixel and audio path are the next step if you want headroom.
+- **Disk sweep:** `docs/sweep-a500.md` runs every Amiga disk on RomM. Blind writes to registers the OCS chips lack are ignored (facts V18-V20). Disks that are not 901 120 bytes (83-cylinder images) are refused by name. Games that need more than stock hardware are in the table as such.
+- **Not in the manifest:** S2 (typed input) and S4 (audio tone) have Rust tests against the reference instead (`tests/input.rs`, the p30/p31 probes); S7 has no hardware test ROM (the free Amiga Test Kit only after its licence is read: your call). `.adz` is still refused; accepting it needs `flate2` (your call).
+- **Kickstart 2.04:** its insert-disk screen now equals the reference's (0 pixels differ, `tests/picture_vs_puae.rs`, `KS204`). SysBase is still 24 bytes lower in the reference (cause not found).

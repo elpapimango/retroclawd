@@ -10,7 +10,7 @@ pub const QUEUE: usize = 10;
 /// Colour clocks per serial bit (fact I3, [H?]: the manual gives about 60 microseconds a bit; this is 60 us at 3.546895 MHz).
 const BIT_CLOCKS: u32 = 213;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum State {
     Idle,
     /// Sending `byte`: `bit` bits are out, `left` colour clocks to the next one.
@@ -30,7 +30,7 @@ pub fn wire_byte(code: u8, down: bool) -> u8 {
     !raw.rotate_left(1)
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Keyboard {
     queue: [u8; QUEUE],
     len: usize,

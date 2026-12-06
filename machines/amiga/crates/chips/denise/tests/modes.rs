@@ -8,7 +8,11 @@ fn denise(bplcon0: u16) -> Denise {
         let n = i & 15;
         d.write_color(
             i as usize,
-            if i < 16 { n * 0x111 } else { 0x0F00 | (n * 0x10) },
+            if i < 16 {
+                n * 0x111
+            } else {
+                0x0F00 | (n * 0x10)
+            },
         );
     }
     d.write_bplcon0(bplcon0);

@@ -284,12 +284,18 @@ impl Denise {
     pub fn colour_clock(&mut self, display: [bool; 4]) -> [[u8; 3]; 4] {
         let hires = self.hires();
         let p0 = self.px / 2;
-        let idx = [
-            self.next_pixel_index(hires),
-            self.next_pixel_index(hires),
-            self.next_pixel_index(hires),
-            self.next_pixel_index(hires),
-        ];
+        // Nothing is shifting out and nothing is waiting (the border, or a line with no bitplane DMA): the four pixels are background.
+        let idx = if self.pending.is_empty() && !self.active.iter().any(|a| *a) {
+            self.px += 4;
+            [0; 4]
+        } else {
+            [
+                self.next_pixel_index(hires),
+                self.next_pixel_index(hires),
+                self.next_pixel_index(hires),
+                self.next_pixel_index(hires),
+            ]
+        };
         let mut sp: [SpriteSample; 2] = [self.sprites.sample(p0), self.sprites.sample(p0 + 1)];
         if !self.sprites_enabled {
             sp = [SpriteSample::default(); 2];

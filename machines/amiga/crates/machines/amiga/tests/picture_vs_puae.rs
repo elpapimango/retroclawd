@@ -87,3 +87,30 @@ picture!(
 );
 
 // Known gap (fact V17): hires with DDFSTRT $38 (`p40_h38`, `p40_h38s`, `p40_hires_scroll2`) differs from the reference in every pixel; not in this list.
+
+/// The Kickstart 2.04 insert-disk screen after 500 frames (`KS204` = the 2.04 image; `target/amiga/k2.ppm` from `capture_amiga_puae.py A500
+/// kick37175.A500 --frames 500 --out-frame k2.png`, converted): hires on the first line of text, so it needs V1.
+#[test]
+fn kickstart_204_screen_equals_the_reference() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../../target/amiga");
+    let (Ok(ks), Ok(want)) = (std::env::var("KS204"), std::fs::read(root.join("k2.ppm"))) else {
+        eprintln!("skipped: no KS204 or reference picture");
+        return;
+    };
+    let (w, h, want) = read_ppm(&want);
+    let mut m = Amiga::new(Config::a500(std::fs::read(ks).unwrap())).unwrap();
+    while m.frames() < 500 {
+        m.run_frame();
+    }
+    assert_eq!(m.frame_size(), (w, h));
+    let bad = m
+        .frame()
+        .iter()
+        .enumerate()
+        .filter(|(i, p)| {
+            let g = [(**p >> 16) as u8, (**p >> 8) as u8, **p as u8];
+            (0..3).any(|c| g[c].abs_diff(want[i * 3 + c]) > 6)
+        })
+        .count();
+    assert_eq!(bad, 0, "{bad} pixels differ");
+}

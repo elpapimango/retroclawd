@@ -102,6 +102,40 @@ impl Drives {
         self.any_spinning = false;
     }
 
+    /// Checks a state read from outside: every index and length the drives use is in range.
+    ///
+    /// # Errors
+    /// A message naming the first thing out of range.
+    pub fn validate(&self) -> Result<(), String> {
+        for (n, u) in self.units.iter().enumerate() {
+            if usize::from(u.pos) >= TRACK_WORDS || u.cyl > 83 {
+                return Err(format!("drive DF{n}: head or track position out of range"));
+            }
+            if let Some(d) = &u.disk {
+                if d.adf.bytes().len() != crate::adf::ADF_SIZE {
+                    return Err(format!(
+                        "drive DF{n}: the disk image is {} bytes",
+                        d.adf.bytes().len()
+                    ));
+                }
+                if d.raw.len() != TRACK_WORDS && !d.raw.is_empty() {
+                    return Err(format!(
+                        "drive DF{n}: the track buffer is {} words",
+                        d.raw.len()
+                    ));
+                }
+                if d.raw_at
+                    .is_some_and(|(c, s)| c > 79 || s > 1 || d.raw.len() != TRACK_WORDS)
+                {
+                    return Err(format!(
+                        "drive DF{n}: the track buffer's place is out of range"
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Fits an external drive (DF1-DF3).
     pub fn fit(&mut self, unit: usize) {
         self.units[unit].present = true;
@@ -328,6 +362,16 @@ impl Drives {
         self.selected().is_some_and(|n| {
             self.units[n].spinning() && self.units[n].disk.as_ref().is_some_and(|d| !d.protected)
         })
+    }
+
+    /// The raw word at `pos` of the selected drive's track (0 with no disk), for the fast disk transfer.
+    pub fn track_word(&mut self, pos: u16) -> u16 {
+        let Some(n) = self.selected() else { return 0 };
+        self.ensure_raw(n);
+        self.units[n]
+            .disk
+            .as_ref()
+            .map_or(0, |d| d.raw[usize::from(pos) % TRACK_WORDS])
     }
 
     /// A word written by the disk DMA lands at `pos` of the selected drive's track.

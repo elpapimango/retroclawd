@@ -14,7 +14,7 @@ fn alpha(hz: f64) -> f32 {
 }
 
 /// One channel of the filter chain: the three one-pole states.
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Chain {
     s: [f32; 3],
 }
@@ -34,7 +34,7 @@ impl Chain {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Mixer {
     left: i64,
     right: i64,

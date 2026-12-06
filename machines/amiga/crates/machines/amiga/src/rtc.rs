@@ -7,7 +7,7 @@
 /// Colour clocks per second: the PAL colour clock, 3.546895 MHz (NTSC: 3.579545 MHz, `Rtc::with_clock`).
 const PAL_CC_PER_SECOND: u32 = 3_546_895;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Rtc {
     /// Time of day as seconds since 1970-01-01 (UTC, no zones).
     seconds: i64,

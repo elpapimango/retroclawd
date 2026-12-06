@@ -23,6 +23,9 @@ fn main() {
     if let Ok(v) = std::env::var("SLOW") {
         cfg.slow_kib = v.parse().expect("SLOW in KiB");
     }
+    if std::env::var("EXECMODE").is_ok_and(|r| r.eq_ignore_ascii_case("fast")) {
+        cfg.execution = amiga::Execution::Fast;
+    }
     if std::env::var("REGION").is_ok_and(|r| r.eq_ignore_ascii_case("ntsc")) {
         cfg.region = amiga::Region::Ntsc;
     }

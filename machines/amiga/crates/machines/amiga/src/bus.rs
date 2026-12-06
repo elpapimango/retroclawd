@@ -13,6 +13,8 @@ const CHIP_WINDOW: u32 = 0x20_0000;
 /// The machine's memory and devices as the 68000 sees them.
 pub struct Bus {
     pub(crate) model: Model,
+    /// `Execution::Fast` (fact Z1).
+    pub(crate) fast_mode: bool,
     /// The A1200's Gayle: the position in its identification byte (fact X15).
     pub(crate) gayle_id_pos: u8,
     pub(crate) rom: Vec<u8>,
@@ -63,6 +65,143 @@ pub struct Bus {
     /// Development aid (never in the player): unknown custom registers are logged here instead of stopping the machine.
     pub trace_cia: bool,
     pub lax: Option<std::collections::BTreeMap<String, u64>>,
+}
+
+/// Everything of the bus that changes while the machine runs (the Kickstart image and the configuration are not in it).
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(crate) struct BusState {
+    gayle_id_pos: u8,
+    chip: Vec<u8>,
+    slow: Vec<u8>,
+    fast: Vec<u8>,
+    zorro: Zorro2Ram,
+    cia_a: Cia,
+    cia_b: Cia,
+    ints: Interrupts,
+    drives: crate::drive::Drives,
+    beam: Beam,
+    copper: Copper,
+    blitter: crate::blitter::Blitter,
+    cc_total: u64,
+    blit_end: Option<u64>,
+    bitplane: Bitplane,
+    denise: Denise,
+    sprite_dma: agnus::SpriteDma,
+    audio: paula::audio::Audio,
+    diskdma: crate::diskdma::DiskDma,
+    uart: paula::serial::Uart,
+    mixer: crate::mixer::Mixer,
+    shadow: Vec<u16>,
+    adkcon: u16,
+    potgo: u16,
+    keyboard: crate::keyboard::Keyboard,
+    rtc: crate::rtc::Rtc,
+    ports: [crate::input::Port; 2],
+    raster: Vec<u32>,
+    raster_prev: Vec<u32>,
+    interlaced: bool,
+    dmacon: Dmacon,
+    last_word: u16,
+}
+
+impl Bus {
+    pub(crate) fn snapshot(&self) -> BusState {
+        BusState {
+            gayle_id_pos: self.gayle_id_pos,
+            chip: self.chip.clone(),
+            slow: self.slow.clone(),
+            fast: self.fast.clone(),
+            zorro: self.zorro.clone(),
+            cia_a: self.cia_a.clone(),
+            cia_b: self.cia_b.clone(),
+            ints: self.ints.clone(),
+            drives: self.drives.clone(),
+            beam: self.beam.clone(),
+            copper: self.copper.clone(),
+            blitter: self.blitter.clone(),
+            cc_total: self.cc_total,
+            blit_end: self.blit_end,
+            bitplane: self.bitplane.clone(),
+            denise: self.denise.clone(),
+            sprite_dma: self.sprite_dma.clone(),
+            audio: self.audio.clone(),
+            diskdma: self.diskdma.clone(),
+            uart: self.uart.clone(),
+            mixer: self.mixer.clone(),
+            shadow: self.shadow.to_vec(),
+            adkcon: self.adkcon,
+            potgo: self.potgo,
+            keyboard: self.keyboard.clone(),
+            rtc: self.rtc.clone(),
+            ports: self.ports,
+            raster: self.raster.clone(),
+            raster_prev: self.raster_prev.clone(),
+            interlaced: self.interlaced,
+            dmacon: self.dmacon.clone(),
+            last_word: self.last_word,
+        }
+    }
+
+    /// Puts a state read from outside in place of the running one. Nothing changes when it does not fit this machine.
+    pub(crate) fn restore(&mut self, s: BusState) -> Result<(), String> {
+        let size = |what: &str, got: usize, want: usize| {
+            if got == want {
+                Ok(())
+            } else {
+                Err(format!("{what} is {got} bytes, this machine has {want}"))
+            }
+        };
+        size("chip RAM", s.chip.len(), self.chip.len())?;
+        size("slow RAM", s.slow.len(), self.slow.len())?;
+        size("fast RAM", s.fast.len(), self.fast.len())?;
+        size("the picture", s.raster.len(), self.raster.len())?;
+        size(
+            "the previous field",
+            s.raster_prev.len(),
+            self.raster_prev.len(),
+        )?;
+        if s.shadow.len() != self.shadow.len() {
+            return Err("the register file has the wrong size".into());
+        }
+        if s.zorro.size_kib() != self.zorro.size_kib() {
+            return Err("the fast RAM board differs".into());
+        }
+        s.drives.validate()?;
+        self.gayle_id_pos = s.gayle_id_pos;
+        self.chip = s.chip;
+        self.slow = s.slow;
+        self.fast = s.fast;
+        self.zorro = s.zorro;
+        self.cia_a = s.cia_a;
+        self.cia_b = s.cia_b;
+        self.ints = s.ints;
+        self.drives = s.drives;
+        self.beam = s.beam;
+        self.copper = s.copper;
+        self.blitter = s.blitter;
+        self.cc_total = s.cc_total;
+        self.blit_end = s.blit_end;
+        self.bitplane = s.bitplane;
+        self.denise = s.denise;
+        self.sprite_dma = s.sprite_dma;
+        self.audio = s.audio;
+        self.diskdma = s.diskdma;
+        self.uart = s.uart;
+        self.mixer = s.mixer;
+        self.shadow.copy_from_slice(&s.shadow);
+        self.adkcon = s.adkcon;
+        self.potgo = s.potgo;
+        self.keyboard = s.keyboard;
+        self.rtc = s.rtc;
+        self.ports = s.ports;
+        self.raster = s.raster;
+        self.raster_prev = s.raster_prev;
+        self.interlaced = s.interlaced;
+        self.dmacon = s.dmacon;
+        self.last_word = s.last_word;
+        self.stop = None;
+        Ok(())
+    }
 }
 
 /// Where an address lands.
@@ -118,6 +257,7 @@ impl Bus {
         };
         Self {
             model: cfg.model,
+            fast_mode: cfg.execution == crate::config::Execution::Fast,
             gayle_id_pos: 0,
             rom: cfg.kickstart.clone(),
             chip: vec![0; cfg.chip_kib as usize * 1024],

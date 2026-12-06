@@ -96,6 +96,7 @@ fn profile_for(plus: bool) -> MachineProfile {
             MachineCapability::Video,
             MachineCapability::Audio,
             MachineCapability::Disk,
+            MachineCapability::SaveState,
             MachineCapability::Debug,
         ],
         media_kinds: vec![MediaKind::Disk],
@@ -140,6 +141,9 @@ fn profile_for(plus: bool) -> MachineProfile {
                 Some(DebugValue::U64(1024)),
                 false,
                 "Fast RAM (one autoconfig Zorro II board) in KiB, a power of two from 64",
+            ),
+            plugin_api::ExecutionMode::option(
+                "accurate (the default): every device at its own rate; fast: a blit is busy for one colour clock and a disk transfer completes at its first word (the picture, audio and processor are the same)",
             ),
             option(
                 "rtc_time",
@@ -224,6 +228,10 @@ fn config_from(req: &MachineCreateRequest, hashed: bool) -> Result<Config, Strin
         Config::a500(kickstart.to_vec())
     };
     cfg.region = region;
+    cfg.execution = match plugin_api::ExecutionMode::from_options(&req.options)? {
+        Some(plugin_api::ExecutionMode::Fast) => amiga::Execution::Fast,
+        _ => amiga::Execution::Accurate,
+    };
     for NamedValue { key, value } in &req.options {
         match (key.as_str(), value) {
             ("chip_ram", DebugValue::U64(v)) => {
@@ -242,6 +250,9 @@ fn config_from(req: &MachineCreateRequest, hashed: bool) -> Result<Config, Strin
                 return Err(format!(
                     "option {key}: expected a number of KiB, got {other:?}"
                 ));
+            }
+            ("execution_mode", _) => {
+                // read below by ExecutionMode::from_options
             }
             ("rtc_time", DebugValue::U64(v)) => {
                 cfg.rtc_time =
@@ -500,9 +511,17 @@ fn handle_machine_command(
         MachineCommand::WriteIo { .. } => {
             Err("unsupported: the 68000 has no I/O port space".to_string())
         }
-        MachineCommand::SaveState
-        | MachineCommand::LoadState { .. }
-        | MachineCommand::SaveSnapshot { .. } => Err(unsupported("save states")),
+        MachineCommand::SaveState => m
+            .save_state()
+            .map(MachineResponse::StateBlob)
+            .map_err(|e| e.to_string()),
+        MachineCommand::LoadState { bytes } => {
+            m.load_state(&bytes).map_err(|e| e.to_string())?;
+            // the plugin's record of held joystick directions follows the restored ports
+            record.joy = [m.joystick_bits(0).0, m.joystick_bits(1).0];
+            Ok(MachineResponse::Ack)
+        }
+        MachineCommand::SaveSnapshot { .. } => Err(unsupported("snapshots")),
         MachineCommand::AttachMedia {
             slot: MediaSlot::Disk { drive },
             bytes,
@@ -992,6 +1011,54 @@ mod tests {
         assert!(err.contains("Klingon"), "{err}");
         let names: Vec<String> = key_names().into_iter().map(|k| k.name).collect();
         assert!(names.iter().any(|n| n == "KeyA") && names.iter().any(|n| n == "Joy2Fire2"));
+    }
+
+    #[test]
+    fn a_state_saved_through_the_plugin_loads_back_and_a_bad_one_is_refused_by_name() {
+        let r = create_machine(request(vec![]), false).expect("create");
+        let MachineResponse::StateBlob(blob) = call(r.instance, MachineCommand::SaveState) else {
+            panic!("no state");
+        };
+        call(
+            r.instance,
+            MachineCommand::LoadState {
+                bytes: blob.clone(),
+            },
+        );
+        let mut bad = blob;
+        let n = bad.len() - 1;
+        bad[n] ^= 1;
+        let Err(err) = plugin_instance_call(
+            r.instance,
+            MachineInstanceCallRequest {
+                command: MachineCommand::LoadState { bytes: bad },
+            },
+        ) else {
+            panic!("a damaged state was accepted");
+        };
+        assert!(err.contains("CRC"), "{err}");
+    }
+
+    #[test]
+    fn execution_mode_fast_is_accepted_and_a_state_refuses_the_other_mode() {
+        let fast = NamedValue {
+            key: "execution_mode".to_string(),
+            value: DebugValue::Text("fast".to_string()),
+        };
+        let a = create_machine(request(vec![]), false).expect("create");
+        let MachineResponse::StateBlob(blob) = call(a.instance, MachineCommand::SaveState) else {
+            panic!("no state");
+        };
+        let f = create_machine(request(vec![fast]), false).expect("create fast");
+        let Err(err) = plugin_instance_call(
+            f.instance,
+            MachineInstanceCallRequest {
+                command: MachineCommand::LoadState { bytes: blob },
+            },
+        ) else {
+            panic!("a state of the other mode was accepted");
+        };
+        assert!(err.contains("execution mode"), "{err}");
     }
 
     #[test]
