@@ -17,15 +17,32 @@ pub struct SpriteSample {
     pub present: [bool; 4],
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Sprites {
     pos: [u16; 8],
     ctl: [u16; 8],
-    data: [u16; 8],
-    datb: [u16; 8],
+    data: [[u16; 4]; 8],
+    datb: [[u16; 4]; 8],
+    /// Words of each sprite's current line: 1, or 2 or 4 with an AGA sprite width (fact A10).
+    width: [u8; 8],
     armed: [bool; 8],
     clxcon: u16,
     clxdat: u16,
+}
+
+impl Default for Sprites {
+    fn default() -> Self {
+        Self {
+            pos: [0; 8],
+            ctl: [0; 8],
+            data: [[0; 4]; 8],
+            datb: [[0; 4]; 8],
+            width: [1; 8],
+            armed: [false; 8],
+            clxcon: 0,
+            clxdat: 0,
+        }
+    }
 }
 
 impl Sprites {
@@ -49,10 +66,34 @@ impl Sprites {
                 self.armed[n] = false;
             }
             2 => {
-                self.data[n] = v;
+                self.data[n] = [v, 0, 0, 0];
+                self.width[n] = 1;
                 self.armed[n] = true;
             }
-            _ => self.datb[n] = v,
+            _ => self.datb[n] = [v, 0, 0, 0],
+        }
+    }
+
+    /// Agnus fetched `a` and `b` (2 or 4 words each) for sprite `n` at once (fact A10): the sprite is armed and shows 32 or 64 pixels.
+    pub fn write_wide(&mut self, n: usize, a: &[u16], b: &[u16]) {
+        self.data[n] = [0; 4];
+        self.datb[n] = [0; 4];
+        let k = a.len().min(b.len()).min(4);
+        self.data[n][..k].copy_from_slice(&a[..k]);
+        self.datb[n][..k].copy_from_slice(&b[..k]);
+        self.width[n] = k.max(1) as u8;
+        self.armed[n] = true;
+    }
+
+    /// Refuses a restored width that is not 1, 2 or 4 words (it indexes the data arrays).
+    ///
+    /// # Errors
+    /// The refusal message.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.width.iter().all(|w| matches!(w, 1 | 2 | 4)) {
+            Ok(())
+        } else {
+            Err("a sprite width is not 1, 2 or 4 words".into())
         }
     }
 
@@ -77,11 +118,11 @@ impl Sprites {
             return 0;
         }
         let k = px - self.hstart(n) - X_OFFSET;
-        if !(0..16).contains(&k) {
+        if !(0..16 * i32::from(self.width[n].clamp(1, 4))).contains(&k) {
             return 0;
         }
-        let bit = 15 - k as u32;
-        ((self.data[n] >> bit) & 1) as u8 | (((self.datb[n] >> bit) & 1) as u8) << 1
+        let (w, bit) = ((k / 16) as usize, 15 - (k % 16) as u32);
+        ((self.data[n][w] >> bit) & 1) as u8 | (((self.datb[n][w] >> bit) & 1) as u8) << 1
     }
 
     /// The eight sprites at lores pixel `px`.

@@ -172,3 +172,27 @@ fn collisions_set_the_clxdat_bits_selected_by_clxcon() {
         "sprite 1 counts with ENSP1"
     );
 }
+
+/// AGA sprite widths (fact A10): a sprite fetched 32 or 64 bits wide shows 32 or 64 lores pixels, the words left to right.
+#[test]
+fn a_wide_sprite_draws_one_word_after_another() {
+    for (words, wide) in [(2usize, 32), (4, 64)] {
+        let mut d = Denise::new();
+        d.write_color(0, 0x000);
+        d.write_color(17, 0xF00);
+        d.write_sprite(0, 0, (100 >> 1) | 0x5000);
+        d.write_sprite(0, 1, 0x6000);
+        let mut a = [0u16; 4];
+        a[words - 1] = 0x8000; // only the first pixel of the last word
+        a[0] = 0x8000; // and the first pixel of the first word
+        d.write_sprite_wide(0, &a[..words], &[0u16; 4][..words]);
+        let out = line(&mut d, 100, false);
+        let red = expand(0xF00);
+        let lit: Vec<i32> = (0..200).filter(|&p| at(&out, p) == red).collect();
+        assert_eq!(
+            lit,
+            vec![100 + X_OFFSET, 100 + X_OFFSET + wide - 16],
+            "{words} words"
+        );
+    }
+}

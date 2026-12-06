@@ -149,3 +149,55 @@ fn each_channel_has_its_own_slot() {
     s.dedup();
     assert_eq!(s.len(), 8);
 }
+
+/// AGA sprite widths (fact A10): FMODE bits 3-2 (SPAGEM, SPR32) of 01 or 10 make a line's data two words an array, 11 four; the control block is as wide
+/// as the data (POS, CTL, then padding), and a line is the A words followed by the B words.
+#[test]
+fn a_wide_sprite_list_is_read_in_blocks_as_wide_as_the_fetch() {
+    for (fmode, n) in [(0x4u16, 2usize), (0x8, 2), (0xC, 4)] {
+        let mut mem = vec![0x2800, 0x2A00]; // VSTART 40, VSTOP 42
+        mem.extend([0xEEEE].repeat(2 * n - 2)); // padding of the control block
+        for line in 0..2u16 {
+            for w in 0..n as u16 {
+                mem.push(0x1000 + line * 0x100 + w); // A words
+            }
+            for w in 0..n as u16 {
+                mem.push(0x2000 + line * 0x100 + w); // B words
+            }
+        }
+        mem.extend([0, 0, 0, 0]);
+        let mut d = SpriteDma::new();
+        d.write_fmode(fmode);
+        d.write_pt(0, true, 0);
+        d.write_pt(0, false, 0);
+        d.start_frame();
+        let got = run_frame(&mut d, &mem, true, 60);
+        assert!(matches!(
+            got[0].1,
+            SpriteWrite::Control {
+                pos: 0x2800,
+                ctl: 0x2A00,
+                ..
+            }
+        ));
+        let lines: Vec<_> = got
+            .iter()
+            .filter_map(|(v, w)| match w {
+                SpriteWrite::WideData {
+                    sprite: 0,
+                    a,
+                    b,
+                    n: k,
+                } => Some((*v, *a, *b, *k)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(lines.len(), 2, "fmode {fmode:#x}");
+        let (v, a, b, k) = lines[1];
+        assert_eq!((v, usize::from(k)), (41, n));
+        for w in 0..n {
+            assert_eq!(a[w], 0x1100 + w as u16, "A word {w}");
+            assert_eq!(b[w], 0x2100 + w as u16, "B word {w}");
+        }
+    }
+}

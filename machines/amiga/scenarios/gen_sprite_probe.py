@@ -16,7 +16,47 @@ HERE = Path(__file__).resolve().parent
 CLXCONS = [0x0000, 0xF000, 0xF0C0, 0xF0C1, 0xF0C2, 0xF0C3, 0xF040, 0xF041, 0xF080, 0xF082, 0x00C0, 0x30C3, 0x0040, 0x0041, 0x0080, 0x0082, 0x00C1, 0x00C2, 0x00C3]
 
 
+WIDE = 0
+SLOT = None
+HEIGHT = 16
+PAD = None
+CHAIN = False
+GAP = 12
+PAD2 = None
+FMODE = 0
+
+
+def wide_words(n):
+    """AGA sprite widths (fact A10): sprites 0-3 are 16 lines high, WIDE words (2 or 4) wide, every word lit at its first and last pixel; the control
+    block is WIDE words (POS, CTL, padding) and a line is the A words then the B words (odd lines carry B = A)."""
+    if n > 3:
+        return [0] * 256
+    hstart = 0x90 + 0x48 * n
+    vstart = 0x50 + 3 * n
+    vstop = vstart + HEIGHT
+    ctl = ((vstop & 0xFF) << 8) | ((vstart >> 8) << 2) | ((vstop >> 8) << 1) | (hstart & 1)
+    words = [((vstart & 0xFF) << 8) | (hstart >> 1), ctl] + [0] * (2 * WIDE - 2 if PAD is None else PAD)
+    if SLOT is not None:
+        # one word of every line's 2*WIDE data words is lit (its first pixel): which slot the pixel appears in shows the layout
+        for line in range(HEIGHT):
+            words += [(0x8000 >> line) if k == SLOT else 0 for k in range(2 * WIDE)]
+        if CHAIN:
+            # a second control block 12 lines after the first one ends, 4 lines of the next slot's word
+            v2 = vstop + GAP
+            ctl2 = ((v2 + 4) & 0xFF) << 8 | (((v2 + 4) >> 8) << 1) | (hstart & 1)
+            words += [((v2 & 0xFF) << 8) | (hstart >> 1), ctl2] + [0] * (2 * WIDE - 2 if PAD2 is None else PAD2)
+            for line in range(4):
+                words += [0x8000 if k == (SLOT + 1) % (2 * WIDE) else 0 for k in range(2 * WIDE)]
+        return words + [0] * (256 - len(words))
+    for line in range(16):
+        a = [0x8001] * WIDE
+        words += a + (a if line & 1 else [0] * WIDE)
+    return words + [0] * (256 - len(words))
+
+
 def sprite_words(n, attach, only=None, geom=None, edge=False):
+    if WIDE:
+        return wide_words(n)
     if edge:
         return edge_words(n) if only is None or n == only else [0, 0]
     if geom is not None:
@@ -103,9 +143,25 @@ def main():
     ap.add_argument("--border", action="store_true", help="with --edge: sprites across the display window's top and bottom edges")
     ap.add_argument("--manual", action="store_true", help="sprite DMA off; the CPU writes the sprite registers (a vertical bar per sprite)")
     ap.add_argument("--only", type=int, default=None, help="only this sprite has data (the others get an empty list)")
+    ap.add_argument("--pad", type=int, default=None, help="zero words between the control pair and the data (default WIDE-2)")
+    ap.add_argument("--pad2", type=int, default=None)
+    ap.add_argument("--brdsprt", action="store_true")
+    ap.add_argument("--gap", type=int, default=12)
+    ap.add_argument("--chain", action="store_true")
+    ap.add_argument("--height", type=int, default=16)
+    ap.add_argument("--slot", type=int, default=None)
+    ap.add_argument("--wide", type=int, default=0, help="AGA sprite words (2 or 4): sets FMODE bit 2 or 3, sprites 0-3 wide, A1200 only")
     ap.add_argument("--out", default=str(HERE / "probes" / "p28_sprites.s"))
     a = ap.parse_args()
-    global EDGE2, BORDER
+    global EDGE2, BORDER, WIDE, FMODE, SLOT, HEIGHT, PAD, CHAIN, PAD2, GAP
+    SLOT = a.slot
+    HEIGHT = a.height
+    PAD = a.pad
+    CHAIN = a.chain
+    GAP = a.gap
+    PAD2 = a.pad2
+    WIDE = a.wide
+    FMODE = {0: 0, 1: 0, 2: 4, 4: 12}[a.wide]
     EDGE2 = a.edge2
     BORDER = a.border
     geom = [int(x) for x in a.geom.split(",")] if a.geom else None
@@ -126,6 +182,10 @@ def main():
         addr = 0x58000 + 0x200 * n
         mv(0x120 + 4 * n, addr >> 16)
         mv(0x122 + 4 * n, addr & 0xFFFF)
+    if WIDE:
+        mv(0x1FC, FMODE)
+    if a.brdsprt:
+        mv(0x106, 0x0002)  # BPLCON3 BRDSPRT: sprites show in the border (ECS/AGA)
     cop.extend([0xFFFF, 0xFFFE])
     if geom:
         # plane 1 holds one set column (display x = 40) on every line, plane 2 is empty

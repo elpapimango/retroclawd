@@ -226,6 +226,7 @@ impl Bus {
             0x1FC if self.model == Model::A1200 => {
                 self.shadow[(o / 2) as usize] = w;
                 self.bitplane.write_fmode(w);
+                self.sprite_dma.write_fmode(w);
             }
             0x11C..=0x11E | 0x1C0..=0x1EE if self.model == Model::A1200 => {
                 self.shadow[(o / 2) as usize] = w;
@@ -413,6 +414,11 @@ impl Bus {
             Some(agnus::SpriteWrite::Control { sprite, pos, ctl }) => {
                 self.denise.write_sprite(usize::from(sprite), 0, pos);
                 self.denise.write_sprite(usize::from(sprite), 1, ctl);
+            }
+            Some(agnus::SpriteWrite::WideData { sprite, a, b, n }) => {
+                let k = usize::from(n).min(4);
+                self.denise
+                    .write_sprite_wide(usize::from(sprite), &a[..k], &b[..k]);
             }
             Some(agnus::SpriteWrite::Data { sprite, a, b }) => {
                 self.denise.write_sprite(usize::from(sprite), 3, b);
