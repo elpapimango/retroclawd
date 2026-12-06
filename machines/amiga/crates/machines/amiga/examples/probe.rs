@@ -20,6 +20,11 @@ fn main() {
         cfg.slow_kib = v.parse().expect("SLOW in KiB");
     }
     let mut m = Amiga::new(cfg).unwrap_or_else(|e| panic!("{e}"));
+    if let Ok(path) = std::env::var("ADF") {
+        // ADF=file: a disk in DF0 as if it had been there since power-on
+        m.insert_disk_loaded(0, std::fs::read(path).expect("read ADF"))
+            .unwrap_or_else(|e| panic!("{e}"));
+    }
     if std::env::var("LAX").is_ok() {
         m.set_lax();
     }

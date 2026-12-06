@@ -27,3 +27,15 @@ kind = "timing"
 frames = 100
 cycles_per_frame = 142102
 cycles_tolerance = 170
+
+# S3-boot-adf: boot_bars.adf (scenarios/make_test_adf.py: a boot block that switches the OS off and shows eight copper colour bars) in DF0. The
+# real Kickstart 1.3 reads the boot block from the disk through its trackdisk device, the disk DMA and MFM decoding of this machine. The reference's
+# picture (PUAE, same disk, 400 frames) is identical to ours pixel for pixel with the S1 colour tolerance (0 of 206 640 pixels differ beyond 6).
+[[scenario]]
+id = "S3-boot-adf"
+kind = "screen"
+frames = 400
+files = { disk = "amiga/software/scenarios/boot_bars.adf" }
+golden = "amiga-500/S3-boot-adf.png"
+golden_sha256 = "f4f711dcc7f9461de1542db55b981c1a5d44ea64f50f9cacf7dd0b54431d5cb4"
+compare = { mode = "similarity", max_mad = 1.0, reason = "the reference converts the 4-bit colours with its own curve (at most 4 per channel from ours); the picture is otherwise identical" }

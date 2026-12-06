@@ -43,8 +43,11 @@ impl Bus {
             0x16 => self.potgor(),
             // SERDATR: transmit buffer and shift register state, RXD high with nothing connected (facts R3, Y10).
             0x18 => self.uart.serdatr(),
-            // DSKBYTR: no disk data (fact R3).
-            0x1A => 0x0000,
+            // DSKBYTR: the disk byte stream and the DMA state (fact F7).
+            0x1A => {
+                let on = self.dmacon.enabled(agnus::dmacon::bit::DISK);
+                self.diskdma.read_dskbytr(on)
+            }
             0x1C => self.ints.intenar(),
             0x1E => self.ints.intreqr(),
             // A read of a write-only or unused register returns all ones (fact R1, observed on 242 of 256 offsets).
@@ -95,7 +98,10 @@ impl Bus {
     /// A register write from the CPU or the Copper.
     pub(crate) fn write_reg(&mut self, o: u16, w: u16) {
         match o {
-            0x24 => self.disk_len(w),
+            0x20 => self.diskdma.write_ptr(true, w),
+            0x22 => self.diskdma.write_ptr(false, w),
+            0x24 => self.diskdma.write_len(w),
+            0x7E => self.diskdma.write_dsksync(w),
             0x2A => self.beam.write_vposw(w),
             0x2C => self.beam.write_vhposw(w),
             0x2E => self.copper.write_copcon(w),
@@ -188,15 +194,12 @@ impl Bus {
             }
             0x180..=0x1BE => self.denise.write_color(((o - 0x180) / 2) as usize, w),
             // Registers whose effect arrives with a later slice are stored; the ones that would change memory or the picture stop the machine
-            // when they are used (the blitter, disk DMA and sprite DMA checks are in `blitter_start`, `disk_len` and `sprite_check`).
-            0x20
-            | 0x22
-            | 0x26
+            // when they are used (the blitter and sprite DMA checks are in `blitter_start` and `sprite_check`).
+            0x26
             | 0x36..=0x3E
             | 0x5A..=0x5E
             | 0x68..=0x6E
             | 0x76
-            | 0x7E
             | 0x110..=0x11A
             | 0x8C
             | 0x1FE => self.shadow[(o / 2) as usize] = w,
@@ -239,11 +242,6 @@ impl Bus {
         };
         // 7.09 MHz clocks to colour clocks; at least one so the busy flag is seen (fact T2).
         self.blit_end = Some(self.cc_total + u64::from(clocks / 2).max(1));
-    }
-
-    fn disk_len(&mut self, w: u16) {
-        // Two consecutive writes with bit 15 set start disk DMA; with no disk in the drive no data ever arrives (fact R6, [H?]).
-        self.shadow[0x24 / 2] = w;
     }
 
     /// One colour clock of the chip set: the beam is at `(vpos, hpos)` (before it advances).
@@ -298,6 +296,25 @@ impl Bus {
         // the power LED, and with it the second filter, is lit while PA1 is driven low or not driven at all (fact Y9)
         self.mixer.set_led(driven & 2 == 0 || level & 2 == 0);
         self.mixer.push(l, r);
+        // The disks turn; disk DMA moves the words that pass the head (facts F2, F4-F7)
+        let t = self.drives.tick();
+        if t.index {
+            self.cia_b.set_flag(false);
+            self.cia_b.set_flag(true);
+        }
+        let ev = self.diskdma.tick(
+            &t,
+            self.dmacon.enabled(agnus::dmacon::bit::DISK),
+            self.adkcon & 0x0400 != 0,
+            &mut self.chip,
+            &mut self.drives,
+        );
+        if ev.blk {
+            self.ints.raise(paula::bit::DSKBLK);
+        }
+        if ev.syn {
+            self.ints.raise(paula::bit::DSKSYN);
+        }
         // Sprite DMA
         let spr = {
             let chip = &self.chip;

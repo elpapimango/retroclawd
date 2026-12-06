@@ -34,6 +34,7 @@ pub struct Bus {
     pub(crate) denise: Denise,
     pub(crate) sprite_dma: agnus::SpriteDma,
     pub(crate) audio: paula::audio::Audio,
+    pub(crate) diskdma: crate::diskdma::DiskDma,
     pub(crate) uart: paula::serial::Uart,
     pub(crate) mixer: crate::mixer::Mixer,
     /// Registers that are only stored for now (audio, disk, serial, pot, blitter, sprites): the last word written, by word offset / 2 (facts R1-R3).
@@ -122,6 +123,7 @@ impl Bus {
             denise: Denise::new(),
             sprite_dma: agnus::SpriteDma::new(),
             audio: paula::audio::Audio::new(),
+            diskdma: crate::diskdma::DiskDma::new(),
             uart: paula::serial::Uart::new(),
             mixer: crate::mixer::Mixer::new(3_546_895),
             shadow: [0; 256],
@@ -137,6 +139,36 @@ impl Bus {
             trace_cia: false,
             lax: None,
         }
+    }
+
+    /// Test aid: runs the chip set for `n` colour clocks without the CPU.
+    #[doc(hidden)]
+    pub fn run_colour_clocks(&mut self, n: u64) {
+        for _ in 0..n {
+            self.chip_cycle();
+        }
+    }
+
+    /// Test aid: a disk in DF0 as if it had been there since power-on.
+    #[doc(hidden)]
+    pub fn insert_disk_loaded(&mut self, unit: usize, bytes: Vec<u8>) -> Result<(), String> {
+        let adf = crate::adf::Adf::from_bytes(bytes)?;
+        self.drives.fit(unit);
+        self.drives.insert_loaded(unit, adf);
+        Ok(())
+    }
+
+    /// Test aid: the image in a drive.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn disk_image(&self, unit: usize) -> Option<Vec<u8>> {
+        self.drives.image(unit).map(<[u8]>::to_vec)
+    }
+
+    /// Test aid: write protect the disk in a drive.
+    #[doc(hidden)]
+    pub fn protect_disk(&mut self, unit: usize, on: bool) {
+        self.drives.set_protected(unit, on);
     }
 
     /// The level of the overlay pin: PA0 of CIA-A, an output driven by the system or the pull-up (fact G2).

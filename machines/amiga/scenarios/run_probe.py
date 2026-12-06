@@ -86,8 +86,8 @@ def main():
     key = os.environ.get("RC_KICKSTART")
     if not key:
         raise SystemExit("--ours needs RC_KICKSTART (the Kickstart file)")
-    # no floppy emulation yet: the probe code is injected after Kickstart has started (Amiga::inject_program); the ADF is for the reference only
-    env = dict(os.environ, KS=key, INJECT=str(payload if ".org $30000" in src else binf), FRAMES=str(a.frames), RAMOUT=str(ours), FRAMEOUT=str(ppm))
+    # the probe code is injected after Kickstart has started (Amiga::inject_program); the probe's own boot disk is in DF0 as in the reference
+    env = dict(os.environ, KS=key, INJECT=str(payload if ".org $30000" in src else binf), FRAMES=str(a.frames), ADF=str(adf), RAMOUT=str(ours), FRAMEOUT=str(ppm))
     if a.audio:
         env["AUDIOOUT"] = str(OUT / f"{name}.ours.wav")
     run(["cargo", "run", "--release", "-q", "-p", "amiga", "--example", "probe"], cwd=REPO, env=env)

@@ -987,6 +987,8 @@ impl HostedBackend {
             || lower == "xfd"
             || lower == "st"
             || lower == "msa"
+            || lower == "adf"
+            || lower == "adz"
         {
             self.apply_disk(instance, 0, &lower, bytes)
         } else if lower == "xex" {

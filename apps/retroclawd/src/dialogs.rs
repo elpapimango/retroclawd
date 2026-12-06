@@ -150,6 +150,7 @@ pub(crate) fn extensions_for(kind: FileKind, machine_id: &str) -> &'static [&'st
             &["d64", "d71", "d81", "g64", "x64"]
         }
         FileKind::Disk if machine_id.starts_with("atari-") => &["st", "msa"],
+        FileKind::Disk if machine_id.starts_with("amiga-") => &["adf", "adz"],
         FileKind::Snapshot if spectrum => &["z80", "sna", "szx"],
         FileKind::Snapshot if machine_id == "zx81" => &["p", "p81", "81"],
         FileKind::Snapshot if cpc => &["sna"],
@@ -170,7 +171,7 @@ pub(crate) fn kind_of_extension(path: &str) -> Option<FileKind> {
             Some(FileKind::Tape)
         }
         "dsk" | "edsk" | "d64" | "d71" | "d81" | "g64" | "x64" | "nib" | "atr" | "xfd" | "st"
-        | "msa" => Some(FileKind::Disk),
+        | "msa" | "adf" | "adz" => Some(FileKind::Disk),
         "z80" | "sna" | "szx" | "p" | "p81" | "81" => Some(FileKind::Snapshot),
         "state" => Some(FileKind::State),
         _ => None,

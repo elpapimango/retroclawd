@@ -137,7 +137,11 @@ impl Amiga {
     /// # Errors
     /// Never in practice (the configuration was accepted by `new`).
     pub fn reset(&mut self) -> Result<(), String> {
+        // The disks stay in their drives through a reset; everything else starts again.
+        let mut drives = std::mem::take(&mut self.bus.drives);
         *self = Self::build(self.cfg.clone(), self.hashed)?;
+        drives.power_cycle();
+        self.bus.drives = drives;
         Ok(())
     }
 
@@ -171,6 +175,78 @@ impl Amiga {
             c.pc = addr;
             let w = |bus: &Bus, a: u32| u16::from(bus.peek8(a)) << 8 | u16::from(bus.peek8(a + 1));
             c.set_prefetch([w(&self.bus, addr), w(&self.bus, addr + 2)]);
+        }
+    }
+
+    /// Puts an ADF in a drive as a user does (the disk change line is asserted until the next step). DF1-DF3 are fitted by this call.
+    ///
+    /// # Errors
+    /// The image is not 901 120 bytes; the message names the size.
+    pub fn insert_disk(&mut self, unit: usize, bytes: Vec<u8>) -> Result<(), String> {
+        if unit > 3 {
+            return Err(format!("there is no drive DF{unit}"));
+        }
+        let adf = crate::adf::Adf::from_bytes(bytes)?;
+        self.bus.drives.fit(unit);
+        self.bus.drives.insert(unit, adf);
+        Ok(())
+    }
+
+    /// Puts an ADF in a drive as if it had been there since power-on (no disk change).
+    ///
+    /// # Errors
+    /// The image is not 901 120 bytes; the message names the size.
+    pub fn insert_disk_loaded(&mut self, unit: usize, bytes: Vec<u8>) -> Result<(), String> {
+        if unit > 3 {
+            return Err(format!("there is no drive DF{unit}"));
+        }
+        let adf = crate::adf::Adf::from_bytes(bytes)?;
+        self.bus.drives.fit(unit);
+        self.bus.drives.insert_loaded(unit, adf);
+        Ok(())
+    }
+
+    /// Takes the disk out of a drive; returns its image.
+    pub fn eject_disk(&mut self, unit: usize) -> Option<Vec<u8>> {
+        if unit > 3 {
+            return None;
+        }
+        self.bus.drives.eject(unit).map(|a| a.bytes().to_vec())
+    }
+
+    /// The disk in a drive when the guest has written to it since it was put in or last taken; the disk is then clean again.
+    pub fn take_disk(&mut self, unit: usize) -> Option<Vec<u8>> {
+        if unit > 3 {
+            return None;
+        }
+        let img = self.bus.drives.dirty_image(unit)?.to_vec();
+        self.bus.drives.clear_dirty(unit);
+        Some(img)
+    }
+
+    /// The disk in a drive, when the guest has written to it since it was put in or last saved (the disk stays marked as modified).
+    #[must_use]
+    pub fn peek_dirty_disk(&self, unit: usize) -> Option<Vec<u8>> {
+        self.bus.drives.dirty_image(unit).map(<[u8]>::to_vec)
+    }
+
+    /// The disk in a drive.
+    #[must_use]
+    pub fn disk_image(&self, unit: usize) -> Option<Vec<u8>> {
+        self.bus.drives.image(unit).map(<[u8]>::to_vec)
+    }
+
+    /// The host has saved the disk's changes: it is clean again.
+    pub fn mark_disk_saved(&mut self, unit: usize) {
+        if unit < 4 {
+            self.bus.drives.clear_dirty(unit);
+        }
+    }
+
+    /// Write protects the disk in a drive.
+    pub fn set_disk_protected(&mut self, unit: usize, protect: bool) {
+        if unit < 4 {
+            self.bus.drives.set_protected(unit, protect);
         }
     }
 

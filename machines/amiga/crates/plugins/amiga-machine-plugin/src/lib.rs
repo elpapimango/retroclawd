@@ -15,7 +15,7 @@ use plugin_api::{
     MACHINE_PROFILE_CONTRACT_VERSION, MachineCapability, MachineCommand, MachineCreateRequest,
     MachineCreateResponse, MachineInstanceCallRequest, MachineInstanceCallResponse,
     MachineInstanceHandle, MachineMetadata, MachineOptionInfo, MachineOptionKind, MachinePlugin,
-    MachineProfile, MachineResponse, MediaSnapshot, NamedValue,
+    MachineProfile, MachineResponse, MediaKind, MediaSlot, MediaSnapshot, NamedValue,
     REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField, RegisterSnapshot, StepResult,
 };
 
@@ -76,8 +76,13 @@ fn profile() -> MachineProfile {
         default_region: Some("pal".to_string()),
         contract_version: MACHINE_PROFILE_CONTRACT_VERSION,
         debug_capabilities: REQUIRED_MACHINE_DEBUG_CAPABILITIES.to_vec(),
-        capabilities: vec![MachineCapability::Video, MachineCapability::Debug],
-        media_kinds: Vec::new(),
+        capabilities: vec![
+            MachineCapability::Video,
+            MachineCapability::Audio,
+            MachineCapability::Disk,
+            MachineCapability::Debug,
+        ],
+        media_kinds: vec![MediaKind::Disk],
         options: vec![
             option(
                 "rom_kickstart",
@@ -128,7 +133,7 @@ fn metadata() -> MachineMetadata {
         machine_id: AMIGA_500.to_string(),
         model: Some("A500 (OCS)".to_string()),
         region: Some("pal".to_string()),
-        notes: vec!["Runs Kickstart to the insert-disk screen; audio and sprites; no disk, keyboard or mouse yet".to_string()],
+        notes: vec!["Runs Kickstart and boots ADF disks (read and write, DF0-DF3); audio and sprites; no keyboard or mouse yet".to_string()],
         frame_rate: (CLOCK_HZ as u32, FRAME_CLOCKS),
         // The 720 x 287 canvas is hires pixels on non-interlaced lines: a pixel is half as wide as it is tall on a 4:3 monitor (owner's decision 2026-12-04).
         pixel_aspect: (1, 2),
@@ -267,6 +272,26 @@ fn registers(m: &Amiga) -> RegisterSnapshot {
     }
 }
 
+/// The drive number the host names (0 = DF0) as a unit.
+fn disk_unit(drive: u8) -> Result<usize, String> {
+    if drive < 4 {
+        Ok(usize::from(drive))
+    } else {
+        Err(format!("the Amiga has drives DF0 to DF3, not {drive}"))
+    }
+}
+
+/// The bytes of an ADF: a `.adz` (gzip) is not read yet.
+fn adf_bytes(name: Option<&str>, bytes: Vec<u8>) -> Result<Vec<u8>, String> {
+    let adz = name.is_some_and(|n| n.to_ascii_lowercase().ends_with(".adz"));
+    if adz || bytes.starts_with(&[0x1F, 0x8B]) {
+        return Err(
+            "an .adz (gzip) disk image is not supported yet: unpack it to an .adf".to_string(),
+        );
+    }
+    Ok(bytes)
+}
+
 fn unsupported(what: &str) -> String {
     format!("unsupported: {what} (not in the Amiga's slices 1-3)")
 }
@@ -343,11 +368,45 @@ fn handle_machine_command(
         MachineCommand::SaveState
         | MachineCommand::LoadState { .. }
         | MachineCommand::SaveSnapshot { .. } => Err(unsupported("save states")),
-        MachineCommand::AttachMedia { .. } | MachineCommand::DetachMedia { .. } => {
-            Err(unsupported("floppy disks (the drive comes in slice 6)"))
+        MachineCommand::AttachMedia {
+            slot: MediaSlot::Disk { drive },
+            bytes,
+            name,
+            ..
+        } => {
+            let unit = disk_unit(drive)?;
+            let bytes = adf_bytes(name.as_deref(), bytes)?;
+            // media given before the first frame was in the drive at power-on (no disk change); later ones are a user swapping disks
+            if m.frames() == 0 {
+                m.insert_disk_loaded(unit, bytes)?;
+            } else {
+                m.insert_disk(unit, bytes)?;
+            }
+            Ok(MachineResponse::Ack)
         }
-        MachineCommand::ExportDisk { .. } | MachineCommand::MarkDiskSaved { .. } => {
-            Err(unsupported("floppy disks"))
+        MachineCommand::DetachMedia {
+            slot: MediaSlot::Disk { drive },
+        } => {
+            m.eject_disk(disk_unit(drive)?);
+            Ok(MachineResponse::Ack)
+        }
+        MachineCommand::AttachMedia { .. } | MachineCommand::DetachMedia { .. } => {
+            Err("unsupported: the Amiga takes floppy disks (.adf) only".to_string())
+        }
+        MachineCommand::ExportDisk {
+            drive,
+            only_if_modified,
+        } => {
+            let unit = disk_unit(drive)?;
+            Ok(MachineResponse::DiskImage(if only_if_modified {
+                m.peek_dirty_disk(unit)
+            } else {
+                m.disk_image(unit)
+            }))
+        }
+        MachineCommand::MarkDiskSaved { drive } => {
+            m.mark_disk_saved(disk_unit(drive)?);
+            Ok(MachineResponse::Ack)
         }
         MachineCommand::ExportTape { .. }
         | MachineCommand::Freeze
@@ -706,6 +765,26 @@ mod tests {
         };
         assert_eq!(m, vec![0, 0, 0, 0], "reset clears chip RAM");
         plugin_destroy_instance(r.instance).expect("destroy");
+    }
+
+    #[test]
+    fn an_adf_of_the_wrong_size_names_its_size_in_the_error() {
+        let r = create_machine(request(vec![]), false).expect("create");
+        let Err(err) = plugin_instance_call(
+            r.instance,
+            MachineInstanceCallRequest {
+                command: MachineCommand::AttachMedia {
+                    slot: MediaSlot::Disk { drive: 0 },
+                    kind: MediaKind::Disk,
+                    name: Some("disk.adf".to_string()),
+                    bytes: vec![0; 819_200],
+                    options: Vec::new(),
+                },
+            },
+        ) else {
+            panic!("a short image was accepted");
+        };
+        assert!(err.contains("819200") && err.contains("901120"), "{err}");
     }
 
     #[test]
