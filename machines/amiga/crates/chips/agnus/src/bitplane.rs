@@ -139,7 +139,10 @@ impl Bitplane {
         // groups of four (two words of each plane), a lores block one of eight (fact V1).
         let rel = hpos - self.ddfstrt;
         let g_start = hpos - rel % 8;
-        if g_start > self.ddfstop {
+        // The fetch runs to and including the first block that starts at or after DDFSTOP, so a span that is not a multiple of eight still
+        // fetches its last block (fact V18, [O] against the reference, hires and lores).
+        let last_start = self.ddfstrt + self.ddfstop.saturating_sub(self.ddfstrt).div_ceil(8) * 8;
+        if g_start > last_start {
             return None;
         }
         let off = rel % if self.hires() { 4 } else { 8 };

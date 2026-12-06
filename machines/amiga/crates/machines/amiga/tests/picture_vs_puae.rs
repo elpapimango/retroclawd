@@ -74,6 +74,10 @@ picture!(
     p40_hs_0070,
     p40_hs_0080,
     p40_w_00D0,
+    p40_h38,
+    p40_h38s,
+    p40_hires_scroll2,
+    p61_h40,
     p41_dualpf,
     p41_dualpf_pri,
     p41_dualpf_hires,
@@ -86,7 +90,7 @@ picture!(
     p44_interlace,
 );
 
-// Known gap (fact V17): hires with DDFSTRT $38 (`p40_h38`, `p40_h38s`, `p40_hires_scroll2`) differs from the reference in every pixel; not in this list.
+// Fact V17 (hires with DDFSTRT $38) is closed by V18: the fetch count follows the span DDFSTOP - DDFSTRT rounded up to whole blocks (`p40_h38*`, `p61_h40`).
 
 /// The Kickstart 2.04 insert-disk screen after 500 frames (`KS204` = the 2.04 image; `target/amiga/k2.ppm` from `capture_amiga_puae.py A500
 /// kick37175.A500 --frames 500 --out-frame k2.png`, converted): hires on the first line of text, so it needs V1.
