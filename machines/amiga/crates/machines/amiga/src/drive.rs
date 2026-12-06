@@ -108,7 +108,7 @@ impl Drives {
     /// A message naming the first thing out of range.
     pub fn validate(&self) -> Result<(), String> {
         for (n, u) in self.units.iter().enumerate() {
-            if usize::from(u.pos) >= TRACK_WORDS || u.cyl > 83 {
+            if usize::from(u.pos) >= TRACK_WORDS || u.cyl > 79 {
                 return Err(format!("drive DF{n}: head or track position out of range"));
             }
             if let Some(d) = &u.disk {

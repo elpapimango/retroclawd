@@ -167,6 +167,8 @@ impl Bus {
             return Err("the fast RAM board differs".into());
         }
         s.drives.validate()?;
+        s.keyboard.validate()?;
+        s.diskdma.validate()?;
         self.gayle_id_pos = s.gayle_id_pos;
         self.chip = s.chip;
         self.slow = s.slow;

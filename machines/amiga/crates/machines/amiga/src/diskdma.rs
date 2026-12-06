@@ -43,6 +43,24 @@ impl Default for DiskDma {
 }
 
 impl DiskDma {
+    /// Refuses a restored state whose transfer counters cannot have come from this machine (DSKLEN holds 14 bits of length).
+    ///
+    /// # Errors
+    /// A message naming the field.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.len > 0x3FFF {
+            return Err("the disk DMA length is out of range".into());
+        }
+        if let Some(a) = &self.active
+            && (a.remaining > self.len
+                || (a.empty != (self.len == 0))
+                || (!a.empty && a.remaining == 0))
+        {
+            return Err("the disk DMA transfer counters are inconsistent".into());
+        }
+        Ok(())
+    }
+
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -132,7 +150,7 @@ impl DiskDma {
             let Some(k) = found else { return ev };
             at = (pos + k + 1) % crate::adf::TRACK_WORDS as u16;
         }
-        for _ in 0..a.remaining {
+        for _ in 0..a.remaining.min(0x3FFF) {
             let i = (self.cur & mask & !1) as usize;
             if a.write {
                 let w = u16::from(chip[i]) << 8 | u16::from(chip[i + 1]);
@@ -217,5 +235,33 @@ impl DiskDma {
             }
         }
         ev
+    }
+}
+
+#[cfg(test)]
+mod validate_tests {
+    use super::*;
+
+    #[test]
+    fn inconsistent_transfer_counters_are_refused() {
+        let mut d = DiskDma::new();
+        assert!(d.validate().is_ok());
+        d.len = 0x4000;
+        assert!(d.validate().is_err());
+        d.len = 10;
+        d.active = Some(Active {
+            write: false,
+            remaining: 11,
+            sync_wait: false,
+            empty: false,
+        });
+        assert!(d.validate().is_err());
+        d.active = Some(Active {
+            write: false,
+            remaining: 10,
+            sync_wait: false,
+            empty: false,
+        });
+        assert!(d.validate().is_ok());
     }
 }

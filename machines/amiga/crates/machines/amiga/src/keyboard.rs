@@ -47,6 +47,17 @@ impl Default for Keyboard {
 }
 
 impl Keyboard {
+    /// Refuses a restored state whose queue length does not fit the queue.
+    ///
+    /// # Errors
+    /// A message naming the field.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.len > QUEUE {
+            return Err("the keyboard queue is longer than it can be".into());
+        }
+        Ok(())
+    }
+
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -161,5 +172,18 @@ mod tests {
         k.push(1, true);
         assert_eq!(k.next_byte(false), None);
         assert_eq!(k.next_byte(true), Some(wire_byte(1, true)));
+    }
+}
+
+#[cfg(test)]
+mod validate_tests {
+    use super::*;
+
+    #[test]
+    fn a_queue_longer_than_it_can_be_is_refused() {
+        let mut k = Keyboard::new();
+        assert!(k.validate().is_ok());
+        k.len = QUEUE + 1;
+        assert!(k.validate().is_err());
     }
 }
