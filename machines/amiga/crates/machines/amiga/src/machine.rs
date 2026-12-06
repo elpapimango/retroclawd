@@ -538,11 +538,14 @@ impl Amiga {
             let blank = lace && ry == short_lines && y_out % 2 == 1;
             for x in 0..CANVAS_W {
                 // The reference's two right-most columns are black (fact D3, [O]; its cause is not known).
-                out.push(if blank || x >= CANVAS_W - 2 {
-                    0
-                } else {
-                    r[ry * RASTER_W + (x + CANVAS_X0) % RASTER_W]
-                });
+                out.push(
+                    if blank || (x >= CANVAS_W - 2 && self.bus.model != crate::config::Model::A1200)
+                    {
+                        0
+                    } else {
+                        r[(ry * RASTER_W + x + CANVAS_X0) % (RASTER_W * RASTER_H)]
+                    },
+                );
             }
         }
         out
@@ -567,7 +570,7 @@ B: {}",
     pub fn debug_state(&self) -> String {
         let b = &self.bus;
         format!(
-            "DMACON ${:04X} BPLCON0 ${:04X} BPU {} DIW ${:04X}/${:04X} DDF ${:04X}/${:04X} BPL1PT ${:05X} COPPC ${:05X} copper halted {} COLOR00 ${:03X} COLOR01 ${:03X} INTENA ${:04X} INTREQ ${:04X} ipl {} sr ${:04X}",
+            "DMACON ${:04X} BPLCON0 ${:04X} BPU {} DIW ${:04X}/${:04X} DDF ${:04X}/${:04X} BPL1PT ${:05X} COPPC ${:05X} copper halted {} COLOR00 ${:03X} COLOR01 ${:03X} INTENA ${:04X} INTREQ ${:04X} ipl {} sr ${:04X} BPLCON3 ${:04X} BPLCON4 ${:04X} FMODE ${:04X} PT ${:05X} ${:05X} ${:05X}",
             b.dmacon.raw(),
             b.bitplane.bplcon0,
             b.bitplane.planes(),
@@ -583,7 +586,13 @@ B: {}",
             b.ints.intenar(),
             b.ints.intreqr(),
             b.ints.level(),
-            self.cpu.sr()
+            self.cpu.sr(),
+            b.shadow[0x106 / 2],
+            b.shadow[0x10C / 2],
+            b.shadow[0x1FC / 2],
+            b.bitplane.pointer(0),
+            b.bitplane.pointer(1),
+            b.bitplane.pointer(2)
         )
     }
 

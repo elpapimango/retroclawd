@@ -143,6 +143,7 @@ impl Bus {
             0x72 => self.blitter.bdat = w,
             0x74 => self.blitter.adat = w,
             0x58 => self.blitter_start(w),
+            0x5E if self.model != Model::A500 => self.blitter_start_big(w),
             0x98 => self.denise.write_clxcon(w),
             0x30 => self.uart.write_serdat(w),
             0x32 => self.uart.write_serper(w),
@@ -199,12 +200,20 @@ impl Bus {
             0x104 => self.denise.write_bplcon2(w),
             0x108 => self.bitplane.write_bplmod(true, w),
             0x10A => self.bitplane.write_bplmod(false, w),
-            0xE0..=0xF6 => {
+            0xE0..=0xF6 | 0xF8..=0xFE if o <= 0xF6 || self.model == Model::A1200 => {
                 let plane = ((o - 0xE0) / 4) as usize;
                 self.bitplane.write_bplpt(plane, o & 2 == 0, w);
             }
             // The AGA registers (BPLCON3/4, the ECS/AGA beam registers, DIWHIGH, FMODE) are stored on the A1200 until slice 11 gives them an effect.
-            0x106 | 0x10C | 0x1C0..=0x1EE | 0x1FC if self.model == Model::A1200 => {
+            0x106 if self.model == Model::A1200 => {
+                self.shadow[(o / 2) as usize] = w;
+                self.denise.write_bplcon3(w);
+            }
+            0x10C if self.model == Model::A1200 => {
+                self.shadow[(o / 2) as usize] = w;
+                self.denise.write_bplcon4(w);
+            }
+            0x11C..=0x11E | 0x1C0..=0x1EE | 0x1FC if self.model == Model::A1200 => {
                 self.shadow[(o / 2) as usize] = w;
             }
             // The OCS Agnus has no BEAMCON0: Kickstart 2.04 writes it anyway and the write goes nowhere (fact I20, [O]: 2.04 reaches its
@@ -248,10 +257,6 @@ impl Bus {
 
     fn blitter_start(&mut self, w: u16) {
         self.shadow[0x58 / 2] = w;
-        // A blit runs only with blitter DMA enabled (fact T1, [H]).
-        if !self.dmacon.enabled(agnus::dmacon::bit::BLITTER) {
-            return;
-        }
         let h = match (w >> 6) as usize {
             0 => 1024,
             n => n,
@@ -260,6 +265,28 @@ impl Bus {
             0 => 64,
             n => n,
         };
+        self.blit_run(h, wd);
+    }
+
+    /// The ECS/AGA big blit: BLTSIZV ($05C, 15 bits, 0 = 32768 lines) then BLTSIZH ($05E, 11 bits, 0 = 2048 words) starts it (fact A1).
+    fn blitter_start_big(&mut self, w: u16) {
+        let h = match self.shadow[0x5C / 2] & 0x7FFF {
+            0 => 32768,
+            n => usize::from(n),
+        };
+        let wd = match w & 0x7FF {
+            0 => 2048,
+            n => usize::from(n),
+        };
+        self.shadow[0x5E / 2] = w;
+        self.blit_run(h, wd);
+    }
+
+    fn blit_run(&mut self, h: usize, wd: usize) {
+        // A blit runs only with blitter DMA enabled (fact T1, [H]).
+        if !self.dmacon.enabled(agnus::dmacon::bit::BLITTER) {
+            return;
+        }
         let clocks = if self.blitter.line_mode() {
             self.blitter.run_line(&mut self.chip, h)
         } else {

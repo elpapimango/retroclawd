@@ -14,7 +14,7 @@ use sha1::{Digest, Sha1};
 
 pub const MAGIC: &[u8; 4] = b"RCST";
 /// The envelope and payload layout.
-pub const SCHEMA: u16 = 1;
+pub const SCHEMA: u16 = 2;
 /// The layout of the CPU cores' serialised state (`rc-mc68000` 0.1, `rc-m68k` 0.2); bump it with those types.
 pub const CPU_STATE_VERSION: u16 = 1;
 pub const MACHINE_ID: &str = "amiga";

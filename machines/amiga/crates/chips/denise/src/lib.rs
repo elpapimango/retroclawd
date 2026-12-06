@@ -15,34 +15,42 @@ pub fn expand(c12: u16) -> [u8; 3] {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Denise {
-    colors: [u16; 32],
+    /// The palette as 8-bit RGB packed `0xRRGGBB`: 32 entries used on the OCS/ECS chips, 256 on the AGA Lisa (fact A1).
+    colors: Vec<u32>,
+    /// The AGA Lisa: BPLCON3 banks and LOCT, 24-bit colours, eight planes, HAM8, BPLCON4 (facts A1-A7).
+    aga: bool,
+    /// BPLCON3 (bank, PF2OF, LOCT, ...) and BPLCON4 (BPLAM, sprite banks); the defaults are the OCS-equivalent ones.
+    bplcon3: u16,
+    bplcon4: u16,
     /// BPLCON0: bit 15 HIRES, 14-12 BPU, 11 HAM, 10 DBLPF, 9 COLOR.
     bplcon0: u16,
     /// BPLCON1: bits 3-0 scroll of the odd planes, bits 7-4 of the even planes (lores pixels).
     bplcon1: u16,
     bplcon2: u16,
     /// Words fetched for the group being assembled, by plane.
-    latch: [u16; 6],
+    latch: [u16; 8],
     /// The planes' words being shifted out, and how many pixels of them have been shown.
-    shift: [u16; 6],
+    shift: [u16; 8],
     /// Scheduled loads: (the lores pixel position the group starts at for odd planes and even planes, the words).
     pending: Vec<Pending>,
     /// The current pixel counter in hires pixels (4 per colour clock; a lores pixel is two of them).
     px: i32,
     /// For each plane the pixel position its current word started at.
-    started: [i32; 6],
-    active: [bool; 6],
+    started: [i32; 8],
+    active: [bool; 8],
     sprites: Sprites,
     /// False while the beam is above or below the vertical display window: the reference draws no sprite there (fact S11, observed with p29).
     sprites_enabled: bool,
     /// The hold-and-modify colour so far on this line (4-bit channels).
     ham: [u8; 3],
+    /// The same for HAM8: 8-bit channels.
+    ham8: [u8; 3],
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 struct Pending {
-    start: [i32; 6],
-    words: [u16; 6],
+    start: [i32; 8],
+    words: [u16; 8],
     planes: u8,
 }
 
@@ -56,29 +64,97 @@ impl Denise {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            colors: [0; 32],
+            colors: vec![0; 256],
+            aga: false,
+            bplcon3: 0x0C00,
+            bplcon4: 0x0011,
             bplcon0: 0,
             bplcon1: 0,
             bplcon2: 0,
-            latch: [0; 6],
-            shift: [0; 6],
+            latch: [0; 8],
+            shift: [0; 8],
             pending: Vec::new(),
             px: 0,
-            started: [i32::MIN; 6],
-            active: [false; 6],
+            started: [i32::MIN; 8],
+            active: [false; 8],
             sprites: Sprites::new(),
             sprites_enabled: true,
             ham: [0; 3],
+            ham8: [0; 3],
         }
     }
 
-    pub fn write_color(&mut self, idx: usize, v: u16) {
-        self.colors[idx & 31] = v & 0x0FFF;
+    /// Selects the AGA Lisa.
+    /// Refuses a restored palette of the wrong size (it is indexed with `& 255`).
+    pub fn validate(&self) -> Result<(), String> {
+        if self.colors.len() == 256 {
+            Ok(())
+        } else {
+            Err(format!(
+                "the palette has {} entries, not 256",
+                self.colors.len()
+            ))
+        }
     }
 
+    pub fn set_aga(&mut self, aga: bool) {
+        self.aga = aga;
+    }
+
+    pub fn write_bplcon3(&mut self, v: u16) {
+        self.bplcon3 = v;
+    }
+
+    pub fn write_bplcon4(&mut self, v: u16) {
+        self.bplcon4 = v;
+    }
+
+    /// A write to COLOR`idx` (0-31). On the AGA chip BPLCON3's bank picks the 32-colour block and LOCT says whether the nibbles written are the
+    /// high (clear: the low nibbles become equal to them) or the low ones (set: the high nibbles stay) (fact A1).
+    pub fn write_color(&mut self, idx: usize, v: u16) {
+        let (bank, loct) = if self.aga {
+            (usize::from(self.bplcon3 >> 13), self.bplcon3 & 0x0200 != 0)
+        } else {
+            (0, false)
+        };
+        let slot = bank * 32 + (idx & 31);
+        let old = self.colors[slot];
+        let mut c = 0u32;
+        for (i, s) in [8u32, 4, 0].into_iter().enumerate() {
+            let n = u32::from((v >> s) & 0xF);
+            let old_c = old >> (16 - 8 * i as u32) & 0xFF;
+            let comp = if loct { (old_c & 0xF0) | n } else { n * 17 };
+            c = c << 8 | comp;
+        }
+        self.colors[slot] = c;
+    }
+
+    /// The 12-bit value of a palette entry's high nibbles (for debugging).
     #[must_use]
     pub fn color(&self, idx: usize) -> u16 {
-        self.colors[idx & 31]
+        let n = self.nib(idx);
+        (u16::from(n[0]) << 8) | (u16::from(n[1]) << 4) | u16::from(n[2])
+    }
+
+    /// The high nibbles of a palette entry (what a 12-bit chip would hold).
+    fn nib(&self, idx: usize) -> [u8; 3] {
+        let c = self.colors[idx & 255];
+        [
+            (c >> 20 & 0xF) as u8,
+            (c >> 12 & 0xF) as u8,
+            (c >> 4 & 0xF) as u8,
+        ]
+    }
+
+    /// The 24-bit entry `idx` as red, green, blue (AGA, fact A1).
+    #[must_use]
+    pub fn rgb_of(&self, idx: usize) -> [u8; 3] {
+        self.rgb(idx)
+    }
+
+    fn rgb(&self, idx: usize) -> [u8; 3] {
+        let c = self.colors[idx & 255];
+        [(c >> 16) as u8, (c >> 8) as u8, c as u8]
     }
 
     pub fn write_bplcon0(&mut self, v: u16) {
@@ -113,6 +189,9 @@ impl Denise {
     }
 
     fn planes(&self) -> usize {
+        if self.aga && self.bplcon0 & 0x10 != 0 {
+            return 8;
+        }
         (((self.bplcon0 >> 12) & 7) as usize).min(6)
     }
 
@@ -120,8 +199,9 @@ impl Denise {
     pub fn start_line(&mut self) {
         self.px = 0;
         self.pending.clear();
-        self.active = [false; 6];
-        self.ham = rgb4(self.colors[0]);
+        self.active = [false; 8];
+        self.ham = self.nib(0);
+        self.ham8 = self.rgb(0);
     }
 
     /// Agnus fetched a word for `plane` (0-5).
@@ -139,7 +219,7 @@ impl Denise {
         let mask = if hires { 7 } else { 15 };
         let s_odd = i32::from(self.bplcon1 & mask) * unit;
         let s_even = i32::from((self.bplcon1 >> 4) & mask) * unit;
-        let mut start = [0i32; 6];
+        let mut start = [0i32; 8];
         for (i, s) in start.iter_mut().enumerate() {
             *s = base + if i % 2 == 0 { s_odd } else { s_even };
         }
@@ -159,7 +239,7 @@ impl Denise {
     fn next_pixel_index(&mut self, hires: bool) -> usize {
         let mut idx = 0usize;
         let span = if hires { 16 } else { 32 };
-        for pl in 0..6 {
+        for pl in 0..8 {
             // Take any pending group for this plane whose start has arrived.
             let mut i = 0;
             while i < self.pending.len() {
@@ -202,11 +282,14 @@ impl Denise {
     /// The colour of a pixel by plane index: extra-half-brite, hold-and-modify (which carries the line's colour on) or the palette.
     fn color_of(&mut self, idx: usize) -> [u8; 3] {
         let planes = self.planes();
+        if self.aga {
+            return self.color_of_aga(idx, planes);
+        }
         if self.ham_mode() && planes >= 5 && !self.hires() {
             // Hold and modify (fact V4): the top two planes say what the low four bits do to the colour held from the pixel before.
             let data = (idx & 0xF) as u8;
             match (idx >> 4) & 3 {
-                0 => self.ham = rgb4(self.colors[idx & 15]),
+                0 => self.ham = self.nib(idx & 15),
                 1 => self.ham[2] = data,
                 2 => self.ham[0] = data,
                 _ => self.ham[1] = data,
@@ -215,11 +298,45 @@ impl Denise {
         }
         if planes == 6 && !self.ham_mode() && !self.dual() {
             // Extra half-brite: indices 32-63 are the half-bright versions of 0-31 (fact D12).
-            let c = rgb4(self.colors[idx & 31]);
+            let c = self.nib(idx & 31);
             let h = if idx & 32 != 0 { 1 } else { 0 };
             return [(c[0] >> h) * 17, (c[1] >> h) * 17, (c[2] >> h) * 17];
         }
-        expand(self.colors[idx & 31])
+        self.rgb(idx & 31)
+    }
+
+    /// The AGA Lisa's colour of a pixel index: HAM8, extra-half-brite, BPLAM and the 256-colour palette (facts A3-A6).
+    fn color_of_aga(&mut self, idx: usize, planes: usize) -> [u8; 3] {
+        if self.ham_mode() && planes >= 5 && !self.hires() {
+            if planes == 8 {
+                // HAM8: the low two bits are the command, the top six the data (fact A3).
+                let data = (idx >> 2) as u8;
+                match idx & 3 {
+                    0 => self.ham8 = self.rgb(idx >> 2),
+                    1 => self.ham8[2] = (data << 2) | (self.ham8[2] & 3),
+                    2 => self.ham8[0] = (data << 2) | (self.ham8[0] & 3),
+                    _ => self.ham8[1] = (data << 2) | (self.ham8[1] & 3),
+                }
+                return self.ham8;
+            }
+            let data = (idx & 0xF) as u8;
+            match (idx >> 4) & 3 {
+                0 => self.ham = self.nib(idx & 15),
+                1 => self.ham[2] = data,
+                2 => self.ham[0] = data,
+                _ => self.ham[1] = data,
+            }
+            return [self.ham[0] * 17, self.ham[1] * 17, self.ham[2] * 17];
+        }
+        let idx = idx ^ usize::from(self.bplcon4 >> 8);
+        if planes == 6 && !self.ham_mode() && !self.dual() && self.bplcon2 & 0x200 == 0 {
+            let c = self.rgb(idx & 31);
+            if idx & 32 != 0 {
+                return [c[0] >> 1, c[1] >> 1, c[2] >> 1];
+            }
+            return c;
+        }
+        self.rgb(idx & 255)
     }
 
     /// The colour of one pixel: playfield index `pf` (0 transparent) against the frontmost sprite pixel, by BPLCON2.
@@ -236,12 +353,12 @@ impl Denise {
         let c = if in_window {
             self.color_of(pf)
         } else {
-            expand(self.colors[0])
+            self.rgb(0)
         };
         if let Some((reg, group)) = sprite
             && (!pf_visible || group < pf1p)
         {
-            return expand(self.colors[usize::from(reg)]);
+            return self.rgb(usize::from(reg));
         }
         c
     }
@@ -249,28 +366,30 @@ impl Denise {
     /// Dual playfield (fact V2): the odd planes are playfield 1 (colours 1-7), the even planes playfield 2 (colours 9-15); PF2PRI (BPLCON2 bit 6)
     /// puts playfield 2 in front; the sprites sit by PF1P (bits 2-0) and PF2P (bits 5-3).
     fn compose_dual(&self, idx: usize, sprite: Option<(u8, u8)>) -> [u8; 3] {
-        let pf1 = (idx & 1) | (idx >> 1 & 2) | (idx >> 2 & 4);
-        let pf2 = (idx >> 1 & 1) | (idx >> 2 & 2) | (idx >> 3 & 4);
+        let pf1 = (idx & 1) | (idx >> 1 & 2) | (idx >> 2 & 4) | (idx >> 3 & 8);
+        let pf2 = (idx >> 1 & 1) | (idx >> 2 & 2) | (idx >> 3 & 4) | (idx >> 4 & 8);
+        // PF2OF (BPLCON3 bits 12-10) is where playfield 2's colours start: 8 by default, as on the OCS chips (fact A5).
+        let pf2_base = [0usize, 2, 4, 8, 16, 32, 64, 128][usize::from((self.bplcon3 >> 10) & 7)];
         let p1 = (self.bplcon2 & 7).min(4) as u8;
         let p2 = ((self.bplcon2 >> 3) & 7).min(4) as u8;
         let layers = if self.bplcon2 & 0x40 != 0 {
-            [(pf2, 8usize, p2), (pf1, 0, p1)]
+            [(pf2, pf2_base, p2), (pf1, 0, p1)]
         } else {
-            [(pf1, 0, p1), (pf2, 8, p2)]
+            [(pf1, 0, p1), (pf2, pf2_base, p2)]
         };
         for (pf, base, pri) in layers {
             if let Some((reg, group)) = sprite
                 && group < pri
             {
-                return expand(self.colors[usize::from(reg)]);
+                return self.rgb(usize::from(reg));
             }
             if pf != 0 {
-                return expand(self.colors[base + pf]);
+                return self.rgb(base + pf);
             }
         }
         match sprite {
-            Some((reg, _)) => expand(self.colors[usize::from(reg)]),
-            None => expand(self.colors[0]),
+            Some((reg, _)) => self.rgb(usize::from(reg)),
+            None => self.rgb(0),
         }
     }
 
@@ -311,11 +430,6 @@ impl Denise {
         }
         out
     }
-}
-
-/// The three 4-bit channels of a 12-bit colour.
-fn rgb4(c: u16) -> [u8; 3] {
-    [(c >> 8 & 0xF) as u8, (c >> 4 & 0xF) as u8, (c & 0xF) as u8]
 }
 
 /// Where a hires group starts, in hires pixels after four times its colour clock (fact V1; fitted against the reference).

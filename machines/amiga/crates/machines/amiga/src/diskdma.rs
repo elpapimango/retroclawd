@@ -79,7 +79,7 @@ impl DiskDma {
 
     pub fn write_ptr(&mut self, hi: bool, v: u16) {
         if hi {
-            self.ptr = self.ptr & 0xFFFF | u32::from(v & 7) << 16;
+            self.ptr = self.ptr & 0xFFFF | u32::from(v & 0x1F) << 16;
         } else {
             self.ptr = self.ptr & 0xFFFF_0000 | u32::from(v & 0xFFFE);
         }

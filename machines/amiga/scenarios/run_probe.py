@@ -31,6 +31,7 @@ def main():
     ap.add_argument("--frames", type=int, default=300)
     ap.add_argument("--ours", action="store_true")
     ap.add_argument("--cpu", default="68000", help="the processor rcasm assembles the big probe for (the boot block loader is 68000)")
+    ap.add_argument("--asm-cpu", help="the processor name given to rcasm when it differs from --cpu (rcasm has no 68020: write dc.w for the new instructions and run with --cpu 68020 --asm-cpu 68000)")
     ap.add_argument("--ks", default="kick34005.A500")
     ap.add_argument("--model", default="A500")
     ap.add_argument("--opt", action="append", default=[], help="a PUAE core option KEY=VALUE (puae_cpu_model=68040)")
@@ -57,7 +58,7 @@ def main():
     if ".org $30000" in src:
         # a big probe: the boot block loads it from sector 2 to $30000 with trackdisk's DoIO (A1 = the IORequest, A6 = SysBase at boot)
         payload = OUT / f"{name}.payload.bin"
-        run([TOOLS / "rcasm", "--cpu", a.cpu, "-f", "bin", a.probe, "-o", payload, "--force"])
+        run([TOOLS / "rcasm", "--cpu", a.asm_cpu or a.cpu, "-f", "bin", a.probe, "-o", payload, "--force"])
         size = (payload.stat().st_size + 511) // 512 * 512
         loader = OUT / f"{name}.loader.s"
         loader.write_text(

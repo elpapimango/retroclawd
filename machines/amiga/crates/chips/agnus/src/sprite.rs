@@ -63,9 +63,9 @@ impl SpriteDma {
     pub fn write_pt(&mut self, n: usize, hi: bool, v: u16) {
         let p = &mut self.pt[n & 7];
         *p = if hi {
-            (*p & 0xFFFF) | (u32::from(v & 7) << 16)
+            (*p & 0xFFFF) | (u32::from(v & 0x1F) << 16)
         } else {
-            (*p & 0x7_0000) | u32::from(v & 0xFFFE)
+            (*p & 0x1F_0000) | u32::from(v & 0xFFFE)
         };
     }
 
@@ -93,7 +93,7 @@ impl SpriteDma {
         let n = (0..8).find(|&n| slot_hpos(n) == hpos)?;
         let mut word = |pt: &mut u32| {
             let w = read(*pt);
-            *pt = (*pt + 2) & 0x7_FFFE;
+            *pt = (*pt + 2) & 0x1F_FFFE;
             w
         };
         if self.state[n] == State::Wait && vpos == self.vstart[n] {

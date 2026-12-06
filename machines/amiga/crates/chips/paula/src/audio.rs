@@ -67,9 +67,9 @@ impl Audio {
     pub fn write_ptr(&mut self, ch: usize, hi: bool, v: u16) {
         let c = &mut self.ch[ch & 3];
         c.lc = if hi {
-            (c.lc & 0xFFFF) | (u32::from(v & 7) << 16)
+            (c.lc & 0xFFFF) | (u32::from(v & 0x1F) << 16)
         } else {
-            (c.lc & 0x7_0000) | u32::from(v & 0xFFFE)
+            (c.lc & 0x1F_0000) | u32::from(v & 0xFFFE)
         };
     }
 
@@ -137,7 +137,7 @@ impl Audio {
                     ev.irq[n] = true;
                 }
                 c.buf = Some(read(c.ptr));
-                c.ptr = (c.ptr + 2) & 0x7_FFFE;
+                c.ptr = (c.ptr + 2) & 0x1F_FFFE;
                 c.remaining -= 1;
                 if c.remaining == 0 {
                     c.need_reload = true;

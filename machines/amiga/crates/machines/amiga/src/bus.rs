@@ -169,6 +169,7 @@ impl Bus {
         s.drives.validate()?;
         s.keyboard.validate()?;
         s.diskdma.validate()?;
+        s.denise.validate()?;
         self.gayle_id_pos = s.gayle_id_pos;
         self.chip = s.chip;
         self.slow = s.slow;
@@ -257,6 +258,11 @@ impl Bus {
             agnus::Region::Pal => 3_546_895,
             agnus::Region::Ntsc => 3_579_545,
         };
+        let aga = cfg.model == Model::A1200;
+        let mut bitplane = Bitplane::new();
+        bitplane.set_aga(aga);
+        let mut denise = Denise::new();
+        denise.set_aga(aga);
         Self {
             model: cfg.model,
             fast_mode: cfg.execution == crate::config::Execution::Fast,
@@ -275,8 +281,8 @@ impl Bus {
             blitter: crate::blitter::Blitter::new(),
             cc_total: 0,
             blit_end: None,
-            bitplane: Bitplane::new(),
-            denise: Denise::new(),
+            bitplane,
+            denise,
             sprite_dma: agnus::SpriteDma::new(),
             audio: paula::audio::Audio::new(),
             diskdma: crate::diskdma::DiskDma::new(),

@@ -78,7 +78,7 @@ impl Copper {
 
     fn merge(old: u32, hi: bool, v: u16) -> u32 {
         if hi {
-            (old & 0x0000_FFFF) | (u32::from(v & 0x7) << 16)
+            (old & 0x0000_FFFF) | (u32::from(v & 0x1F) << 16)
         } else {
             (old & 0x0007_0000) | u32::from(v & 0xFFFE)
         }
@@ -136,13 +136,13 @@ impl Copper {
             }
             State::Fetch1 => {
                 let ir1 = bus.read_chip(self.pc);
-                self.pc = (self.pc + 2) & 0x7_FFFE;
+                self.pc = (self.pc + 2) & 0x1F_FFFE;
                 self.state = State::Fetch2 { ir1 };
                 CopperAction::None
             }
             State::Fetch2 { ir1 } => {
                 let ir2 = bus.read_chip(self.pc);
-                self.pc = (self.pc + 2) & 0x7_FFFE;
+                self.pc = (self.pc + 2) & 0x1F_FFFE;
                 if ir1 & 1 == 0 {
                     self.state = State::Fetch1;
                     if self.skip {

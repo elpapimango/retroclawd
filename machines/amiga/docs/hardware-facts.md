@@ -199,3 +199,15 @@ Tags as elsewhere: [H] manual, [O] observed in PUAE through probe `p15_blit` (12
 | Z4 | The picture of the last frame (both fields) is in the payload, so the first picture after a load is the saved one | design |
 
 Not observed: the 68040 MMU tables (PUAE's translation was not probed), the exact line F frame size, the 68008 (no reference core has one).
+
+## AGA video (A, Task 7; A1200, PUAE, Kickstart 3.1 40.68)
+
+| # | Fact | Source | Evidence |
+|---|---|---|---|
+| A1 | The AGA palette has 256 entries of 24 bits. BPLCON3 bits 15-13 pick the bank of 32 registers a write to COLOR00-COLOR31 names (entry = bank * 32 + n). With LOCT (BPLCON3 bit 9) clear a write sets the high nibble of each component and copies it into the low nibble (`$0F7` gives `$00FF77`); with LOCT set it sets only the low nibbles and leaves the high ones. A 12-bit machine's write is a LOCT-clear write to bank 0 | [O] | p50_aga_col (0 pixels differ) |
+| A2 | BPLCON0 bit 4 (BPU3) with bits 14-12 clear selects eight bitplanes; BPL7PT/BPL8PT are `$0F8`-`$0FE`, BPL7DAT/BPL8DAT `$11C`/`$11E`; pointers are 21 bits wide in AGA (the high word registers keep bits 4-0) | [H] | HowToCode AGA page, amifb notes; Kickstart 3.1 draws its screen with them |
+| A3 | Kickstart 3.1 leaves FMODE 0, BPLCON3 `$0C00` (border blank, bank 0, sprite resolution 140 ns), BPLCON4 `$0011` (sprite colour banks 16/16) | [O] | debug state at frame 700 |
+| A4 | HAM8 (HAM with eight planes): the low two bits of the index are the command (00 load palette entry index >> 2, 01 modify blue, 10 modify red, 11 modify green), the top six bits replace the top six bits of the component; BPLAM (BPLCON4 bits 15-8) is XORed with the index. Dual playfield with eight planes: playfield 2 colours start at base 8 for the default PF2OF (table 0, 2, 4, 8, 16, 32, 64, 128) | [H?] | amifb notes; not yet compared in PUAE |
+| A5 | ECS/AGA big blit: BLTSIZV (`$05C`, 15 bits, 0 means 32768) then BLTSIZH (`$05E`, 11 bits, 0 means 2048) starts the blit; the old BLTSIZE (`$058`) still works | [H] | HRM ECS notes; Kickstart 3.1 uses both |
+| A6 | The 68EC020 address bus is 24 bits; 68020-only integer instructions (MULx.L with 64-bit result, DIVx.L with 64-bit dividend, the eight bit-field instructions in registers and memory, EXTB.L, scaled indexing) give PUAE's results on 600 random cases (`gen_cpu020_probe.py`, seeds 1-7) | [O] | p51_cpu020 |
+

@@ -29,7 +29,12 @@ fn main() {
     if std::env::var("REGION").is_ok_and(|r| r.eq_ignore_ascii_case("ntsc")) {
         cfg.region = amiga::Region::Ntsc;
     }
-    let mut m = Amiga::new(cfg).unwrap_or_else(|e| panic!("{e}"));
+    let mut m = if std::env::var_os("ANYKS").is_some() {
+        Amiga::new_unhashed(cfg)
+    } else {
+        Amiga::new(cfg)
+    }
+    .unwrap_or_else(|e| panic!("{e}"));
     if let Ok(path) = std::env::var("ADF") {
         // ADF=file: a disk in DF0 as if it had been there since power-on
         m.insert_disk_loaded(0, std::fs::read(path).expect("read ADF"))
