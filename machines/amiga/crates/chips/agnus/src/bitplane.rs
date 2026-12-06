@@ -13,6 +13,8 @@ pub struct Bitplane {
     pub ddfstop: u16,
     pub diwstrt: u16,
     pub diwstop: u16,
+    /// DIWHIGH once written (ECS and AGA, fact V19); a write of DIWSTRT or DIWSTOP drops it.
+    diwhigh: Option<u16>,
     /// BPLCON0: bit 15 HIRES, bits 14-12 BPU, bit 11 HAM, bit 10 DBLPF, bit 9 COLOR, bit 2 LACE.
     pub bplcon0: u16,
     /// Inside the vertical display window on the current line.
@@ -47,6 +49,7 @@ impl Bitplane {
             ddfstop: 0,
             diwstrt: 0,
             diwstop: 0,
+            diwhigh: None,
             bplcon0: 0,
             v_active: false,
             fetched: false,
@@ -89,11 +92,30 @@ impl Bitplane {
         self.bplcon0 & 0x8000 != 0
     }
 
-    /// First and last vertical line of the window (fact D3): the start is V7-V0 of DIWSTRT (V8 = 0), the stop is V7-V0 of DIWSTOP with V8 the inverse of V7.
+    pub fn write_diwstrt(&mut self, v: u16) {
+        self.diwstrt = v;
+        self.diwhigh = None;
+    }
+
+    pub fn write_diwstop(&mut self, v: u16) {
+        self.diwstop = v;
+        self.diwhigh = None;
+    }
+
+    /// DIWHIGH: bits 2-0 are V10-V8 of the start, bit 5 H8 of the start, bits 10-8 V10-V8 of the stop and bit 13 H8 of the stop (fact V19).
+    pub fn write_diwhigh(&mut self, v: u16) {
+        self.diwhigh = Some(v);
+    }
+
+    /// First and last vertical line of the window (fact D3): V7-V0 of DIWSTRT and DIWSTOP; V8 of the start is 0 and V8 of the stop the inverse
+    /// of V7, unless DIWHIGH was written after them and gives V10-V8 (fact V19).
     #[must_use]
     pub fn v_window(&self) -> (u16, u16) {
         let start = self.diwstrt >> 8;
         let stop_lo = self.diwstop >> 8;
+        if let Some(h) = self.diwhigh {
+            return (start | (h & 7) << 8, stop_lo | (h >> 8 & 7) << 8);
+        }
         let stop = if stop_lo & 0x80 == 0 {
             stop_lo | 0x100
         } else {
@@ -102,9 +124,15 @@ impl Bitplane {
         (start, stop)
     }
 
-    /// First and last horizontal position of the window in lores pixels (fact D4): H8 is 0 for the start and 1 for the stop.
+    /// First and last horizontal position of the window in lores pixels (fact D4): H8 is 0 for the start and 1 for the stop, or DIWHIGH's.
     #[must_use]
     pub fn h_window(&self) -> (u16, u16) {
+        if let Some(h) = self.diwhigh {
+            return (
+                self.diwstrt & 0xFF | (h >> 5 & 1) << 8,
+                self.diwstop & 0xFF | (h >> 13 & 1) << 8,
+            );
+        }
         (self.diwstrt & 0xFF, 0x100 | (self.diwstop & 0xFF))
     }
 

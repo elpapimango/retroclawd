@@ -173,8 +173,8 @@ impl Bus {
             0x86 => self.copper.write_cop2lc(false, w),
             0x88 => self.copper.strobe_cop1(),
             0x8A => self.copper.strobe_cop2(),
-            0x8E => self.bitplane.diwstrt = w,
-            0x90 => self.bitplane.diwstop = w,
+            0x8E => self.bitplane.write_diwstrt(w),
+            0x90 => self.bitplane.write_diwstop(w),
             0x92 => self.bitplane.ddfstrt = w & 0xFE,
             0x94 => self.bitplane.ddfstop = w & 0xFE,
             0x96 => {
@@ -213,6 +213,11 @@ impl Bus {
                 self.shadow[(o / 2) as usize] = w;
                 self.denise.write_bplcon4(w);
             }
+            // DIWHIGH takes effect on the ECS and AGA chips (fact V19, [O]: the A1200's Kickstart 3.1 blanks the window with it).
+            0x1E4 if matches!(self.model, Model::A500Plus | Model::A1200) => {
+                self.shadow[(o / 2) as usize] = w;
+                self.bitplane.write_diwhigh(w);
+            }
             0x11C..=0x11E | 0x1C0..=0x1EE | 0x1FC if self.model == Model::A1200 => {
                 self.shadow[(o / 2) as usize] = w;
             }
@@ -220,7 +225,6 @@ impl Bus {
             // insert-disk screen in the reference's A500 this way). The other ECS registers still stop the machine.
             0x1DC => self.shadow[(o / 2) as usize] = w,
             // The ECS Agnus' DIWHIGH and BEAMCON0 are stored (fact V13, [H?]: no effect yet).
-            0x1E4 if self.model == Model::A500Plus => self.shadow[(o / 2) as usize] = w,
             0x180..=0x1BE => self.denise.write_color(((o - 0x180) / 2) as usize, w),
             // Registers whose effect arrives with a later slice are stored; the ones that would change memory or the picture stop the machine
             // when they are used (the blitter and sprite DMA checks are in `blitter_start` and `sprite_check`).
