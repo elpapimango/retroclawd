@@ -174,6 +174,16 @@ impl Amiga {
         }
     }
 
+    /// The audio produced since the last call: interleaved stereo 16-bit at `mixer::RATE`.
+    pub fn drain_audio(&mut self) -> Vec<i16> {
+        self.bus.mixer.drain()
+    }
+
+    /// The bytes the program sent through the serial port since the last call (nothing is connected to the line).
+    pub fn take_serial_out(&mut self) -> Vec<u8> {
+        self.bus.uart.take_sent()
+    }
+
     /// Runs one instruction; returns the 68000 clocks it took (0 when the machine is stopped).
     pub fn step(&mut self) -> u32 {
         if self.bus.stop.is_some() {

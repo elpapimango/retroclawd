@@ -8,6 +8,7 @@ pub mod config;
 pub mod custom;
 pub mod drive;
 pub mod machine;
+pub mod mixer;
 pub mod regnames;
 
 pub use bus::Bus;

@@ -45,8 +45,31 @@ fn main() {
         }
         m.inject_program(at, &std::fs::read(path).expect("read INJECT"), 0x7_F000);
     }
+    let mut audio: Vec<i16> = Vec::new();
     while m.frames() < frames && m.stopped().is_none() {
         m.run_frame();
+        if std::env::var("AUDIOOUT").is_ok() {
+            audio.extend(m.drain_audio());
+        }
+    }
+    if let Ok(path) = std::env::var("AUDIOOUT") {
+        // a 16-bit stereo WAV at the mixer's rate
+        let data: Vec<u8> = audio.iter().flat_map(|s| s.to_le_bytes()).collect();
+        let mut w = Vec::new();
+        w.extend(b"RIFF");
+        w.extend((36 + data.len() as u32).to_le_bytes());
+        w.extend(b"WAVEfmt ");
+        w.extend(16u32.to_le_bytes());
+        w.extend(1u16.to_le_bytes());
+        w.extend(2u16.to_le_bytes());
+        w.extend(amiga::mixer::RATE.to_le_bytes());
+        w.extend((amiga::mixer::RATE * 4).to_le_bytes());
+        w.extend(4u16.to_le_bytes());
+        w.extend(16u16.to_le_bytes());
+        w.extend(b"data");
+        w.extend((data.len() as u32).to_le_bytes());
+        w.extend(data);
+        std::fs::write(path, w).expect("write AUDIOOUT");
     }
     if let Some(report) = m.take_stop_report() {
         println!("{report}");

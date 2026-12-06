@@ -41,8 +41,8 @@ impl Bus {
             0x0E => self.denise.read_clxdat(),
             0x10 => self.adkcon,
             0x16 => self.potgor(),
-            // SERDATR: transmit buffer and shift register empty, RXD high (fact R3, observed).
-            0x18 => 0x3800,
+            // SERDATR: transmit buffer and shift register state, RXD high with nothing connected (facts R3, Y10).
+            0x18 => self.uart.serdatr(),
             // DSKBYTR: no disk data (fact R3).
             0x1A => 0x0000,
             0x1C => self.ints.intenar(),
@@ -123,6 +123,20 @@ impl Bus {
             0x74 => self.blitter.adat = w,
             0x58 => self.blitter_start(w),
             0x98 => self.denise.write_clxcon(w),
+            0x30 => self.uart.write_serdat(w),
+            0x32 => self.uart.write_serper(w),
+            // The four audio channels (facts Y1-Y9): LCH, LCL, LEN, PER, VOL, DAT at $A0 + 16 n.
+            0xA0..=0xDA if (o & 0xF) <= 0xA => {
+                let n = usize::from((o - 0xA0) / 16);
+                match o & 0xF {
+                    0 => self.audio.write_ptr(n, true, w),
+                    2 => self.audio.write_ptr(n, false, w),
+                    4 => self.audio.write_len(n, w),
+                    6 => self.audio.write_per(n, w),
+                    8 => self.audio.write_vol(n, w),
+                    _ => self.audio.write_dat(n, w),
+                }
+            }
             // The sprite pointers and the eight sprites' position, control and data registers (facts S1-S9).
             0x120..=0x13E => self
                 .sprite_dma
@@ -141,7 +155,10 @@ impl Bus {
             0x90 => self.bitplane.diwstop = w,
             0x92 => self.bitplane.ddfstrt = w & 0xFE,
             0x94 => self.bitplane.ddfstop = w & 0xFE,
-            0x96 => self.dmacon.write(w),
+            0x96 => {
+                self.dmacon.write(w);
+                self.audio_dma();
+            }
             0x9A => self.ints.write_intena(w),
             0x9C => self.ints.write_intreq(w),
             0x9E => {
@@ -151,6 +168,7 @@ impl Bus {
                 } else {
                     self.adkcon &= !b;
                 }
+                self.audio.set_adkcon(self.adkcon);
             }
             0x100 => {
                 self.bitplane.bplcon0 = w;
@@ -174,14 +192,11 @@ impl Bus {
             0x20
             | 0x22
             | 0x26
-            | 0x30
-            | 0x32
             | 0x36..=0x3E
             | 0x5A..=0x5E
             | 0x68..=0x6E
             | 0x76
             | 0x7E
-            | 0xA0..=0xDA
             | 0x110..=0x11A
             | 0x8C
             | 0x1FE => self.shadow[(o / 2) as usize] = w,
@@ -190,6 +205,17 @@ impl Bus {
                 reg_name(o)
             )),
         }
+    }
+
+    /// The audio channels whose DMA is on: DMAEN and the channel's bit (fact Y1).
+    fn audio_dma(&mut self) {
+        let mut mask = 0;
+        for n in 0..4u16 {
+            if self.dmacon.enabled(1 << n) {
+                mask |= 1 << n;
+            }
+        }
+        self.audio.set_dma(mask);
     }
 
     fn blitter_start(&mut self, w: u16) {
@@ -249,6 +275,29 @@ impl Bus {
         if let CopperAction::Write { reg, value } = action {
             self.write_reg(reg, value);
         }
+        // Audio: the channels' DMA slots and the output of this colour clock
+        let ev = {
+            let chip = &self.chip;
+            let m = chip.len() as u32 - 1;
+            self.audio.colour_clock(hpos, |a| {
+                let i = (a & m & !1) as usize;
+                u16::from(chip[i]) << 8 | u16::from(chip[i + 1])
+            })
+        };
+        for (n, f) in ev.irq.iter().enumerate() {
+            if *f {
+                self.ints.raise(paula::bit::AUD0 + n as u8);
+            }
+        }
+        self.uart.colour_clock();
+        if self.uart.take_tbe() {
+            self.ints.raise(paula::bit::TBE);
+        }
+        let (l, r) = self.audio.sample();
+        let (level, driven) = self.cia_a.port_a_output();
+        // the power LED, and with it the second filter, is lit while PA1 is driven low or not driven at all (fact Y9)
+        self.mixer.set_led(driven & 2 == 0 || level & 2 == 0);
+        self.mixer.push(l, r);
         // Sprite DMA
         let spr = {
             let chip = &self.chip;

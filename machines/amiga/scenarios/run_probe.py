@@ -37,6 +37,7 @@ def main():
     ap.add_argument("--chip", default="1")
     ap.add_argument("--slow", default="4")
     ap.add_argument("--fast", default="1")
+    ap.add_argument("--audio", action="store_true", help="also record the audio (PUAE: target/amiga/<probe>.puae.wav; ours: <probe>.ours.raw, 16-bit stereo)")
     ap.add_argument("--compare-frame", action="store_true", help="also compare the pictures (PUAE PNG against ours, compare_frame.py)")
     ap.add_argument("--from", dest="start", type=lambda s: int(s, 0), default=0x40000)
     ap.add_argument("--len", type=lambda s: int(s, 0), default=0x100)
@@ -65,7 +66,7 @@ def main():
         run([sys.executable, HERE / "make_probe_adf.py", binf, adf])
     run([sys.executable, REPO / "rctools" / "scripts" / "capture_amiga_puae.py", a.model, a.ks, "--frames", str(a.frames),
          "--chip", a.chip, "--slow", a.slow, "--fast", a.fast, "--adf", adf, "--out-ram", puae]
-        + [x for o in a.opt for x in ("--opt", o)] + (["--out-frame", str(png)] if a.compare_frame else []))
+        + [x for o in a.opt for x in ("--opt", o)] + (["--out-frame", str(png)] if a.compare_frame else []) + (["--out-audio", str(OUT / f"{name}.puae.wav")] if a.audio else []))
     p = puae.read_bytes()[a.start:a.start + a.len]
     print(f"PUAE   {a.start:#x}: {p.hex()}")
     if not a.ours:
@@ -87,6 +88,8 @@ def main():
         raise SystemExit("--ours needs RC_KICKSTART (the Kickstart file)")
     # no floppy emulation yet: the probe code is injected after Kickstart has started (Amiga::inject_program); the ADF is for the reference only
     env = dict(os.environ, KS=key, INJECT=str(payload if ".org $30000" in src else binf), FRAMES=str(a.frames), RAMOUT=str(ours), FRAMEOUT=str(ppm))
+    if a.audio:
+        env["AUDIOOUT"] = str(OUT / f"{name}.ours.wav")
     run(["cargo", "run", "--release", "-q", "-p", "amiga", "--example", "probe"], cwd=REPO, env=env)
     o = ours.read_bytes()[a.start:a.start + a.len]
     print(f"ours   {a.start:#x}: {o.hex()}")

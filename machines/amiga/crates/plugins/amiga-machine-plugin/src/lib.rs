@@ -128,7 +128,7 @@ fn metadata() -> MachineMetadata {
         machine_id: AMIGA_500.to_string(),
         model: Some("A500 (OCS)".to_string()),
         region: Some("pal".to_string()),
-        notes: vec!["Runs Kickstart to the insert-disk screen; no disk, audio, keyboard, sprites or blitter-timing yet (Amiga slices 1-3)".to_string()],
+        notes: vec!["Runs Kickstart to the insert-disk screen; audio and sprites; no disk, keyboard or mouse yet".to_string()],
         frame_rate: (CLOCK_HZ as u32, FRAME_CLOCKS),
         // The 720 x 287 canvas is hires pixels on non-interlaced lines: a pixel is half as wide as it is tall on a 4:3 monitor (owner's decision 2026-12-04).
         pixel_aspect: (1, 2),
@@ -315,7 +315,11 @@ fn handle_machine_command(
         MachineCommand::DrainAudio => Ok(MachineResponse::AudioPcm {
             channels: 2,
             sample_rate: machine::AUDIO_SAMPLE_RATE,
-            samples: Vec::new(),
+            samples: m
+                .drain_audio()
+                .into_iter()
+                .map(|v| f32::from(v) / 32768.0)
+                .collect(),
         }),
         // Input arrives with the keyboard (CIA-A serial port) and the mouse/joystick ports; until then it is accepted and dropped.
         MachineCommand::KeyEvent { .. }
