@@ -537,9 +537,9 @@ impl Amiga {
             // The short field has one line less: the last canvas line of the field is blank (fact V9).
             let blank = lace && ry == short_lines && y_out % 2 == 1;
             for x in 0..CANVAS_W {
-                // The reference's two right-most columns are black (fact D3, [O]; its cause is not known).
+                // The reference's OCS A500 shows two black right-most columns (fact D3, [O]; its cause is not known); the ECS A500 Plus does not.
                 out.push(
-                    if blank || (x >= CANVAS_W - 2 && self.bus.model != crate::config::Model::A1200)
+                    if blank || (x >= CANVAS_W - 2 && self.bus.model == crate::config::Model::A500)
                     {
                         0
                     } else {
