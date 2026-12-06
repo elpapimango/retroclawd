@@ -12,11 +12,11 @@ A500 exit table (2026-12-06, branch `amiga-a500-usable`): sprites and collisions
 Picture probes are generated: `scenarios/gen_picture_probe.py NAME --bplcon0 HEX ...` writes `probes/NAME.s`; `run_probe.py PROBE.s --compare-frame --ours` leaves `target/amiga/NAME.puae.ppm`
 and `.payload.bin`, which `tests/picture_vs_puae.rs` replays (needs `KS` = Kickstart 1.3, `KS204` for the 2.04 screen). `run_probe.py --model A500PLUS --ks kick37175.A500 --chip 2` runs the ECS probes.
 Disk sweep: `scenarios/sweep.py` (RomM platform `amiga`; results in `docs/sweep-a500.md`). Fuzz: `cd crates/machines/amiga/fuzz && cargo +nightly fuzz run state_load|adf_from_bytes|custom_write_sequence`
-(Windows needs the MSVC ASan runtime directory on PATH, e.g. `.../VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64`); 60 s each, no finding. Known gaps: V13/V14 (DIWHIGH, BEAMCON0, SHRES stored only), V17 (hires DDFSTRT $38), 1.5x real time (`docs/benchmarks.md`).
+(Windows needs the MSVC ASan runtime directory on PATH, e.g. `.../VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64`); 60 s each, no finding. Known gaps: V13/V14 (BEAMCON0, SHRES stored only), 1.5x real time (`docs/benchmarks.md`).
 Edit CRLF files with a script that reads `newline=''`; `cargo fmt --all` before committing.
 
 A1200 (2026-12-06, branch `amiga-a500-usable`, Tasks 7-8): `amiga-1200` (AGA, 68EC020 from `rc-m68k`, 2 MiB chip + 2 MiB fast, Kickstart 3.1 40.68 from RomM firmware 286; run
 probes with `run_probe.py --model A1200 --ks kick40068.A1200 --chip 2 --slow 0 --fast 2`). In: the 256-entry 24-bit palette with BPLCON3 bank and LOCT (fact A1), eight planes and 21-bit DMA
 pointers (A2), BPLCON3/4 stored and used, HAM8, BPLAM and PF2OF (A4, unverified), the big blit BLTSIZV/BLTSIZH (A5), the 68020 integer instructions (A6, `gen_cpu020_probe.py` vs the reference: 0 of 700 cases).
-Not in: FMODE fetch widths 1-3 and wide sprites (FMODE is stored only), SHRES, and the Kickstart 3.1 screen is not equal to the reference's (manifest S1 known gap, `docs/questions.md` "A1200 screen"; probes p53-p58
+Not in: FMODE fetch widths 1-3 and wide sprites (FMODE is stored only), SHRES, and the Kickstart 3.1 screen differs in 4338 pixels (logo equal; ROM text lines not drawn, floppy icon phase; manifest S1 known gap, `docs/questions.md` "A1200 screen"; probes p53-p58
 show that the reference's A1200 keeps bitplane pointers running from frame to frame, so picture probes there are right only at the first displayed frame). Manifest `amiga-1200.manifest.toml`: 3 pass, 1 known gap.
