@@ -40,9 +40,9 @@ impl Blitter {
     pub fn write_ptr(&mut self, ch: usize, hi: bool, v: u16) {
         let p = &mut self.pt[ch];
         *p = if hi {
-            (*p & 0xFFFF) | (u32::from(v & 7) << 16)
+            (*p & 0xFFFF) | (u32::from(v & 0x1F) << 16)
         } else {
-            (*p & 0x7_0000) | u32::from(v & 0xFFFE)
+            (*p & 0x1F_0000) | u32::from(v & 0xFFFE)
         };
     }
 
@@ -113,8 +113,8 @@ impl Blitter {
                 if dec {
                     if *x_bit == 0 {
                         *x_bit = 15;
-                        *cpt = cpt.wrapping_sub(2) & 0x7_FFFE;
-                        *dpt = dpt.wrapping_sub(2) & 0x7_FFFE;
+                        *cpt = cpt.wrapping_sub(2) & 0x1F_FFFE;
+                        *dpt = dpt.wrapping_sub(2) & 0x1F_FFFE;
                     } else {
                         *x_bit -= 1;
                     }
@@ -122,16 +122,16 @@ impl Blitter {
                     *x_bit += 1;
                     if *x_bit == 16 {
                         *x_bit = 0;
-                        *cpt = (*cpt + 2) & 0x7_FFFE;
-                        *dpt = (*dpt + 2) & 0x7_FFFE;
+                        *cpt = (*cpt + 2) & 0x1F_FFFE;
+                        *dpt = (*dpt + 2) & 0x1F_FFFE;
                     }
                 }
             };
             let mut y_changed = false;
             let mut step_y = |dec: bool, cpt: &mut u32, dpt: &mut u32| {
                 let m = if dec { -rowmod } else { rowmod };
-                *cpt = (*cpt as i32 + m) as u32 & 0x7_FFFE;
-                *dpt = (*dpt as i32 + m) as u32 & 0x7_FFFE;
+                *cpt = (*cpt as i32 + m) as u32 & 0x1F_FFFE;
+                *dpt = (*dpt as i32 + m) as u32 & 0x1F_FFFE;
                 y_changed = true;
             };
             if sign {
@@ -153,7 +153,7 @@ impl Blitter {
                 onedot_done = false;
             }
         }
-        self.pt[A] = self.pt[A] & 0x7_0000 | u32::from(apt as u16);
+        self.pt[A] = self.pt[A] & 0x1F_0000 | u32::from(apt as u16);
         self.pt[C] = cpt;
         self.pt[D] = dpt;
         self.con0 = self.con0 & 0x0FFF | (x_bit as u16) << 12;
@@ -191,15 +191,15 @@ impl Blitter {
             for col in 0..w {
                 if use_ch[A] {
                     self.adat = rd(mem, self.pt[A]);
-                    self.pt[A] = (self.pt[A] as i32 + step) as u32 & 0x7_FFFE;
+                    self.pt[A] = (self.pt[A] as i32 + step) as u32 & 0x1F_FFFE;
                 }
                 if use_ch[B] {
                     self.bdat = rd(mem, self.pt[B]);
-                    self.pt[B] = (self.pt[B] as i32 + step) as u32 & 0x7_FFFE;
+                    self.pt[B] = (self.pt[B] as i32 + step) as u32 & 0x1F_FFFE;
                 }
                 if use_ch[C] {
                     self.cdat = rd(mem, self.pt[C]);
-                    self.pt[C] = (self.pt[C] as i32 + step) as u32 & 0x7_FFFE;
+                    self.pt[C] = (self.pt[C] as i32 + step) as u32 & 0x1F_FFFE;
                 }
                 // The first word mask applies to the first word fetched, the last word mask to the last (reversed roles in descending mode,
                 // but the first word fetched is still "first": HRM "Descending Mode").
@@ -247,7 +247,7 @@ impl Blitter {
                         mem[i + 1] = v as u8;
                     }
                     pending = Some((self.pt[D], d));
-                    self.pt[D] = (self.pt[D] as i32 + step) as u32 & 0x7_FFFE;
+                    self.pt[D] = (self.pt[D] as i32 + step) as u32 & 0x1F_FFFE;
                 }
             }
             // The modulos: added in ascending mode, subtracted in descending mode, for the channels that are used.
@@ -255,7 +255,7 @@ impl Blitter {
                 if use_ch[ch] {
                     let m = i32::from(self.modulo[ch]);
                     self.pt[ch] =
-                        (self.pt[ch] as i32 + if desc { -m } else { m }) as u32 & 0x7_FFFE;
+                        (self.pt[ch] as i32 + if desc { -m } else { m }) as u32 & 0x1F_FFFE;
                 }
             }
         }

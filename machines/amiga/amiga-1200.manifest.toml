@@ -1,0 +1,45 @@
+machine = "amiga-1200"
+# Kickstart 3.1 (40.68, SHA-1 e2154572...) from `--firmware auto` (RomM firmware 286 or the cache); never committed.
+args = ["--firmware", "auto"]
+
+[reference]
+emulator = "PUAE (libretro core in RetroArch)"
+version = "see rctools/scripts/capture_amiga_puae.py"
+command = "rctools/scripts/capture_amiga_puae.py A1200 kick40068.A1200 --frames 700 --chip 2 --slow 0 --fast 2 --out-frame OUT.png   (A1200, 2 MiB chip + 2 MiB fast, no disk)"
+
+# S1: the Kickstart 3.1 insert-disk screen after 700 frames: a rainbow tick, "3.1 ROM 40.068 / Copyright @ 1985-1993 / Commodore-Amiga, Inc. /
+# All Rights Reserved." and a floppy symbol. KNOWN GAP: the picture here has the pieces of the same images in other places (the whole
+# picture is shifted and wrapped along its 70-byte lines and the text is missing). The palette (fact A1), the blitter table (p15) and the
+# 68020 integer instructions (A6, 600 random cases) agree with the reference by probes, so the cause is not found yet; see docs/questions.md
+# (A1200 screen) for what was ruled out.
+[[scenario]]
+id = "S1-boot-kickstart31"
+kind = "screen"
+frames = 700
+golden = "amiga-1200/S1-kickstart31.png"
+golden_sha256 = "d522c83baf291bff20bdaef4e9bd66385d9a1766fe68c73067e1b18ae27a1a23"
+compare = { mode = "similarity", max_mad = 1.0, reason = "the reference converts the 4-bit colours with its own curve (at most 4 per channel from ours); the picture is otherwise expected to be identical" }
+status = "known-gap"
+gap = { reason = "the Kickstart 3.1 screen is drawn with its logo and floppy in the wrong places and without the text: about 15 700 of 206 640 pixels differ beyond 6 per channel", evidence = "2026-12-06: the first picture to differ is at frame 250; ours is the same image shifted right by 145 pixels and wrapped along the 70-byte lines; the blitter's table (p15, descending, fill and line cases) and the AGA palette (p50) agree with the reference on the A1200 by probes; 600 random 68020 cases (MULx.L, DIVx.L, bit fields, EXTB, scaled index, unaligned accesses) agree; the probes' own bitplane pointer reload by the Copper has no effect in the reference's A1200 (pointers keep running from frame to frame), which blocks picture probes: docs/questions.md" }
+
+# S6: a PAL frame is 313 lines of 227 colour clocks (fact B1). The 68EC020's clocks are an estimate (docs/questions.md), so the tolerance is the longest instruction.
+[[scenario]]
+id = "S6-frame-length"
+kind = "timing"
+frames = 100
+cycles_per_frame = 142102
+cycles_tolerance = 400
+
+# S5: two fresh runs save the same state and a run that loads it goes on to the same state as a fresh run (the palette, eight planes and the 68020 are in it).
+[[scenario]]
+id = "S5-state-round-trip"
+kind = "state"
+frames = 400
+more_frames = 100
+
+[[scenario]]
+id = "S5F-state-round-trip-fast"
+kind = "state"
+args = ["--execution-mode", "fast"]
+frames = 400
+more_frames = 100

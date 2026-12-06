@@ -24,12 +24,25 @@ pub const KICKSTARTS: [(&str, &str); 4] = [
     ),
 ];
 
+/// How closely the machine keeps time (fact Z1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Execution {
+    /// Every device at its own rate (the default).
+    #[default]
+    Accurate,
+    /// A blit is busy for one colour clock and a disk transfer completes where it starts; the picture, the audio and the processor are as in
+    /// `Accurate`. A program that times itself against the blitter or the disk rate may differ.
+    Fast,
+}
+
 /// The machine the configuration describes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Model {
     /// OCS chip set, 68000 (bus-cycle exact core).
     #[default]
     A500,
+    /// ECS chip set (8372A Agnus, 8373 Denise), 68000: the A500 Plus (facts V11, V12).
+    A500Plus,
     /// AGA chip set, 68EC020 (24-bit address bus), Gayle.
     A1200,
 }
@@ -42,6 +55,9 @@ pub struct Config {
     pub fast_kib: u32,
     pub region: Region,
     pub model: Model,
+    /// The clock's start time, Unix seconds (default 2000-01-01 00:00:00 UTC, so a run is reproducible).
+    pub rtc_time: i64,
+    pub execution: Execution,
 }
 
 impl Config {
@@ -55,6 +71,19 @@ impl Config {
             fast_kib: 1024,
             region: Region::Pal,
             model: Model::A500,
+            rtc_time: crate::rtc::DEFAULT_TIME,
+            execution: Execution::Accurate,
+        }
+    }
+
+    /// An A500 Plus: the ECS chip set and 1 MiB of chip RAM, no slow RAM, 1 MiB fast (fact V12; the machine's own boards).
+    #[must_use]
+    pub fn a500_plus(kickstart: Vec<u8>) -> Self {
+        Self {
+            chip_kib: 1024,
+            slow_kib: 0,
+            model: Model::A500Plus,
+            ..Self::a500(kickstart)
         }
     }
 
@@ -68,6 +97,8 @@ impl Config {
             fast_kib: 2048,
             region: Region::Pal,
             model: Model::A1200,
+            rtc_time: crate::rtc::DEFAULT_TIME,
+            execution: Execution::Accurate,
         }
     }
 
@@ -98,6 +129,10 @@ impl Config {
             Model::A500 => (
                 self.chip_kib == 512,
                 "only 512 is supported on the OCS chip set",
+            ),
+            Model::A500Plus => (
+                matches!(self.chip_kib, 512 | 1024),
+                "512 or 1024 on the ECS chip set",
             ),
             Model::A1200 => (
                 matches!(self.chip_kib, 512 | 1024 | 2048),

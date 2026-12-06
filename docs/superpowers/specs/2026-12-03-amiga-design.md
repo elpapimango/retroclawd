@@ -1,6 +1,6 @@
 # Amiga 500, 1200, then CDTV and CD32: design
 
-Status: **draft for owner approval** (revised 2026-12-03: stock hardware only). No implementation code written.
+Status: **A500 usable 2026-12-06** (branch `amiga-a500-usable`, plan `docs/superpowers/plans/2026-12-05-amiga-a500-usable.md`: sprites, audio, floppies, input, clock, NTSC, picture modes, ECS A500 Plus, save states, fast mode, fuzz, sweep). The A1200 (AGA) is the next plan. Original status: draft for owner approval (revised 2026-12-03: stock hardware only).
 
 Brief (owner, 2026-12-03): add the Amiga 500 and the Amiga 1200, then the CDTV and the CD32. Kickstart **1.3 and 2.04 on the A500, 3.1 on the
 A1200**. Stock hardware first: **no hard disk, no 68030 or 68040, no accelerators**. Once these boot and run games, next steps are decided then.

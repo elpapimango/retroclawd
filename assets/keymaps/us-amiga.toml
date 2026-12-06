@@ -1,0 +1,19 @@
+# US keyboard -> Commodore Amiga 500, with a joystick on the keyboard.
+#
+# The Amiga keyboard has the US key positions, so the symbolic layout (what a key types decides which Amiga key it presses) needs no
+# bindings. This file adds the games' joystick: the arrow keys are joystick port 2 (the Amiga's joystick port, `Joy1*`), Right Ctrl and
+# Right Alt are its first and second button. The cursor keys then no longer move the Amiga's text cursor: use the plain `us` keymap when
+# you type rather than play.
+#
+# Use it by name: `retroclawd amiga-500 --keymap us-amiga` or `[machines.amiga-500.input] keymap = "us-amiga"`.
+# `retroclawd amiga-500 --list-keys` lists every key name.
+
+layout = "symbolic"
+
+[machines.amiga-500.keys]
+KC_UP = "Joy1Up"
+KC_DOWN = "Joy1Down"
+KC_LEFT = "Joy1Left"
+KC_RGHT = "Joy1Right"
+KC_RCTL = "Joy1Fire1"
+KC_RALT = "Joy1Fire2"

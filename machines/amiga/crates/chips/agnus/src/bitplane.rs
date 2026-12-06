@@ -4,7 +4,9 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Bitplane {
-    pt: [u32; 6],
+    pt: [u32; 8],
+    /// The AGA Alice: eight planes (BPLCON0 bit 4 is BPU3), BPL7PT and BPL8PT (fact A2).
+    aga: bool,
     mod1: i16,
     mod2: i16,
     pub ddfstrt: u16,
@@ -37,7 +39,8 @@ impl Bitplane {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            pt: [0; 6],
+            pt: [0; 8],
+            aga: false,
             mod1: 0,
             mod2: 0,
             ddfstrt: 0,
@@ -53,9 +56,9 @@ impl Bitplane {
     pub fn write_bplpt(&mut self, plane: usize, hi: bool, v: u16) {
         let p = &mut self.pt[plane];
         *p = if hi {
-            (*p & 0xFFFF) | (u32::from(v & 7) << 16)
+            (*p & 0xFFFF) | (u32::from(v & 0x1F) << 16)
         } else {
-            (*p & 0x7_0000) | u32::from(v & 0xFFFE)
+            (*p & 0x1F_0000) | u32::from(v & 0xFFFE)
         };
     }
 
@@ -67,9 +70,17 @@ impl Bitplane {
         }
     }
 
+    /// Selects the AGA Alice (eight planes).
+    pub fn set_aga(&mut self, aga: bool) {
+        self.aga = aga;
+    }
+
     #[must_use]
     pub fn planes(&self) -> u8 {
         let n = ((self.bplcon0 >> 12) & 7) as u8;
+        if self.aga && self.bplcon0 & 0x10 != 0 {
+            return 8;
+        }
         if self.hires() { n.min(4) } else { n.min(6) }
     }
 
@@ -124,26 +135,24 @@ impl Bitplane {
         if n == 0 || !self.v_active || hpos < self.ddfstrt {
             return None;
         }
-        let (group, last_group_start) = if self.hires() {
-            (4u16, self.ddfstop)
-        } else {
-            (8u16, self.ddfstop)
-        };
-        // The groups start at DDFSTRT and every `group` clocks while at or before DDFSTOP (fact D7).
+        // The fetch comes in blocks of eight colour clocks from DDFSTRT, the last starting at or before DDFSTOP (fact D7); a hires block holds two
+        // groups of four (two words of each plane), a lores block one of eight (fact V1).
         let rel = hpos - self.ddfstrt;
-        let g_start = hpos - rel % group;
-        if g_start > last_group_start {
+        let g_start = hpos - rel % 8;
+        if g_start > self.ddfstop {
             return None;
         }
-        let off = rel % group;
+        let off = rel % if self.hires() { 4 } else { 8 };
         // The slot of each plane within a group (HRM figures 6-11 and 6-12): lores slots 0..7 -> -,4,6,2,-,3,5,1; hires 0..3 -> 4,2,3,1.
         let plane = if self.hires() {
             [3u8, 1, 2, 0][off as usize]
         } else {
             match off {
+                0 => 6,
                 1 => 3,
                 2 => 5,
                 3 => 1,
+                4 => 7,
                 5 => 2,
                 6 => 4,
                 7 => 0,
@@ -155,7 +164,7 @@ impl Bitplane {
         }
         self.fetched = true;
         let word = read(self.pt[plane as usize]);
-        self.pt[plane as usize] = (self.pt[plane as usize] + 2) & 0x7_FFFE;
+        self.pt[plane as usize] = (self.pt[plane as usize] + 2) & 0x1F_FFFE;
         Some(Fetch {
             plane,
             word,
@@ -169,9 +178,9 @@ impl Bitplane {
             return;
         }
         self.fetched = false;
-        for i in 0..6 {
+        for i in 0..8 {
             let m = if i % 2 == 0 { self.mod1 } else { self.mod2 };
-            self.pt[i] = self.pt[i].wrapping_add(i32::from(m) as u32) & 0x7_FFFE;
+            self.pt[i] = self.pt[i].wrapping_add(i32::from(m) as u32) & 0x1F_FFFE;
         }
     }
 

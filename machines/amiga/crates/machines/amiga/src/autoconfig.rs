@@ -4,7 +4,7 @@
 //! inverted. The system writes the base address (bits 23-16) at `ec_BaseAddress` (`$E80048`), the low nibble first at `$E8004A`.
 
 /// What the autoconfig window answers.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Zorro2Ram {
     size_kib: u32,
     /// `Some(base)` once the system has assigned the board an address; the board is then off the configuration chain.
