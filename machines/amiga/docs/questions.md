@@ -33,3 +33,20 @@ Newest first. Each entry: what was found, what is needed.
 - **Disk sweep:** `docs/sweep-a500.md` runs every Amiga disk on RomM. Blind writes to registers the OCS chips lack are ignored (facts V18-V20). Disks that are not 901 120 bytes (83-cylinder images) are refused by name. Games that need more than stock hardware are in the table as such.
 - **Not in the manifest:** S2 (typed input) and S4 (audio tone) have Rust tests against the reference instead (`tests/input.rs`, the p30/p31 probes); S7 has no hardware test ROM (the free Amiga Test Kit only after its licence is read: your call). `.adz` is still refused; accepting it needs `flate2` (your call).
 - **Kickstart 2.04:** its insert-disk screen now equals the reference's (0 pixels differ, `tests/picture_vs_puae.rs`, `KS204`). SysBase is still 24 bytes lower in the reference (cause not found).
+
+## A1200 screen (2026-12-06, Tasks 7-8)
+
+Kickstart 3.1 boots to its insert-disk screen in the reference at frame 250. Ours draws the same images shifted right by 145 pixels and wrapped along the
+70-byte lines, without the text (manifest `amiga-1200`, scenario S1, known gap). What was ruled out by probes against the reference on the A1200: the palette
+writes (p50, 0 pixels differ), the blitter table (`p15_blit`, same cases on the A1200), 600 random 68020 cases of MULx.L, DIVx.L, the bit-field
+instructions, EXTB.L and scaled indexing (`gen_cpu020_probe.py`, p51), unaligned accesses (same generator), memory contents of probes that fill the planes
+(equal over the whole plane region).
+
+What blocks finding it: in the reference's A1200 a probe's bitplane pointers are set once (by the Copper at the first frame or by the CPU) and then keep
+running from frame to frame by 8000 bytes (200 lines of 40) whatever the Copper list or the CPU writes later, so a picture probe is right only at the first
+displayed frame (probes p53-p57 show it with address-valued planes; at frame 80 the offset is 0 and it grows 8000 a frame). The Copper does restart its list every
+frame there (p58, a colour set at the top of the frame), and a mid-frame move to BPL1PT changes plane 1 for the rest of that frame. The same probe code on the A500
+is not affected. Questions for the owner: (1) is this a reference quirk (then picture probes on the A1200 must be captured at the first displayed frame, which
+needs probes that start within a fixed number of frames) or is a hardware rule missing here (for instance when a pointer write takes effect while the plane DMA
+runs)? (2) May a Kickstart 3.1 trace (our run against the reference, by the copper list the system builds) be taken with a private build of the reference
+(as the Sega CD's was)?

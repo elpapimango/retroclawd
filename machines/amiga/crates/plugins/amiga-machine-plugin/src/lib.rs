@@ -25,6 +25,40 @@ const PLUGIN_VERSION: &str = build_info::version_tag!();
 pub const AMIGA_500: &str = "amiga-500";
 /// The A500 Plus: the ECS chip set and 1 MiB of chip RAM (fact V12).
 pub const AMIGA_500_PLUS: &str = "amiga-500plus";
+/// The A1200: the AGA chip set, a 68EC020 and 2 MiB of chip RAM (facts A1-A6).
+pub const AMIGA_1200: &str = "amiga-1200";
+
+/// Which of the machines the plugin offers.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Kind {
+    A500,
+    A500Plus,
+    A1200,
+}
+
+impl Kind {
+    fn id(self) -> &'static str {
+        match self {
+            Kind::A500 => AMIGA_500,
+            Kind::A500Plus => AMIGA_500_PLUS,
+            Kind::A1200 => AMIGA_1200,
+        }
+    }
+
+    fn from_id(id: &str) -> Option<Kind> {
+        [Kind::A500, Kind::A500Plus, Kind::A1200]
+            .into_iter()
+            .find(|k| id.eq_ignore_ascii_case(k.id()))
+    }
+
+    fn of(model: amiga::Model) -> Kind {
+        match model {
+            amiga::Model::A500 => Kind::A500,
+            amiga::Model::A500Plus => Kind::A500Plus,
+            amiga::Model::A1200 => Kind::A1200,
+        }
+    }
+}
 
 /// The PAL CPU clock (fact B1: 7 093 790 Hz) and the clocks of one frame (142 102, fact B1).
 const CLOCK_HZ: u64 = 7_093_790;
@@ -76,16 +110,21 @@ fn option(
 
 #[cfg(test)]
 fn profile() -> MachineProfile {
-    profile_for(false)
+    profile_for(Kind::A500)
 }
 
-fn profile_for(plus: bool) -> MachineProfile {
+fn profile_for(kind: Kind) -> MachineProfile {
+    let (chip_max, chip_default, slow_default, fast_default) = match kind {
+        Kind::A500 => (512, 512, 1024, 1024),
+        Kind::A500Plus => (1024, 1024, 0, 1024),
+        Kind::A1200 => (2048, 2048, 0, 2048),
+    };
     MachineProfile {
-        machine_id: if plus { AMIGA_500_PLUS } else { AMIGA_500 }.to_string(),
-        display_name: if plus {
-            "Commodore Amiga 500 Plus"
-        } else {
-            "Commodore Amiga 500"
+        machine_id: kind.id().to_string(),
+        display_name: match kind {
+            Kind::A500 => "Commodore Amiga 500",
+            Kind::A500Plus => "Commodore Amiga 500 Plus",
+            Kind::A1200 => "Commodore Amiga 1200",
         }
         .to_string(),
         cpu_family: CpuFamily::M68k,
@@ -112,14 +151,14 @@ fn profile_for(plus: bool) -> MachineProfile {
                 "chip_ram",
                 MachineOptionKind::Int {
                     min: Some(512),
-                    max: Some(if plus { 1024 } else { 512 }),
+                    max: Some(chip_max),
                 },
-                Some(DebugValue::U64(if plus { 1024 } else { 512 })),
+                Some(DebugValue::U64(chip_default)),
                 false,
-                if plus {
-                    "Chip RAM in KiB (ECS: 512 or 1024)"
-                } else {
-                    "Chip RAM in KiB (OCS: 512)"
+                match kind {
+                    Kind::A500 => "Chip RAM in KiB (OCS: 512)",
+                    Kind::A500Plus => "Chip RAM in KiB (ECS: 512 or 1024)",
+                    Kind::A1200 => "Chip RAM in KiB (AGA: 512, 1024 or 2048)",
                 },
             ),
             option(
@@ -128,7 +167,7 @@ fn profile_for(plus: bool) -> MachineProfile {
                     min: Some(0),
                     max: Some(1536),
                 },
-                Some(DebugValue::U64(if plus { 0 } else { 1024 })),
+                Some(DebugValue::U64(slow_default)),
                 false,
                 "Slow (trapdoor) RAM at $C00000 in KiB, steps of 256",
             ),
@@ -138,7 +177,7 @@ fn profile_for(plus: bool) -> MachineProfile {
                     min: Some(0),
                     max: Some(8192),
                 },
-                Some(DebugValue::U64(1024)),
+                Some(DebugValue::U64(fast_default)),
                 false,
                 "Fast RAM (one autoconfig Zorro II board) in KiB, a power of two from 64",
             ),
@@ -184,11 +223,18 @@ fn key_names() -> Vec<MachineKeyInfo> {
     keys
 }
 
-fn metadata_for(region: Region, plus: bool) -> MachineMetadata {
+fn metadata_for(region: Region, kind: Kind) -> MachineMetadata {
     let ntsc = region == Region::Ntsc;
     MachineMetadata {
-        machine_id: if plus { AMIGA_500_PLUS } else { AMIGA_500 }.to_string(),
-        model: Some(if plus { "A500 Plus (ECS)" } else { "A500 (OCS)" }.to_string()),
+        machine_id: kind.id().to_string(),
+        model: Some(
+            match kind {
+                Kind::A500 => "A500 (OCS)",
+                Kind::A500Plus => "A500 Plus (ECS)",
+                Kind::A1200 => "A1200 (AGA, 68EC020)",
+            }
+            .to_string(),
+        ),
         region: Some(if ntsc { "ntsc" } else { "pal" }.to_string()),
         notes: vec!["Runs Kickstart and boots ADF disks (read and write, DF0-DF3); audio and sprites; keyboard, mouse, joystick, clock, PAL and NTSC".to_string()],
         frame_rate: if ntsc { (7_159_090, 119_664) } else { (CLOCK_HZ as u32, FRAME_CLOCKS) },
@@ -206,13 +252,12 @@ fn blob<'a>(roms: &'a [BinaryBlob], key: &str) -> Option<&'a [u8]> {
 
 /// Builds the configuration from the request, refusing what the machine cannot represent with a message that names the option.
 fn config_from(req: &MachineCreateRequest, hashed: bool) -> Result<Config, String> {
-    let plus = req.machine_id.eq_ignore_ascii_case(AMIGA_500_PLUS);
-    if !plus && !req.machine_id.eq_ignore_ascii_case(AMIGA_500) {
+    let Some(kind) = Kind::from_id(&req.machine_id) else {
         return Err(format!(
-            "unsupported machine id \"{}\" (this plugin supports {AMIGA_500} and {AMIGA_500_PLUS})",
+            "unsupported machine id \"{}\" (this plugin supports {AMIGA_500}, {AMIGA_500_PLUS} and {AMIGA_1200})",
             req.machine_id
         ));
-    }
+    };
     let region = match req.region.as_deref() {
         None | Some("pal") => Region::Pal,
         Some("ntsc") => Region::Ntsc,
@@ -222,10 +267,10 @@ fn config_from(req: &MachineCreateRequest, hashed: bool) -> Result<Config, Strin
     };
     let kickstart = blob(&req.roms, "rom_kickstart")
         .ok_or_else(|| "missing required binary blob: rom_kickstart".to_string())?;
-    let mut cfg = if plus {
-        Config::a500_plus(kickstart.to_vec())
-    } else {
-        Config::a500(kickstart.to_vec())
+    let mut cfg = match kind {
+        Kind::A500 => Config::a500(kickstart.to_vec()),
+        Kind::A500Plus => Config::a500_plus(kickstart.to_vec()),
+        Kind::A1200 => Config::a1200(kickstart.to_vec()),
     };
     cfg.region = region;
     cfg.execution = match plugin_api::ExecutionMode::from_options(&req.options)? {
@@ -291,7 +336,7 @@ fn create_machine(
     let cfg = config_from(&req, hashed)?;
     let serial_out = serial_out_path(&req.options);
     let region = cfg.region;
-    let plus = req.machine_id.eq_ignore_ascii_case(AMIGA_500_PLUS);
+    let kind = Kind::from_id(&req.machine_id).unwrap_or(Kind::A500);
     let machine = if hashed {
         Amiga::new(cfg)?
     } else {
@@ -314,7 +359,7 @@ fn create_machine(
     );
     Ok(MachineCreateResponse {
         instance,
-        metadata: metadata_for(region, plus),
+        metadata: metadata_for(region, kind),
     })
 }
 
@@ -664,7 +709,7 @@ fn handle_debug_command(
         }
         DebugCommand::GetMachineMetadata => Ok(DebugResponse::MachineMetadata(metadata_for(
             record.machine.region(),
-            record.machine.model() == amiga::Model::A500Plus,
+            Kind::of(record.machine.model()),
         ))),
     }
 }
@@ -672,7 +717,11 @@ fn handle_debug_command(
 fn plugin_list_profiles(_req: ListProfilesRequest) -> Result<ListProfilesResponse, String> {
     plugin_api::guard::guarded_call("list_profiles", || {
         Ok(ListProfilesResponse {
-            profiles: vec![profile_for(false), profile_for(true)],
+            profiles: vec![
+                profile_for(Kind::A500),
+                profile_for(Kind::A500Plus),
+                profile_for(Kind::A1200),
+            ],
         })
     })
 }
@@ -807,6 +856,30 @@ mod tests {
     }
 
     #[test]
+    fn the_a1200_profile_names_aga_and_defaults_to_2_mib_of_chip_ram() {
+        let p = profile_for(Kind::A1200);
+        assert_eq!(p.machine_id, "amiga-1200");
+        let chip = p.options.iter().find(|o| o.key == "chip_ram").unwrap();
+        assert_eq!(chip.default, Some(DebugValue::U64(2048)));
+        assert!(matches!(
+            chip.kind,
+            MachineOptionKind::Int {
+                max: Some(2048),
+                ..
+            }
+        ));
+        assert_eq!(
+            Kind::from_id("AMIGA-1200"),
+            Some(Kind::A1200),
+            "ids compare without case"
+        );
+        assert_eq!(
+            metadata_for(Region::Pal, Kind::A1200).machine_id,
+            "amiga-1200"
+        );
+    }
+
+    #[test]
     fn the_plus_profile_allows_1_mib_of_chip_ram_and_the_plain_one_does_not() {
         let chip = |p: &MachineProfile| {
             p.options
@@ -815,8 +888,8 @@ mod tests {
                 .map(|o| (o.kind.clone(), o.default.clone()))
                 .unwrap()
         };
-        let (kind, def) = chip(&profile_for(true));
-        assert_eq!(profile_for(true).machine_id, "amiga-500plus");
+        let (kind, def) = chip(&profile_for(Kind::A500Plus));
+        assert_eq!(profile_for(Kind::A500Plus).machine_id, "amiga-500plus");
         assert_eq!(def, Some(DebugValue::U64(1024)));
         assert!(matches!(
             kind,
@@ -825,7 +898,7 @@ mod tests {
                 ..
             }
         ));
-        let (kind, _) = chip(&profile_for(false));
+        let (kind, _) = chip(&profile_for(Kind::A500));
         assert!(matches!(
             kind,
             MachineOptionKind::Int { max: Some(512), .. }

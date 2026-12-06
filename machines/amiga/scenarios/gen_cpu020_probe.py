@@ -59,7 +59,7 @@ def gen(cases, seed):
             out.append(f"    move.l  {4 * i}(a0),{20 + 4 * i}(a2)")
 
     for i in range(cases):
-        kind = rnd.choice(["mul", "div", "bfreg", "bfmem", "bfmemreg", "extb", "idx"])
+        kind = rnd.choice(["mul", "div", "bfreg", "bfmem", "bfmemreg", "extb", "idx", "unal"])
         s = [val() for _ in range(4)]
         if kind == "mul":
             sg = rnd.choice([0, 1])
@@ -75,6 +75,21 @@ def gen(cases, seed):
             dr = 2 if (big or rnd.random() < 0.5) else 0
             ext = (0 << 12) | (sg << 11) | (big << 10) | dr
             case(f"{'DIVS' if sg else 'DIVU'}.L d1,{'d2:d0' if big else ('d2:d0 (32-bit)' if dr == 2 else 'd0')}", s, [w(0x4C41), w(ext)])
+        elif kind == "unal":
+            off = rnd.randrange(1, 4) + 4 * rnd.randrange(0, 4)
+            op = rnd.choice(["rl", "rw", "wl", "ww", "al", "aw", "movem", "clrl", "btst"])
+            code = {
+                "rl": [f"    move.l  {off}(a0),d0"],
+                "rw": [f"    move.w  {off}(a0),d0"],
+                "wl": [f"    move.l  d1,{off}(a0)"],
+                "ww": [f"    move.w  d1,{off}(a0)"],
+                "al": [f"    add.l   d1,{off}(a0)"],
+                "aw": [f"    add.w   d1,{off}(a0)"],
+                "movem": [f"    movem.l d1-d3,{off}(a0)", f"    movem.l {off + 20}(a0),d0"],
+                "clrl": [f"    clr.l   {off}(a0)"],
+                "btst": [f"    btst    d1,{off}(a0)"],
+            }[op]
+            case(f"UNAL {op} off {off}", s, code)
         elif kind == "extb":
             case("EXTB.L d0", s, [w(0x49C0)])
         elif kind == "bfreg":
