@@ -107,6 +107,7 @@ impl Denise {
         {
             return Err("a bitplane word count is not 1, 2 or 4".into());
         }
+        self.sprites.validate()?;
         if self.pending.len() > 8 {
             return Err("too many pending bitplane groups".into());
         }
@@ -188,6 +189,11 @@ impl Denise {
     /// A write to a sprite register: sprite `n`, register `k` (0 SPRxPOS, 1 SPRxCTL, 2 SPRxDATA, 3 SPRxDATB).
     pub fn write_sprite(&mut self, n: usize, k: usize, v: u16) {
         self.sprites.write(n, k, v);
+    }
+
+    /// Sprite `n`'s data fetched 32 or 64 bits wide: `a` and `b` are its SPRxDATA and SPRxDATB words (fact A10).
+    pub fn write_sprite_wide(&mut self, n: usize, a: &[u16], b: &[u16]) {
+        self.sprites.write_wide(n, a, b);
     }
 
     pub fn write_clxcon(&mut self, v: u16) {
