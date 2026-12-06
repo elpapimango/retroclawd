@@ -36,7 +36,9 @@ impl Bus {
             0x7C if self.model == Model::A1200 => 0x00F8,
             0x06 => self.beam.vhposr(),
             // The mouse/joystick counters and the pot counters read 0 with nothing moving (fact R2, observed).
-            0x0A | 0x0C | 0x12 | 0x14 => 0,
+            0x0A => self.ports[0].dat(),
+            0x0C => self.ports[1].dat(),
+            0x12 | 0x14 => 0,
             // CLXDAT: the collisions since the last read, bit 15 reads 1 (facts R2, S8).
             0x0E => self.denise.read_clxdat(),
             0x10 => self.adkcon,
@@ -68,16 +70,18 @@ impl Bus {
     fn potgor(&self) -> u16 {
         let g = self.potgo;
         let mut v = 0u16;
-        for (out, dat, default) in [
-            (1u16 << 9, 1u16 << 8, 1u16),
-            (1 << 11, 1 << 10, 1),
-            (1 << 13, 1 << 12, 0),
-            (1 << 15, 1 << 14, 1),
+        // Buttons pull their pin low: port 0 middle (bit 8) and right (bit 10), port 1 middle (bit 12) and right (bit 14) (fact I11).
+        let (p0, p1) = (&self.ports[0], &self.ports[1]);
+        for (out, dat, default, pressed) in [
+            (1u16 << 9, 1u16 << 8, 1u16, p0.middle()),
+            (1 << 11, 1 << 10, 1, p0.right()),
+            (1 << 13, 1 << 12, 0, p1.middle()),
+            (1 << 15, 1 << 14, 1, p1.right()),
         ] {
             let bit = if g & out != 0 {
                 g & dat != 0
             } else {
-                default != 0
+                default != 0 && !pressed
             };
             if bit {
                 v |= dat;
@@ -192,6 +196,9 @@ impl Bus {
             0x106 | 0x10C | 0x1C0..=0x1EE | 0x1FC if self.model == Model::A1200 => {
                 self.shadow[(o / 2) as usize] = w;
             }
+            // The OCS Agnus has no BEAMCON0: Kickstart 2.04 writes it anyway and the write goes nowhere (fact I20, [O]: 2.04 reaches its
+            // insert-disk screen in the reference's A500 this way). The other ECS registers still stop the machine.
+            0x1DC => self.shadow[(o / 2) as usize] = w,
             0x180..=0x1BE => self.denise.write_color(((o - 0x180) / 2) as usize, w),
             // Registers whose effect arrives with a later slice are stored; the ones that would change memory or the picture stop the machine
             // when they are used (the blitter and sprite DMA checks are in `blitter_start` and `sprite_check`).
@@ -287,6 +294,11 @@ impl Bus {
                 self.ints.raise(paula::bit::AUD0 + n as u8);
             }
         }
+        // The keyboard clocks a byte into CIA-A's serial port, bit by bit (facts I1-I6)
+        if let Some(sp) = self.keyboard.tick(self.cia_a.spmode_out()) {
+            self.cia_a.cnt_edge(sp);
+        }
+        self.rtc.tick();
         self.uart.colour_clock();
         if self.uart.take_tbe() {
             self.ints.raise(paula::bit::TBE);

@@ -7,16 +7,16 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use amiga::machine::{Amiga, CANVAS_H, CANVAS_W};
+use amiga::machine::Amiga;
 use amiga::{Config, Region};
 use plugin_api::{
     AddressSpaceInfo, BinaryBlob, ChipSnapshot, CpuFamily, DebugCommand, DebugResponse, DebugValue,
-    DisassemblyLine, FnPlugin, ListProfilesRequest, ListProfilesResponse,
+    DisassemblyLine, FnPlugin, HostMouseButton, ListProfilesRequest, ListProfilesResponse,
     MACHINE_PROFILE_CONTRACT_VERSION, MachineCapability, MachineCommand, MachineCreateRequest,
     MachineCreateResponse, MachineInstanceCallRequest, MachineInstanceCallResponse,
-    MachineInstanceHandle, MachineMetadata, MachineOptionInfo, MachineOptionKind, MachinePlugin,
-    MachineProfile, MachineResponse, MediaKind, MediaSlot, MediaSnapshot, NamedValue,
-    REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField, RegisterSnapshot, StepResult,
+    MachineInstanceHandle, MachineKeyInfo, MachineMetadata, MachineOptionInfo, MachineOptionKind,
+    MachinePlugin, MachineProfile, MachineResponse, MediaKind, MediaSlot, MediaSnapshot,
+    NamedValue, REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField, RegisterSnapshot, StepResult,
 };
 
 const PLUGIN_ID: &str = "retroclawd.amiga.machine";
@@ -32,6 +32,10 @@ static STATE: OnceLock<Mutex<PluginState>> = OnceLock::new();
 
 struct InstanceRecord {
     machine: Amiga,
+    /// What is pressed on each controller port (`JoyBits`), port 0 and 1.
+    joy: [u8; 2],
+    /// The file the serial port's output goes to (option `serial_out`).
+    serial_out: Option<std::path::PathBuf>,
     paused: bool,
     breakpoints: Vec<u64>,
 }
@@ -121,20 +125,53 @@ fn profile() -> MachineProfile {
                 false,
                 "Fast RAM (one autoconfig Zorro II board) in KiB, a power of two from 64",
             ),
+            option(
+                "rtc_time",
+                MachineOptionKind::Int {
+                    min: Some(0),
+                    max: None,
+                },
+                Some(DebugValue::U64(946_684_800)),
+                false,
+                "The clock chip's start time, Unix seconds UTC (default 2000-01-01 00:00:00)",
+            ),
+            option(
+                "serial_out",
+                MachineOptionKind::Text,
+                None,
+                false,
+                "A file the serial port's output is appended to (nothing is connected otherwise)",
+            ),
         ],
-        key_names: Vec::new(),
-        cpus: Vec::new(),
+        key_names: key_names(),
         axis_names: Vec::new(),
+        cpus: Vec::new(),
     }
 }
 
-fn metadata() -> MachineMetadata {
+fn key_names() -> Vec<MachineKeyInfo> {
+    let mut keys: Vec<MachineKeyInfo> = amiga::keycodes::KEYS
+        .iter()
+        .map(|(name, _)| MachineKeyInfo::new(name))
+        .chain(
+            amiga::keycodes::JOYSTICK_KEYS
+                .iter()
+                .map(|(name, ..)| MachineKeyInfo::new(name)),
+        )
+        .collect();
+    let missing = plugin_api::set_key_chars(&mut keys, amiga::keycodes::KEY_CHARS);
+    debug_assert!(missing.is_empty(), "{missing:?}");
+    keys
+}
+
+fn metadata_for(region: Region) -> MachineMetadata {
+    let ntsc = region == Region::Ntsc;
     MachineMetadata {
         machine_id: AMIGA_500.to_string(),
         model: Some("A500 (OCS)".to_string()),
-        region: Some("pal".to_string()),
-        notes: vec!["Runs Kickstart and boots ADF disks (read and write, DF0-DF3); audio and sprites; no keyboard or mouse yet".to_string()],
-        frame_rate: (CLOCK_HZ as u32, FRAME_CLOCKS),
+        region: Some(if ntsc { "ntsc" } else { "pal" }.to_string()),
+        notes: vec!["Runs Kickstart and boots ADF disks (read and write, DF0-DF3); audio and sprites; keyboard, mouse, joystick, clock, PAL and NTSC".to_string()],
+        frame_rate: if ntsc { (7_159_090, 119_664) } else { (CLOCK_HZ as u32, FRAME_CLOCKS) },
         // The 720 x 287 canvas is hires pixels on non-interlaced lines: a pixel is half as wide as it is tall on a 4:3 monitor (owner's decision 2026-12-04).
         pixel_aspect: (1, 2),
         ..MachineMetadata::default()
@@ -155,18 +192,17 @@ fn config_from(req: &MachineCreateRequest, hashed: bool) -> Result<Config, Strin
             req.machine_id
         ));
     }
-    match req.region.as_deref() {
-        None | Some("pal") => {}
+    let region = match req.region.as_deref() {
+        None | Some("pal") => Region::Pal,
+        Some("ntsc") => Region::Ntsc,
         Some(other) => {
-            return Err(format!(
-                "region \"{other}\": only PAL is supported so far (NTSC comes with a later slice)"
-            ));
+            return Err(format!("region \"{other}\": must be pal or ntsc"));
         }
-    }
+    };
     let kickstart = blob(&req.roms, "rom_kickstart")
         .ok_or_else(|| "missing required binary blob: rom_kickstart".to_string())?;
     let mut cfg = Config::a500(kickstart.to_vec());
-    cfg.region = Region::Pal;
+    cfg.region = region;
     for NamedValue { key, value } in &req.options {
         match (key.as_str(), value) {
             ("chip_ram", DebugValue::U64(v)) => {
@@ -186,6 +222,15 @@ fn config_from(req: &MachineCreateRequest, hashed: bool) -> Result<Config, Strin
                     "option {key}: expected a number of KiB, got {other:?}"
                 ));
             }
+            ("rtc_time", DebugValue::U64(v)) => {
+                cfg.rtc_time =
+                    i64::try_from(*v).map_err(|_| format!("rtc_time {v}: out of range"))?;
+            }
+            ("rtc_time", other) => {
+                return Err(format!(
+                    "option rtc_time: expected Unix seconds, got {other:?}"
+                ));
+            }
             // Options the host passes for every machine and that mean nothing here.
             _ => {}
         }
@@ -195,11 +240,25 @@ fn config_from(req: &MachineCreateRequest, hashed: bool) -> Result<Config, Strin
     Ok(cfg)
 }
 
+/// The option `serial_out`: a file the serial port's output is written to (appended as the program runs).
+fn serial_out_path(options: &[NamedValue]) -> Option<std::path::PathBuf> {
+    options
+        .iter()
+        .find_map(|o| match (o.key.as_str(), &o.value) {
+            ("serial_out", DebugValue::Text(t)) if !t.is_empty() => {
+                Some(std::path::PathBuf::from(t))
+            }
+            _ => None,
+        })
+}
+
 fn create_machine(
     req: MachineCreateRequest,
     hashed: bool,
 ) -> Result<MachineCreateResponse, String> {
     let cfg = config_from(&req, hashed)?;
+    let serial_out = serial_out_path(&req.options);
+    let region = cfg.region;
     let machine = if hashed {
         Amiga::new(cfg)?
     } else {
@@ -214,18 +273,21 @@ fn create_machine(
         instance,
         InstanceRecord {
             machine,
+            joy: [0; 2],
+            serial_out,
             paused: false,
             breakpoints: Vec::new(),
         },
     );
     Ok(MachineCreateResponse {
         instance,
-        metadata: metadata(),
+        metadata: metadata_for(region),
     })
 }
 
 fn frame_rgb(m: &Amiga) -> Vec<u8> {
-    let mut rgb = Vec::with_capacity(CANVAS_W * CANVAS_H * 3);
+    let (w, h) = m.frame_size();
+    let mut rgb = Vec::with_capacity(w * h * 3);
     for p in m.frame() {
         rgb.extend_from_slice(&[(p >> 16) as u8, (p >> 8) as u8, p as u8]);
     }
@@ -302,10 +364,19 @@ fn handle_machine_command(
 ) -> Result<MachineResponse, String> {
     let m = &mut record.machine;
     match command {
-        MachineCommand::GetClockHz => Ok(MachineResponse::ClockHz(CLOCK_HZ)),
-        MachineCommand::GetFrameHz => Ok(MachineResponse::FrameHz(50)),
+        MachineCommand::GetClockHz => {
+            Ok(MachineResponse::ClockHz(u64::from(m.clock_and_frame().0)))
+        }
+        MachineCommand::GetFrameHz => Ok(MachineResponse::FrameHz(
+            if m.clock_and_frame().0 == CLOCK_HZ as u32 {
+                50
+            } else {
+                60
+            },
+        )),
         MachineCommand::GetFrameRate => {
-            Ok(MachineResponse::FrameRate(CLOCK_HZ as u32, FRAME_CLOCKS))
+            let (hz, clocks) = m.clock_and_frame();
+            Ok(MachineResponse::FrameRate(hz, clocks))
         }
         MachineCommand::Step => {
             let cycles = m.step();
@@ -333,25 +404,67 @@ fn handle_machine_command(
             write_memory(m, address, &bytes),
         )),
         MachineCommand::RenderFrame => Ok(MachineResponse::Frame {
-            width: CANVAS_W as u32,
-            height: CANVAS_H as u32,
+            width: m.frame_size().0 as u32,
+            height: m.frame_size().1 as u32,
             rgb: frame_rgb(m),
         }),
-        MachineCommand::DrainAudio => Ok(MachineResponse::AudioPcm {
-            channels: 2,
-            sample_rate: machine::AUDIO_SAMPLE_RATE,
-            samples: m
-                .drain_audio()
-                .into_iter()
-                .map(|v| f32::from(v) / 32768.0)
-                .collect(),
-        }),
-        // Input arrives with the keyboard (CIA-A serial port) and the mouse/joystick ports; until then it is accepted and dropped.
-        MachineCommand::KeyEvent { .. }
-        | MachineCommand::MouseMotion { .. }
-        | MachineCommand::MouseButton { .. }
-        | MachineCommand::MouseWheel { .. }
-        | MachineCommand::AxisEvent { .. }
+        MachineCommand::DrainAudio => {
+            // once a frame: the serial port's bytes go to the file
+            let bytes = m.take_serial_out();
+            if let (Some(path), false) = (&record.serial_out, bytes.is_empty()) {
+                use std::io::Write;
+                std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(path)
+                    .and_then(|mut f| f.write_all(&bytes))
+                    .map_err(|e| format!("serial_out {}: {e}", path.display()))?;
+            }
+            Ok(MachineResponse::AudioPcm {
+                channels: 2,
+                sample_rate: machine::AUDIO_SAMPLE_RATE,
+                samples: m
+                    .drain_audio()
+                    .into_iter()
+                    .map(|v| f32::from(v) / 32768.0)
+                    .collect(),
+            })
+        }
+        MachineCommand::KeyEvent { key, pressed } => {
+            if let Some(&(_, port, bit)) = amiga::keycodes::JOYSTICK_KEYS
+                .iter()
+                .find(|(n, ..)| n.eq_ignore_ascii_case(&key))
+            {
+                let p = usize::from(port);
+                record.joy[p] = if pressed {
+                    record.joy[p] | bit
+                } else {
+                    record.joy[p] & !bit
+                };
+                m.joystick(port, amiga::JoyBits(record.joy[p]));
+                Ok(MachineResponse::Ack)
+            } else if let Some(code) = amiga::keycodes::code(&key) {
+                m.key_event(code, pressed);
+                Ok(MachineResponse::Ack)
+            } else {
+                Err(format!("unknown key name \"{key}\" (see --list-keys)"))
+            }
+        }
+        MachineCommand::MouseMotion { dx, dy } => {
+            m.mouse_move(dx as i32, dy as i32);
+            Ok(MachineResponse::Ack)
+        }
+        MachineCommand::MouseButton { button, pressed } => {
+            match button {
+                HostMouseButton::Left => m.mouse_button(0, pressed),
+                HostMouseButton::Right => m.mouse_button(1, pressed),
+                HostMouseButton::Middle => m.mouse_button(2, pressed),
+                HostMouseButton::Other(_) => {}
+            }
+            Ok(MachineResponse::Ack)
+        }
+        MachineCommand::AxisEvent { .. } => Err("this machine has no analogue axes".to_string()),
+        MachineCommand::MouseWheel { .. }
         | MachineCommand::SetBorder { .. }
         | MachineCommand::SetPortWatches { .. } => Ok(MachineResponse::Ack),
         MachineCommand::TakePortHit => Ok(MachineResponse::PortHit(None)),
@@ -508,7 +621,9 @@ fn handle_debug_command(
                 ))
             }
         }
-        DebugCommand::GetMachineMetadata => Ok(DebugResponse::MachineMetadata(metadata())),
+        DebugCommand::GetMachineMetadata => Ok(DebugResponse::MachineMetadata(metadata_for(
+            record.machine.region(),
+        ))),
     }
 }
 
@@ -612,6 +727,7 @@ pub fn plugin() -> &'static dyn MachinePlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use amiga::machine::{CANVAS_H, CANVAS_W};
     use plugin_api::BinaryBlob;
 
     fn rom(len: usize) -> BinaryBlob {
@@ -798,5 +914,51 @@ mod tests {
         assert_eq!((width as usize, height as usize), (CANVAS_W, CANVAS_H));
         assert_eq!(rgb.len(), CANVAS_W * CANVAS_H * 3);
         plugin_destroy_instance(r.instance).expect("destroy");
+    }
+
+    #[test]
+    fn keys_reach_the_machine_and_an_unknown_name_is_refused() {
+        let r = create_machine(request(vec![]), false).expect("create");
+        // a joystick key and a keyboard key are accepted
+        for key in ["Joy1Fire1", "KeyA", "Escape", "ArrowUp"] {
+            call(
+                r.instance,
+                MachineCommand::KeyEvent {
+                    key: key.to_string(),
+                    pressed: true,
+                },
+            );
+        }
+        let Err(err) = plugin_instance_call(
+            r.instance,
+            MachineInstanceCallRequest {
+                command: MachineCommand::KeyEvent {
+                    key: "Klingon".to_string(),
+                    pressed: true,
+                },
+            },
+        ) else {
+            panic!("an unknown key was accepted");
+        };
+        assert!(err.contains("Klingon"), "{err}");
+        let names: Vec<String> = key_names().into_iter().map(|k| k.name).collect();
+        assert!(names.iter().any(|n| n == "KeyA") && names.iter().any(|n| n == "Joy2Fire2"));
+    }
+
+    #[test]
+    fn region_ntsc_changes_the_frame_rate_and_the_canvas() {
+        let mut req = request(vec![]);
+        req.region = Some("ntsc".to_string());
+        let r = create_machine(req, false).expect("create");
+        assert_eq!(r.metadata.frame_rate, (7_159_090, 119_664));
+        let MachineResponse::Frame { width, height, .. } =
+            call(r.instance, MachineCommand::RenderFrame)
+        else {
+            panic!("no frame");
+        };
+        assert_eq!((width, height), (720, 242));
+        let mut req = request(vec![]);
+        req.region = Some("secam".to_string());
+        assert!(create_machine(req, false).unwrap_err().contains("secam"));
     }
 }

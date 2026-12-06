@@ -37,6 +37,12 @@ def main():
     ap.add_argument("--chip", default="1")
     ap.add_argument("--slow", default="4")
     ap.add_argument("--fast", default="1")
+    ap.add_argument("--type", action="append", default=[], metavar="FRAME:TEXT", help="PUAE types TEXT from FRAME")
+    ap.add_argument("--lr", action="append", default=[], help="a libretro_run.py argument for PUAE, as given (repeat)")
+    ap.add_argument("--input", help="PUAE input script (RetroPad port 1 by frame)")
+    ap.add_argument("--keys", help="ours: KEYS env of the probe example, FRAME:RAWCODE:1|0,... (raw Amiga key codes)")
+    ap.add_argument("--joy", help="ours: JOY env of the probe example, FRAME:PORT:BITS,... (BITS: u d l r f letters or -)")
+    ap.add_argument("--region", choices=["pal", "ntsc"], default="pal")
     ap.add_argument("--audio", action="store_true", help="also record the audio (PUAE: target/amiga/<probe>.puae.wav; ours: <probe>.ours.raw, 16-bit stereo)")
     ap.add_argument("--compare-frame", action="store_true", help="also compare the pictures (PUAE PNG against ours, compare_frame.py)")
     ap.add_argument("--from", dest="start", type=lambda s: int(s, 0), default=0x40000)
@@ -65,8 +71,8 @@ def main():
         run([TOOLS / "rcasm", "--cpu", "68000", "-f", "bin", a.probe, "-o", binf, "--force"])
         run([sys.executable, HERE / "make_probe_adf.py", binf, adf])
     run([sys.executable, REPO / "rctools" / "scripts" / "capture_amiga_puae.py", a.model, a.ks, "--frames", str(a.frames),
-         "--chip", a.chip, "--slow", a.slow, "--fast", a.fast, "--adf", adf, "--out-ram", puae]
-        + [x for o in a.opt for x in ("--opt", o)] + (["--out-frame", str(png)] if a.compare_frame else []) + (["--out-audio", str(OUT / f"{name}.puae.wav")] if a.audio else []))
+         "--chip", a.chip, "--slow", a.slow, "--fast", a.fast, "--adf", adf, "--out-ram", puae, "--region", a.region]
+        + [x for o in a.opt for x in ("--opt", o)] + [x for t in a.type for x in ("--type", t)] + [x for l in a.lr for x in (f"--lr={l}",)] + (["--input", a.input] if a.input else []) + (["--out-frame", str(png)] if a.compare_frame else []) + (["--out-audio", str(OUT / f"{name}.puae.wav")] if a.audio else []))
     p = puae.read_bytes()[a.start:a.start + a.len]
     print(f"PUAE   {a.start:#x}: {p.hex()}")
     if not a.ours:
@@ -87,7 +93,14 @@ def main():
     if not key:
         raise SystemExit("--ours needs RC_KICKSTART (the Kickstart file)")
     # the probe code is injected after Kickstart has started (Amiga::inject_program); the probe's own boot disk is in DF0 as in the reference
-    env = dict(os.environ, KS=key, INJECT=str(payload if ".org $30000" in src else binf), FRAMES=str(a.frames), ADF=str(adf), RAMOUT=str(ours), FRAMEOUT=str(ppm))
+    env = dict(os.environ, KS=key, FRAMES=str(a.frames), ADF=str(adf), RAMOUT=str(ours), FRAMEOUT=str(ppm))
+    if ".org $30000" in src:
+        env["INJECT"] = str(payload)  # a small boot-block probe is booted from the disk in DF0 instead (the floppy works since Task 3)
+    env["REGION"] = a.region
+    if a.keys:
+        env["KEYS"] = a.keys
+    if a.joy:
+        env["JOY"] = a.joy
     if a.audio:
         env["AUDIOOUT"] = str(OUT / f"{name}.ours.wav")
     run(["cargo", "run", "--release", "-q", "-p", "amiga", "--example", "probe"], cwd=REPO, env=env)

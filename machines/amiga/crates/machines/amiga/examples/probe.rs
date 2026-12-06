@@ -19,6 +19,9 @@ fn main() {
     if let Ok(v) = std::env::var("SLOW") {
         cfg.slow_kib = v.parse().expect("SLOW in KiB");
     }
+    if std::env::var("REGION").is_ok_and(|r| r.eq_ignore_ascii_case("ntsc")) {
+        cfg.region = amiga::Region::Ntsc;
+    }
     let mut m = Amiga::new(cfg).unwrap_or_else(|e| panic!("{e}"));
     if let Ok(path) = std::env::var("ADF") {
         // ADF=file: a disk in DF0 as if it had been there since power-on
@@ -50,8 +53,57 @@ fn main() {
         }
         m.inject_program(at, &std::fs::read(path).expect("read INJECT"), 0x7_F000);
     }
+    // KEYS=frame:rawcode:1|0,...  JOY=frame:port:udlrf-letters,...  (the machine's input, applied at the start of that frame)
+    let keys: Vec<(u64, u8, bool)> = std::env::var("KEYS")
+        .map(|v| {
+            v.split(',')
+                .filter(|s| !s.is_empty())
+                .map(|e| {
+                    let p: Vec<&str> = e.split(':').collect();
+                    (
+                        p[0].parse().unwrap(),
+                        u8::from_str_radix(p[1], 16).unwrap(),
+                        p[2] == "1",
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let joys: Vec<(u64, u8, u8)> = std::env::var("JOY")
+        .map(|v| {
+            v.split(',')
+                .filter(|s| !s.is_empty())
+                .map(|e| {
+                    let p: Vec<&str> = e.split(':').collect();
+                    let mut bits = 0u8;
+                    for c in p[2].chars() {
+                        bits |= match c {
+                            'u' => amiga::JoyBits::UP,
+                            'd' => amiga::JoyBits::DOWN,
+                            'l' => amiga::JoyBits::LEFT,
+                            'r' => amiga::JoyBits::RIGHT,
+                            'f' => amiga::JoyBits::FIRE,
+                            '2' => amiga::JoyBits::FIRE2,
+                            _ => 0,
+                        };
+                    }
+                    (p[0].parse().unwrap(), p[1].parse().unwrap(), bits)
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     let mut audio: Vec<i16> = Vec::new();
     while m.frames() < frames && m.stopped().is_none() {
+        for (f, code, down) in &keys {
+            if *f == m.frames() {
+                m.key_event(*code, *down);
+            }
+        }
+        for (f, port, bits) in &joys {
+            if *f == m.frames() {
+                m.joystick(*port, amiga::JoyBits(*bits));
+            }
+        }
         m.run_frame();
         if std::env::var("AUDIOOUT").is_ok() {
             audio.extend(m.drain_audio());
@@ -197,8 +249,8 @@ fn main() {
 {} {}
 255
 ",
-            amiga::machine::CANVAS_W,
-            amiga::machine::CANVAS_H
+            m.frame_size().0,
+            m.frame_size().1
         )
         .into_bytes();
         for p in m.frame() {

@@ -95,6 +95,9 @@ pub const CANVAS_W: usize = 720;
 pub const CANVAS_H: usize = 287;
 pub const CANVAS_X0: usize = 218;
 pub const CANVAS_Y0: usize = 26;
+/// The NTSC canvas (fact I18, [O] probe p38): 720 x 242 from raster line 21.
+pub const CANVAS_H_NTSC: usize = 242;
+pub const CANVAS_Y0_NTSC: usize = 21;
 
 impl Amiga {
     /// # Errors
@@ -255,6 +258,31 @@ impl Amiga {
         self.bus.mixer.drain()
     }
 
+    /// A key goes down or up (raw Amiga key code; the keyboard queue holds ten codes, fact I4).
+    pub fn key_event(&mut self, raw: u8, down: bool) {
+        self.bus.key_event(raw, down);
+    }
+
+    /// The mouse moves by (dx, dy) counts.
+    pub fn mouse_move(&mut self, dx: i32, dy: i32) {
+        self.bus.mouse_move(dx, dy);
+    }
+
+    /// A mouse button (0 left, 1 right, 2 middle).
+    pub fn mouse_button(&mut self, button: u8, down: bool) {
+        self.bus.mouse_button(button, down);
+    }
+
+    /// The joystick on a controller port (0 = mouse port, 1 = joystick port).
+    pub fn joystick(&mut self, port: u8, bits: crate::input::JoyBits) {
+        self.bus.joystick(port, bits);
+    }
+
+    /// Sets the clock (Unix seconds, UTC).
+    pub fn set_rtc_time(&mut self, unix: i64) {
+        self.bus.rtc.set(unix);
+    }
+
     /// The bytes the program sent through the serial port since the last call (nothing is connected to the line).
     pub fn take_serial_out(&mut self) -> Vec<u8> {
         self.bus.uart.take_sent()
@@ -353,15 +381,44 @@ impl Amiga {
         &self.bus.raster
     }
 
+    /// The video standard.
+    #[must_use]
+    pub fn region(&self) -> crate::Region {
+        self.bus.beam.region()
+    }
+
+    /// The canvas size: 720 x 287 (PAL) or 720 x 242 (NTSC).
+    #[must_use]
+    pub fn frame_size(&self) -> (usize, usize) {
+        match self.bus.beam.region() {
+            crate::Region::Pal => (CANVAS_W, CANVAS_H),
+            crate::Region::Ntsc => (CANVAS_W, CANVAS_H_NTSC),
+        }
+    }
+
+    /// The 68000 clock in Hz (PAL 7 093 790, NTSC 7 159 090: twice the colour clock) and the clocks of one frame (PAL 142 102, NTSC 119 664: 263 lines, fact I17).
+    #[must_use]
+    pub fn clock_and_frame(&self) -> (u32, u32) {
+        match self.bus.beam.region() {
+            crate::Region::Pal => (7_093_790, 142_102),
+            crate::Region::Ntsc => (7_159_090, 119_664),
+        }
+    }
+
     /// The picture as the reference core's canvas shows it (facts D1-D3): `CANVAS_W` x `CANVAS_H` pixels of 0x00RRGGBB, the raster cut at
     /// (`CANVAS_X0`, `CANVAS_Y0`) with the line wrapping at the right edge.
     #[must_use]
     pub fn frame(&self) -> Vec<u32> {
         use crate::custom::{RASTER_H, RASTER_W};
         let r = self.raster();
-        let mut out = Vec::with_capacity(CANVAS_W * CANVAS_H);
-        for y in 0..CANVAS_H {
-            let ry = (y + CANVAS_Y0) % RASTER_H;
+        let (_, h) = self.frame_size();
+        let y0 = match self.bus.beam.region() {
+            crate::Region::Pal => CANVAS_Y0,
+            crate::Region::Ntsc => CANVAS_Y0_NTSC,
+        };
+        let mut out = Vec::with_capacity(CANVAS_W * h);
+        for y in 0..h {
+            let ry = (y + y0) % RASTER_H;
             for x in 0..CANVAS_W {
                 // The reference's two right-most columns are black (fact D3, [O]; its cause is not known).
                 out.push(if x >= CANVAS_W - 2 {

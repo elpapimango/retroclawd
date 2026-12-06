@@ -77,6 +77,9 @@ def main():
     ap.add_argument("--core", default=str(RETROARCH / "cores" / "puae_libretro.dll"))
     ap.add_argument("--system-dir")
     ap.add_argument("--print-options", action="store_true")
+    ap.add_argument("--type", action="append", default=[], metavar="FRAME:TEXT", help="type TEXT on the keyboard from FRAME (libretro_run.py --type)")
+    ap.add_argument("--lr", action="append", default=[], metavar="ARG", help="a libretro_run.py argument passed on as given, e.g. --lr=--device --lr=0=1 (repeat)")
+    ap.add_argument("--input", help="a libretro_run.py input script (RetroPad port 1 changes by frame)")
     ap.add_argument("--opt", action="append", default=[], metavar="KEY=VALUE", help="another core option, e.g. puae_cpu_model=68040")
     a = ap.parse_args()
     opts = options(a)
@@ -101,6 +104,11 @@ def main():
         cmd += ["--system-dir", str(sysdir), "--frames", str(a.frames)]
         for k, v in opts.items():
             cmd += ["--option", f"{k}={v}"]
+        cmd += [x for l in a.lr for x in l.split(None, 1)] if False else a.lr
+        for t in a.type:
+            cmd += ["--type", t]
+        if a.input:
+            cmd += ["--input", a.input]
         if a.out_frame:
             cmd += ["--out-frame", a.out_frame]
         if a.out_ram:

@@ -42,6 +42,8 @@ pub struct Config {
     pub fast_kib: u32,
     pub region: Region,
     pub model: Model,
+    /// The clock's start time, Unix seconds (default 2000-01-01 00:00:00 UTC, so a run is reproducible).
+    pub rtc_time: i64,
 }
 
 impl Config {
@@ -55,6 +57,7 @@ impl Config {
             fast_kib: 1024,
             region: Region::Pal,
             model: Model::A500,
+            rtc_time: crate::rtc::DEFAULT_TIME,
         }
     }
 
@@ -68,6 +71,7 @@ impl Config {
             fast_kib: 2048,
             region: Region::Pal,
             model: Model::A1200,
+            rtc_time: crate::rtc::DEFAULT_TIME,
         }
     }
 

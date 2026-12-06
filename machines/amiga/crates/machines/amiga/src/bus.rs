@@ -41,6 +41,10 @@ pub struct Bus {
     pub(crate) shadow: [u16; 256],
     pub(crate) adkcon: u16,
     pub(crate) potgo: u16,
+    pub(crate) keyboard: crate::keyboard::Keyboard,
+    pub(crate) rtc: crate::rtc::Rtc,
+    /// The controller ports: 0 is the mouse port, 1 the joystick port.
+    pub(crate) ports: [crate::input::Port; 2],
     /// The raw raster: 4 hires pixels per colour clock, 227 colour clocks, 313 lines (0x00RRGGBB).
     pub(crate) raster: Vec<u32>,
     pub(crate) dmacon: Dmacon,
@@ -66,6 +70,8 @@ enum Target {
     Slow(u32),
     Fast(u32),
     Cia,
+    /// The RP5C01 clock `$DC0000-$DCFFFF` (facts I13-I17).
+    Rtc(u32),
     Custom(u32),
     Autoconfig(u32),
     /// The A1200's Gayle window `$D80000-$DEFFFF` (observed in PUAE, probes p24 and p25).
@@ -102,6 +108,11 @@ impl Bus {
         // The overlay line (PA0) has a pull-up: the overlay is on until the system drives it low (fact G2).
         cia_a.set_port_inputs(0xFF, 0xFF);
         let cia_b = Cia::new();
+        // Colour clocks per second: PAL 3.546895 MHz, NTSC 3.579545 MHz (fact I19)
+        let cc_hz = match cfg.region {
+            agnus::Region::Pal => 3_546_895,
+            agnus::Region::Ntsc => 3_579_545,
+        };
         Self {
             model: cfg.model,
             gayle_id_pos: 0,
@@ -125,10 +136,13 @@ impl Bus {
             audio: paula::audio::Audio::new(),
             diskdma: crate::diskdma::DiskDma::new(),
             uart: paula::serial::Uart::new(),
-            mixer: crate::mixer::Mixer::new(3_546_895),
+            mixer: crate::mixer::Mixer::new(cc_hz),
             shadow: [0; 256],
             adkcon: 0,
             potgo: 0,
+            keyboard: crate::keyboard::Keyboard::new(),
+            rtc: crate::rtc::Rtc::new(cfg.rtc_time).with_clock(cc_hz),
+            ports: [crate::input::Port::default(); 2],
             raster: vec![0; crate::custom::RASTER_W * crate::custom::RASTER_H],
             dmacon: Dmacon::new(),
             last_word: 0,
@@ -169,6 +183,48 @@ impl Bus {
     #[doc(hidden)]
     pub fn protect_disk(&mut self, unit: usize, on: bool) {
         self.drives.set_protected(unit, on);
+    }
+
+    /// A key goes down or up (raw Amiga key code, fact I1).
+    #[doc(hidden)]
+    pub fn key_event(&mut self, code: u8, down: bool) {
+        self.keyboard.push(code, down);
+    }
+
+    /// The mouse moves (port 0, fact I8): the counters wrap at 256.
+    #[doc(hidden)]
+    pub fn mouse_move(&mut self, dx: i32, dy: i32) {
+        let p = &mut self.ports[0];
+        p.x = p.x.wrapping_add(dx as u8);
+        p.y = p.y.wrapping_add(dy as u8);
+    }
+
+    /// A mouse button on port 0: 0 left, 1 right, 2 middle.
+    #[doc(hidden)]
+    pub fn mouse_button(&mut self, button: u8, down: bool) {
+        if let Some(b) = self.ports[0].mouse_buttons.get_mut(usize::from(button)) {
+            *b = down;
+        }
+    }
+
+    /// The joystick on a port (0 or 1): what is pressed now.
+    #[doc(hidden)]
+    pub fn joystick(&mut self, port: u8, bits: crate::input::JoyBits) {
+        if let Some(p) = self.ports.get_mut(usize::from(port)) {
+            p.joy = bits;
+        }
+    }
+
+    /// CIA-A port A as the pins show it: the fire buttons (low when pressed, PA6 port 0, PA7 port 1) and the drive status lines (facts C17, D1-D3, I10).
+    fn pra_inputs(&self) -> u8 {
+        let mut v = 0xC3 | self.drives.status_pins();
+        if self.ports[0].fire() {
+            v &= !0x40;
+        }
+        if self.ports[1].fire() {
+            v &= !0x80;
+        }
+        v
     }
 
     /// The level of the overlay pin: PA0 of CIA-A, an output driven by the system or the pull-up (fact G2).
@@ -215,10 +271,26 @@ impl Bus {
                     Target::Ones
                 }
             }
+            0xDC_0000..=0xDC_FFFF => Target::Rtc(a & 0xFF),
             0xDF_F000..=0xDF_FFFF => Target::Custom(a & 0x1FF),
             0xE0_0000..=0xE7_FFFF | 0xF8_0000..=0xFF_FFFF => Target::Rom(a),
             0xE8_0000..=0xE8_FFFF => Target::Autoconfig(a & 0xFFFF),
             _ => Target::Floating,
+        }
+    }
+
+    /// A read of the clock: registers sit on odd bytes, one every four bytes (and mirrored on the byte two above); the other bytes float (fact I13, [O] p37).
+    fn rtc_read(&mut self, o: u32, size: Size) -> u32 {
+        if !self.rtc.present {
+            self.unmapped_reads += 1;
+            return self.floating(size);
+        }
+        let reg = (o >> 2) as u8;
+        let nib = u32::from(self.rtc.read(reg));
+        match size {
+            Size::Byte if o & 1 == 1 => nib,
+            Size::Byte => self.floating(size),
+            Size::Word => (self.floating(size) & 0xFF00) | nib,
         }
     }
 
@@ -287,8 +359,7 @@ impl M68kBus for Bus {
                 let (ca, cb) = Self::cia_select(a, size);
                 if ca == Some(cia_8520::reg::PRA) {
                     // Port A's input pins: the fire buttons (released) and the drive status lines (facts C17, D1-D3).
-                    self.cia_a
-                        .set_port_inputs(0xC3 | self.drives.status_pins(), 0xFF);
+                    self.cia_a.set_port_inputs(self.pra_inputs(), 0xFF);
                 }
                 let lo = ca.map_or(0xFF, |r| self.cia_a.read(r));
                 let hi = cb.map_or(0xFF, |r| self.cia_b.read(r));
@@ -305,6 +376,7 @@ impl M68kBus for Bus {
                     Size::Word => u32::from(hi) << 8 | u32::from(lo),
                 }
             }
+            Target::Rtc(o) => self.rtc_read(o, size),
             Target::Custom(o) => self.custom_read(o, size),
             Target::Gayle(a) => self.gayle_read(a, size),
             Target::Autoconfig(o) => match self.zorro.read_word(o & 0xFFFE) {
@@ -382,6 +454,13 @@ impl M68kBus for Bus {
                         let (level, driven) = self.cia_b.port_b_output();
                         self.drives.write_prb(level | !driven);
                     }
+                }
+            }
+            Target::Rtc(o) => {
+                // a byte write to an odd address sets the register's four bits (fact I14)
+                if self.rtc.present && o & 1 == 1 {
+                    let v = value as u8;
+                    self.rtc.write((o >> 2) as u8, v);
                 }
             }
             Target::Custom(o) => self.custom_write(o, size, value),
