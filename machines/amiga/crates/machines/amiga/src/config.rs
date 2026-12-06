@@ -30,6 +30,8 @@ pub enum Model {
     /// OCS chip set, 68000 (bus-cycle exact core).
     #[default]
     A500,
+    /// ECS chip set (8372A Agnus, 8373 Denise), 68000: the A500 Plus (facts V11, V12).
+    A500Plus,
     /// AGA chip set, 68EC020 (24-bit address bus), Gayle.
     A1200,
 }
@@ -58,6 +60,17 @@ impl Config {
             region: Region::Pal,
             model: Model::A500,
             rtc_time: crate::rtc::DEFAULT_TIME,
+        }
+    }
+
+    /// An A500 Plus: the ECS chip set and 1 MiB of chip RAM, no slow RAM, 1 MiB fast (fact V12; the machine's own boards).
+    #[must_use]
+    pub fn a500_plus(kickstart: Vec<u8>) -> Self {
+        Self {
+            chip_kib: 1024,
+            slow_kib: 0,
+            model: Model::A500Plus,
+            ..Self::a500(kickstart)
         }
     }
 
@@ -102,6 +115,10 @@ impl Config {
             Model::A500 => (
                 self.chip_kib == 512,
                 "only 512 is supported on the OCS chip set",
+            ),
+            Model::A500Plus => (
+                matches!(self.chip_kib, 512 | 1024),
+                "512 or 1024 on the ECS chip set",
             ),
             Model::A1200 => (
                 matches!(self.chip_kib, 512 | 1024 | 2048),

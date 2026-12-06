@@ -97,6 +97,7 @@ def main():
     if ".org $30000" in src:
         env["INJECT"] = str(payload)  # a small boot-block probe is booted from the disk in DF0 instead (the floppy works since Task 3)
     env["REGION"] = a.region
+    env["MODEL"] = a.model
     if a.keys:
         env["KEYS"] = a.keys
     if a.joy:
@@ -114,6 +115,10 @@ def main():
     else:
         print("same")
     if a.compare_frame:
+        # the reference picture as a PPM too, for tests/picture_vs_puae.rs (no image library there)
+        from PIL import Image
+
+        Image.open(png).convert("RGB").save(png.with_suffix(".ppm"))
         bad |= subprocess.run([sys.executable, HERE / "compare_frame.py", ppm, png]).returncode
     return bad
 

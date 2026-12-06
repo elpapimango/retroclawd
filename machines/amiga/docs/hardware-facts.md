@@ -164,4 +164,26 @@ Tags as elsewhere: [H] manual, [O] observed in PUAE through probe `p15_blit` (12
 | I19 | The clock chip counts its seconds in the video standard's colour clocks | [H?] |
 | I20 | Kickstart 2.04 writes `BEAMCON0` ($1DC) on the OCS A500 and carries on: the writes go nowhere; it then reaches the insert-disk screen and builds the memory list the reference does (three nodes, equal attributes, lower and upper limits; SysBase 24 bytes lower in the reference, cause not found). Its picture needs the hires bitplane engine (Task 5) | [O] p39 |
 
+## Picture modes and ECS (V, Task 5; probes p40-p45, generator `scenarios/gen_picture_probe.py`; every row [O] against PUAE 0 of 206 640 pixels differ unless said)
+
+| # | Fact | Source |
+|---|------|--------|
+| V1 | Hires: the shifters start a group at hires pixel `4 * cc + 6` (cc = the colour clock of the last word of the group), as lores does (lores pixel `2 * cc + 3`). A hires block fetches eight colour clocks from DDFSTRT (two words of each of four planes: slots 4,2,3,1 twice), the last block starting at or before DDFSTOP; a lores block is one group of eight. A hires plane word lasts 16 hires pixels, a lores one 32 (a bit is two). | [O] p40_hires4, p40_hires2 |
+| V2 | BPLCON1 scroll: a unit is one lores pixel (two hires pixels) in both resolutions; hires uses three bits per playfield (bits 2-0 and 6-4: a set bit 3 or 7 does nothing), lores four | [O] p40_hs_* (0007, 0008, 0009, 000A, 000F, 0070, 0080, 00A0), p40_lores_scroll |
+| V3 | Dual playfield (BPLCON0 bit 10): odd planes are playfield 1 (colours 1-7, 0 transparent), even planes playfield 2 (colours 9-15); BPLCON2 bit 6 puts playfield 2 in front; sprites sit by PF1P (bits 2-0) and PF2P (bits 5-3), and a sprite group below a playfield's value shows over it; scroll per playfield by BPLCON1; in hires too | [O] p41_dualpf, p41_dualpf_pri, p41_dualpf_hires, p41_dual_scroll, p41_dual_pri_values |
+| V4 | Hold-and-modify (BPLCON0 bit 11, five or six planes, lores): the top two planes choose: 00 the palette colour of the low four bits (planes 1-4), 01 sets blue, 10 red, 11 green to those four bits and keeps the other two channels of the pixel before; the line starts from colour 0; a 5-plane HAM works the same way with the missing plane as 0 | [O] p42_ham, p42_ham5, p42_ham_scroll |
+| V5 | Extra-half-brite (six planes, no HAM, no dual playfield): index 32-63 is colour 0-31 with each 4-bit channel shifted right one bit (then expanded to 8 bits as ever), not the 8-bit colour halved | [O] p43_ehb |
+| V6 | A sprite is drawn over the border outside the horizontal display window; only the vertical window cuts it (fact S11 unchanged) | [O] sprite tests unchanged |
+| V7 | A hires line fetched with DDFSTRT $30 and DDFSTOP $D0 shows its words to the right edge of the canvas; the DDFSTOP $D8 and $E0 variants fetched the same words in the reference (the last block is the one that starts at or before DDFSTOP). One probe with DDFSTOP $D8 differed by 584 pixels at the right edge before the fetch block was made eight colour clocks wide (V1) | [O] p40_w_00D0 |
+| V8 | Hires pixels are drawn at their own resolution: four to a colour clock, the canvas is 720 pixels wide | [O] p40_hires4 |
+| V9 | Interlace (BPLCON0 bit 2): while it is set each frame flips LOF, the long field (313 lines PAL, 263 NTSC) alternating with the short (312, 262). The reference's canvas is then 720 x 574 (PAL): the long field fills the even output lines, the short the odd ones (weave), the last odd line is blank (the short field has no line there). Without a change of the bitplane pointers by the program both fields show the same lines. | [O] p44_interlace (0 of 413 280 pixels differ with tolerance 6) |
+| V10 | The reference's interlaced picture has its colours 2-3 per channel off the non-interlaced conversion (e.g. $0F6 is (0,102,68) here, (0,101,66) there); within the comparison tolerance, cause unknown | [O] p44_interlace |
+| V11 | The A500 Plus' ECS chips: VPOSR identification $20 (PAL) or $30 (NTSC) in bits 14-8, DENISEID ($DFF07C) reads $FFFC | [O] p45_ecs (A500PLUS model, Kickstart 2.04) |
+| V12 | The A500 Plus has 1 MiB chip RAM; `$100000` mirrors `$0` (the chip window wraps by its size) and `$80000` is chip RAM | [O] p45_ecs |
+| V13 | DIWHIGH ($1E4) and BEAMCON0 ($1DC) are accepted on the ECS chips; their effect (a display window beyond 8 bits, the PAL/NTSC bit, programmable beam) is not modelled | [H?] |
+| V14 | SHRES (BPLCON0 bit 6, super-hires) is an ECS Denise mode: not modelled; a program that sets it shows the hires picture | [H?] |
+| V15 | The other ECS registers ($1C0-$1E2, $1E6-$1EE, $1FC) still stop the machine, on both models | [H?] |
+| V17 | KNOWN GAP: a hires screen with DDFSTRT $38 (the overscan start; $3C works) shows other data than the reference's, in every pixel (no horizontal shift matches); not understood, no program needing it is known (Kickstart 2.04's hires screen uses $3C) | [O] p40_h38, p40_h38s, p40_hires_scroll2 |
+| V16 | Kickstart 2.04's screen after hires: see `sweep-a500.md` | [O] |
+
 Not observed: the 68040 MMU tables (PUAE's translation was not probed), the exact line F frame size, the 68008 (no reference core has one).

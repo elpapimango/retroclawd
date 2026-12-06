@@ -1,0 +1,89 @@
+//! The picture modes against the reference core (facts V1-V10): each probe from `scenarios/gen_picture_probe.py` shows random bitplane data in one
+#![allow(non_snake_case)]
+//! mode; `scenarios/run_probe.py PROBE.s --compare-frame --ours` leaves the reference's canvas as `target/amiga/<probe>.puae.ppm` and the program
+//! as `<probe>.payload.bin`. Here the program is injected after Kickstart's start-up (KS = Kickstart 1.3) and the canvas compared pixel by pixel
+//! with the same tolerance as `compare_frame.py` (6 per channel: the reference's colour curve). Skipped when a file is missing.
+use amiga::{Amiga, Config};
+use std::path::Path;
+
+fn read_ppm(bytes: &[u8]) -> (usize, usize, Vec<u8>) {
+    // "P6\nW H\n255\n" then the pixels
+    let mut it = bytes.splitn(4, |&b| b == b'\n');
+    it.next();
+    let dims = String::from_utf8_lossy(it.next().unwrap()).to_string();
+    it.next();
+    let (w, h) = dims.split_once(' ').unwrap();
+    (
+        w.parse().unwrap(),
+        h.parse().unwrap(),
+        it.next().unwrap().to_vec(),
+    )
+}
+
+fn compare(probe: &str, frames: u64) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../../target/amiga");
+    let (Ok(ks), Ok(want), Ok(code)) = (
+        std::env::var("KS"),
+        std::fs::read(root.join(format!("{probe}.puae.ppm"))),
+        std::fs::read(root.join(format!("{probe}.payload.bin"))),
+    ) else {
+        eprintln!("skipped: no KS, reference picture or program for {probe}");
+        return;
+    };
+    let (w, h, want) = read_ppm(&want);
+    let mut m = Amiga::new(Config::a500(std::fs::read(ks).unwrap())).unwrap();
+    while m.frames() < 250 {
+        m.run_frame();
+    }
+    m.inject_program(0x30000, &code, 0x7_F000);
+    while m.frames() < frames && m.stopped().is_none() {
+        m.run_frame();
+    }
+    assert!(m.stopped().is_none(), "{:?}", m.stopped());
+    assert_eq!(m.frame_size(), (w, h), "{probe}: canvas size");
+    let got = m.frame();
+    let bad = got
+        .iter()
+        .enumerate()
+        .filter(|(i, p)| {
+            let g = [(**p >> 16) as u8, (**p >> 8) as u8, **p as u8];
+            (0..3).any(|c| g[c].abs_diff(want[i * 3 + c]) > 6)
+        })
+        .count();
+    assert_eq!(bad, 0, "{probe}: {bad} pixels differ");
+}
+
+macro_rules! picture {
+    ($($name:ident),* $(,)?) => {$(
+        #[test]
+        fn $name() {
+            compare(stringify!($name), 450);
+        }
+    )*};
+}
+
+picture!(
+    p40_lores5,
+    p40_hires4,
+    p40_hires2,
+    p40_lores_scroll,
+    p40_hires_scroll,
+    p40_hs_0007,
+    p40_hs_0008,
+    p40_hs_000F,
+    p40_hs_0070,
+    p40_hs_0080,
+    p40_w_00D0,
+    p41_dualpf,
+    p41_dualpf_pri,
+    p41_dualpf_hires,
+    p41_dual_scroll,
+    p41_dual_pri_values,
+    p42_ham,
+    p42_ham5,
+    p42_ham_scroll,
+    p43_ehb,
+    p44_interlace,
+);
+
+// Known gap (fact V17): hires with DDFSTRT $38 (`p40_h38`, `p40_h38s`, `p40_hires_scroll2`) differs from the reference in every pixel; not in this list.

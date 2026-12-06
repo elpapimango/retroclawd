@@ -31,7 +31,18 @@ impl Bus {
             0x02 => self.dmacon.read(self.blit_end.is_some(), self.blitter.zero),
             // The AGA Alice: chip identification $23 (PAL) in bits 14-8, fact X14 [O] p24.
             0x04 if self.model == Model::A1200 => (self.beam.vposr() & 0x8001) | 0x2300,
+            // The ECS Agnus (8372A): identification $20 (PAL) or $30 (NTSC) in bits 14-8, fact V11 [O] p45.
+            0x04 if self.model == Model::A500Plus => {
+                let id = if self.beam.region() == crate::Region::Pal {
+                    0x20
+                } else {
+                    0x30
+                };
+                (self.beam.vposr() & 0x80FF) | id << 8
+            }
             0x04 => self.beam.vposr(),
+            // DENISEID: the ECS Denise reads $FC (fact V11 [O] p45).
+            0x7C if self.model == Model::A500Plus => 0xFFFC,
             // DENISEID: the AGA Lisa reads $F8 (fact X14 [O] p24).
             0x7C if self.model == Model::A1200 => 0x00F8,
             0x06 => self.beam.vhposr(),
@@ -199,6 +210,8 @@ impl Bus {
             // The OCS Agnus has no BEAMCON0: Kickstart 2.04 writes it anyway and the write goes nowhere (fact I20, [O]: 2.04 reaches its
             // insert-disk screen in the reference's A500 this way). The other ECS registers still stop the machine.
             0x1DC => self.shadow[(o / 2) as usize] = w,
+            // The ECS Agnus' DIWHIGH and BEAMCON0 are stored (fact V13, [H?]: no effect yet).
+            0x1E4 if self.model == Model::A500Plus => self.shadow[(o / 2) as usize] = w,
             0x180..=0x1BE => self.denise.write_color(((o - 0x180) / 2) as usize, w),
             // Registers whose effect arrives with a later slice are stored; the ones that would change memory or the picture stop the machine
             // when they are used (the blitter and sprite DMA checks are in `blitter_start` and `sprite_check`).
@@ -263,6 +276,14 @@ impl Bus {
         if hpos == 0 {
             self.bitplane.end_line();
             if vpos == 0 {
+                // Interlace (fact V9): each frame flips LOF, so the fields alternate between 313 and 312 lines; the field just drawn is kept for the weave.
+                let lace = self.bitplane.bplcon0 & 4 != 0;
+                if lace {
+                    self.raster_prev.copy_from_slice(&self.raster);
+                    let lof = self.beam.lof();
+                    self.beam.set_lof(!lof);
+                }
+                self.interlaced = lace;
                 self.bitplane.start_frame();
                 self.copper.vertical_restart();
                 self.sprite_dma.start_frame();

@@ -124,18 +124,14 @@ impl Bitplane {
         if n == 0 || !self.v_active || hpos < self.ddfstrt {
             return None;
         }
-        let (group, last_group_start) = if self.hires() {
-            (4u16, self.ddfstop)
-        } else {
-            (8u16, self.ddfstop)
-        };
-        // The groups start at DDFSTRT and every `group` clocks while at or before DDFSTOP (fact D7).
+        // The fetch comes in blocks of eight colour clocks from DDFSTRT, the last starting at or before DDFSTOP (fact D7); a hires block holds two
+        // groups of four (two words of each plane), a lores block one of eight (fact V1).
         let rel = hpos - self.ddfstrt;
-        let g_start = hpos - rel % group;
-        if g_start > last_group_start {
+        let g_start = hpos - rel % 8;
+        if g_start > self.ddfstop {
             return None;
         }
-        let off = rel % group;
+        let off = rel % if self.hires() { 4 } else { 8 };
         // The slot of each plane within a group (HRM figures 6-11 and 6-12): lores slots 0..7 -> -,4,6,2,-,3,5,1; hires 0..3 -> 4,2,3,1.
         let plane = if self.hires() {
             [3u8, 1, 2, 0][off as usize]

@@ -14,7 +14,7 @@ pub(crate) enum Cpu {
 impl Cpu {
     fn new(model: Model, bus: &mut Bus) -> Self {
         match model {
-            Model::A500 => {
+            Model::A500 | Model::A500Plus => {
                 let mut cpu = mc68000::Cpu::new();
                 cpu.reset(bus);
                 Cpu::M68000(cpu)
@@ -383,6 +383,11 @@ impl Amiga {
 
     /// The video standard.
     #[must_use]
+    pub fn model(&self) -> Model {
+        self.bus.model
+    }
+
+    #[must_use]
     pub fn region(&self) -> crate::Region {
         self.bus.beam.region()
     }
@@ -390,10 +395,12 @@ impl Amiga {
     /// The canvas size: 720 x 287 (PAL) or 720 x 242 (NTSC).
     #[must_use]
     pub fn frame_size(&self) -> (usize, usize) {
-        match self.bus.beam.region() {
+        let (w, h) = match self.bus.beam.region() {
             crate::Region::Pal => (CANVAS_W, CANVAS_H),
             crate::Region::Ntsc => (CANVAS_W, CANVAS_H_NTSC),
-        }
+        };
+        // An interlaced picture is woven from the two fields: twice the lines (fact V9).
+        (w, if self.bus.interlaced { 2 * h } else { h })
     }
 
     /// The 68000 clock in Hz (PAL 7 093 790, NTSC 7 159 090: twice the colour clock) and the clocks of one frame (PAL 142 102, NTSC 119 664: 263 lines, fact I17).
@@ -410,18 +417,37 @@ impl Amiga {
     #[must_use]
     pub fn frame(&self) -> Vec<u32> {
         use crate::custom::{RASTER_H, RASTER_W};
-        let r = self.raster();
         let (_, h) = self.frame_size();
         let y0 = match self.bus.beam.region() {
             crate::Region::Pal => CANVAS_Y0,
             crate::Region::Ntsc => CANVAS_Y0_NTSC,
         };
+        let lace = self.bus.interlaced;
         let mut out = Vec::with_capacity(CANVAS_W * h);
-        for y in 0..h {
+        let short_lines = match self.bus.beam.region() {
+            crate::Region::Pal => 312,
+            crate::Region::Ntsc => 262,
+        };
+        for y_out in 0..h {
+            let y = y_out;
+            // The field in `raster` is the one the beam's LOF describes: the long field fills the even output lines.
+            let (r, y) = if lace {
+                let latest_is_long = self.bus.beam.lof();
+                let r = if (y % 2 == 0) == latest_is_long {
+                    &self.bus.raster
+                } else {
+                    &self.bus.raster_prev
+                };
+                (r, y / 2)
+            } else {
+                (&self.bus.raster, y)
+            };
             let ry = (y + y0) % RASTER_H;
+            // The short field has one line less: the last canvas line of the field is blank (fact V9).
+            let blank = lace && ry == short_lines && y_out % 2 == 1;
             for x in 0..CANVAS_W {
                 // The reference's two right-most columns are black (fact D3, [O]; its cause is not known).
-                out.push(if x >= CANVAS_W - 2 {
+                out.push(if blank || x >= CANVAS_W - 2 {
                     0
                 } else {
                     r[ry * RASTER_W + (x + CANVAS_X0) % RASTER_W]

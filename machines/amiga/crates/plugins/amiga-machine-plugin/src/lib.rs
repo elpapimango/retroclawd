@@ -23,6 +23,8 @@ const PLUGIN_ID: &str = "retroclawd.amiga.machine";
 const PLUGIN_VERSION: &str = build_info::version_tag!();
 /// The A500's machine id.
 pub const AMIGA_500: &str = "amiga-500";
+/// The A500 Plus: the ECS chip set and 1 MiB of chip RAM (fact V12).
+pub const AMIGA_500_PLUS: &str = "amiga-500plus";
 
 /// The PAL CPU clock (fact B1: 7 093 790 Hz) and the clocks of one frame (142 102, fact B1).
 const CLOCK_HZ: u64 = 7_093_790;
@@ -72,10 +74,20 @@ fn option(
     }
 }
 
+#[cfg(test)]
 fn profile() -> MachineProfile {
+    profile_for(false)
+}
+
+fn profile_for(plus: bool) -> MachineProfile {
     MachineProfile {
-        machine_id: AMIGA_500.to_string(),
-        display_name: "Commodore Amiga 500".to_string(),
+        machine_id: if plus { AMIGA_500_PLUS } else { AMIGA_500 }.to_string(),
+        display_name: if plus {
+            "Commodore Amiga 500 Plus"
+        } else {
+            "Commodore Amiga 500"
+        }
+        .to_string(),
         cpu_family: CpuFamily::M68k,
         default_region: Some("pal".to_string()),
         contract_version: MACHINE_PROFILE_CONTRACT_VERSION,
@@ -99,11 +111,15 @@ fn profile() -> MachineProfile {
                 "chip_ram",
                 MachineOptionKind::Int {
                     min: Some(512),
-                    max: Some(512),
+                    max: Some(if plus { 1024 } else { 512 }),
                 },
-                Some(DebugValue::U64(512)),
+                Some(DebugValue::U64(if plus { 1024 } else { 512 })),
                 false,
-                "Chip RAM in KiB (OCS: 512)",
+                if plus {
+                    "Chip RAM in KiB (ECS: 512 or 1024)"
+                } else {
+                    "Chip RAM in KiB (OCS: 512)"
+                },
             ),
             option(
                 "slow_ram",
@@ -111,7 +127,7 @@ fn profile() -> MachineProfile {
                     min: Some(0),
                     max: Some(1536),
                 },
-                Some(DebugValue::U64(1024)),
+                Some(DebugValue::U64(if plus { 0 } else { 1024 })),
                 false,
                 "Slow (trapdoor) RAM at $C00000 in KiB, steps of 256",
             ),
@@ -164,11 +180,11 @@ fn key_names() -> Vec<MachineKeyInfo> {
     keys
 }
 
-fn metadata_for(region: Region) -> MachineMetadata {
+fn metadata_for(region: Region, plus: bool) -> MachineMetadata {
     let ntsc = region == Region::Ntsc;
     MachineMetadata {
-        machine_id: AMIGA_500.to_string(),
-        model: Some("A500 (OCS)".to_string()),
+        machine_id: if plus { AMIGA_500_PLUS } else { AMIGA_500 }.to_string(),
+        model: Some(if plus { "A500 Plus (ECS)" } else { "A500 (OCS)" }.to_string()),
         region: Some(if ntsc { "ntsc" } else { "pal" }.to_string()),
         notes: vec!["Runs Kickstart and boots ADF disks (read and write, DF0-DF3); audio and sprites; keyboard, mouse, joystick, clock, PAL and NTSC".to_string()],
         frame_rate: if ntsc { (7_159_090, 119_664) } else { (CLOCK_HZ as u32, FRAME_CLOCKS) },
@@ -186,9 +202,10 @@ fn blob<'a>(roms: &'a [BinaryBlob], key: &str) -> Option<&'a [u8]> {
 
 /// Builds the configuration from the request, refusing what the machine cannot represent with a message that names the option.
 fn config_from(req: &MachineCreateRequest, hashed: bool) -> Result<Config, String> {
-    if !req.machine_id.eq_ignore_ascii_case(AMIGA_500) {
+    let plus = req.machine_id.eq_ignore_ascii_case(AMIGA_500_PLUS);
+    if !plus && !req.machine_id.eq_ignore_ascii_case(AMIGA_500) {
         return Err(format!(
-            "unsupported machine id \"{}\" (this plugin supports only {AMIGA_500})",
+            "unsupported machine id \"{}\" (this plugin supports {AMIGA_500} and {AMIGA_500_PLUS})",
             req.machine_id
         ));
     }
@@ -201,7 +218,11 @@ fn config_from(req: &MachineCreateRequest, hashed: bool) -> Result<Config, Strin
     };
     let kickstart = blob(&req.roms, "rom_kickstart")
         .ok_or_else(|| "missing required binary blob: rom_kickstart".to_string())?;
-    let mut cfg = Config::a500(kickstart.to_vec());
+    let mut cfg = if plus {
+        Config::a500_plus(kickstart.to_vec())
+    } else {
+        Config::a500(kickstart.to_vec())
+    };
     cfg.region = region;
     for NamedValue { key, value } in &req.options {
         match (key.as_str(), value) {
@@ -259,6 +280,7 @@ fn create_machine(
     let cfg = config_from(&req, hashed)?;
     let serial_out = serial_out_path(&req.options);
     let region = cfg.region;
+    let plus = req.machine_id.eq_ignore_ascii_case(AMIGA_500_PLUS);
     let machine = if hashed {
         Amiga::new(cfg)?
     } else {
@@ -281,7 +303,7 @@ fn create_machine(
     );
     Ok(MachineCreateResponse {
         instance,
-        metadata: metadata_for(region),
+        metadata: metadata_for(region, plus),
     })
 }
 
@@ -623,6 +645,7 @@ fn handle_debug_command(
         }
         DebugCommand::GetMachineMetadata => Ok(DebugResponse::MachineMetadata(metadata_for(
             record.machine.region(),
+            record.machine.model() == amiga::Model::A500Plus,
         ))),
     }
 }
@@ -630,7 +653,7 @@ fn handle_debug_command(
 fn plugin_list_profiles(_req: ListProfilesRequest) -> Result<ListProfilesResponse, String> {
     plugin_api::guard::guarded_call("list_profiles", || {
         Ok(ListProfilesResponse {
-            profiles: vec![profile()],
+            profiles: vec![profile_for(false), profile_for(true)],
         })
     })
 }
@@ -762,6 +785,32 @@ mod tests {
         plugin_instance_call(i, MachineInstanceCallRequest { command })
             .expect("call")
             .response
+    }
+
+    #[test]
+    fn the_plus_profile_allows_1_mib_of_chip_ram_and_the_plain_one_does_not() {
+        let chip = |p: &MachineProfile| {
+            p.options
+                .iter()
+                .find(|o| o.key == "chip_ram")
+                .map(|o| (o.kind.clone(), o.default.clone()))
+                .unwrap()
+        };
+        let (kind, def) = chip(&profile_for(true));
+        assert_eq!(profile_for(true).machine_id, "amiga-500plus");
+        assert_eq!(def, Some(DebugValue::U64(1024)));
+        assert!(matches!(
+            kind,
+            MachineOptionKind::Int {
+                max: Some(1024),
+                ..
+            }
+        ));
+        let (kind, _) = chip(&profile_for(false));
+        assert!(matches!(
+            kind,
+            MachineOptionKind::Int { max: Some(512), .. }
+        ));
     }
 
     #[test]

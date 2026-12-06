@@ -27,7 +27,7 @@ pub struct Denise {
     shift: [u16; 6],
     /// Scheduled loads: (the lores pixel position the group starts at for odd planes and even planes, the words).
     pending: Vec<Pending>,
-    /// The current lores pixel counter (2 per colour clock).
+    /// The current pixel counter in hires pixels (4 per colour clock; a lores pixel is two of them).
     px: i32,
     /// For each plane the pixel position its current word started at.
     started: [i32; 6],
@@ -35,6 +35,8 @@ pub struct Denise {
     sprites: Sprites,
     /// False while the beam is above or below the vertical display window: the reference draws no sprite there (fact S11, observed with p29).
     sprites_enabled: bool,
+    /// The hold-and-modify colour so far on this line (4-bit channels).
+    ham: [u8; 3],
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -66,6 +68,7 @@ impl Denise {
             active: [false; 6],
             sprites: Sprites::new(),
             sprites_enabled: true,
+            ham: [0; 3],
         }
     }
 
@@ -118,6 +121,7 @@ impl Denise {
         self.px = 0;
         self.pending.clear();
         self.active = [false; 6];
+        self.ham = rgb4(self.colors[0]);
     }
 
     /// Agnus fetched a word for `plane` (0-5).
@@ -126,11 +130,15 @@ impl Denise {
     }
 
     /// Plane 1's word arrived at colour clock `cc` of the line: the group is complete and starts shifting out a fixed distance after the
-    /// write (fact D6): lores pixel `2 * cc + 3`, plus the playfield scroll of each plane.
+    /// write (fact D6, V1): hires pixel `4 * cc + 6` in lores (lores pixel `2 * cc + 3`), plus the playfield scroll of each plane (lores: two
+    /// hires pixels a unit; hires: `HIRES_SHIFT` more, a unit being a hires pixel).
     pub fn group_complete(&mut self, cc: u16) {
-        let base = 2 * i32::from(cc) + 3;
-        let s_odd = i32::from(self.bplcon1 & 0xF);
-        let s_even = i32::from((self.bplcon1 >> 4) & 0xF);
+        let hires = self.hires();
+        let base = 4 * i32::from(cc) + if hires { HIRES_START } else { 6 };
+        let unit = if hires { HIRES_SCROLL_UNIT } else { 2 };
+        let mask = if hires { 7 } else { 15 };
+        let s_odd = i32::from(self.bplcon1 & mask) * unit;
+        let s_even = i32::from((self.bplcon1 >> 4) & mask) * unit;
         let mut start = [0i32; 6];
         for (i, s) in start.iter_mut().enumerate() {
             *s = base + if i % 2 == 0 { s_odd } else { s_even };
@@ -146,9 +154,11 @@ impl Denise {
         }
     }
 
-    /// Outputs the lores pixel at the current counter and advances it: the colour index (0-31, or 0-63 in extra-half-brite) of the planes' bits.
-    fn next_lores_index(&mut self) -> usize {
+    /// Outputs the hires pixel at the current counter and advances it: the planes' bits as an index (0-31, 0-63 with six planes). In lores a
+    /// plane's word lasts 32 hires pixels and each bit two of them; in hires 16 and one.
+    fn next_pixel_index(&mut self, hires: bool) -> usize {
         let mut idx = 0usize;
+        let span = if hires { 16 } else { 32 };
         for pl in 0..6 {
             // Take any pending group for this plane whose start has arrived.
             let mut i = 0;
@@ -167,9 +177,10 @@ impl Denise {
             }
             if self.active[pl] {
                 let k = self.px - self.started[pl];
-                if (0..16).contains(&k) {
-                    idx |= (usize::from(self.shift[pl] >> (15 - k) & 1)) << pl;
-                } else if k >= 16 {
+                if (0..span).contains(&k) {
+                    let bit = if hires { k } else { k / 2 };
+                    idx |= (usize::from(self.shift[pl] >> (15 - bit) & 1)) << pl;
+                } else if k >= span {
                     self.active[pl] = false;
                 }
             }
@@ -180,69 +191,132 @@ impl Denise {
         idx
     }
 
-    /// The colour of a lores pixel by plane index, with extra-half-brite and the background.
-    fn color_of(&self, idx: usize) -> [u8; 3] {
+    fn dual(&self) -> bool {
+        self.bplcon0 & 0x0400 != 0
+    }
+
+    fn ham_mode(&self) -> bool {
+        self.bplcon0 & 0x0800 != 0
+    }
+
+    /// The colour of a pixel by plane index: extra-half-brite, hold-and-modify (which carries the line's colour on) or the palette.
+    fn color_of(&mut self, idx: usize) -> [u8; 3] {
         let planes = self.planes();
-        if planes == 6 && self.bplcon0 & 0x0800 == 0 && self.bplcon0 & 0x0400 == 0 {
+        if self.ham_mode() && planes >= 5 && !self.hires() {
+            // Hold and modify (fact V4): the top two planes say what the low four bits do to the colour held from the pixel before.
+            let data = (idx & 0xF) as u8;
+            match (idx >> 4) & 3 {
+                0 => self.ham = rgb4(self.colors[idx & 15]),
+                1 => self.ham[2] = data,
+                2 => self.ham[0] = data,
+                _ => self.ham[1] = data,
+            }
+            return [self.ham[0] * 17, self.ham[1] * 17, self.ham[2] * 17];
+        }
+        if planes == 6 && !self.ham_mode() && !self.dual() {
             // Extra half-brite: indices 32-63 are the half-bright versions of 0-31 (fact D12).
-            let c = expand(self.colors[idx & 31]);
-            return if idx & 32 != 0 {
-                [c[0] / 2, c[1] / 2, c[2] / 2]
-            } else {
-                c
-            };
+            let c = rgb4(self.colors[idx & 31]);
+            let h = if idx & 32 != 0 { 1 } else { 0 };
+            return [(c[0] >> h) * 17, (c[1] >> h) * 17, (c[2] >> h) * 17];
         }
         expand(self.colors[idx & 31])
     }
 
     /// The colour of one pixel: playfield index `pf` (0 transparent) against the frontmost sprite pixel, by BPLCON2.
-    fn compose(&self, pf: usize, sprite: Option<(u8, u8)>, in_window: bool) -> [u8; 3] {
-        let pf_visible = in_window && pf != 0;
-        if let Some((reg, group)) = sprite {
-            // With a single playfield its place among the sprites is PF2P, BPLCON2 bits 5-3 (fact S10, observed: PF2P alone moves it; the
-            // manual's "be careful" note for non-dual playfields says the same).
-            let pf1p = ((self.bplcon2 >> 3) & 7).min(4) as u8;
-            if !pf_visible || group < pf1p {
-                return expand(self.colors[usize::from(reg)]);
-            }
+    fn compose(&mut self, pf: usize, sprite: Option<(u8, u8)>, in_window: bool) -> [u8; 3] {
+        // Outside the horizontal window the playfield shows nothing, but a sprite is still drawn (fact S11: only the vertical window cuts it).
+        let pf = if in_window { pf } else { 0 };
+        if self.dual() {
+            return self.compose_dual(pf, sprite);
         }
-        if in_window {
+        let pf_visible = pf != 0;
+        // With a single playfield its place among the sprites is PF2P, BPLCON2 bits 5-3 (fact S10, observed: PF2P alone moves it; the
+        // manual's "be careful" note for non-dual playfields says the same).
+        let pf1p = ((self.bplcon2 >> 3) & 7).min(4) as u8;
+        let c = if in_window {
             self.color_of(pf)
         } else {
             expand(self.colors[0])
+        };
+        if let Some((reg, group)) = sprite
+            && (!pf_visible || group < pf1p)
+        {
+            return expand(self.colors[usize::from(reg)]);
+        }
+        c
+    }
+
+    /// Dual playfield (fact V2): the odd planes are playfield 1 (colours 1-7), the even planes playfield 2 (colours 9-15); PF2PRI (BPLCON2 bit 6)
+    /// puts playfield 2 in front; the sprites sit by PF1P (bits 2-0) and PF2P (bits 5-3).
+    fn compose_dual(&self, idx: usize, sprite: Option<(u8, u8)>) -> [u8; 3] {
+        let pf1 = (idx & 1) | (idx >> 1 & 2) | (idx >> 2 & 4);
+        let pf2 = (idx >> 1 & 1) | (idx >> 2 & 2) | (idx >> 3 & 4);
+        let p1 = (self.bplcon2 & 7).min(4) as u8;
+        let p2 = ((self.bplcon2 >> 3) & 7).min(4) as u8;
+        let layers = if self.bplcon2 & 0x40 != 0 {
+            [(pf2, 8usize, p2), (pf1, 0, p1)]
+        } else {
+            [(pf1, 0, p1), (pf2, 8, p2)]
+        };
+        for (pf, base, pri) in layers {
+            if let Some((reg, group)) = sprite
+                && group < pri
+            {
+                return expand(self.colors[usize::from(reg)]);
+            }
+            if pf != 0 {
+                return expand(self.colors[base + pf]);
+            }
+        }
+        match sprite {
+            Some((reg, _)) => expand(self.colors[usize::from(reg)]),
+            None => expand(self.colors[0]),
         }
     }
 
-    /// Two colour-clock pixels: the colours of the four hires pixels of one colour clock (lores pixels are doubled). `display` says whether the
-    /// beam is inside the display window; outside it the border (background) colour shows.
     /// Whether the beam is inside the vertical display window; sprites are only drawn (and collide) there.
     pub fn set_vertical_window(&mut self, open: bool) {
         self.sprites_enabled = open;
     }
 
+    /// The colours of the four hires pixels of one colour clock (a lores pixel is drawn twice). `display` says per pixel whether the beam is
+    /// inside the display window; outside it the border (background) colour shows.
     pub fn colour_clock(&mut self, display: [bool; 4]) -> [[u8; 3]; 4] {
-        let bg = expand(self.colors[0]);
-        let mut out = [bg; 4];
-        // Two lores pixels per colour clock; each is drawn twice across the four raster pixels (hires is not drawn at its own resolution yet).
-        let p0 = self.px;
-        let idx = [self.next_lores_index(), self.next_lores_index()];
+        let hires = self.hires();
+        let p0 = self.px / 2;
+        let idx = [
+            self.next_pixel_index(hires),
+            self.next_pixel_index(hires),
+            self.next_pixel_index(hires),
+            self.next_pixel_index(hires),
+        ];
         let mut sp: [SpriteSample; 2] = [self.sprites.sample(p0), self.sprites.sample(p0 + 1)];
         if !self.sprites_enabled {
             sp = [SpriteSample::default(); 2];
         }
         for k in 0..2 {
-            let shown = if display[2 * k] { idx[k] } else { 0 };
-            self.sprites
-                .collide(&sp[k], shown, self.bplcon0 & 0x0400 != 0);
+            let shown = if display[2 * k] { idx[2 * k] } else { 0 };
+            self.sprites.collide(&sp[k], shown, self.dual());
         }
+        let mut out = [[0u8; 3]; 4];
         for i in 0..4 {
-            let k = i / 2;
-            let pf = if display[i] { idx[k] } else { 0 };
-            out[i] = self.compose(pf, sp[k].front, display[i]);
+            let pf = if display[i] { idx[i] } else { 0 };
+            out[i] = self.compose(pf, sp[i / 2].front, display[i]);
         }
         out
     }
 }
+
+/// The three 4-bit channels of a 12-bit colour.
+fn rgb4(c: u16) -> [u8; 3] {
+    [(c >> 8 & 0xF) as u8, (c >> 4 & 0xF) as u8, (c & 0xF) as u8]
+}
+
+/// Where a hires group starts, in hires pixels after four times its colour clock (fact V1; fitted against the reference).
+const HIRES_START: i32 = 6;
+
+/// Hires pixels a BPLCON1 scroll unit moves a hires plane (fact V1).
+const HIRES_SCROLL_UNIT: i32 = 2;
 
 #[cfg(test)]
 mod tests {

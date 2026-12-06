@@ -8,10 +8,14 @@ fn main() {
         .and_then(|v| v.parse().ok())
         .unwrap_or(120);
     let image = std::fs::read(&ks).expect("read KS");
-    let mut cfg = if std::env::var("MODEL").is_ok_and(|m| m.eq_ignore_ascii_case("a1200")) {
-        Config::a1200(image)
-    } else {
-        Config::a500(image)
+    let mut cfg = match std::env::var("MODEL")
+        .unwrap_or_default()
+        .to_lowercase()
+        .as_str()
+    {
+        "a1200" => Config::a1200(image),
+        "a500plus" => Config::a500_plus(image),
+        _ => Config::a500(image),
     };
     if let Ok(v) = std::env::var("FAST") {
         cfg.fast_kib = v.parse().expect("FAST in KiB");

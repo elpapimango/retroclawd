@@ -97,6 +97,11 @@ impl Beam {
         (self.vpos & 0xFF) << 8 | self.hpos & 0xFF
     }
 
+    /// Sets the long-frame flag (the hardware flips it each frame while interlaced).
+    pub fn set_lof(&mut self, lof: bool) {
+        self.lof = lof;
+    }
+
     /// A write to `VPOSW`: LOF and V8.
     pub fn write_vposw(&mut self, v: u16) {
         self.lof = v & 0x8000 != 0;

@@ -47,6 +47,9 @@ pub struct Bus {
     pub(crate) ports: [crate::input::Port; 2],
     /// The raw raster: 4 hires pixels per colour clock, 227 colour clocks, 313 lines (0x00RRGGBB).
     pub(crate) raster: Vec<u32>,
+    /// The field before the one in `raster`, and whether the picture is interlaced (BPLCON0 LACE when the last field began; fact V9).
+    pub(crate) raster_prev: Vec<u32>,
+    pub(crate) interlaced: bool,
     pub(crate) dmacon: Dmacon,
     /// The last word that crossed the data bus: what a read of an address no device answers returns (fact G9).
     last_word: u16,
@@ -144,6 +147,8 @@ impl Bus {
             rtc: crate::rtc::Rtc::new(cfg.rtc_time).with_clock(cc_hz),
             ports: [crate::input::Port::default(); 2],
             raster: vec![0; crate::custom::RASTER_W * crate::custom::RASTER_H],
+            raster_prev: vec![0; crate::custom::RASTER_W * crate::custom::RASTER_H],
+            interlaced: false,
             dmacon: Dmacon::new(),
             last_word: 0,
             stop: None,
