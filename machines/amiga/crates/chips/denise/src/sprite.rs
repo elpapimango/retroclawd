@@ -1,0 +1,158 @@
+//! Denise's sprite side: the eight shifters, attach, priority against the playfield, and the collision registers (facts S1-S9).
+//!
+//! Register layouts are from the Hardware Reference Manual (Sprite Hardware, nodes 00AE-00D1; System Control Hardware, Video Priorities and
+//! Collision Detection, nodes 0158-015D). The horizontal alignment of a sprite against the pixel counter is observed (fact S5).
+
+use serde::{Deserialize, Serialize};
+
+/// The lores pixel of the line at which a sprite with HSTART `h` shows its first (leftmost) pixel is `h + X_OFFSET` (fact S5).
+pub const X_OFFSET: i32 = 1;
+
+/// What the eight sprites show at one lores pixel.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SpriteSample {
+    /// The colour register (16-31) and priority group (0-3) of the frontmost visible sprite pixel.
+    pub front: Option<(u8, u8)>,
+    /// Which priority groups have a non-transparent pixel, for collisions (odd sprites only when CLXCON enables them).
+    pub present: [bool; 4],
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Sprites {
+    pos: [u16; 8],
+    ctl: [u16; 8],
+    data: [u16; 8],
+    datb: [u16; 8],
+    armed: [bool; 8],
+    clxcon: u16,
+    clxdat: u16,
+}
+
+impl Sprites {
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The horizontal start: the high 8 bits are SPRxPOS bits 7-0, the low bit is SPRxCTL bit 0.
+    #[must_use]
+    pub fn hstart(&self, n: usize) -> i32 {
+        i32::from(self.pos[n] & 0xFF) << 1 | i32::from(self.ctl[n] & 1)
+    }
+
+    /// A write to SPRxPOS (`k` 0), SPRxCTL (1, disarms the sprite), SPRxDATA (2, arms it) or SPRxDATB (3) of sprite `n`.
+    pub fn write(&mut self, n: usize, k: usize, v: u16) {
+        match k {
+            0 => self.pos[n] = v,
+            1 => {
+                self.ctl[n] = v;
+                self.armed[n] = false;
+            }
+            2 => {
+                self.data[n] = v;
+                self.armed[n] = true;
+            }
+            _ => self.datb[n] = v,
+        }
+    }
+
+    pub fn write_clxcon(&mut self, v: u16) {
+        self.clxcon = v;
+    }
+
+    /// CLXDAT: bit 15 reads 1, the collision bits clear on reading (fact S8).
+    pub fn read_clxdat(&mut self) -> u16 {
+        let v = self.clxdat | 0x8000;
+        self.clxdat = 0;
+        v
+    }
+
+    #[must_use]
+    pub fn armed(&self, n: usize) -> bool {
+        self.armed[n]
+    }
+
+    fn value(&self, n: usize, px: i32) -> u8 {
+        if !self.armed[n] {
+            return 0;
+        }
+        let k = px - self.hstart(n) - X_OFFSET;
+        if !(0..16).contains(&k) {
+            return 0;
+        }
+        let bit = 15 - k as u32;
+        ((self.data[n] >> bit) & 1) as u8 | (((self.datb[n] >> bit) & 1) as u8) << 1
+    }
+
+    /// The eight sprites at lores pixel `px`.
+    #[must_use]
+    pub fn sample(&self, px: i32) -> SpriteSample {
+        let mut out = SpriteSample::default();
+        for g in 0..4 {
+            let even = self.value(2 * g, px);
+            let odd = self.value(2 * g + 1, px);
+            let attached = self.ctl[2 * g + 1] & 0x80 != 0;
+            let (reg, visible) = if attached {
+                let v = odd << 2 | even;
+                (16 + v, v != 0)
+            } else if even != 0 {
+                (16 + 4 * g as u8 + even, true)
+            } else {
+                (16 + 4 * g as u8 + odd, odd != 0)
+            };
+            out.present[g] = even != 0 || (self.clxcon & (0x1000 << g) != 0 && odd != 0);
+            if visible && out.front.is_none() {
+                out.front = Some((reg, g as u8));
+            }
+        }
+        out
+    }
+
+    /// Updates CLXDAT for one pixel: `sample` is the sprites there and `idx` the bitplane colour index (bit k = plane k+1).
+    pub fn collide(&mut self, sample: &SpriteSample, idx: usize, dual_playfield: bool) {
+        let enabled = (self.clxcon >> 6) & 0x3F;
+        let want = self.clxcon & 0x3F;
+        let matches = |planes: u16| -> bool {
+            let mask = enabled & planes;
+            (idx as u16 ^ want) & mask == 0
+        };
+        // Each set matches on its own enabled planes (a set with none enabled matches everywhere). In dual playfield mode the two bits are
+        // independent; with a single playfield the reference reports a sprite against the odd planes only where the even planes match too
+        // (fact S9, observed: p28 with one sprite at a time, 19 CLXCON values, 8 sprites, no mismatch).
+        let odd_match = matches(0b01_0101);
+        let even = matches(0b10_1010);
+        let odd = if dual_playfield {
+            odd_match
+        } else {
+            odd_match && even
+        };
+        // The playfield-to-playfield bit is only ever set in dual playfield mode (fact S9: the reference never sets it with BPLCON0 DBLPF clear).
+        if dual_playfield && odd && even {
+            self.clxdat |= 1;
+        }
+        for (g, present) in sample.present.iter().enumerate().take(4) {
+            if !present {
+                continue;
+            }
+            if odd {
+                self.clxdat |= 1 << (1 + g);
+            }
+            if even {
+                self.clxdat |= 1 << (5 + g);
+            }
+        }
+        let pairs = [
+            (0, 1, 9),
+            (0, 2, 10),
+            (0, 3, 11),
+            (1, 2, 12),
+            (1, 3, 13),
+            (2, 3, 14),
+        ];
+        for (a, b, bit) in pairs {
+            if sample.present[a] && sample.present[b] {
+                self.clxdat |= 1 << bit;
+            }
+        }
+    }
+}

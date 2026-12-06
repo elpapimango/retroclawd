@@ -7,8 +7,10 @@ pub mod beam;
 pub mod bitplane;
 pub mod copper;
 pub mod dmacon;
+pub mod sprite;
 
 pub use beam::{Beam, BeamEvent, Region};
 pub use bitplane::{Bitplane, Fetch};
 pub use copper::{ChipBus, Copper, CopperAction};
 pub use dmacon::Dmacon;
+pub use sprite::{SpriteDma, SpriteWrite};

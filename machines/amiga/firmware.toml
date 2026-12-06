@@ -8,3 +8,10 @@ machines = ["amiga-500"]
 option = "rom_kickstart"
 label = "Kickstart 1.3 (34.5, 256 KiB)"
 sha1 = ["891e9a547772fe0c6c19b610baf8bc4ea7fcb785", "c5839f5cb98a7a8947065c3ed2f14f5f42e334a1", "11f9e62cf299f72184835b7b2a70a16333fc0d88"]
+
+# The A1200 (AGA) runs Kickstart 3.1 (40.68, 512 KiB; RomM firmware 286). The same file starts the A500 Plus models only as far as the ECS chip set allows.
+[[rom]]
+machines = ["amiga-1200"]
+option = "rom_kickstart"
+label = "Kickstart 3.1 (40.68, A1200, 512 KiB)"
+sha1 = ["e21545723fe8374e91342617604f1b3d703094f1"]

@@ -97,6 +97,11 @@ impl Beam {
         (self.vpos & 0xFF) << 8 | self.hpos & 0xFF
     }
 
+    /// Sets the long-frame flag (the hardware flips it each frame while interlaced).
+    pub fn set_lof(&mut self, lof: bool) {
+        self.lof = lof;
+    }
+
     /// A write to `VPOSW`: LOF and V8.
     pub fn write_vposw(&mut self, v: u16) {
         self.lof = v & 0x8000 != 0;
@@ -129,5 +134,32 @@ impl Beam {
             }
         }
         ev
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn frame_clocks(region: Region) -> u32 {
+        let mut b = Beam::new(region);
+        let mut n = 0;
+        loop {
+            n += 1;
+            if b.advance(1).frame_start > 0 {
+                return n;
+            }
+        }
+    }
+
+    #[test]
+    fn a_pal_frame_is_313_lines_of_227_clocks() {
+        assert_eq!(frame_clocks(Region::Pal), 313 * 227);
+    }
+
+    #[test]
+    fn an_ntsc_long_frame_is_263_lines_of_227_and_228_clocks_alternating() {
+        // 262 lines of two lengths in pairs (227 + 228) and the 263rd of 227
+        assert_eq!(frame_clocks(Region::Ntsc), 132 * 227 + 131 * 228);
     }
 }

@@ -16,7 +16,7 @@ Pinned options and why:
 * puae_immediate_blits=waiting, puae_collision_level=playfields: the blitter takes its time and collisions are the A500's; neither "immediate" nor "full".
 * puae_video_standard, puae_video_resolution/vresolution, puae_crop=disabled: a fixed picture window for comparison.
 * puae_floppy_speed=100, puae_floppy_multidrive=disabled, puae_use_whdload=disabled: the disk runs at real speed; no WHDLoad glue on a plain ADF.
-* puae_sound_filter=off style options are left out: audio is not captured by this script (slice 5).
+* puae_sound_interpol=none, puae_sound_filter=off: the core adds no filtering of its own to the audio it writes (--out-audio).
 Standard library only."""
 import argparse
 import hashlib
@@ -47,6 +47,10 @@ def options(a):
         "puae_crop": "disabled",
         "puae_video_resolution": "auto",
         "puae_video_vresolution": "auto",
+        # audio: the core's own interpolation and filter are off so a capture is the chip's output (the A500 LED filter is the program's)
+        "puae_sound_interpol": "none",
+        "puae_sound_filter": "off",
+        "puae_sound_stereo_separation": "100%",
     }
     if a.chip is not None:
         opts["puae_chipmem_size"] = str(a.chip)
@@ -69,9 +73,13 @@ def main():
     ap.add_argument("--fast", type=int, help="puae_fastmem_size (MiB)")
     ap.add_argument("--out-frame")
     ap.add_argument("--out-ram")
+    ap.add_argument("--out-audio", help="the core's audio as a 16-bit stereo WAV (its own interpolation and filter are pinned off)")
     ap.add_argument("--core", default=str(RETROARCH / "cores" / "puae_libretro.dll"))
     ap.add_argument("--system-dir")
     ap.add_argument("--print-options", action="store_true")
+    ap.add_argument("--type", action="append", default=[], metavar="FRAME:TEXT", help="type TEXT on the keyboard from FRAME (libretro_run.py --type)")
+    ap.add_argument("--lr", action="append", default=[], metavar="ARG", help="a libretro_run.py argument passed on as given, e.g. --lr=--device --lr=0=1 (repeat)")
+    ap.add_argument("--input", help="a libretro_run.py input script (RetroPad port 1 changes by frame)")
     ap.add_argument("--opt", action="append", default=[], metavar="KEY=VALUE", help="another core option, e.g. puae_cpu_model=68040")
     a = ap.parse_args()
     opts = options(a)
@@ -96,14 +104,21 @@ def main():
         cmd += ["--system-dir", str(sysdir), "--frames", str(a.frames)]
         for k, v in opts.items():
             cmd += ["--option", f"{k}={v}"]
+        cmd += [x for l in a.lr for x in l.split(None, 1)] if False else a.lr
+        for t in a.type:
+            cmd += ["--type", t]
+        if a.input:
+            cmd += ["--input", a.input]
         if a.out_frame:
             cmd += ["--out-frame", a.out_frame]
         if a.out_ram:
             cmd += ["--out-ram", a.out_ram]
+        if a.out_audio:
+            cmd += ["--out-audio", a.out_audio]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode != 0:
             raise SystemExit(f"the core run failed: {r.stderr[-400:]}")
-    for f in (a.out_frame, a.out_ram):
+    for f in (a.out_frame, a.out_ram, a.out_audio):
         if f:
             if not Path(f).is_file():
                 raise SystemExit(f"{f}: not written")

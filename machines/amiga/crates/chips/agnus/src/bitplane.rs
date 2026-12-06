@@ -4,13 +4,19 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Bitplane {
-    pt: [u32; 6],
+    pt: [u32; 8],
+    /// The AGA Alice: eight planes (BPLCON0 bit 4 is BPU3), BPL7PT and BPL8PT (fact A2).
+    aga: bool,
     mod1: i16,
     mod2: i16,
     pub ddfstrt: u16,
     pub ddfstop: u16,
     pub diwstrt: u16,
     pub diwstop: u16,
+    /// DIWHIGH once written (ECS and AGA, fact V19); a write of DIWSTRT or DIWSTOP drops it.
+    diwhigh: Option<u16>,
+    /// FMODE bits 1-0 (AGA, fact A9): the words each plane fetches at once, 1, 2 or 4.
+    fetch_words: u8,
     /// BPLCON0: bit 15 HIRES, bits 14-12 BPU, bit 11 HAM, bit 10 DBLPF, bit 9 COLOR, bit 2 LACE.
     pub bplcon0: u16,
     /// Inside the vertical display window on the current line.
@@ -22,7 +28,9 @@ pub struct Bitplane {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Fetch {
     pub plane: u8,
-    pub word: u16,
+    /// The words fetched: `n` of them are valid (1, or 2 or 4 with a wide FMODE).
+    pub words: [u16; 4],
+    pub n: u8,
     /// This was the last word of the group: Denise's shifters take the group (the BPL1DAT write, fact D6).
     pub last_of_group: bool,
 }
@@ -37,13 +45,16 @@ impl Bitplane {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            pt: [0; 6],
+            pt: [0; 8],
+            aga: false,
             mod1: 0,
             mod2: 0,
             ddfstrt: 0,
             ddfstop: 0,
             diwstrt: 0,
             diwstop: 0,
+            diwhigh: None,
+            fetch_words: 1,
             bplcon0: 0,
             v_active: false,
             fetched: false,
@@ -53,9 +64,9 @@ impl Bitplane {
     pub fn write_bplpt(&mut self, plane: usize, hi: bool, v: u16) {
         let p = &mut self.pt[plane];
         *p = if hi {
-            (*p & 0xFFFF) | (u32::from(v & 7) << 16)
+            (*p & 0xFFFF) | (u32::from(v & 0x1F) << 16)
         } else {
-            (*p & 0x7_0000) | u32::from(v & 0xFFFE)
+            (*p & 0x1F_0000) | u32::from(v & 0xFFFE)
         };
     }
 
@@ -67,9 +78,26 @@ impl Bitplane {
         }
     }
 
+    /// Selects the AGA Alice (eight planes).
+    pub fn set_aga(&mut self, aga: bool) {
+        self.aga = aga;
+    }
+
+    /// FMODE (AGA, fact A9): bits 1-0 give the fetch width, 16 bits (0), 32 (1, 2) or 64 (3).
+    pub fn write_fmode(&mut self, v: u16) {
+        self.fetch_words = match v & 3 {
+            0 => 1,
+            3 => 4,
+            _ => 2,
+        };
+    }
+
     #[must_use]
     pub fn planes(&self) -> u8 {
         let n = ((self.bplcon0 >> 12) & 7) as u8;
+        if self.aga && self.bplcon0 & 0x10 != 0 {
+            return 8;
+        }
         if self.hires() { n.min(4) } else { n.min(6) }
     }
 
@@ -78,11 +106,30 @@ impl Bitplane {
         self.bplcon0 & 0x8000 != 0
     }
 
-    /// First and last vertical line of the window (fact D3): the start is V7-V0 of DIWSTRT (V8 = 0), the stop is V7-V0 of DIWSTOP with V8 the inverse of V7.
+    pub fn write_diwstrt(&mut self, v: u16) {
+        self.diwstrt = v;
+        self.diwhigh = None;
+    }
+
+    pub fn write_diwstop(&mut self, v: u16) {
+        self.diwstop = v;
+        self.diwhigh = None;
+    }
+
+    /// DIWHIGH: bits 2-0 are V10-V8 of the start, bit 5 H8 of the start, bits 10-8 V10-V8 of the stop and bit 13 H8 of the stop (fact V19).
+    pub fn write_diwhigh(&mut self, v: u16) {
+        self.diwhigh = Some(v);
+    }
+
+    /// First and last vertical line of the window (fact D3): V7-V0 of DIWSTRT and DIWSTOP; V8 of the start is 0 and V8 of the stop the inverse
+    /// of V7, unless DIWHIGH was written after them and gives V10-V8 (fact V19).
     #[must_use]
     pub fn v_window(&self) -> (u16, u16) {
         let start = self.diwstrt >> 8;
         let stop_lo = self.diwstop >> 8;
+        if let Some(h) = self.diwhigh {
+            return (start | (h & 7) << 8, stop_lo | (h >> 8 & 7) << 8);
+        }
         let stop = if stop_lo & 0x80 == 0 {
             stop_lo | 0x100
         } else {
@@ -91,9 +138,15 @@ impl Bitplane {
         (start, stop)
     }
 
-    /// First and last horizontal position of the window in lores pixels (fact D4): H8 is 0 for the start and 1 for the stop.
+    /// First and last horizontal position of the window in lores pixels (fact D4): H8 is 0 for the start and 1 for the stop, or DIWHIGH's.
     #[must_use]
     pub fn h_window(&self) -> (u16, u16) {
+        if let Some(h) = self.diwhigh {
+            return (
+                self.diwstrt & 0xFF | (h >> 5 & 1) << 8,
+                self.diwstop & 0xFF | (h >> 13 & 1) << 8,
+            );
+        }
         (self.diwstrt & 0xFF, 0x100 | (self.diwstop & 0xFF))
     }
 
@@ -124,26 +177,37 @@ impl Bitplane {
         if n == 0 || !self.v_active || hpos < self.ddfstrt {
             return None;
         }
-        let (group, last_group_start) = if self.hires() {
-            (4u16, self.ddfstop)
-        } else {
-            (8u16, self.ddfstop)
-        };
-        // The groups start at DDFSTRT and every `group` clocks while at or before DDFSTOP (fact D7).
+        // A fetch group lasts as long as the pixels of one fetch (lores 8 colour clocks a word, hires 4); a block is a group, or two in hires at the
+        // 16-bit width, never under eight colour clocks (fact V1, A9). The fetch runs from DDFSTRT through the first block that starts at or after
+        // DDFSTOP (facts D7, V18), so a span that is not a multiple of the block still fetches its last block.
+        let w = u16::from(self.fetch_words);
+        let group = if self.hires() { 4 * w } else { 8 * w };
+        let block = group.max(8);
         let rel = hpos - self.ddfstrt;
-        let g_start = hpos - rel % group;
-        if g_start > last_group_start {
+        let g_start = hpos - rel % block;
+        let last_start =
+            self.ddfstrt + self.ddfstop.saturating_sub(self.ddfstrt).div_ceil(block) * block;
+        if g_start > last_start {
             return None;
         }
+        // The planes' slots come in the first eight (lores) or four (hires) colour clocks of a group.
         let off = rel % group;
         // The slot of each plane within a group (HRM figures 6-11 and 6-12): lores slots 0..7 -> -,4,6,2,-,3,5,1; hires 0..3 -> 4,2,3,1.
         let plane = if self.hires() {
-            [3u8, 1, 2, 0][off as usize]
+            match off {
+                0 => 3u8,
+                1 => 1,
+                2 => 2,
+                3 => 0,
+                _ => return None,
+            }
         } else {
             match off {
+                0 => 6,
                 1 => 3,
                 2 => 5,
                 3 => 1,
+                4 => 7,
                 5 => 2,
                 6 => 4,
                 7 => 0,
@@ -154,11 +218,17 @@ impl Bitplane {
             return None;
         }
         self.fetched = true;
-        let word = read(self.pt[plane as usize]);
-        self.pt[plane as usize] = (self.pt[plane as usize] + 2) & 0x7_FFFE;
+        let mut words = [0u16; 4];
+        let mut a = self.pt[plane as usize];
+        for slot in words.iter_mut().take(usize::from(self.fetch_words)) {
+            *slot = read(a);
+            a = (a + 2) & 0x1F_FFFE;
+        }
+        self.pt[plane as usize] = a;
         Some(Fetch {
             plane,
-            word,
+            words,
+            n: self.fetch_words,
             last_of_group: plane == 0,
         })
     }
@@ -169,14 +239,53 @@ impl Bitplane {
             return;
         }
         self.fetched = false;
-        for i in 0..6 {
+        for i in 0..8 {
             let m = if i % 2 == 0 { self.mod1 } else { self.mod2 };
-            self.pt[i] = self.pt[i].wrapping_add(i32::from(m) as u32) & 0x7_FFFE;
+            self.pt[i] = self.pt[i].wrapping_add(i32::from(m) as u32) & 0x1F_FFFE;
         }
+    }
+
+    /// Refuses a restored fetch width that is not 1, 2 or 4 words (it sizes slices of the fetched words).
+    ///
+    /// # Errors
+    /// The refusal message.
+    pub fn validate(&self) -> Result<(), String> {
+        if matches!(self.fetch_words, 1 | 2 | 4) {
+            Ok(())
+        } else {
+            Err(format!(
+                "the bitplane fetch width is {} words",
+                self.fetch_words
+            ))
+        }
+    }
+
+    /// BPL1MOD and BPL2MOD, for the debug summary.
+    #[must_use]
+    pub fn modulos(&self) -> (i16, i16) {
+        (self.mod1, self.mod2)
     }
 
     #[must_use]
     pub fn pointer(&self, plane: usize) -> u32 {
         self.pt[plane]
+    }
+}
+
+#[cfg(test)]
+mod validate_tests {
+    use super::Bitplane;
+
+    #[test]
+    fn a_restored_fetch_width_must_be_one_two_or_four_words() {
+        let mut b = Bitplane::new();
+        for fmode in 0..4 {
+            b.write_fmode(fmode);
+            assert!(b.validate().is_ok());
+        }
+        for bad in [0u8, 3, 5, 255] {
+            b.fetch_words = bad;
+            assert!(b.validate().is_err(), "{bad}");
+        }
     }
 }

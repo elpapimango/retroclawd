@@ -31,20 +31,36 @@ impl Bus {
             0x02 => self.dmacon.read(self.blit_end.is_some(), self.blitter.zero),
             // The AGA Alice: chip identification $23 (PAL) in bits 14-8, fact X14 [O] p24.
             0x04 if self.model == Model::A1200 => (self.beam.vposr() & 0x8001) | 0x2300,
+            // The ECS Agnus (8372A): identification $20 (PAL) or $30 (NTSC) in bits 14-8, fact V11 [O] p45.
+            0x04 if self.model == Model::A500Plus => {
+                let id = if self.beam.region() == crate::Region::Pal {
+                    0x20
+                } else {
+                    0x30
+                };
+                (self.beam.vposr() & 0x80FF) | id << 8
+            }
             0x04 => self.beam.vposr(),
+            // DENISEID: the ECS Denise reads $FC (fact V11 [O] p45).
+            0x7C if self.model == Model::A500Plus => 0xFFFC,
             // DENISEID: the AGA Lisa reads $F8 (fact X14 [O] p24).
             0x7C if self.model == Model::A1200 => 0x00F8,
             0x06 => self.beam.vhposr(),
             // The mouse/joystick counters and the pot counters read 0 with nothing moving (fact R2, observed).
-            0x0A | 0x0C | 0x12 | 0x14 => 0,
-            // CLXDAT: collisions none, bit 15 reads 1 (fact R2, observed).
-            0x0E => 0x8000,
+            0x0A => self.ports[0].dat(),
+            0x0C => self.ports[1].dat(),
+            0x12 | 0x14 => 0,
+            // CLXDAT: the collisions since the last read, bit 15 reads 1 (facts R2, S8).
+            0x0E => self.denise.read_clxdat(),
             0x10 => self.adkcon,
             0x16 => self.potgor(),
-            // SERDATR: transmit buffer and shift register empty, RXD high (fact R3, observed).
-            0x18 => 0x3800,
-            // DSKBYTR: no disk data (fact R3).
-            0x1A => 0x0000,
+            // SERDATR: transmit buffer and shift register state, RXD high with nothing connected (facts R3, Y10).
+            0x18 => self.uart.serdatr(),
+            // DSKBYTR: the disk byte stream and the DMA state (fact F7).
+            0x1A => {
+                let on = self.dmacon.enabled(agnus::dmacon::bit::DISK);
+                self.diskdma.read_dskbytr(on)
+            }
             0x1C => self.ints.intenar(),
             0x1E => self.ints.intreqr(),
             // A read of a write-only or unused register returns all ones (fact R1, observed on 242 of 256 offsets).
@@ -65,16 +81,18 @@ impl Bus {
     fn potgor(&self) -> u16 {
         let g = self.potgo;
         let mut v = 0u16;
-        for (out, dat, default) in [
-            (1u16 << 9, 1u16 << 8, 1u16),
-            (1 << 11, 1 << 10, 1),
-            (1 << 13, 1 << 12, 0),
-            (1 << 15, 1 << 14, 1),
+        // Buttons pull their pin low: port 0 middle (bit 8) and right (bit 10), port 1 middle (bit 12) and right (bit 14) (fact I11).
+        let (p0, p1) = (&self.ports[0], &self.ports[1]);
+        for (out, dat, default, pressed) in [
+            (1u16 << 9, 1u16 << 8, 1u16, p0.middle()),
+            (1 << 11, 1 << 10, 1, p0.right()),
+            (1 << 13, 1 << 12, 0, p1.middle()),
+            (1 << 15, 1 << 14, 1, p1.right()),
         ] {
             let bit = if g & out != 0 {
                 g & dat != 0
             } else {
-                default != 0
+                default != 0 && !pressed
             };
             if bit {
                 v |= dat;
@@ -95,7 +113,10 @@ impl Bus {
     /// A register write from the CPU or the Copper.
     pub(crate) fn write_reg(&mut self, o: u16, w: u16) {
         match o {
-            0x24 => self.disk_len(w),
+            0x20 => self.diskdma.write_ptr(true, w),
+            0x22 => self.diskdma.write_ptr(false, w),
+            0x24 => self.diskdma.write_len(w),
+            0x7E => self.diskdma.write_dsksync(w),
             0x2A => self.beam.write_vposw(w),
             0x2C => self.beam.write_vhposw(w),
             0x2E => self.copper.write_copcon(w),
@@ -121,18 +142,50 @@ impl Bus {
             0x70 => self.blitter.cdat = w,
             0x72 => self.blitter.bdat = w,
             0x74 => self.blitter.adat = w,
+            // BLTCON0L: the ECS Agnus' write of the minterm byte alone (fact B3).
+            0x5A if self.model != Model::A500 => {
+                self.shadow[(o / 2) as usize] = w;
+                self.blitter.con0 = self.blitter.con0 & 0xFF00 | w & 0x00FF;
+            }
             0x58 => self.blitter_start(w),
+            0x5E if self.model != Model::A500 => self.blitter_start_big(w),
+            0x98 => self.denise.write_clxcon(w),
+            0x30 => self.uart.write_serdat(w),
+            0x32 => self.uart.write_serper(w),
+            // The four audio channels (facts Y1-Y9): LCH, LCL, LEN, PER, VOL, DAT at $A0 + 16 n.
+            0xA0..=0xDA if (o & 0xF) <= 0xA => {
+                let n = usize::from((o - 0xA0) / 16);
+                match o & 0xF {
+                    0 => self.audio.write_ptr(n, true, w),
+                    2 => self.audio.write_ptr(n, false, w),
+                    4 => self.audio.write_len(n, w),
+                    6 => self.audio.write_per(n, w),
+                    8 => self.audio.write_vol(n, w),
+                    _ => self.audio.write_dat(n, w),
+                }
+            }
+            // The sprite pointers and the eight sprites' position, control and data registers (facts S1-S9).
+            0x120..=0x13E => self
+                .sprite_dma
+                .write_pt(usize::from((o - 0x120) / 4), o & 2 == 0, w),
+            0x140..=0x17E => {
+                let n = usize::from((o - 0x140) / 8);
+                self.denise.write_sprite(n, usize::from((o & 7) / 2), w);
+            }
             0x80 => self.copper.write_cop1lc(true, w),
             0x82 => self.copper.write_cop1lc(false, w),
             0x84 => self.copper.write_cop2lc(true, w),
             0x86 => self.copper.write_cop2lc(false, w),
             0x88 => self.copper.strobe_cop1(),
             0x8A => self.copper.strobe_cop2(),
-            0x8E => self.bitplane.diwstrt = w,
-            0x90 => self.bitplane.diwstop = w,
+            0x8E => self.bitplane.write_diwstrt(w),
+            0x90 => self.bitplane.write_diwstop(w),
             0x92 => self.bitplane.ddfstrt = w & 0xFE,
             0x94 => self.bitplane.ddfstop = w & 0xFE,
-            0x96 => self.dmacon.write(w),
+            0x96 => {
+                self.dmacon.write(w);
+                self.audio_dma();
+            }
             0x9A => self.ints.write_intena(w),
             0x9C => self.ints.write_intreq(w),
             0x9E => {
@@ -142,6 +195,7 @@ impl Bus {
                 } else {
                     self.adkcon &= !b;
                 }
+                self.audio.set_adkcon(self.adkcon);
             }
             0x100 => {
                 self.bitplane.bplcon0 = w;
@@ -151,33 +205,51 @@ impl Bus {
             0x104 => self.denise.write_bplcon2(w),
             0x108 => self.bitplane.write_bplmod(true, w),
             0x10A => self.bitplane.write_bplmod(false, w),
-            0xE0..=0xF6 => {
+            0xE0..=0xF6 | 0xF8..=0xFE if o <= 0xF6 || self.model == Model::A1200 => {
                 let plane = ((o - 0xE0) / 4) as usize;
                 self.bitplane.write_bplpt(plane, o & 2 == 0, w);
             }
             // The AGA registers (BPLCON3/4, the ECS/AGA beam registers, DIWHIGH, FMODE) are stored on the A1200 until slice 11 gives them an effect.
-            0x106 | 0x10C | 0x1C0..=0x1EE | 0x1FC if self.model == Model::A1200 => {
+            0x106 if self.model == Model::A1200 => {
+                self.shadow[(o / 2) as usize] = w;
+                self.denise.write_bplcon3(w);
+            }
+            0x10C if self.model == Model::A1200 => {
+                self.shadow[(o / 2) as usize] = w;
+                self.denise.write_bplcon4(w);
+            }
+            // DIWHIGH takes effect on the ECS and AGA chips (fact V19, [O]: the A1200's Kickstart 3.1 blanks the window with it).
+            0x1E4 if matches!(self.model, Model::A500Plus | Model::A1200) => {
+                self.shadow[(o / 2) as usize] = w;
+                self.bitplane.write_diwhigh(w);
+            }
+            0x1FC if self.model == Model::A1200 => {
+                self.shadow[(o / 2) as usize] = w;
+                self.bitplane.write_fmode(w);
+            }
+            0x11C..=0x11E | 0x1C0..=0x1EE if self.model == Model::A1200 => {
                 self.shadow[(o / 2) as usize] = w;
             }
+            // The OCS Agnus has no BEAMCON0: Kickstart 2.04 writes it anyway and the write goes nowhere (fact I20, [O]: 2.04 reaches its
+            // insert-disk screen in the reference's A500 this way). The other ECS registers still stop the machine.
+            0x1DC => self.shadow[(o / 2) as usize] = w,
+            // The ECS Agnus' DIWHIGH and BEAMCON0 are stored (fact V13, [H?]: no effect yet).
             0x180..=0x1BE => self.denise.write_color(((o - 0x180) / 2) as usize, w),
             // Registers whose effect arrives with a later slice are stored; the ones that would change memory or the picture stop the machine
-            // when they are used (the blitter, disk DMA and sprite DMA checks are in `blitter_start`, `disk_len` and `sprite_check`).
-            0x20
-            | 0x22
-            | 0x26
-            | 0x30
-            | 0x32
+            // when they are used (the blitter and sprite DMA checks are in `blitter_start` and `sprite_check`).
+            0x26
             | 0x36..=0x3E
             | 0x5A..=0x5E
             | 0x68..=0x6E
             | 0x76
-            | 0x7E
-            | 0x98
-            | 0xA0..=0xDA
             | 0x110..=0x11A
-            | 0x120..=0x17E
             | 0x8C
             | 0x1FE => self.shadow[(o / 2) as usize] = w,
+            // Writes the hardware ignores (facts V18-V20): the read-only registers, BPLCON3 and the AGA registers the OCS chips do not have. Games
+            // write them blind (they probe for newer chips) and run on in the reference.
+            0x02..=0x1E | 0x7C | 0x0BC | 0x0CC | 0x106 | 0x10C | 0x10E | 0x1E8 | 0x1F2 | 0x1FC => {
+                self.unmapped_writes += 1
+            }
             _ => self.stop_with(format!(
                 "write ${w:04X} to custom register ${o:03X} {} (no fact row yet)",
                 reg_name(o)
@@ -185,12 +257,19 @@ impl Bus {
         }
     }
 
+    /// The audio channels whose DMA is on: DMAEN and the channel's bit (fact Y1).
+    fn audio_dma(&mut self) {
+        let mut mask = 0;
+        for n in 0..4u16 {
+            if self.dmacon.enabled(1 << n) {
+                mask |= 1 << n;
+            }
+        }
+        self.audio.set_dma(mask);
+    }
+
     fn blitter_start(&mut self, w: u16) {
         self.shadow[0x58 / 2] = w;
-        // A blit runs only with blitter DMA enabled (fact T1, [H]).
-        if !self.dmacon.enabled(agnus::dmacon::bit::BLITTER) {
-            return;
-        }
         let h = match (w >> 6) as usize {
             0 => 1024,
             n => n,
@@ -199,18 +278,40 @@ impl Bus {
             0 => 64,
             n => n,
         };
+        self.blit_run(h, wd);
+    }
+
+    /// The ECS/AGA big blit: BLTSIZV ($05C, 15 bits, 0 = 32768 lines) then BLTSIZH ($05E, 11 bits, 0 = 2048 words) starts it (fact A5).
+    fn blitter_start_big(&mut self, w: u16) {
+        let h = match self.shadow[0x5C / 2] & 0x7FFF {
+            0 => 32768,
+            n => usize::from(n),
+        };
+        let wd = match w & 0x7FF {
+            0 => 2048,
+            n => usize::from(n),
+        };
+        self.shadow[0x5E / 2] = w;
+        self.blit_run(h, wd);
+    }
+
+    fn blit_run(&mut self, h: usize, wd: usize) {
+        // A blit runs only with blitter DMA enabled (fact T1, [H]).
+        if !self.dmacon.enabled(agnus::dmacon::bit::BLITTER) {
+            return;
+        }
         let clocks = if self.blitter.line_mode() {
             self.blitter.run_line(&mut self.chip, h)
         } else {
             self.blitter.run_area(&mut self.chip, wd, h)
         };
         // 7.09 MHz clocks to colour clocks; at least one so the busy flag is seen (fact T2).
-        self.blit_end = Some(self.cc_total + u64::from(clocks / 2).max(1));
-    }
-
-    fn disk_len(&mut self, w: u16) {
-        // Two consecutive writes with bit 15 set start disk DMA; with no disk in the drive no data ever arrives (fact R6, [H?]).
-        self.shadow[0x24 / 2] = w;
+        let busy = if self.fast_mode {
+            1
+        } else {
+            u64::from(clocks / 2).max(1)
+        };
+        self.blit_end = Some(self.cc_total + busy);
     }
 
     /// One colour clock of the chip set: the beam is at `(vpos, hpos)` (before it advances).
@@ -225,8 +326,17 @@ impl Bus {
         if hpos == 0 {
             self.bitplane.end_line();
             if vpos == 0 {
+                // Interlace (fact V9): each frame flips LOF, so the fields alternate between 313 and 312 lines; the field just drawn is kept for the weave.
+                let lace = self.bitplane.bplcon0 & 4 != 0;
+                if lace {
+                    self.raster_prev.copy_from_slice(&self.raster);
+                    let lof = self.beam.lof();
+                    self.beam.set_lof(!lof);
+                }
+                self.interlaced = lace;
                 self.bitplane.start_frame();
                 self.copper.vertical_restart();
+                self.sprite_dma.start_frame();
             }
             self.bitplane.start_line(vpos);
             self.denise.start_line();
@@ -241,6 +351,75 @@ impl Bus {
         if let CopperAction::Write { reg, value } = action {
             self.write_reg(reg, value);
         }
+        // Audio: the channels' DMA slots and the output of this colour clock
+        let ev = {
+            let chip = &self.chip;
+            let m = chip.len() as u32 - 1;
+            self.audio.colour_clock(hpos, |a| {
+                let i = (a & m & !1) as usize;
+                u16::from(chip[i]) << 8 | u16::from(chip[i + 1])
+            })
+        };
+        for (n, f) in ev.irq.iter().enumerate() {
+            if *f {
+                self.ints.raise(paula::bit::AUD0 + n as u8);
+            }
+        }
+        // The keyboard clocks a byte into CIA-A's serial port, bit by bit (facts I1-I6)
+        if let Some(sp) = self.keyboard.tick(self.cia_a.spmode_out()) {
+            self.cia_a.cnt_edge(sp);
+        }
+        self.rtc.tick();
+        self.uart.colour_clock();
+        if self.uart.take_tbe() {
+            self.ints.raise(paula::bit::TBE);
+        }
+        let (l, r) = self.audio.sample();
+        let (level, driven) = self.cia_a.port_a_output();
+        // the power LED, and with it the second filter, is lit while PA1 is driven low or not driven at all (fact Y9)
+        self.mixer.set_led(driven & 2 == 0 || level & 2 == 0);
+        self.mixer.push(l, r);
+        // The disks turn; disk DMA moves the words that pass the head (facts F2, F4-F7)
+        let t = self.drives.tick();
+        if t.index {
+            self.cia_b.set_flag(false);
+            self.cia_b.set_flag(true);
+        }
+        let ev = self.diskdma.tick(
+            &t,
+            self.dmacon.enabled(agnus::dmacon::bit::DISK),
+            self.adkcon & 0x0400 != 0,
+            &mut self.chip,
+            &mut self.drives,
+            self.fast_mode,
+        );
+        if ev.blk {
+            self.ints.raise(paula::bit::DSKBLK);
+        }
+        if ev.syn {
+            self.ints.raise(paula::bit::DSKSYN);
+        }
+        // Sprite DMA
+        let spr = {
+            let chip = &self.chip;
+            let m = chip.len() as u32 - 1;
+            let on = self.dmacon.enabled(agnus::dmacon::bit::SPRITE);
+            self.sprite_dma.slot(vpos, hpos, on, |a| {
+                let i = (a & m & !1) as usize;
+                u16::from(chip[i]) << 8 | u16::from(chip[i + 1])
+            })
+        };
+        match spr {
+            Some(agnus::SpriteWrite::Control { sprite, pos, ctl }) => {
+                self.denise.write_sprite(usize::from(sprite), 0, pos);
+                self.denise.write_sprite(usize::from(sprite), 1, ctl);
+            }
+            Some(agnus::SpriteWrite::Data { sprite, a, b }) => {
+                self.denise.write_sprite(usize::from(sprite), 3, b);
+                self.denise.write_sprite(usize::from(sprite), 2, a);
+            }
+            None => {}
+        }
         // Bitplane DMA
         if self.dmacon.enabled(agnus::dmacon::bit::BITPLANE) {
             let chip = &self.chip;
@@ -250,7 +429,8 @@ impl Bus {
                 u16::from(chip[i]) << 8 | u16::from(chip[i + 1])
             });
             if let Some(f) = f {
-                self.denise.feed_bitplane_word(f.plane, f.word);
+                self.denise
+                    .feed_bitplane_words(f.plane, &f.words[..usize::from(f.n).min(4)]);
                 if f.last_of_group {
                     self.denise.group_complete(hpos);
                 }
@@ -264,6 +444,7 @@ impl Bus {
             let lx = 2 * hpos + (i as u16) / 2;
             *d = v_ok && lx >= hs && lx < he;
         }
+        self.denise.set_vertical_window(v_ok);
         let px = self.denise.colour_clock(disp);
         if (vpos as usize) < RASTER_H && (hpos as usize) < 227 {
             let base = vpos as usize * RASTER_W + hpos as usize * 4;

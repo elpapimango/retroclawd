@@ -13,6 +13,8 @@ const CHIP_WINDOW: u32 = 0x20_0000;
 /// The machine's memory and devices as the 68000 sees them.
 pub struct Bus {
     pub(crate) model: Model,
+    /// `Execution::Fast` (fact Z1).
+    pub(crate) fast_mode: bool,
     /// The A1200's Gayle: the position in its identification byte (fact X15).
     pub(crate) gayle_id_pos: u8,
     pub(crate) rom: Vec<u8>,
@@ -32,12 +34,24 @@ pub struct Bus {
     pub(crate) blit_end: Option<u64>,
     pub(crate) bitplane: Bitplane,
     pub(crate) denise: Denise,
+    pub(crate) sprite_dma: agnus::SpriteDma,
+    pub(crate) audio: paula::audio::Audio,
+    pub(crate) diskdma: crate::diskdma::DiskDma,
+    pub(crate) uart: paula::serial::Uart,
+    pub(crate) mixer: crate::mixer::Mixer,
     /// Registers that are only stored for now (audio, disk, serial, pot, blitter, sprites): the last word written, by word offset / 2 (facts R1-R3).
     pub(crate) shadow: [u16; 256],
     pub(crate) adkcon: u16,
     pub(crate) potgo: u16,
+    pub(crate) keyboard: crate::keyboard::Keyboard,
+    pub(crate) rtc: crate::rtc::Rtc,
+    /// The controller ports: 0 is the mouse port, 1 the joystick port.
+    pub(crate) ports: [crate::input::Port; 2],
     /// The raw raster: 4 hires pixels per colour clock, 227 colour clocks, 313 lines (0x00RRGGBB).
     pub(crate) raster: Vec<u32>,
+    /// The field before the one in `raster`, and whether the picture is interlaced (BPLCON0 LACE when the last field began; fact V9).
+    pub(crate) raster_prev: Vec<u32>,
+    pub(crate) interlaced: bool,
     pub(crate) dmacon: Dmacon,
     /// The last word that crossed the data bus: what a read of an address no device answers returns (fact G9).
     last_word: u16,
@@ -53,6 +67,147 @@ pub struct Bus {
     pub lax: Option<std::collections::BTreeMap<String, u64>>,
 }
 
+/// Everything of the bus that changes while the machine runs (the Kickstart image and the configuration are not in it).
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(crate) struct BusState {
+    gayle_id_pos: u8,
+    chip: Vec<u8>,
+    slow: Vec<u8>,
+    fast: Vec<u8>,
+    zorro: Zorro2Ram,
+    cia_a: Cia,
+    cia_b: Cia,
+    ints: Interrupts,
+    drives: crate::drive::Drives,
+    beam: Beam,
+    copper: Copper,
+    blitter: crate::blitter::Blitter,
+    cc_total: u64,
+    blit_end: Option<u64>,
+    bitplane: Bitplane,
+    denise: Denise,
+    sprite_dma: agnus::SpriteDma,
+    audio: paula::audio::Audio,
+    diskdma: crate::diskdma::DiskDma,
+    uart: paula::serial::Uart,
+    mixer: crate::mixer::Mixer,
+    shadow: Vec<u16>,
+    adkcon: u16,
+    potgo: u16,
+    keyboard: crate::keyboard::Keyboard,
+    rtc: crate::rtc::Rtc,
+    ports: [crate::input::Port; 2],
+    raster: Vec<u32>,
+    raster_prev: Vec<u32>,
+    interlaced: bool,
+    dmacon: Dmacon,
+    last_word: u16,
+}
+
+impl Bus {
+    pub(crate) fn snapshot(&self) -> BusState {
+        BusState {
+            gayle_id_pos: self.gayle_id_pos,
+            chip: self.chip.clone(),
+            slow: self.slow.clone(),
+            fast: self.fast.clone(),
+            zorro: self.zorro.clone(),
+            cia_a: self.cia_a.clone(),
+            cia_b: self.cia_b.clone(),
+            ints: self.ints.clone(),
+            drives: self.drives.clone(),
+            beam: self.beam.clone(),
+            copper: self.copper.clone(),
+            blitter: self.blitter.clone(),
+            cc_total: self.cc_total,
+            blit_end: self.blit_end,
+            bitplane: self.bitplane.clone(),
+            denise: self.denise.clone(),
+            sprite_dma: self.sprite_dma.clone(),
+            audio: self.audio.clone(),
+            diskdma: self.diskdma.clone(),
+            uart: self.uart.clone(),
+            mixer: self.mixer.clone(),
+            shadow: self.shadow.to_vec(),
+            adkcon: self.adkcon,
+            potgo: self.potgo,
+            keyboard: self.keyboard.clone(),
+            rtc: self.rtc.clone(),
+            ports: self.ports,
+            raster: self.raster.clone(),
+            raster_prev: self.raster_prev.clone(),
+            interlaced: self.interlaced,
+            dmacon: self.dmacon.clone(),
+            last_word: self.last_word,
+        }
+    }
+
+    /// Puts a state read from outside in place of the running one. Nothing changes when it does not fit this machine.
+    pub(crate) fn restore(&mut self, s: BusState) -> Result<(), String> {
+        let size = |what: &str, got: usize, want: usize| {
+            if got == want {
+                Ok(())
+            } else {
+                Err(format!("{what} is {got} bytes, this machine has {want}"))
+            }
+        };
+        size("chip RAM", s.chip.len(), self.chip.len())?;
+        size("slow RAM", s.slow.len(), self.slow.len())?;
+        size("fast RAM", s.fast.len(), self.fast.len())?;
+        size("the picture", s.raster.len(), self.raster.len())?;
+        size(
+            "the previous field",
+            s.raster_prev.len(),
+            self.raster_prev.len(),
+        )?;
+        if s.shadow.len() != self.shadow.len() {
+            return Err("the register file has the wrong size".into());
+        }
+        if s.zorro.size_kib() != self.zorro.size_kib() {
+            return Err("the fast RAM board differs".into());
+        }
+        s.drives.validate()?;
+        s.keyboard.validate()?;
+        s.diskdma.validate()?;
+        s.denise.validate()?;
+        s.bitplane.validate()?;
+        self.gayle_id_pos = s.gayle_id_pos;
+        self.chip = s.chip;
+        self.slow = s.slow;
+        self.fast = s.fast;
+        self.zorro = s.zorro;
+        self.cia_a = s.cia_a;
+        self.cia_b = s.cia_b;
+        self.ints = s.ints;
+        self.drives = s.drives;
+        self.beam = s.beam;
+        self.copper = s.copper;
+        self.blitter = s.blitter;
+        self.cc_total = s.cc_total;
+        self.blit_end = s.blit_end;
+        self.bitplane = s.bitplane;
+        self.denise = s.denise;
+        self.sprite_dma = s.sprite_dma;
+        self.audio = s.audio;
+        self.diskdma = s.diskdma;
+        self.uart = s.uart;
+        self.mixer = s.mixer;
+        self.shadow.copy_from_slice(&s.shadow);
+        self.adkcon = s.adkcon;
+        self.potgo = s.potgo;
+        self.keyboard = s.keyboard;
+        self.rtc = s.rtc;
+        self.ports = s.ports;
+        self.raster = s.raster;
+        self.raster_prev = s.raster_prev;
+        self.interlaced = s.interlaced;
+        self.dmacon = s.dmacon;
+        self.last_word = s.last_word;
+        self.stop = None;
+        Ok(())
+    }
+}
+
 /// Where an address lands.
 #[derive(Debug, PartialEq, Eq)]
 enum Target {
@@ -61,6 +216,8 @@ enum Target {
     Slow(u32),
     Fast(u32),
     Cia,
+    /// The RP5C01 clock `$DC0000-$DCFFFF` (facts I13-I17).
+    Rtc(u32),
     Custom(u32),
     Autoconfig(u32),
     /// The A1200's Gayle window `$D80000-$DEFFFF` (observed in PUAE, probes p24 and p25).
@@ -97,8 +254,19 @@ impl Bus {
         // The overlay line (PA0) has a pull-up: the overlay is on until the system drives it low (fact G2).
         cia_a.set_port_inputs(0xFF, 0xFF);
         let cia_b = Cia::new();
+        // Colour clocks per second: PAL 3.546895 MHz, NTSC 3.579545 MHz (fact I19)
+        let cc_hz = match cfg.region {
+            agnus::Region::Pal => 3_546_895,
+            agnus::Region::Ntsc => 3_579_545,
+        };
+        let aga = cfg.model == Model::A1200;
+        let mut bitplane = Bitplane::new();
+        bitplane.set_aga(aga);
+        let mut denise = Denise::new();
+        denise.set_aga(aga);
         Self {
             model: cfg.model,
+            fast_mode: cfg.execution == crate::config::Execution::Fast,
             gayle_id_pos: 0,
             rom: cfg.kickstart.clone(),
             chip: vec![0; cfg.chip_kib as usize * 1024],
@@ -114,12 +282,22 @@ impl Bus {
             blitter: crate::blitter::Blitter::new(),
             cc_total: 0,
             blit_end: None,
-            bitplane: Bitplane::new(),
-            denise: Denise::new(),
+            bitplane,
+            denise,
+            sprite_dma: agnus::SpriteDma::new(),
+            audio: paula::audio::Audio::new(),
+            diskdma: crate::diskdma::DiskDma::new(),
+            uart: paula::serial::Uart::new(),
+            mixer: crate::mixer::Mixer::new(cc_hz),
             shadow: [0; 256],
             adkcon: 0,
             potgo: 0,
+            keyboard: crate::keyboard::Keyboard::new(),
+            rtc: crate::rtc::Rtc::new(cfg.rtc_time).with_clock(cc_hz),
+            ports: [crate::input::Port::default(); 2],
             raster: vec![0; crate::custom::RASTER_W * crate::custom::RASTER_H],
+            raster_prev: vec![0; crate::custom::RASTER_W * crate::custom::RASTER_H],
+            interlaced: false,
             dmacon: Dmacon::new(),
             last_word: 0,
             stop: None,
@@ -129,6 +307,78 @@ impl Bus {
             trace_cia: false,
             lax: None,
         }
+    }
+
+    /// Test aid: runs the chip set for `n` colour clocks without the CPU.
+    #[doc(hidden)]
+    pub fn run_colour_clocks(&mut self, n: u64) {
+        for _ in 0..n {
+            self.chip_cycle();
+        }
+    }
+
+    /// Test aid: a disk in DF0 as if it had been there since power-on.
+    #[doc(hidden)]
+    pub fn insert_disk_loaded(&mut self, unit: usize, bytes: Vec<u8>) -> Result<(), String> {
+        let adf = crate::adf::Adf::from_bytes(bytes)?;
+        self.drives.fit(unit);
+        self.drives.insert_loaded(unit, adf);
+        Ok(())
+    }
+
+    /// Test aid: the image in a drive.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn disk_image(&self, unit: usize) -> Option<Vec<u8>> {
+        self.drives.image(unit).map(<[u8]>::to_vec)
+    }
+
+    /// Test aid: write protect the disk in a drive.
+    #[doc(hidden)]
+    pub fn protect_disk(&mut self, unit: usize, on: bool) {
+        self.drives.set_protected(unit, on);
+    }
+
+    /// A key goes down or up (raw Amiga key code, fact I1).
+    #[doc(hidden)]
+    pub fn key_event(&mut self, code: u8, down: bool) {
+        self.keyboard.push(code, down);
+    }
+
+    /// The mouse moves (port 0, fact I8): the counters wrap at 256.
+    #[doc(hidden)]
+    pub fn mouse_move(&mut self, dx: i32, dy: i32) {
+        let p = &mut self.ports[0];
+        p.x = p.x.wrapping_add(dx as u8);
+        p.y = p.y.wrapping_add(dy as u8);
+    }
+
+    /// A mouse button on port 0: 0 left, 1 right, 2 middle.
+    #[doc(hidden)]
+    pub fn mouse_button(&mut self, button: u8, down: bool) {
+        if let Some(b) = self.ports[0].mouse_buttons.get_mut(usize::from(button)) {
+            *b = down;
+        }
+    }
+
+    /// The joystick on a port (0 or 1): what is pressed now.
+    #[doc(hidden)]
+    pub fn joystick(&mut self, port: u8, bits: crate::input::JoyBits) {
+        if let Some(p) = self.ports.get_mut(usize::from(port)) {
+            p.joy = bits;
+        }
+    }
+
+    /// CIA-A port A as the pins show it: the fire buttons (low when pressed, PA6 port 0, PA7 port 1) and the drive status lines (facts C17, D1-D3, I10).
+    fn pra_inputs(&self) -> u8 {
+        let mut v = 0xC3 | self.drives.status_pins();
+        if self.ports[0].fire() {
+            v &= !0x40;
+        }
+        if self.ports[1].fire() {
+            v &= !0x80;
+        }
+        v
     }
 
     /// The level of the overlay pin: PA0 of CIA-A, an output driven by the system or the pull-up (fact G2).
@@ -175,10 +425,26 @@ impl Bus {
                     Target::Ones
                 }
             }
+            0xDC_0000..=0xDC_FFFF => Target::Rtc(a & 0xFF),
             0xDF_F000..=0xDF_FFFF => Target::Custom(a & 0x1FF),
             0xE0_0000..=0xE7_FFFF | 0xF8_0000..=0xFF_FFFF => Target::Rom(a),
             0xE8_0000..=0xE8_FFFF => Target::Autoconfig(a & 0xFFFF),
             _ => Target::Floating,
+        }
+    }
+
+    /// A read of the clock: registers sit on odd bytes, one every four bytes (and mirrored on the byte two above); the other bytes float (fact I13, [O] p37).
+    fn rtc_read(&mut self, o: u32, size: Size) -> u32 {
+        if !self.rtc.present {
+            self.unmapped_reads += 1;
+            return self.floating(size);
+        }
+        let reg = (o >> 2) as u8;
+        let nib = u32::from(self.rtc.read(reg));
+        match size {
+            Size::Byte if o & 1 == 1 => nib,
+            Size::Byte => self.floating(size),
+            Size::Word => (self.floating(size) & 0xFF00) | nib,
         }
     }
 
@@ -247,8 +513,7 @@ impl M68kBus for Bus {
                 let (ca, cb) = Self::cia_select(a, size);
                 if ca == Some(cia_8520::reg::PRA) {
                     // Port A's input pins: the fire buttons (released) and the drive status lines (facts C17, D1-D3).
-                    self.cia_a
-                        .set_port_inputs(0xC3 | self.drives.status_pins(), 0xFF);
+                    self.cia_a.set_port_inputs(self.pra_inputs(), 0xFF);
                 }
                 let lo = ca.map_or(0xFF, |r| self.cia_a.read(r));
                 let hi = cb.map_or(0xFF, |r| self.cia_b.read(r));
@@ -265,6 +530,7 @@ impl M68kBus for Bus {
                     Size::Word => u32::from(hi) << 8 | u32::from(lo),
                 }
             }
+            Target::Rtc(o) => self.rtc_read(o, size),
             Target::Custom(o) => self.custom_read(o, size),
             Target::Gayle(a) => self.gayle_read(a, size),
             Target::Autoconfig(o) => match self.zorro.read_word(o & 0xFFFE) {
@@ -342,6 +608,13 @@ impl M68kBus for Bus {
                         let (level, driven) = self.cia_b.port_b_output();
                         self.drives.write_prb(level | !driven);
                     }
+                }
+            }
+            Target::Rtc(o) => {
+                // a byte write to an odd address sets the register's four bits (fact I14)
+                if self.rtc.present && o & 1 == 1 {
+                    let v = value as u8;
+                    self.rtc.write((o >> 2) as u8, v);
                 }
             }
             Target::Custom(o) => self.custom_write(o, size, value),

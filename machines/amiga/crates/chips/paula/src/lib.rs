@@ -4,6 +4,9 @@
 //! Facts P1-P6 in `machines/amiga/docs/hardware-facts.md` (Amiga Hardware Reference Manual, chapter 7, "Interrupts").
 #![forbid(unsafe_code)]
 
+pub mod audio;
+pub mod serial;
+
 use serde::{Deserialize, Serialize};
 
 /// INTREQ/INTENA bit numbers.

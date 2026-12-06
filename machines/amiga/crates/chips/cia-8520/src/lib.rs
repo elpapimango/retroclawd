@@ -206,6 +206,12 @@ impl Cia {
         self.sp_level
     }
 
+    /// CRA bit 6: the serial port drives SP (output mode); the keyboard handshake is this bit rising and falling.
+    #[must_use]
+    pub fn spmode_out(&self) -> bool {
+        self.cra & CRA_SPMODE_OUT != 0
+    }
+
     /// The CNT pin level the chip drives in output mode.
     #[must_use]
     pub fn cnt(&self) -> bool {

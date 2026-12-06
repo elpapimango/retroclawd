@@ -11,6 +11,10 @@ const SHIPPED: &[(&str, &str)] = &[
     ("uk", include_str!("../../../assets/keymaps/uk.toml")),
     ("us", include_str!("../../../assets/keymaps/us.toml")),
     (
+        "us-amiga",
+        include_str!("../../../assets/keymaps/us-amiga.toml"),
+    ),
+    (
         "us-c64",
         include_str!("../../../assets/keymaps/us-c64.toml"),
     ),
