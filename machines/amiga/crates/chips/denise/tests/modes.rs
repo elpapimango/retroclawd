@@ -151,3 +151,26 @@ fn scroll_works_in_hires_with_two_pixels_a_unit_and_three_bits() {
     let px = run(&mut d, 2);
     assert_eq!(px[6], rgb(0x111));
 }
+
+/// A wide fetch (AGA, fact A9) hands Denise two or four words a plane at once; they shift out one after the other without a gap.
+#[test]
+fn a_two_word_group_shifts_out_32_pixels_in_order() {
+    let mut d = Denise::new();
+    d.write_bplcon0(0x8000 | 0x1000); // hires, one plane
+    d.write_color(1, 0x0FFF);
+    d.start_line();
+    d.feed_bitplane_words(0, &[0x8000, 0x0001]);
+    d.group_complete(0x40);
+    let mut bits = Vec::new();
+    for _ in 0..200 {
+        for px in d.colour_clock([true; 4]) {
+            bits.push(px != [0, 0, 0]);
+        }
+    }
+    let first = bits.iter().position(|&b| b).expect("pixel 0 of word 0");
+    assert!(
+        bits[first + 31],
+        "the last bit of the second word, 31 pixels later"
+    );
+    assert!(!bits[first + 1..first + 31].iter().any(|&b| b));
+}

@@ -28,9 +28,12 @@ pub struct Denise {
     bplcon1: u16,
     bplcon2: u16,
     /// Words fetched for the group being assembled, by plane.
-    latch: [u16; 8],
+    latch: [[u16; 4]; 8],
+    /// How many words of the latch are valid (1, or 2 or 4 with an AGA fetch width, fact A9).
+    latch_n: u8,
     /// The planes' words being shifted out, and how many pixels of them have been shown.
-    shift: [u16; 8],
+    shift: [[u16; 4]; 8],
+    shift_n: [u8; 8],
     /// Scheduled loads: (the lores pixel position the group starts at for odd planes and even planes, the words).
     pending: Vec<Pending>,
     /// The current pixel counter in hires pixels (4 per colour clock; a lores pixel is two of them).
@@ -50,7 +53,8 @@ pub struct Denise {
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 struct Pending {
     start: [i32; 8],
-    words: [u16; 8],
+    words: [[u16; 4]; 8],
+    n: u8,
     planes: u8,
 }
 
@@ -71,8 +75,10 @@ impl Denise {
             bplcon0: 0,
             bplcon1: 0,
             bplcon2: 0,
-            latch: [0; 8],
-            shift: [0; 8],
+            latch: [[0; 4]; 8],
+            latch_n: 1,
+            shift: [[0; 4]; 8],
+            shift_n: [1; 8],
             pending: Vec::new(),
             px: 0,
             started: [i32::MIN; 8],
@@ -206,7 +212,15 @@ impl Denise {
 
     /// Agnus fetched a word for `plane` (0-5).
     pub fn feed_bitplane_word(&mut self, plane: u8, word: u16) {
-        self.latch[plane as usize] = word;
+        self.feed_bitplane_words(plane, &[word]);
+    }
+
+    /// Agnus fetched `words` (1, 2 or 4 of them, consecutive in memory) for `plane` at once; they shift out one after the other.
+    pub fn feed_bitplane_words(&mut self, plane: u8, words: &[u16]) {
+        let l = &mut self.latch[plane as usize];
+        *l = [0; 4];
+        l[..words.len()].copy_from_slice(words);
+        self.latch_n = words.len() as u8;
     }
 
     /// Plane 1's word arrived at colour clock `cc` of the line: the group is complete and starts shifting out a fixed distance after the
@@ -214,7 +228,13 @@ impl Denise {
     /// hires pixels a unit; hires: `HIRES_SHIFT` more, a unit being a hires pixel).
     pub fn group_complete(&mut self, cc: u16) {
         let hires = self.hires();
-        let base = 4 * i32::from(cc) + if hires { HIRES_START } else { 6 };
+        // A wide fetch delivers its words over as many colour clocks, so the picture starts later: one colour clock a word, none at 16 bits (fact A9,
+        // [O] at 64 bits against Workbench 3.0's hires screen: 16 pixels; the 32-bit figure is [H?] by the same rule).
+        let wide = match self.latch_n.max(1) {
+            1 => 0,
+            n => 4 * i32::from(n),
+        };
+        let base = 4 * i32::from(cc) + wide + if hires { HIRES_START } else { 6 };
         let unit = if hires { HIRES_SCROLL_UNIT } else { 2 };
         let mask = if hires { 7 } else { 15 };
         let s_odd = i32::from(self.bplcon1 & mask) * unit;
@@ -226,6 +246,7 @@ impl Denise {
         self.pending.push(Pending {
             start,
             words: self.latch,
+            n: self.latch_n.max(1),
             planes: self.planes() as u8,
         });
         // At most two groups are ever pending (the next arrives 16 pixels later).
@@ -246,6 +267,7 @@ impl Denise {
                 let p = self.pending[i];
                 if p.start[pl] <= self.px && pl < p.planes as usize {
                     self.shift[pl] = p.words[pl];
+                    self.shift_n[pl] = p.n;
                     self.started[pl] = p.start[pl];
                     self.active[pl] = true;
                 }
@@ -257,10 +279,12 @@ impl Denise {
             }
             if self.active[pl] {
                 let k = self.px - self.started[pl];
-                if (0..span).contains(&k) {
+                let total = span * i32::from(self.shift_n[pl]);
+                if (0..total).contains(&k) {
+                    let (w, k) = ((k / span) as usize, k % span);
                     let bit = if hires { k } else { k / 2 };
-                    idx |= (usize::from(self.shift[pl] >> (15 - bit) & 1)) << pl;
-                } else if k >= span {
+                    idx |= (usize::from(self.shift[pl][w] >> (15 - bit) & 1)) << pl;
+                } else if k >= total {
                     self.active[pl] = false;
                 }
             }

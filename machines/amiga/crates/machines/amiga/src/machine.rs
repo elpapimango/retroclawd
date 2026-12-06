@@ -576,7 +576,7 @@ B: {}",
     pub fn debug_state(&self) -> String {
         let b = &self.bus;
         format!(
-            "DMACON ${:04X} BPLCON0 ${:04X} BPU {} DIW ${:04X}/${:04X} DDF ${:04X}/${:04X} BPL1PT ${:05X} COPPC ${:05X} copper halted {} COLOR00 ${:03X} COLOR01 ${:03X} INTENA ${:04X} INTREQ ${:04X} ipl {} sr ${:04X} BPLCON3 ${:04X} BPLCON4 ${:04X} FMODE ${:04X} PT ${:05X} ${:05X} ${:05X}",
+            "DMACON ${:04X} BPLCON0 ${:04X} BPU {} DIW ${:04X}/${:04X} DDF ${:04X}/${:04X} BPL1PT ${:05X} COPPC ${:05X} copper halted {} COLOR00 ${:03X} COLOR01 ${:03X} INTENA ${:04X} INTREQ ${:04X} ipl {} sr ${:04X} BPLCON3 ${:04X} BPLCON4 ${:04X} FMODE ${:04X} PT ${:05X} ${:05X} ${:05X} MOD {}/{}",
             b.dmacon.raw(),
             b.bitplane.bplcon0,
             b.bitplane.planes(),
@@ -598,7 +598,9 @@ B: {}",
             b.shadow[0x1FC / 2],
             b.bitplane.pointer(0),
             b.bitplane.pointer(1),
-            b.bitplane.pointer(2)
+            b.bitplane.pointer(2),
+            b.bitplane.modulos().0,
+            b.bitplane.modulos().1
         )
     }
 

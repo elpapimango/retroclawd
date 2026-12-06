@@ -223,7 +223,11 @@ impl Bus {
                 self.shadow[(o / 2) as usize] = w;
                 self.bitplane.write_diwhigh(w);
             }
-            0x11C..=0x11E | 0x1C0..=0x1EE | 0x1FC if self.model == Model::A1200 => {
+            0x1FC if self.model == Model::A1200 => {
+                self.shadow[(o / 2) as usize] = w;
+                self.bitplane.write_fmode(w);
+            }
+            0x11C..=0x11E | 0x1C0..=0x1EE if self.model == Model::A1200 => {
                 self.shadow[(o / 2) as usize] = w;
             }
             // The OCS Agnus has no BEAMCON0: Kickstart 2.04 writes it anyway and the write goes nowhere (fact I20, [O]: 2.04 reaches its
@@ -425,7 +429,8 @@ impl Bus {
                 u16::from(chip[i]) << 8 | u16::from(chip[i + 1])
             });
             if let Some(f) = f {
-                self.denise.feed_bitplane_word(f.plane, f.word);
+                self.denise
+                    .feed_bitplane_words(f.plane, &f.words[..usize::from(f.n)]);
                 if f.last_of_group {
                     self.denise.group_complete(hpos);
                 }
