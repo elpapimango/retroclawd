@@ -93,14 +93,24 @@ impl Denise {
     /// Selects the AGA Lisa.
     /// Refuses a restored palette of the wrong size (it is indexed with `& 255`).
     pub fn validate(&self) -> Result<(), String> {
-        if self.colors.len() == 256 {
-            Ok(())
-        } else {
-            Err(format!(
+        if self.colors.len() != 256 {
+            return Err(format!(
                 "the palette has {} entries, not 256",
                 self.colors.len()
-            ))
+            ));
         }
+        // The fetched word counts index the 4-word latches (facts A9).
+        let ok = |n: u8| matches!(n, 1 | 2 | 4);
+        if !ok(self.latch_n)
+            || !self.shift_n.iter().copied().all(ok)
+            || !self.pending.iter().all(|p| ok(p.n))
+        {
+            return Err("a bitplane word count is not 1, 2 or 4".into());
+        }
+        if self.pending.len() > 8 {
+            return Err("too many pending bitplane groups".into());
+        }
+        Ok(())
     }
 
     pub fn set_aga(&mut self, aga: bool) {
@@ -281,7 +291,7 @@ impl Denise {
                 let k = self.px - self.started[pl];
                 let total = span * i32::from(self.shift_n[pl]);
                 if (0..total).contains(&k) {
-                    let (w, k) = ((k / span) as usize, k % span);
+                    let (w, k) = (((k / span) as usize).min(3), k % span);
                     let bit = if hires { k } else { k / 2 };
                     idx |= (usize::from(self.shift[pl][w] >> (15 - bit) & 1)) << pl;
                 } else if k >= total {
@@ -494,5 +504,24 @@ mod tests {
         assert_eq!(seen[1][2], [0, 0, 255]);
         assert_eq!(seen[1][3], [0, 0, 255]);
         assert_eq!(seen[2][0], [0, 255, 0]);
+    }
+}
+
+#[cfg(test)]
+mod validate_tests {
+    use super::Denise;
+
+    #[test]
+    fn restored_word_counts_must_be_one_two_or_four() {
+        let mut d = Denise::new();
+        d.set_aga(true);
+        assert!(d.validate().is_ok());
+        d.latch_n = 3;
+        assert!(d.validate().is_err());
+        d.latch_n = 4;
+        d.shift_n[5] = 0;
+        assert!(d.validate().is_err());
+        d.shift_n[5] = 2;
+        assert!(d.validate().is_ok());
     }
 }

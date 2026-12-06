@@ -170,6 +170,7 @@ impl Bus {
         s.keyboard.validate()?;
         s.diskdma.validate()?;
         s.denise.validate()?;
+        s.bitplane.validate()?;
         self.gayle_id_pos = s.gayle_id_pos;
         self.chip = s.chip;
         self.slow = s.slow;

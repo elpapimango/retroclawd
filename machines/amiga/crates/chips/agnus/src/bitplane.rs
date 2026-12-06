@@ -245,6 +245,21 @@ impl Bitplane {
         }
     }
 
+    /// Refuses a restored fetch width that is not 1, 2 or 4 words (it sizes slices of the fetched words).
+    ///
+    /// # Errors
+    /// The refusal message.
+    pub fn validate(&self) -> Result<(), String> {
+        if matches!(self.fetch_words, 1 | 2 | 4) {
+            Ok(())
+        } else {
+            Err(format!(
+                "the bitplane fetch width is {} words",
+                self.fetch_words
+            ))
+        }
+    }
+
     /// BPL1MOD and BPL2MOD, for the debug summary.
     #[must_use]
     pub fn modulos(&self) -> (i16, i16) {
@@ -254,5 +269,23 @@ impl Bitplane {
     #[must_use]
     pub fn pointer(&self, plane: usize) -> u32 {
         self.pt[plane]
+    }
+}
+
+#[cfg(test)]
+mod validate_tests {
+    use super::Bitplane;
+
+    #[test]
+    fn a_restored_fetch_width_must_be_one_two_or_four_words() {
+        let mut b = Bitplane::new();
+        for fmode in 0..4 {
+            b.write_fmode(fmode);
+            assert!(b.validate().is_ok());
+        }
+        for bad in [0u8, 3, 5, 255] {
+            b.fetch_words = bad;
+            assert!(b.validate().is_err(), "{bad}");
+        }
     }
 }

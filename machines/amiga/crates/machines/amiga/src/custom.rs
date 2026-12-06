@@ -430,7 +430,7 @@ impl Bus {
             });
             if let Some(f) = f {
                 self.denise
-                    .feed_bitplane_words(f.plane, &f.words[..usize::from(f.n)]);
+                    .feed_bitplane_words(f.plane, &f.words[..usize::from(f.n).min(4)]);
                 if f.last_of_group {
                     self.denise.group_complete(hpos);
                 }
