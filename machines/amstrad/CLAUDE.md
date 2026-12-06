@@ -4,11 +4,11 @@ Guidance for Claude Code (claude.ai/code) working in this repo.
 
 ## What this repository is
 
-The Amstrad CPC machine family of retroclawd, split out of the main repository (`elpapimango/retroclawd`, the application, referred to as "the host"). Everything here builds into `*_machine_plugin` shared libraries that the host application loads at run time. Shared crates (`machine`, `plugin-api`, `z80`, `mos6502`, `ay-3-8910`, `nec765`, `dsk`, `zx-tape`) come from `elpapimango/retroclawd-crates` as a git dependency pinned to a commit (`rev`); changing that rev means checking `docs/plugin-abi.md` in that repository. Directory layout is the same as in the host (tests find ROMs/software at `CARGO_MANIFEST_DIR/../../../roms|software`).
+The Amstrad CPC machine family of retroclawd, split out of the main repository (`elpapimango/retroclawd`, the application, referred to as "the host"). Everything here builds into `*_family` shared libraries that the host application loads at run time. Shared crates (`machine`, `family-api`, `z80`, `mos6502`, `ay-3-8910`, `nec765`, `dsk`, `zx-tape`) come from `elpapimango/retroclawd-crates` as a git dependency pinned to a commit (`rev`); changing that rev means checking `docs/plugin-abi.md` in that repository. Directory layout is the same as in the host (tests find ROMs/software at `CARGO_MANIFEST_DIR/../../../roms|software`).
 
 ## Commands
 
-- `cargo build --release --workspace` — builds the plugin libraries into `target/release/`
+- `cargo build --release --workspace` — builds the family libraries into `target/release/`
 - `cargo test --workspace` — all tests (ROM-gated tests skip when a ROM is absent; `-- --ignored` runs the slow real-firmware ones, use `--release`)
 - `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --all`
 - Private host: `CARGO_NET_GIT_FETCH_WITH_CLI=true` and git credentials for `github.com/elpapimango/retroclawd`
@@ -27,20 +27,20 @@ The notes below were written in the host repository before the split and refer t
 - **Second drive (2026-10-16)**: `nec765::Fdc` addresses two units (`DRIVES`, `insert_disk_in(unit, ..)`, per-unit head position in
   `FdcState`; units 2 and 3 and an empty unit are not ready; Sense Interrupt Status keeps the unit bits in ST0; the old `insert_disk`/`disk()`
   mean drive A). `CpcBus` keeps `pristine_disks[2]`; `Cpc::load_disk_in(drive, ..)`, `eject_disk_from`, `disk_in`, `take_modified_disk_image_of`,
-  `mark_disk_saved_in`; the save state carries drive B's modified image (`modified_disk_b`). The plugin handles `MediaSlot::Disk { drive }`
+  `mark_disk_saved_in`; the save state carries drive B's modified image (`modified_disk_b`). The family handles `MediaSlot::Disk { drive }`
   (0 and 1) for attach, detach, `ExportDisk` and `MarkDiskSaved`, and reports two `DiskStatus` entries. The one motor line spins both drives
   (as on the real interface). Tests: controller (independent units, per-drive cylinders, not-ready cases), `Cpc` (reads from A and B,
-  independent modified tracking), plugin (drive 1 attach/export/detach, drive 2 refused), and in the host suite the real 6128 firmware reading
+  independent modified tracking), family (drive 1 attach/export/detach, drive 2 refused), and in the host suite the real 6128 firmware reading
   `B:SAME.BIN` through AMSDOS.
 - **CPC keyboard: punctuation, function keys and typing (2026-10-16)**: the matrix is now complete and read from the firmware's
-  own key translation tables (normal at ROM `0x1D69`, shifted at `0x1DB9`, ten lines of eight bits), which the plugin tests compare
+  own key translation tables (normal at ROM `0x1D69`, shifted at `0x1DB9`, ten lines of eight bits), which the family tests compare
   against (`every_character_a_key_claims_is_what_the_firmware_makes_of_its_matrix_position`, ROM-gated): the keys `Caret`, `Minus`, `At`,
   `Semicolon`, `Colon`, `LeftBracket`, `RightBracket`, `Backslash`, `F0`-`F9` and `FDot` exist, and 21 shifted symbols are combo keys
   (`DoubleQuote` = Shift+2, `Exclamation`, `Hash`, `Dollar`, `Percent`, `Ampersand`, `Apostrophe`, `LeftParen`, `RightParen`,
   `Underscore`, `Equals`, `Pound`, `Pipe`, `LeftBrace`, `RightBrace`, `Backtick`, `Plus`, `Asterisk`, `Question`, `GreaterThan`,
   `LessThan`) that press Shift and the base key together, with their characters in `CPC_CHARS` so a symbolic layout, `--type` and paste can
   produce them. Before this only `, . /` were mapped, so BASIC could not be typed headless (no `"`). **Two real bugs found on the way:**
-  `Comma` and `Period` were swapped (`,` is line 4 bit 7 and `.` line 3 bit 7), and the plugin pressed joystick 1 Fire 1 together with Space,
+  `Comma` and `Period` were swapped (`,` is line 4 bit 7 and `.` line 3 bit 7), and the family pressed joystick 1 Fire 1 together with Space,
   which the firmware turns into the character `X` -- every typed space came out as "X "; that alias is gone (arrows still press the
   joystick directions; bind `Joy1Fire1` with `[keys]` for games). The `rc-suite` CPC case types a program of every symbol into the real
   firmware and reads the string BASIC built back out of memory.
@@ -96,7 +96,7 @@ The notes below were written in the host repository before the split and refer t
   each instruction, an `IN r,(C)` samples about 3 us in) -- this one applies to every model. Also: `i8255::Ppi::input_b`,
   so updating a Port B status bit no longer copies the output latch into the pins. Unit tests `plus_register_page_and_
   classic_writes`, `plus_rom_pages`, `plus_ppi`, `plus_dma`. Left: see the host `TODO.md` ("Acid suites").
-- **Malformed `.cpr` images (2026-10-16)**: `cpc_cartridge::parse` stays strict; `parse_lenient` (used by the plugin for the creation ROM
+- **Malformed `.cpr` images (2026-10-16)**: `cpc_cartridge::parse` stays strict; `parse_lenient` (used by the family for the creation ROM
   and cartridge attach) repairs the two defects of real images -- a RIFF size field that does not match the file and a last page shorter
   than its chunk header says (zero-filled) -- and reports each repair on stderr. The released `AmstradDiag.cpr` has both (size `0x040C`,
   page 20 bytes short). Anything else (signature, chunk ids, duplicate pages, a cut chunk header) is still an error.
@@ -191,17 +191,17 @@ The notes below were written in the host repository before the split and refer t
   keys (Up = bit 0 ... Fire3 = bit 6) -- so `KeyMatrix` tracks it in its own
   `joystick2` byte OR-ed into line 6 on read: a typed `6` and a pushed stick
   are independent sources of one wired-AND line, and releasing one never
-  clears a line the other still holds. Stable plugin key names `Joy1*`/
+  clears a line the other still holds. Stable family key names `Joy1*`/
   `Joy2*` (`cpc_key_from_name`) let the `[keys]` config bind any host key to
   any joystick wire. **Regression found and fixed 2026-10-01**: the host's
   old "arrow keys/Space also press joystick 1" rule lived in the deleted
   `any_machine::cpc_joystick_key` and was silently dropped when key mapping
-  moved into the machine plugins, so joystick 1 was unreachable from the GUI
-  while this paragraph still claimed otherwise. The CPC plugin's `KeyEvent`
+  moved into the machine families, so joystick 1 was unreachable from the GUI
+  while this paragraph still claimed otherwise. The CPC family's `KeyEvent`
   handler now restores it (`cpc_joystick1_alias`: arrows + Space press the
   cursor/space keys AND joystick 1's directions/Fire1, same "rides the same
   physical keys" precedent as `zx_spectrum`'s Kempston-via-arrows), covered
-  by plugin tests driving the real ABI. Fire2/Fire3 and all of joystick 2
+  by family tests driving the real ABI. Fire2/Fire3 and all of joystick 2
   have no default host key (no natural second set); bind them via
   `[machines.cpc*.keys]`. Found missing while root-causing a real Arkanoid.cdt
   hang (see the cassette bullet below).
@@ -372,7 +372,7 @@ leader, not emulation timing). Self-saved tapes written at the
   this pass). 6128Plus keeps the real built-in floppy its non-Plus
   counterpart has (`Model::has_128k_paging`/`has_fdc` both extended);
   GX4000 has neither a floppy nor a cassette port and rejects tape media
-  with a clear plugin-level error.
+  with a clear family-level error.
 
   **Cassette loading: motor, pause edge, leader (2026-10-01)** -- the three
   real causes behind `Arkanoid.cdt` (and `Killapede`/`Dan Dare`/`Joe Blade 2`)
@@ -393,7 +393,7 @@ leader, not emulation timing). Self-saved tapes written at the
   last data pulse was low); the Spectrum/CPC tests were updated and the real
   CPC tapes re-run. (3) **A 2000 ms leading silence** on every attached tape
   (`zx_tape::Tape::with_leading_silence`, `cpc::DEFAULT_TAPE_LEADER_MS`,
-  `Cpc::set_tape_leader_ms`, plugin option `tape_leader` / `--tape-leader <ms>`,
+  `Cpc::set_tape_leader_ms`, family option `tape_leader` / `--tape-leader <ms>`,
   `0` plays the image as stored): the firmware waits 2.39 s after motor-on
   before sampling (`ROM 0x2A72`, measured), Arkanoid's first pilot is 2.73 s,
   so only 232 pilot pulses were left and the header was missed -- the firmware
@@ -485,7 +485,7 @@ leader, not emulation timing). Self-saved tapes written at the
   (a real, usable "virtually attached, centred" joystick), not CPCTech's
   own measured "nothing attached" reading of `0x3F` (same epistemic tier
   as `zx_spectrum::SpeakerType`'s filter cutoffs). Reachable through the
-  plugin's existing `KeyEvent` dispatch via new stable key names
+  family's existing `KeyEvent` dispatch via new stable key names
   (`AnalogJoy1Left/Right/Up/Down`/`AnalogJoy2*`), same "arbitrary string
   passes through the existing `[keys]` config" mechanism every other key
   already uses -- no GUI-side default binding added, opt-in via
@@ -512,7 +512,7 @@ leader, not emulation timing). Self-saved tapes written at the
   IDs (`cb00`-`cb31`) stay authoritative, including sparse pages; GX4000
   creation accepts both raw flat banks and `.cpr`, while game-config
   `media = "*.cpr"` promotes the file to the creation `rom` blob. CPC
-  plugin commands load/save `.sna`, with explicit machine/RAM mismatch
+  family commands load/save `.sna`, with explicit machine/RAM mismatch
   errors. Public SNA has no CPC+ ASIC fields, so ASIC state stays in the
   project's internal `.state` format instead of an invented extension.
   The picture path renders undocumented Mode 3 (`raster::decode_cell`): two
@@ -700,7 +700,7 @@ leader, not emulation timing). Self-saved tapes written at the
 
   `zx-tape` gained `parse_voc`/`write_voc` (real VOC block types
   0x00-0x09, 8-bit unsigned PCM only, Caprice32's own `VOC_THRESHOLD`
-  128-level decode threshold), wired through CPC and ZX Spectrum plugin
+  128-level decode threshold), wired through CPC and ZX Spectrum family
   tape dispatch, `--tape`, and game-config media.
 
   **Cassette saving and boot proofs (2026-10-01)**: the CPC records what
@@ -722,7 +722,7 @@ leader, not emulation timing). Self-saved tapes written at the
   `MachineResponse::TapeImage(Option<Vec<u8>>)` (protocol version 4,
   `HostedMachine::export_tape`/`finish_tape_on_exit`); a run that never
   toggled the output writes nothing and says so on stderr. Only the CPC
-  plugin answers it -- ZX Spectrum/ZX81/C64 reply "unsupported" (no MIC
+  family answers it -- ZX Spectrum/ZX81/C64 reply "unsupported" (no MIC
   recorder there yet). Verified two ways: `crates/machines/cpc/tests/
   tape_save.rs` has the **real CPC464 firmware** `CAS OUT OPEN/DIRECT/
   CLOSE` a 1000-byte file, writes the recording as CDT and VOC, and has a
@@ -768,7 +768,7 @@ leader, not emulation timing). Self-saved tapes written at the
   counted nothing. No real AMX-aware CPC software was run (none available). Printer, phazer/
   lightgun, Dandanator/Multiface, and Net4CPC remain deferred.
 
-  `debug-zrcp-plugin` implements real `assemble` (single-instruction
+  `debug-zrcp-family` implements real `assemble` (single-instruction
   assemble-and-poke reusing the existing `z80::disassemble::assemble_one`
   assembler, now wired end-to-end through a new `DebuggerCommand::
   Assemble` host round trip that previously didn't exist -- the original
@@ -784,7 +784,7 @@ leader, not emulation timing). Self-saved tapes written at the
   each Z80 machine's own `write_port` (`Cpc`/`ZxSpectrum`/`Zx81`, which just
   drive the bus's own `write_io`, so the machine's real port decode and side
   effects apply -- a CPC's loose decode can reach several chips from one
-  write, the ZX81's `OUT (0xFE)` starts its NMI generator). The C64 plugin
+  write, the ZX81's `OUT (0xFE)` starts its NMI generator). The C64 family
   answers a clear error (no I/O-port space). Ports/values accept the usual
   ZRCP number syntax and a value over 255 or a port over 65535 is rejected
   before reaching the host. Verified live over a real TCP ZRCP session
@@ -811,7 +811,7 @@ leader, not emulation timing). Self-saved tapes written at the
   `Machine::set_port_watches`/`take_port_hit` are defaulted (a machine
   without a port space says no) and reach the host as `MachineCommand::
   SetPortWatches`/`TakePortHit` (protocol v6, with `PortWatchSpec`/
-  `PortHitInfo`); the C64 plugin answers a clear error. The host's
+  `PortHitInfo`); the C64 family answers a clear error. The host's
   `DebuggerLink` keeps the list (`DebuggerHostCommand::SetPortBreakpoint`/
   `ClearPortBreakpoints`, upsert keyed by `port`+`mask`, neither direction =
   remove; the machine is told first so a refusal leaves the host list
@@ -856,7 +856,7 @@ leader, not emulation timing). Self-saved tapes written at the
   one.
 
   **Debug-contract genericity cleanup (2026-09-28)**: two real "the host
-  hardcodes machine-specific knowledge instead of using the plugin
+  hardcodes machine-specific knowledge instead of using the family
   contract generically" gaps, found and fixed together. First: CPC used
   to expose two separate `ChipSnapshot`s -- the shared, cross-machine
   `chip_id: "overlay"` (GUI `--show-overlay` panel data) and a second,
@@ -870,13 +870,13 @@ leader, not emulation timing). Self-saved tapes written at the
   replied `"OK unavailable"` for ZX Spectrum 128K too, despite its own
   help text and its ZRCP-side `machine_id` gate both claiming it worked
   there (a real, live bug, not hypothetical -- `zx-spectrum-machine-
-  plugin` never emitted a `"cpc.overlay"`-chip_id snapshot at all).
+  family` never emitted a `"cpc.overlay"`-chip_id snapshot at all).
   Fixed by merging CPC's richer fields directly into its own `"overlay"`
-  chip (`cpc-machine-plugin::overlay_chip_snapshot`, one chip now, not
-  two) and replacing every host-side consumer (`plugin_bridge.rs`'s
+  chip (`cpc-family::overlay_chip_snapshot`, one chip now, not
+  two) and replacing every host-side consumer (`family_bridge.rs`'s
   `overlay_chip_snapshot`/`HostedMachine::overlay_diagnostic_snapshot`,
-  `emu_thread.rs`'s diagnostic log, `debugger_plugin_bridge.rs`'s
-  `GetOverlaySnapshot` handler, `debug-zrcp-plugin`'s `get-paging-state`/
+  `emu_thread.rs`'s diagnostic log, `debugger_family_bridge.rs`'s
+  `GetOverlaySnapshot` handler, `debug-zrcp-family`'s `get-paging-state`/
   `get-io-ports`/`get-cpc-io`) with a generic reader that formats
   whatever `NamedValue` fields are actually present (`key=value` pairs)
   instead of requiring specific field names -- `get-paging-state` now
@@ -885,21 +885,21 @@ leader, not emulation timing). Self-saved tapes written at the
   changes to have them show up in both the diagnostic log and ZRCP.
   Second: the debugger's `PokeBank` command (banked/paged memory poke --
   the `.POK` trainer importer's own primary use, see
-  `debug-ui-plugin`'s `/api/pok/apply`) was pre-rejected in
-  `debugger_plugin_bridge.rs` for any `machine_id` not starting with
-  `"zx-spectrum"`, *before* ever asking the machine plugin -- meaning a
+  `debug-ui-family`'s `/api/pok/apply`) was pre-rejected in
+  `debugger_family_bridge.rs` for any `machine_id` not starting with
+  `"zx-spectrum"`, *before* ever asking the machine family -- meaning a
   future machine that implemented real banked-write support (e.g. CPC's
   own 128K/expansion RAM) would still have been refused at the host
-  layer. The three other machine plugins' own `WriteMemory` handlers
+  layer. The three other machine families' own `WriteMemory` handlers
   made this gate load-bearing in a way that wasn't obvious: they matched
   `WriteMemory { address, bytes, .. }`, silently discarding a non-`None`
   `space` and writing flat memory anyway -- removing the host gate alone
   would have made a banked poke on C64/ZX81/CPC *silently write to the
   wrong place* instead of erroring. Fixed both ends together: `c64`/
-  `zx81`/`cpc`-machine-plugin's `WriteMemory` handlers now explicitly
+  `zx81`/`cpc`-family's `WriteMemory` handlers now explicitly
   reject a `Some(space)` request with a clear error instead of silently
-  ignoring it, and `debugger_plugin_bridge.rs`'s `PokeBank` handler lost
-  its `machine_id` pre-check entirely -- the machine plugin's own answer
+  ignoring it, and `debugger_family_bridge.rs`'s `PokeBank` handler lost
+  its `machine_id` pre-check entirely -- the machine family's own answer
   is now the sole authority. This also needed `PokeBank` to become a
   real request/reply (a new `Sender<Result<(), String>>` reply channel on
   `DebuggerCommand::PokeBank`, mirroring `Assemble`'s existing shape) --
@@ -908,9 +908,9 @@ leader, not emulation timing). Self-saved tapes written at the
   reaching `DebuggerState.last_event` on a later poll) for any rejected
   banked poke once the host-side pre-check was removed.
 
-  **CPC banked RAM access (2026-10-01)**: the CPC plugin no longer rejects a
+  **CPC banked RAM access (2026-10-01)**: the CPC family no longer rejects a
   `space` -- it now implements `ram-bank:N`, the same name the ZX Spectrum
-  plugin uses, for `MachineCommand`/`DebugCommand` `ReadMemory`/`WriteMemory`
+  family uses, for `MachineCommand`/`DebugCommand` `ReadMemory`/`WriteMemory`
   alike. `N` is a **physical 16K RAM block** (`Cpc::ram_block_count`/
   `read_ram_block`/`write_ram_block`: 0-3 the base 64K, 4-7 a 6128's second
   64K, 8+ the Standard Memory Expansion banks, up to 36 blocks) and the

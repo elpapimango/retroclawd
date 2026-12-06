@@ -9,4 +9,4 @@ Hardware facts: `docs/hardware-facts.md` (each with a label and a source). Refer
 Done: the 68000 on the bus (chip, slow and fast RAM, ROM overlay, Zorro II autoconfig), both 8520s, Paula's interrupt registers, Agnus (beam, DMACON, copper, bitplane
 DMA), Denise (colours, bitplane shifter, playfield), the blitter (area and line mode, 127 probe cases byte-equal with PUAE), the floppy status pins.
 Not done: disk DMA and the drive, sprites, audio, keyboard, mouse and joystick, NTSC, save states, CPU/DMA slot contention, 2.04 and ECS/AGA.
-Tests: `cargo test -p amiga -p amiga-machine-plugin`; the probes (`scenarios/probes/`, `scenarios/run_probe.py`) and `rc-scenarios run machines/amiga/amiga-500.manifest.toml`.
+Tests: `cargo test -p amiga -p amiga-family`; the probes (`scenarios/probes/`, `scenarios/run_probe.py`) and `rc-scenarios run machines/amiga/amiga-500.manifest.toml`.

@@ -6,7 +6,7 @@
 use std::sync::mpsc;
 
 use crate::emu_thread::{EmuCommand, Export, HostControl, MediaOp, MediaSettings, Messages};
-use crate::plugin_bridge::HostedMachine;
+use crate::family_bridge::HostedMachine;
 
 /// What one `--at` does.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -447,7 +447,7 @@ mod tests {
     fn drive_b_actions_load_save_and_eject_through_files() {
         let machine_id = "stub-machine";
         let mut machine =
-            crate::plugin_bridge::create_hosted_machine(plugin_api::MachineCreateRequest {
+            crate::family_bridge::create_hosted_machine(family_api::MachineCreateRequest {
                 machine_id: machine_id.to_string(),
                 region: Some("pal".to_string()),
                 roms: Vec::new(),
@@ -482,14 +482,14 @@ mod tests {
     fn save_acsi_writes_a_copy_of_the_hard_disk_and_marks_it_saved() {
         let machine_id = "stub-machine";
         let mut machine =
-            crate::plugin_bridge::create_hosted_machine(plugin_api::MachineCreateRequest {
+            crate::family_bridge::create_hosted_machine(family_api::MachineCreateRequest {
                 machine_id: machine_id.to_string(),
                 region: Some("pal".to_string()),
                 roms: Vec::new(),
                 options: Vec::new(),
             })
             .expect("the bundled stub machine");
-        let drive = crate::plugin_bridge::HostedMachine::ACSI_DRIVE_BASE;
+        let drive = crate::family_bridge::HostedMachine::ACSI_DRIVE_BASE;
         let image = dsk::Disk::new(1).to_bytes();
         machine.apply_disk_in(drive, "dsk", &image).unwrap();
         let dir = std::env::temp_dir().join(format!("rc-scripted-acsi-{}", std::process::id()));
@@ -518,7 +518,7 @@ mod tests {
     fn actions_run_in_frame_order_on_a_machine() {
         let machine_id = "stub-machine";
         let mut machine =
-            crate::plugin_bridge::create_hosted_machine(plugin_api::MachineCreateRequest {
+            crate::family_bridge::create_hosted_machine(family_api::MachineCreateRequest {
                 machine_id: machine_id.to_string(),
                 region: Some("pal".to_string()),
                 roms: Vec::new(),
@@ -600,7 +600,7 @@ mod tests {
     fn mouse_actions_reach_the_machine() {
         let machine_id = "stub-machine";
         let mut machine =
-            crate::plugin_bridge::create_hosted_machine(plugin_api::MachineCreateRequest {
+            crate::family_bridge::create_hosted_machine(family_api::MachineCreateRequest {
                 machine_id: machine_id.to_string(),
                 region: Some("pal".to_string()),
                 roms: Vec::new(),

@@ -67,7 +67,7 @@ pub enum StopReason {
     NotEmulated(Device),
     /// No hardware fact covers the access (see `io.rs`).
     NoFact,
-    /// The CPU touched a watched range (the plugin option `watch`).
+    /// The CPU touched a watched range (the family option `watch`).
     Watch,
 }
 

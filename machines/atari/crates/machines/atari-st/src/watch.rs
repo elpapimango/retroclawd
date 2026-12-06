@@ -1,4 +1,4 @@
-//! Memory watchpoints: address ranges that stop the machine when the CPU reads or writes them, set by the plugin option
+//! Memory watchpoints: address ranges that stop the machine when the CPU reads or writes them, set by the family option
 //! `watch` (`$1000-$10FF:w,$400:rw`). The stop is the machine's ordinary one: it keeps the access, the value, the PC (in the
 //! diagnostic report) and the cycle.
 

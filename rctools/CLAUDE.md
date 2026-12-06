@@ -58,7 +58,7 @@ rate; the references use the real raster), the C64's fast loader printing no SEA
 (reference looks wrong), the C64 dead test's clock; each has a note under the family's `docs/`. All are closed (2026-10-19); the CPC
 diagnostics' lines are compared with Caprice32 (`scripts/capture_caprice_screen.py`, `golden_crop` when the reference frames
 the screen differently). Not done: a `trace` kind (S8; the
-plugin ABI has no instruction trace), memory windows above 64K, S2/S4/S7 on machines where the reference cannot be driven (the 128K
+family ABI has no instruction trace), memory windows above 64K, S2/S4/S7 on machines where the reference cannot be driven (the 128K
 menu, the C128's S3), z80test and the CPC acid disks as manifests (the hand-written suites cover them).
 A second Atari ST reference since 2026-11-30: ASE 1.15 (Atari System Emulator, GPL-3.0, Moira core), as a black box:
 `scripts/capture_ase_mem.py ROM FLOPPY SECONDS ADDR LENGTH OUT --ase PATH --machine st|megast|ste` (Windows only: ASE has no
@@ -128,7 +128,7 @@ purpose. Everything skips unless `RETROCLAWD_BIN`, `RETROCLAWD_MACHINE_PLUGIN_DI
   complementary runs: exactly the pressed cells light), the menu's JOYSTICK result after leaving the test by holding fire 1 (cyan `PASSED`
   with up/down/left/right/fire 1 read; error-colour `FAILED` when right never was; the untouched keyboard is `FAILED`), and the 6128 disk's
   soak test (`SOAK ITERATION N` in the title: banner still there, no error colour and a changed counter digit at frame 2000 versus 3800, taken
-  with `--at 2000:screenshot=FILE`; `rc_suite::Screen::read` is public for that). Mutation-checked in the amstrad plugin: swapped Up/Down
+  with `--at 2000:screenshot=FILE`; `rc_suite::Screen::read` is public for that). Mutation-checked in the amstrad family: swapped Up/Down
   bits, Left moved to bit 7, bit 7 stuck on writes to RAM banks 4+ (aliasing banks or byte pairs did NOT fail it: the program fills and verifies one
   pattern, so an alias is consistent to it). Not done: the sound test, the ROM test for a 464/664.
   The +3 case `a +3 reads a sector from each of its two drives` (`--disk` + `--disk-b`) drives the FDC ports directly with a hand-made

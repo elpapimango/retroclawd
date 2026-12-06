@@ -2,7 +2,7 @@
 
 Amstrad CPC (464, 664, 6128, 464+, 6128+, GX4000) emulation for [retroclawd](https://github.com/elpapimango/retroclawd), split out of the main repository.
 The machine logic lives here; the retroclawd application links none of it. It loads the
-shared libraries this workspace builds (`cpc_machine_plugin`) at run time.
+shared libraries this workspace builds (`cpc_family`) at run time.
 
 ## Machines
 
@@ -21,19 +21,19 @@ cargo build --release --workspace
 ```
 
 produces, in `target/release/`, one library per machine
-(`lib<id>_machine_plugin.so`, `<id>_machine_plugin.dll`, `lib<id>_machine_plugin.dylib`).
-Put them in the `plugins/` folder next to the `retroclawd` executable (or point
+(`lib<id>_family.so`, `<id>_family.dll`, `lib<id>_family.dylib`).
+Put them in the `families/` folder next to the `retroclawd` executable (or point
 `RETROCLAWD_MACHINE_PLUGIN_DIRS` at the folder) and run `retroclawd <machine> ...`.
 
 ## Shared code
 
-Everything that is not specific to this family -- `machine`, `plugin-api`, the `z80`/`mos6502` cores and the
+Everything that is not specific to this family -- `machine`, `family-api`, the `z80`/`mos6502` cores and the
 chips/formats several families use -- comes from
 [`retroclawd-crates`](https://github.com/elpapimango/retroclawd-crates) as a git dependency pinned to the commit
 `35c1760806` (the `git = ..., rev = ...` entries in each crate's `Cargo.toml`). To move to a newer commit, run
 `tools/bump_pin.sh` in the application repository (it rewrites the pins, runs the tests and records the result), or
-by hand: change the rev in every manifest, run `cargo update`, and check the plugin ABI policy in
-`retroclawd-crates/docs/plugin-abi.md` (a plugin must be built with the same ABI major, and a protocol version the
+by hand: change the rev in every manifest, run `cargo update`, and check the family ABI policy in
+`retroclawd-crates/docs/plugin-abi.md` (a family must be built with the same ABI major, and a protocol version the
 application speaks).
 
 The shared crates come from the public repository `retroclawd-crates`, pinned by commit (`rev = ...` in the
@@ -45,7 +45,7 @@ The directory layout is the same as in the original repository, because the test
 software relative to `CARGO_MANIFEST_DIR/../../../`.
 
 - `crates/machines/cpc`
-- `crates/plugins/cpc-machine-plugin`
+- `crates/families/cpc-family`
 - `crates/plugin-dlls/cpc`
 - `crates/formats/cpc-cartridge`
 - `crates/formats/cpc-snapshot`

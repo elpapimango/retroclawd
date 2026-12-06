@@ -101,7 +101,7 @@ const TAPE_PULSE_WIDTH_SAMPLES: usize = 16;
 const CPC_PORT_B_FIXED_HIGH_MASK: u8 = 0x1E;
 const CPC_PORT_B_FIXED_LOW_MASK: u8 = 0x60;
 
-/// Debug-overlay telemetry snapshot exported through the CPC machine plugin.
+/// Debug-overlay telemetry snapshot exported through the CPC machine family.
 #[derive(Debug, Clone)]
 pub struct OverlaySnapshot {
     pub ram_bytes: usize,
@@ -2139,7 +2139,7 @@ impl Cpc {
     }
 
     /// Active-low key byte (`0` bit = pressed) for one CPC keyboard matrix
-    /// line, exposed for host/plugin diagnostics.
+    /// line, exposed for host/family diagnostics.
     pub fn keyboard_row_state(&self, line: u8) -> u8 {
         self.bus.keyboard_line(line)
     }

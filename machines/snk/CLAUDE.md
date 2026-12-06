@@ -1,11 +1,11 @@
 # CLAUDE.md
 
-The SNK family repository of retroclawd (`machines/snk` in the host). Machine plugins are shared libraries loaded by the host
-through the plugin ABI; this repository will hold the Neo Geo (MVS/AES cartridge, id `neogeo`).
+The SNK family repository of retroclawd (`machines/snk` in the host). Machine families are shared libraries loaded by the host
+through the family ABI; this repository will hold the Neo Geo (MVS/AES cartridge, id `neogeo`).
 
 ## Status (2026-10-31)
 
-**The games boot and show their screens.** `neogeo-machine-plugin` (library `neogeo_machine_plugin`, machine id `neogeo`) runs the real
+**The games boot and show their screens.** `neogeo-family` (library `neogeo_family`, machine id `neogeo`) runs the real
 BIOS (`neogeo.zip`, firmware 259 on RomM) and a cartridge set: the NEO-GEO logo screen, then Cyber-Lip's title and attract mode, Fatal Fury's
 title and Aero Fighters 2's staff roll, all like FinalBurn Neo's pictures, and with sound: the YM2610 (`crates/chips/ym2610`: timers, SSG,
 FM, ADPCM-A, ADPCM-B) plays the BIOS jingle and the games' music at about the reference's level (`docs/neogeo-gaps.md`).
@@ -14,7 +14,7 @@ Run it: `retroclawd neogeo --firmware auto --rom romm:7017` (the system set is f
 
 Crates: `formats/neo-set` (a game zip into its P, S, C, M, V regions), `machines/neogeo` (`Bus`: the 68000's map and registers; `Sound`:
 the Z80's map, ports, command/reply latches, YM2610 registers; `video`: the fix layer and sprites; `system::NeoGeo`: both CPUs in master
-clocks, set loading, keys, picture), `plugins/neogeo-machine-plugin` and `plugin-dlls/neogeo` (the C ABI). Facts: `docs/hardware-facts.md`
+clocks, set loading, keys, picture), `families/neogeo-family` and `plugin-dlls/neogeo` (the C ABI). Facts: `docs/hardware-facts.md`
 N1-N35. `neogeo.manifest.toml`: 5 scenarios pass, no gap (S1 Cyber-Lip title, S3 Fatal Fury and Aero Fighters 2, S4 the BIOS's silence, S6 the frame
 length). Goldens are FinalBurn Neo's, made by `scenarios/capture_neogeo_goldens.py` (needs `roms/neogeo.zip` and the sets in
 `software/sets/`, both git-ignored).

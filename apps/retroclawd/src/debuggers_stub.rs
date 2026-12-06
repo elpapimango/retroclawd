@@ -5,15 +5,15 @@
 #[path = "debuggers/api.rs"]
 pub(crate) mod api;
 
-use api::DebuggerPluginInfo;
-use plugin_api::DebugValue;
+use api::DebuggerInfo;
+use family_api::DebugValue;
 
 /// A debugger the user asked for. There is none without the `debug` feature, so the list stays empty.
 #[derive(Debug, Clone)]
 pub(crate) struct LaunchSelection;
 
-/// For `--list-plugins`: no debuggers are built in.
-pub(crate) fn built_in() -> Vec<DebuggerPluginInfo> {
+/// For `--list-families`: no debuggers are built in.
+pub(crate) fn built_in() -> Vec<DebuggerInfo> {
     Vec::new()
 }
 

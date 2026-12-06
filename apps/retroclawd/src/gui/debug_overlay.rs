@@ -26,7 +26,7 @@ pub(crate) struct OverlayPanels {
     pub(crate) memory: bool,
     pub(crate) disk: bool,
     pub(crate) tape: bool,
-    /// The retroclawd and plugin version, build number and commit (the `version` hotkey flips it).
+    /// The retroclawd and family version, build number and commit (the `version` hotkey flips it).
     pub(crate) version: bool,
 }
 
@@ -72,7 +72,7 @@ impl OverlayPanels {
     }
 
     /// Whether any panel needing the comparatively expensive memory
-    /// hex-window read + `GetChipSnapshots` plugin round trip is enabled
+    /// hex-window read + `GetChipSnapshots` family round trip is enabled
     /// -- `cpu` alone (the default, bare `--show-overlay`) never needs
     /// either, so `emu_thread::tick`'s throttled fetch stays skipped.
     pub(crate) fn needs_overlay_data(self) -> bool {
@@ -88,7 +88,7 @@ impl OverlayPanels {
 pub(crate) struct OverlayStateRes {
     pub(crate) panels: OverlayPanels,
     pub(crate) visible: bool,
-    /// The text of the `version` panel (the host and the plugin of the running machine), set once at start.
+    /// The text of the `version` panel (the host and the family of the running machine), set once at start.
     pub(crate) version_text: String,
     /// Shared with the emu thread: it only fetches the slower memory/disk/
     /// tape panel data while this is set, so a hidden overlay costs nothing.
@@ -252,7 +252,7 @@ fn format_overlay(
     fps: f64,
     memory_hex_addr: machine::Addr,
     memory_hex: &[u8],
-    overlay: &crate::plugin_bridge::OverlayDebugSnapshot,
+    overlay: &crate::family_bridge::OverlayDebugSnapshot,
 ) -> String {
     let mut out = format!("FPS {fps:5.1}\n");
 
@@ -465,7 +465,7 @@ mod tests {
             ("PC", 0xC000),
             ("P", 0xE5),
         ];
-        let overlay = crate::plugin_bridge::OverlayDebugSnapshot::default();
+        let overlay = crate::family_bridge::OverlayDebugSnapshot::default();
         let panels = OverlayPanels {
             cpu: true,
             ..Default::default()
@@ -480,7 +480,7 @@ mod tests {
 
     #[test]
     fn generic_cpu_overlay_keeps_existing_register_layout_and_fps() {
-        let overlay = crate::plugin_bridge::OverlayDebugSnapshot::default();
+        let overlay = crate::family_bridge::OverlayDebugSnapshot::default();
         let panels = OverlayPanels {
             cpu: true,
             ..Default::default()
@@ -499,7 +499,7 @@ mod tests {
     }
 
     fn cpu_only_panels_omit_memory_disk_and_tape_lines_entirely() {
-        let overlay = crate::plugin_bridge::OverlayDebugSnapshot::default();
+        let overlay = crate::family_bridge::OverlayDebugSnapshot::default();
         let panels = OverlayPanels {
             cpu: true,
             ..Default::default()
@@ -512,7 +512,7 @@ mod tests {
     }
 
     fn overlay_panels_show_n_a_when_enabled_but_machine_has_no_data() {
-        let overlay = crate::plugin_bridge::OverlayDebugSnapshot::default();
+        let overlay = crate::family_bridge::OverlayDebugSnapshot::default();
         let panels = OverlayPanels {
             memory: true,
             disk: true,
@@ -534,7 +534,7 @@ mod tests {
 
     #[test]
     fn overlay_panels_render_memory_disk_and_tape_data_when_present() {
-        let overlay = crate::plugin_bridge::OverlayDebugSnapshot {
+        let overlay = crate::family_bridge::OverlayDebugSnapshot {
             memory_summary: Some("ROM1 RAM5".to_string()),
             fdc_phase: Some("command".to_string()),
             disk_motor: Some(true),

@@ -1,7 +1,7 @@
 # retroclawd-atari
 
 Atari family emulation for [retroclawd](https://github.com/elpapimango/retroclawd): the machine logic and the
-`atari_st_machine_plugin` and `atari_8bit_machine_plugin` shared libraries the application loads at run time. The application links none of it;
+`atari_st_family` and `atari_8bit_family` shared libraries the application loads at run time. The application links none of it;
 removing the library removes the machine.
 
 State: Phase 1 done, slices 1-6 of the plans in the application repository
@@ -37,7 +37,7 @@ XEX uses ordered INITAD/RUNAD; general OS-dependent applications are not proven.
 Normal PM graphics, scrolling, interrupt/DMA phases and POKEY pipelines are
 implemented, including GTIA 9/10/11 and pseudo-E, HSCROL feedback and phantom DMA.
 State v5 retains profile, MMU, Media and control history and reads versions 1-4
-on the original 800; preserve original files for rollback to older Plugins.
+on the original 800; preserve original files for rollback to older Families.
 Accurate Acid800 completes at 56/1/1 on 800 (only the XL-only banking check fails)
 and 57/0/1 on XL/XE. Fast mode scores 43/14/1 and 44/13/1 respectively.
 PAL/NTSC agree. These totals are diagnostic observations, not full hardware fidelity.
@@ -54,11 +54,11 @@ See [acceptance and limits](docs/atari800-gaps.md) and
 cargo build --release --workspace
 ```
 
-Put `target/release/atari_st_machine_plugin.{dll,so,dylib}` in a `plugins/` folder next to `retroclawd`, or point
+Put `target/release/atari_st_family.{dll,so,dylib}` in a `families/` folder next to `retroclawd`, or point
 `RETROCLAWD_MACHINE_PLUGIN_DIRS` at it. Firmware: `retroclawd atari-st --firmware auto` fetches EmuTOS (see
 `firmware.toml`); your own TOS dump goes in with `--rom`.
 
-For Atari 800, stage `atari_8bit_machine_plugin` alongside the ST Plugin:
+For Atari 800, stage `atari_8bit_family` alongside the ST Family:
 
 ```text
 retroclawd atari-800 --rom-os OS.rom --rom-basic BASIC.rom

@@ -1,6 +1,6 @@
 # TODO / Roadmap
 
-Backlog for the Sinclair (ZX81, ZX Spectrum) family, moved from the host repository's TODO.md. Host-wide items (plugin architecture, input, shaders, parked machines) stay in the host.
+Backlog for the Sinclair (ZX81, ZX Spectrum) family, moved from the host repository's TODO.md. Host-wide items (family architecture, input, shaders, parked machines) stay in the host.
 
 ## ZX Spectrum roadmap
 
@@ -134,7 +134,7 @@ generated pixel by pixel from the fetch pattern.
 ### DONE (2026-10-16): save a `.p` / `.81` (found by the `rc-suite` ZX81 cases)
 
 `--dump-snapshot x.p` / `.81` and the save-snapshot hotkey write memory from `0x4009` up to `E_LINE`-1
-(`zx81-snapshot::write_p`, `Zx81::save_p_snapshot`, the plugin's `SaveSnapshot`), verified by the suite: the file
+(`zx81-snapshot::write_p`, `Zx81::save_p_snapshot`, the family's `SaveSnapshot`), verified by the suite: the file
 is that memory, `.81` equals `.p`, and loading a saved file autostarts the program again. `.p81` is not saved
 (no program name in the emulator; `rcsnap convert` adds one).
 

@@ -1,6 +1,6 @@
 //! The machine families linked into this program, selected by cargo features.
 
-use plugin_api::MachinePlugin;
+use family_api::MachineFamily;
 
 #[cfg(all(
     feature = "variant-arcade",
@@ -40,35 +40,35 @@ compile_error!(
 
 /// Every machine family this build contains.
 #[allow(unused_mut, clippy::vec_init_then_push)]
-pub(crate) fn all() -> Vec<&'static dyn MachinePlugin> {
-    let mut plugins: Vec<&'static dyn MachinePlugin> = Vec::new();
+pub(crate) fn all() -> Vec<&'static dyn MachineFamily> {
+    let mut families: Vec<&'static dyn MachineFamily> = Vec::new();
     #[cfg(feature = "sinclair")]
     {
-        plugins.push(zx81_machine_plugin_impl::plugin());
-        plugins.push(zx_spectrum_machine_plugin_impl::plugin());
+        families.push(zx81_family_impl::family());
+        families.push(zx_spectrum_family_impl::family());
     }
     #[cfg(feature = "amstrad")]
-    plugins.push(cpc_machine_plugin_impl::plugin());
+    families.push(cpc_family_impl::family());
     #[cfg(feature = "commodore")]
     {
-        plugins.push(c64_machine_plugin_impl::plugin());
-        plugins.push(c128_machine_plugin_impl::plugin());
-        plugins.push(vic20_machine_plugin_impl::plugin());
+        families.push(c64_family_impl::family());
+        families.push(c128_family_impl::family());
+        families.push(vic20_family_impl::family());
     }
     #[cfg(feature = "atari")]
     {
-        plugins.push(atari_st_machine_plugin_impl::plugin());
-        plugins.push(atari_8bit_machine_plugin_impl::plugin());
+        families.push(atari_st_family_impl::family());
+        families.push(atari_8bit_family_impl::family());
     }
     #[cfg(feature = "amiga")]
-    plugins.push(amiga_machine_plugin_impl::plugin());
+    families.push(amiga_family_impl::family());
     #[cfg(feature = "snk")]
-    plugins.push(neogeo_machine_plugin_impl::plugin());
+    families.push(neogeo_family_impl::family());
     #[cfg(feature = "sega")]
-    plugins.push(sega_machine_plugin_impl::plugin());
+    families.push(sega_family_impl::family());
     #[cfg(feature = "nec")]
-    plugins.push(pcengine_machine_plugin_impl::plugin());
-    plugins
+    families.push(pcengine_family_impl::family());
+    families
 }
 
 /// The `firmware.toml` of every family in this build: which ROM file fills which machine option, and where

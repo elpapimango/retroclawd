@@ -1,4 +1,4 @@
-# Mega Drive plugin speed
+# Mega Drive family speed
 
 `scenarios/bench.py` runs a game headless for 1000 frames three times and reports the fastest (Windows 11, release build, sound on,
 no window; one run varies by about 10% with what else the machine does). A frame is 1/59.92 s.

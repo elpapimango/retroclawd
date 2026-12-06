@@ -19,7 +19,7 @@ firmware is bundled. Hash-verified PAL/NTSC boots are recorded in `docs/vic20-ga
 | `--rom-kernal` | `kernal` | 901486-07 (PAL), 901486-06 (NTSC) | 8192 bytes |
 | `--rom-char` | `char` | 901460-03 | 4096 bytes |
 
-Select the matching `--region pal|ntsc`. The Plugin validates each image's size;
+Select the matching `--region pal|ntsc`. The Family validates each image's size;
 it does not infer its Region from contents. Automatic hash lookup selects the
 KERNAL by Region. Japan is unsupported and rejected.
 

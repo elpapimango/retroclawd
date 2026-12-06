@@ -198,7 +198,7 @@ scope reduction, not a claim of equivalent precision.
 layout at <https://wiki.multimedia.cx/index.php/Creative_Voice>. The 128-level
 decode threshold matches Caprice32's own `VOC_THRESHOLD` constant (`src/cap32.h`).
 
-`assemble`/`extended-stack`/`get-paging-state` in `debug-zrcp-plugin` are this
+`assemble`/`extended-stack`/`get-paging-state` in `debug-zrcp-family` are this
 project's own implementations of real ZEsarUX Remote Command Protocol command
 names (syntax cross-checked against ZEsarUX's own `src/zrcp/remote.c` command
 table read in an earlier session); `assemble` reuses this project's own existing
@@ -422,7 +422,7 @@ scratchpad, read not copied):
   millisecond of a tail toggles the line, then `tape_status=0`). Used-bits handling was already identical in both
   (`(len - 1) * 8 + used`, Caprice32 `dwTapeDataCount`, CPCEC `tape_tzx14`). Three of Arkanoid's five SpeedLock
   data blocks end on a low pulse; without the edge the loader failed the last byte of each and wiped memory.
-- **Leading silence** (`zx_tape::Tape::with_leading_silence`, `cpc::DEFAULT_TAPE_LEADER_MS` = 2000, plugin option
+- **Leading silence** (`zx_tape::Tape::with_leading_silence`, `cpc::DEFAULT_TAPE_LEADER_MS` = 2000, family option
   `tape_leader` / `--tape-leader`): CPCEC's `tape_safetydelay()` (`cpcec-k7.h`: `(tape_type>=2)&&(tape_step=2000)`,
   "safety delay in milliseconds", applied as a hold before playback starts for TZX/CDT images and again after
   EOF). The firmware itself waits ~2.4 s after motor-on before sampling (`ROM 0x2A72`, 200 iterations of the

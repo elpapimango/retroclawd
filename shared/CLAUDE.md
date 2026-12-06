@@ -4,7 +4,7 @@ Guidance for Claude Code (claude.ai/code) working in this repo.
 
 ## What this repository is
 
-The shared crates of retroclawd (see README.md): `machine`, `plugin-api`, the `z80`, `mos6502` and `mc68000` cores, `ay-3-8910`, `mc6850`, `nec765`, `wd1770`, `dsk`, `zx-tape`. No machine and no application code. The application (`elpapimango/retroclawd`) uses this repository as a submodule; the machine repositories pin it by git revision. The plugin ABI rules are in `docs/plugin-abi.md`: read them before changing `plugin-api`.
+The shared crates of retroclawd (see README.md): `machine`, `family-api`, the `z80`, `mos6502` and `mc68000` cores, `ay-3-8910`, `mc6850`, `nec765`, `wd1770`, `dsk`, `zx-tape`. No machine and no application code. The application (`elpapimango/retroclawd`) uses this repository as a submodule; the machine repositories pin it by git revision. The family ABI rules are in `docs/plugin-abi.md`: read them before changing `family-api`.
 
 ## Commands
 

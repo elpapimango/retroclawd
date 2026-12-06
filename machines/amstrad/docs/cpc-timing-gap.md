@@ -1,7 +1,7 @@
 # CPC timing: 80000 against 79872 T-states per frame (S6 known gap)
 
 **Closed 2026-10-19.** `Cpc` reports an exact frame rate of 4 000 000 / 79 872 (50.08 Hz) through
-`Machine::frame_rate` and the plugin's `MachineMetadata::frame_rate`: the frame the firmware programs (R0 = 63, R4 = 38, R9 = 7,
+`Machine::frame_rate` and the family's `MachineMetadata::frame_rate`: the frame the firmware programs (R0 = 63, R4 = 38, R9 = 7,
 R5 = 0: 312 lines of 64 us). The host paces and budgets by it. A program that reprograms the CRTC changes the real picture rate
 but not this pacing quantum.
 

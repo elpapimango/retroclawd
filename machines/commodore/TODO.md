@@ -1,6 +1,6 @@
 # TODO / Roadmap
 
-Backlog for the Commodore (C64, C128, drives) family, moved from the host repository's TODO.md. Host-wide items (plugin architecture, input, shaders, parked machines) stay in the host.
+Backlog for the Commodore (C64, C128, drives) family, moved from the host repository's TODO.md. Host-wide items (family architecture, input, shaders, parked machines) stay in the host.
 
 ## Commodore 64 roadmap
 
@@ -185,7 +185,7 @@ needs the chip.
 **DONE (2026-10-12): C64 tape LOAD/SAVE fast traps, `--tape-save out.tap`, `--run` for `.tap`** (see `CLAUDE.md`; also fixed the 24-vs-20-byte `.tap` header and the per-pulse FLAG toggle).
 
 **DONE (2026-10-11): `.d64` disk SAVE** (`C64::try_fast_kernal_save_trap`, `D64::save_program`, `ExportDisk`
-through the C64 plugin). Still open: `.d71`/`.d81` BAM decode + writing, VERIFY, SEQ/REL
+through the C64 family). Still open: `.d71`/`.d81` BAM decode + writing, VERIFY, SEQ/REL
 files, the drive error channel (63/72/33 are silent). Details in `CLAUDE.md`.
 
 **DONE: item 1's first piece — the VIA chip.**
@@ -297,7 +297,7 @@ reads) is parsed and used instead of `--org`, and only the bytes after
 that header are loaded -- `--org` keeps applying unchanged to every other
 extension. `resolve_program_load` (a small, pure, file-IO-free function,
 same testing shape `resolve`/`resolve_one_machine_option` already use) is
-the entire change -- no new plugin command, `MediaKind`/`MediaSlot`
+the entire change -- no new family command, `MediaKind`/`MediaSlot`
 variant, or per-machine handling, confirming the "does not need a general
 media abstraction" call above: `.prg` is just "2-byte address + raw
 bytes", and the caller already drives the exact same generic
@@ -347,8 +347,8 @@ the ONE combination that turns it off is bit 5 driven *high* as output.
 `C64Bus::new` seeds `cia1.set_flag(true)` (idle-high) at construction,
 the same "host must seed the chip's assumed initial wiring state"
 lesson `c1541`'s own VIA1/`ATN` seed already taught. `.tap`/`.t64`
-dispatch lives in `c64-machine-plugin`'s `AttachMedia` handler (mirrors
-`zx-spectrum-machine-plugin`'s own extension-sniff pattern exactly);
+dispatch lives in `c64-family`'s `AttachMedia` handler (mirrors
+`zx-spectrum-family`'s own extension-sniff pattern exactly);
 `retroclawd`'s `apply_media` extension table gained `"t64"` alongside
 the tape family. Verified live through the real binary, not just unit
 tests: attaching a synthetic `.t64` and `--dump-memory`-ing its stored
@@ -397,7 +397,7 @@ carry set + `A = 4` FILE NOT FOUND on a miss). VERIFY (`A == 1` on
 entry) is an explicit, documented scope cut, not silently mishandled --
 falls through to real (already-non-functional, no simulated 1541 exists
 either way) KERNAL execution. `--disk` now accepts `.d64` for
-`--machine c64` (`c64-machine-plugin`'s `MediaKind::Disk` arm, previously
+`--machine c64` (`c64-family`'s `MediaKind::Disk` arm, previously
 a bare "isn't supported yet" stub).
 
 `.prg`/`.t64`/`.d64` auto-run scaffolding (`--run`, mirroring CPC's own
@@ -410,7 +410,7 @@ for a raw `.prg`/`.t64` poke (no real KERNAL LOAD involved at all), just
 bare `RUN`. A raw poke needs one more thing a real `LOAD"...",8,1`
 statement gets for free (BASIC's own command handler always relinks a
 just-loaded program's line-pointer chain before returning to READY) --
-`c64-machine-plugin`'s new `finish_basic_program_load`/
+`c64-family`'s new `finish_basic_program_load`/
 `relink_basic_program` walks the loaded program's own real line-link
 format (`[link][line#][tokens...][$00]`, terminated by a real `$0000`
 link) and synthesizes VARTAB/ARYTAB/STREND (`$2D`-`$32`), gated strictly
@@ -422,7 +422,7 @@ LINKPRG assumption rather than inventing a looser one.
 not just unit-tested**: an actual GUI run under this sandbox's own
 software (llvmpipe) rendering showed the primary `LOAD"*",8,1` sequence's
 keystrokes never reaching the screen at all (confirmed via the debugger
-plugin's own `/api/memory-bytes` endpoint dumping live screen RAM), while
+family's own `/api/memory-bytes` endpoint dumping live screen RAM), while
 the *later*, multi-second-delayed `RUN` follow-up worked correctly --
 real GPU/shader-compile startup cost (this project's own audio-setup
 code already independently documents this same real, multi-second-
@@ -495,7 +495,7 @@ just at a different real geometry, so the trap's only change was replacing its i
 `directory_entries`/`find_program`/`read_file` sequence with one `AttachedDisk::find_program_
 bytes` call (behavior-identical, verified by every pre-existing `.d64` trap test still passing
 unchanged). `C64::load_disk`'s own existing signature/behavior is untouched; `load_disk_d71`/
-`load_disk_d81` are new, parallel entry points. `c64-machine-plugin`'s `MediaKind::Disk` handler
+`load_disk_d81` are new, parallel entry points. `c64-family`'s `MediaKind::Disk` handler
 now extension-sniffs (`.d64`/`.d71`/`.d81`, defaulting to `.d64` when no filename is given,
 preserving this handler's pre-existing name-agnostic behavior) instead of unconditionally parsing
 as `.d64`; `retroclawd`'s `apply_media`/`--run`'s `resolve_auto_run_profile` both gained the two new
@@ -503,7 +503,7 @@ extensions, the latter mapping either to the existing `C64Load` auto-run profile
 `LOAD"*",8,1` autotype sequence, since the fast-loader trap already made disk format irrelevant
 past "a disk is attached"). New regression tests at every layer (`d71`: 10, `d81`: 9, `c64::bus`:
 2 new fast-loader-trap tests using data sectors on tracks past `.d64`'s own 35-track range to prove
-the wider geometry is genuinely reachable, `c64-machine-plugin`: 3 new attach/reject tests) --
+the wider geometry is genuinely reachable, `c64-family`: 3 new attach/reject tests) --
 `cargo test --workspace`/`cargo clippy --workspace --all-targets -- -D warnings` both clean.
 
 2. **DONE (2026-10-11)** `.g64` (new `g64` crate: GCR-1541 container, circular-bitstream sync/header/data
@@ -595,7 +595,7 @@ Execute in this order:
    (mutation-checked: removing the indexed fix-up read fails it), plus exact event orders for INC abs,
    LDA/STA abs,X, `zp,X`, JSR/RTS and taken/page-crossing branches. Klaus Dormann and Seddon still pass.
 2. **DONE (2026-10-12)** C64 bus ticks per cycle behind the option (`vic_accuracy = line | cycle`,
-   plugin option / `--vic-accuracy`, `c64::VicAccuracy`, `C64::set_vic_accuracy`): in cycle mode
+   family option / `--vic-accuracy`, `c64::VicAccuracy`, `C64::set_vic_accuracy`): in cycle mode
    `C64Bus::read`/`write`/`dummy_cycle` each run one clock of VIC/CIA1/CIA2/SID/tape/cartridge/
    controllers (`C64Bus::tick_cycle`) while `mos6502::Cpu::step` runs (`in_cpu`, so the debugger, the
    traps and the REU never tick the clock); interrupt requests raised mid-instruction are handed to the

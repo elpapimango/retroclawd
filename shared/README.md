@@ -4,7 +4,7 @@ The shared crates of [retroclawd](https://github.com/elpapimango/retroclawd): ev
 repository needs. They carry no machine and no application code.
 
 - `crates/machine`
-- `crates/plugin-api`
+- `crates/family-api`
 - `crates/core/z80`
 - `crates/core/6502`
 - `crates/chips/ay-3-8910`
@@ -15,7 +15,7 @@ repository needs. They carry no machine and no application code.
 
 - `machine` -- the `Machine`/`Bus` traits, the pacing clock, `MemoryBus`, and `SymbolTable` (address names for
   disassembly: symbol-file parser and a CPU-agnostic text annotator).
-- `plugin-api` -- the C ABI between the application and the machine libraries
+- `family-api` -- the C ABI between the application and the machine libraries
   (policy and compatibility rules: `docs/plugin-abi.md`; read it before touching the crate).
 - `z80`, `mos6502` -- the CPU cores (Z80 validated with ZEXALL/ZEXDOC, 6502 with Klaus Dormann's and
   Tom Seddon's suites). Each has a `disassemble` module that also assembles one instruction
@@ -43,13 +43,13 @@ cargo fmt --all
 ```
 
 Z80 instruction accuracy: `cargo run --release -p z80 --example zexall -- zexall` (and `zexdoc`).
-A change to `plugin-api` that alters the wire schema fails `tests/protocol_schema.rs` until
+A change to `family-api` that alters the wire schema fails `tests/protocol_schema.rs` until
 `PROTOCOL_VERSION` is bumped and the new fingerprint recorded.
 
 ## Execution modes
 
-`plugin_api::ExecutionMode` defines the common `execution_mode` Option
-(`--execution-mode fast|accurate`). Fast is the default policy. A Plugin declares
+`family_api::ExecutionMode` defines the common `execution_mode` Option
+(`--execution-mode fast|accurate`). Fast is the default policy. A Family declares
 this Option only after connecting both policies to documented hardware behavior;
 the helper does not change pacing, select a CPU engine, or promise cycle accuracy.
 

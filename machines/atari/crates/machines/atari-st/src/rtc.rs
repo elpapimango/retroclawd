@@ -10,7 +10,7 @@
 //! too, so a pause under a second loses nothing), bit 1 is not implemented and reads 0, and the reset register 15 clears the
 //! alarm registers (bit 0) and the divider below the seconds (bit 1). Bank 1 registers read with the upper nibble `$F` as
 //! Hatari's registers 2 and 3 do ([O]); the alarm output is not wired on the ST, so alarms are stored and do nothing.
-//! Hatari's clock is the host's; this one counts machine time from the time the plugin option `rtc_time` gives (or stands
+//! Hatari's clock is the host's; this one counts machine time from the time the family option `rtc_time` gives (or stands
 //! still, `rtc_mode = stopped`) and never reads a wall clock.
 
 use serde::{Deserialize, Serialize};

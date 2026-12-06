@@ -1,13 +1,13 @@
 //! The vocabulary the debugger modules share with the application: the
 //! commands they may issue, the state snapshot they read and the descriptions
-//! `--list-plugins` prints. Plain Rust types, passed in-process; nothing here
+//! `--list-families` prints. Plain Rust types, passed in-process; nothing here
 //! crosses a library boundary.
 
-use machine::Addr;
-use plugin_api::{
+use family_api::{
     BitmapExplorerDefaults, BitmapPaletteColor, DisassemblyLine, PortHitInfo, PortWatchSpec,
     RegisterField,
 };
+use machine::Addr;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -165,7 +165,7 @@ pub enum DebuggerHostCommand {
     /// Whatever the machine's generic `chip_id: "overlay"` `ChipSnapshot`
     /// currently carries, formatted as host-chosen text (`key=value` pairs)
     /// -- not CPC-specific despite the historical name this replaced
-    /// (`GetCpcIoSnapshot`); any machine plugin that populates its
+    /// (`GetCpcIoSnapshot`); any machine family that populates its
     /// `"overlay"` chip answers it, ZX81 included (empty text back).
     GetOverlaySnapshot,
     /// Debugger-initiated `OUT (port),value` (ZRCP `write-port`); see
@@ -208,16 +208,16 @@ pub enum DebuggerHostResponse {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DebuggerPluginOptionInfo {
+pub struct DebuggerOptionInfo {
     pub key: String,
     pub value_hint: String,
     pub description: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DebuggerPluginInfo {
+pub struct DebuggerInfo {
     pub selector: String,
     pub display_name: String,
     pub summary: String,
-    pub options: Vec<DebuggerPluginOptionInfo>,
+    pub options: Vec<DebuggerOptionInfo>,
 }

@@ -22,7 +22,7 @@ claims that VICE rejects the same inputs. Canonical writing has synthetic
 round-trip proof, not a VICE executable or real tape-load verification.
 No source code, firmware or software image was copied.
 
-## VIC-20 (`vic-i`, `vic20`, `vic20-machine-plugin`)
+## VIC-20 (`vic-i`, `vic20`, `vic20-family`)
 
 The VICE raw-tape specification (manual section 17.1) establishes VIC-20
 platform 1, PAL/NTSC timer clocks and TAP-v0/v1 pulse encoding.
@@ -843,7 +843,7 @@ Explicitly out of scope for this pass, same as `d64`'s own entry above:
 no disk *write* path (`CB2`/`OE` stay unwired, no GCR encoder is ever
 invoked from a CPU-driven write), and no `retroclawd` CLI/GUI integration.
 
-## `.tap`/`.t64` cassette loading (`crates/formats/c64-tape`, `crates/machines/c64/src/cia.rs`, `crates/machines/c64/src/bus.rs`, `crates/plugins/c64-machine-plugin`, 2026-09-27)
+## `.tap`/`.t64` cassette loading (`crates/formats/c64-tape`, `crates/machines/c64/src/cia.rs`, `crates/machines/c64/src/bus.rs`, `crates/families/c64-family`, 2026-09-27)
 
 Fourth item of the "drives and baseline media" parity-extension track
 (see `TODO.md`). Several attempted fetches against `c64-wiki.com`,
@@ -939,8 +939,8 @@ mitigation was only actually added after the test caught its absence,
 consistent with this project's own stated "found and fixed by a failing
 test, not guessed correctly the first time" verification ethos.
 
-`.t64` dispatch lives entirely in `c64-machine-plugin`'s `AttachMedia`
-handler (mirrors `zx-spectrum-machine-plugin`'s own `media_extension`/
+`.t64` dispatch lives entirely in `c64-family`'s `AttachMedia`
+handler (mirrors `zx-spectrum-family`'s own `media_extension`/
 extension-sniff pattern) rather than in `c64::C64`/`C64Bus` at all -- a
 `.t64` load is exactly a `.prg`-shaped memory poke (`T64::
 first_program() -> Option<(u16, &[u8])>`, the same `(address, data)`
@@ -956,14 +956,14 @@ cycles, shows `--dump-memory 0xDC0D:1` (CIA1's ICR) reading `0x91` (bit 7
 IRQ + bit 4 FLAG + bit 0 Timer A) -- a same-cycle-count control run with
 no tape attached at all reads `0x81` (bit 7 + bit 0 only, no bit 4) over
 the identical KERNAL boot sequence, proving the FLAG bit is a real,
-tape-presence-dependent effect reaching all the way through the plugin
+tape-presence-dependent effect reaching all the way through the family
 boundary into the actual CIA1 register, not merely a unit-tested
 in-process fact. A synthetic `.t64` file's stored program bytes are
 confirmed landing exactly at its own stored load address via
 `--dump-memory` the same way `.prg` loading was verified in the previous
 pass.
 
-## `.d64` disk attach, IEC-level KERNAL LOAD fast loader, and auto-run scaffolding (`crates/machines/c64/src/bus.rs`, `crates/formats/d64/src/lib.rs`, `crates/plugins/c64-machine-plugin/src/lib.rs`, `apps/retroclawd/src/gui/input.rs`, 2026-09-28)
+## `.d64` disk attach, IEC-level KERNAL LOAD fast loader, and auto-run scaffolding (`crates/machines/c64/src/bus.rs`, `crates/formats/d64/src/lib.rs`, `crates/families/c64-family/src/lib.rs`, `apps/retroclawd/src/gui/input.rs`, 2026-09-28)
 
 Fifth item of the "drives and baseline media" parity-extension track
 (see `TODO.md`) -- the KERNAL-LOAD-routine trap the previous session's
@@ -1022,7 +1022,7 @@ contract, not something encoded in the opcode bytes themselves).
 - **The real KERNAL "wait for a keypress" idle loop** (`$E5CD: LDA $C6 /
   STA $CC / STA $0292 / BEQ $E5CD`) -- found by disassembling forward
   from a real, live-observed idle `PC` (`$E5D1`, captured via the
-  debugger plugin's own `/api/state` endpoint against a genuinely-booted
+  debugger family's own `/api/state` endpoint against a genuinely-booted
   real GUI session, not guessed) back to its own loop entry, confirming
   `$C6` is the real keyboard-buffer count (NDX) this same session already
   knew from BASIC's own well-known `POKE 198,...`/`PEEK(198)` convention.
@@ -1050,7 +1050,7 @@ verification bar met, neither guessed:
    `dlopen` call expects but only a `-dev`-style package normally
    provides, were all installed/created this session specifically to make
    a live GUI run possible at all in this environment) with `--run` and
-   the debugger plugin's HTTP API (`--plugin debug-ui:port=N`), then
+   the debugger family's HTTP API (`--debugger debug-ui:port=N`), then
    reading live screen RAM via `/api/memory-bytes` -- the primary
    `LOAD"*",8,1` sequence produced no visible screen text at all, while
    the later, multi-second-delayed `RUN` follow-up worked, pointing
@@ -1063,7 +1063,7 @@ verification bar met, neither guessed:
    `LOAD"*",8,1`/`READY.`/`RUN`/`READY.` on real screen RAM, the exact
    tokenized program bytes at `$0801`, and `$C000` reading back `$42` --
    the loaded program's own `POKE` genuinely executed after a real,
-   autotyped `RUN`, confirmed via the debugger plugin's own HTTP API
+   autotyped `RUN`, confirmed via the debugger family's own HTTP API
    against the actual running instance, not inferred from unit tests
    alone.
 

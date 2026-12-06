@@ -4,11 +4,11 @@ Guidance for Claude Code (claude.ai/code) working in this repo.
 
 ## What this repository is
 
-The Sinclair (ZX81, ZX Spectrum) machine family of retroclawd, split out of the main repository (`elpapimango/retroclawd`, the application, referred to as "the host"). Everything here builds into `*_machine_plugin` shared libraries that the host application loads at run time. Shared crates (`machine`, `plugin-api`, `z80`, `mos6502`, `ay-3-8910`, `nec765`, `dsk`, `zx-tape`) come from `elpapimango/retroclawd-crates` as a git dependency pinned to a commit (`rev`); changing that rev means checking `docs/plugin-abi.md` in that repository. Directory layout is the same as in the host (tests find ROMs/software at `CARGO_MANIFEST_DIR/../../../roms|software`).
+The Sinclair (ZX81, ZX Spectrum) machine family of retroclawd, split out of the main repository (`elpapimango/retroclawd`, the application, referred to as "the host"). Everything here builds into `*_family` shared libraries that the host application loads at run time. Shared crates (`machine`, `family-api`, `z80`, `mos6502`, `ay-3-8910`, `nec765`, `dsk`, `zx-tape`) come from `elpapimango/retroclawd-crates` as a git dependency pinned to a commit (`rev`); changing that rev means checking `docs/plugin-abi.md` in that repository. Directory layout is the same as in the host (tests find ROMs/software at `CARGO_MANIFEST_DIR/../../../roms|software`).
 
 ## Commands
 
-- `cargo build --release --workspace` — builds the plugin libraries into `target/release/`
+- `cargo build --release --workspace` — builds the family libraries into `target/release/`
 - `cargo test --workspace` — all tests (ROM-gated tests skip when a ROM is absent; `-- --ignored` runs the slow real-firmware ones, use `--release`)
 - `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --all`
 - Private host: `CARGO_NET_GIT_FETCH_WITH_CLI=true` and git credentials for `github.com/elpapimango/retroclawd`
@@ -403,12 +403,12 @@ The notes below were written in the host repository before the split and refer t
   best-effort" stance as `load_snapshot` — `restore_memory` itself can't
   safely detect a mismatch (applying a `Memory::Flat` payload onto banked
   memory, or vice versa, would silently do the wrong thing, not error).
-- **Spectrum symbol keys (2026-10-30)**: the combo keys were probed against the 48K ROM (`Symbol Shift` + key in L mode): `DoubleQuote` is SS+P, `Question` SS+C, `LessThan` SS+R, `GreaterThan` SS+T, `GreaterEqual` SS+E, `NotEqual` SS+W, `Pound` SS+X, `Caret` SS+H (before, `"`/`?`/`<`/`>` typed `AT`, `>`, `>=`, `<`). `~ | \ { } [ ]` and the copyright sign are extended-mode keys: Caps Shift + Symbol Shift together, both let go, then Symbol Shift + A/S/D/F/G/Y/U/P. The plugin's `extended.rs` runs that as a sequence in machine time (two keyboard scans per step, T-states from `step`); other key events wait behind it, in order (`pending_keys`, replayed two scans apart). Checked on the real ROM through the plugin (edit-line bytes `5C 7C 7B 22 61` for a fast tap of `\ | { " a`).
+- **Spectrum symbol keys (2026-10-30)**: the combo keys were probed against the 48K ROM (`Symbol Shift` + key in L mode): `DoubleQuote` is SS+P, `Question` SS+C, `LessThan` SS+R, `GreaterThan` SS+T, `GreaterEqual` SS+E, `NotEqual` SS+W, `Pound` SS+X, `Caret` SS+H (before, `"`/`?`/`<`/`>` typed `AT`, `>`, `>=`, `<`). `~ | \ { } [ ]` and the copyright sign are extended-mode keys: Caps Shift + Symbol Shift together, both let go, then Symbol Shift + A/S/D/F/G/Y/U/P. The family's `extended.rs` runs that as a sequence in machine time (two keyboard scans per step, T-states from `step`); other key events wait behind it, in order (`pending_keys`, replayed two scans apart). Checked on the real ROM through the family (edit-line bytes `5C 7C 7B 22 61` for a fast tap of `\ | { " a`).
 - **Second drive on the +3 (2026-10-17)**: `ZxSpectrumBus` keeps `pristine_disks[2]`; `ZxSpectrum::load_disk_in(drive, ..)`, `eject_disk_from`,
-  `disk_in`, `take_modified_disk_image_of`, `mark_disk_saved_in`; the save state carries `modified_disk_b`. The plugin handles
+  `disk_in`, `take_modified_disk_image_of`, `mark_disk_saved_in`; the save state carries `modified_disk_b`. The family handles
   `MediaSlot::Disk { drive }` 0 and 1 for attach, detach, `ExportDisk` and `MarkDiskSaved` and reports two `DiskStatus` entries; the other
   models have no controller and refuse both. One motor line (port 1FFDh bit 3) spins both drives. Tests: the bus (A and B read apart through
-  the real FDC ports, written/saved/restored independently), the plugin (per-drive commands, no drive 2, 48K refuses) and, in the host
+  the real FDC ports, written/saved/restored independently), the family (per-drive commands, no drive 2, 48K refuses) and, in the host
   suite, a program reading a sector from each unit.
 - **ZX81 tape** (2026-10-16, `zx81::tape` + `Zx81Bus`): a `.p` / `.81` / `.p81` attached as `MediaKind::Tape` becomes a
   `zx_tape::Tape` (`tape::encode`: ZXDOCS "Cassette Signals" -- bytes MSB first, a pulse is 150 us high + 150 us low, a `0` is 4
@@ -436,7 +436,7 @@ The notes below were written in the host repository before the split and refer t
   ntsc`): the ROM's keyboard routine at `0x02BB` turns it into the picture's top margin, 55 lines or 31. Pulse tape
   formats work too (2026-10-16): `.tzx` and `.pzx` (T-states of the 3.5 MHz Spectrum) and `.csw` / `.voc` / `.wav` (seconds, turned into cycles
   at 3.5469 MHz by the parser) are rescaled to the ZX81's 3.25 MHz by `zx_tape::Tape::rescaled` (added to `retroclawd-crates` for
-  this) in the plugin's `pulse_tape_for_zx81`, unit-tested per format (a second of signal stays a second). They play in real time
+  this) in the family's `pulse_tape_for_zx81`, unit-tested per format (a second of signal stays a second). They play in real time
   (no file, so no fast-load trap). The ROM's loader tolerates about 8% of timing error, so a suite case cannot tell a missing rescale
   from a correct one: the unit test does.
   **A real bug found by the 16K cases (2026-10-16)**: `video::decode_rows` stopped a full 32-character row without
@@ -545,9 +545,9 @@ The notes below were written in the host repository before the split and refer t
   Both directions since 2026-10-16: `write_p` (the data, nothing else) and `write_p81` (name header + data; a
   name that does not end in exactly one high-bit byte is an error). `Zx81::save_p_snapshot` collects memory
   from `0x4009` up to `E_LINE`-1 (the word at `0x4014`, what the ROM's `SAVE` writes; an `E_LINE` outside the
-  installed RAM is an error, i.e. before the ROM has set the system variables up) and the plugin's
+  installed RAM is an error, i.e. before the ROM has set the system variables up) and the family's
   `SaveSnapshot` returns it for `.p` / `.81`; `.p81` is refused (the emulator has no program name: use
   `rcsnap convert game.p game.p81 --name NAME`).
   ZX80 `.o` (2026-10-16): `parse_o`/`write_o` -- memory from `0x4000` (the 40 bytes of ZX80 system variables) up to `E_LINE`, the word at
-  offset `0x0A`, no name, no header; a file that disagrees with its own `E_LINE` is refused. The ZX81 plugin names a valid `.o` as a ZX80
+  offset `0x0A`, no name, no header; a file that disagrees with its own `E_LINE` is refused. The ZX81 family names a valid `.o` as a ZX80
   program and refuses it (no ZX80 is emulated); a ZX80 machine would need its own 4K ROM.

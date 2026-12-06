@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use plugin_api::{DebugValue, DisassemblyLine, NamedValue, RegisterField};
+use family_api::{DebugValue, DisassemblyLine, NamedValue, RegisterField};
 
 use super::HostApi;
 use super::api::{
@@ -243,7 +243,7 @@ fn execute_host_command(
             address,
             bytes,
         } => {
-            // No `machine_id` pre-check -- the machine plugin's own
+            // No `machine_id` pre-check -- the machine family's own
             // `MachineCommand::WriteMemory` handler is the sole authority on
             // whether it supports a given `space` (here, `"ram-bank:{bank}"`,
             // see `write_memory_space`), and reports a clear error if not.
@@ -400,11 +400,11 @@ fn execute_host_command(
 }
 
 /// Formats a `ChipSnapshot`'s fields as `key=value key=value ...`, in
-/// whatever order the plugin reported them -- no hardcoded field-name
+/// whatever order the family reported them -- no hardcoded field-name
 /// knowledge, unlike the fixed-field-list format this replaced (which only
 /// ever worked for CPC's own specific PPI/keyboard/PSG field names). Any
-/// machine plugin's `"overlay"` chip formats readably through this, CPC's
-/// richer telemetry included (see `cpc-machine-plugin`'s own merged
+/// machine family's `"overlay"` chip formats readably through this, CPC's
+/// richer telemetry included (see `cpc-family`'s own merged
 /// `"overlay"` chip).
 fn format_overlay_fields(fields: &[NamedValue]) -> String {
     fields

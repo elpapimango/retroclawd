@@ -1,6 +1,6 @@
 # retroclawd
 
-A multi-machine retro-computer emulator. A Host application loads emulated Machines from Plugin libraries and provides the window, sound, input, media handling and debugging around them.
+A multi-machine retro-computer emulator. A Host application loads emulated Machines from Family libraries and provides the window, sound, input, media handling and debugging around them.
 
 ## Language
 
@@ -10,12 +10,12 @@ A multi-machine retro-computer emulator. A Host application loads emulated Machi
 One emulated model the user selects, such as `cpc6128`, declared by a machine profile.
 _Avoid_: System, computer, emulator, platform, model
 
-**Plugin**:
+**Family**:
 A shared library that provides one or more Machines to the Host.
 _Avoid_: Driver, module, DLL, core
 
 **Family**:
-A repository holding a related set of Plugins and Machines (Sinclair, Amstrad, Commodore).
+A repository holding a related set of Families and Machines (Sinclair, Amstrad, Commodore).
 _Avoid_: Vendor, brand, platform
 
 **Machine instance**:
@@ -27,12 +27,12 @@ The video standard and timing variant of a Machine (PAL, NTSC, Japan).
 _Avoid_: Variant, standard, locale
 
 **Host**:
-The `retroclawd` application, which loads Plugins and owns the window, audio, input, media, configuration and Debuggers.
+The `retroclawd` application, which loads Families and owns the window, audio, input, media, configuration and Debuggers.
 _Avoid_: App, frontend, emulator
 
 **Debugger**:
-A Host module (browser UI, ZRCP, log) that inspects and controls a Machine instance. Not a Plugin.
-_Avoid_: Debug plugin
+A Host module (browser UI, ZRCP, log) that inspects and controls a Machine instance. Not a Family.
+_Avoid_: Debug family
 
 **Symbol table**:
 An address-to-name map the Debugger uses to annotate disassembly and accept names when assembling.
@@ -80,7 +80,7 @@ _Avoid_: ROM (as a synonym)
 ### Configuration
 
 **Option**:
-A value a Plugin declares for its Machine, such as `rom`, `ram_banks` or `turbosound`.
+A value a Family declares for its Machine, such as `rom`, `ram_banks` or `turbosound`.
 _Avoid_: Config value, parameter, flag
 
 **Setting**:
@@ -110,7 +110,7 @@ A key on the user's keyboard, physical or typed, written as a QMK keycode.
 _Avoid_: Real key, PC key
 
 **Machine key**:
-A key name a Plugin reports for its Machine, such as `SymShift` or `Joy1Fire1`.
+A key name a Family reports for its Machine, such as `SymShift` or `Joy1Fire1`.
 _Avoid_: Emulated key, target key
 
 **Key binding**:

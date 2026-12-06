@@ -2,7 +2,7 @@
 
 Commodore (VIC-20, C64, C128 and the 1541/1570/1571/1581 drives) emulation for [retroclawd](https://github.com/elpapimango/retroclawd), split out of the main repository.
 The machine logic lives here; the retroclawd application links none of it. It loads the
-shared libraries this workspace builds (`vic20_machine_plugin`, `c64_machine_plugin`, `c128_machine_plugin`) at run time.
+shared libraries this workspace builds (`vic20_family`, `c64_family`, `c128_family`) at run time.
 
 ## Machines
 
@@ -39,7 +39,7 @@ See `vic20.intake.toml`, `vic20.manifest.toml` and `docs/vic20-gaps.md`.
 
 ## Execution modes
 
-The C64 and C128 Plugins accept `--execution-mode fast|accurate` (configuration key
+The C64 and C128 Families accept `--execution-mode fast|accurate` (configuration key
 `execution_mode`). Fast is the default and uses the existing line engine:
 CPU instructions batch raster and peripheral advancement, including approximate
 bad-line cycle stealing. Accurate selects the existing cycle engine: each
@@ -57,14 +57,14 @@ Accurate does not claim that every peripheral is cycle-exact.
 
 The older `--vic-accuracy line|cycle` Option remains supported. It selects the
 same engines (`line` = `fast`, `cycle` = `accurate`). With neither Option set,
-the Plugin selects fast/line; neither schema injects an implicit wire value
+the Family selects fast/line; neither schema injects an implicit wire value
 that could mask the other. Contradictory explicit selections are errors,
 including selections from different configuration layers: precedence applies
 per Option key, not across aliases. Prefer one key in a layered configuration.
 
 Save states already record and validate the engine; a state made in one mode
 cannot load in the other. No state format, ABI, or protocol change is needed.
-The Plugin tests compare the new and legacy engines, deterministic continuation
+The Family tests compare the new and legacy engines, deterministic continuation
 after state restoration, cross-mode rejection, and invalid or conflicting
 Options. Existing Machine cycle tests cover raster timing and BA behavior.
 No relative performance measurements have been collected for these aliases.
@@ -85,19 +85,19 @@ cargo build --release --workspace
 ```
 
 produces, in `target/release/`, one library per machine
-(`lib<id>_machine_plugin.so`, `<id>_machine_plugin.dll`, `lib<id>_machine_plugin.dylib`).
-Put them in the `plugins/` folder next to the `retroclawd` executable (or point
+(`lib<id>_family.so`, `<id>_family.dll`, `lib<id>_family.dylib`).
+Put them in the `families/` folder next to the `retroclawd` executable (or point
 `RETROCLAWD_MACHINE_PLUGIN_DIRS` at the folder) and run `retroclawd <machine> ...`.
 
 ## Shared code
 
-Everything that is not specific to this family -- `machine`, `plugin-api`, the `z80`/`mos6502` cores and the
+Everything that is not specific to this family -- `machine`, `family-api`, the `z80`/`mos6502` cores and the
 chips/formats several families use -- comes from
 [`retroclawd-crates`](https://github.com/elpapimango/retroclawd-crates) as a git dependency pinned to the commit
 `30bbca84f53177148c6ed4ae2b37597747dec654` (the `git = ..., rev = ...` entries in each crate's `Cargo.toml`). To move to a newer commit, run
 `tools/bump_pin.sh` in the application repository (it rewrites the pins, runs the tests and records the result), or
-by hand: change the rev in every manifest, run `cargo update`, and check the plugin ABI policy in
-`retroclawd-crates/docs/plugin-abi.md` (a plugin must be built with the same ABI major, and a protocol version the
+by hand: change the rev in every manifest, run `cargo update`, and check the family ABI policy in
+`retroclawd-crates/docs/plugin-abi.md` (a family must be built with the same ABI major, and a protocol version the
 application speaks).
 
 The shared crates come from the public repository `retroclawd-crates`, pinned by commit (`rev = ...` in the
@@ -131,9 +131,9 @@ software relative to `CARGO_MANIFEST_DIR/../../../`.
 - `crates/machines/c128`
 - `crates/machines/1541`
 - `crates/machines/drive-link`
-- `crates/plugins/c64-machine-plugin`
-- `crates/plugins/vic20-machine-plugin`
-- `crates/plugins/c128-machine-plugin`
+- `crates/families/c64-family`
+- `crates/families/vic20-family`
+- `crates/families/c128-family`
 - `crates/plugin-dlls/c64`
 - `crates/plugin-dlls/vic20`
 - `crates/plugin-dlls/c128`

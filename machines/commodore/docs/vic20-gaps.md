@@ -23,7 +23,7 @@ and 16 in accurate with the same elapsed clocks. This is an observable hardware
 timing difference, not slower Host pacing. VIC-I uses bus phases, not C64
 bad-line stalls. PAL and NTSC are both accepted.
 
-The dynamic Plugin exposes machine-owned Options and keys, memory spaces,
+The dynamic Family exposes machine-owned Options and keys, memory spaces,
 registers and status flags, disassembly, single-step, bounded step-over,
 breakpoints, Chip snapshots and the overlay. The existing Host debugger owns
 watches and symbols. Unsupported I/O-port requests and media operations fail
@@ -44,7 +44,7 @@ Validation executed:
   The complete GCR and true-drive wrappers use the upgraded inner readers.
   Focused regressions cover CLI continuation, nested drive loading, legacy
   loading and truncated latch rejection before mutation. Preserve old files for
-  rollback: old plugins cannot load new files. The Core change fixes CLI/SEI/PLP
+  rollback: old families cannot load new files. The Core change fixes CLI/SEI/PLP
   mask sampling and RTI distinction, not the full cycle-exact interrupt pipeline.
   The release Host loads preserved published v3 in-flight disk and v4 cartridge
   files twice, producing byte-identical upgraded continuations without changing
@@ -63,30 +63,30 @@ Validation executed:
   each). Full expansion displays 42 RAM pass marks with no ROM/RAM error flags.
   The complete manifest passes all 62 cases. No emulator code, Core, ABI,
   tolerance or state-format changes were needed.
-- Cartridge increment: 26 Format/Machine/Plugin tests and 19 Host bridge tests
+- Cartridge increment: 26 Format/Machine/Family tests and 19 Host bridge tests
   passed. Strict release Clippy (affected Family packages and Host, all targets),
-  formatting and release Host/Plugin builds passed. All 54 manifest cases pass;
+  formatting and release Host/Family builds passed. All 54 manifest cases pass;
   S7 was explicitly not run at that stage. Independent regional VICE captures match all
   64 glyph pixels in both modes. Raw/addressed attachment yields byte-identical
   states; 60+120-frame continuation equals direct 180 frames. Reset retains the
   cartridge and restarts through the real KERNAL.
 - Disk increment: `cargo test --release -p c1541 -p drive-link -p vic20
-  -p vic20-machine-plugin -p c64 -p c128` passed 169 tests, with 25 explicit
+  -p vic20-family -p c64 -p c128` passed 169 tests, with 25 explicit
   real-firmware ignores. Focused release Clippy with `-D warnings`, formatting,
-  the dynamic Plugin build and all 38 real-firmware manifest cases passed.
+  the dynamic Family build and all 38 real-firmware manifest cases passed.
   Additional real 1541 LOAD, dirty-media writeback and mid-transfer continuation
   checks cover both Regions and execution modes; details appear below.
-- Cassette increment: `cargo test --release -p c64-tape -p vic20 -p vic20-machine-plugin -p c64`
+- Cassette increment: `cargo test --release -p c64-tape -p vic20 -p vic20-family -p c64`
   passed 129 tests, with 10 explicit real-drive ignores. The unchanged C64
   real-KERNAL cassette-load/save cases passed. Targeted release Clippy with
-  `-D warnings`, format check and dynamic Plugin build passed.
+  `-D warnings`, format check and dynamic Family build passed.
 - `rctape` passed 14 tests, including new PAL/NTSC PRG encoding, metadata,
   structure validation, exact-pulse normalization and overwrite/input refusal.
   Its existing Spectrum firmware-dependent bodies remained fixture-gated;
   those runner passes are not new Spectrum execution proof.
   That cassette-stage real-ROM VIC-20 manifest reported 30 passes and 3 known gaps.
-- `cargo test --release -p vic-i -p vic20 -p vic20-machine-plugin`: 21 tests
-  passed (8 Chip, 7 Machine, 6 Plugin), including the new reference-RMS
+- `cargo test --release -p vic-i -p vic20 -p vic20-family`: 21 tests
+  passed (8 Chip, 7 Machine, 6 Family), including the new reference-RMS
   regression, state continuation, malformed-state
   rejection, memory decode, timer visibility, interrupt routing, key combos,
   debugger execution, bounded requests and ABI-owned buffers.
@@ -98,14 +98,14 @@ Validation executed:
   Firmware/software-gated bodies still skip
   if their particular input is absent.
 - After the mixer fix, format check, targeted release Clippy with `-D warnings`
-  and the release VIC-20 Plugin build passed. No shared Core, Host source,
+  and the release VIC-20 Family build passed. No shared Core, Host source,
   state layout or ABI change was required.
 - `cargo test --release -p c64 -p c128 -- --ignored`: C128 boot/cycle/drive
   groups passed (7 + 4 + 4). Two C64 drive cases initially lacked their local
   software files. After making the existing ignored software folder available,
   `cargo test --release -p c64 --test real_1541 -- --ignored` passed all 10.
   Missing-file failures were not hidden or fixed with emulator changes.
-- The release Host loaded `vic20_machine_plugin.dll` and discovered its
+- The release Host loaded `vic20_family.dll` and discovered its
   Options. Synthetic firmware programmed VIC video/audio and polled VIA2.
   All four PAL/NTSC x fast/accurate combinations executed successfully.
   Five PAL frames produced a 284x312 image and 4407 audio samples; five NTSC
@@ -233,7 +233,7 @@ simultaneous-key ghosting and unusual scan code still need diagnostic proof.
 
 ## S3 media
 
-Raw programs, PRG/P00 Host parsing and raw Plugin attachment are implemented.
+Raw programs, PRG/P00 Host parsing and raw Family attachment are implemented.
 `scenarios/vic20/pattern.asm` can be assembled with existing `rcasm`:
 
 ```
@@ -338,7 +338,7 @@ falling edge. Recording and tape export remain unsupported.
 
 `--true-drive` enables the existing `drive-link` and 1541 Core at IEC device 8.
 Supply its 16 KiB DOS through `--rom-1541`, or let `--firmware auto` select
-the existing hash metadata. The default remains no Drive; the Plugin refuses
+the existing hash metadata. The default remains no Drive; the Family refuses
 disk attachment without it and refuses an unused DOS ROM without the Option.
 Only D64 and Drive 0 are advertised; D71/D81/G64 and other Drive models are
 not silently accepted.
@@ -443,7 +443,7 @@ Restore requires the same attached ROM and validates before mutation.
 Versions 1/2/3 remain readable with no cartridge; old states cannot silently
 discard a newly attached cartridge. No ABI or protocol bump was needed.
 A published version-3 PAL/fast mid-disk-transfer state at frame 350 was also
-loaded by this Plugin: 850 more frames produce the byte-identical version-4
+loaded by this Family: 850 more frames produce the byte-identical version-4
 state of a fresh 1200-frame run, preserving the earlier Drive checkpoint.
 
 Existing `rcasm` builds `scenarios/vic20/cartridge.asm` as an 8192-byte `.a0`

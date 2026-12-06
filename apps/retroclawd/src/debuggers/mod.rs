@@ -2,12 +2,12 @@
 //! (`debug-zrcp`) and the `tracing` log sink (`debug-log`).
 //!
 //! They are ordinary modules of the application, each behind a cargo feature of
-//! the same name (all on by default), not plugins: there is no library to load,
+//! the same name (all on by default), not families: there is no library to load,
 //! and no serialisation between a debugger and the application. A
 //! debugger talks to the emulation thread through [`HostBridge`], an in-process
 //! request/response handle onto [`host::HostApiContext`].
 //!
-//! Machines remain plugins (`plugin-api`); only the debuggers were folded in.
+//! Machines remain families (`family-api`); only the debuggers were folded in.
 
 // A build with every debugger feature off keeps the machinery but uses none of it.
 #![cfg_attr(
@@ -26,10 +26,10 @@ mod zrcp;
 
 use std::sync::Arc;
 
-use plugin_api::NamedValue;
+use family_api::NamedValue;
 
 use crate::debugger::{DebuggerCommandSender, DebuggerStateHandle};
-use api::{DebuggerHostRequest, DebuggerHostResponse, DebuggerPluginInfo};
+use api::{DebuggerHostRequest, DebuggerHostResponse, DebuggerInfo};
 
 pub(crate) use host::format_debug_value;
 
@@ -101,8 +101,8 @@ pub(crate) struct StartedDebugger {
 
 /// The debuggers this build contains.
 #[allow(clippy::vec_init_then_push)]
-fn built_in_infos() -> Vec<DebuggerPluginInfo> {
-    let mut infos: Vec<DebuggerPluginInfo> = Vec::new();
+fn built_in_infos() -> Vec<DebuggerInfo> {
+    let mut infos: Vec<DebuggerInfo> = Vec::new();
     #[cfg(feature = "debug-log")]
     infos.push(log::describe());
     #[cfg(feature = "debug-ui")]
@@ -113,8 +113,8 @@ fn built_in_infos() -> Vec<DebuggerPluginInfo> {
     infos
 }
 
-/// For `--list-plugins`.
-pub(crate) fn built_in() -> Vec<DebuggerPluginInfo> {
+/// For `--list-families`.
+pub(crate) fn built_in() -> Vec<DebuggerInfo> {
     built_in_infos()
 }
 
@@ -203,9 +203,9 @@ mod tests {
     #[cfg(feature = "debug-log")]
     #[test]
     fn a_debug_log_selection_starts_and_writes_the_requested_file() {
-        use plugin_api::DebugValue;
+        use family_api::DebugValue;
         // Regression: the GUI launcher used to filter `debug-log` out of the
-        // selections (assuming a host-side sink existed), so `--plugin
+        // selections (assuming a host-side sink existed), so `--debugger
         // debug-log:out.log:debug` never started and wrote nothing.
         let path = std::env::temp_dir().join(format!(
             "retroclawd_debuggers_debug_log_test_{}.log",

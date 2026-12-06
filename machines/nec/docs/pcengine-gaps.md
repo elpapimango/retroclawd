@@ -71,7 +71,7 @@ probe `VRAMOUT`, `libretro_run.py --vram-at`, the `timerpoll`, `hpos`, `vdcwait`
   this) drifted a frame every 262 against the reference and fell to 6.77 and 7.46; the probe now counts the video controller's frames
   and both are back at 0.07 and 0.12 (the `vplace` card shows the picture's place equal in both for their registers).
 - **The host's frame follows the machine (2026-11-29).** A machine can now answer `MachineCommand::GetFrameRate` with the frame it
-  runs now; the host spends that many clocks a frame and paces by it (`plugin_bridge` asks once a frame, a machine that does not
+  runs now; the host spends that many clocks a frame and paces by it (`family_bridge` asks once a frame, a machine that does not
   answer keeps its metadata's rate). The PC Engine answers with the video controller's frame (262 or 263 lines), so `rcd` runs a
   262-line game at 60.05 frames a second and `rcdd`'s frame numbers are the reference's. A frame ends 100 master clocks before
   the vertical blank (fact M15). The video controller's own frames and their latching are in since 2026-11-29 (fact V19), so the first frame after

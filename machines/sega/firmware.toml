@@ -49,7 +49,7 @@ sha1 = [
   "4846f448160059a7da0215a5df12ca160f26dd69",
 ]
 
-# Without a console region (auto: the plugin runs a US console) the US BIOS is wanted.
+# Without a console region (auto: the family runs a US console) the US BIOS is wanted.
 [[rom]]
 machines = ["segacd"]
 option = "rom_bios"

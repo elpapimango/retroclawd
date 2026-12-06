@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Speed of the Mega Drive plugin: the fastest of N headless runs of a few games, as frames per second and times real time.
+"""Speed of the Mega Drive family: the fastest of N headless runs of a few games, as frames per second and times real time.
 
     bench.py [--frames 1000] [--runs 3] [ID ...]      (game ids as in software/roms/, default: three)
 """

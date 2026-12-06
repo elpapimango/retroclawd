@@ -45,7 +45,7 @@ pub struct AtariSt {
     bus: StBus,
     diag: Diag,
     accuracy: Accuracy,
-    /// The plugin's version tag, recorded in the states this machine saves.
+    /// The family's version tag, recorded in the states this machine saves.
     version_tag: String,
     state_warnings: Vec<String>,
 }
@@ -291,7 +291,7 @@ impl AtariSt {
             .set_write_protected(on);
     }
 
-    /// Names the build in the states this machine saves (the plugin passes its version tag).
+    /// Names the build in the states this machine saves (the family passes its version tag).
     pub fn set_version_tag(&mut self, tag: &str) {
         self.version_tag = tag.to_string();
     }

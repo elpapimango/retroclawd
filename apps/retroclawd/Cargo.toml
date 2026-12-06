@@ -27,25 +27,25 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 machine = { package = "rc-machine", version = "0.1" }
 z80 = { package = "rc-z80", version = "0.1" }
 mos6502 = { package = "rc-mos6502", version = "0.1" }
-plugin-api = { path = "../../shared/crates/plugin-api" }
+family-api = { path = "../../shared/crates/family-api" }
 game-config = { path = "../../crates/formats/game-config" }
 app-config = { path = "../../crates/formats/app-config" }
 file-loader = { path = "../../crates/formats/file-loader" }
 pok = { path = "../../crates/formats/pok", optional = true }
 # The machines, linked into the program. One feature per family (and per kind of machine, for the
 # slimmer builds); a build with none has no machine to run.
-zx81-machine-plugin = { path = "../../machines/sinclair/crates/plugins/zx81-machine-plugin", optional = true }
-zx-spectrum-machine-plugin = { path = "../../machines/sinclair/crates/plugins/zx-spectrum-machine-plugin", optional = true }
-cpc-machine-plugin = { path = "../../machines/amstrad/crates/plugins/cpc-machine-plugin", optional = true }
-c64-machine-plugin = { path = "../../machines/commodore/crates/plugins/c64-machine-plugin", optional = true }
-c128-machine-plugin = { path = "../../machines/commodore/crates/plugins/c128-machine-plugin", optional = true }
-vic20-machine-plugin = { path = "../../machines/commodore/crates/plugins/vic20-machine-plugin", optional = true }
-atari-st-machine-plugin = { path = "../../machines/atari/crates/plugins/atari-st-machine-plugin", optional = true }
-atari-8bit-machine-plugin = { path = "../../machines/atari/crates/plugins/atari-8bit-machine-plugin", optional = true }
-neogeo-machine-plugin = { path = "../../machines/snk/crates/plugins/neogeo-machine-plugin", optional = true }
-sega-machine-plugin = { path = "../../machines/sega/crates/plugins/sega-machine-plugin", optional = true }
-amiga-machine-plugin = { path = "../../machines/amiga/crates/plugins/amiga-machine-plugin", optional = true }
-pcengine-machine-plugin = { path = "../../machines/nec/crates/plugins/pcengine-machine-plugin", optional = true }
+zx81-family = { path = "../../machines/sinclair/crates/families/zx81-family", optional = true }
+zx-spectrum-family = { path = "../../machines/sinclair/crates/families/zx-spectrum-family", optional = true }
+cpc-family = { path = "../../machines/amstrad/crates/families/cpc-family", optional = true }
+c64-family = { path = "../../machines/commodore/crates/families/c64-family", optional = true }
+c128-family = { path = "../../machines/commodore/crates/families/c128-family", optional = true }
+vic20-family = { path = "../../machines/commodore/crates/families/vic20-family", optional = true }
+atari-st-family = { path = "../../machines/atari/crates/families/atari-st-family", optional = true }
+atari-8bit-family = { path = "../../machines/atari/crates/families/atari-8bit-family", optional = true }
+neogeo-family = { path = "../../machines/snk/crates/families/neogeo-family", optional = true }
+sega-family = { path = "../../machines/sega/crates/families/sega-family", optional = true }
+amiga-family = { path = "../../machines/amiga/crates/families/amiga-family", optional = true }
+pcengine-family = { path = "../../machines/nec/crates/families/pcengine-family", optional = true }
 tiny_http = { version = "0.12", optional = true }
 tracing-subscriber = { version = "0.3", features = ["fmt", "time"], optional = true }
 
@@ -64,19 +64,19 @@ arcade = ["snk"]
 variant-arcade = ["arcade"]
 variant-console = ["console"]
 variant-home = ["home"]
-sinclair = ["dep:zx81-machine-plugin", "dep:zx-spectrum-machine-plugin"]
-amstrad = ["dep:cpc-machine-plugin"]
-commodore = ["dep:c64-machine-plugin", "dep:c128-machine-plugin", "dep:vic20-machine-plugin"]
-atari = ["dep:atari-st-machine-plugin", "dep:atari-8bit-machine-plugin"]
-snk = ["dep:neogeo-machine-plugin"]
-sega = ["dep:sega-machine-plugin"]
-nec = ["dep:pcengine-machine-plugin"]
-amiga = ["dep:amiga-machine-plugin"]
+sinclair = ["dep:zx81-family", "dep:zx-spectrum-family"]
+amstrad = ["dep:cpc-family"]
+commodore = ["dep:c64-family", "dep:c128-family", "dep:vic20-family"]
+atari = ["dep:atari-st-family", "dep:atari-8bit-family"]
+snk = ["dep:neogeo-family"]
+sega = ["dep:sega-family"]
+nec = ["dep:pcengine-family"]
+amiga = ["dep:amiga-family"]
 # Everything for developing: the debuggers and every trace/diagnostic hook in the program and the machines.
 debug = [
     "debug-ui", "debug-zrcp", "debug-log", "machine/debug",
-    "zx81-machine-plugin?/debug", "zx-spectrum-machine-plugin?/debug", "cpc-machine-plugin?/debug",
-    "atari-st-machine-plugin?/debug", "sega-machine-plugin?/debug", "neogeo-machine-plugin?/debug", "pcengine-machine-plugin?/debug", "amiga-machine-plugin?/debug",
+    "zx81-family?/debug", "zx-spectrum-family?/debug", "cpc-family?/debug",
+    "atari-st-family?/debug", "sega-family?/debug", "neogeo-family?/debug", "pcengine-family?/debug", "amiga-family?/debug",
 ]
 debug-ui = ["dep:tiny_http", "dep:pok"]
 debug-zrcp = []
@@ -117,7 +117,7 @@ build-info = { path = "../../shared/crates/build-info" }
 
 [dev-dependencies]
 # A do-nothing machine for the unit tests: no machine code lives in this repository.
-test-machine-plugin = { path = "../../crates/plugins/test-machine-plugin" }
+test-family = { path = "../../crates/families/test-family" }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 dsk = { package = "rc-dsk", version = "0.1" }
 tempfile = "3"

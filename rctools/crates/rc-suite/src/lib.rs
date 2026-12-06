@@ -9,7 +9,7 @@
 //! environment says where those are and skip otherwise (public CI stays green without any ROM):
 //!
 //! ```text
-//! RETROCLAWD_BIN=.../retroclawd RETROCLAWD_MACHINE_PLUGIN_DIRS=.../plugins RC_ROMS=.../machines \
+//! RETROCLAWD_BIN=.../retroclawd RETROCLAWD_MACHINE_PLUGIN_DIRS=.../families RC_ROMS=.../machines \
 //!   cargo test -p rc-suite -- --nocapture
 //! ```
 //!

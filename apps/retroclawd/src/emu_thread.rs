@@ -12,7 +12,7 @@ use machine::Machine;
 #[cfg(feature = "debug")]
 use crate::debugger::{DebuggerCommandSender, DebuggerLink, DebuggerStateHandle};
 use crate::debuggers::format_debug_value;
-use crate::plugin_bridge::HostedMachine;
+use crate::family_bridge::HostedMachine;
 
 /// Samples queued between the emu thread generating them and the audio
 /// backend actually consuming them (see `gui::audio`'s `EmulatorAudioDecoder`,
@@ -32,7 +32,7 @@ fn max_queued_audio_samples(format: machine::AudioFormat) -> usize {
 }
 
 /// How often `--show-overlay`'s memory/disk/tape panel data (a
-/// `GetChipSnapshots` plugin round trip plus a small `read_memory` loop)
+/// `GetChipSnapshots` family round trip plus a small `read_memory` loop)
 /// is refreshed from the outer tick loop -- deliberately not every tick
 /// (50-60Hz): matches `gui::debug_overlay::DEBUG_OVERLAY_INTERVAL`'s own
 /// "glanced at, not read live" refresh rate, so this never fetches data
@@ -64,9 +64,9 @@ pub(crate) struct DebugSnapshot {
     pub(crate) memory_hex: Vec<u8>,
     pub(crate) memory_hex_addr: machine::Addr,
     /// Machine-agnostic memory/disk/tape overlay telemetry -- see
-    /// `plugin_bridge::OverlayDebugSnapshot`'s own doc comment. Same
+    /// `family_bridge::OverlayDebugSnapshot`'s own doc comment. Same
     /// slower-refresh-rate reasoning as `memory_hex`.
-    pub(crate) overlay: crate::plugin_bridge::OverlayDebugSnapshot,
+    pub(crate) overlay: crate::family_bridge::OverlayDebugSnapshot,
 }
 
 pub(crate) type DebugSnapshotHandle = Arc<Mutex<DebugSnapshot>>;
@@ -89,7 +89,7 @@ fn is_cpc_firmware_boot_pc(pc: u64) -> bool {
 /// Cumulative count of audio-queue underruns (the audio backend asking for
 /// a sample when the queue was empty) -- incremented from the audio
 /// backend's own real-time thread in `gui::audio::EmulatorAudioDecoder`,
-/// read back here once/second for debugger-plugin diagnostics (see `spawn`'s
+/// read back here once/second for debugger-family diagnostics (see `spawn`'s
 /// thread loop). Diagnostic only: whether this is climbing or flat is
 /// evidence for root-causing reported audio skipping, not something the
 /// app itself reacts to.
@@ -253,7 +253,7 @@ pub(crate) fn advance_one_frame(
     // returning) hit this on nearly every single tick, which is why the
     // underrun rate stayed essentially constant no matter what else got
     // fixed. `m.step()` while halted is cheap (a constant no-op instruction
-    // step on current machine plugins), so always spending the full budget costs
+    // step on current machine families), so always spending the full budget costs
     // nothing worth avoiding.
     loop {
         spent += m.step() as u64;
@@ -478,7 +478,7 @@ pub(crate) struct HostControl {
     /// A file dialog or prompt is open (`EmuCommand::Dialog`).
     dialog_open: bool,
     media: MediaSettings,
-    /// The plugin has crashed (reported once): the machine is held like a pause, since every further call would only fail.
+    /// The family has crashed (reported once): the machine is held like a pause, since every further call would only fail.
     crashed: bool,
 }
 
@@ -669,7 +669,7 @@ impl HostControl {
                             self.media.disk_save.clone()
                         };
                         machine
-                            .set_disk_exit_policy(crate::plugin_bridge::DiskExitPolicy { save_to });
+                            .set_disk_exit_policy(crate::family_bridge::DiskExitPolicy { save_to });
                         self.media.disk_path = Some(path.clone());
                         self.say(format!("Disk loaded: {}", file_label(&path)));
                     }
@@ -678,14 +678,14 @@ impl HostControl {
                 true
             }
             MediaOp::EjectTape => {
-                match machine.detach_media(plugin_api::MediaSlot::Tape) {
+                match machine.detach_media(family_api::MediaSlot::Tape) {
                     Ok(()) => self.say("Tape ejected"),
                     Err(e) => self.say(format!("Tape eject failed: {e}")),
                 }
                 true
             }
             MediaOp::EjectDisk => {
-                match machine.detach_media(plugin_api::MediaSlot::Disk { drive: 0 }) {
+                match machine.detach_media(family_api::MediaSlot::Disk { drive: 0 }) {
                     Ok(()) => {
                         self.media.disk_path = None;
                         self.say("Disk ejected");
@@ -733,7 +733,7 @@ impl HostControl {
                         };
                         machine.set_disk_exit_policy_for(
                             1,
-                            crate::plugin_bridge::DiskExitPolicy { save_to },
+                            crate::family_bridge::DiskExitPolicy { save_to },
                         );
                         self.say(format!("Drive B loaded: {}", file_label(&path)));
                         self.media.disk_b_path = Some(path);
@@ -746,7 +746,7 @@ impl HostControl {
                 if !self.drive_b_can_be_replaced(machine, "ejecting it") {
                     return false;
                 }
-                match machine.detach_media(plugin_api::MediaSlot::Disk { drive: 1 }) {
+                match machine.detach_media(family_api::MediaSlot::Disk { drive: 1 }) {
                     Ok(()) => {
                         self.media.disk_b_path = None;
                         self.say("Drive B ejected");
@@ -789,7 +789,7 @@ impl HostControl {
             ));
             return false;
         };
-        match crate::plugin_bridge::write_file_atomically(&target, &image) {
+        match crate::family_bridge::write_file_atomically(&target, &image) {
             Ok(()) => {
                 let _ = machine.mark_disk_saved(1);
                 self.say(format!("Drive B saved to {}", file_label(&target)));
@@ -870,7 +870,7 @@ struct TickInputs<'a> {
 /// "maybe future" that may be thrown away, so their sound must never reach
 /// the sound card (RetroArch mutes audio during run-ahead for the same
 /// reason).
-/// `debugger` is `None` whenever no debugger plugin was requested -- every
+/// `debugger` is `None` whenever no debugger family was requested -- every
 /// branch below that touches it is gated behind that single check, so the
 /// whole feature collapses to a cheap `Option::is_none()` when unused,
 /// matching this session's established "zero cost when a feature is off"
@@ -901,7 +901,7 @@ fn tick(
     // `Machine::reset` only touches CPU state (see its own doc comment),
     // so this is safe to call unconditionally with no debugger involved --
     // unlike `DebuggerCommand`, this hotkey works with or without
-    // a debugger plugin.
+    // a debugger family.
     let mut republish = false;
     while let Ok(command) = inputs.command_rx.try_recv() {
         republish |= control.apply(command, machine);
@@ -958,14 +958,14 @@ fn tick(
     let debugger_paused = false;
     // A hotkey pause freezes everything like a debugger pause does, but
     // without the debugger's single-step requests.
-    // A crashed plugin answers every call with an error, and the step loop's clock query would panic this thread: say so once and
+    // A crashed family answers every call with an error, and the step loop's clock query would panic this thread: say so once and
     // hold the machine (its last picture stays up) instead.
     if !control.crashed
         && let Some(message) = machine.crash_message()
     {
         control.crashed = true;
-        tracing::error!(target: "retroclawd::plugin", "{message}");
-        eprintln!("the machine plugin crashed: {message}");
+        tracing::error!(target: "retroclawd::family", "{message}");
+        eprintln!("the machine family crashed: {message}");
         control.say("The machine crashed (see the console); reset the app to continue");
     }
     let is_paused = debugger_paused || control.paused || control.dialog_open || control.crashed;
@@ -1118,7 +1118,7 @@ pub(crate) struct EmuThreadHandle {
     pub(crate) messages: Messages,
     pub(crate) mouse_tx: Sender<MouseEvent>,
     /// `Some` only when `spawn` was called with `debugger_enabled: true` --
-    /// `gui::run_gui` only starts debugger plugin hosting when both are
+    /// `gui::run_gui` only starts debugger family hosting when both are
     /// `Some`, so debugger-off runs never construct these at all.
     #[cfg(feature = "debug")]
     pub(crate) debugger_commands: Option<DebuggerCommandSender>,
@@ -1165,7 +1165,7 @@ pub(crate) fn spawn(
         registers: Vec::new(),
         memory_hex: Vec::new(),
         memory_hex_addr: 0,
-        overlay: crate::plugin_bridge::OverlayDebugSnapshot::default(),
+        overlay: crate::family_bridge::OverlayDebugSnapshot::default(),
     }));
     let (input_tx, input_rx) = mpsc::channel::<(String, bool)>();
     let (command_tx, command_rx) = mpsc::channel::<EmuCommand>();
@@ -1245,7 +1245,7 @@ pub(crate) fn spawn(
             let mut last_cpu_sp = None::<u64>;
             let mut last_overlay_fetch = Instant::now();
 
-            let log_tape = |prefix: &str, snap: &crate::plugin_bridge::TapeDebugSnapshot| {
+            let log_tape = |prefix: &str, snap: &crate::family_bridge::TapeDebugSnapshot| {
                 let motor = match snap.motor_on {
                     Some(true) => "on",
                     Some(false) => "off",
@@ -1285,7 +1285,7 @@ pub(crate) fn spawn(
             // field-name knowledge, unlike the fixed-shape version this
             // replaced (which only ever worked for CPC and silently dropped
             // the whole log line if even one expected field was missing).
-            let log_overlay_diagnostics = |prefix: &str, snap: &plugin_api::ChipSnapshot| {
+            let log_overlay_diagnostics = |prefix: &str, snap: &family_api::ChipSnapshot| {
                 let fields_text = snap
                     .fields
                     .iter()
@@ -1750,11 +1750,11 @@ mod tests {
     }
 
     use super::*;
-    use plugin_api::MachineCreateRequest;
+    use family_api::MachineCreateRequest;
 
     /// The stub machine: it runs NOPs, has a disk slot and a tape slot.
     fn machine() -> HostedMachine {
-        crate::plugin_bridge::create_hosted_machine(MachineCreateRequest {
+        crate::family_bridge::create_hosted_machine(MachineCreateRequest {
             machine_id: "stub-machine".to_string(),
             region: Some("pal".to_string()),
             roms: Vec::new(),
@@ -1850,7 +1850,7 @@ mod tests {
         let mut rig = Rig::new(MediaSettings::default());
         let whole = advance_one_frame(&mut rig.machine, |_| false);
         rig.machine
-            .try_key_event(test_machine_plugin_impl::FRAME_EVERY_100_KEY, true)
+            .try_key_event(test_family_impl::FRAME_EVERY_100_KEY, true)
             .unwrap();
         let first = advance_one_frame(&mut rig.machine, |_| false);
         let second = advance_one_frame(&mut rig.machine, |_| false);
@@ -1870,7 +1870,7 @@ mod tests {
         assert_eq!(cycle_budget(&plain.machine), 1_000_000 / 50);
         let mut rig = Rig::new(MediaSettings::default());
         rig.machine
-            .try_key_event(test_machine_plugin_impl::FRAME_RATE_40_KEY, true)
+            .try_key_event(test_family_impl::FRAME_RATE_40_KEY, true)
             .unwrap();
         assert_eq!(cycle_budget(&rig.machine), 1_000_000 / 40);
         assert_eq!(rig.machine.frame_rate().hz(), 40.0);
@@ -1882,7 +1882,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let save = dir.join("hd-copy.img");
         let mut rig = Rig::new(MediaSettings::default());
-        let drive = crate::plugin_bridge::HostedMachine::ACSI_DRIVE_BASE;
+        let drive = crate::family_bridge::HostedMachine::ACSI_DRIVE_BASE;
         rig.machine
             .apply_disk_in(drive, "dsk", &blank_disk())
             .unwrap();
@@ -1893,7 +1893,7 @@ mod tests {
         // The guest writes: the image goes to the file, atomically, and counts as saved.
         rig.machine.set_acsi_save(0, save.clone());
         rig.machine
-            .try_key_event(test_machine_plugin_impl::DIRTY_HARD_DISK_KEY, true)
+            .try_key_event(test_family_impl::DIRTY_HARD_DISK_KEY, true)
             .unwrap();
         rig.machine.finish_acsi_on_exit();
         assert_eq!(std::fs::read(&save).unwrap(), blank_disk());
@@ -1929,7 +1929,7 @@ mod tests {
 
         // The guest writes to B: replacing it first writes the changes to --disk-b-save, then loads the new disk.
         rig.machine
-            .try_key_event(test_machine_plugin_impl::DIRTY_DISK_B_KEY, true)
+            .try_key_event(test_family_impl::DIRTY_DISK_B_KEY, true)
             .unwrap();
         rig.apply(attach_b("two.dsk"));
         assert_eq!(
@@ -1947,7 +1947,7 @@ mod tests {
         rig.apply(attach_b("one.dsk"));
         rig.said();
         rig.machine
-            .try_key_event(test_machine_plugin_impl::DIRTY_DISK_B_KEY, true)
+            .try_key_event(test_family_impl::DIRTY_DISK_B_KEY, true)
             .unwrap();
         rig.apply(attach_b("two.dsk"));
         let said = rig.said();
@@ -2060,7 +2060,7 @@ mod tests {
             registers: Vec::new(),
             memory_hex: Vec::new(),
             memory_hex_addr: 0,
-            overlay: crate::plugin_bridge::OverlayDebugSnapshot::default(),
+            overlay: crate::family_bridge::OverlayDebugSnapshot::default(),
         }));
         let (_input_tx, input_rx) = mpsc::channel();
         let (command_tx, command_rx) = mpsc::channel();
@@ -2110,7 +2110,7 @@ mod tests {
             registers: Vec::new(),
             memory_hex: Vec::new(),
             memory_hex_addr: 0,
-            overlay: crate::plugin_bridge::OverlayDebugSnapshot::default(),
+            overlay: crate::family_bridge::OverlayDebugSnapshot::default(),
         }));
         let (input_tx, input_rx) = mpsc::channel();
         let (_command_tx, command_rx) = mpsc::channel();
@@ -2151,15 +2151,15 @@ mod tests {
         assert!(queue.borrow().pressed_at.contains_key("KeyB"));
     }
 
-    /// A plugin panic is remembered process-wide (`plugin_api::guard`), so this test crashes the stub in a copy of the test
+    /// A family panic is remembered process-wide (`family_api::guard`), so this test crashes the stub in a copy of the test
     /// binary of its own and only the parent checks that the child passed; no other test sees the crash.
     #[test]
-    fn a_crashed_plugin_is_reported_once_and_the_machine_is_held() {
+    fn a_crashed_family_is_reported_once_and_the_machine_is_held() {
         const CHILD: &str = "RC_CRASH_TEST_CHILD";
         if std::env::var_os(CHILD).is_none() {
             let output = std::process::Command::new(std::env::current_exe().unwrap())
                 .args([
-                    "a_crashed_plugin_is_reported_once",
+                    "a_crashed_family_is_reported_once",
                     "--nocapture",
                     "--test-threads=1",
                 ])
@@ -2182,7 +2182,7 @@ mod tests {
 {text}"
             );
             assert!(
-                text.contains("the machine plugin crashed:"),
+                text.contains("the machine family crashed:"),
                 "the console line is missing:
 {text}"
             );
@@ -2197,7 +2197,7 @@ mod tests {
             registers: Vec::new(),
             memory_hex: Vec::new(),
             memory_hex_addr: 0,
-            overlay: crate::plugin_bridge::OverlayDebugSnapshot::default(),
+            overlay: crate::family_bridge::OverlayDebugSnapshot::default(),
         }));
         let (_input_tx, input_rx) = mpsc::channel();
         let (_command_tx, command_rx) = mpsc::channel();
@@ -2225,10 +2225,10 @@ mod tests {
         assert!(rig.said().is_empty(), "a healthy machine says nothing");
         assert_eq!(rig.machine.crash_message(), None);
 
-        // The plugin panics while handling this key event.
+        // The family panics while handling this key event.
         rig.machine
-            .key_event_name(test_machine_plugin_impl::CRASH_KEY, true);
-        let error = rig.machine.crash_message().expect("the plugin has crashed");
+            .key_event_name(test_family_impl::CRASH_KEY, true);
+        let error = rig.machine.crash_message().expect("the family has crashed");
         assert!(
             error.contains("panic in") || error.contains("crashed earlier"),
             "{error}"

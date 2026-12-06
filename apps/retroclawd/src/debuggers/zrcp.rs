@@ -11,11 +11,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use plugin_api::{DebugValue, NamedValue};
+use family_api::{DebugValue, NamedValue};
 
 use super::api::{
-    DebuggerHostCommand, DebuggerHostRequest, DebuggerHostResponse, DebuggerInstanceInfo,
-    DebuggerPluginInfo, DebuggerPluginOptionInfo, DebuggerRunMode, DebuggerStateSnapshot,
+    DebuggerHostCommand, DebuggerHostRequest, DebuggerHostResponse, DebuggerInfo,
+    DebuggerInstanceInfo, DebuggerOptionInfo, DebuggerRunMode, DebuggerStateSnapshot,
 };
 use super::{HostBridge, Running};
 
@@ -1199,7 +1199,7 @@ fn run_until_event(
 }
 
 /// `OUT (0x7F00),0x8D` / `IN (0xF400) -> 0xFF`.
-fn host_format_port_hit(hit: &plugin_api::PortHitInfo) -> String {
+fn host_format_port_hit(hit: &family_api::PortHitInfo) -> String {
     if hit.write {
         format!("OUT ({:04X}H),{:02X}H", hit.port, hit.value)
     } else {
@@ -1386,7 +1386,7 @@ fn spawn_server(
     let stop_thread = stop.clone();
 
     let join = thread::Builder::new()
-        .name("debug-zrcp-plugin".into())
+        .name("debug-zrcp-family".into())
         .spawn(move || {
             while !stop_thread.load(Ordering::Relaxed) {
                 match listener.accept() {
@@ -2362,10 +2362,10 @@ fn handle_command(
             }
         }
         "get-paging-state" => {
-            // No `machine_id` gate -- any machine plugin whose `"overlay"`
+            // No `machine_id` gate -- any machine family whose `"overlay"`
             // chip has fields answers with real paging text (ZX Spectrum's
             // `memory_summary`/CPC's richer telemetry among them, see each
-            // plugin's own `generic_overlay_chip_snapshot`/
+            // family's own `generic_overlay_chip_snapshot`/
             // `overlay_chip_snapshot`); one with nothing to report (ZX81,
             // C64) gets the same "not available" reply as before, decided
             // by whether the host actually found any fields rather than by
@@ -2748,13 +2748,13 @@ fn handle_client(
     Ok(())
 }
 
-pub(super) fn describe() -> DebuggerPluginInfo {
-    DebuggerPluginInfo {
+pub(super) fn describe() -> DebuggerInfo {
+    DebuggerInfo {
         selector: SELECTOR.to_string(),
         display_name: "Debug ZRCP".to_string(),
         summary: "Opens a localhost ZRCP-like TCP debugger command interface for Z80 machines."
             .to_string(),
-        options: vec![DebuggerPluginOptionInfo {
+        options: vec![DebuggerOptionInfo {
             key: "port".to_string(),
             value_hint: "0-65535".to_string(),
             description: "TCP listen port (default 11000).".to_string(),
@@ -2787,7 +2787,7 @@ pub(super) fn start(
 mod tests {
     use super::super::api::DebuggerHistoryEntry;
     use super::*;
-    use plugin_api::RegisterField;
+    use family_api::RegisterField;
 
     fn parse_hex_bytes_accepts_compact_and_spaced_forms() {
         assert_eq!(parse_hex_bytes("A0FF").unwrap(), vec![0xA0, 0xFF]);
@@ -2985,7 +2985,7 @@ mod tests {
                                 .port_breakpoints
                                 .retain(|w| !(w.port == port && w.mask == mask));
                             if on_read || on_write {
-                                host.state.port_breakpoints.push(plugin_api::PortWatchSpec {
+                                host.state.port_breakpoints.push(family_api::PortWatchSpec {
                                     port,
                                     mask,
                                     on_read,
@@ -3300,7 +3300,7 @@ mod tests {
     fn run_ignores_the_stale_paused_snapshot_until_the_resume_lands() {
         let paused_at_hit = {
             let mut state = fake_state(true, 0x400B);
-            state.last_port_hit = Some(plugin_api::PortHitInfo {
+            state.last_port_hit = Some(family_api::PortHitInfo {
                 port: 0xBC00,
                 value: 0,
                 write: true,
@@ -3325,7 +3325,7 @@ mod tests {
             soon
         ));
         let mut other_hit = paused_at_hit.clone();
-        other_hit.last_port_hit = Some(plugin_api::PortHitInfo {
+        other_hit.last_port_hit = Some(family_api::PortHitInfo {
             port: 0x7F10,
             value: 0x10,
             write: true,
@@ -4139,7 +4139,7 @@ mod tests {
             },
         ];
         fake.state.reverse_depth = 16;
-        fake.state.registers = vec![plugin_api::RegisterField {
+        fake.state.registers = vec![family_api::RegisterField {
             bank: "main".to_string(),
             name: "SP".to_string(),
             value: 0x0100,

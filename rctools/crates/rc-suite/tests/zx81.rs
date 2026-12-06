@@ -254,7 +254,7 @@ bytes: .byte $3C,$3C,$3C,$76
     )
 }
 
-/// RAM sizes the plugin offers (`--ram-kb`) and where the ROM's power-on test leaves RAMTOP for each.
+/// RAM sizes the family offers (`--ram-kb`) and where the ROM's power-on test leaves RAMTOP for each.
 ///
 /// ZXDOCS ("Memory Mirrors and Expansions"): RAMTOP points to the address after the detected RAM (4400h for the 1K
 /// machine, so 4800h for 2K), and the ROM's memory detection ends at 8000h -- a 16K pack gives 8000h, and a 32K
@@ -612,7 +612,7 @@ fn a_tzx_tape_loads_through_the_rom_after_rescaling(env: &Env) -> Result<(), Str
         .frames(2000)
         .dump(PROGRAM, 9)
         .go()?;
-    // The pulses are in 3.5 MHz T-states; the plugin rescales them to the ZX81's 3.25 MHz, so the ROM's loader (its timing
+    // The pulses are in 3.5 MHz T-states; the family rescales them to the ZX81's 3.25 MHz, so the ROM's loader (its timing
     // loops count the machine's own T-states) reads the file as it would from a real recording.
     let at = usize::from(PROGRAM - 0x4009);
     expect_eq(
@@ -673,7 +673,7 @@ fn a_wav_recording_of_a_program_loads_through_the_rom(env: &Env) -> Result<(), S
         .frames(2000)
         .dump(PROGRAM, 9)
         .go()?;
-    // `zx-tape` reads the samples into pulses (a Schmitt trigger at 10% of the peak), the plugin rescales them to the ZX81's
+    // `zx-tape` reads the samples into pulses (a Schmitt trigger at 10% of the peak), the family rescales them to the ZX81's
     // clock, and the ROM's own loader brings the program in.
     let at = usize::from(PROGRAM - 0x4009);
     expect_eq(

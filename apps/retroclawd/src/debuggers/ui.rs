@@ -9,13 +9,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use plugin_api::{DebugValue, NamedValue};
+use family_api::{DebugValue, NamedValue};
 use tiny_http::{Header, Method, Response, Server};
 
 use super::api::{
     DebuggerHistoryEntry, DebuggerHostCommand, DebuggerHostRequest, DebuggerHostResponse,
-    DebuggerPluginInfo, DebuggerPluginOptionInfo, DebuggerRunMode, DebuggerStateSnapshot,
-    DebuggerWatch,
+    DebuggerInfo, DebuggerOptionInfo, DebuggerRunMode, DebuggerStateSnapshot, DebuggerWatch,
 };
 use super::{HostBridge, Running};
 
@@ -139,10 +138,10 @@ struct StateResponse {
     last_event: Option<String>,
     disassembly: Vec<DisasmLineResponse>,
     following_pc: bool,
-    bitmap_palette: Vec<plugin_api::BitmapPaletteColor>,
-    bitmap_defaults: Option<plugin_api::BitmapExplorerDefaults>,
-    port_breakpoints: Vec<plugin_api::PortWatchSpec>,
-    last_port_hit: Option<plugin_api::PortHitInfo>,
+    bitmap_palette: Vec<family_api::BitmapPaletteColor>,
+    bitmap_defaults: Option<family_api::BitmapExplorerDefaults>,
+    port_breakpoints: Vec<family_api::PortWatchSpec>,
+    last_port_hit: Option<family_api::PortHitInfo>,
     source_line: Option<String>,
 }
 
@@ -305,7 +304,7 @@ fn spawn_server(
     let stop_thread = stop.clone();
 
     let join = thread::Builder::new()
-        .name("debug-ui-plugin".into())
+        .name("debug-ui-family".into())
         .spawn(move || {
             while !stop_thread.load(Ordering::Relaxed) {
                 match server.recv_timeout(Duration::from_millis(200)) {
@@ -851,12 +850,12 @@ fn handle_request(mut request: tiny_http::Request, host: &HostBridge, instance_i
     }
 }
 
-pub(super) fn describe() -> DebuggerPluginInfo {
-    DebuggerPluginInfo {
+pub(super) fn describe() -> DebuggerInfo {
+    DebuggerInfo {
         selector: SELECTOR.to_string(),
         display_name: "Debug UI".to_string(),
         summary: "Serves the browser debugger on localhost over HTTP.".to_string(),
-        options: vec![DebuggerPluginOptionInfo {
+        options: vec![DebuggerOptionInfo {
             key: "port".to_string(),
             value_hint: "0-65535".to_string(),
             description: "HTTP listen port (0 picks an OS-assigned free port).".to_string(),

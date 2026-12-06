@@ -6,7 +6,7 @@ default_region = "ntsc"
 [implementation]
 status = "boots-with-gaps"
 boot_verified = true
-note = "2026-10-31: the BIOS and three cartridges boot to their screens in the plugin (see CLAUDE.md and docs/neogeo-gaps.md); sound, shrink and the timer interrupt are open."
+note = "2026-10-31: the BIOS and three cartridges boot to their screens in the family (see CLAUDE.md and docs/neogeo-gaps.md); sound, shrink and the timer interrupt are open."
 
 [core]
 reuse = ["mc68000", "z80"]
@@ -47,7 +47,7 @@ note = "The owner's RomM holds the BIOS set as firmware id 259 (neogeo.zip, 2 43
 
 [media]
 formats = ["MAME/FBNeo-style zip sets: one .zip holds the cartridge's P (68000 program), S (fix layer), C (sprite bitplanes, pairs), M (Z80 program), V (ADPCM samples)"]
-note = "A zip set is decoded by the Host or the Plugin into the five regions; the file names inside differ between sets (e.g. 010-p1.p1 in cyberlip.zip), so the region is decided by the extension and the order by the number; some sets share a parent set (clones) or the BIOS set. neogeo.zip is also a ROM set, used as BIOS."
+note = "A zip set is decoded by the Host or the Family into the five regions; the file names inside differ between sets (e.g. 010-p1.p1 in cyberlip.zip), so the region is decided by the extension and the order by the number; some sets share a parent set (clones) or the BIOS set. neogeo.zip is also a ROM set, used as BIOS."
 
 [[test_game]]
 name = "Cyber-Lip"

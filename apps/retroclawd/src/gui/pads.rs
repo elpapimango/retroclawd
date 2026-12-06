@@ -11,7 +11,7 @@
 //! Without any configuration pad 1 drives the machine's `Joy1*` keys and pad
 //! 2 its `Joy2*` keys (D-pad and left stick for directions, South/East for
 //! `Fire1`, West/North for `Fire2`/`Fire3` where the machine has them) -- for
-//! every machine whose plugin reports those names (ZX Spectrum, CPC, C64).
+//! every machine whose family reports those names (ZX Spectrum, CPC, C64).
 //!
 //! Analogue inputs go to the machine's *axes* (`MachineProfile::axis_names`,
 //! sent as `MachineCommand::AxisEvent`) instead of keys: in the same `[pads.N]`
@@ -643,7 +643,7 @@ mod tests {
     use super::*;
 
     fn info(names: &[&str]) -> KeyNames {
-        KeyNames::only(&plugin_api::key_infos(names.iter().copied()))
+        KeyNames::only(&family_api::key_infos(names.iter().copied()))
     }
 
     fn cfg(text: &str) -> AppConfig {
@@ -767,8 +767,8 @@ mod tests {
     fn the_shared_layer_skips_keys_only_other_machines_have() {
         // `[pads.1]` is for every machine: Fire2 exists elsewhere, not here.
         let names = KeyNames {
-            machine: plugin_api::key_infos(["Joy1Up", "Joy1Fire1"]),
-            all: plugin_api::key_infos(["Joy1Up", "Joy1Fire1", "Joy1Fire2"]),
+            machine: family_api::key_infos(["Joy1Up", "Joy1Fire1"]),
+            all: family_api::key_infos(["Joy1Up", "Joy1Fire1", "Joy1Fire2"]),
             ..KeyNames::default()
         };
         let shared =

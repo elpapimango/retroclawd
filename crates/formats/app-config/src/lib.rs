@@ -1,10 +1,10 @@
 //! Parses retroclawd's persistent settings `.toml` (auto-loaded from
 //! `retroclawd.toml` or selected with `--config`). Settings include shader,
-//! window size, fullscreen/vsync/max-fps, each machine's own plugin options
+//! window size, fullscreen/vsync/max-fps, each machine's own family options
 //! (flat in its `[machines.<id>]` section), host-key-to-machine-key bindings
 //! (`[keys]`), emulator hotkeys (`[hotkeys]`) and gamepad bindings (`[pads]`). The crate stays
 //! machine-agnostic: machine ids and key names remain strings, while the app
-//! resolves them against the real plugin key names.
+//! resolves them against the real family key names.
 
 use std::collections::HashMap;
 
@@ -178,7 +178,7 @@ pub struct MachineSettings {
     /// `[machines.<id>.input]`: per-machine layout / keymap files.
     #[serde(default)]
     pub input: InputConfig,
-    /// Every other key in the section: machine-plugin-declared options.
+    /// Every other key in the section: machine-family-declared options.
     #[serde(flatten)]
     pub options: HashMap<String, toml::Value>,
 }
