@@ -200,8 +200,12 @@ impl Adf {
             if at(i) == SYNC && at(i + 1) == SYNC {
                 let mut p = i + 2;
                 // skip a third sync word some writers leave
-                while at(p) == SYNC {
+                // (bounded: a track that is all sync words must not loop for ever)
+                while at(p) == SYNC && p - i < n {
                     p += 1;
+                }
+                if p - i >= n {
+                    break;
                 }
                 let info_o = half(p) & 0x5555_5555;
                 let info_e = half(p + 2) & 0x5555_5555;
@@ -335,6 +339,14 @@ mod tests {
         let rep = b.write_track(5, 0, &t).unwrap();
         assert_eq!(rep.sectors_bad, 1);
         assert_eq!(rep.sectors_written, 10);
+    }
+
+    #[test]
+    fn a_track_of_nothing_but_sync_words_ends_and_writes_nothing() {
+        let mut b = Adf::from_bytes(vec![0; ADF_SIZE]).unwrap();
+        let rep = b.write_track(0, 0, &vec![SYNC; TRACK_WORDS]).unwrap();
+        assert_eq!(rep.sectors_written, 0);
+        assert!(b.bytes().iter().all(|&x| x == 0));
     }
 
     #[test]
