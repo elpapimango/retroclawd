@@ -268,7 +268,7 @@ impl Bus {
         self.blit_run(h, wd);
     }
 
-    /// The ECS/AGA big blit: BLTSIZV ($05C, 15 bits, 0 = 32768 lines) then BLTSIZH ($05E, 11 bits, 0 = 2048 words) starts it (fact A1).
+    /// The ECS/AGA big blit: BLTSIZV ($05C, 15 bits, 0 = 32768 lines) then BLTSIZH ($05E, 11 bits, 0 = 2048 words) starts it (fact A5).
     fn blitter_start_big(&mut self, w: u16) {
         let h = match self.shadow[0x5C / 2] & 0x7FFF {
             0 => 32768,

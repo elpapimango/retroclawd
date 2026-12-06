@@ -67,7 +67,7 @@ impl Copper {
         }
     }
 
-    /// A write to `COP1LCH`/`COP1LCL` (`hi` selects the high word; the pointer is 19 bits on the OCS chips, bit 0 always 0).
+    /// A write to `COP1LCH`/`COP1LCL` (`hi` selects the high word; the pointer is 21 bits (19 on the OCS chips, which ignore the top two), bit 0 always 0).
     pub fn write_cop1lc(&mut self, hi: bool, v: u16) {
         self.lc1 = Self::merge(self.lc1, hi, v);
     }
@@ -80,7 +80,7 @@ impl Copper {
         if hi {
             (old & 0x0000_FFFF) | (u32::from(v & 0x1F) << 16)
         } else {
-            (old & 0x0007_0000) | u32::from(v & 0xFFFE)
+            (old & 0x001F_0000) | u32::from(v & 0xFFFE)
         }
     }
 

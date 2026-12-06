@@ -543,7 +543,13 @@ impl Amiga {
                     {
                         0
                     } else {
-                        r[(ry * RASTER_W + x + CANVAS_X0) % (RASTER_W * RASTER_H)]
+                        let at = ry * RASTER_W + x + CANVAS_X0;
+                        // Past the end of the line the A1200's picture continues on the next line (fact D4); the others wrap on the same line (D1).
+                        if self.bus.model == crate::config::Model::A1200 {
+                            r[at % (RASTER_W * RASTER_H)]
+                        } else {
+                            r[ry * RASTER_W + (x + CANVAS_X0) % RASTER_W]
+                        }
                     },
                 );
             }
