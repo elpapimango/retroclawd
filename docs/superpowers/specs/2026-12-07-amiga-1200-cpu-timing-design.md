@@ -1,6 +1,6 @@
 # Amiga 1200 CPU timing: design
 
-Status: draft for owner approval (2026-12-07).
+Status: approved 2026-12-07. Plan: `docs/superpowers/plans/2026-12-07-amiga-1200-cpu-timing.md`.
 
 ## Why
 
