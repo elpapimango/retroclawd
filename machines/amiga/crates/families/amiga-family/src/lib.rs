@@ -182,7 +182,7 @@ fn profile_for(kind: Kind) -> MachineProfile {
                 "Fast RAM (one autoconfig Zorro II board) in KiB, a power of two from 64",
             ),
             family_api::ExecutionMode::option(
-                "accurate (the default): every device at its own rate; fast: a blit is busy for one colour clock and a disk transfer completes at its first word (the picture, audio and processor are the same)",
+                "accurate (the default): every device at its own rate; fast: a blit is busy for one colour clock and a disk transfer completes at its first word (picture and audio are the same); on the A1200 fast also drops the 68EC020 instruction cache and bus timing for a flat estimate",
             ),
             option(
                 "rtc_time",

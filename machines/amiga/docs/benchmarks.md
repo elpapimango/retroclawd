@@ -15,3 +15,15 @@ and the disks' tick), not by blits or disk transfers. The idle-pixel path in Den
 the idle screen from 14.9 to 13.0 ms a frame. At 1.5x the machine keeps 50 frames a second with a third to spare; a slower host would not. Where the time goes has not
 been profiled (no profiler on this host): the next candidates are the per-colour-clock audio mixer (an f32 filter chain every clock), the two sprite samples a clock and
 the raster write. Not done: `docs/questions.md` lists it.
+
+## A1200 with 68EC020 timing (2026-12-07)
+
+Same host, Kickstart 3.1, `accurate`; "before" is `master` at 9ad54bc (flat 4 clocks an access).
+
+| Run | before | after |
+|---|---|---|
+| probe example, 900 frames from power-on | 14.4-15.0 s | 16.8-17.0 s (`fast`: 15.2 s) |
+| 600 frames at the insert-disk screen, `Amiga::step` only | 5.0 s (120 frames/s) | 5.85 s (102 frames/s) |
+
+About 17 % slower, over the 10 % the design allowed: cached code now runs at its real speed, so a frame holds 37 % more instructions.
+`accurate` stays the default (it already was, with exact blit and disk timing, which `fast` drops); `--execution-mode fast` gives most of the time back.
