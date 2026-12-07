@@ -56,3 +56,15 @@ is not affected. Questions for the owner: (1) is this a reference quirk (then pi
 needs probes that start within a fixed number of frames) or is a hardware rule missing here (for instance when a pointer write takes effect while the plane DMA
 runs)? (2) May a Kickstart 3.1 trace (our run against the reference, by the copper list the system builds) be taken with a private build of the reference
 (as the Sega CD's was)?
+
+## A1200 disk sweep (2026-12-07, `docs/sweep-a1200.md`)
+
+341 images, 900 frames each: no panic, no stop; 197 changing, 128 still, 13 black, 1 refused (an image that is not 901120 bytes), 2 without a disk. Of the 338 compared with the
+reference, 297 are within 10 of 255 mean luminance (130 of them at 6.5: the insert-disk screen's icon phase on non-bootable disks). The 18 above 30 were looked at side by side:
+
+* animation or loading phase only: 9084, 9088, 9255, 9328, 9215, 9261, 9271 (by eye), 9100 and 9239 (a later frame of ours matches; 9100 needs about 280 frames more);
+* CPU speed: 9051 (Ball Raider) waits in a `dbf` delay for the system's vertical blank to pick up its copper list. Ours runs the 68EC020 too fast (no chip RAM
+  timing, `bus.rs`), so the delay ends first; with the CPU at half speed its intro appears. This is the largest open A1200 gap;
+* the program's own bug: 9223 (Narc trainer) sets only the low byte of a `dbf` counter left over from `AllocMem`, so the bar height depends on what Kickstart left in D1;
+* not explained: 9032, 9117, 9164, 9309, 9318, 9334, 9349 (at half CPU speed only 9334 changes).
+
