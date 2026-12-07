@@ -32,6 +32,8 @@ PLACES = [
     ("fast/chip off", True, False, False),
     ("fast/fast off", True, True, False),
     ("fast/fast on", True, True, True),
+    # data read from the ROM (writes to it go nowhere)
+    ("fast/rom on", True, None, True),
 ]
 # BPLCON0, DDFSTRT, DDFSTOP
 DMA = {"off": None, "lores8": (0x0210, 0x38, 0xD0), "hires4": (0xC200, 0x3C, 0xD4)}
@@ -51,7 +53,7 @@ def program(dma):
     for _, code_fast, data_fast, cache in PLACES:
         for _, body in BODIES:
             cacr = 9 if cache else 8
-            out += [f"    moveq   #{cacr},d0", "    dc.w    $4e7b,$0002", f"    lea     {'$210000' if data_fast else '$50000'},a0"]
+            out += [f"    moveq   #{cacr},d0", "    dc.w    $4e7b,$0002", f"    lea     {'$f80100' if data_fast is None else '$210000' if data_fast else '$50000'},a0"]
             if code_fast:
                 out += [f"    lea     r{k},a1", "    lea     $200000,a2", f"    move.w  #((e{k}-r{k})/2)-1,d7", f"c{k}:", "    move.w  (a1)+,(a2)+",
                         f"    dbf     d7,c{k}", f"    moveq   #{cacr},d0", "    dc.w    $4e7b,$0002", "    jsr     $200000"]

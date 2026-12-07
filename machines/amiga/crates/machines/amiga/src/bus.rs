@@ -641,9 +641,27 @@ impl M68kBus for Bus {
     }
 }
 
+/// 68EC020 clocks of a longword access on the A1200 (facts CT4).
+const FAST_CLOCKS: u32 = 3;
+const ROM_CLOCKS: u32 = 4;
+const CHIP_CLOCKS: u32 = 8;
+
 /// The 68020's view of the bus: longs are two word cycles of the same 16-bit decode (the chip RAM of the A1200 is 32 bits wide, its
 /// timing is a later pass; the registers are the same). A refused access cannot happen here.
 impl m68k::Bus for Bus {
+    /// 68EC020 clocks of one access (facts CT4): a longword on the 32-bit memories, twice for one that straddles a longword
+    /// or goes to the 16-bit chips.
+    fn access_clocks(&mut self, addr: u32, size: m68k::Size, _write: bool, _elapsed: u32) -> u32 {
+        let long = size == m68k::Size::L;
+        let straddles = long && addr & 2 != 0;
+        match self.decode(addr & 0xFF_FFFF) {
+            Target::Fast(_) => FAST_CLOCKS * (1 + u32::from(straddles)),
+            Target::Rom(_) => ROM_CLOCKS * (1 + u32::from(straddles)),
+            Target::Chip(_) | Target::Slow(_) => CHIP_CLOCKS * (1 + u32::from(straddles)),
+            _ => CHIP_CLOCKS * (1 + u32::from(long)),
+        }
+    }
+
     fn read(&mut self, addr: u32, size: m68k::Size, fc: u8) -> u32 {
         let fc = FunctionCode(fc);
         match size {

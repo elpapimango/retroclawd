@@ -278,3 +278,10 @@ Not observed: the 68040 MMU tables (PUAE's translation was not probed), the exac
 | tst + bne not taken | 93.5 | 8.5 | 18.4 | 18.4 | 8.4 |
 | movem.l 6 regs | 201.3 | 103.4 | 166.6 | 36.2 | 23.2 |
 | bfextu | 126.6 | 28.6 | 45.6 | 21.2 | 8.2 |
+
+**CT4, the costs used** (`[O]`: fitted to CT1 with `speed_check.py --dma off`, all 78 cases within 20 %; the `fast/rom on` place reads its data from the
+ROM and the reference's numbers there equal fast RAM's): a longword access takes 3 clocks in fast RAM, 4 in ROM, 8 in chip or slow RAM, twice that when it
+straddles a longword; custom registers and CIAs 8 for a byte or word, 16 for a longword. In `rc-m68k` (`timing.rs`): a taken branch with the cache off
+fetches 3 more longwords; up to 2 clocks of an instruction's work run under the previous data access; DBcc taken 4 (expired 6), MULU/MULS.W 22,
+DIVU/DIVS.W 36, bit fields 6 (alongside their own read), MOVE and MOVEM with a memory operand nothing beyond their accesses, everything else 2.
+These are a fit to a dozen loops, not the manual's tables: an instruction no probe ran costs 2.

@@ -39,7 +39,7 @@ impl Cpu {
         )
     }
 
-    fn new(model: Model, bus: &mut Bus) -> Self {
+    fn new(model: Model, accurate: bool, bus: &mut Bus) -> Self {
         match model {
             Model::A500 | Model::A500Plus => {
                 let mut cpu = mc68000::Cpu::new();
@@ -49,6 +49,8 @@ impl Cpu {
             Model::A1200 => {
                 let mut cpu = m68k::Cpu::new(m68k::Model::M68020);
                 cpu.address_mask = 0x00FF_FFFF;
+                // `accurate`: the cache, execution costs and the bus's price for each access; `fast`: the flat estimate.
+                cpu.timing = accurate;
                 cpu.reset(bus);
                 Cpu::M68k(Box::new(cpu))
             }
@@ -148,7 +150,8 @@ impl Amiga {
         } else {
             Bus::new_unhashed(&cfg)?
         };
-        let cpu = Cpu::new(cfg.model, &mut bus);
+        let accurate = cfg.execution == crate::config::Execution::Accurate;
+        let cpu = Cpu::new(cfg.model, accurate, &mut bus);
         Ok(Self {
             cpu,
             half: 0,

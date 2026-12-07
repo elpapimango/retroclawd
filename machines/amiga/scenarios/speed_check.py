@@ -21,6 +21,9 @@ def measure(dma, env):
     name = f"speed_{dma}"
     asm, meta = OUT / f"{name}.s", OUT / f"{name}.json"
     subprocess.run([sys.executable, HERE / "gen_speed_probe.py", asm, meta, "--dma", dma], check=True)
+    # results of an earlier run must not stand in for a run that failed
+    for who in ("puae", "ours"):
+        (OUT / f"{name}.{who}.ram").unlink(missing_ok=True)
     r = subprocess.run([sys.executable, HERE / "run_probe.py", asm, "--frames", "1200", "--ours", "--model", "A1200", "--ks", "kick40068.A1200", "--chip", "4",
                         "--slow", "0", "--fast", "2", "--len", "4"], env=env, capture_output=True, text=True)
     info = json.loads(meta.read_text())
