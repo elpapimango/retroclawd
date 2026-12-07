@@ -220,3 +220,61 @@ Not observed: the 68040 MMU tables (PUAE's translation was not probed), the exac
 | A9 | AGA FMODE ($1FC) bits 1-0: each plane fetches 1, 2 or 4 words at once (0 = 16 bits, 1 and 2 = 32, 3 = 64). A fetch group lasts as long as its pixels (lores 8 colour clocks a word, hires 4); a block is a group, or two groups in hires at 16 bits, at least 8 colour clocks; blocks run from DDFSTRT through the first block that starts at or after DDFSTOP (V18). The planes' slots are in the first 8 (lores) or 4 (hires) colour clocks of the group, and the words are consecutive in memory. The picture starts later with the width: 16 pixels at 64 bits [O], 8 at 32 bits [H?]. Not modelled: sprite widths (FMODE bits 3-2), scan doubling (bits 15-14), pointer alignment | [O] Workbench 3.0 on the A1200: hires, FMODE 3, DDF $38-$D8, BPL1MOD 72 over 160-byte rows = 88 bytes fetched; 0 of 206640 pixels differ from the reference | `agnus/tests/fmode.rs`, `denise/tests/modes.rs` |
 | A10 | AGA FMODE bits 3-2 (SPAGEM, SPR32): sprites are 16 pixels wide (00), 32 (01, 10) or 64 (11). The data of a line is the A words (SPRxDATA, 1, 2 or 4 words, leftmost 16 pixels first) then the B words; the control block (SPRxPOS, SPRxCTL, zero padding) is as long as a line, 2, 4 or 8 words. A wide sprite shows its words left to right from HSTART, like a 16-bit one. [O] against PUAE, probes `p70_wide1/2/4` (`gen_sprite_probe.py --wide N`): rows from the start to the end of the sprite, 0 pixels differ. The reference never fetches the next control block of a 32 or 64-bit sprite: it keeps reading data lines past VSTOP (a chained sprite shows at once, VSTART ignored; the next sprites' lists are drawn as data 64 or 32 lines later). The hardware does not do that, so this machine reads the control block at VSTOP as for 16-bit sprites; the rows past VSTOP are not compared. Scan doubling (FMODE bits 15-14) and the sprite pointer alignment are not modelled. |
 | A11 | FMODE bits 15-14 (BSCAN2, SSCAN2) are not modelled. On a 15 kHz screen the bitplane picture is identical with either or both set, with and without a modulo (`p80_scan_*`, `p80_scanmod_*`: 0 pixels differ); SSCAN2 (bit 14) changes nothing in a sprite probe either; BSCAN2 (bit 15) adds a pair of lit columns near x 584 and 616 to a sprite probe that is not explained | [O] |
+
+## 68EC020 timing (CT; A1200, PUAE `puae_cpu_compatibility=exact`, Kickstart 3.1 40.68)
+
+`scenarios/gen_speed_probe.py` / `speed_check.py`: 14 MHz clocks per `body; dbf` iteration. Places are code/data memory and the instruction cache; "fast" is Zorro fast RAM at $200000. A second run gave the same numbers within 1 %.
+
+**CT1** [O] DMA off
+
+| body | chip/chip off | chip/chip on | fast/chip off | fast/fast off | fast/fast on |
+|---|---|---|---|---|---|
+| empty | 28.4 | 4.1 | 14.1 | 14.1 | 4.1 |
+| add.l x8 | 84.7 | 21.1 | 31.1 | 31.1 | 21.1 |
+| move.w read | 40.7 | 8.5 | 24.5 | 19.2 | 6.2 |
+| move.l read | 40.4 | 8.5 | 24.5 | 19.2 | 6.2 |
+| move.l write | 40.4 | 8.5 | 28.1 | 20.2 | 6.2 |
+| move.l read x4 | 77.5 | 33.4 | 56.7 | 32.6 | 15.6 |
+| mulu.w | 60.5 | 26.3 | 37.2 | 37.2 | 26.2 |
+| divu.w | 76.2 | 40.3 | 51.2 | 51.2 | 40.2 |
+| lsl.l #8 | 40.7 | 6.3 | 17.2 | 17.2 | 6.2 |
+| bra.s | 72.6 | 6.3 | 29.2 | 29.2 | 6.2 |
+| tst + bne not taken | 40.7 | 8.4 | 18.4 | 18.4 | 8.4 |
+| movem.l 6 regs | 92.5 | 48.7 | 68.1 | 36.2 | 23.2 |
+| bfextu | 44.7 | 8.5 | 28.1 | 21.2 | 8.2 |
+
+**CT2** [O] bitplane DMA, lores 8 planes (BPLCON0 $0210, DDF $38-$D0)
+
+| body | chip/chip off | chip/chip on | fast/chip off | fast/fast off | fast/fast on |
+|---|---|---|---|---|---|
+| empty | 28.4 | 4.1 | 14.1 | 14.1 | 4.1 |
+| add.l x8 | 125.2 | 21.3 | 31.1 | 31.1 | 21.1 |
+| move.w read | 81.9 | 28.5 | 74.9 | 19.2 | 6.2 |
+| move.l read | 123.0 | 28.5 | 53.5 | 19.2 | 6.2 |
+| move.l write | 88.8 | 28.5 | 62.9 | 20.2 | 6.2 |
+| move.l read x4 | 192.7 | 51.4 | 124.8 | 32.6 | 15.6 |
+| mulu.w | 141.9 | 26.3 | 37.2 | 37.2 | 26.2 |
+| divu.w | 153.4 | 40.3 | 51.2 | 51.2 | 40.2 |
+| lsl.l #8 | 112.7 | 6.3 | 17.2 | 17.2 | 6.2 |
+| bra.s | 164.4 | 6.3 | 29.2 | 29.2 | 6.2 |
+| tst + bne not taken | 98.3 | 8.5 | 18.4 | 18.4 | 8.4 |
+| movem.l 6 regs | 196.9 | 103.1 | 166.6 | 36.2 | 23.2 |
+| bfextu | 126.6 | 28.6 | 41.5 | 21.2 | 8.2 |
+
+**CT3** [O] bitplane DMA, hires 4 planes (BPLCON0 $C200, DDF $3C-$D4)
+
+| body | chip/chip off | chip/chip on | fast/chip off | fast/fast off | fast/fast on |
+|---|---|---|---|---|---|
+| empty | 28.4 | 4.1 | 14.1 | 14.1 | 4.1 |
+| add.l x8 | 125.2 | 21.4 | 31.1 | 31.1 | 21.1 |
+| move.w read | 81.6 | 28.6 | 70.8 | 19.2 | 6.2 |
+| move.l read | 122.1 | 28.5 | 57.7 | 19.2 | 6.2 |
+| move.l write | 84.4 | 28.6 | 58.8 | 20.2 | 6.2 |
+| move.l read x4 | 197.0 | 51.3 | 124.8 | 32.6 | 15.6 |
+| mulu.w | 141.9 | 26.3 | 37.2 | 37.2 | 26.2 |
+| divu.w | 153.4 | 40.4 | 51.2 | 51.2 | 40.2 |
+| lsl.l #8 | 108.5 | 6.3 | 17.2 | 17.2 | 6.2 |
+| bra.s | 168.2 | 6.3 | 29.2 | 29.2 | 6.2 |
+| tst + bne not taken | 93.5 | 8.5 | 18.4 | 18.4 | 8.4 |
+| movem.l 6 regs | 201.3 | 103.4 | 166.6 | 36.2 | 23.2 |
+| bfextu | 126.6 | 28.6 | 45.6 | 21.2 | 8.2 |
