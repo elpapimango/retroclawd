@@ -19,6 +19,8 @@ CLXCONS = [0x0000, 0xF000, 0xF0C0, 0xF0C1, 0xF0C2, 0xF0C3, 0xF040, 0xF041, 0xF08
 WIDE = 0
 SLOT = None
 HEIGHT = 16
+HBASE = 0x90
+HSTEP = 0x48
 PAD = None
 CHAIN = False
 GAP = 12
@@ -31,7 +33,7 @@ def wide_words(n):
     block is WIDE words (POS, CTL, padding) and a line is the A words then the B words (odd lines carry B = A)."""
     if n > 3:
         return [0] * 256
-    hstart = 0x90 + 0x48 * n
+    hstart = HBASE + HSTEP * n
     vstart = 0x50 + 3 * n
     vstop = vstart + HEIGHT
     ctl = ((vstop & 0xFF) << 8) | ((vstart >> 8) << 2) | ((vstop >> 8) << 1) | (hstart & 1)
@@ -145,17 +147,23 @@ def main():
     ap.add_argument("--only", type=int, default=None, help="only this sprite has data (the others get an empty list)")
     ap.add_argument("--pad", type=int, default=None, help="zero words between the control pair and the data (default WIDE-2)")
     ap.add_argument("--pad2", type=int, default=None)
+    ap.add_argument("--bplcon0", type=lambda v: int(v, 0), default=0x2200)
+    ap.add_argument("--fmode", type=lambda v: int(v, 0), default=0, help="extra FMODE bits ORed in")
     ap.add_argument("--brdsprt", action="store_true")
     ap.add_argument("--gap", type=int, default=12)
     ap.add_argument("--chain", action="store_true")
+    ap.add_argument("--hbase", type=lambda v: int(v, 0), default=0x90)
+    ap.add_argument("--hstep", type=lambda v: int(v, 0), default=0x48)
     ap.add_argument("--height", type=int, default=16)
     ap.add_argument("--slot", type=int, default=None)
     ap.add_argument("--wide", type=int, default=0, help="AGA sprite words (2 or 4): sets FMODE bit 2 or 3, sprites 0-3 wide, A1200 only")
     ap.add_argument("--out", default=str(HERE / "probes" / "p28_sprites.s"))
     a = ap.parse_args()
-    global EDGE2, BORDER, WIDE, FMODE, SLOT, HEIGHT, PAD, CHAIN, PAD2, GAP
+    global EDGE2, BORDER, WIDE, FMODE, SLOT, HEIGHT, HBASE, HSTEP, PAD, CHAIN, PAD2, GAP
     SLOT = a.slot
     HEIGHT = a.height
+    HBASE = a.hbase
+    HSTEP = a.hstep
     PAD = a.pad
     CHAIN = a.chain
     GAP = a.gap
@@ -172,7 +180,7 @@ def main():
         cop.extend([reg, val & 0xFFFF])
 
     mv(0x8E, 0x2C81); mv(0x90, 0x2CC1); mv(0x92, 0x38); mv(0x94, 0xD0)
-    mv(0x100, 0x2200); mv(0x102, 0); mv(0x104, a.bplcon2); mv(0x108, 0); mv(0x10A, 0)
+    mv(0x100, a.bplcon0); mv(0x102, 0); mv(0x104, a.bplcon2); mv(0x108, 0); mv(0x10A, 0)
     mv(0xE0, 0x0005); mv(0xE2, 0x2000); mv(0xE4, 0x0005); mv(0xE6, 0x5000)
     for i, c in enumerate([0x013, 0xF00, 0x0F0, 0x00F]):
         mv(0x180 + 2 * i, c)
@@ -182,8 +190,8 @@ def main():
         addr = 0x58000 + 0x200 * n
         mv(0x120 + 4 * n, addr >> 16)
         mv(0x122 + 4 * n, addr & 0xFFFF)
-    if WIDE:
-        mv(0x1FC, FMODE)
+    if WIDE or a.fmode:
+        mv(0x1FC, FMODE | a.fmode)
     if a.brdsprt:
         mv(0x106, 0x0002)  # BPLCON3 BRDSPRT: sprites show in the border (ECS/AGA)
     cop.extend([0xFFFF, 0xFFFE])
