@@ -57,15 +57,13 @@ needs probes that start within a fixed number of frames) or is a hardware rule m
 runs)? (2) May a Kickstart 3.1 trace (our run against the reference, by the copper list the system builds) be taken with a private build of the reference
 (as the Sega CD's was)?
 
-## A1200 disk sweep (2026-12-07, `docs/sweep-a1200.md`)
+## A1200 disk sweep (2026-12-07, with the 68EC020 timing, `docs/sweep-a1200.md`)
 
-341 images, 900 frames each: no panic, no stop; 197 changing, 128 still, 13 black, 1 refused (an image that is not 901120 bytes), 2 without a disk. Of the 338 compared with the
-reference, 297 are within 10 of 255 mean luminance (130 of them at 6.5: the insert-disk screen's icon phase on non-bootable disks). The 18 above 30 were looked at side by side:
+341 images, 900 frames each: no panic, no stop; 202 changing, 124 still, 12 black, 1 refused (an image that is not 901120 bytes), 2 without a disk. Of the 338 compared with the
+reference, 304 are within 10 of 255 mean luminance (297 before the timing) and 11 are above 30 (18 before). The three disks that turned black (9041, 9134, 9239) are black in the
+reference too. 9051 (Ball Raider) now runs its intro as the reference does. Above 30:
 
-* animation or loading phase only: 9084, 9088, 9255, 9328, 9215, 9261, 9271 (by eye), 9100 and 9239 (a later frame of ours matches; 9100 needs about 280 frames more);
-* a timing race: 9051 (Ball Raider) waits in a `dbf` delay for the system's vertical blank to pick up its copper list, and its intro appears when our CPU is
-  halved. Corrected 2026-12-07: this does not show that our CPU is too fast; with the cache on ours runs `dbf` at half the reference's speed. The cause is
-  not established (`docs/superpowers/specs/2026-12-07-amiga-1200-cpu-timing-design.md`);
+* worse than before: 9121 (Deluxe Galaga). The reference ends in "Software Failure #80000004" (illegal instruction), as we did before; now we run past it into a garbage
+  screen. Cause not established; stale instruction cache words, which we do not model, would fit;
 * the program's own bug: 9223 (Narc trainer) sets only the low byte of a `dbf` counter left over from `AllocMem`, so the bar height depends on what Kickstart left in D1;
-* not explained: 9032, 9117, 9164, 9309, 9318, 9334, 9349 (at half CPU speed only 9334 changes).
-
+* not explained: 9032, 9117, 9164, 9255, 9309, 9318, 9328, 9334, 9349 (9255 and 9328 looked like animation phase before the timing; not looked at again).
