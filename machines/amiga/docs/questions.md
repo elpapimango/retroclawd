@@ -63,8 +63,9 @@ runs)? (2) May a Kickstart 3.1 trace (our run against the reference, by the copp
 reference, 297 are within 10 of 255 mean luminance (130 of them at 6.5: the insert-disk screen's icon phase on non-bootable disks). The 18 above 30 were looked at side by side:
 
 * animation or loading phase only: 9084, 9088, 9255, 9328, 9215, 9261, 9271 (by eye), 9100 and 9239 (a later frame of ours matches; 9100 needs about 280 frames more);
-* CPU speed: 9051 (Ball Raider) waits in a `dbf` delay for the system's vertical blank to pick up its copper list. Ours runs the 68EC020 too fast (no chip RAM
-  timing, `bus.rs`), so the delay ends first; with the CPU at half speed its intro appears. This is the largest open A1200 gap;
+* a timing race: 9051 (Ball Raider) waits in a `dbf` delay for the system's vertical blank to pick up its copper list, and its intro appears when our CPU is
+  halved. Corrected 2026-12-07: this does not show that our CPU is too fast; with the cache on ours runs `dbf` at half the reference's speed. The cause is
+  not established (`docs/superpowers/specs/2026-12-07-amiga-1200-cpu-timing-design.md`);
 * the program's own bug: 9223 (Narc trainer) sets only the low byte of a `dbf` counter left over from `AllocMem`, so the bar height depends on what Kickstart left in D1;
 * not explained: 9032, 9117, 9164, 9309, 9318, 9334, 9349 (at half CPU speed only 9334 changes).
 
