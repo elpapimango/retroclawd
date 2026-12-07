@@ -36,6 +36,10 @@ Newest first. Each entry: what was found, what is needed.
 
 ## A1200 screen (2026-12-06, Tasks 7-8)
 
+Update 2026-12-06 (later): the icon animation is not different, it is early. Every reference frame from 420 to 800 matches one of our frames exactly (0 pixels; `FRAMEDIR`
+in `examples/probe.rs`), the cycle repeats every ~204 frames in both, and the reference is ahead of ours by a constant 22-26 frames (reference 440 = ours 462, 460 = 486,
+640 = 666, 680 = 706). So Kickstart 3.1 starts its animation about half a second earlier there: a boot-time difference, not a rendering one. Frame 700 only samples a different phase.
+
 Update 2026-12-06: the displacement was DIWHIGH (fact V19) and the DDF fetch count (fact V18); the missing text was BLTCON0L (fact B3: Kickstart 3.1 writes each plane's
 minterm byte to $DFF05B, which was ignored, so the text was drawn in pen 0). Logo and text now match; at frame 700 2814 of 206640 pixels still differ, all in the floppy icon,
 which shows a different phase of its animation (disk-insert timing; the picture repeats a cycle). Kickstart 3.1 boots to its insert-disk screen in the reference at frame 250. Earlier text, before the fix: ours drew the same images shifted right by 145 pixels and wrapped along the

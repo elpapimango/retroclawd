@@ -148,6 +148,7 @@ def main():
     ap.add_argument("--pad", type=int, default=None, help="zero words between the control pair and the data (default WIDE-2)")
     ap.add_argument("--pad2", type=int, default=None)
     ap.add_argument("--bplcon0", type=lambda v: int(v, 0), default=0x2200)
+    ap.add_argument("--fmode", type=lambda v: int(v, 0), default=0, help="extra FMODE bits ORed in")
     ap.add_argument("--brdsprt", action="store_true")
     ap.add_argument("--gap", type=int, default=12)
     ap.add_argument("--chain", action="store_true")
@@ -189,8 +190,8 @@ def main():
         addr = 0x58000 + 0x200 * n
         mv(0x120 + 4 * n, addr >> 16)
         mv(0x122 + 4 * n, addr & 0xFFFF)
-    if WIDE:
-        mv(0x1FC, FMODE)
+    if WIDE or a.fmode:
+        mv(0x1FC, FMODE | a.fmode)
     if a.brdsprt:
         mv(0x106, 0x0002)  # BPLCON3 BRDSPRT: sprites show in the border (ECS/AGA)
     cop.extend([0xFFFF, 0xFFFE])

@@ -117,6 +117,22 @@ fn main() {
             }
         }
         m.run_frame();
+        // FRAMEDIR=dir FRAMEFROM=n FRAMESTEP=k: a picture of every kth frame from frame n on, as dir/<frame>.ppm
+        if let Ok(dir) = std::env::var("FRAMEDIR") {
+            let from: u64 = std::env::var("FRAMEFROM").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+            let step: u64 = std::env::var("FRAMESTEP").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
+            if m.frames() >= from && (m.frames() - from) % step == 0 {
+                let (w, h) = m.frame_size();
+                let mut out = format!("P6
+{w} {h}
+255
+").into_bytes();
+                for p in m.frame() {
+                    out.extend_from_slice(&[(p >> 16) as u8, (p >> 8) as u8, p as u8]);
+                }
+                std::fs::write(format!("{dir}/{}.ppm", m.frames()), out).expect("write FRAMEDIR");
+            }
+        }
         if std::env::var("AUDIOOUT").is_ok() {
             audio.extend(m.drain_audio());
         }
