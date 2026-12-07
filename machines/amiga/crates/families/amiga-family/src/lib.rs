@@ -1,0 +1,1153 @@
+//! The Amiga machine family: profile, options and commands over the `amiga` crate. Linked into the program and answering the
+//! host through `family_api::MachineFamily`.
+//!
+//! Slices 1-3 of the Amiga plan: the A500 runs Kickstart to the insert-disk screen. No disk, audio, keyboard or sprites yet; the commands for
+//! those answer "unsupported" with the slice that brings them.
+
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+
+use amiga::machine::Amiga;
+use amiga::{Config, Region};
+use family_api::{
+    AddressSpaceInfo, BinaryBlob, ChipSnapshot, CpuFamily, DebugCommand, DebugResponse, DebugValue,
+    DisassemblyLine, FnFamily, HostMouseButton, ListProfilesRequest, ListProfilesResponse,
+    MACHINE_PROFILE_CONTRACT_VERSION, MachineCapability, MachineCommand, MachineCreateRequest,
+    MachineCreateResponse, MachineFamily, MachineInstanceCallRequest, MachineInstanceCallResponse,
+    MachineInstanceHandle, MachineKeyInfo, MachineMetadata, MachineOptionInfo, MachineOptionKind,
+    MachineProfile, MachineResponse, MediaKind, MediaSlot, MediaSnapshot, NamedValue,
+    REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField, RegisterSnapshot, StepResult,
+};
+
+const FAMILY_ID: &str = "retroclawd.amiga.machine";
+const FAMILY_VERSION: &str = build_info::version_tag!();
+/// The A500's machine id.
+pub const AMIGA_500: &str = "amiga-500";
+/// The A500 Plus: the ECS chip set and 1 MiB of chip RAM (fact V12).
+pub const AMIGA_500_PLUS: &str = "amiga-500plus";
+/// The A1200: the AGA chip set, a 68EC020 and 2 MiB of chip RAM (facts A1-A6).
+pub const AMIGA_1200: &str = "amiga-1200";
+
+/// Which of the machines the family offers.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Kind {
+    A500,
+    A500Plus,
+    A1200,
+}
+
+impl Kind {
+    fn id(self) -> &'static str {
+        match self {
+            Kind::A500 => AMIGA_500,
+            Kind::A500Plus => AMIGA_500_PLUS,
+            Kind::A1200 => AMIGA_1200,
+        }
+    }
+
+    fn from_id(id: &str) -> Option<Kind> {
+        [Kind::A500, Kind::A500Plus, Kind::A1200]
+            .into_iter()
+            .find(|k| id.eq_ignore_ascii_case(k.id()))
+    }
+
+    fn of(model: amiga::Model) -> Kind {
+        match model {
+            amiga::Model::A500 => Kind::A500,
+            amiga::Model::A500Plus => Kind::A500Plus,
+            amiga::Model::A1200 => Kind::A1200,
+        }
+    }
+}
+
+/// The PAL CPU clock (fact B1: 7 093 790 Hz) and the clocks of one frame (142 102, fact B1).
+const CLOCK_HZ: u64 = 7_093_790;
+const FRAME_CLOCKS: u32 = 142_102;
+
+static STATE: OnceLock<Mutex<FamilyState>> = OnceLock::new();
+
+struct InstanceRecord {
+    machine: Amiga,
+    /// What is pressed on each controller port (`JoyBits`), port 0 and 1.
+    joy: [u8; 2],
+    /// The file the serial port's output goes to (option `serial_out`).
+    serial_out: Option<std::path::PathBuf>,
+    paused: bool,
+    breakpoints: Vec<u64>,
+}
+
+struct FamilyState {
+    next_instance: MachineInstanceHandle,
+    instances: HashMap<MachineInstanceHandle, InstanceRecord>,
+}
+
+fn state() -> &'static Mutex<FamilyState> {
+    STATE.get_or_init(|| {
+        Mutex::new(FamilyState {
+            next_instance: 1,
+            instances: HashMap::new(),
+        })
+    })
+}
+
+fn option(
+    key: &str,
+    kind: MachineOptionKind,
+    default: Option<DebugValue>,
+    required: bool,
+    description: &str,
+) -> MachineOptionInfo {
+    MachineOptionInfo {
+        key: key.to_string(),
+        flag: key.replace('_', "-"),
+        short: None,
+        kind,
+        default,
+        required,
+        description: description.to_string(),
+    }
+}
+
+#[cfg(test)]
+fn profile() -> MachineProfile {
+    profile_for(Kind::A500)
+}
+
+fn profile_for(kind: Kind) -> MachineProfile {
+    let (chip_max, chip_default, slow_default, fast_default) = match kind {
+        Kind::A500 => (512, 512, 1024, 1024),
+        Kind::A500Plus => (1024, 1024, 0, 1024),
+        Kind::A1200 => (2048, 2048, 0, 2048),
+    };
+    MachineProfile {
+        machine_id: kind.id().to_string(),
+        display_name: match kind {
+            Kind::A500 => "Commodore Amiga 500",
+            Kind::A500Plus => "Commodore Amiga 500 Plus",
+            Kind::A1200 => "Commodore Amiga 1200",
+        }
+        .to_string(),
+        cpu_family: CpuFamily::M68k,
+        default_region: Some("pal".to_string()),
+        contract_version: MACHINE_PROFILE_CONTRACT_VERSION,
+        debug_capabilities: REQUIRED_MACHINE_DEBUG_CAPABILITIES.to_vec(),
+        capabilities: vec![
+            MachineCapability::Video,
+            MachineCapability::Audio,
+            MachineCapability::Disk,
+            MachineCapability::SaveState,
+            MachineCapability::Debug,
+        ],
+        media_kinds: vec![MediaKind::Disk],
+        options: vec![
+            option(
+                "rom_kickstart",
+                MachineOptionKind::File,
+                None,
+                true,
+                "Kickstart ROM image (256 or 512 KiB; 1.3, 2.04 or 1.2)",
+            ),
+            option(
+                "chip_ram",
+                MachineOptionKind::Int {
+                    min: Some(512),
+                    max: Some(chip_max),
+                },
+                Some(DebugValue::U64(chip_default)),
+                false,
+                match kind {
+                    Kind::A500 => "Chip RAM in KiB (OCS: 512)",
+                    Kind::A500Plus => "Chip RAM in KiB (ECS: 512 or 1024)",
+                    Kind::A1200 => "Chip RAM in KiB (AGA: 512, 1024 or 2048)",
+                },
+            ),
+            option(
+                "slow_ram",
+                MachineOptionKind::Int {
+                    min: Some(0),
+                    max: Some(1536),
+                },
+                Some(DebugValue::U64(slow_default)),
+                false,
+                "Slow (trapdoor) RAM at $C00000 in KiB, steps of 256",
+            ),
+            option(
+                "fast_ram",
+                MachineOptionKind::Int {
+                    min: Some(0),
+                    max: Some(8192),
+                },
+                Some(DebugValue::U64(fast_default)),
+                false,
+                "Fast RAM (one autoconfig Zorro II board) in KiB, a power of two from 64",
+            ),
+            family_api::ExecutionMode::option(
+                "accurate (the default): every device at its own rate; fast: a blit is busy for one colour clock and a disk transfer completes at its first word (the picture, audio and processor are the same)",
+            ),
+            option(
+                "rtc_time",
+                MachineOptionKind::Int {
+                    min: Some(0),
+                    max: None,
+                },
+                Some(DebugValue::U64(946_684_800)),
+                false,
+                "The clock chip's start time, Unix seconds UTC (default 2000-01-01 00:00:00)",
+            ),
+            option(
+                "serial_out",
+                MachineOptionKind::Text,
+                None,
+                false,
+                "A file the serial port's output is appended to (nothing is connected otherwise)",
+            ),
+        ],
+        key_names: key_names(),
+        axis_names: Vec::new(),
+        cpus: Vec::new(),
+    }
+}
+
+fn key_names() -> Vec<MachineKeyInfo> {
+    let mut keys: Vec<MachineKeyInfo> = amiga::keycodes::KEYS
+        .iter()
+        .map(|(name, _)| MachineKeyInfo::new(name))
+        .chain(
+            amiga::keycodes::JOYSTICK_KEYS
+                .iter()
+                .map(|(name, ..)| MachineKeyInfo::new(name)),
+        )
+        .collect();
+    let missing = family_api::set_key_chars(&mut keys, amiga::keycodes::KEY_CHARS);
+    debug_assert!(missing.is_empty(), "{missing:?}");
+    keys
+}
+
+fn metadata_for(region: Region, kind: Kind) -> MachineMetadata {
+    let ntsc = region == Region::Ntsc;
+    MachineMetadata {
+        machine_id: kind.id().to_string(),
+        model: Some(
+            match kind {
+                Kind::A500 => "A500 (OCS)",
+                Kind::A500Plus => "A500 Plus (ECS)",
+                Kind::A1200 => "A1200 (AGA, 68EC020)",
+            }
+            .to_string(),
+        ),
+        region: Some(if ntsc { "ntsc" } else { "pal" }.to_string()),
+        notes: vec!["Runs Kickstart and boots ADF disks (read and write, DF0-DF3); audio and sprites; keyboard, mouse, joystick, clock, PAL and NTSC".to_string()],
+        frame_rate: if ntsc { (7_159_090, 119_664) } else { (CLOCK_HZ as u32, FRAME_CLOCKS) },
+        // The 720 x 287 canvas is hires pixels on non-interlaced lines: a pixel is half as wide as it is tall on a 4:3 monitor (owner's decision 2026-12-04).
+        pixel_aspect: (1, 2),
+        ..MachineMetadata::default()
+    }
+}
+
+fn blob<'a>(roms: &'a [BinaryBlob], key: &str) -> Option<&'a [u8]> {
+    roms.iter()
+        .find(|b| b.key == key)
+        .map(|b| b.bytes.as_slice())
+}
+
+/// Builds the configuration from the request, refusing what the machine cannot represent with a message that names the option.
+fn config_from(req: &MachineCreateRequest, hashed: bool) -> Result<Config, String> {
+    let Some(kind) = Kind::from_id(&req.machine_id) else {
+        return Err(format!(
+            "unsupported machine id \"{}\" (this family supports {AMIGA_500}, {AMIGA_500_PLUS} and {AMIGA_1200})",
+            req.machine_id
+        ));
+    };
+    let region = match req.region.as_deref() {
+        None | Some("pal") => Region::Pal,
+        Some("ntsc") => Region::Ntsc,
+        Some(other) => {
+            return Err(format!("region \"{other}\": must be pal or ntsc"));
+        }
+    };
+    let kickstart = blob(&req.roms, "rom_kickstart")
+        .ok_or_else(|| "missing required binary blob: rom_kickstart".to_string())?;
+    let mut cfg = match kind {
+        Kind::A500 => Config::a500(kickstart.to_vec()),
+        Kind::A500Plus => Config::a500_plus(kickstart.to_vec()),
+        Kind::A1200 => Config::a1200(kickstart.to_vec()),
+    };
+    cfg.region = region;
+    cfg.execution = match family_api::ExecutionMode::from_options(&req.options)? {
+        Some(family_api::ExecutionMode::Fast) => amiga::Execution::Fast,
+        _ => amiga::Execution::Accurate,
+    };
+    for NamedValue { key, value } in &req.options {
+        match (key.as_str(), value) {
+            ("chip_ram", DebugValue::U64(v)) => {
+                cfg.chip_kib =
+                    u32::try_from(*v).map_err(|_| format!("chip_ram {v}: out of range"))?
+            }
+            ("slow_ram", DebugValue::U64(v)) => {
+                cfg.slow_kib =
+                    u32::try_from(*v).map_err(|_| format!("slow_ram {v}: out of range"))?
+            }
+            ("fast_ram", DebugValue::U64(v)) => {
+                cfg.fast_kib =
+                    u32::try_from(*v).map_err(|_| format!("fast_ram {v}: out of range"))?
+            }
+            ("chip_ram" | "slow_ram" | "fast_ram", other) => {
+                return Err(format!(
+                    "option {key}: expected a number of KiB, got {other:?}"
+                ));
+            }
+            ("execution_mode", _) => {
+                // read below by ExecutionMode::from_options
+            }
+            ("rtc_time", DebugValue::U64(v)) => {
+                cfg.rtc_time =
+                    i64::try_from(*v).map_err(|_| format!("rtc_time {v}: out of range"))?;
+            }
+            ("rtc_time", other) => {
+                return Err(format!(
+                    "option rtc_time: expected Unix seconds, got {other:?}"
+                ));
+            }
+            // Options the host passes for every machine and that mean nothing here.
+            _ => {}
+        }
+    }
+    cfg.validate_with(hashed)
+        .map_err(|e| format!("{e}; Kickstart SHA-1 {}", cfg.kickstart_sha1()))?;
+    Ok(cfg)
+}
+
+/// The option `serial_out`: a file the serial port's output is written to (appended as the program runs).
+fn serial_out_path(options: &[NamedValue]) -> Option<std::path::PathBuf> {
+    options
+        .iter()
+        .find_map(|o| match (o.key.as_str(), &o.value) {
+            ("serial_out", DebugValue::Text(t)) if !t.is_empty() => {
+                Some(std::path::PathBuf::from(t))
+            }
+            _ => None,
+        })
+}
+
+fn create_machine(
+    req: MachineCreateRequest,
+    hashed: bool,
+) -> Result<MachineCreateResponse, String> {
+    let cfg = config_from(&req, hashed)?;
+    let serial_out = serial_out_path(&req.options);
+    let region = cfg.region;
+    let kind = Kind::from_id(&req.machine_id).unwrap_or(Kind::A500);
+    let machine = if hashed {
+        Amiga::new(cfg)?
+    } else {
+        Amiga::new_unhashed(cfg)?
+    };
+    let mut st = state()
+        .lock()
+        .map_err(|_| "family state mutex poisoned".to_string())?;
+    let instance = st.next_instance;
+    st.next_instance = st.next_instance.wrapping_add(1).max(1);
+    st.instances.insert(
+        instance,
+        InstanceRecord {
+            machine,
+            joy: [0; 2],
+            serial_out,
+            paused: false,
+            breakpoints: Vec::new(),
+        },
+    );
+    Ok(MachineCreateResponse {
+        instance,
+        metadata: metadata_for(region, kind),
+    })
+}
+
+fn frame_rgb(m: &Amiga) -> Vec<u8> {
+    let (w, h) = m.frame_size();
+    let mut rgb = Vec::with_capacity(w * h * 3);
+    for p in m.frame() {
+        rgb.extend_from_slice(&[(p >> 16) as u8, (p >> 8) as u8, p as u8]);
+    }
+    rgb
+}
+
+fn read_memory(m: &Amiga, address: u64, len: u32) -> Vec<u8> {
+    (0..u64::from(len))
+        .map(|o| m.peek8(((address + o) & 0xFF_FFFF) as u32))
+        .collect()
+}
+
+fn write_memory(m: &mut Amiga, address: u64, bytes: &[u8]) -> u32 {
+    let mut n = 0;
+    for (o, b) in bytes.iter().enumerate() {
+        if m.poke8(((address + o as u64) & 0xFF_FFFF) as u32, *b) {
+            n += 1;
+        }
+    }
+    n
+}
+
+fn registers(m: &Amiga) -> RegisterSnapshot {
+    let (d, a, sr, pc) = m.registers();
+    let field = |name: String, value: u32, width_bits: u16| RegisterField {
+        bank: "main".to_string(),
+        name,
+        value: u64::from(value),
+        width_bits,
+    };
+    let mut registers = Vec::new();
+    for (i, v) in d.iter().enumerate() {
+        registers.push(field(format!("D{i}"), *v, 32));
+    }
+    for (i, v) in a.iter().enumerate() {
+        registers.push(field(format!("A{i}"), *v, 32));
+    }
+    registers.push(field("SR".to_string(), u32::from(sr), 16));
+    registers.push(field("PC".to_string(), pc, 32));
+    RegisterSnapshot {
+        cpu_family: CpuFamily::M68k,
+        registers,
+        flags: Vec::new(),
+    }
+}
+
+/// The drive number the host names (0 = DF0) as a unit.
+fn disk_unit(drive: u8) -> Result<usize, String> {
+    if drive < 4 {
+        Ok(usize::from(drive))
+    } else {
+        Err(format!("the Amiga has drives DF0 to DF3, not {drive}"))
+    }
+}
+
+/// The bytes of an ADF: a `.adz` (gzip) is not read yet.
+fn adf_bytes(name: Option<&str>, bytes: Vec<u8>) -> Result<Vec<u8>, String> {
+    let adz = name.is_some_and(|n| n.to_ascii_lowercase().ends_with(".adz"));
+    if adz || bytes.starts_with(&[0x1F, 0x8B]) {
+        return Err(
+            "an .adz (gzip) disk image is not supported yet: unpack it to an .adf".to_string(),
+        );
+    }
+    Ok(bytes)
+}
+
+fn unsupported(what: &str) -> String {
+    format!("unsupported: {what} (not in the Amiga's slices 1-3)")
+}
+
+fn handle_machine_command(
+    record: &mut InstanceRecord,
+    command: MachineCommand,
+) -> Result<MachineResponse, String> {
+    let m = &mut record.machine;
+    match command {
+        MachineCommand::GetClockHz => {
+            Ok(MachineResponse::ClockHz(u64::from(m.clock_and_frame().0)))
+        }
+        MachineCommand::GetFrameHz => Ok(MachineResponse::FrameHz(
+            if m.clock_and_frame().0 == CLOCK_HZ as u32 {
+                50
+            } else {
+                60
+            },
+        )),
+        MachineCommand::GetFrameRate => {
+            let (hz, clocks) = m.clock_and_frame();
+            Ok(MachineResponse::FrameRate(hz, clocks))
+        }
+        MachineCommand::Step => {
+            let cycles = m.step();
+            Ok(MachineResponse::Step(StepResult {
+                cycles,
+                pc: u64::from(m.pc()),
+                halted: m.stopped().is_some(),
+            }))
+        }
+        MachineCommand::IsHalted => Ok(MachineResponse::Halted(m.stopped().is_some())),
+        MachineCommand::GetPc => Ok(MachineResponse::Pc(u64::from(m.pc()))),
+        MachineCommand::SetPc { address } => {
+            m.set_pc(address as u32);
+            Ok(MachineResponse::Ack)
+        }
+        MachineCommand::Reset => {
+            m.reset()?;
+            Ok(MachineResponse::Ack)
+        }
+        MachineCommand::ReadMemory { address, len, .. } => {
+            Ok(MachineResponse::Memory(read_memory(m, address, len)))
+        }
+        MachineCommand::WriteMemory { address, bytes, .. }
+        | MachineCommand::LoadBytes { address, bytes } => Ok(MachineResponse::BytesWritten(
+            write_memory(m, address, &bytes),
+        )),
+        MachineCommand::RenderFrame => Ok(MachineResponse::Frame {
+            width: m.frame_size().0 as u32,
+            height: m.frame_size().1 as u32,
+            rgb: frame_rgb(m),
+        }),
+        MachineCommand::DrainAudio => {
+            // once a frame: the serial port's bytes go to the file
+            let bytes = m.take_serial_out();
+            if let (Some(path), false) = (&record.serial_out, bytes.is_empty()) {
+                use std::io::Write;
+                std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(path)
+                    .and_then(|mut f| f.write_all(&bytes))
+                    .map_err(|e| format!("serial_out {}: {e}", path.display()))?;
+            }
+            Ok(MachineResponse::AudioPcm {
+                channels: 2,
+                sample_rate: machine::AUDIO_SAMPLE_RATE,
+                samples: m
+                    .drain_audio()
+                    .into_iter()
+                    .map(|v| f32::from(v) / 32768.0)
+                    .collect(),
+            })
+        }
+        MachineCommand::KeyEvent { key, pressed } => {
+            if let Some(&(_, port, bit)) = amiga::keycodes::JOYSTICK_KEYS
+                .iter()
+                .find(|(n, ..)| n.eq_ignore_ascii_case(&key))
+            {
+                let p = usize::from(port);
+                record.joy[p] = if pressed {
+                    record.joy[p] | bit
+                } else {
+                    record.joy[p] & !bit
+                };
+                m.joystick(port, amiga::JoyBits(record.joy[p]));
+                Ok(MachineResponse::Ack)
+            } else if let Some(code) = amiga::keycodes::code(&key) {
+                m.key_event(code, pressed);
+                Ok(MachineResponse::Ack)
+            } else {
+                Err(format!("unknown key name \"{key}\" (see --list-keys)"))
+            }
+        }
+        MachineCommand::MouseMotion { dx, dy } => {
+            m.mouse_move(dx as i32, dy as i32);
+            Ok(MachineResponse::Ack)
+        }
+        MachineCommand::MouseButton { button, pressed } => {
+            match button {
+                HostMouseButton::Left => m.mouse_button(0, pressed),
+                HostMouseButton::Right => m.mouse_button(1, pressed),
+                HostMouseButton::Middle => m.mouse_button(2, pressed),
+                HostMouseButton::Other(_) => {}
+            }
+            Ok(MachineResponse::Ack)
+        }
+        MachineCommand::AxisEvent { .. } => Err("this machine has no analogue axes".to_string()),
+        MachineCommand::MouseWheel { .. }
+        | MachineCommand::SetBorder { .. }
+        | MachineCommand::SetPortWatches { .. } => Ok(MachineResponse::Ack),
+        MachineCommand::TakePortHit => Ok(MachineResponse::PortHit(None)),
+        MachineCommand::GetMediaSnapshot => Ok(MachineResponse::MediaSnapshot(MediaSnapshot {
+            tape: None,
+            disks: Vec::new(),
+            cartridge: None,
+        })),
+        MachineCommand::Debug(c) => handle_debug_command(record, c).map(MachineResponse::Debug),
+        MachineCommand::RequestInterrupt => Err(unsupported("RequestInterrupt")),
+        MachineCommand::WriteIo { .. } => {
+            Err("unsupported: the 68000 has no I/O port space".to_string())
+        }
+        MachineCommand::SaveState => m
+            .save_state()
+            .map(MachineResponse::StateBlob)
+            .map_err(|e| e.to_string()),
+        MachineCommand::LoadState { bytes } => {
+            m.load_state(&bytes).map_err(|e| e.to_string())?;
+            // the family's record of held joystick directions follows the restored ports
+            record.joy = [m.joystick_bits(0).0, m.joystick_bits(1).0];
+            Ok(MachineResponse::Ack)
+        }
+        MachineCommand::SaveSnapshot { .. } => Err(unsupported("snapshots")),
+        MachineCommand::AttachMedia {
+            slot: MediaSlot::Disk { drive },
+            bytes,
+            name,
+            ..
+        } => {
+            let unit = disk_unit(drive)?;
+            let bytes = adf_bytes(name.as_deref(), bytes)?;
+            // media given before the first frame was in the drive at power-on (no disk change); later ones are a user swapping disks
+            if m.frames() == 0 {
+                m.insert_disk_loaded(unit, bytes)?;
+            } else {
+                m.insert_disk(unit, bytes)?;
+            }
+            Ok(MachineResponse::Ack)
+        }
+        MachineCommand::DetachMedia {
+            slot: MediaSlot::Disk { drive },
+        } => {
+            m.eject_disk(disk_unit(drive)?);
+            Ok(MachineResponse::Ack)
+        }
+        MachineCommand::AttachMedia { .. } | MachineCommand::DetachMedia { .. } => {
+            Err("unsupported: the Amiga takes floppy disks (.adf) only".to_string())
+        }
+        MachineCommand::ExportDisk {
+            drive,
+            only_if_modified,
+        } => {
+            let unit = disk_unit(drive)?;
+            Ok(MachineResponse::DiskImage(if only_if_modified {
+                m.peek_dirty_disk(unit)
+            } else {
+                m.disk_image(unit)
+            }))
+        }
+        MachineCommand::MarkDiskSaved { drive } => {
+            m.mark_disk_saved(disk_unit(drive)?);
+            Ok(MachineResponse::Ack)
+        }
+        MachineCommand::ExportTape { .. }
+        | MachineCommand::Freeze
+        | MachineCommand::ExportCartridge
+        | MachineCommand::ExportPrinter => Err(
+            "unsupported: the Amiga has no tape, freezer, cartridge or printer here".to_string(),
+        ),
+    }
+}
+
+fn handle_debug_command(
+    record: &mut InstanceRecord,
+    command: DebugCommand,
+) -> Result<DebugResponse, String> {
+    match command {
+        DebugCommand::Pause => {
+            record.paused = true;
+            Ok(DebugResponse::Ack)
+        }
+        DebugCommand::Resume => {
+            record.paused = false;
+            Ok(DebugResponse::Ack)
+        }
+        DebugCommand::StepInstruction | DebugCommand::StepOver => {
+            record.machine.step();
+            Ok(DebugResponse::Ack)
+        }
+        DebugCommand::SetBreakpoint { address } => {
+            if !record.breakpoints.contains(&address) {
+                record.breakpoints.push(address);
+                record.breakpoints.sort_unstable();
+            }
+            Ok(DebugResponse::Ack)
+        }
+        DebugCommand::ClearBreakpoint { address } => {
+            record.breakpoints.retain(|bp| *bp != address);
+            Ok(DebugResponse::Ack)
+        }
+        DebugCommand::ClearAllBreakpoints => {
+            record.breakpoints.clear();
+            Ok(DebugResponse::Ack)
+        }
+        DebugCommand::ListBreakpoints => Ok(DebugResponse::Breakpoints(record.breakpoints.clone())),
+        DebugCommand::GetRegisters => Ok(DebugResponse::Registers(registers(&record.machine))),
+        DebugCommand::SetRegister { name, value } => {
+            if name.eq_ignore_ascii_case("pc") {
+                record.machine.set_pc(value as u32);
+                Ok(DebugResponse::Ack)
+            } else {
+                Err(format!("register {name} cannot be set yet (only PC)"))
+            }
+        }
+        DebugCommand::GetAddressSpaces => {
+            Ok(DebugResponse::AddressSpaces(vec![AddressSpaceInfo {
+                name: "main".to_string(),
+                addr_width_bits: 24,
+                bank_context: Vec::new(),
+            }]))
+        }
+        DebugCommand::ReadMemory { address, len, .. } => Ok(DebugResponse::Memory(read_memory(
+            &record.machine,
+            address,
+            len,
+        ))),
+        DebugCommand::WriteMemory { address, bytes, .. } => {
+            write_memory(&mut record.machine, address, &bytes);
+            Ok(DebugResponse::Ack)
+        }
+        // No 68000 disassembler is linked into the family yet: the words are shown as data.
+        DebugCommand::GetDisassembly { start, lines } => {
+            let mut cursor = start.unwrap_or_else(|| u64::from(record.machine.pc()));
+            let mut out = Vec::with_capacity(lines as usize);
+            for _ in 0..lines {
+                let bytes = read_memory(&record.machine, cursor, 2);
+                let text = format!("dc.w ${:02X}{:02X}", bytes[0], bytes[1]);
+                out.push(DisassemblyLine {
+                    address: cursor,
+                    bytes,
+                    text,
+                });
+                cursor += 2;
+            }
+            Ok(DebugResponse::Disassembly(out))
+        }
+        DebugCommand::GetMediaSnapshot => Ok(DebugResponse::MediaSnapshot(MediaSnapshot {
+            tape: None,
+            disks: Vec::new(),
+            cartridge: None,
+        })),
+        DebugCommand::GetChipSnapshots => {
+            Ok(DebugResponse::ChipSnapshots(Vec::<ChipSnapshot>::new()))
+        }
+        DebugCommand::OnCpu { cpu, command } => {
+            if cpu == "main" {
+                handle_debug_command(record, *command)
+            } else {
+                Err(format!(
+                    "unknown cpu \"{cpu}\" (this machine has only \"main\")"
+                ))
+            }
+        }
+        DebugCommand::GetMachineMetadata => Ok(DebugResponse::MachineMetadata(metadata_for(
+            record.machine.region(),
+            Kind::of(record.machine.model()),
+        ))),
+    }
+}
+
+fn family_list_profiles(_req: ListProfilesRequest) -> Result<ListProfilesResponse, String> {
+    family_api::guard::guarded_call("list_profiles", || {
+        Ok(ListProfilesResponse {
+            profiles: vec![
+                profile_for(Kind::A500),
+                profile_for(Kind::A500Plus),
+                profile_for(Kind::A1200),
+            ],
+        })
+    })
+}
+
+fn family_create_instance(req: MachineCreateRequest) -> Result<MachineCreateResponse, String> {
+    family_api::guard::guarded_call("create_instance", || create_machine(req, true))
+}
+
+fn family_destroy_instance(i: MachineInstanceHandle) -> Result<(), String> {
+    family_api::guard::guarded_call("destroy_instance", || {
+        let mut st = state()
+            .lock()
+            .map_err(|_| "family state mutex poisoned".to_string())?;
+        if st.instances.remove(&i).is_some() {
+            Ok(())
+        } else {
+            Err(format!("unknown machine instance handle {i}"))
+        }
+    })
+}
+
+fn family_instance_call(
+    i: MachineInstanceHandle,
+    req: MachineInstanceCallRequest,
+) -> Result<MachineInstanceCallResponse, String> {
+    family_api::guard::guarded_call("instance_call", || {
+        let mut st = state()
+            .lock()
+            .map_err(|_| "family state mutex poisoned".to_string())?;
+        let record = st
+            .instances
+            .get_mut(&i)
+            .ok_or_else(|| format!("unknown machine instance handle {i}"))?;
+        let response = handle_machine_command(record, req.command)?;
+        Ok(MachineInstanceCallResponse { response })
+    })
+}
+
+fn family_step(i: MachineInstanceHandle) -> u32 {
+    if family_api::guard::has_crashed() {
+        return 4;
+    }
+    family_api::guard::guarded("step", 4, || {
+        let Ok(mut st) = state().lock() else { return 0 };
+        // A stopped machine still advances the host's clock by a little so a paused or stalled run is not a busy loop.
+        st.instances.get_mut(&i).map_or(0, |r| {
+            r.machine
+                .step()
+                .max(if r.machine.stopped().is_some() { 4 } else { 0 })
+        })
+    })
+}
+
+fn family_halted(i: MachineInstanceHandle) -> bool {
+    if family_api::guard::has_crashed() {
+        return true;
+    }
+    family_api::guard::guarded("halted", true, || {
+        let Ok(st) = state().lock() else { return true };
+        st.instances
+            .get(&i)
+            .is_none_or(|r| r.machine.stopped().is_some())
+    })
+}
+
+fn family_pc(i: MachineInstanceHandle) -> u64 {
+    family_api::guard::guarded("pc", 0, || {
+        let Ok(st) = state().lock() else { return 0 };
+        st.instances
+            .get(&i)
+            .map_or(0, |r| u64::from(r.machine.pc()))
+    })
+}
+
+static FAMILY: FnFamily = FnFamily {
+    id: FAMILY_ID,
+    version: FAMILY_VERSION,
+    list_profiles: family_list_profiles,
+    create_instance: family_create_instance,
+    destroy_instance: family_destroy_instance,
+    instance_call: family_instance_call,
+    step: family_step,
+    halted: family_halted,
+    pc: family_pc,
+    step_frame: None,
+};
+
+/// The machines of this family, for the host to link in.
+#[must_use]
+pub fn family() -> &'static dyn MachineFamily {
+    &FAMILY
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use amiga::machine::{CANVAS_H, CANVAS_W};
+    use family_api::BinaryBlob;
+
+    fn rom(len: usize) -> BinaryBlob {
+        // A ROM whose reset vectors point at a loop: initial SSP $1000, initial PC $FC0008, `bra.s *` there.
+        let mut b = vec![0u8; len];
+        b[0..4].copy_from_slice(&0x1000u32.to_be_bytes());
+        b[4..8].copy_from_slice(&0x00FC_0008u32.to_be_bytes());
+        b[8..10].copy_from_slice(&0x60FEu16.to_be_bytes());
+        BinaryBlob {
+            key: "rom_kickstart".to_string(),
+            bytes: b,
+        }
+    }
+
+    fn request(options: Vec<NamedValue>) -> MachineCreateRequest {
+        MachineCreateRequest {
+            machine_id: AMIGA_500.to_string(),
+            region: None,
+            roms: vec![rom(262_144)],
+            options,
+        }
+    }
+
+    fn opt(key: &str, v: u64) -> NamedValue {
+        NamedValue {
+            key: key.to_string(),
+            value: DebugValue::U64(v),
+        }
+    }
+
+    fn call(i: MachineInstanceHandle, command: MachineCommand) -> MachineResponse {
+        family_instance_call(i, MachineInstanceCallRequest { command })
+            .expect("call")
+            .response
+    }
+
+    #[test]
+    fn the_a1200_profile_names_aga_and_defaults_to_2_mib_of_chip_ram() {
+        let p = profile_for(Kind::A1200);
+        assert_eq!(p.machine_id, "amiga-1200");
+        let chip = p.options.iter().find(|o| o.key == "chip_ram").unwrap();
+        assert_eq!(chip.default, Some(DebugValue::U64(2048)));
+        assert!(matches!(
+            chip.kind,
+            MachineOptionKind::Int {
+                max: Some(2048),
+                ..
+            }
+        ));
+        assert_eq!(
+            Kind::from_id("AMIGA-1200"),
+            Some(Kind::A1200),
+            "ids compare without case"
+        );
+        assert_eq!(
+            metadata_for(Region::Pal, Kind::A1200).machine_id,
+            "amiga-1200"
+        );
+    }
+
+    #[test]
+    fn the_plus_profile_allows_1_mib_of_chip_ram_and_the_plain_one_does_not() {
+        let chip = |p: &MachineProfile| {
+            p.options
+                .iter()
+                .find(|o| o.key == "chip_ram")
+                .map(|o| (o.kind.clone(), o.default.clone()))
+                .unwrap()
+        };
+        let (kind, def) = chip(&profile_for(Kind::A500Plus));
+        assert_eq!(profile_for(Kind::A500Plus).machine_id, "amiga-500plus");
+        assert_eq!(def, Some(DebugValue::U64(1024)));
+        assert!(matches!(
+            kind,
+            MachineOptionKind::Int {
+                max: Some(1024),
+                ..
+            }
+        ));
+        let (kind, _) = chip(&profile_for(Kind::A500));
+        assert!(matches!(
+            kind,
+            MachineOptionKind::Int { max: Some(512), .. }
+        ));
+    }
+
+    #[test]
+    fn profile_lists_amiga_500_with_stock_defaults() {
+        let p = profile();
+        assert_eq!(p.machine_id, "amiga-500");
+        assert_eq!(p.cpu_family, CpuFamily::M68k);
+        let default = |k: &str| {
+            p.options
+                .iter()
+                .find(|o| o.key == k)
+                .and_then(|o| o.default.clone())
+        };
+        assert_eq!(default("chip_ram"), Some(DebugValue::U64(512)));
+        assert_eq!(default("slow_ram"), Some(DebugValue::U64(1024)));
+        assert_eq!(default("fast_ram"), Some(DebugValue::U64(1024)));
+        assert!(
+            p.options
+                .iter()
+                .any(|o| o.key == "rom_kickstart" && o.required)
+        );
+    }
+
+    #[test]
+    fn create_refuses_unknown_kickstart_with_its_hash() {
+        // A 256 KiB image that is not a known Kickstart still runs (a probe ROM); the hash is reported when the configuration is refused.
+        let mut req = request(vec![opt("slow_ram", 100)]);
+        req.roms = vec![rom(262_144)];
+        let err = family_create_instance(req).unwrap_err();
+        assert!(err.contains("slow_kib 100"), "{err}");
+        assert!(err.contains("Kickstart SHA-1"), "{err}");
+        let mut req = request(Vec::new());
+        req.roms = vec![BinaryBlob {
+            key: "rom_kickstart".to_string(),
+            bytes: vec![0; 1000],
+        }];
+        assert!(
+            family_create_instance(req)
+                .unwrap_err()
+                .contains("1000 bytes")
+        );
+    }
+
+    #[test]
+    fn memory_options_reach_the_machine() {
+        let r = create_machine(
+            request(vec![opt("slow_ram", 512), opt("fast_ram", 0)]),
+            false,
+        )
+        .expect("create");
+        // $C00000 is slow RAM: 512 KiB present, so $C7FFFF is writable and $C80000 is not.
+        let MachineResponse::BytesWritten(n) = call(
+            r.instance,
+            MachineCommand::WriteMemory {
+                address: 0xC7_FFFF,
+                bytes: vec![0x5A],
+                space: None,
+            },
+        ) else {
+            panic!("expected BytesWritten");
+        };
+        assert_eq!(n, 1);
+        let MachineResponse::BytesWritten(n) = call(
+            r.instance,
+            MachineCommand::WriteMemory {
+                address: 0xC8_0000,
+                bytes: vec![0x5A],
+                space: None,
+            },
+        ) else {
+            panic!("expected BytesWritten");
+        };
+        assert_eq!(n, 0);
+        family_destroy_instance(r.instance).expect("destroy");
+    }
+
+    #[test]
+    fn reset_restores_the_overlay() {
+        let r = create_machine(request(Vec::new()), false).expect("create");
+        // After reset the ROM is overlaid at $0: its first long word is the initial SSP.
+        let rom_at_zero = |i| {
+            let MachineResponse::Memory(m) = call(
+                i,
+                MachineCommand::ReadMemory {
+                    address: 0,
+                    len: 4,
+                    space: None,
+                },
+            ) else {
+                panic!("memory")
+            };
+            m
+        };
+        let before = rom_at_zero(r.instance);
+        call(
+            r.instance,
+            MachineCommand::WriteMemory {
+                address: 0x100,
+                bytes: vec![1, 2, 3, 4],
+                space: None,
+            },
+        );
+        for _ in 0..50 {
+            call(r.instance, MachineCommand::Step);
+        }
+        call(r.instance, MachineCommand::Reset);
+        assert_eq!(rom_at_zero(r.instance), before);
+        let MachineResponse::Memory(m) = call(
+            r.instance,
+            MachineCommand::ReadMemory {
+                address: 0x100,
+                len: 4,
+                space: None,
+            },
+        ) else {
+            panic!("memory")
+        };
+        assert_eq!(m, vec![0, 0, 0, 0], "reset clears chip RAM");
+        family_destroy_instance(r.instance).expect("destroy");
+    }
+
+    #[test]
+    fn an_adf_of_the_wrong_size_names_its_size_in_the_error() {
+        let r = create_machine(request(vec![]), false).expect("create");
+        let Err(err) = family_instance_call(
+            r.instance,
+            MachineInstanceCallRequest {
+                command: MachineCommand::AttachMedia {
+                    slot: MediaSlot::Disk { drive: 0 },
+                    kind: MediaKind::Disk,
+                    name: Some("disk.adf".to_string()),
+                    bytes: vec![0; 819_200],
+                    options: Vec::new(),
+                },
+            },
+        ) else {
+            panic!("a short image was accepted");
+        };
+        assert!(err.contains("819200") && err.contains("901120"), "{err}");
+    }
+
+    #[test]
+    fn frame_has_the_canvas_size() {
+        let r = create_machine(request(Vec::new()), false).expect("create");
+        let MachineResponse::Frame { width, height, rgb } =
+            call(r.instance, MachineCommand::RenderFrame)
+        else {
+            panic!("frame")
+        };
+        assert_eq!((width as usize, height as usize), (CANVAS_W, CANVAS_H));
+        assert_eq!(rgb.len(), CANVAS_W * CANVAS_H * 3);
+        family_destroy_instance(r.instance).expect("destroy");
+    }
+
+    #[test]
+    fn keys_reach_the_machine_and_an_unknown_name_is_refused() {
+        let r = create_machine(request(vec![]), false).expect("create");
+        // a joystick key and a keyboard key are accepted
+        for key in ["Joy1Fire1", "KeyA", "Escape", "ArrowUp"] {
+            call(
+                r.instance,
+                MachineCommand::KeyEvent {
+                    key: key.to_string(),
+                    pressed: true,
+                },
+            );
+        }
+        let Err(err) = family_instance_call(
+            r.instance,
+            MachineInstanceCallRequest {
+                command: MachineCommand::KeyEvent {
+                    key: "Klingon".to_string(),
+                    pressed: true,
+                },
+            },
+        ) else {
+            panic!("an unknown key was accepted");
+        };
+        assert!(err.contains("Klingon"), "{err}");
+        let names: Vec<String> = key_names().into_iter().map(|k| k.name).collect();
+        assert!(names.iter().any(|n| n == "KeyA") && names.iter().any(|n| n == "Joy2Fire2"));
+    }
+
+    #[test]
+    fn a_state_saved_through_the_family_loads_back_and_a_bad_one_is_refused_by_name() {
+        let r = create_machine(request(vec![]), false).expect("create");
+        let MachineResponse::StateBlob(blob) = call(r.instance, MachineCommand::SaveState) else {
+            panic!("no state");
+        };
+        call(
+            r.instance,
+            MachineCommand::LoadState {
+                bytes: blob.clone(),
+            },
+        );
+        let mut bad = blob;
+        let n = bad.len() - 1;
+        bad[n] ^= 1;
+        let Err(err) = family_instance_call(
+            r.instance,
+            MachineInstanceCallRequest {
+                command: MachineCommand::LoadState { bytes: bad },
+            },
+        ) else {
+            panic!("a damaged state was accepted");
+        };
+        assert!(err.contains("CRC"), "{err}");
+    }
+
+    #[test]
+    fn execution_mode_fast_is_accepted_and_a_state_refuses_the_other_mode() {
+        let fast = NamedValue {
+            key: "execution_mode".to_string(),
+            value: DebugValue::Text("fast".to_string()),
+        };
+        let a = create_machine(request(vec![]), false).expect("create");
+        let MachineResponse::StateBlob(blob) = call(a.instance, MachineCommand::SaveState) else {
+            panic!("no state");
+        };
+        let f = create_machine(request(vec![fast]), false).expect("create fast");
+        let Err(err) = family_instance_call(
+            f.instance,
+            MachineInstanceCallRequest {
+                command: MachineCommand::LoadState { bytes: blob },
+            },
+        ) else {
+            panic!("a state of the other mode was accepted");
+        };
+        assert!(err.contains("execution mode"), "{err}");
+    }
+
+    #[test]
+    fn region_ntsc_changes_the_frame_rate_and_the_canvas() {
+        let mut req = request(vec![]);
+        req.region = Some("ntsc".to_string());
+        let r = create_machine(req, false).expect("create");
+        assert_eq!(r.metadata.frame_rate, (7_159_090, 119_664));
+        let MachineResponse::Frame { width, height, .. } =
+            call(r.instance, MachineCommand::RenderFrame)
+        else {
+            panic!("no frame");
+        };
+        assert_eq!((width, height), (720, 242));
+        let mut req = request(vec![]);
+        req.region = Some("secam".to_string());
+        assert!(create_machine(req, false).unwrap_err().contains("secam"));
+    }
+}

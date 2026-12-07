@@ -1,5 +1,5 @@
 //! `debug-log`: routes the application's `tracing` diagnostics to stdout or a
-//! file. Selected with `--plugin debug-log:<output>:<level>`; the only thing in
+//! file. Selected with `--debugger debug-log:<output>:<level>`; the only thing in
 //! the application that installs a `tracing` subscriber (Bevy's `LogPlugin` is
 //! disabled).
 
@@ -7,10 +7,10 @@ use std::fs::File;
 use std::io::Write;
 use std::sync::{Mutex, OnceLock};
 
-use plugin_api::{DebugValue, NamedValue};
+use family_api::{DebugValue, NamedValue};
 
 use super::Running;
-use super::api::{DebuggerPluginInfo, DebuggerPluginOptionInfo};
+use super::api::{DebuggerInfo, DebuggerOptionInfo};
 
 pub(super) const SELECTOR: &str = "debug-log";
 
@@ -221,26 +221,26 @@ fn init_tracing_subscriber_once(
     }
 }
 
-pub(super) fn describe() -> DebuggerPluginInfo {
-    DebuggerPluginInfo {
+pub(super) fn describe() -> DebuggerInfo {
+    DebuggerInfo {
         selector: SELECTOR.to_string(),
         display_name: "Debug log".to_string(),
         summary: "Routes retroclawd diagnostics to stdout or a log file.".to_string(),
         options: vec![
-            DebuggerPluginOptionInfo {
+            DebuggerOptionInfo {
                 key: "output".to_string(),
                 value_hint: "stdout|<path>".to_string(),
                 description:
                     "Log destination. In CLI shorthand this is the first bare :token after debug-log."
                         .to_string(),
             },
-            DebuggerPluginOptionInfo {
+            DebuggerOptionInfo {
                 key: "level".to_string(),
                 value_hint: "trace|debug|info|warn|error".to_string(),
                 description: "Maximum tracing level accepted by this sink (default info). In CLI shorthand this is the second bare :token after debug-log."
                     .to_string(),
             },
-            DebuggerPluginOptionInfo {
+            DebuggerOptionInfo {
                 key: "engine_level".to_string(),
                 value_hint: "trace|debug|info|warn|error".to_string(),
                 description: "Maximum level for the third-party engine stack (bevy, wgpu, naga, winit, audio); default warn, so level=debug shows the emulator's own diagnostics instead of shader-compiler chatter. Never more verbose than level."

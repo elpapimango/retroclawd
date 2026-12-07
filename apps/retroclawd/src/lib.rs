@@ -17,6 +17,7 @@ mod debuggers;
 mod dialogs;
 mod emu_thread;
 mod families;
+mod family_bridge;
 mod firmware;
 mod firmware_list;
 mod gui;
@@ -26,7 +27,6 @@ mod listing;
 mod media_set;
 mod overrides;
 mod playlist;
-mod plugin_bridge;
 mod romm;
 mod scripted;
 mod version;
@@ -40,12 +40,12 @@ use std::process::ExitCode;
 
 use app_config::AppConfig;
 use clap::{Command, CommandFactory, FromArgMatches, Parser, ValueEnum};
-use game_config::GameConfig;
-use machine::Region;
-use plugin_api::{
+use family_api::{
     BinaryBlob, CpuFamily, DebugValue, MachineCreateRequest, MachineOptionInfo, MachineOptionKind,
     MachineProfile, MediaKind, NamedValue,
 };
+use game_config::GameConfig;
+use machine::Region;
 
 /// `--firmware`: where ROM options nothing else names come from.
 #[derive(Copy, Clone, PartialEq, Eq, ValueEnum)]
@@ -120,7 +120,7 @@ fn parse_dump_range(s: &str) -> Result<(u32, u32), String> {
 /// already worked before `.prg` support existed. Fully machine-agnostic --
 /// this is the *only* change `.prg` support needed: the caller still
 /// drives the exact same generic `Machine::load`/`set_pc` calls every
-/// other `--program` file already goes through, no new plugin command or
+/// other `--program` file already goes through, no new family command or
 /// per-machine handling required (same "own format, own authoritative
 /// bytes, no override" precedent every other extension-sniffed media path
 /// here already follows, e.g. `.d64`'s own track/sector geometry).
@@ -166,10 +166,10 @@ fn resolve_program_load(path: &str, bytes: Vec<u8>, org: u16) -> Result<(u16, Ve
     Ok((real_org, bytes[2..].to_vec()))
 }
 
-/// Whether `--program name` goes to the machine plugin as `MediaKind::Program`: the machine declares it, runs a 68000 (a
+/// Whether `--program name` goes to the machine family as `MediaKind::Program`: the machine declares it, runs a 68000 (a
 /// GEMDOS executable is one; a 6502 machine's `.prg` is a load address and bytes) and the file is a GEMDOS program by its
 /// extension.
-fn program_goes_to_plugin(name: &str, media_kinds: &[MediaKind], cpu: &CpuFamily) -> bool {
+fn program_goes_to_family(name: &str, media_kinds: &[MediaKind], cpu: &CpuFamily) -> bool {
     let extension = Path::new(name)
         .extension()
         .and_then(|s| s.to_str())
@@ -190,7 +190,7 @@ fn normalize_cli_args() -> Vec<OsString> {
                 "-nb" => OsString::from("--no-border"),
                 "-so" => OsString::from("--show-overlay"),
                 "-lm" => OsString::from("--list-machine"),
-                "-lp" => OsString::from("--list-plugins"),
+                "-lf" => OsString::from("--list-families"),
                 _ => arg,
             }
         })
@@ -213,7 +213,7 @@ fn render_help_with_single_dash_aliases(cmd: &mut Command) -> String {
         ("      --no-border", "  -nb, --no-border"),
         ("      --show-overlay", "  -so, --show-overlay"),
         ("      --list-machine", "  -lm, --list-machine"),
-        ("      --list-plugins", "  -lp, --list-plugins"),
+        ("      --list-families", "  -lf, --list-families"),
     ];
     for (needle, replacement) in ALIASES {
         text = text.replace(needle, replacement);
@@ -234,14 +234,14 @@ fn help_requested(args: &[OsString]) -> bool {
 /// (as opposed to one supplied only via `--game-config`) must be that
 /// exact first token -- the same convention `git`/`cargo`/`docker` all use
 /// for their own leading subcommand-like positional. Needed before the
-/// real parse: which machine was selected decides which plugin-declared
+/// real parse: which machine was selected decides which family-declared
 /// options get merged into the `Command` that then does the real parse.
 fn prescan_machine_arg(args: &[OsString]) -> Option<String> {
     let first = args.get(1)?;
     let text = first.to_string_lossy();
     if text.starts_with('-') {
         // No positional machine: a `--game-config` may name it, and its
-        // plugin-declared options (and flags) then belong in the command too.
+        // family-declared options (and flags) then belong in the command too.
         prescan_game_config_machine(args)
     } else {
         Some(text.into_owned())
@@ -269,19 +269,19 @@ fn prescan_game_config_machine(args: &[OsString]) -> Option<String> {
 }
 
 #[cfg(feature = "debug")]
-/// Extracts every `--plugin VALUE` / `--plugin=VALUE` occurrence from raw
+/// Extracts every `--debugger VALUE` / `--debugger=VALUE` occurrence from raw
 /// argv without a full clap parse -- needed for the same reason as
-/// `prescan_machine_arg`: `--plugin machine=<path>` may itself select a
-/// dynamically-loaded machine plugin whose declared option schema the
+/// `prescan_machine_arg`: `--debugger machine=<path>` may itself select a
+/// dynamically-loaded machine family whose declared option schema the
 /// real `Command` needs to already have merged in before parsing.
-fn prescan_plugin_values(args: &[OsString]) -> Vec<String> {
+fn prescan_family_values(args: &[OsString]) -> Vec<String> {
     let mut values = Vec::new();
     let mut iter = args.iter().skip(1);
     while let Some(arg) = iter.next() {
         let text = arg.to_string_lossy();
-        if let Some(value) = text.strip_prefix("--plugin=") {
+        if let Some(value) = text.strip_prefix("--debugger=") {
             values.push(value.to_string());
-        } else if text == "--plugin"
+        } else if text == "--debugger"
             && let Some(next) = iter.next()
         {
             values.push(next.to_string_lossy().into_owned());
@@ -298,7 +298,7 @@ fn prescan_plugin_values(args: &[OsString]) -> Vec<String> {
     disable_help_flag = true
 )]
 struct CommonArgs {
-    /// Machine id to run (discovered from loaded plugins at startup). Must
+    /// Machine id to run (discovered from loaded families at startup). Must
     /// be the first argument when given directly, e.g. `retroclawd
     /// cpc6128 --rom cpc6128.rom`. Required for emulation, either here or
     /// as `machine` in --game-config.
@@ -309,15 +309,15 @@ struct CommonArgs {
     #[arg(long = "list-machine")]
     list_machine: bool,
 
-    /// Print the version, build number and git commit of retroclawd and of every machine plugin found, and exit.
+    /// Print the version, build number and git commit of retroclawd and of every machine family found, and exit.
     #[arg(short = 'V', long = "version")]
     show_version: bool,
 
-    /// Print discovered machine plugin libraries and the debuggers built into this
+    /// Print discovered machine family libraries and the debuggers built into this
     /// executable, and exit. For debuggers, includes selector names and options;
-    /// for machine plugins, includes each machine's own declared options.
-    #[arg(long = "list-plugins")]
-    list_plugins: bool,
+    /// for machine families, includes each machine's own declared options.
+    #[arg(long = "list-families")]
+    list_families: bool,
 
     /// Print the emulator hotkeys (action, key, what it does) and exit. With
     /// a machine id, shows that machine's table after `retroclawd.toml`'s
@@ -372,23 +372,23 @@ struct CommonArgs {
     source_base: Option<u32>,
 
     #[cfg(feature = "debug")]
-    /// Extra plugin selectors. Repeatable. Accepted forms:
+    /// Extra family selectors. Repeatable. Accepted forms:
     /// `debug-ui[:OPT[:OPT...]]`, `debug-log[:OPT[:OPT...]]`,
     /// `debug-zrcp[:OPT[:OPT...]]` (or legacy `debug-tcp[:OPT[:OPT...]]`),
     /// `debugger[:OPT[:OPT...]]` (legacy alias for `debug-ui`),
     ///
     /// Options use `:` as delimiter and are `KEY=VALUE` pairs.
     /// Examples:
-    /// `--plugin debug-log:./output.log:level=trace`
-    /// `--plugin debug-ui:port=9090`
-    #[arg(long = "plugin")]
-    plugin: Vec<String>,
+    /// `--debugger debug-log:./output.log:level=trace`
+    /// `--debugger debug-ui:port=9090`
+    #[arg(long = "family")]
+    family: Vec<String>,
 
     /// Optional standalone program to load instead of booting the ROM. A
     /// `.prg` path (case-insensitive) is auto-detected: its own real
     /// leading 2-byte little-endian load address is used instead of
     /// --org, and only the bytes after that header are loaded. Atari `.xex`
-    /// uses the Plugin's segmented INITAD/RUNAD loader, ignoring --org.
+    /// uses the Family's segmented INITAD/RUNAD loader, ignoring --org.
     /// Other extensions are loaded verbatim at --org.
     #[arg(long, conflicts_with_all = ["snapshot", "tape", "load_state"])]
     program: Option<String>,
@@ -407,7 +407,7 @@ struct CommonArgs {
     firmware: Option<FirmwareMode>,
 
     /// Per-game .toml config file supplying machine/region/media/
-    /// tape-speed, plus a `[options]` table for plugin-declared options
+    /// tape-speed, plus a `[options]` table for family-declared options
     /// (ROM paths, tape mode, etc.). Any of those also given directly on
     /// the command line overrides the same setting from this file, rather
     /// than conflicting with it.
@@ -415,7 +415,7 @@ struct CommonArgs {
     game_config: Option<PathBuf>,
 
     /// Persistent settings .toml file (shader/window/fullscreen/vsync/max-fps
-    /// choices, plus plugin-declared options flat in `[machines.<id>]`),
+    /// choices, plus family-declared options flat in `[machines.<id>]`),
     /// unlike --game-config's per-game scope. Auto-loaded as
     /// `retroclawd.toml` from the current directory if present -- this flag
     /// only overrides *which* file to load, so it's optional even when a
@@ -738,27 +738,27 @@ struct CommonArgs {
 }
 
 #[derive(Debug, Clone)]
-struct PluginRuntime {
-    debugger_plugins: Vec<debuggers::LaunchSelection>,
+struct FamilyRuntime {
+    debugger_list: Vec<debuggers::LaunchSelection>,
 }
 
 #[cfg(feature = "debug")]
-fn parse_plugin_value(raw: &str) -> plugin_api::DebugValue {
+fn parse_family_value(raw: &str) -> family_api::DebugValue {
     let trimmed = raw.trim();
     if trimmed.eq_ignore_ascii_case("true") {
-        return plugin_api::DebugValue::Bool(true);
+        return family_api::DebugValue::Bool(true);
     }
     if trimmed.eq_ignore_ascii_case("false") {
-        return plugin_api::DebugValue::Bool(false);
+        return family_api::DebugValue::Bool(false);
     }
     if let Ok(value) = trimmed.parse::<i64>() {
         return if value < 0 {
-            plugin_api::DebugValue::I64(value)
+            family_api::DebugValue::I64(value)
         } else {
-            plugin_api::DebugValue::U64(value as u64)
+            family_api::DebugValue::U64(value as u64)
         };
     }
-    plugin_api::DebugValue::Text(trimmed.to_string())
+    family_api::DebugValue::Text(trimmed.to_string())
 }
 
 #[cfg(feature = "debug")]
@@ -792,9 +792,9 @@ fn push_debugger_option(
     let (key, value) = if let Some((key, value)) = token.split_once('=') {
         let key = key.trim();
         if key.is_empty() {
-            return Err(format!("empty option key in --plugin token {token:?}"));
+            return Err(format!("empty option key in --debugger token {token:?}"));
         }
-        (key.to_string(), parse_plugin_value(value.trim()))
+        (key.to_string(), parse_family_value(value.trim()))
     } else {
         // Bare (KEY=VALUE-less) shorthand tokens are positional, counted
         // only among themselves (an explicit KEY=VALUE token elsewhere in
@@ -812,28 +812,28 @@ fn push_debugger_option(
             ("debug-ui" | "debug-zrcp", 0) => "port",
             _ => {
                 return Err(format!(
-                    "option {token:?} for --plugin {selector} must be KEY=VALUE (only the first {} positional token{} support shorthand)",
+                    "option {token:?} for --debugger {selector} must be KEY=VALUE (only the first {} positional token{} support shorthand)",
                     if selector == "debug-log" { 2 } else { 1 },
                     if selector == "debug-log" { "s" } else { "" }
                 ));
             }
         };
         *bare_position += 1;
-        (implied_key.to_string(), parse_plugin_value(token))
+        (implied_key.to_string(), parse_family_value(token))
     };
 
     selection
         .options
-        .push(plugin_api::NamedValue { key, value });
+        .push(family_api::NamedValue { key, value });
     Ok(())
 }
 
 #[cfg(feature = "debug")]
-/// Splits a `--plugin` selector's option tail on `:`, except that a Windows
+/// Splits a `--debugger` selector's option tail on `:`, except that a Windows
 /// drive prefix stays attached to its path: `C:\logs\out.log:debug` is two
 /// tokens (`C:\logs\out.log`, `debug`), not three (a single ASCII letter
 /// followed by a token starting with `\` or `/` is a drive letter).
-fn split_plugin_tokens(tail: &str) -> Vec<String> {
+fn split_family_tokens(tail: &str) -> Vec<String> {
     let mut parts = tail.split(':').peekable();
     let mut tokens = Vec::new();
     while let Some(part) = parts.next() {
@@ -853,12 +853,12 @@ fn split_plugin_tokens(tail: &str) -> Vec<String> {
 }
 
 #[cfg(feature = "debug")]
-fn apply_plugin_runtime(plugin_values: &[String]) -> Result<PluginRuntime, String> {
-    let mut runtime = PluginRuntime {
-        debugger_plugins: Vec::new(),
+fn apply_family_runtime(family_values: &[String]) -> Result<FamilyRuntime, String> {
+    let mut runtime = FamilyRuntime {
+        debugger_list: Vec::new(),
     };
 
-    for raw_selector in plugin_values {
+    for raw_selector in family_values {
         let selector = raw_selector.trim();
         if selector.is_empty() {
             continue;
@@ -867,11 +867,11 @@ fn apply_plugin_runtime(plugin_values: &[String]) -> Result<PluginRuntime, Strin
         if let Some((head, tail)) = selector.split_once(':')
             && let Some(debug_selector) = debuggers::canonical_selector(head.trim())
         {
-            let index = debugger_selection_index(&mut runtime.debugger_plugins, debug_selector);
+            let index = debugger_selection_index(&mut runtime.debugger_list, debug_selector);
             let mut bare_position = 0usize;
-            for token in split_plugin_tokens(tail) {
+            for token in split_family_tokens(tail) {
                 push_debugger_option(
-                    &mut runtime.debugger_plugins[index],
+                    &mut runtime.debugger_list[index],
                     debug_selector,
                     &mut bare_position,
                     &token,
@@ -884,42 +884,42 @@ fn apply_plugin_runtime(plugin_values: &[String]) -> Result<PluginRuntime, Strin
             let kind = kind.trim();
             let value = value.trim();
             if value.is_empty() {
-                return Err(format!("--plugin has empty value in {selector:?}"));
+                return Err(format!("--debugger has empty value in {selector:?}"));
             }
             if kind.eq_ignore_ascii_case("machine") {
                 return Err(format!(
-                    "--plugin {selector:?}: the machines are built into this program and are not loaded from files"
+                    "--debugger {selector:?}: the machines are built into this program and are not loaded from files"
                 ));
             }
             if debuggers::canonical_selector(kind).is_some() {
                 return Err(format!(
-                    "--plugin {selector:?}: the debuggers are built into retroclawd and are not loaded from files; use {kind}:KEY=VALUE for options"
+                    "--debugger {selector:?}: the debuggers are built into retroclawd and are not loaded from files; use {kind}:KEY=VALUE for options"
                 ));
             }
             return Err(format!(
-                "unsupported --plugin selector {:?}; expected machine=..., debug-ui[:...], debug-log[:...], debug-zrcp[:...], debug-tcp[:...] (legacy), or debugger[:...]",
+                "unsupported --debugger selector {:?}; expected machine=..., debug-ui[:...], debug-log[:...], debug-zrcp[:...], debug-tcp[:...] (legacy), or debugger[:...]",
                 kind
             ));
         }
 
         if let Some(debug_selector) = debuggers::canonical_selector(selector) {
-            debugger_selection_index(&mut runtime.debugger_plugins, debug_selector);
+            debugger_selection_index(&mut runtime.debugger_list, debug_selector);
             continue;
         }
 
         return Err(format!(
-            "unsupported --plugin selector {selector:?}; the machines are built into this program, the selectors are debug-ui[:...], debug-log[:...], debug-zrcp[:...] or debugger[:...]"
+            "unsupported --debugger selector {selector:?}; the machines are built into this program, the selectors are debug-ui[:...], debug-log[:...], debug-zrcp[:...] or debugger[:...]"
         ));
     }
 
     Ok(runtime)
 }
 
-/// Without the `debug` feature there are no `--plugin` selectors (the option does not exist).
+/// Without the `debug` feature there are no `--debugger` selectors (the option does not exist).
 #[cfg(not(feature = "debug"))]
-fn apply_plugin_runtime(_plugin_values: &[String]) -> Result<PluginRuntime, String> {
-    Ok(PluginRuntime {
-        debugger_plugins: Vec::new(),
+fn apply_family_runtime(_family_values: &[String]) -> Result<FamilyRuntime, String> {
+    Ok(FamilyRuntime {
+        debugger_list: Vec::new(),
     })
 }
 
@@ -935,9 +935,9 @@ fn build_machine_from_rom_blobs(
     machine_id: &str,
     region: Region,
     roms: Vec<BinaryBlob>,
-    options: Vec<plugin_api::NamedValue>,
-) -> Result<plugin_bridge::HostedMachine, String> {
-    plugin_bridge::create_hosted_machine(MachineCreateRequest {
+    options: Vec<family_api::NamedValue>,
+) -> Result<family_bridge::HostedMachine, String> {
+    family_bridge::create_hosted_machine(MachineCreateRequest {
         machine_id: machine_id.to_string(),
         region: Some(region_name(region).to_string()),
         roms,
@@ -960,7 +960,7 @@ pub(crate) fn write_png(path: &str, width: u32, height: u32, rgb: &[u8]) -> Resu
 /// directly on the command line overrides the same setting from the
 /// toml, rather than conflicting with it. Kept pure (no file IO, no clap)
 /// so the merge logic is unit-testable on its own. ROM paths are no
-/// longer resolved here -- they're plugin-declared `File`/`FileSet`
+/// longer resolved here -- they're family-declared `File`/`FileSet`
 /// options now, resolved by `resolve_machine_options` alongside every
 /// other machine-specific option.
 struct Resolved {
@@ -1053,8 +1053,8 @@ fn media_extension(path: &str) -> String {
 /// `resolved_options` gating on whether the "run" key is present at all
 /// (rather than a hardcoded machine-id list) is what makes this
 /// automatically CPC/C64-only: only profiles that actually declare a
-/// `run` option (`cpc_machine_plugin::cpc_options`,
-/// `c64_machine_plugin::machine_profile`) make `--run` exist as a
+/// `run` option (`cpc_family::cpc_options`,
+/// `c64_family::machine_profile`) make `--run` exist as a
 /// parseable flag at all -- clap itself rejects it with its own
 /// "unexpected argument" error for any other machine before this
 /// function ever runs.
@@ -1138,10 +1138,10 @@ fn resolve_auto_run_profile(
     }
 }
 
-/// Builds a `clap::Arg` for one plugin-declared machine option. No
+/// Builds a `clap::Arg` for one family-declared machine option. No
 /// `.required()`/`.default_value()` at the clap level for any kind --
 /// "was this explicitly given on the CLI" must stay distinguishable from
-/// "fall through to --game-config/retroclawd.toml/the plugin's own
+/// "fall through to --game-config/retroclawd.toml/the family's own
 /// default", which a clap-applied default would erase. `required`-ness
 /// and defaulting are both enforced afterward, in `resolve_one_machine_option`.
 fn machine_option_arg(info: &MachineOptionInfo) -> clap::Arg {
@@ -1267,7 +1267,7 @@ fn debug_value_from_i64(value: i64) -> DebugValue {
     }
 }
 
-/// One fully-resolved machine-plugin-declared option value: either a
+/// One fully-resolved machine-family-declared option value: either a
 /// scalar bound for `MachineCreateRequest::options`, or a path (or
 /// numbered set of paths) bound for `MachineCreateRequest::roms` once
 /// read from disk.
@@ -1280,7 +1280,7 @@ enum ResolvedOption {
 
 /// Resolves one declared option's value through the documented precedence
 /// chain: CLI flag > --game-config's `[options]` > retroclawd.toml's
-/// `[machines.<id>]` > the plugin's own declared default.
+/// `[machines.<id>]` > the family's own declared default.
 fn resolve_one_machine_option(
     info: &MachineOptionInfo,
     matches: &clap::ArgMatches,
@@ -1430,7 +1430,7 @@ fn validate_declared_option_keys(
     Ok(())
 }
 
-/// Every resolved plugin-declared option for the selected machine, split
+/// Every resolved family-declared option for the selected machine, split
 /// by destination: `values` bind `MachineCreateRequest::options`,
 /// `rom_paths` are `(blob_key, fs_path)` pairs still needing to be read
 /// from disk into `MachineCreateRequest::roms`.
@@ -1990,16 +1990,16 @@ pub fn run() -> ExitCode {
     }
 
     // Both prescans work off raw argv, without a full clap parse: which
-    // machine (if any) was selected decides which plugin-declared options
-    // the real `Command` below needs merged in, and `--plugin
+    // machine (if any) was selected decides which family-declared options
+    // the real `Command` below needs merged in, and `--debugger
     // machine=<path>` may itself be what makes that machine discoverable
-    // at all -- both must run before `plugin_bridge::startup_report`.
+    // at all -- both must run before `family_bridge::startup_report`.
     let machine_hint = prescan_machine_arg(&normalized_args);
     #[cfg(feature = "debug")]
-    let plugin_values = prescan_plugin_values(&normalized_args);
+    let family_values = prescan_family_values(&normalized_args);
     #[cfg(not(feature = "debug"))]
-    let plugin_values: Vec<String> = Vec::new();
-    let plugin_runtime = match apply_plugin_runtime(&plugin_values) {
+    let family_values: Vec<String> = Vec::new();
+    let family_runtime = match apply_family_runtime(&family_values) {
         Ok(runtime) => runtime,
         Err(e) => {
             eprintln!("{e}");
@@ -2007,7 +2007,7 @@ pub fn run() -> ExitCode {
         }
     };
 
-    let machine_report = plugin_bridge::startup_report();
+    let machine_report = family_bridge::startup_report();
     let hinted_options: &[MachineOptionInfo] = match (machine_hint.as_deref(), &machine_report) {
         (Some(id), Ok(report)) => report
             .profiles
@@ -2017,14 +2017,14 @@ pub fn run() -> ExitCode {
             .unwrap_or(&[]),
         _ => &[],
     };
-    // A named machine whose plugin cannot be found would otherwise surface as
+    // A named machine whose family cannot be found would otherwise surface as
     // clap rejecting that machine's options ("unexpected argument --rom").
     if let Some(id) = machine_hint.as_deref()
         && !help_requested(&normalized_args)
     {
         match &machine_report {
             Err(e) => {
-                eprintln!("machine plugin discovery failed: {e}");
+                eprintln!("machine family discovery failed: {e}");
                 return ExitCode::FAILURE;
             }
             Ok(report) if !report.profiles.iter().any(|p| p.machine_id == id) => {
@@ -2108,12 +2108,12 @@ pub fn run() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    if args.list_plugins {
+    if args.list_families {
         let debuggers = debuggers::built_in();
         let report = machine_report.as_ref().map_err(String::as_str);
         print!(
             "{}",
-            listing::plugins(report, &debuggers, listing::text_width())
+            listing::families(report, &debuggers, listing::text_width())
         );
         return ExitCode::SUCCESS;
     }
@@ -2166,7 +2166,7 @@ pub fn run() -> ExitCode {
             }
         }
         for warning in &report.warnings {
-            eprintln!("machine plugin scan warning: {warning}");
+            eprintln!("machine family scan warning: {warning}");
         }
         return ExitCode::SUCCESS;
     }
@@ -2216,16 +2216,16 @@ pub fn run() -> ExitCode {
         }
     };
     for warning in &startup.warnings {
-        tracing::warn!(target: "retroclawd.startup", "plugin scan warning: {warning}");
+        tracing::warn!(target: "retroclawd.startup", "family scan warning: {warning}");
     }
-    for plugin in &startup.plugins {
+    for family in &startup.families {
         tracing::info!(
             target: "retroclawd.startup",
             "machine family {}@{} [{}] -> {}",
-            plugin.plugin_id,
-            plugin.plugin_version,
-            plugin.source,
-            plugin.machine_ids.join(", ")
+            family.family_id,
+            family.family_version,
+            family.source,
+            family.machine_ids.join(", ")
         );
     }
 
@@ -2503,7 +2503,7 @@ pub fn run() -> ExitCode {
     let program = match &args.program {
         Some(path) => match inputs::load(path) {
             Ok(loaded)
-                if program_goes_to_plugin(
+                if program_goes_to_family(
                     &loaded.name,
                     &selected_media_kinds,
                     &selected_profile.cpu_family,
@@ -2638,7 +2638,7 @@ pub fn run() -> ExitCode {
             );
             return ExitCode::FAILURE;
         }
-        machine.set_disk_exit_policy(plugin_bridge::DiskExitPolicy {
+        machine.set_disk_exit_policy(family_bridge::DiskExitPolicy {
             save_to: disk_save_target(&args, path),
         });
     }
@@ -2669,7 +2669,7 @@ pub fn run() -> ExitCode {
         }
         machine.set_disk_exit_policy_for(
             1,
-            plugin_bridge::DiskExitPolicy {
+            family_bridge::DiskExitPolicy {
                 save_to: match (&args.disk_b_save, args.disk_writeback) {
                     (Some(save), _) => Some(std::path::PathBuf::from(save)),
                     (None, true) => Some(std::path::PathBuf::from(path)),
@@ -2710,7 +2710,7 @@ pub fn run() -> ExitCode {
             eprintln!("{e}");
             return ExitCode::FAILURE;
         }
-        machine.set_cartridge_exit_policy(plugin_bridge::CartridgeExitPolicy {
+        machine.set_cartridge_exit_policy(family_bridge::CartridgeExitPolicy {
             save_to: args.cartridge_save.as_ref().map(std::path::PathBuf::from),
         });
     }
@@ -2798,12 +2798,12 @@ pub fn run() -> ExitCode {
     // (PC = 0x0000, the Z80 power-on default) -- e.g. into ZX81/Spectrum BASIC.
 
     if args.headless {
-        if !plugin_runtime.debugger_plugins.is_empty() {
-            // Debugger plugins (including the `debug-log` sink) attach to the
+        if !family_runtime.debugger_list.is_empty() {
+            // Debugger families (including the `debug-log` sink) attach to the
             // GUI's emulation thread; a batch run has none, so say so rather
             // than silently producing no log.
             eprintln!(
-                "warning: --plugin debug-log/debug-ui/debug-zrcp selections are ignored with --headless (they attach to the GUI emulation thread)"
+                "warning: --debugger debug-log/debug-ui/debug-zrcp selections are ignored with --headless (they attach to the GUI emulation thread)"
             );
         }
         let typing = match &args.type_text {
@@ -2927,7 +2927,7 @@ pub fn run() -> ExitCode {
             max_fps,
             args.run_ahead,
             auto_run_profile,
-            plugin_runtime.debugger_plugins.clone(),
+            family_runtime.debugger_list.clone(),
             app_settings,
         );
         ExitCode::SUCCESS
@@ -3012,7 +3012,7 @@ fn disk_save_target(args: &CommonArgs, disk_path: &str) -> Option<std::path::Pat
 
 /// `--tape-save`'s target and format (from the extension), or an error for an
 /// extension that isn't a tape format the recorder can write.
-fn tape_save_policy(args: &CommonArgs) -> Result<Option<plugin_bridge::TapeExitPolicy>, String> {
+fn tape_save_policy(args: &CommonArgs) -> Result<Option<family_bridge::TapeExitPolicy>, String> {
     let Some(path) = &args.tape_save else {
         return Ok(None);
     };
@@ -3029,7 +3029,7 @@ fn tape_save_policy(args: &CommonArgs) -> Result<Option<plugin_bridge::TapeExitP
             "--tape-save {path}: the extension must be .cdt, .tzx or .voc (CPC), .tap (C64) or .p, .81 or .p81 (ZX81)"
         ));
     }
-    Ok(Some(plugin_bridge::TapeExitPolicy {
+    Ok(Some(family_bridge::TapeExitPolicy {
         save_to: std::path::PathBuf::from(path),
         format,
     }))
@@ -3141,7 +3141,7 @@ fn register_byte(regs: &[(&'static str, u64)], reg: &str) -> Option<u8> {
 }
 
 fn run_headless(
-    mut machine: plugin_bridge::HostedMachine,
+    mut machine: family_bridge::HostedMachine,
     args: &CommonArgs,
     machine_id: &str,
     mut typing: Option<Typing>,
@@ -3466,7 +3466,7 @@ mod tests {
     #[test]
     fn key_bindings_resolve_against_the_machines_key_names() {
         let names =
-            gui::keys::KeyNames::only(&plugin_api::key_infos(["KeyA", "SymShift", "Colon"]));
+            gui::keys::KeyNames::only(&family_api::key_infos(["KeyA", "SymShift", "Colon"]));
         let toml_text =
             "[keys]\nsemicolon = \"colon\"\n[machines.c64.keys]\ncaps_lock = \"symbol_shift\"";
         let config = app_config::parse(toml_text).unwrap();
@@ -3649,10 +3649,10 @@ mod tests {
     #[cfg(feature = "debug")]
     fn debug_log_shorthand_maps_output_then_level() {
         // The exact selector shape from a real bug report (relative Windows path).
-        let runtime = apply_plugin_runtime(&[r"debug-log:.\output.log:debug".to_string()]).unwrap();
-        let log = &runtime.debugger_plugins[0];
+        let runtime = apply_family_runtime(&[r"debug-log:.\output.log:debug".to_string()]).unwrap();
+        let log = &runtime.debugger_list[0];
         assert_eq!(log.selector, "debug-log");
-        let pairs: Vec<(&str, &plugin_api::DebugValue)> = log
+        let pairs: Vec<(&str, &family_api::DebugValue)> = log
             .options
             .iter()
             .map(|o| (o.key.as_str(), &o.value))
@@ -3662,9 +3662,9 @@ mod tests {
             vec![
                 (
                     "output",
-                    &plugin_api::DebugValue::Text(r".\output.log".into())
+                    &family_api::DebugValue::Text(r".\output.log".into())
                 ),
-                ("level", &plugin_api::DebugValue::Text("debug".into())),
+                ("level", &family_api::DebugValue::Text("debug".into())),
             ]
         );
     }
@@ -3672,26 +3672,26 @@ mod tests {
     #[cfg(feature = "debug")]
     fn windows_drive_letters_stay_attached_to_their_path() {
         assert_eq!(
-            split_plugin_tokens(r"C:\logs\out.log:debug"),
+            split_family_tokens(r"C:\logs\out.log:debug"),
             vec![r"C:\logs\out.log".to_string(), "debug".to_string()]
         );
         assert_eq!(
-            split_plugin_tokens("d:/x/out.log"),
+            split_family_tokens("d:/x/out.log"),
             vec!["d:/x/out.log".to_string()]
         );
         // A one-letter token that isn't followed by a path separator is just
         // a token (e.g. a one-letter level/value).
         assert_eq!(
-            split_plugin_tokens("a:b"),
+            split_family_tokens("a:b"),
             vec!["a".to_string(), "b".to_string()]
         );
         let runtime =
-            apply_plugin_runtime(&[r"debug-log:C:\logs\out.log:debug".to_string()]).unwrap();
-        let log = &runtime.debugger_plugins[0];
+            apply_family_runtime(&[r"debug-log:C:\logs\out.log:debug".to_string()]).unwrap();
+        let log = &runtime.debugger_list[0];
         assert_eq!(log.options[0].key, "output");
         assert_eq!(
             log.options[0].value,
-            plugin_api::DebugValue::Text(r"C:\logs\out.log".into())
+            family_api::DebugValue::Text(r"C:\logs\out.log".into())
         );
         assert_eq!(log.options[1].key, "level");
     }
@@ -4169,7 +4169,7 @@ mod tests {
         let info = enum_option("tape_mode", "tape-mode", &["caprice", "zesarux"], "caprice");
         let declared = [info.clone()];
 
-        // Nothing given anywhere: falls through to the plugin's own default.
+        // Nothing given anywhere: falls through to the family's own default.
         let matches = matches_for(&declared, &["retroclawd"]);
         let empty = HashMap::new();
         let resolved = resolve_one_machine_option(&info, &matches, &empty, &empty).unwrap();
@@ -4373,30 +4373,30 @@ mod tests {
     }
 
     #[test]
-    fn prg_goes_to_the_plugin_when_the_profile_declares_program() {
+    fn prg_goes_to_the_family_when_the_profile_declares_program() {
         let kinds = [MediaKind::Disk, MediaKind::Program];
         let st = &CpuFamily::M68k;
-        assert!(program_goes_to_plugin("hello.prg", &kinds, st));
-        assert!(program_goes_to_plugin("HELLO.PRG", &kinds, st));
-        assert!(program_goes_to_plugin("a/b/tool.ttp", &kinds, st));
-        assert!(program_goes_to_plugin("x.tos", &kinds, st));
+        assert!(program_goes_to_family("hello.prg", &kinds, st));
+        assert!(program_goes_to_family("HELLO.PRG", &kinds, st));
+        assert!(program_goes_to_family("a/b/tool.ttp", &kinds, st));
+        assert!(program_goes_to_family("x.tos", &kinds, st));
         assert!(
-            !program_goes_to_plugin("blob.bin", &kinds, st),
+            !program_goes_to_family("blob.bin", &kinds, st),
             "only GEMDOS programs"
         );
-        assert!(!program_goes_to_plugin("noextension", &kinds, st));
+        assert!(!program_goes_to_family("noextension", &kinds, st));
     }
 
     #[test]
     fn a_6502_machines_prg_stays_a_load_address_and_bytes_even_when_it_declares_program() {
         // The VIC-20 declares `Program` and wants the host to read the load address from the header.
         let kinds = [MediaKind::Program, MediaKind::Tape];
-        assert!(!program_goes_to_plugin(
+        assert!(!program_goes_to_family(
             "pattern.prg",
             &kinds,
             &CpuFamily::Mos6502
         ));
-        assert!(!program_goes_to_plugin(
+        assert!(!program_goes_to_family(
             "pattern.prg",
             &kinds,
             &CpuFamily::Z80
@@ -4406,12 +4406,12 @@ mod tests {
     #[test]
     fn prg_keeps_the_c64_path_when_it_does_not() {
         let kinds = [MediaKind::Disk, MediaKind::Tape];
-        assert!(!program_goes_to_plugin(
+        assert!(!program_goes_to_family(
             "hello.prg",
             &kinds,
             &CpuFamily::M68k
         ));
-        assert!(!program_goes_to_plugin("hello.prg", &[], &CpuFamily::M68k));
+        assert!(!program_goes_to_family("hello.prg", &[], &CpuFamily::M68k));
         // And the C64 path still reads the load address from the header.
         let (org, loaded) =
             resolve_program_load("game.prg", vec![0x01, 0x08, 0xAA], 0x4000).unwrap();

@@ -220,7 +220,7 @@ const TOTAL_RASTER_LINES: u32 = 312;
 const NTSC_CYCLES_PER_LINE: u32 = 65;
 const NTSC_TOTAL_RASTER_LINES: u32 = 263;
 
-/// How faithfully the VIC-II is modelled (the `vic_accuracy` plugin option of the machines that use it).
+/// How faithfully the VIC-II is modelled (the `vic_accuracy` family option of the machines that use it).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum VicAccuracy {
     /// The raster and the bad-line steal advance once per CPU instruction

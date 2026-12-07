@@ -2,7 +2,7 @@
 //! a time, as if it had been typed on the real keyboard.
 //!
 //! A retro machine has no clipboard, so "paste" means *typing*: each character
-//! becomes the machine key the plugin says types it (`MachineKeyInfo::chars`,
+//! becomes the machine key the family says types it (`MachineKeyInfo::chars`,
 //! the same table the symbolic keyboard layout uses), pressed and released with
 //! a pause between events so the machine's own keyboard scan sees every key.
 //! The planning (`plan`) is a pure function of the text and the key tables;
@@ -285,7 +285,7 @@ pub(crate) fn clipboard_text() -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plugin_api::MachineKeyInfo;
+    use family_api::MachineKeyInfo;
 
     fn key(name: &str, chars: &str) -> MachineKeyInfo {
         MachineKeyInfo {

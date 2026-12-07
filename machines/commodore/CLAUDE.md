@@ -4,11 +4,11 @@ Guidance for Claude Code (claude.ai/code) working in this repo.
 
 ## What this repository is
 
-The Commodore (VIC-20, C64, C128, drives) machine family of retroclawd, split out of the main repository (`elpapimango/retroclawd`, the application, referred to as "the host"). Everything here builds into `*_machine_plugin` shared libraries that the host application loads at run time. Shared crates (`machine`, `plugin-api`, `z80`, `mos6502`, `ay-3-8910`, `nec765`, `dsk`, `zx-tape`) come from `elpapimango/retroclawd-crates` as a git dependency pinned to a commit (`rev`); changing that rev means checking `docs/plugin-abi.md` in that repository. Directory layout is the same as in the host (tests find ROMs/software at `CARGO_MANIFEST_DIR/../../../roms|software`).
+The Commodore (VIC-20, C64, C128, drives) machine family of retroclawd, split out of the main repository (`elpapimango/retroclawd`, the application, referred to as "the host"). Everything here builds into `*_family` shared libraries that the host application loads at run time. Shared crates (`machine`, `family-api`, `z80`, `mos6502`, `ay-3-8910`, `nec765`, `dsk`, `zx-tape`) come from `elpapimango/retroclawd-crates` as a git dependency pinned to a commit (`rev`); changing that rev means checking `docs/plugin-abi.md` in that repository. Directory layout is the same as in the host (tests find ROMs/software at `CARGO_MANIFEST_DIR/../../../roms|software`).
 
 ## Commands
 
-- `cargo build --release --workspace` — builds the plugin libraries into `target/release/`
+- `cargo build --release --workspace` — builds the family libraries into `target/release/`
 - `cargo test --workspace` — all tests (ROM-gated tests skip when a ROM is absent; `-- --ignored` runs the slow real-firmware ones, use `--release`)
 - `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --all`
 - Private host: `CARGO_NET_GIT_FETCH_WITH_CLI=true` and git credentials for `github.com/elpapimango/retroclawd`
@@ -31,7 +31,7 @@ Tests cover exact-duration round trips, malformed headers/escapes, truncation,
 limits and C64-parser rejection. No C16/Plus4 firmware/reference run is claimed.
 
 `vic-i` and `vic20` implement a MOS 6560/6561 Machine with the
-existing NMOS `mos6502` Core and two `via6522` Chips. `vic20-machine-plugin`
+existing NMOS `mos6502` Core and two `via6522` Chips. `vic20-family`
 owns its Options, matrix-derived keys, shifted combos, debug contract and C ABI;
 `plugin-dlls/vic20` only exports its entry. Fast clocks Chips after an instruction,
 accurate on every CPU bus cycle, including dummy accesses. See `docs/vic20-gaps.md`
@@ -67,7 +67,7 @@ state API is unchanged. Wrong ROM/media/configuration and corrupt checkpoints
 fail before Machine mutation. Tape recording and analogue motor/rising-edge timing are absent.
 `vic20-cartridge` parses generic read-only ROMs (raw block extensions or addressed
 PRG/BIN/ROM), with VICE's mirrors and BLK1/2/3/5 ordering. The Machine owns mapping,
-expansion-conflict checks and reset on attach/eject; the Plugin reports cartridge
+expansion-conflict checks and reset on attach/eject; the Family reports cartridge
 status and uses the existing Media commands. State version 4 appends mapped-ROM
 identity; versions 1/2/3 still load with no cartridge. Both regional KERNALs start
 the tools-built cartridge through its real signature/vector; all four modes/Regions
@@ -347,8 +347,8 @@ The notes below were written in the host repository before the split and refer t
 - **C64 CPU port read-back (2026-10-16)**: `C64Bus::port01` masks the result with `0x3F`: the 6510 in the C64 has six port
   pins, bits 6 and 7 do not exist and read 0, so `PEEK(1)` is 55 (`$37`) in the standard configuration (c64-wiki "Memory
   Map"), not 247 as it was while those bits floated high. Found by the `rc-suite` C64 cases (BASIC `PRINT PEEK(1)`);
-  unit test `the_cpu_port_reads_back_only_its_six_pins`. `firmware.toml` is checked against each plugin's declared file options by
-  `firmware_toml_names_only_file_options_the_plugin_declares` in the `c64` and `c128` plugin crates.
+  unit test `the_cpu_port_reads_back_only_its_six_pins`. `firmware.toml` is checked against each family's declared file options by
+  `firmware_toml_names_only_file_options_the_family_declares` in the `c64` and `c128` family crates.
 - **`c64`** (`crates/machines/c64`) — thin, same shape as `zx81`/
   `zx-spectrum`: `mos6502::Cpu` + `C64Bus` (private to the crate, same
   "Bus impl stays internal, only the `Machine` impl is exported"
@@ -437,7 +437,7 @@ The notes below were written in the host repository before the split and refer t
   with only the CPU's own real cost, never the inflated total, since the
   raster generator's own timing must stay independent of the steal it
   reports (see that method's own doc comment).
-  **`vic_accuracy = line | cycle` (2026-10-12)**: plugin option / `--vic-accuracy` /
+  **`vic_accuracy = line | cycle` (2026-10-12)**: family option / `--vic-accuracy` /
   `C64::set_vic_accuracy(VicAccuracy)`. `line` (default) is the per-instruction model above. `cycle`
   runs `mos6502::Cpu::step` with `C64Bus::in_cpu` set so every bus cycle (`read`, `write`, or the
   core's `Bus::dummy_cycle`) calls `cpu_cycle`: one `tick_cycle` (VIC engine, tape, cartridge, CIA1/
@@ -455,7 +455,7 @@ The notes below were written in the host repository before the split and refer t
   program that flips RSEL in lines 248/255 opens the lower border through the whole machine
   (`cycle_tests::a_6502_program_opens_the_lower_border_in_cycle_mode_only`), which line mode cannot show.
   **PAL/NTSC (2026-10-11)**: `C64::set_region(machine::Region)` (called by the
-  plugin at creation from the host's `--region`, `retroclawd.toml`/game-config
+  family at creation from the host's `--region`, `retroclawd.toml`/game-config
   `region`; `Japan` counts as NTSC) switches `Vic::set_ntsc` (6567R8: 65 cycles x
   263 lines instead of 63 x 312; display window, bad-line range and sprite offsets
   are identical), both CIAs' TOD input (`Cia::set_ntsc`: 60 Hz mains from 1 022 727 Hz) and
@@ -472,7 +472,7 @@ The notes below were written in the host repository before the split and refer t
   (`parse(bytes) -> Crt { hardware_type, exrom_level, game_level, name, chips }`;
   header levels are 0 = low = active) and `c64::cartridge::Cartridge`
   (`C64::load_cartridge[_crt]`/`eject_cartridge`, host `--cartridge <file.crt>`,
-  `apply_media("crt")`, plugin `MediaKind::Cartridge` attach/detach). The
+  `apply_media("crt")`, family `MediaKind::Cartridge` attach/detach). The
   cartridge drives the EXROM/GAME lines in VICE's *active* sense (`(true,
   false)` 8K, `(true, true)` 16K, `(false, true)` Ultimax, `(false, false)`
   off) and `C64Bus::pla_cfg` folds them into the 6510 port bits as VICE's
@@ -551,7 +551,7 @@ The notes below were written in the host repository before the split and refer t
   shares the expansion port with `--reu` and `--cartridge`. Tests:
   `cartridge::tests` (6 new), `flash::tests` (5), `georam::tests` + `tests/georam.rs`,
   `bus::tests` (VIC view, freeze NMI through the cartridge vectors, flash
-  programming through the bus), plugin ABI tests for Freeze/ExportCartridge.
+  programming through the bus), family ABI tests for Freeze/ExportCartridge.
   **Serial, ethernet and printer (2026-10-12)**: new chip crates `acia-6551` (package
   `acia6551`: the 6551 with status/command/control registers, character timing from the
   programmed baud, receive overrun, TX/RX interrupt edges, programmed reset; `Mode::SwiftLink`
@@ -565,11 +565,11 @@ The notes below were written in the host repository before the split and refer t
   `C64Bus::rrnet` is `rrnet::RrNet` (chip + `loopback`; RR-Net mapping ignores offsets 0-1 and
   XORs the offset with 8) and `step` moves transmitted frames back into the receive queue when
   looping back. All expansion devices share `C64Bus::expansion_taken` (REU, GeoRAM, cartridge,
-  serial, RR-Net exclude each other). The plugin's `SerialNet` (`net.rs`) is the TCP side: a
+  serial, RR-Net exclude each other). The family's `SerialNet` (`net.rs`) is the TCP side: a
   thread dials out (`connect:host:port`, retried every 2 s) or accepts one peer on
   `127.0.0.1:port` (`listen:port`); `InstanceRecord::step` pumps bytes every 256 instructions
   and sets the carrier (DCD/DSR low) while a peer is connected, so a hang-up drops it.
-  **Printer**: with `--printer` (`printer` plugin option) `try_printer_trap` answers the
+  **Printer**: with `--printer` (`printer` family option) `try_printer_trap` answers the
   KERNAL's own serial routines `LISTEN $ED0C`, `SECOND $EDB9`, `CIOUT $EDDD`, `UNLSN $EDFE`
   (checked by their first two opcode bytes, identical on every committed KERNAL; the `$FFxx`
   jump-table entries and OPEN/CHKOUT's internal calls both land there) for devices 4/5, so
@@ -580,11 +580,11 @@ The notes below were written in the host repository before the split and refer t
   `acia6551` (9), `cs8900a` (8), `printer::tests` (3), `bus::tests` (RR-Net loopback and
   isolated, SwiftLink NMI, exclusion), `tests/peripherals.rs` against the real KERNAL
   (printer through OPEN/CHKOUT/CHROUT/CLOSE, a SwiftLink send+receive program, RR-Net product
-  ID through the window) and the plugin's `net::tests` (a real TCP peer echoing through a 6502
+  ID through the window) and the family's `net::tests` (a real TCP peer echoing through a 6502
   program, hang-up drops the carrier). Not verified: real SwiftLink terminal software, real
   RR-Net drivers (e.g. contiki) -- none available here.
   **True 1541 (`--true-drive --rom-1541 <16K>`, 2026-10-12)**: opt-in; the default stays the
-  instant fast-loader traps. `c64-machine-plugin/src/drive.rs::DriveLink` owns a `c1541::C1541`
+  instant fast-loader traps. `c64-family/src/drive.rs::DriveLink` owns a `c1541::C1541`
   and a `c1541::IecBus`; `InstanceRecord::step` runs the C64, then publishes its ATN/CLOCK/DATA
   outputs, catches the drive up by a fractional cycle account (drive 1 MHz vs C64 985 248 Hz)
   and propagates the wired-AND levels after every drive instruction -- the loop
@@ -596,7 +596,7 @@ The notes below were written in the host repository before the split and refer t
   and the track's GCR bytes are overwritten; leaving write mode decodes the track with
   `gcr::decode_track` (sync run + header + data block, checksums checked) and stores changed sectors
   into the `d64::D64` (`C1541::take_modified_disk_image`/`disk_image`/`mark_disk_saved`, wired
-  through the plugin's `ExportDisk`/`MarkDiskSaved`, so `--disk-save`/`--disk-writeback` work).
+  through the family's `ExportDisk`/`MarkDiskSaved`, so `--disk-save`/`--disk-writeback` work).
   The decoder ignores the last group's two trailing off-bytes: the DOS switches the head off right
   after the final byte loads, so they are clipped on real hardware too (found live: every real
   data block failed the checksum-group check until this). Proof: `real_dos_saves_a_file_onto_the_disk_through_the_write_head`
@@ -644,11 +644,11 @@ The notes below were written in the host repository before the split and refer t
   screen -- audio verified live), Boulder Dash `.t64` (Nostalgia intro; raster bars only in cycle
   mode) and the Attack of the Mutant Camels `.crt` (title screen). Accuracy: instruction
   granularity on both sides, no sub-instruction bus timing.
-  **Plugin errors now reach the user (2026-10-12)**: every plugin error used to collapse to a
-  status code on the host ("machine plugin call failed: 1 (unknown)"), hiding explanations such
+  **Family errors now reach the user (2026-10-12)**: every family error used to collapse to a
+  status code on the host ("machine family call failed: 1 (unknown)"), hiding explanations such
   as the `.nib` refusal. `RcCallResult::error_with_message` puts the text in the error payload
-  (all four machine plugins use it) and `plugin_bridge::decode_call_payload` shows and frees it;
-  a plugin that attaches nothing keeps the old message, so older plugins still work (an old host
+  (all four machine families use it) and `family_bridge::decode_call_payload` shows and frees it;
+  a family that attaches nothing keeps the old message, so older families still work (an old host
   would only leak the small buffer).
   **REU** (`--reu off|128|256|512`, `crate::reu::Reu`, `C64::attach_reu`):
   1700/1764/1750 on the expansion port, registers at `$DF00-$DF0A` (IO2),
@@ -702,7 +702,7 @@ The notes below were written in the host repository before the split and refer t
   measurement would mix neighbouring pulses; the pairing parity is picked by
   which gives widths nearest 362/510/680). `C64::arm_tape_recorder` presses
   RECORD (SENSE low) for a real-time SAVE; `recorded_tape` +
-  `c64_tape::write_tap` + the plugin's `ExportTape { "tap" }` give
+  `c64_tape::write_tap` + the family's `ExportTape { "tap" }` give
   `--tape-save out.tap`. Option `fast_tape_load` (default on; `false` plays
   every pulse and records the real routine). `--run` with a `.tap` types
   `LOAD`, Enter, then `RUN` (`AutoRunProfile::C64Tape`). Tests: `rom_format::tests`
@@ -714,7 +714,7 @@ The notes below were written in the host repository before the split and refer t
   KERNAL's SEARCHING/FOUND/LOADING messages are not printed by the trap, the
   trap does not move the real-time tape position.
   **Paddles and the 1351 mouse (2026-10-12)** (`crate::controllers::Controllers`,
-  plugin option `mouse = off|1351-port1|1351-port2|paddle-port1|paddle-port2`, keys
+  family option `mouse = off|1351-port1|1351-port2|paddle-port1|paddle-port2`, keys
   `Paddle<1|2><A|B><Dec|Inc|Fire>`): the SID's POTX/POTY (`$D419`/`$D41A`, in
   every mirror) read the control port(s) that CIA1 Port A bits 7:6 select --
   `%01` port 1, `%10` port 2, `%11` both in parallel (`controllers::parallel`,
@@ -728,7 +728,7 @@ The notes below were written in the host repository before the split and refer t
   pot step per 2000 cycles while held; A's fire is the port's Left line, B's
   Right. Button lines are ANDed into CIA1 Port A/B reads next to the joystick.
   Not in save states (transient input). Tests: `controllers::tests` (6), a
-  bus-level POT/CIA1 select test, and a plugin test through the real ABI.
+  bus-level POT/CIA1 select test, and a family test through the real ABI.
   Not verified: real paddle software, the 1351's exact count scaling
   (VICE's formula used as is).
   **Light pen and the SID model (2026-10-12)**: mouse mode `lightpen`
@@ -738,7 +738,7 @@ The notes below were written in the host repository before the split and refer t
   `$D014` = 51 + y, at most once per frame (cleared when the frame counter
   wraps), sets `$D019` bit 3 and requests the IRQ when `$D01A` bit 3 allows
   it; the registers are read-only to the CPU. A real pen's sensor lag is not
-  modelled. Plugin option `sid_model = 6581|8580` (`sid::SidModel`, default
+  modelled. Family option `sid_model = 6581|8580` (`sid::SidModel`, default
   6581): the 6581's filter never opens below ~220 Hz (reSID's measured
   `FCmin`), the 8580 keeps the 30 Hz floor, and the master-volume stage adds
   a DC term before multiplying by the volume (6581 0.10, 8580 0.01 of one
@@ -750,7 +750,7 @@ The notes below were written in the host repository before the split and refer t
   **Disk containers (2026-10-11)**: `crates/formats/g64` parses `GCR-1541` and
   decodes the bitstream back to a `.d64` (`G64::to_d64`: per half-track circular scan for the
   sync run, header block `0x08` and data block `0x07`, GCR 5-to-4 decode); `D64::parse_x64` strips
-  the 64-byte `43 15 41 64` header. The C64 plugin sniffs `.g64`/`.x64` next to `.d64`/`.d71`/`.d81`,
+  the 64-byte `43 15 41 64` header. The C64 family sniffs `.g64`/`.x64` next to `.d64`/`.d71`/`.d81`,
   `.nib` is a clear error, and `--run` treats them like `.d64`. `--disk x.g64 --disk-writeback`
   is refused (the decoded image would not round-trip raw tracks); use `--disk-save out.d64`.
   `--disk list.m3u` (`apps/retroclawd/src/playlist.rs`) attaches the first entry and the
@@ -776,7 +776,7 @@ The notes below were written in the host repository before the split and refer t
   17..1 then 19.., d71 adds side 2 outward from track 53, d81 header/BAM on
   track 40, interleave 1); a tape device saves through the tape trap. The modified image
   leaves through `C64::take_modified_disk_image`/`disk_image`/
-  `mark_disk_saved` and the plugin's `ExportDisk`/`MarkDiskSaved`, so
+  `mark_disk_saved` and the family's `ExportDisk`/`MarkDiskSaved`, so
   `--disk-save`/`--disk-writeback` and the save-disk hotkey work for the C64
   like for the CPC. The image is not part of save states (it stays external,
   so a state loaded after a SAVE keeps the disk as it is now). Tests:
@@ -837,7 +837,7 @@ The notes below were written in the host repository before the split and refer t
   error, not a guess). `.t64` is not a real bitstream at all (a directory
   container invented by an emulator) -- treated like `.prg`: its first
   `NORMAL`-type entry is poked straight into memory at its own stored
-  load address (`c64-machine-plugin`'s `AttachMedia` handler, no
+  load address (`c64-family`'s `AttachMedia` handler, no
   `TapePlayer` involved), never bit-banged, since inventing timing that
   was never real would be the lazy choice, not the honest one. Verified
   live through the real binary: a synthetic `.tap` boots a real KERNAL to
@@ -891,7 +891,7 @@ The notes below were written in the host repository before the split and refer t
   executes any of `$F49E`'s own instructions, same "never runs the real
   routine, only its real effect" principle the tape trap already
   established. `--disk` now accepts `.d64` for `--machine c64`
-  (`c64-machine-plugin`'s own `MediaKind::Disk` arm -- previously a bare
+  (`c64-family`'s own `MediaKind::Disk` arm -- previously a bare
   "isn't supported yet" stub).
   **`--run` auto-run scaffolding** (a new `run` `MachineOptionInfo`,
   mirroring CPC's own `--run`/autotype precedent in `apps/retroclawd/src/
@@ -904,7 +904,7 @@ The notes below were written in the host repository before the split and refer t
   handler does the line-pointer relink a subsequent `RUN` needs
   automatically, for free, since this goes through a real, autotyped
   BASIC command, not a raw poke. A raw `.prg`/`.t64` poke has no such
-  handler in the loop at all, so `c64-machine-plugin`'s new
+  handler in the loop at all, so `c64-family`'s new
   `finish_basic_program_load`/`relink_basic_program` synthesizes
   VARTAB/ARYTAB/STREND (`$2D`-`$32`) by hand first, mirroring real
   BASIC's own LINKPRG: walks the loaded program's real line-link format
@@ -917,7 +917,7 @@ The notes below were written in the host repository before the split and refer t
   **A real, live bug found and fixed getting the GUI side of this
   working, not just unit-tested**: an actual GUI run under this sandbox's
   own software (llvmpipe) rendering showed `LOAD"*",8,1`'s own keystrokes
-  never reaching the screen at all (confirmed via the debugger plugin's
+  never reaching the screen at all (confirmed via the debugger family's
   `/api/memory-bytes` endpoint dumping live screen RAM), while the
   *later*, multi-second-delayed `RUN` follow-up worked fine -- real
   GPU/shader-compile startup cost (independently documented already by
@@ -1056,7 +1056,7 @@ The notes below were written in the host repository before the split and refer t
   (`$2750`: `LDA $180F / AND #$20`), not assumed. `disk::Medium` (`D64`/`D71`) is the media abstraction:
   `gcr::SectorSource` builds tracks, `side` + `logical_track()` (physical track + 35 on side 2, which is
   how a `.d71` and the DOS number them) pick the data, `write_sector` commits the write head's output into
-  either image. `d71::D71::blank_formatted` makes an empty double-sided disk. Plugin: `drive_type`
+  either image. `d71::D71::blank_formatted` makes an empty double-sided disk. Family: `drive_type`
   (`1541|1570|1571`) + `rom_1541` (the matching ROM: 16K or 32K from `roms/c64/VC1570`/`VC1571`),
   `.d71` accepted on a 1570/1571 only. Proof (`crates/machines/c64/tests/real_1541.rs`, `--ignored`,
   release): the real 1571 and 1570 DOS list/load a `.d64` over IEC, load a file whose first sector is on
@@ -1081,8 +1081,8 @@ The notes below were written in the host repository before the split and refer t
   `C H R N` with `H` and the half of the image the data comes from both given by CIA Port A bit 0;
   one physical sector = two DOS sectors at `(cyl*2+half)*20 + 2*(R-1)`) and decodes written tracks
   back into the image (ID + data CRCs checked), so a **format (Write Track) works too**. `c1541::IecDrive`
-  is the trait the serial-bus wiring needs from any drive. Plugin: `drive_type` now also `1581`
-  (`c64-machine-plugin/src/drive.rs`: `DriveKind`, `Disk::{Gcr, D81}`, a `.d81` into a GCR drive or a
+  is the trait the serial-bus wiring needs from any drive. Family: `drive_type` now also `1581`
+  (`c64-family/src/drive.rs`: `DriveKind`, `Disk::{Gcr, D81}`, a `.d81` into a GCR drive or a
   `.d64`/`.d71` into the 1581 is a clear error). Proof (`real_1541.rs`, `--ignored`, release): the real
   1581 DOS lists a `.d81` and loads a 3000-byte file over IEC, SAVEs a file through the WD1770 (read back
   with the `d81` crate) and **formats a blank all-zero image with `N:FRESH,81`** (160 Write Track
@@ -1129,7 +1129,7 @@ The notes below were written in the host repository before the split and refer t
   character-ROM shadow only in VIC banks 0 and 2 (`sync_vic`); the MMU keeps the C128 hardware
   underneath (the VDC and the MMU registers vanish from view as on the real machine). *Video*: `render_frame`
   shows the VDC picture (line-doubled to 704x528 with a border, so the window is 4:3 like the CPC's) when the
-  40/80 DISPLAY key is held at reset (`set_80_columns`, plugin option `display = 80`), otherwise the VIC-IIe
+  40/80 DISPLAY key is held at reset (`set_80_columns`, family option `display = 80`), otherwise the VIC-IIe
   with the usual 32 px border. *Keyboard* (`keyboard.rs`): the C64 matrix plus three more columns
   selected by `$D02F` (keypad, ESC/TAB/ALT/HELP/LINE FEED/NO SCROLL, dedicated cursor block), CAPS LOCK
   sensed through 8502 port bit 6, the 40/80 key through the MMU. Joystick ports as on the C64
@@ -1144,7 +1144,7 @@ The notes below were written in the host repository before the split and refer t
   `$` from a real 1541 DOS. Real bugs found on the way: the Z80 BIOS entered C64 mode because MCR bits 5:4 read
   0 (the GAME/EXROM lines read high), BIOS visibility is `CR & 0xC0 == 0` (not tied to the I/O bit), and a
   VDC R31 write itself stores/advances the update address.
-  **`vic_accuracy = line | cycle` (2026-10-12)**: plugin option / `--vic-accuracy` / `C128::set_vic_accuracy`
+  **`vic_accuracy = line | cycle` (2026-10-12)**: family option / `--vic-accuracy` / `C128::set_vic_accuracy`
   (`vic_ii::VicAccuracy`, moved out of `c64` so both machines share it). `cycle` enables the same VIC-II cycle
   engine the C64 uses. While the **8502 runs at 1 MHz** the CPU steps with `C128Bus::in_cpu` set, so each bus cycle
   (`read`, `write`, the core's `dummy_cycle`) calls `cpu_cycle`: one `tick_cycle` (VIC engine, both CIAs, SID, VDC
@@ -1183,14 +1183,14 @@ The notes below were written in the host repository before the split and refer t
   disks), the external-function ROM slots (read as open bus),
   REU/cartridges/printer/datasette (the C64's expansion devices are not wired to the C128), and an
   automatic `LOAD` trap -- a disk needs `--true-drive` (see `drive-link` below), unlike the C64.
-- **`drive-link`** (`crates/machines/drive-link`, extracted 2026-10-12 from `c64-machine-plugin`) -- the
+- **`drive-link`** (`crates/machines/drive-link`, extracted 2026-10-12 from `c64-family`) -- the
   opt-in "true drive" as a library: `DriveLink` owns a `c1541::C1541` (1541/1570/1571) or `C1581`, an
   `IecBus` and the swap-gap/pending-disk logic, and steps the drive alongside any computer that implements
-  `IecHost` (`iec_output`, `set_iec_input`, `clock_hz` -- each plugin wraps its own machine in a small
+  `IecHost` (`iec_output`, `set_iec_input`, `clock_hz` -- each family wraps its own machine in a small
   adapter, since the trait cannot be implemented for a foreign type). `after_host_step(host, cycles)`
   replaces the old `after_c64_step`; `pack_drive_state`/`unpack_drive_state` are the `TDRV` save-state
-  container. The C64 and C128 plugins share it, so a drive fix (see `c1541`'s notes) applies to both.
-  `c128-machine-plugin` (`crates/plugins`) is modelled on the C64 plugin: five File options (`rom-basic`
+  container. The C64 and C128 families share it, so a drive fix (see `c1541`'s notes) applies to both.
+  `c128-family` (`crates/families`) is modelled on the C64 family: five File options (`rom-basic`
   32K, `rom-kernal` 16K, `rom-char` 8K, `rom-c64-basic`/`rom-c64-kernal` 8K), `display = 40|80`, `true_drive`/
   `drive_type` (default 1571)/`rom_1541`, key names from `c128_key_table` (the C64 names plus `Tab`, `Esc`,
   `Help`, `LineFeed`, `Alt`, `NoScroll`, `CapsLock`, `Display4080`, `Numpad*`, `ArrowUp/Down/Left/Right` on the
@@ -1211,10 +1211,10 @@ The notes below were written in the host repository before the split and refer t
   at once. `finish_basic_program_load` then relinks the line chain (as BASIC's LINKPRG does) and tells BASIC
   where the text ends: C128 BASIC 7.0 keeps its end-of-text pointer at **`$1210/$1211`** (found by diffing
   low memory before and after typing a line; its variables live in bank 1, so the C64's VARTAB/ARYTAB/STREND
-  are not it), C64 mode writes VARTAB/ARYTAB/STREND (`$2D-$32`) like the C64 plugin. The host sends a
+  are not it), C64 mode writes VARTAB/ARYTAB/STREND (`$2D-$32`) like the C64 family. The host sends a
   `--program` through that path only with `--run` (`HostedMachine::attach_program`; without `--run` it is
   still poked and jumped to as before): **this also fixed the plain C64, whose `--run --program x.prg` had
-  never worked** (the program was poked at power-on and wiped, or jumped to as code; the C64 plugin now has
+  never worked** (the program was poked at power-on and wiped, or jumped to as code; the C64 family now has
   the same `pending_program`, `$E5CD` idle test, relink only with `run`). Host profiles
   (`resolve_auto_run_profile`, machine id `c128`): disk in C128 mode -> `AutoRunProfile::C128Disk` types
   `RUN"*"` (BASIC 7 loads the first program and runs it); `.prg` -> `C128Run` types `RUN`; `mode = c64` with a
@@ -1226,7 +1226,7 @@ The notes below were written in the host repository before the split and refer t
   `--run --true-drive --rom-1541 roms/c64/VC1571 --disk "Mikes Maze 128.d64"` loaded and ran, and
   `--mode c64 --run --true-drive ... --disk "Donkey Kong (Ocean).D64"` typed `LOAD"*",8,1`, waited out the
   ~90 s load and then ran the game. Tests: `boot.rs` (`holding_the_commodore_key_at_power_on_boots_the_c64`,
-  `a_basic_program_poked_at_the_prompt_runs`), plugin tests for the held-back program and the relink, host
+  `a_basic_program_poked_at_the_prompt_runs`), family tests for the held-back program and the relink, host
   tests for the profile choice and the key sequences, and an exploration harness
   (`tests/drive.rs::probe_disk`, env `DISK`/`DRIVE`/`C64`/`COLS80`/`TYPE`/`SECONDS`). `software/c128/` holds
   TOSEC `.zip`s (`.d64`/`.d81`/`.prg`/`.lnx`/`.tap`); the host opens them directly (see "Zip and URL inputs" under `retroclawd`). A true-drive load is slow at the ordinary serial
@@ -1312,7 +1312,7 @@ The notes below were written in the host repository before the split and refer t
   kernal_load_trap` (see `c64`'s own bullet above) needed zero format-
   specific branching to support them, since `.d71`/`.d81` share the exact
   same real CBM DOS directory/file chain format `.d64` uses, just at a
-  different geometry. `c64-machine-plugin`'s `MediaKind::Disk` handler now
+  different geometry. `c64-family`'s `MediaKind::Disk` handler now
   extension-sniffs (`.d64`/`.d71`/`.d81`, defaulting to `.d64` when no
   filename is given) instead of unconditionally parsing as `.d64`;
   `--run`'s `C64Load` auto-run profile now also matches `.d71`/`.d81`

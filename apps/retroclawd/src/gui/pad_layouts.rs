@@ -91,7 +91,7 @@ mod tests {
 
     fn names(list: &[&str]) -> KeyNames {
         KeyNames {
-            machine: plugin_api::key_infos(list.iter().copied()),
+            machine: family_api::key_infos(list.iter().copied()),
             ..KeyNames::default()
         }
     }

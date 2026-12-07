@@ -781,7 +781,7 @@ const DIAG_CART: &str = "amstrad/software/diagnostics/AmstradDiag.cpr";
 const BLUE: [u8; 3] = [0, 0, 102];
 
 /// llopis/amstrad-diagnostics v1.3 (MIT), run as a GX4000 cartridge (the released `.cpr` has a malformed header, which the
-/// plugin repairs). It sets its colours with classic Gate Array writes -- which a Plus must honour -- tests the lower RAM
+/// family repairs). It sets its colours with classic Gate Array writes -- which a Plus must honour -- tests the lower RAM
 /// at power-on and prints the result in its success colour (cyan) or error colour (bright red).
 fn the_amstrad_diagnostics_cartridge_shows_its_menu_and_passes_the_lower_ram_test(
     env: &Env,

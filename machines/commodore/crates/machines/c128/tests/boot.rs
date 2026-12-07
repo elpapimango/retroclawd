@@ -189,7 +189,7 @@ fn holding_the_commodore_key_at_power_on_boots_the_c64() {
     assert!(text.contains("READY."), "{text}");
 }
 
-/// What the machine plugin does for `--run --program`: BASIC's cold start
+/// What the machine family does for `--run --program`: BASIC's cold start
 /// wipes the head of program memory, so a program poked before the boot is
 /// lost; poked at the prompt with `$1210` (BASIC 7's end-of-text pointer)
 /// set it lists and runs.

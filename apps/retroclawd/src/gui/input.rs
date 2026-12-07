@@ -171,7 +171,7 @@ pub(crate) enum AutoRunProfile {
     /// Type bare `RUN` + Enter -- for a `.prg`/`.t64` program already
     /// poked directly into memory (no LOAD statement needed at all, since
     /// there's no real KERNAL LOAD/BASIC command involved for either
-    /// format -- see `c64-machine-plugin`'s own `finish_basic_program_
+    /// format -- see `c64-family`'s own `finish_basic_program_
     /// load` doc comment for what already made this safe to `RUN`).
     C64Run,
     /// C128 mode with a `--true-drive` disk: type `RUN"*"` + Enter (BASIC 7
@@ -1217,7 +1217,7 @@ select = \"Joy1Fire2\"
 south = \"Joy1Fire1\"",
         )
         .unwrap();
-        let names = KeyNames::only(&plugin_api::key_infos(["Joy1Fire1", "Joy1Fire2"]));
+        let names = KeyNames::only(&family_api::key_infos(["Joy1Fire1", "Joy1Fire2"]));
         let (tx, rx) = std::sync::mpsc::channel();
         let mut app = App::new();
         app.insert_resource(InputTxRes(tx))
@@ -1280,7 +1280,7 @@ south = \"Joy1Fire1\"",
         use super::{InputTxRes, pad_input};
         use bevy::prelude::*;
 
-        let mut names = KeyNames::only(&plugin_api::key_infos([
+        let mut names = KeyNames::only(&family_api::key_infos([
             "Joy1Up",
             "Joy1Left",
             "Joy1Fire1",

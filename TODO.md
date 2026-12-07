@@ -43,7 +43,7 @@ a known defect with a cheap fix; each item says what would reopen it.
   details), the LED bits of C15. The probe tooling (`machines/sega/scenarios/mcd/`) is ready for each.
 - **Neo Geo:** nothing open on the raster lines (closed with MAME as a second reference); see `machines/snk/docs/neogeo-gaps.md` for sound details.
 - **`cargo clippy --workspace --all-targets -- -D warnings`:** about 135 lints remain on a newer toolchain, 128 of them "unnecessary `unsafe` block" in the
-  test modules of the `*-machine-plugin` crates (left from the C ABI), plus a few in `mcd-asic` tests and `neogeo`. A mechanical cleanup, not started.
+  test modules of the `*-family` crates (left from the C ABI), plus a few in `mcd-asic` tests and `neogeo`. A mechanical cleanup, not started.
 
 ## Test review: acid tests, not exhaustive validation (2026-10-17)
 
@@ -141,7 +141,7 @@ No real hardware is available, so these stay parked until someone has it; everyt
 ## Sega Mega Drive / Genesis (2026-10-24): working, accuracy work continues
 
 Done: the machine (68000 + Z80, VDP, YM2612, SN76489, I/O, pads), cartridges (mirroring, SSF2, battery SRAM, serial EEPROM boards,
-Sonic & Knuckles lock-on, TMSS), interlace modes 1 and 2 (single field output), save states, the plugin and its debugger (two CPUs),
+Sonic & Knuckles lock-on, TMSS), interlace modes 1 and 2 (single field output), save states, the family and its debugger (two CPUs),
 probes `p00`-`p50` (PAL V28/V30 DMA `p49*`, HBLANK flag `p50`) against Genesis Plus GX, PicoDrive, BlastEm and clownmdemu (and MAME as a tie-break for game logic), a manifest of
 31 scenarios (no `known-gap` since 2026-11-30), a 30-game RomM sweep (no stops, no crashes) and a frame comparison against Genesis Plus GX
 (`scenarios/batch_compare.py`: most games identical at most sampled frames, the rest differ in animation phase).
@@ -174,7 +174,7 @@ Open, each with what it needs:
 **Done:** shipped keymaps (uk, us, es, de, fr, sv, no, da, us-c64) with Atari ST bindings; Spectrum `\ | { } ~ [ ] (c)` and corrected symbol
 combos, CPC `~`; `ß Æ Œ` typed as two letters; the ISO key (`KC_NUBS`) bindable; the 8-bit Ataris need no per-language file (every ASCII
 punctuation key is declared); zip/RomM discs (`media_set.rs`); `.prg` on a 6502 machine that declares `Program` (VIC-20) no longer goes to the
-plugin as a program file; the VIC-20 manifest is closed (62/62) with goldens made by VICE 3.10 (hashes equal the pinned ones; recipe in
+family as a program file; the VIC-20 manifest is closed (62/62) with goldens made by VICE 3.10 (hashes equal the pinned ones; recipe in
 `rctools/scripts/capture_vic20_goldens.py`, note `+virtualdev` is `+trapdevice` in 3.10).
 
 **Atari 8-bit manifests closed (2026-10-30):** the Altirra ROMs come from the Atari800 sources (`atari800_roms_from_source.py`), the reference is
@@ -263,8 +263,8 @@ clock. Known limit: fast mode advances the MFP to an instruction's start time on
 
 **Per-family repositories and a shared-crates repository (2026-10-12, done).** Machine code left this repository:
 `retroclawd-sinclair` (ZX81, ZX Spectrum), `retroclawd-amstrad` (CPC family) and `retroclawd-commodore` (C64, C128,
-drives) each hold their machines, plugin libraries, chips/formats, ROMs and software with the full git history of
-those paths. The crates more than one repository uses (`machine`, `plugin-api` + its ABI policy, `z80`, `mos6502`,
+drives) each hold their machines, family libraries, chips/formats, ROMs and software with the full git history of
+those paths. The crates more than one repository uses (`machine`, `family-api` + its ABI policy, `z80`, `mos6502`,
 `ay-3-8910`, `nec765`, `dsk`, `zx-tape`) live together in `retroclawd-crates` (decision: keep them together rather
 than scatter them across the families), checked out here as `shared/`; the app uses them by path, the families pin
 a commit. The machine roadmaps moved with their repositories (their `TODO.md`). Follow-ups:
@@ -276,15 +276,15 @@ a commit. The machine roadmaps moved with their repositories (their `TODO.md`). 
   from a Linux debug build and passes unchanged on Linux release, Windows release and a GitHub runner, so the
   hashes do not depend on build profile or platform. Not covered: media loading, audio, GUI.
 - **DONE (2026-10-12)**: pin-bump script -- `tools/bump_pin.sh` (push the new commit in `shared/`, run it; `--push`
-  publishes the family commits): checks the commit is on GitHub, prints the plugin ABI/protocol constants and the
+  publishes the family commits): checks the commit is on GitHub, prints the family ABI/protocol constants and the
   shared-crate diff between the old and new rev, rewrites the `rev` in every family manifest and lockfile, runs each
   family's tests, commits, and records the new submodule commits here.
 - **DONE (2026-10-12)**: PowerShell entry points (`tools\*.ps1`, run the bash scripts through Git for Windows);
   checked on Windows (build and smoke test).
 - **DONE (2026-10-12)**: 6502 disassembly in the debugger. `mos6502::disassemble` (shared/) decodes all 256 opcodes and
-  assembles one instruction; the C64/C128 plugins return it from `GetDisassembly` (the C128 follows its running CPU, 8502
+  assembles one instruction; the C64/C128 families return it from `GetDisassembly` (the C128 follows its running CPU, 8502
   or Z80); the host's debugger had been showing `DB $xx` for *every* machine because `debugger.rs` disassembled with a
-  stub instead of asking the machine plugin -- it now uses the plugin's disassembly, picks the assembler (Z80 or 6502)
+  stub instead of asking the machine family -- it now uses the family's disassembly, picks the assembler (Z80 or 6502)
   from the machine's CPU family, and steps over `JSR` as well as `CALL`/`RST`. Verified live through the GUI and the
   debug-ui HTTP API on a C64 (real KERNAL idle loop, assemble-and-poke).
 - **DONE (2026-10-12)**: debugger follow-ups. (1) Z80 disassembly checked live on a ZX Spectrum (and ZX81/CPC). (2) Symbols:
@@ -292,7 +292,7 @@ a commit. The machine roadmaps moved with their repositories (their `TODO.md`). 
   `debug_symbols.rs` has built-in tables (C64/C128 KERNAL jump table, vectors, VIC/SID/CIA registers; Spectrum ROM entries
   and system variables) and `--symbols <file>` (repeatable; assembler listings, map files, VICE labels; path, URL or
   `zip#entry`) overrides them. (3) Z80 `JR`/`DJNZ` now show and accept the absolute target like 6502 branches
-  (`z80::disassemble::disassemble_at`/`assemble_one_at`, applied by the host so the family plugins did not change). (4) The
+  (`z80::disassemble::disassemble_at`/`assemble_one_at`, applied by the host so the family families did not change). (4) The
   ZRCP `assemble` help is CPU-agnostic and its test host accepts 6502 as well as Z80. Verified live under Xvfb on a C64
   (`JSR $FFD2 ; CHROUT`, user label beating a built-in) and a Spectrum (`CALL 0x0556 ; LD_BYTES`, `LD A,(0x5C78) ; FRAMES`).
   Not done: symbols are not used on the *input* side (`assemble JSR CHROUT`), per-game symbol files in `--game-config`,
@@ -379,13 +379,13 @@ a commit. The machine roadmaps moved with their repositories (their `TODO.md`). 
     `tools/smoke_test.sh --debug` passes for all seven (C64 with the real rev 3 KERNAL, C128 with the 318020-05 set);
     rerun on a fresh debug build of `025a2e6` (option check included): 7 of 7 ok, none skipped.
     Found on the way: `commodore/firmware.toml` named the options `rom_kernal`/`rom_basic`/`rom_char`/`rom_c64_*`, but
-    the plugins declare the keys `kernal`/`basic`/`char`/`c64_basic`/`c64_kernal` (only `rom_1541` has the prefix), so
+    the families declare the keys `kernal`/`basic`/`char`/`c64_basic`/`c64_kernal` (only `rom_1541` has the prefix), so
     `--firmware auto` filled nothing on the C64/C128 although `romm match` looked fine. Fixed in
     `retroclawd-commodore` `74f5b73` (pinned here). Also: the same dump can be listed twice on the server with one entry's file gone
     (`missing_from_fs`, content 404); `firmware_index` now skips such entries (it picked firmware 34 for the C128 KERNAL).
-    `romm match` and `--firmware auto` now flag an entry whose `option` the plugin does not declare as a file option
-    (`OPTION NOT DECLARED by the plugin (file options: ...)`, a stderr warning; unit test `an_entry_must_name_a_declared_file_option`).
-    Not done: a check in each family's own CI against its plugins' profiles. Hashes not in any family: CPC+ own firmware.
+    `romm match` and `--firmware auto` now flag an entry whose `option` the family does not declare as a file option
+    (`OPTION NOT DECLARED by the family (file options: ...)`, a stderr warning; unit test `an_entry_must_name_a_declared_file_option`).
+    Not done: a check in each family's own CI against its families' profiles. Hashes not in any family: CPC+ own firmware.
   - **Work-laptop networking (2026-10-16)**: both HTTP clients (`romm`, `file-loader`) honour `HTTP_PROXY`/`HTTPS_PROXY`/
     `NO_PROXY` and now use the **system certificate store** (`rustls-tls-native-roots`), because Zscaler re-signs TLS and
     the bundled Mozilla roots failed with `invalid peer certificate: UnknownIssuer`. HTTP errors show their cause chain.
@@ -436,7 +436,7 @@ a commit. The machine roadmaps moved with their repositories (their `TODO.md`). 
   (letters, digits, Space, `.`, Enter) and the 15 shifted symbols pulls exactly its matrix line(s) low (the positions are read from
   the ROM's own key tables at 0x007E and 0x00A5), and typed `PRINT 12`, `12*34`, `1.5+1` and `7-2*3` run in the ROM. This found that the
   ZX81's `.` key had no name and the shifted symbols (`+ - * / = ( ) : ; ? , " $ < >`) were not reachable, so BASIC could not be
-  typed or pasted; both are fixed in the plugin (`Period` and the combo keys, see the sinclair CLAUDE.md), and `--type-delay` was added
+  typed or pasted; both are fixed in the family (`Period` and the combo keys, see the sinclair CLAUDE.md), and `--type-delay` was added
   because the ROM drops keys typed faster than about 160 ms.
   **ZX81 (2026-10-16): 24 cases passing, no gaps**, after the keyboard ones: RAMTOP for `--ram-kb` 1/2/16/32/56 (4400h, 4800h, then
   8000h: ZXDOCS says the ROM's detection ends at 8000h), the first and last cell of the 16K/32K/56K machines are separate RAM (the
@@ -460,7 +460,7 @@ a commit. The machine roadmaps moved with their repositories (their `TODO.md`). 
   takes minutes at the real 307 bit/s), tape position in `.state` files, `.wav` / `.tzx` input, ZX80.
 - **DONE (2026-10-16): flaky host tests fixed.** `inputs::tests::cleanup_removes_the_unzipped_files` asserted that the process-wide
   input loader holds no unpacked files right after `cleanup()`, which any parallel test unpacking a zip broke: the zip tests of
-  `inputs::tests` now take one lock (`serial()`). `plugin_bridge`'s bogus-library test set `RETROCLAWD_MACHINE_PLUGIN_DIRS` while
+  `inputs::tests` now take one lock (`serial()`). `family_bridge`'s bogus-library test set `RETROCLAWD_MACHINE_PLUGIN_DIRS` while
   other tests could initialise the shared machine catalog (and another test removed the same variable): discovery now has
   `discover_runtime_catalog_from(candidates, explicit, searched_dirs)` and the test calls it with the file, no environment
   variable at all. 30 parallel runs of the 279 tests: 0 failures (about one in three failed before).
@@ -482,10 +482,10 @@ a commit. The machine roadmaps moved with their repositories (their `TODO.md`). 
   - ZX81 follow-ups: an opt-in **fast-load trap** (`--fast-tape-load`), the **tape position in `.state` files**, and **bit 6 of
     port 0xFE** as the 50/60 Hz flag (`--region ntsc` gets the ROM's 31-line margin). `.tzx`/`.pzx`/`.csw`/`.voc`/`.wav` input
     for the ZX81 followed (see the next entry).
-  - **`firmware.toml` option check in every family's CI**: each plugin crate has the unit test
-    `firmware_toml_names_only_file_options_the_plugin_declares` (it reads the family's `firmware.toml` and checks every `option`
-    against the plugin's declared file options; mutation-checked with the old `rom_kernal` bug). A machine id in the manifest
-    that no plugin serves is still not caught.
+  - **`firmware.toml` option check in every family's CI**: each family crate has the unit test
+    `firmware_toml_names_only_file_options_the_family_declares` (it reads the family's `firmware.toml` and checks every `option`
+    against the family's declared file options; mutation-checked with the old `rom_kernal` bug). A machine id in the manifest
+    that no family serves is still not caught.
 - **DONE (2026-10-16): the remaining queue -- 128K variants, the ZX80 layout, the C64 dead test, host gaps.**
   - Suite: every 128K-family ROM variant (128K, +2, 4.02, Derby 1.4) pages both 16K halves at 0x0000 exactly as the file holds them (the
     boot/frame-interrupt case already covered each); the C64 dead test (crystalct/C64UnifDiagCart's modified 781220 ROM, fetched by
@@ -493,20 +493,20 @@ a commit. The machine roadmaps moved with their repositories (their `TODO.md`). 
     Commodore's, so it is never committed or redistributed) boots from an Ultimax `.crt` and prints OK for the zero page and the stack
     page (about 50 s in a debug build). Its full cycle and the unified cartridge's mode switch were done on 2026-10-17 (below).
   - ZX80: `zx81-snapshot::parse_o`/`write_o` (`.o` = memory from 0x4000 up to `E_LINE` at offset 0x0A, no name; a file that disagrees
-    with its own `E_LINE` is refused) and the ZX81 plugin now names a ZX80 program as such and refuses it ("no ZX80 is emulated"). A
+    with its own `E_LINE` is refused) and the ZX81 family now names a ZX80 program as such and refuses it ("no ZX80 is emulated"). A
     ZX80 machine needs its own 4K ROM (none is in RomM) and is a separate project.
   - Host (see CLAUDE.md "Per-run settings, per-game file names..."): screenshots/quick-save states named after the game, `--hotkey
     ACTION=CHORD`, `[keys]`/`layout`/`symbols` in `--game-config`, symbol names in the debugger's `assemble`, and a toast + hold when a
-    plugin crashes. **Since (same day):** `--headless --frames N --at FRAME:ACTION[=FILE]` runs the hotkey/dialog actions headless
+    family crashes. **Since (same day):** `--headless --frames N --at FRAME:ACTION[=FILE]` runs the hotkey/dialog actions headless
     (`scripted.rs`, reusing `HostControl::apply`; failures exit 1), and `SymbolTable::substitute` folds `NAME+1`/`NAME-$10` and
     `#<NAME`/`#>NAME`. **Still open:** hotkeys that need a window (`--at pause` etc. are refused), drag and drop, recent files, a second drive, pad buttons
     as hotkey triggers, dead keys/non-ASCII. (The live crash test was added afterwards: the stub panics on a `crash-now` key, run in a child copy of the test binary.)
 - **DONE (2026-10-17): version info, the 6581 question and AmstradDiag's sound test.**
-  - **Version info**: `retroclawd --version` (`-V`), the top of `--help`, `--list-plugins` and the overlay's `version` panel (hotkey `version`,
+  - **Version info**: `retroclawd --version` (`-V`), the top of `--help`, `--list-families` and the overlay's `version` panel (hotkey `version`,
     default `shift+f9`; `--show-overlay ...:version`) show the version, **build number** (commits in the repository up to the one built from),
-    git **commit** and its date, and `dirty` for uncommitted changes -- for the host and for each machine plugin, each from the repository it was
-    built in. New shared crate `build-info` (stamps at build time, `version_tag!()`/`build_info!()`); a plugin carries the stamp in its
-    descriptor's existing `version` string, so there is no ABI change and an older plugin shows its plain version. See the "Version info"
+    git **commit** and its date, and `dirty` for uncommitted changes -- for the host and for each machine family, each from the repository it was
+    built in. New shared crate `build-info` (stamps at build time, `version_tag!()`/`build_info!()`); a family carries the stamp in its
+    descriptor's existing `version` string, so there is no ABI change and an older family shows its plain version. See the "Version info"
     paragraph of `CLAUDE.md`.
   - **6581 BAD in the standard diagnostic is the missing test plug, not the SID.** Its SID test (`$8CB0`) reads POTX and POTY five times and
     wants both in `$50-$8F`, which its test plug (paddle resistors) provides; open control ports read `$FF`, here and on a real C64. With a
@@ -520,9 +520,9 @@ a commit. The machine roadmaps moved with their repositories (their `TODO.md`). 
     appears exactly from its step) and is mutation-checked (PSG clock divisor).
 - **DONE (2026-10-17): the unified diagnostic cartridge's mode switch, and the dead test's real length.** The board (crystalct's C64 Unified Diagnostic Cartridge) is the modified dead test in Ultimax mode plus a flip-flop: after its first cycle the dead test copies a routine to `$0334` that writes `$01` to `$DE00` and jumps to the KERNAL's reset routine, the flip-flop turns the cartridge into an ordinary 8K one, the KERNAL finds `CBM80` and the *standard* diagnostic (rev 586220++, first 8K of the 32K EPROM image) starts. Without that switch the emulator's `JMP $FCE2` landed inside the dead test's own ROM and ran garbage. New mapper `Mapper::UnifiedDiag` (`crates/machines/c64/src/cartridge.rs`), CRT hardware type `0xC640` (our own number: the board has no `.crt` type; chips: 8K at `$8000` = standard diagnostic, 8K at `$E000` = dead test; the header's EXROM/GAME levels = the JPE/JPG start mode), an I/O1 write sets the mode from data bit 0 (1 = 8K, 0 = Ultimax; read off the dead test's routine, there is no schematic here), a reset returns to the start mode, the mode rides in the save state. Tests: two unit tests, a real-KERNAL test with a synthetic Ultimax half and CBM80 half (mutation-checked: removing the `$DE00` handler fails it), and the suite case that runs the real 32K image (`tools/fetch_diagnostics.sh` now fetches `unified_32k.bin`). **What the real run shows** (30 s in a release build): the dead test finishes zero page, stack, screen RAM, colour RAM, the low-RAM test and the sound test by about frame 5000, the switch comes between frames 5000 and 6000, and by frame 8000 the standard diagnostic shows every RAM/ROM test OK, the three ROM checksums (KERNAL `B6C70A`, BASIC `043D56`, CHARAC `F3F7F8`), TIMER1/TIMER2 A and B OK and INTERRUPT OK; cassette, control port, serial port and user port read BAD/OPEN and the chip table flags the two 6526 and the 6581 BAD -- those tests want the diagnostic's test plugs (loopback connectors), so they are not asserted; the 6581 BAD turned out to be the missing plug too (2026-10-17, see the next entry). **Correction**: the earlier notes here, in `rctools/CLAUDE.md` and in the commit messages said the dead test's main RAM test needs half an hour of machine time. That was wrong: Ultimax leaves only the low 4K to test, so a whole cycle is about 5000 frames. The long run I took of the dead test alone (a screen "stuck" at SCREEN RAM, blank screens, colour bars) was the CPU executing the dead test's ROM from `$FCE2` after the missing switch, not a RAM pass.
 - **DONE (2026-10-17): the +3's second drive.** `ZxSpectrum::load_disk_in`/`eject_disk_from`/`disk_in`/`take_modified_disk_image_of`/
-  `mark_disk_saved_in`, the save state carries drive B's modified image, and the plugin takes `MediaSlot::Disk { drive: 0 | 1 }` (two
+  `mark_disk_saved_in`, the save state carries drive B's modified image, and the family takes `MediaSlot::Disk { drive: 0 | 1 }` (two
   `DiskStatus` entries; a third drive is refused). Same shape as the CPC's, on the shared two-unit `nec765`. Tests: bus (reads A and B apart,
-  independent modified/saved/restored), plugin (attach/export/detach/mark per drive, no drive 2, 48K refuses), and a host suite case that
+  independent modified/saved/restored), family (attach/export/detach/mark per drive, no drive 2, 48K refuses), and a host suite case that
   reads a sector from each drive through the FDC ports. The +3DOS ROM's own `DD_READ_SECTOR` was tried and not used: run without a
   boot it sits in its spin-up/seek delay loops.
 - **DONE (2026-10-16, later): the open-items queue (1-6).**
@@ -535,8 +535,8 @@ a commit. The machine roadmaps moved with their repositories (their `TODO.md`). 
     "half an hour for a full RAM pass" written here was wrong, see the 2026-10-17 entry on the unified cartridge.)
     Mutation-checked (colour RAM bit stuck).
   - Host: pad chords in `[hotkeys]` (`pad1:select+start`), accent folding and dead keys in the symbolic layout and in paste, and a second
-    drive: `--disk-b`/`--disk-b-save`, `load_disk_b`/`eject_disk_b`/`save_disk_b`, `nec765` with two units (shared), CPC plugin drive 1.
-    Verified with the real 6128 firmware reading `B:` files. Per-game `[hotkeys]`/`[pads]` and the live plugin-crash test were done earlier.
+    drive: `--disk-b`/`--disk-b-save`, `load_disk_b`/`eject_disk_b`/`save_disk_b`, `nec765` with two units (shared), CPC family drive 1.
+    Verified with the real 6128 firmware reading `B:` files. Per-game `[hotkeys]`/`[pads]` and the live family-crash test were done earlier.
   - **Still open:** the sound test of AmstradDiag HEAD (needs sjasmplus to
     build), drag and drop, recent files, the ZX80 machine (needs a ROM), Interface 1/zxpand ROMs (skipped).
 - **DONE (2026-10-16): GX4000 diagnostics cartridge and the CPC diagnostics suite.**
@@ -560,7 +560,7 @@ a commit. The machine roadmaps moved with their repositories (their `TODO.md`). 
     bugs found: `,` and `.` were swapped, and Space also pressed joystick fire, which the firmware turns into an `X` (every typed space was
     "X "). A suite case types all the symbols into the real firmware and reads the string back.
   - `retroclawd-crates` `zx-tape::parse_wav` (PCM 8/16/24/32-bit and float, any rate, first channel, Schmitt trigger at 10% of the peak)
-    and `.wav` tapes on the ZX81 (rescaled), ZX Spectrum and CPC plugins and in the host's tape dialogs; a ZX81 suite case records a
+    and `.wav` tapes on the ZX81 (rescaled), ZX Spectrum and CPC families and in the host's tape dialogs; a ZX81 suite case records a
     program at 192 kHz and loads it through the ROM.
   - `cpc-cartridge::parse_lenient` repairs a wrong RIFF size field and a short last page (the released `AmstradDiag.cpr` has both) and
     reports it; `parse` stays strict. The CPC diagnostics disk boots and shows its menu (see the next entry for the suite cases).
@@ -568,7 +568,7 @@ a commit. The machine roadmaps moved with their repositories (their `TODO.md`). 
   - The `firmware.toml` 128K entry also accepts `plus2uk.rom`, `spec128uk_4.02.rom` and `spec128uk_derby1.4.rom` (after the preferred
     `128.rom`); a suite case checks that every cached 128K-family ROM boots with its frame interrupt running. `tools/fetch_roms.sh`
     fetches them.
-  - `retroclawd-crates` `zx-tape`: `Tape::rescaled(from_hz, to_hz)`; the ZX81 plugin plays `.tzx` / `.pzx` / `.csw` / `.voc` rescaled to
+  - `retroclawd-crates` `zx-tape`: `Tape::rescaled(from_hz, to_hz)`; the ZX81 family plays `.tzx` / `.pzx` / `.csw` / `.voc` rescaled to
     3.25 MHz (unit-tested per format; a suite `.tzx` case loads through the real ROM). The families' pins moved to include it.
   - Third-party diagnostics: `tools/fetch_diagnostics.sh` (pinned, SHA-256 checked, git-ignored cache) and a Spectrum suite case that runs
     zx-diagnostics v0.37's ROM and reads its documented pass colours (every test PASS, bright-green "48K RAM Tests Passed" bar). **Not
@@ -593,51 +593,51 @@ a commit. The machine roadmaps moved with their repositories (their `TODO.md`). 
   behaviour; character set and inverse video; ZXPAND-style extras the emulator claims to support. Assemble the programs with
   `rcasm`/`rcld`, run headless, compare screens (`--dump-screen`) and memory (`--dump-memory`). Real-hardware facts go
   in as expected values with their source; our own output is never the oracle.
-- **DONE (2026-10-14)**: the debugger plugins (`debug-ui`, `debug-zrcp`, `debug-log`) are ordinary modules of the
-  application behind cargo features (`apps/retroclawd/src/debuggers/`); the debugger half of `plugin-api` is deleted and the
-  machine plugin ABI (what separates the machines) is untouched. See CLAUDE.md "Debuggers are modules, not plugins".
+- **DONE (2026-10-14)**: the debugger families (`debug-ui`, `debug-zrcp`, `debug-log`) are ordinary modules of the
+  application behind cargo features (`apps/retroclawd/src/debuggers/`); the debugger half of `family-api` is deleted and the
+  machine family ABI (what separates the machines) is untouched. See CLAUDE.md "Debuggers are modules, not families".
 - **BACKLOG**: this repository's history still contains the moved files (they were stripped from the tip only).
 
-Pluginization baseline, diagnostic cleanup, and the CLI rework are complete -- see
-"Plugin host and debugger plugin architecture" below for the mechanism.
+Familyization baseline, diagnostic cleanup, and the CLI rework are complete -- see
+"Family host and debugger family architecture" below for the mechanism.
 
 1. Machines are shared libraries only (2026-10-12): the shipped `retroclawd` links no machine code
-   and loads every machine from a plugin library -- see "DONE: machines are shared libraries".
-2. Debugger plugins stay compiled into the app (with real library builds alongside).
-3. Preserve plugin-level boot, media, state, debug, and input smoke coverage.
+   and loads every machine from a family library -- see "DONE: machines are shared libraries".
+2. Debugger families stay compiled into the app (with real library builds alongside).
+3. Preserve family-level boot, media, state, debug, and input smoke coverage.
 4. Resume machine-specific parity backlog (CPC/C64/ZX) -- see per-machine roadmap sections below.
 5. Any new machine (Enterprise 64/128, MSX, Atari 400/800, or anything under "Future machine
-   roadmaps" below) integrates through the plugin/debug/fast-path contract as-is -- see "Checklist:
-   new machine plugin integration" under "Plugin host and debugger plugin architecture" below before
+   roadmaps" below) integrates through the family/debug/fast-path contract as-is -- see "Checklist:
+   new machine family integration" under "Family host and debugger family architecture" below before
    starting one.
 
-## Plugin host and debugger plugin architecture
+## Family host and debugger family architecture
 
-### DONE: pluginization baseline
+### DONE: familyization baseline
 
 `retroclawd` is the host/orchestrator; machine and debugger capabilities are discovered through a
-versioned C-ABI plugin boundary (`crates/plugin-api`); machines load as shared libraries, debugger
-plugins are compiled in (and also built as libraries).
-`AnyMachine` is gone -- CLI machine selection and lifecycle route entirely through plugin
-discovery. Every active machine plugin (ZX81, ZX Spectrum, CPC, C64) exposes the full required
+versioned C-ABI family boundary (`crates/family-api`); machines load as shared libraries, debugger
+families are compiled in (and also built as libraries).
+`AnyMachine` is gone -- CLI machine selection and lifecycle route entirely through family
+discovery. Every active machine family (ZX81, ZX Spectrum, CPC, C64) exposes the full required
 debug contract (registers/flags, memory, execution control, disassembly, media state, chip-level
 snapshots, save-state parity) and declares its own creation-time options
-(`plugin_api::MachineOptionInfo`, see `CLAUDE.md`'s `retroclawd` bullet). Browser and TCP/ZRCP
-debuggers both run as `DebuggerPlugin`s over the same host debug API and
+(`family_api::MachineOptionInfo`, see `CLAUDE.md`'s `retroclawd` bullet). Browser and TCP/ZRCP
+debuggers both run as `DebuggerFamily`s over the same host debug API and
 `DebuggerCommand`/`DebuggerState` vocabulary. `debug-log` owns all tracing output; no second
 app-side host log sink exists (2026-10-01: `run_gui` still filtered `debug-log` out of the launch list
-on the assumption a host-side sink existed, so `--plugin debug-log:...` never started -- no file, no
+on the assumption a host-side sink existed, so `--debugger debug-log:...` never started -- no file, no
 stdout; fixed, with a bridge-level test, plus an `engine_level` cap that keeps third-party shader/engine
 chatter out of `level=debug` logs). The actual protocol/ABI contract lives in
-`crates/plugin-api/src/{protocol.rs,abi.rs}` -- that source, not a draft, is now authoritative.
+`crates/family-api/src/{protocol.rs,abi.rs}` -- that source, not a draft, is now authoritative.
 
 ### DONE: debug-contract genericity cleanup (memory/architecture reassessment)
 
-Prompted by a direct architecture reassessment: memory usage was unaffected by the plugin split
-(bundled mode -- the default -- statically links every machine plugin into one binary regardless
+Prompted by a direct architecture reassessment: memory usage was unaffected by the family split
+(bundled mode -- the default -- statically links every machine family into one binary regardless
 of `--machine` selection, so a single-machine run carries every other machine's code either way;
 only dynamic mode, an opt-in dev/deployment path, could reduce this), and debugging had become
-harder because some flows bypassed the generic plugin contract with hardcoded, per-machine
+harder because some flows bypassed the generic family contract with hardcoded, per-machine
 special cases instead of extending it. Two concrete bypasses were found and fixed -- see
 `CLAUDE.md`'s own "Debug-contract genericity cleanup" paragraph (under `retroclawd`'s ZRCP
 section) for the full account:
@@ -653,18 +653,18 @@ section) for the full account:
    gate.
 2. The debugger's `PokeBank` command (banked/paged poke, the `.POK` trainer importer's main use)
    was pre-rejected by the host for any `machine_id` not starting with `"zx-spectrum"`, before
-   ever asking the plugin -- while the other three plugins' own `WriteMemory` handlers silently
+   ever asking the family -- while the other three families' own `WriteMemory` handlers silently
    discarded an unrecognized `space` and wrote flat memory anyway, meaning simply deleting the
    host gate would have made a banked poke on C64/ZX81/CPC write to the wrong place instead of
-   erroring. Fixed both ends: those three plugins now explicitly reject a banked-write request
-   they don't support, and the host gate is gone entirely -- the plugin's own answer is now the
+   erroring. Fixed both ends: those three families now explicitly reject a banked-write request
+   they don't support, and the host gate is gone entirely -- the family's own answer is now the
    sole authority, delegated exactly like every other machine-specific `MachineCommand` behavior
    already is.
 
 Explicitly not attempted in this pass (real, separate future work, not part of this cleanup):
 real CPC banked-write support (`WriteMemory` with a `space`) for its own 128K/expansion RAM, and
 building a general "closed contract" declared-capability mechanism for the *rest* of the
-codebase's remaining machine-specific special cases (e.g. `debug-zrcp-plugin`'s own CPU-family/
+codebase's remaining machine-specific special cases (e.g. `debug-zrcp-family`'s own CPU-family/
 clock-rate/keyboard-quoting `machine_id` branches) -- those are real, narrow facts about specific
 machines (which CPU family, what a keyboard layout can type), not instances of a debug contract
 that could have been generic but wasn't, so they were deliberately left as-is rather than
@@ -672,53 +672,53 @@ generalized for its own sake.
 
 ### DONE: machines are shared libraries (2026-10-12, supersedes the feature-gated bundling below)
 
-Found when the Windows `*_machine_plugin.dll` files turned out to be ~10 KB: they were empty. The
-plugin crates exported their entry point only when built `dynamic` and not `bundled`, and
+Found when the Windows `*_family.dll` files turned out to be ~10 KB: they were empty. The
+family crates exported their entry point only when built `dynamic` and not `bundled`, and
 `retroclawd` depended on them as `bundled`; cargo unifies features across a workspace build, so a
 normal `cargo build --release` produced libraries with no exported entry (the linker then dropped all
 the code), while the real emulation sat inside `retroclawd.exe`. Fixed structurally rather than by
-flags: each plugin is now an ordinary library crate (`crates/plugins/<name>-plugin`, lib name
-`<name>_plugin_impl`, no exported symbols, `entry_v1()` returns the descriptor) plus a thin
+flags: each family is now an ordinary library crate (`crates/families/<name>-family`, lib name
+`<name>_family_impl`, no exported symbols, `entry_v1()` returns the descriptor) plus a thin
 `crates/plugin-dlls/<id>` crate (`<name>-plugin-dll`, `crate-type = ["cdylib"]`, lib name
-`<name>_plugin`) whose whole source is `plugin_api::export_plugin!(<impl>::entry_v1)`. The
-`dynamic`/`bundled` features are gone. `retroclawd` no longer depends on any machine plugin (the
+`<name>_family`) whose whole source is `family_api::export_family!(<impl>::entry_v1)`. The
+`dynamic`/`bundled` features are gone. `retroclawd` no longer depends on any machine family (the
 shipped binary contains no machine code: `nm` finds no `zx81::`/`c64::`/`cpc::`/`vic_ii` symbols) and
-finds them at startup in `RETROCLAWD_MACHINE_PLUGIN_DIRS`, else `<exe dir>/plugins`, `<exe dir>` (where
-`cargo build --workspace` leaves them) and `./plugins`; a missing machine is "unknown machine ...;
+finds them at startup in `RETROCLAWD_MACHINE_PLUGIN_DIRS`, else `<exe dir>/families`, `<exe dir>` (where
+`cargo build --workspace` leaves them) and `./families`; a missing machine is "unknown machine ...;
 discovered machines: ...", and no libraries at all is an error naming the searched folders. Removing a
 machine from a build or a release is deleting its library. (The debuggers were later made plain modules of the
 app, 2026-10-14, and no longer have libraries.)
-Unit tests of the app link the plugin implementation libraries directly (dev-dependencies; unit
+Unit tests of the app link the family implementation libraries directly (dev-dependencies; unit
 tests never scan folders) and `a_built_machine_library_loads_on_its_own_and_lists_its_machines`
-loads the real built `.so`/`.dll` when `cargo build --workspace` has produced it. The plugin screenshot
+loads the real built `.so`/`.dll` when `cargo build --workspace` has produced it. The family screenshot
 script builds the `-dll` packages and runs the four machines from them (`--verify` still needs the
-missing `plugin-screen-baseline.sha256`). **Not done / honest limits**: the machine source still
-lives in this repository (and its history) and the app crate still lists the machine plugins as
+missing `family-screen-baseline.sha256`). **Not done / honest limits**: the machine source still
+lives in this repository (and its history) and the app crate still lists the machine families as
 dev-dependencies for tests, so a takedown request would still need the source moved to its own
-repository -- the next step is splitting each machine (plugin, machine crate, its formats, ROMs,
+repository -- the next step is splitting each machine (family, machine crate, its formats, ROMs,
 software) into a separate repo that builds only its library, with this repository keeping the host,
-`plugin-api` and the shared cores/chips.
+`family-api` and the shared cores/chips.
 
-### SUPERSEDED: feature-gated bundled machine plugins (memory/architecture reassessment)
+### SUPERSEDED: feature-gated bundled machine families (memory/architecture reassessment)
 
 Companion fix from the same reassessment, addressing the memory half of the concern rather than
 the debugging half above. Bundled mode (the default, and what actually ships -- dynamic loading is
-opt-in, dev/deployment-only) previously linked all four machine plugins into one binary
+opt-in, dev/deployment-only) previously linked all four machine families into one binary
 unconditionally regardless of `--machine` selection, so a single-machine build was never actually
 possible despite the bundled/dynamic split nominally existing to make that kind of choice
-available. `apps/retroclawd/Cargo.toml` now gates each `*-machine-plugin` dependency behind its own
+available. `apps/retroclawd/Cargo.toml` now gates each `*-family` dependency behind its own
 cargo feature (`machine-zx81`/`machine-zx-spectrum`/`machine-cpc`/`machine-c64`), all four still on
-by default (a plain `cargo build` is unchanged); `plugin_bridge.rs`'s `bundled_machine_plugin_entries`
+by default (a plain `cargo build` is unchanged); `family_bridge.rs`'s `bundled_family_entries`
 builds its `Vec` from four independently `#[cfg]`-gated pushes instead of a fixed 4-element array
 unconditionally naming all four crates. Verified live, not just type-checked: `cargo build -p
 retroclawd --no-default-features --features machine-c64` links and its `--list-machine`/`--help`
 correctly show only `c64`; `cargo clippy`/`cargo test --workspace` both stay clean across the
 default and several reduced feature combinations. See `CLAUDE.md`'s own "Feature-gated bundled
-machine plugins" paragraph for the full account, including the honest caveat: this fixes binary
+machine families" paragraph for the full account, including the honest caveat: this fixes binary
 size/link time/"can I build just one machine" (previously not possible at all), not necessarily
 single-machine runtime memory (RSS) -- unreached code mostly never gets paged in either way, and
-Bevy's own footprint dominates regardless. Debugger plugins were left bundled unconditionally --
-only the four machine plugins were the ones actually flagged as always-linked-regardless-of-
+Bevy's own footprint dominates regardless. Debugger families were left bundled unconditionally --
+only the four machine families were the ones actually flagged as always-linked-regardless-of-
 selection.
 
 ### DONE: fast-path step/halted/pc ABI bypass (speed/architecture reassessment)
@@ -728,79 +728,79 @@ prompted directly by "I don't care about a huge binary in the end, I care that i
 fast, easy to debug and expandable." Every emulated CPU instruction was paying a full
 `bincode`-encode + FFI call + `bincode`-decode round trip (`HostedMachine::step()` through
 `instance_call`), even in bundled mode where no real process/address-space boundary exists to
-justify one -- a real, measured cost, not a hypothetical. `MachinePluginVTableV1` gained 3 new
+justify one -- a real, measured cost, not a hypothetical. `MachineFamilyVTableV1` gained 3 new
 raw scalar-in/scalar-out fields (`step`/`halted`/`pc`, no serialization at all), gated safely by
 an `ABI_MINOR_V1` bump (0 -> 1) since the host's major/minor check runs strictly before any
-vtable memory access. Every machine plugin implements the 3 new functions against its own
-existing instance registry; `plugin_bridge.rs` threads them straight through
-`HostedMachine`/`HostedBackend`/`PluginV1MachineBackend`/`PluginHost` to the raw vtable call.
+vtable memory access. Every machine family implements the 3 new functions against its own
+existing instance registry; `family_bridge.rs` threads them straight through
+`HostedMachine`/`HostedBackend`/`FamilyV1MachineBackend`/`FamilyHost` to the raw vtable call.
 Deliberately scoped to only these 3 methods -- `clock_hz`/`frame_hz` are called once per tick,
 `render_frame`/`drain_audio` are already `Vec<u8>`-returning calls at 50-60Hz -- see `CLAUDE.md`'s
 own "Fast-path `step`/`halted`/`pc` ABI bypass" paragraph for the full account. The slower
 `MachineCommand::Step`/`IsHalted`/`GetPc` protocol variants remain in place for `DebugCommand`-
 driven paths (e.g. debugger step-over); this is an additional fast lane, not a replacement.
 
-### DONE: plugin ABI hardening and compatibility policy (2026-10-12)
+### DONE: family ABI hardening and compatibility policy (2026-10-12)
 
 The written policy is `docs/plugin-abi.md` (four versions and what each means: ABI major/minor,
 `PROTOCOL_VERSION`, profile contract; what is frozen; what a change requires; failure containment;
 release layout and naming per platform). Enforced in code and tests, not just prose:
-* `plugin_api::compat` -- the one place the host's accept/refuse rules live, used by the machine and
+* `family_api::compat` -- the one place the host's accept/refuse rules live, used by the machine and
   debugger loaders: the descriptor's `abi_major`/`abi_minor` are read first (frozen offsets) so a
-  descriptor of another major is refused without being interpreted; same major, plugin minor >= host
+  descriptor of another major is refused without being interpreted; same major, family minor >= host
   minor, kind, non-null vtable, vtable `size` >= the host's.
-* `codec::decode_message` checks the protocol version **before** decoding the payload (a skewed plugin
+* `codec::decode_message` checks the protocol version **before** decoding the payload (a skewed family
   is reported as "protocol version mismatch", never decoded against the wrong schema), and decoding is
-  capped at 256 MiB so a mismatched length prefix cannot allocate the machine away. Plugins now answer
+  capped at 256 MiB so a mismatched length prefix cannot allocate the machine away. Families now answer
   codec errors with the readable text (`CodecError::into_call_result`).
-* `plugin_api::guard` -- every exported function of all eight plugins runs under `catch_unwind`: a panic
+* `family_api::guard` -- every exported function of all eight families runs under `catch_unwind`: a panic
   no longer aborts the process (verified live with a deliberate panic in a real `.so`: the run exited 0);
   the first panic text is kept, later calls return `InternalError`, and a crashed machine's `step`
-  idles (4 cycles) / `halted` reads 1 so the host cannot spin. A crashed plugin stays dead until restart.
+  idles (4 cycles) / `halted` reads 1 so the host cannot spin. A crashed family stays dead until restart.
 * Tests: `abi.rs` pins every offset/size on 64-bit; `tests/protocol_schema.rs` fingerprints
   `protocol.rs` against `PROTOCOL_VERSION` (mutation-checked: adding a constant fails it); host-side
-  skew tests with stub plugins (newer minor + larger vtable loads, minor-0 refused without reading its
+  skew tests with stub families (newer minor + larger vtable loads, minor-0 refused without reading its
   short vtable, protocol skew reported, contract skew both ways).
-* `--list-plugins` prints the host's ABI/protocol/contract numbers and each plugin's ABI.
+* `--list-families` prints the host's ABI/protocol/contract numbers and each family's ABI.
 * Release artifacts: `.github/scripts/package_release.sh [--debug]` builds the workspace and stages
-  `retroclawd-<version>-<target>/{retroclawd[.exe], plugins/, PLUGINS.txt, SHA256SUMS}` (verifies the
+  `retroclawd-<version>-<target>/{retroclawd[.exe], families/, FAMILIES.txt, SHA256SUMS}` (verifies the
   staged layout loads every library); `.github/workflows/release-artifacts.yml` runs it on the three
   platforms by hand. **Only the Linux path has been run**; the Windows/macOS branches are unverified.
-* Not done: a host-side toast/log when a plugin crashes (today the panic message on stderr and the
+* Not done: a host-side toast/log when a family crashes (today the panic message on stderr and the
   frozen machine are the only signs; `instance_call` errors do carry the text), and real-library skew
-  tests (a fixture plugin built with a different ABI/protocol) -- the stub-vtable tests cover the
+  tests (a fixture family built with a different ABI/protocol) -- the stub-vtable tests cover the
   host's decisions but not an actual second build.
 
-### Checklist: new machine plugin integration (read first for Enterprise/MSX/Atari/any future machine)
+### Checklist: new machine family integration (read first for Enterprise/MSX/Atari/any future machine)
 
 Every future machine in this file (Enterprise 64/128, MSX family, Atari 400/800, and anything added
-after them) integrates through the same plugin/debug contract the four current machines
+after them) integrates through the same family/debug contract the four current machines
 (zx81/zx-spectrum/cpc/c64) already prove out, not through a bespoke path invented per machine. Read
 this checklist before scoping a new machine's own roadmap section below, and treat each future
 roadmap's "app integration"/"CLI" step as shorthand for the items here, not a separate mechanism:
 
-1. **Own machine-plugin crate** under `crates/plugins/<name>-machine-plugin`, implementing
-   `plugin_api::PluginDescriptorV1`/`MachinePluginVTableV1` directly -- copy the shape of any
-   existing `*-machine-plugin/src/lib.rs`: a `state()`-backed `Mutex<PluginState>` instance
+1. **Own machine-family crate** under `crates/families/<name>-family`, implementing
+   `family_api::FamilyDescriptorV1`/`MachineFamilyVTableV1` directly -- copy the shape of any
+   existing `*-family/src/lib.rs`: a `state()`-backed `Mutex<FamilyState>` instance
    registry (`next_instance`/`instances: HashMap<MachineInstanceHandle, InstanceRecord>`), the 5
-   base vtable functions (`plugin_list_profiles_v1`/`plugin_create_instance_v1`/
-   `plugin_destroy_instance_v1`/`plugin_instance_call_v1`/`plugin_free_buffer_v1`), and both
+   base vtable functions (`family_list_profiles_v1`/`family_create_instance_v1`/
+   `family_destroy_instance_v1`/`family_instance_call_v1`/`family_free_buffer_v1`), and both
    `entry_v1` (the library exports no symbols; the `plugin-dlls` crate adds the C entry points,
    see item 6). Keep the actual machine (CPU/bus/chips)
-   in its own `crates/machines/<name>` library crate that the plugin only wraps -- same
-   "plugin crate is a thin host-facing adapter, the machine crate is the real implementation"
-   split every current machine already has; do not fold machine logic into the plugin crate itself.
-2. **The 3 fast-path vtable fields are mandatory, not optional**: `MachinePluginVTableV1` (ABI
+   in its own `crates/machines/<name>` library crate that the family only wraps -- same
+   "family crate is a thin host-facing adapter, the machine crate is the real implementation"
+   split every current machine already has; do not fold machine logic into the family crate itself.
+2. **The 3 fast-path vtable fields are mandatory, not optional**: `MachineFamilyVTableV1` (ABI
    minor 1) requires `step`/`halted`/`pc` raw `extern "C" fn(instance) -> {u32,u8,u16}` fields with
    zero serialization -- the vtable struct literal will not compile without them, so this can't
-   silently be skipped. Implement them exactly like every existing plugin does (`plugin_step_v1`/
-   `plugin_halted_v1`/`plugin_pc_v1`, looking the instance up in the same registry
+   silently be skipped. Implement them exactly like every existing family does (`family_step_v1`/
+   `family_halted_v1`/`family_pc_v1`, looking the instance up in the same registry
    `instance_call` already uses, returning `0`/`1`/`0` for a handle that somehow doesn't resolve).
    Never route a new machine's hot per-instruction loop back through `MachineCommand::Step` instead
    of these -- that per-instruction `bincode` round trip is exactly what the 2026-09-28 fast-path
    fix removed; see `CLAUDE.md`'s "Fast-path `step`/`halted`/`pc` ABI bypass" paragraph.
 3. **Full required debug contract from day one**: `MachineProfile::debug_capabilities` must include
-   every entry in `plugin_api::REQUIRED_MACHINE_DEBUG_CAPABILITIES` (registers/flags, memory,
+   every entry in `family_api::REQUIRED_MACHINE_DEBUG_CAPABILITIES` (registers/flags, memory,
    execution control, disassembly, media state, chip-level snapshots, save-state parity) -- a
    partial contract silently discovered later is exactly what the 2026-09-28 debug-contract
    genericity cleanup (see `CLAUDE.md`) had to fix for two existing machines; don't reintroduce
@@ -808,23 +808,23 @@ roadmap's "app integration"/"CLI" step as shorthand for the items here, not a se
 4. **One generic `"overlay"` `ChipSnapshot`, never a second machine-specific chip id**: whatever
    diagnostic fields a new machine wants surfaced in `--show-overlay`/`--debug`/ZRCP's
    `get-paging-state` go on the shared `chip_id: "overlay"` snapshot as plain `NamedValue`
-   key/value pairs (see `cpc-machine-plugin::overlay_chip_snapshot` for the richest current
+   key/value pairs (see `cpc-family::overlay_chip_snapshot` for the richest current
    example, folding PPI/keyboard/PSG/tape/disk telemetry into that one chip). A second, bespoke
    `chip_id` the host needs its own reader for is the exact mistake found and fixed for CPC's old
    `"cpc.overlay"` chip (see `CLAUDE.md`) -- don't reintroduce it for Enterprise's `nick`/`dave`
    state, MSX's VDP/PSG/slot state, or Atari's ANTIC/GTIA/POKEY state.
 5. **`WriteMemory`'s `space` field**: if the new machine has no real debugger-addressable banked-
    memory concept yet, its handler must explicitly reject a `Some(space)` request with a clear
-   error, the same way `zx81`/`c64`-machine-plugin already do (CPC and ZX Spectrum implement
+   error, the same way `zx81`/`c64`-family already do (CPC and ZX Spectrum implement
    `ram-bank:N` now) -- never silently fall through
    to a flat write, which would poke the wrong bank/segment/slot. Only add real banked-write
    support (Enterprise paging segments, MSX slot/subslot addressing, Atari PORTB/cartridge banking)
    once an actual debugger use case needs it, mirroring ZX Spectrum 128K's own `PokeBank` support --
-   the host-side gate for this is generic already (see the same cleanup), so a new plugin needs no
+   the host-side gate for this is generic already (see the same cleanup), so a new family needs no
    host change to add real support later, only its own handler.
 6. **A shared library of its own**: add a `crates/plugin-dlls/<id>` crate (copy any existing one: a
-   `cdylib` whose only source is `plugin_api::export_plugin!(<name>_machine_plugin_impl::entry_v1)`,
-   lib name `<name>_machine_plugin` so the file name matches the host's `*machine*plugin*` scan) and
+   `cdylib` whose only source is `family_api::export_family!(<name>_family_impl::entry_v1)`,
+   lib name `<name>_family` so the file name matches the host's `*machine*family*` scan) and
    list it in the workspace `members`. Do **not** add the machine to `apps/retroclawd/Cargo.toml`
    (only as a dev-dependency for unit tests, if wanted): the app finds it as a library at startup.
 7. **Options via `MachineOptionInfo`, not new CLI flags or `MachineCommand` variants**: every
@@ -862,7 +862,7 @@ global > built-in defaults, per-binding override, `"none"` unbinds:
   in `retroclawd.toml` only (no external keymap files yet); gamepads come after phases 1-2.
 - Today's gaps: unknown machine key names pass through silently (`canonical_machine_key_name`'s
   `other => other`), the `[keymap]` comment in the committed `retroclawd.toml` still says "reserved",
-  no chords/modifiers, no unbind, joystick aliasing (arrows+Space) is hard-coded per machine plugin.
+  no chords/modifiers, no unbind, joystick aliasing (arrows+Space) is hard-coded per machine family.
 
 1. **Hotkeys and actions (phase 1) -- DONE (2026-10-10).** `[hotkeys]` / `[machines.<id>.hotkeys]`,
    chords, hold `modifier`, `--list-hotkeys [machine]`; actions `reset`, `fullscreen`, `mute`,
@@ -876,8 +876,8 @@ global > built-in defaults, per-binding override, `"none"` unbinds:
    loading time).
 2. **Keyboard remap (phase 2) -- DONE (2026-10-10).** `[keys]` / `[machines.<id>.keys]` replace `[keymap.*]`
    (clean cutover, old section is a clear error), host-side chords with modifier consumption, lists and
-   `"none"`, startup validation against plugin-reported key names (`MachineProfile::key_names`, protocol
-   v7; the plugins build the list from the tables their handlers use), `--list-keys <machine>`; the host
+   `"none"`, startup validation against family-reported key names (`MachineProfile::key_names`, protocol
+   v7; the families build the list from the tables their handlers use), `--list-keys <machine>`; the host
    lost its hard-coded per-machine name table. Details in `CLAUDE.md` ("Key bindings"). Not done: modifier
    keys cannot be the target of chord bindings, no per-game `[keys]` in `--game-config`, no CLI override.
 3. **File dialogs with `rfd` (phase 4) -- DONE (2026-10-10).** Hotkey actions `load_tape`, `load_disk`,
@@ -886,31 +886,31 @@ global > built-in defaults, per-binding override, `"none"` unbinds:
    `retroclawd.state.toml` next to the config; XDG portal backend on Linux with in-app confirmation (the
    portal has no message boxes) -- ejecting or swapping a modified disk asks Save As / overwrite original /
    discard / cancel, a swapped-in disk keeps the never-silent exit policy. Eject uses the existing
-   `MachineCommand::DetachMedia` (no protocol bump), implemented in the CPC, ZX Spectrum and C64 plugins.
+   `MachineCommand::DetachMedia` (no protocol bump), implemented in the CPC, ZX Spectrum and C64 families.
    Details in `CLAUDE.md` ("File dialogs"). Verified live up to the dialog itself (the prompt, cancel,
    discard, no hang without a portal); **an actual native dialog window was never seen** (no desktop portal
    in the sandbox), nor macOS/Windows. Not done: dialogs under `--headless`, drag and drop, recent-files
    list, a second drive (only drive 0 exists), per-game folders.
 4. **Joystick and gamepad layer (phase 3) -- DONE (2026-10-10).** `[pads]` / `[machines.<id>.pads]`
    (`[pads.N]` per pad slot, `deadzone`), pad buttons -> machine key names through the same refcounted router
-   as the keyboard, defaults pad N -> the machine's `Joy{N}*` keys, `Joy1*` names added to the Spectrum plugin
+   as the keyboard, defaults pad N -> the machine's `Joy{N}*` keys, `Joy1*` names added to the Spectrum family
    and a real joystick on both C64 control ports, `--list-keys` prints the buttons and bindings. Differs from
-   the original sketch: the arrow-key/Space joystick aliases in the Spectrum and CPC plugins were *kept*
+   the original sketch: the arrow-key/Space joystick aliases in the Spectrum and CPC families were *kept*
    (replacing them with host-side defaults would have needed per-machine cursor-key knowledge in the host) and
-   there was no plugin-api bump (pads reuse `KeyEvent`). Verified by unit tests including a Bevy `App` test
+   there was no family-api bump (pads reuse `KeyEvent`). Verified by unit tests including a Bevy `App` test
    spawning `Gamepad` entities; **never run with a physical pad** (no `/dev/uinput`/evdev in the sandbox).
    Not done: rumble. (Pad hotkey chords since 2026-10-16; sticks and analog triggers drive machine axes since
    2026-10-19, `[pads.N] left_x = "Joy1X"` -- no current machine reports an axis yet.)
 5. **Layouts and keymap files (phase 5) -- DONE (2026-10-10).** `[input] layout = "positional" | "symbolic"`
    (also `[machines.<id>.input]` and `--layout`), keymap files (`[input] keymap`, repeatable `--keymap`;
    `[keys]`/`[machines.<id>.keys]` plus an optional `layout`), layered below/above the inline `[keys]`.
-   Symbolic works from the characters each machine plugin declares its keys type (protocol v8,
-   `MachineKeyInfo::chars`) plus letters/digits by identity; the C64 plugin gained the shifted-legend keys
+   Symbolic works from the characters each machine family declares its keys type (protocol v8,
+   `MachineKeyInfo::chars`) plus letters/digits by identity; the C64 family gained the shifted-legend keys
    (verified against the KERNAL's own shift decode table). Details in `CLAUDE.md` ("Keyboard layouts and
    keymap files"). **Verified live** under Xvfb by re-mapping the X keymap so the QWERTY-`Y` position types
    `z` (a German keyboard): positional sent `KeyY` (differs), symbolic sent `KeyZ` and the screen was
    pixel-identical to a US-layout run typing `z`. Not done: dead keys and non-ASCII characters, the CPC
-   punctuation row (the plugin maps only `, . /` so symbolic helps letters/digits there), ZX81 punctuation,
+   punctuation row (the family maps only `, . /` so symbolic helps letters/digits there), ZX81 punctuation,
    per-game layout in `--game-config`, VICE-style matrix-position keymap files, a real non-US keyboard.
 
 ## Validation priority
@@ -949,8 +949,8 @@ Completed debugger features:
 2. **DONE** Watch expressions and conditional breakpoints.
 3. **DONE** Step-over using temporary breakpoints and decoded instruction flow.
 4. **DONE** `.POK` import through existing address-space and banked poke commands.
-5. **DONE** Typed register editing for Z80 and 6502 plugin machines.
-6. **DONE** Bitmap Explorer machine palettes and per-machine defaults from plugin metadata.
+5. **DONE** Typed register editing for Z80 and 6502 family machines.
+6. **DONE** Bitmap Explorer machine palettes and per-machine defaults from family metadata.
 7. **DONE** ZRCP transport for DeZog-oriented workflows.
 
 ### DONE: keyboard mapping and input coverage
@@ -1013,9 +1013,9 @@ Do not compile the native CLI unchanged for WASM. Execute in this order:
 
 ## Future machine roadmaps — PARKED
 
-Do not generalize current APIs in preparation for these systems -- the plugin/debug/options
+Do not generalize current APIs in preparation for these systems -- the family/debug/options
 contract these roadmaps integrate through already exists and is already generic (see "Checklist:
-new machine plugin integration" under "Plugin host and debugger plugin architecture" above); a
+new machine family integration" under "Family host and debugger family architecture" above); a
 future machine's job is to *use* that contract correctly, not to reshape it further in advance.
 
 ## Enterprise 64/128 roadmap — PARKED
@@ -1036,14 +1036,14 @@ Primary source material:
 ### BACKLOG: core parity track — Enterprise 64/128 one-go implementation
 
 Strict sequence for a later one-pass implementation (do not reorder; read together with "Checklist:
-new machine plugin integration" above -- items below that say "app integration"/"CLI" mean that
+new machine family integration" above -- items below that say "app integration"/"CLI" mean that
 checklist's items 6-7, not a separate mechanism):
 
 1. Scope lock: start with Enterprise 128 only. Treat TVC/CPC/ZX modes in ep128emu as reference
    sources, not part of this implementation pass.
 2. Crate layout: add `crates/machines/enterprise` for machine wiring (checklist item 1) and keep new
    chip behavior in dedicated crates only where there is clear chip-level reuse (`nick` video,
-   `dave` system/audio/IO); add `crates/plugins/enterprise-machine-plugin` as the thin C-ABI
+   `dave` system/audio/IO); add `crates/families/enterprise-family` as the thin C-ABI
    adapter over it (checklist item 1), including its own `step`/`halted`/`pc` fast-path vtable
    functions from the start (checklist item 2) and its `machine-enterprise` Cargo feature
    (checklist item 6).
@@ -1056,7 +1056,7 @@ checklist's items 6-7, not a separate mechanism):
 6. System/audio baseline (`dave`): implement timer/interrupt plumbing, keyboard+joystick port wiring,
    and baseline audio output path compatible with existing GUI audio delivery.
 7. Input mapping: add Enterprise keyboard matrix mapping and joystick mappings (internal + external)
-   plugin host dispatch without regressing existing machine hotkeys.
+   family host dispatch without regressing existing machine hotkeys.
 8. Tape/media phase A: add Enterprise tape loading path (`.tap`, optional WAV-as-tape semantics,
    own `crates/formats/` crate per checklist item 8) with real-time behavior and debug diagnostics
    matching existing tape observability style (the generic `"overlay"` chip, checklist item 4).
@@ -1109,14 +1109,14 @@ Primary source material:
 ### BACKLOG: core parity track — MSX family one-go implementation
 
 Strict sequence for a later one-pass implementation (do not reorder; read together with "Checklist:
-new machine plugin integration" above -- items below that say "app integration"/"CLI" mean that
+new machine family integration" above -- items below that say "app integration"/"CLI" mean that
 checklist's items 6-7, not a separate mechanism):
 
 1. Scope lock: start with MSX1 and MSX2 baseline compatibility on Z80. Keep non-MSX platforms in
    blueMSX docs (SVI/Coleco/SG-1000) out of this pass.
 2. Crate layout: add `crates/machines/msx` for machine wiring and keep reusable chips in dedicated
    crates when there is clear second-consumer value (`tms99xx` VDP family, PSG reuse where
-   possible); add `crates/plugins/msx-machine-plugin` as the thin C-ABI adapter over it (checklist
+   possible); add `crates/families/msx-family` as the thin C-ABI adapter over it (checklist
    item 1), including its own `step`/`halted`/`pc` fast-path vtable functions from the start
    (checklist item 2) and its `machine-msx` Cargo feature (checklist item 6).
 3. Machine profile model: define explicit machine profiles (MSX1, MSX2, MSX2+) with ROM slot map,
@@ -1128,7 +1128,7 @@ checklist's items 6-7, not a separate mechanism):
    real software boot and stable rendering.
 6. Audio baseline: wire PSG and mandatory machine sound paths with the existing audio queue/resampling
    pipeline.
-7. Input baseline: add MSX keyboard matrix + joystick mapping through plugin host dispatch,
+7. Input baseline: add MSX keyboard matrix + joystick mapping through family host dispatch,
    preserving host controls (F11/F12 and debugger hotkeys).
 8. Cartridge/media phase A: add ROM loader with mapper detection and an explicit override path for
    unknown mappers; keep mapper implementations local to MSX machine code. If a debugger use case
@@ -1174,7 +1174,7 @@ Atari Family repository rather than creating a second Atari repository.
 
 Scope, decided by the owner: **Atari 400, 800, 1200XL, 600XL, 800XL, 130XE, XEGS and the 5200** as one family
 (`retroclawd-atari`, a fourth submodule beside sinclair / amstrad / commodore, same layout: `crates/machines`, chips,
-formats, `crates/plugins`, `crates/plugin-dlls`, a `firmware.toml`, no ROMs in the tree). The 5200 is the same chip set
+formats, `crates/families`, `crates/plugin-dlls`, a `firmware.toml`, no ROMs in the tree). The 5200 is the same chip set
 (ANTIC, GTIA, POKEY, a 6502C at 1.79 MHz) with a different memory map, joystick/paddle controllers and cartridge-only
 software, so it belongs here rather than in a separate family; the XL/XE models add banked RAM, the PORTB register, the
 built-in BASIC and self-test switches, and the XEGS adds a detachable keyboard and its built-in game cartridge.
@@ -1202,7 +1202,7 @@ for the test suite), `.atari800` state is not needed.
 ### DONE: original baseline (historical)
 
 `atari-800` now boots explicit Altirra replacement OS/BASIC ROMs
-through a dynamic Plugin in PAL/NTSC and fast/accurate modes. Initial ANTIC,
+through a dynamic Family in PAL/NTSC and fast/accurate modes. Initial ANTIC,
 GTIA and POKEY reuse shared NMOS 6502 and MOS 6520 PIA. Keyboard/BASIC execution,
 raw Programs, digital joysticks, tone pitch, State, warm reset, frame budgets and
 the debug contract are wired. This is a working slice, not the complete baseline.
@@ -1221,7 +1221,7 @@ in the Family gap document.
 POKEY async receive timer hold and shared SHY/SHX/SHA/TAS high-byte stores are
 fixed; the illegal-instruction test now passes. CLI/SEI/PLP mask sampling also
 passes, with explicit State migrations across all affected Machines and Drives.
-Old-file readers remain; keep original files for rollback to older Plugins.
+Old-file readers remain; keep original files for rollback to older Families.
 Accurate DMA HALT now stops writes independently of WSYNC RDY. The apparent
 seven-cycle SLO was lost refresh stalls, not a missing Core cycle or POKEY timer
 bug. Both CPU timing tests and serial-port timing pass in both Regions/modes.
@@ -1242,13 +1242,13 @@ timing remain unverified/unimplemented. Evidence and reproduction:
 
 ### DONE: XL/XE and Media close-out
 
-The Plugin now exposes 800/800XL/65XE/130XE with profile-specific RAM/OS,
+The Family now exposes 800/800XL/65XE/130XE with profile-specific RAM/OS,
 PORTB/self-test/independent 130XE CPU/ANTIC banks, Help and correct joystick
 counts. Native OS tests cover all profiles, Regions and execution modes for
 BASIC/input/reset/ATR/State; added tests prove D2 writes through SIOV, five CAR
 mappers through OS boot and CAS load/execution through CIO.
 Writable ATR/XFD D1:/D2:, standard CAS playback and supported CAR/raw dumps are
-wired through Plugin and Host Media routing.
+wired through Family and Host Media routing.
 
 Accurate Acid800 scores 56/1/1 on 800 (only XL banking fails) and 57/0/1 on
 XL/XE; fast scores 43/14/1 and 44/13/1. PAL/NTSC agree. State v5 retains
@@ -1285,7 +1285,7 @@ Primary source material:
 ### BACKLOG: core parity track — Atari 400/800 family one-go implementation
 
 Strict sequence for a later one-pass implementation (do not reorder; read together with "Checklist:
-new machine plugin integration" above -- items below that say "app integration"/"CLI" mean that
+new machine family integration" above -- items below that say "app integration"/"CLI" mean that
 checklist's items 6-7, not a separate mechanism):
 
 1. Scope lock: start with Atari 800 (48K, NTSC or PAL selectable) on the existing `mos6502` core --
@@ -1297,7 +1297,7 @@ checklist's items 6-7, not a separate mechanism):
    genuine second-consumer value (`antic` display-list/DMA video chip, `gtia` color/player-missile
    graphics, `pokey` sound+serial+keyboard chip -- `pokey` in particular has no existing analog in
    this codebase, unlike `antic`/`gtia`'s rough kinship to `vic-ii`'s own raster-DMA shape); add
-   `crates/plugins/atari800-machine-plugin` as the thin C-ABI adapter over it (checklist item 1),
+   `crates/families/atari800-family` as the thin C-ABI adapter over it (checklist item 1),
    including its own `step`/`halted`/`pc` fast-path vtable functions from the start (checklist item
    2) and its `machine-atari800` Cargo feature (checklist item 6).
 3. Machine construction and memory map: implement the real Atari 800 memory map (OS ROM at
@@ -1322,7 +1322,7 @@ checklist's items 6-7, not a separate mechanism):
    request_irq`; wire baseline audio output through the existing audio queue/resampling pipeline.
 7. Input mapping: add Atari keyboard matrix mapping plus digital joystick (PIA-connected, not a
    separate port chip the way C64's CIA-scanned keyboard differs from its own joystick wiring)
-   through plugin host dispatch, without regressing existing machine hotkeys.
+   through family host dispatch, without regressing existing machine hotkeys.
 8. Cartridge/media phase A: add `.rom`/`.car`/`.bin` cartridge loading (own format crate per
    checklist item 8) with mapper/bank-switching detection and an explicit override path for unknown
    mappers, mirroring MSX's own cartridge-phase caution about not silently guessing a mapper.
@@ -1370,11 +1370,11 @@ timing, matching its own documented emphasis on that accuracy tier.
 
 Requested systems, all to the same spec as the existing machines: a machine crate under
 `crates/machines/`, shared chip crates under `crates/chips/` when a second user exists, format
-crates under `crates/formats/`, a `*-machine-plugin` implementing the `plugin-api` contract
+crates under `crates/formats/`, a `*-family` implementing the `family-api` contract
 (options, `key_names`, media kinds, save states, debugger state, overlay chip), a `machine-*` cargo
 feature in `apps/retroclawd`, ROM-gated boot proof tests, per-machine docs in `CLAUDE.md`/`README.md`/
 `CREDITS.md`, and the same close-out discipline as CPC/C64 (a documented feature-delta checklist
-against the reference emulator, every deliberate gap named). Read "Checklist: new machine plugin
+against the reference emulator, every deliberate gap named). Read "Checklist: new machine family
 integration" first. Everything below is a *scope note*: each item must be re-researched from primary
 sources (data sheets, reference emulator source) before its first line of code, and promoted to its own
 `## <name> roadmap` section with a DONE/BACKLOG split.
@@ -1402,13 +1402,13 @@ Genesis), RP6502 (W65C02S + RP2040-side devices), Commander X16 (65C02 + VERA + 
   `.uef`/tape, keyboard matrix + joystick/ADC, OS 1.2 + BASIC.
 - **Commodore 128**: DONE and closed (2026-10-12), see `CLAUDE.md`'s `c128`/`vdc8563`/`drive-link`
   notes: 8502 + Z80 on one bus behind the MMU 8722, Z80 boot hand-off, VIC-IIe + VDC 80 columns, SID,
-  two CIAs, C128 and C64 mode, save states, real 1571/1581/1541 DOS over IEC (`--true-drive`), plugin
-  `c128-machine-plugin`, `--run`/`--mode c64`/BASIC `.prg` injection, `vic_accuracy = cycle`, and
+  two CIAs, C128 and C64 mode, save states, real 1571/1581/1541 DOS over IEC (`--true-drive`), family
+  `c128-family`, `--run`/`--mode c64`/BASIC `.prg` injection, `vic_accuracy = cycle`, and
   CP/M Plus booting to `A>` from the CBM-format system disk (`BOOT`, 80 columns). Proven with the real
   ROMs (`roms/c128`): BASIC 7.0 `READY.` in 40 and 80 columns, `GO64`, typed keys, directories from real
   drive DOS ROMs. **Left open, deliberately**: burst/fast serial (CIA1 SDR + the 1571/1581 sides), the
   1571's WD1770 (MFM) mode that CP/M data disks need, external function ROM slots, REU/cartridge/printer/
-  datasette parity with the C64 plugin, `.lnx`/`.tap` media, the 128D/128DCR variants and VDC light
+  datasette parity with the C64 family, `.lnx`/`.tap` media, the 128D/128DCR variants and VDC light
   pen/interlace.
 - **Acorn Electron**: 6502A (2 MHz bus-throttled to 1 MHz RAM access), single ULA doing video, sound,
   tape and ROM paging, 32 KB RAM, BASIC + sideways ROMs, `.uef`/cassette, Plus 1/Plus 3 (ADFS/DFS
@@ -1454,7 +1454,7 @@ Genesis), RP6502 (W65C02S + RP2040-side devices), Commander X16 (65C02 + VERA + 
 Not full roadmaps -- placeholders for systems mentioned but not yet sequenced in detail. When one of
 these is promoted to an active roadmap, give it its own `## <name> roadmap — PARKED` section
 following the same DONE/BACKLOG template as Enterprise/MSX/Atari above, and read "Checklist: new
-machine plugin integration" first, same as every roadmap in this file.
+machine family integration" first, same as every roadmap in this file.
 
 - NES: reuse `mos6502` with 2A03 decimal behavior supplied by the machine, then add PPU, APU,
   controller protocol, iNES parsing, and mapper implementations local to the NES crate.
@@ -1506,7 +1506,7 @@ single-pass approximations are intentionally not substituted without a user deci
 ## Architecture guardrails
 
 - `machine` remains CPU-agnostic and must not depend on concrete CPUs or machines.
-- CPU-visible addresses are each Core's own (`machine::Bus` is 16-bit; a 68000 Core defines its own bus); the `Machine` trait and the plugin protocol use `machine::Addr` (`u64`); banked physical memory belongs inside each machine bus (ADR 0003).
+- CPU-visible addresses are each Core's own (`machine::Bus` is 16-bit; a 68000 Core defines its own bus); the `Machine` trait and the family protocol use `machine::Addr` (`u64`); banked physical memory belongs inside each machine bus (ADR 0003).
 - CPU cores depend only on `machine::Bus`.
 - Format crates parse and write their own concrete formats; do not invent a shared
   `Loader`/`Snapshot` trait across snapshots, tapes, and disks.

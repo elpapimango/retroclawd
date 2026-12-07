@@ -3,7 +3,7 @@
 
     fitslots.py h40|h32 "slot,slot,..."
 
-Needs a build of the plugin whose fifo.rs reads RC_SLOTS_H40 / RC_SLOTS_H32 (a tuning hook, not kept in the tree), and the
+Needs a build of the family whose fifo.rs reads RC_SLOTS_H40 / RC_SLOTS_H32 (a tuning hook, not kept in the tree), and the
 probe ROMs of scenarios/build.sh. The cost is the sum of the differences (master clocks, capped at 400) between the times
 the n-th data-port write was accepted in Genesis Plus GX and in retroclawd, n = 5 .. 44, for the VRAM and CRAM probes.
 """

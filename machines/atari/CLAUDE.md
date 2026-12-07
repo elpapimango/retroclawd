@@ -8,7 +8,7 @@ The Atari family of [retroclawd](https://github.com/elpapimango/retroclawd), a s
 the application at `machines/atari`. The ST design is `docs/superpowers/specs/2026-10-19-atari-st-design.md` and the
 current plan `docs/superpowers/plans/2026-10-19-atari-st-slice1.md`, both in the application repository: read
 them first.
-The Atari ST family of [retroclawd](https://github.com/elpapimango/retroclawd) as a machine plugin, a submodule of
+The Atari ST family of [retroclawd](https://github.com/elpapimango/retroclawd) as a machine family, a submodule of
 the application at `machines/atari`. The design is `docs/superpowers/specs/2026-10-19-atari-st-design.md` and the
 current plan `docs/superpowers/plans/2026-10-21-atari-st-slice6.md`, both in the application repository: read
 them first. Every hardware fact in code is listed in `docs/hardware-facts.md` with its source and a label
@@ -22,7 +22,7 @@ Rules from the design that apply to every change:
 - Machine time comes only from the scheduler (`u64` CPU cycles); no wall clock, no floats in timing.
 - Big-endian access is always explicit; no pointer casts, no native-layout serialization.
 - `#![forbid(unsafe_code)]` in every Core, Chip and Machine crate; all input (ROMs, disk images, states) is untrusted.
-  Plugin crates use only the established guarded C ABI boundary for unsafe code.
+  Family crates use only the established guarded C ABI boundary for unsafe code.
 
 ## Commands
 
@@ -46,13 +46,13 @@ crates/machines/atari-st/            the machine: config, bus, I/O decode (io.rs
                                      (psg.rs), ACIAs + serial peers (acia.rs), DMA + FDC (dma.rs), drives (drive.rs),
                                      I/O log (Hatari format), diagnostics, Machine impl, state.rs (RCST save states), serial.rs
                                      (file/echo peers for RS-232 and MIDI), acsi.rs (hard disks behind the DMA chip)
-crates/plugins/atari-st-machine-plugin/  profile, options, commands (lib `atari_st_machine_plugin_impl`)
-crates/plugin-dlls/atari-st/         the cdylib (`atari_st_machine_plugin`), only `export_plugin!`
+crates/families/atari-st-family/  profile, options, commands (lib `atari_st_family_impl`)
+crates/plugin-dlls/atari-st/         the cdylib (`atari_st_family`), only `export_family!`
 timing/                              the probes (68000 programs run in Hatari and here), build.sh, README.md
 firmware.toml                        EmuTOS by URL and hash
 crates/chips/{antic,gtia,pokey}/     initial Atari 8-bit Chips, no Host or Core dependency
 crates/machines/atari-8bit/          800/800XL/65XE/130XE, MMU, shared NMOS 6502 and pia-6520
-crates/plugins/atari-8bit-machine-plugin/  four profiles, input, Media, debug contract, guarded ABI
+crates/families/atari-8bit-family/  four profiles, input, Media, debug contract, guarded ABI
 crates/plugin-dlls/atari-8bit/       thin export only
 ```
 
@@ -141,7 +141,7 @@ modified by being read. Never committed; without the variable the tests pass and
 
 ## Phase 4 notes (2026-10-23)
 
-- Chipsets: `Chipset::{St, MegaSt, Ste}` (`AtariSt::with_chipset`; `new` is the ST); the plugin has three profiles. ST states stay byte-identical: the
+- Chipsets: `Chipset::{St, MegaSt, Ste}` (`AtariSt::with_chipset`; `new` is the ST); the family has three profiles. ST states stay byte-identical: the
   chipset part (`ChipsetExt`: STE video registers and `SteRegs`) is appended to the payload for the other two only, the header's accuracy byte
   has the chipset in bits 3-4.
 - New code: `crates/chips/blitter` (register file and word engine over `BlitBus`), `src/ste.rs` (STE registers, pads, Blitter timing state),
@@ -159,7 +159,7 @@ modified by being read. Never committed; without the variable the tests pass and
 - Scenarios S17 (16 STE greys), S17S (the pixel scroll, accurate mode), S19 (a blitted picture) are pixel-for-pixel Hatari's
   (`timing/p42-p44`, goldens `atari-ste/S-p4N.png`), S18 (the DMA tone: a stereo `--dump-audio`, `channel` and
   `other_channel_below_rms` in rc-suite's `audio`) passes. `atari-ste.manifest.toml` is 11 passed, 4 known gaps.
-- Two real defects found by them: the plugin's metadata said the STE's audio was mono (the host labelled the stereo stream
+- Two real defects found by them: the family's metadata said the STE's audio was mono (the host labelled the stereo stream
   with it: wrong pitch, fixed: `audio_channels`/`audio_sample_rate` come from `Machine::audio_format`), and the `fast` render ignored the
   STE's pixel scroll and line offset (`Shifter::ste_line_extra`; the line offset byte is unsigned, as in Hatari).
 - The USART has parity, framing and break flags (`mc68901::RxFault`, `AtariSt::rs232_receive_fault`, `rs232_end_break`; [D] MC68901 §6.2.2-6.2.3,

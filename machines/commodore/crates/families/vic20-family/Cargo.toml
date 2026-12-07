@@ -1,0 +1,21 @@
+[package]
+name = "vic20-family"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "vic20_family_impl"
+
+[dependencies]
+build-info = { path = "../../../../../shared/crates/build-info" }
+machine = { package = "rc-machine", version = "0.1" }
+family-api = { path = "../../../../../shared/crates/family-api" }
+mos6502 = { package = "rc-mos6502", version = "0.1" }
+vic20 = { path = "../../machines/vic20" }
+vic-i = { path = "../../chips/vic-i" }
+serde = { version = "1", features = ["derive"] }
+bincode = { version = "2", features = ["serde"] }
+
+[build-dependencies]
+build-info = { path = "../../../../../shared/crates/build-info" }

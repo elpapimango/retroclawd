@@ -8,7 +8,7 @@
 #
 #   retroclawd-<version>-<target>/
 #     rcd[.exe]  rcdd[.exe]  rcda[.exe]  rcdc[.exe]  rcdh[.exe]
-#     VERSION.txt     what `rcd --list-plugins` reports (the machines inside)
+#     VERSION.txt     what `rcd --list-families` reports (the machines inside)
 #     SHA256SUMS
 #
 # then archives it as dist/retroclawd-<version>-<target>.{tar.gz,zip}. No machine libraries: the machines are
@@ -48,9 +48,9 @@ mkdir -p "$STAGE"
 for b in "${BINS[@]}"; do cp "target/${PROFILE}/${b}${EXE}" "$STAGE/"; done
 
 # The staged executables must work on their own.
-( cd "$STAGE" && "./rcd${EXE}" --list-plugins ) > "$STAGE/VERSION.txt"
+( cd "$STAGE" && "./rcd${EXE}" --list-families ) > "$STAGE/VERSION.txt"
 grep -q '^Host' "$STAGE/VERSION.txt"
-for b in "${BINS[@]}"; do ( cd "$STAGE" && "./${b}${EXE}" --list-plugins >/dev/null ); done
+for b in "${BINS[@]}"; do ( cd "$STAGE" && "./${b}${EXE}" --list-families >/dev/null ); done
 
 ( cd "$STAGE" && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS )
 

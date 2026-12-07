@@ -1,7 +1,7 @@
 //! Save states: the envelope (spec section 19) around a bincode v2 payload of the machine's hardware.
 //!
 //! Envelope, all integers big-endian:
-//! - magic `RCST`, schema version (`u16`), machine id (`u8` length, bytes), plugin version tag (`u8` length, bytes),
+//! - magic `RCST`, schema version (`u16`), machine id (`u8` length, bytes), family version tag (`u8` length, bytes),
 //!   `mc68000` state version (`u16`), accuracy (`u8`), the TOS image's SHA-1 (20 bytes), for each of the two drives
 //!   a present flag (`u8`), the media's SHA-1 (20 bytes) and a dirty flag (`u8`), the payload length (`u32`);
 //! - the CRC-32 (IEEE) of everything above and the payload, then the payload.

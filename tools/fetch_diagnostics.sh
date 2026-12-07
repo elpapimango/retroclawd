@@ -8,7 +8,7 @@
 #   zx-diagnostics v0.37 (Brendan Alford, Dylan Smith; LGPL-3.0) -- the Spectrum diagnostic ROM (testrom.bin), run as the
 #       machine's 16K ROM: https://github.com/brendanalford/zx-diagnostics
 #   amstrad-diagnostics v1.3 (Lyle Llopis; MIT) -- the CPC/GX4000 diagnostics, as a disk (AmstradDiag.dsk) and a Plus
-#       cartridge (AmstradDiag.cpr, which has a malformed header the CPC plugin repairs):
+#       cartridge (AmstradDiag.cpr, which has a malformed header the CPC family repairs):
 #       https://github.com/llopis/amstrad-diagnostics
 #   VIC-20 Dead Test v1.1.01 (Simon Rowe, Greg McCarthy, Piers Finlayson; GPL-3.0) -- raw BLK5 cartridge
 #       and PAL/NTSC replacement KERNALs. Source/license pin e4e4bdf8f9758e63da6f2754a576d4bab6eb1631:

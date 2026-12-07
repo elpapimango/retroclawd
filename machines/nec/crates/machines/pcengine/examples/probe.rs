@@ -1,7 +1,7 @@
 //! Bring-up probe: `ROM=game.pce FRAMES=120 OUT=frame.ppm cargo run --release -p pcengine --example probe`.
 //! Prints the CPU and the video registers and writes the picture as a PPM; `RC_TRACE=n` also prints the first n
 //! instructions. With `DISC=game.chd` (or a `.cue`/`.iso`) it is a CD-ROM² console: `SYSCARD` (or `ROM`) is the System
-//! Card, `SYSTEM_CARD` 1, 2 or 3 (default 3); `ADPCMLOG=1` prints when ADPCM starts and stops. The console is a TurboGrafx-16 (the plugin's default); `CONSOLE=pce` makes it a
+//! Card, `SYSTEM_CARD` 1, 2 or 3 (default 3); `ADPCMLOG=1` prints when ADPCM starts and stops. The console is a TurboGrafx-16 (the family's default); `CONSOLE=pce` makes it a
 //! PC Engine (the I/O port's bit 6 set, fact M5).
 use pcengine::{Console, PcEngine, SystemCard};
 

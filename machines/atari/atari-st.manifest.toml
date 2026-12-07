@@ -92,7 +92,7 @@ files = { program = "atari/software/scenarios/tone.bin" }
 audio = { from_s = 1.0, to_s = 5.0, tone_hz = 441.31, tone_tolerance_pct = 1.0, min_amplitude = 0.05 }
 
 # S8P: hello.prg, made by rcasm's 68000 back end and rcld from scenarios/hello.s, is the AUTO program of a floppy the machine
-# builds around it (the host hands a .prg to the plugin as program media); EmuTOS runs it before the desktop and GEMDOS
+# builds around it (the host hands a .prg to the family as program media); EmuTOS runs it before the desktop and GEMDOS
 # Cconws writes "HELLO FROM RCASM" at the top left of the console. Made three times, identical, looked at.
 [[scenario]]
 id = "S8P"

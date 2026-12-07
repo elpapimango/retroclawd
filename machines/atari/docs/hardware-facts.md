@@ -435,7 +435,7 @@ so only the rest state and the write behaviour are observed; the bits a held but
 
 An RP5C15 at `$FFFC20-$FFFC3F`; `[O]` Hatari 2.6.1 `--machine megast` (probe P32, a scan of the area, and EmuTOS's own accesses
 in the I/O log). Hatari's time registers follow the host clock, so only the other registers are compared; here the time is
-the plugin option `rtc_time` counted in machine time (`rtc_mode = stopped` freezes it until the program sets Timer EN). The
+the family option `rtc_time` counted in machine time (`rtc_mode = stopped` freezes it until the program sets Timer EN). The
 *RP5C15* data sheet (address mapping, mode, 12/24, leap year, reset and ADJ descriptions) was added 2026-10-24 and settles
 what Hatari does not show; where it and Hatari differ the sheet wins and the difference is listed under "Differences from
 Hatari" below.
@@ -480,7 +480,7 @@ P34 for (HOP, OP) = (0, 0), (2, 3), (3, 1), (1, 5): 1, 2, 3 and 2 nops of 4 cloc
 
 ### Memory watchpoints (Phase 4, a debugging aid: no hardware fact)
 
-The plugin option `watch` (`$1000-$10FF:w,$400:rw`, up to 16 comma separated entries, `ADDR` or `ADDR-ADDR` inclusive, `r`, `w`
+The family option `watch` (`$1000-$10FF:w,$400:rw`, up to 16 comma separated entries, `ADDR` or `ADDR-ADDR` inclusive, `r`, `w`
 or `rw`) stops the machine after the first *data* access that touches a watched byte (a word access touches two); instruction
 fetches (function codes 2 and 6) and the Blitter and DMA do not trip it. The stop is the machine's ordinary one (`StopReason::Watch`):
 the access is made, the report names the access, address, value, PC and cycle. The list is configuration, not state: a loaded

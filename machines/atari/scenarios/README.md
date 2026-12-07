@@ -28,7 +28,7 @@ DISK C, and a double click on its icon lists `C:\*.*` with the file.
 A GEMDOS program written in 68000 assembly: `pea msg(pc)`, `move.w #9,-(sp)` (Cconws), `trap #1`, `addq.l #6,sp`, then a loop.
 `build.sh` assembles it with `rcasm`'s 68000 back end through `rcld` (`hello.layout.toml`, `machine = "atari-st"`) into
 `hello.prg`, a relocatable GEMDOS executable with a `.text` section of code and a `.data` section holding the string. The
-host hands `--program hello.prg` to the plugin as program media; the plugin builds a 720K floppy with `AUTO\HELLO.PRG`
+host hands `--program hello.prg` to the family as program media; the family builds a 720K floppy with `AUTO\HELLO.PRG`
 (`st_floppy::boot`) and EmuTOS runs it before the desktop, writing `HELLO FROM RCASM` at the top left of the console.
 
 ## `raster.st` (S10)

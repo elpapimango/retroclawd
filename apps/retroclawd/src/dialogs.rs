@@ -35,7 +35,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bevy::prelude::Resource;
-use plugin_api::MediaKind;
+use family_api::MediaKind;
 use serde::{Deserialize, Serialize};
 
 use crate::emu_thread::{DiskStatus, EmuCommand, Export, MediaOp, Messages, post_message};
@@ -128,7 +128,7 @@ pub(crate) struct Filter {
 }
 
 /// File extensions worth showing for `kind` on this machine. A hint for the
-/// dialog only: the machine plugin still decides what it accepts.
+/// dialog only: the machine family still decides what it accepts.
 pub(crate) fn extensions_for(kind: FileKind, machine_id: &str) -> &'static [&'static str] {
     let spectrum = machine_id.starts_with("zx-spectrum");
     let cpc = machine_id.starts_with("cpc") || machine_id == "gx4000";
@@ -675,7 +675,7 @@ fn input_extension_of(path: &Path) -> String {
 }
 
 fn write_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    crate::plugin_bridge::write_file_atomically(path, bytes)
+    crate::family_bridge::write_file_atomically(path, bytes)
         .map_err(|e| format!("Could not write {}: {e}", path.display()))
 }
 

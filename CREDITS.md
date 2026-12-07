@@ -118,7 +118,7 @@ Record semantics (`N` trainer name, `M`/`Z` bank/address/value/original entries,
 (`util_parse_pok_mem`) and its embedded format comment,
 <https://github.com/chernandezba/zesarux>. This project contains a fresh Rust
 parser and does not copy ZEsarUX code. Bank-specific entries use the existing
-plugin memory-write path with a named `ram-bank:N` address space.
+family memory-write path with a named `ram-bank:N` address space.
 
 ## Bitmap Explorer machine palettes (2026-09-24)
 
@@ -126,7 +126,7 @@ Debugger palette metadata reuses this project's existing machine palette
 constants: ZX Spectrum's conventional normal/bright ULA levels, CPC's
 hardware-numbered Gate Array palette from CPCTech, and C64's Pepto palette
 from `vic-ii`. ZX81 exposes its monochrome black/white display colors. The
-Bitmap Explorer receives these through `plugin-api`; it does not read or
+Bitmap Explorer receives these through `family-api`; it does not read or
 mutate live renderer state.
 
 ## NEC PC Engine / TurboGrafx-16 (2026-11-22)

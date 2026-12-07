@@ -26,9 +26,9 @@
 #
 # Each [machines.<id>] section holds everything for that machine, flat in one
 # place: the host settings (shader, shader_intensity, scanline_intensity,
-# fullscreen, vsync, max_fps) beside the machine's own plugin-declared options
+# fullscreen, vsync, max_fps) beside the machine's own family-declared options
 # (ROM paths, tape mode, RAM banks, speaker type, etc.) -- run
-# `retroclawd <id> --help` or `retroclawd -lp` to see the exact keys/flags/
+# `retroclawd <id> --help` or `retroclawd -lf` to see the exact keys/flags/
 # value shapes a given machine declares. Setting ROM paths here is what lets a
 # machine boot from just its id and media, e.g. `retroclawd cpc6128 --disk
 # game.dsk` once `rom = "..."` is set below. Unknown keys in a machine section

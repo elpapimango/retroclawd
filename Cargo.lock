@@ -176,12 +176,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "amiga-machine-plugin"
+name = "amiga-family"
 version = "0.1.0"
 dependencies = [
  "amiga",
  "build-info",
- "plugin-api",
+ "family-api",
  "rc-machine",
  "serde",
  "sha1",
@@ -476,14 +476,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "atari-8bit-machine-plugin"
+name = "atari-8bit-family"
 version = "0.1.0"
 dependencies = [
  "atari-8bit",
  "bincode",
  "build-info",
+ "family-api",
  "gtia",
- "plugin-api",
  "rc-machine",
  "rc-mos6502",
  "serde",
@@ -510,12 +510,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "atari-st-machine-plugin"
+name = "atari-st-family"
 version = "0.1.0"
 dependencies = [
  "atari-st",
  "build-info",
- "plugin-api",
+ "family-api",
  "rc-machine",
  "rc-mc68000",
  "serde",
@@ -2154,14 +2154,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "c128-machine-plugin"
+name = "c128-family"
 version = "0.1.0"
 dependencies = [
  "build-info",
  "c128",
  "c1541",
  "drive-link",
- "plugin-api",
+ "family-api",
  "rc-d64",
  "rc-d71",
  "rc-d81",
@@ -2212,14 +2212,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "c64-machine-plugin"
+name = "c64-family"
 version = "0.1.0"
 dependencies = [
  "build-info",
  "c1541",
  "c64",
  "drive-link",
- "plugin-api",
+ "family-api",
  "rc-c64-cartridge",
  "rc-c64-tape",
  "rc-d64",
@@ -2599,12 +2599,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "cpc-machine-plugin"
+name = "cpc-family"
 version = "0.1.0"
 dependencies = [
  "build-info",
  "cpc",
- "plugin-api",
+ "family-api",
  "rc-cpc-cartridge",
  "rc-cpc-snapshot",
  "rc-dsk",
@@ -2971,6 +2971,14 @@ checksum = "8be9f3dfaaffdae2972880079a491a1a8bb7cbed0b8dd7a347f668b4150a3b93"
 dependencies = [
  "event-listener",
  "pin-project-lite",
+]
+
+[[package]]
+name = "family-api"
+version = "0.1.0"
+dependencies = [
+ "bincode",
+ "serde",
 ]
 
 [[package]]
@@ -4333,12 +4341,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "neogeo-machine-plugin"
+name = "neogeo-family"
 version = "0.1.0"
 dependencies = [
  "build-info",
+ "family-api",
  "neogeo",
- "plugin-api",
  "serde",
  "ym2610",
 ]
@@ -4992,13 +5000,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "pcengine-machine-plugin"
+name = "pcengine-family"
 version = "0.1.0"
 dependencies = [
  "build-info",
  "disc",
+ "family-api",
  "pcengine",
- "plugin-api",
  "rc-huc6280",
  "serde",
  "sha1",
@@ -5078,14 +5086,6 @@ name = "plain"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
-
-[[package]]
-name = "plugin-api"
-version = "0.1.0"
-dependencies = [
- "bincode",
- "serde",
-]
 
 [[package]]
 name = "png"
@@ -5854,23 +5854,23 @@ dependencies = [
 name = "retroclawd"
 version = "0.1.0"
 dependencies = [
- "amiga-machine-plugin",
+ "amiga-family",
  "app-config",
  "arboard",
- "atari-8bit-machine-plugin",
- "atari-st-machine-plugin",
+ "atari-8bit-family",
+ "atari-st-family",
  "bevy",
  "build-info",
- "c128-machine-plugin",
- "c64-machine-plugin",
+ "c128-family",
+ "c64-family",
  "clap",
  "cpal",
- "cpc-machine-plugin",
+ "cpc-family",
+ "family-api",
  "file-loader",
  "game-config",
- "neogeo-machine-plugin",
- "pcengine-machine-plugin",
- "plugin-api",
+ "neogeo-family",
+ "pcengine-family",
  "png",
  "pok",
  "rc-dsk",
@@ -5879,24 +5879,24 @@ dependencies = [
  "rc-z80",
  "reqwest",
  "rfd",
- "sega-machine-plugin",
+ "sega-family",
  "serde",
  "serde_json",
  "sha1",
  "sha2",
  "tempfile",
  "terminal_size",
- "test-machine-plugin",
+ "test-family",
  "tiny_http",
  "toml 0.8.23",
  "tracing",
  "tracing-subscriber",
- "vic20-machine-plugin",
+ "vic20-family",
  "winit",
  "winresource",
  "zip",
- "zx-spectrum-machine-plugin",
- "zx81-machine-plugin",
+ "zx-spectrum-family",
+ "zx81-family",
 ]
 
 [[package]]
@@ -6161,14 +6161,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "sega-machine-plugin"
+name = "sega-family"
 version = "0.1.0"
 dependencies = [
  "build-info",
  "disc",
+ "family-api",
  "genesis",
  "md-cart",
- "plugin-api",
  "rc-machine",
  "segacd",
  "serde",
@@ -6640,10 +6640,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "test-machine-plugin"
+name = "test-family"
 version = "0.1.0"
 dependencies = [
- "plugin-api",
+ "family-api",
  "rc-dsk",
  "rc-machine",
  "serde",
@@ -7281,12 +7281,12 @@ name = "vic20-cartridge"
 version = "0.1.0"
 
 [[package]]
-name = "vic20-machine-plugin"
+name = "vic20-family"
 version = "0.1.0"
 dependencies = [
  "bincode",
  "build-info",
- "plugin-api",
+ "family-api",
  "rc-machine",
  "rc-mos6502",
  "serde",
@@ -8441,11 +8441,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "zx-spectrum-machine-plugin"
+name = "zx-spectrum-family"
 version = "0.1.0"
 dependencies = [
  "build-info",
- "plugin-api",
+ "family-api",
  "rc-dsk",
  "rc-machine",
  "rc-sna-snapshot",
@@ -8472,11 +8472,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "zx81-machine-plugin"
+name = "zx81-family"
 version = "0.1.0"
 dependencies = [
  "build-info",
- "plugin-api",
+ "family-api",
  "rc-machine",
  "rc-z80",
  "rc-zx-tape",

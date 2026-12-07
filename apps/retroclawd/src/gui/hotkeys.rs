@@ -149,7 +149,7 @@ pub(crate) const ACTIONS: [ActionInfo; 35] = [
         action: Action::Version,
         name: "version",
         default: Some("shift+f9"),
-        help: "show / hide the version panel in the overlay (retroclawd and plugin version, build number, git commit)",
+        help: "show / hide the version panel in the overlay (retroclawd and family version, build number, git commit)",
         hold: false,
     },
     ActionInfo {

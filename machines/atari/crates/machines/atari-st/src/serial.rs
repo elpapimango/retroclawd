@@ -1,5 +1,5 @@
 //! What the ST's serial lines (the MFP's RS-232, the MIDI port) can be connected to: files and an echo, made from the
-//! plugin's options. The guest never chooses a path: the user gives each file, the emulator opens it, and nothing the
+//! family's options. The guest never chooses a path: the user gives each file, the emulator opens it, and nothing the
 //! guest does reaches another file.
 //!
 //! - An output file is created and never replaced unless the user asked (`overwrite`); it is written as bytes arrive.

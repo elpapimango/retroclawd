@@ -75,7 +75,7 @@ The repository is one cargo workspace:
 | Path | Holds |
 |---|---|
 | `apps/retroclawd` | the application (`rcd`, `rcdd`) |
-| `shared/` | the shared crates: `machine`, `plugin-api` (the typed machine protocol), the Z80, 6502 and 68000 cores, AY-3-8910, uPD765A, WD1770, `.dsk`, tape formats |
+| `shared/` | the shared crates: `machine`, `family-api` (the typed machine protocol), the Z80, 6502 and 68000 cores, AY-3-8910, uPD765A, WD1770, `.dsk`, tape formats |
 | `machines/<family>/` | `sinclair`, `amstrad`, `commodore`, `atari`, `sega`, `snk`, `nec`: machines, chips, formats, ROM tables (`firmware.toml`), documentation, scenario manifests; `roms/` and `software/` hold your own, git-ignored dumps |
 | `crates/` | app-only crates (configuration files, file loading, POK cheats) |
 | `rctools/` | the scenario runner and integration suites that drive `rcdd` (the command-line tools are their own project, see Tools) |
@@ -87,7 +87,7 @@ The repository is one cargo workspace:
   the debug feature.
 
 The project used to be eight repositories (the app, `retroclawd-crates`, one per machine family, and
-`retroclawd-tools`) tied together by git submodules and a C plugin ABI; they were merged into this one with their
+`retroclawd-tools`) tied together by git submodules and a C family ABI; they were merged into this one with their
 history in November 2026, and the machines are now linked into the executables.
 
 On Linux, building the GUI needs two system packages (`apt install
@@ -139,18 +139,18 @@ the `firmware.toml` files; a unit test fails when a manifest names a hash the li
 
 ### Machine-specific options
 
-Every machine plugin declares its own options -- ROM paths, and anything
+Every machine family declares its own options -- ROM paths, and anything
 meaningful only to that machine family (e.g. CPC's tape motor policy/RAM
 expansion/upper-ROM slots, ZX Spectrum's speaker/joystick/Turbosound
 choices) -- rather than the host hardcoding every machine's flags. The host
 only owns options that apply the same way across every machine (shaders,
-debugger plugin selection, dump/state flags, `--headless`, etc.).
+debugger family selection, dump/state flags, `--headless`, etc.).
 
 Two ways to see a given machine's own options:
 
 ```
 rcd cpc6128 --help     # common flags + cpc6128's own options
-rcd -lp                # every discovered plugin's options, machine and debugger
+rcd -lf                # every discovered family's options, machine and debugger
 ```
 
 A flag only exists in a given machine's parsed command line if that
@@ -159,12 +159,12 @@ machine actually declares it -- e.g. `--ram-banks` only parses under
 `rcd cpc464 --ram-banks 2` is a clean clap "unexpected argument"
 error, not a silent no-op.
 
-Every plugin-declared option can also be set in `retroclawd.toml` directly in
+Every family-declared option can also be set in `retroclawd.toml` directly in
 the machine's `[machines.<id>]` section (flat, beside shader/fullscreen/vsync/
 max_fps -- there is no nested options table), or in a `--game-config` file's own `[options]`
 table (which overrides `retroclawd.toml`'s value for the same key) --
 precedence is CLI flag > `--game-config`'s `[options]` >
-`retroclawd.toml`'s `[machines.<id>]` > the plugin's own default.
+`retroclawd.toml`'s `[machines.<id>]` > the family's own default.
 An unrecognized key in either toml table is a clear runtime error naming
 the real available options for that machine, not a silent no-op. See the
 committed `retroclawd.toml` for commented-out examples for every machine.
@@ -246,33 +246,33 @@ batch mode means it spins forever) -- `--max-cycles` caps it, or Ctrl+C.
   (default `pal`, or `region` in `--game-config`)
 - `--game-config <path>` -- per-game `.toml` file supplying
   `machine`/`region`/`media`/`tape_speed`, plus an `[options]` table for
-  plugin-declared options (see **Machine-specific options** above); any of
+  family-declared options (see **Machine-specific options** above); any of
   those also given directly on the command line overrides the toml's value
   for that setting, rather than conflicting with it. It also takes, for this game only, a `[keys]` table (host key ->
   machine key name(s), layered over `retroclawd.toml`'s `[keys]` and the machine's own), `layout = "symbolic"`
   (`--layout` still wins), `symbols = "game.sym"` (or a list; loaded before `--symbols`), a `[hotkeys]` table
   (`action = "chord"`, a list or `"none"`, plus `modifier`; `--hotkey` still wins) and `[pads]`/`[pads.1]`
   (`button = "machine key"`, plus `deadzone`). Each replaces only the actions / buttons it names
-- `--version` (`-V`) -- print the version, build number and git commit of retroclawd and of every machine plugin found, and exit; the
-  same lines head `--help`, and `--list-plugins` shows them per plugin. A line reads `retroclawd 0.1.0 build 39 (6bdc7515ff, 2026-10-17)`:
+- `--version` (`-V`) -- print the version, build number and git commit of retroclawd and of every machine family found, and exit; the
+  same lines head `--help`, and `--list-families` shows them per family. A line reads `retroclawd 0.1.0 build 39 (6bdc7515ff, 2026-10-17)`:
   the **build number** is the number of commits in the repository up to the one built from, the hash and date are that **commit**'s (the
   one that was pushed, once it has been), and `dirty` is added when tracked files differ from it. The host reports the retroclawd
   repository (every machine is linked into the same executable, so there is one build to report; `rcd -lm` lists the
   machines). Built without git, set `RC_BUILD_NUMBER`, `RC_GIT_COMMIT`, `RC_GIT_DATE` (and `RC_GIT_DIRTY=1`).
 - `--list-machine` (alias `-lm`) -- print discovered machine ids and exit
-- `--list-plugins` (alias `-lp`) -- print discovered machine/debugger
-  plugin libraries and exit (debugger entries include selector names and
+- `--list-families` (alias `-lf`) -- print discovered machine/debugger
+  family libraries and exit (debugger entries include selector names and
   available options; machine entries include each machine's own declared
   options)
-- `--plugin <selector>` -- repeatable plugin selector; supported forms:
+- `--debugger <selector>` -- repeatable family selector; supported forms:
   `debug-ui[:OPT[:OPT...]]`, `debug-log[:OPT[:OPT...]]`,
   `debug-zrcp[:OPT[:OPT...]]` (legacy alias `debug-tcp[:OPT[:OPT...]]`),
   `debugger[:OPT[:OPT...]]` (legacy alias for `debug-ui`), `machine=<path>`, or plain `<path>` (the debuggers take options, never a path: they are built in)
-- Every machine is linked into the program (since 2026-11-22 there are no plugin libraries and no `plugins/` folder):
+- Every machine is linked into the program (since 2026-11-22 there are no family libraries and no `families/` folder):
   `rcd` is the player with every machine, `rcdd` the same program with the debuggers (`debug-ui`, `debug-zrcp`,
   `debug-log`), `--symbols` and the diagnostic reports. Cargo features choose the machines (`home`, `console`, `arcade`,
-  or one family); `tools/build_all.sh` builds both executables. "Plugin" in the options below means a machine family's
-  options and, for `--plugin debug-ui` and the like, a built-in debugger.
+  or one family); `tools/build_all.sh` builds both executables. "Family" in the options below means a machine family's
+  options and, for `--debugger debug-ui` and the like, a built-in debugger.
 - `--program <path>` -- optional standalone program to load and run
   instead of booting the ROM, with `--org <0xNNNN>` for its load address
   (default `0x4000`) -- works in both GUI and `--headless` mode; mutually
@@ -363,7 +363,7 @@ of the disk image while the machine runs.
   `--disk` one: with `--disk-writeback` its own file, with `--disk-save` that
   path, otherwise a warning on exit if it was modified -- never a silent loss.
   `save_disk` saves a *copy* and leaves that exit policy alone.
-- `eject_*` and `load_*` are plugin commands (`DetachMedia`/`AttachMedia`);
+- `eject_*` and `load_*` are family commands (`DetachMedia`/`AttachMedia`);
   results are shown as one-line messages ("Disk loaded: game.dsk", "Tape load
   failed: ..."). Tape and disk slots exist where the machine has them (ZX81:
   snapshots only; C64 has no snapshots; disks on the +3, CPC664/6128 and C64;
@@ -469,7 +469,7 @@ keymap = "keymaps/spectrum.toml"
 - **What it does:** letters and digits are matched by the character typed
   (`Shift`+`&` on AZERTY types `1`, so the machine gets `1` without a stray Shift;
   a capital letter keeps Shift). Punctuation is matched through the characters
-  each machine plugin declares its keys type (`!`, `"`, `;`, `[`, ... -- ZX
+  each machine family declares its keys type (`!`, `"`, `;`, `[`, ... -- ZX
   Spectrum, CPC and C64 cover the whole punctuation row, the ZX81
   letters, digits and space), and the host's Shift/AltGr used to type it are not
   also sent. A character the machine has no key for falls back to the physical
@@ -719,14 +719,14 @@ still double as the Spectrum/CPC joystick as before.
   machine is never mutated by this). `0` (default) disables it entirely
   at zero extra cost (GUI only)
 
-**Debugger plugins (GUI-only)**
-- `--plugin debug-ui[:port=<N>]` -- browser debugger HTTP interface
+**Debugger families (GUI-only)**
+- `--debugger debug-ui[:port=<N>]` -- browser debugger HTTP interface
   (`:port=9090` style inline option)
-- `--plugin debug-log[:stdout][:file=<path>][:level=<trace|debug|info|warn|error>][:engine_level=<level>]`
+- `--debugger debug-log[:stdout][:file=<path>][:level=<trace|debug|info|warn|error>][:engine_level=<level>]`
   -- text diagnostics sink. `stdout` is a shorthand token (`output=stdout`);
   `file=...` overrides output to file when both are supplied. The first two
   bare tokens are positional shorthand for `output` then `level`, so
-  `--plugin debug-log:.\output.log:debug` writes `output.log` at `debug`
+  `--debugger debug-log:.\output.log:debug` writes `output.log` at `debug`
   (a Windows drive prefix such as `C:\logs\out.log` stays one token). The
   third-party engine stack (bevy/wgpu/naga/winit/audio) is held to
   `engine_level` (default `warn`) so `level=debug` shows the emulator's own
@@ -734,12 +734,12 @@ still double as the Spectrum/CPC joystick as before.
   `engine_level=debug` to see them. Like every debugger it attaches to
   the GUI's emulation thread -- with `--headless` it is ignored (with a
   warning).
-- `--plugin debug-zrcp[:port=<N>]` (legacy alias `debug-tcp`) -- line-oriented TCP debugger interface
+- `--debugger debug-zrcp[:port=<N>]` (legacy alias `debug-tcp`) -- line-oriented TCP debugger interface
 - You can load several at once, e.g.:
-  `--plugin debug-log:stdout:file=.\\output.log:level=debug --plugin debug-ui:port=9090`
+  `--debugger debug-log:stdout:file=.\\output.log:level=debug --debugger debug-ui:port=9090`
 
 **Diagnostics**
-- `--plugin debug-log:...` controls runtime diagnostics (keyboard events,
+- `--debugger debug-log:...` controls runtime diagnostics (keyboard events,
   HALT transitions, audio/tape diagnostics, and Bevy INFO logs) without
   enabling console output in normal runs
 - `--show-overlay` (alias `-so`) -- show a semi-transparent GUI debug
@@ -758,7 +758,7 @@ still double as the Spectrum/CPC joystick as before.
     ~855T, bit1 ~1710T -- this is the real signal for "is the tape
     decoding actual bits or garbage"), and a time-uniform ASCII EAR-bit
     waveform bar (ZX Spectrum, CPC)
-  - `version` -- the retroclawd version line and the line of the plugin running this machine (version, build number, commit, date);
+  - `version` -- the retroclawd version line and the line of the family running this machine (version, build number, commit, date);
     the `version` hotkey (`shift+f9`) flips this panel at any time
   - `all` -- every panel
 
@@ -780,10 +780,10 @@ rcd zx81 --rom machines/sinclair/roms/zx81/zx81.rom --headless --max-cycles 2000
 rcd zx-spectrum --rom machines/sinclair/roms/zx-spectrum/spec48.rom --headless --max-cycles 2000000 --dump-screen screen.png
 ```
 
-Example: boot with both debugger UI + debug-log plugins:
+Example: boot with both debugger UI + debug-log families:
 
 ```
-rcd zx-spectrum --rom machines/sinclair/roms/zx-spectrum/spec48.rom --plugin debug-ui:port=9090 --plugin debug-log:stdout
+rcd zx-spectrum --rom machines/sinclair/roms/zx-spectrum/spec48.rom --debugger debug-ui:port=9090 --debugger debug-log:stdout
 # then open http://127.0.0.1:9090/
 ```
 
@@ -797,7 +797,7 @@ rcd cpc6128 --rom machines/amstrad/roms/cpc/cpc6128.rom --ram-banks 3 --rom-slot
 
 **Atari 8-bit (`atari-800`, `atari-800xl`, `atari-65xe`, `atari-130xe`)**
 
-The Atari Family's 8-bit machines (`atari_8bit_machine_plugin`, linked in beside the ST family's). Required `--rom-os` is 10240 bytes on 800, 16384 on XL/XE;
+The Atari Family's 8-bit machines (`atari_8bit_family`, linked in beside the ST family's). Required `--rom-os` is 10240 bytes on 800, 16384 on XL/XE;
 optional `--rom-basic` is 8192 bytes.
 `--region pal|ntsc` and `--execution-mode fast|accurate` select real raster and
 instruction-batched/per-bus-cycle Chip clocks. The Machine reuses the shared NMOS
@@ -819,7 +819,7 @@ HSCROL feedback, phantom PM DMA, GTIA modes 9/10/11/pseudo-E and PIA control
 history are implemented. Fast mode remains instruction-batched; passing the
 diagnostics is not full hardware or game compatibility.
 State v5 adds explicit profile/MMU/Media/control history and reads v1-v4 on
-800 without changing their serialized layouts or the Plugin ABI.
+800 without changing their serialized layouts or the Family ABI.
 Preserve old files for rollback.
 
 Per-machine manifests compare against Atari800 (7.2.1 for pictures and memory, its libretro core 7.0.0 for typed input and
@@ -830,7 +830,7 @@ overlaps remain unverified. See `machines/atari/docs/atari800-gaps.md`.
 
 **Commodore VIC-20 (`vic20`)**
 
-The Commodore Family's VIC-20 (`vic20_machine_plugin`, linked in like every machine) provides an NMOS 6502,
+The Commodore Family's VIC-20 (`vic20_family`, linked in like every machine) provides an NMOS 6502,
 VIC-I video/sound, two VIAs, keyboard/joystick, PAL/NTSC, expansion RAM, raw/PRG
 programs, debugger integration and save states. Required firmware flags are
 `--rom-basic`, `--rom-kernal` and `--rom-char`. `--ram-expansion` selects
@@ -880,18 +880,18 @@ true-drive emulation remain independent Options.
 
 Set `execution_mode = "accurate"` under `[machines.c64]` or `[machines.c128]`
 in application configuration, or under `[options]` in a game configuration.
-Normal CLI > game > application > Plugin precedence applies per Option key.
+Normal CLI > game > application > Family precedence applies per Option key.
 The older `vic_accuracy = "line"|"cycle"` key remains supported; contradictory
 explicit old/new selections are errors, even across configuration layers.
 Save states retain their existing engine check and reject cross-mode loading.
 See the Commodore Family README for fidelity limits and real-time media settings.
 
-### Current debugger and plugin status
+### Current debugger and family status
 
 Debugger UI now supports reverse stepping, watches, conditional breakpoints, step-over, typed
 register editing, `.POK` trainer import, machine-provided Bitmap Explorer palettes/defaults, and
 ZRCP transport. Disassembly and the single-instruction assembler follow the CPU that runs (Z80 or
-6502, the C128 switches with its running CPU), with symbol names (see **Debugger symbols**). Machines run through `plugin-api`'s typed protocol and are linked into the program (no
+6502, the C128 switches with its running CPU), with symbol names (see **Debugger symbols**). Machines run through `family-api`'s typed protocol and are linked into the program (no
 libraries are loaded). See `TODO.md` for what is open and what is parked.
 
 ## Development
@@ -902,9 +902,9 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all
 ```
 
-The app's own tests use `crates/plugins/test-machine-plugin`, a do-nothing machine; each machine has its own unit
+The app's own tests use `crates/families/test-family`, a do-nothing machine; each machine has its own unit
 tests. `cargo clippy` is not yet clean workspace-wide: about 135 lints from newer toolchains remain, nearly all
-`unsafe` blocks in old plugin-glue test modules (see `TODO.md`).
+`unsafe` blocks in old family-glue test modules (see `TODO.md`).
 
 ### How the machines are checked
 

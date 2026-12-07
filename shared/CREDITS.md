@@ -171,7 +171,7 @@ restore it with `restore_irq_poll_mask`. Legacy states restore `None`,
 preserving their live-I boundary semantics because they contain no history.
 Atari 800 v3, VIC-20 v5 and the C64/C128/1541/1581 IRQ envelopes persist this
 latch, including nested drive checkpoints. Preserve old state files for
-rollback; old plugins cannot read the new machine envelopes.
+rollback; old families cannot read the new machine envelopes.
 
 BRK/IRQ vector selection now permits a cycle-clocked Bus NMI edge to hijack
 the sequence after cycle 4, before the status push. Sources:
@@ -182,7 +182,7 @@ bus cycles remain unchanged: BRK still pushes PC+2 and B=1; IRQ pushes the
 interrupted PC and B=0. Tests place the edge after each of the seven cycles,
 checking vector reads, stack contents and retention of late edges.
 `Bus::take_nmi_edge` defaults to false, so existing instruction-boundary
-callers retain their behavior. No CPU field, serde layout or Plugin ABI
+callers retain their behavior. No CPU field, serde layout or Family ABI
 changes. A connected Bus owns and persists unconsumed edges; Atari's existing
 Hardware State already does so. This is not a complete interrupt pipeline:
 consecutive-interrupt inhibition, detector latency and taken-branch timing

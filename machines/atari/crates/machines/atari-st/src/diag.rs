@@ -1,5 +1,5 @@
 //! Bounded bring-up diagnostics (spec section 22): the last instructions, the last exceptions, the PC trace and
-//! the report written when the machine stops at an unimplemented device. No file I/O here: the plugin decides
+//! the report written when the machine stops at an unimplemented device. No file I/O here: the family decides
 //! where the text goes. No memory or ROM contents are written besides one opcode word per history line.
 
 use std::collections::VecDeque;

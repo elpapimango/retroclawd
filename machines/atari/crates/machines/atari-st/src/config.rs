@@ -39,7 +39,7 @@ impl RamSize {
     }
 }
 
-/// The chipset: what is fitted besides the common ST parts (spec section 4). The `st`, `stf` and `stfm` of the plugin's
+/// The chipset: what is fitted besides the common ST parts (spec section 4). The `st`, `stf` and `stfm` of the family's
 /// `model` option are one chipset.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Chipset {
@@ -53,7 +53,7 @@ pub enum Chipset {
 }
 
 impl Chipset {
-    /// The machine id of the plugin.
+    /// The machine id of the family.
     pub fn id(self) -> &'static str {
         match self {
             Chipset::St => "atari-st",

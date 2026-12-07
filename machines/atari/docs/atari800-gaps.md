@@ -19,7 +19,7 @@ The exact SHA-1/SHA-256 values and sources are in `atari-800.intake.toml`.
 No original Atari ROM was available from the configured RomM. No ROM bytes,
 reference binaries, diagnostic binaries, goldens or private captures are committed.
 
-The real release Host loads `atari_8bit_machine_plugin.dll`, executes the OS
+The real release Host loads `atari_8bit_family.dll`, executes the OS
 without PC or RAM injection and reaches BASIC. The ROM-gated test
 `replacement_rom_reaches_basic_and_types_through_pokey` boots all four
 PAL/NTSC x fast/accurate combinations, types `PRINT 12*34` through POKEY,
@@ -114,7 +114,7 @@ SHA-256 is
 `7aefa1511529d5ae13d675c4f032d61d5b0c3df71a31e179d3384c7a8ae734dd`.
 
 The same build uses `rcld build` with `scenarios/atari800/program.toml` to make
-a genuine segmented XEX with RUNAD `$2000`. The Plugin handles segment addresses,
+a genuine segmented XEX with RUNAD `$2000`. The Family handles segment addresses,
 ordered INITAD calls on the real Core, and final RUNAD; `--org` does not replace
 the file's addresses. Later segments are not written until INITAD returns.
 Loading validates all segments before mutation. A focused test saves midway
@@ -137,7 +137,7 @@ XEX lifecycle, the Core's delayed IRQ-mask sample and explicit ANTIC, GTIA,
 POKEY and Machine timing extensions. It reads versions 1, 2 and 3;
 legacy States restore no poll history, matching their original live-I check.
 Loading a version 1 State with a disk currently attached explicitly requires
-ejecting first. Older Plugins cannot read version 4: preserve original files
+ejecting first. Older Families cannot read version 4: preserve original files
 for rollback. Original Chip and Core serialized field layouts are unchanged.
 Version 4 retains scroll/refresh/DMA history, graphics shifters and delayed
 writes/output, noise and divider/borrow/resync pipelines, serial clock phase,
@@ -146,7 +146,7 @@ Validation occurs before replacing the running Machine. Legacy POKEY countdowns
 continue with their original semantics until their first reload or STIMER;
 they are never clipped to the newly selected divisor. Unrecorded legacy
 pipeline history cannot be recovered. Preserved published version-2 and
-version-3 files load through the real Plugin and produce identical duplicate
+version-3 files load through the real Family and produce identical duplicate
 upgraded continuations; their original hashes remain unchanged.
 The ROM-gated integration
 test saves during the second sector transfer and checks exact continuation in
@@ -156,7 +156,7 @@ Legacy compatibility is covered against the published version 1 field schema.
 An earlier private development `host-boot.state`, written before the first
 published Atari 800 commit, fails with `InvalidBooleanValue(8)` and is not
 silently repaired. Its exact development schema is unverified. A separate
-build of the old published Plugin for additional binary-to-binary proof was
+build of the old published Family for additional binary-to-binary proof was
 blocked by execution approval; do not treat that additional check as passed.
 
 **Cassette boot (S3-cas, 2026-11-30).** `scenarios/atari800/make_cas.py` wraps the same one-record boot program as the ATR
@@ -168,7 +168,7 @@ hold START and the tape is never read. Every capture has the S3 hash below. The 
 end-of-file record and no boot header; CIO loading through `C:` is still covered by the firmware test.
 
 State v5 and the supported CAS/CAR/XFD/D2 surfaces are described in the close-out
-below. Unsupported Media requests return an explicit Plugin error. No silent
+below. Unsupported Media requests return an explicit Family error. No silent
 loader trap or generic PRG parser is used as an Atari format implementation.
 
 ## S4 audio and S6 timing limits
@@ -249,7 +249,7 @@ Machine State layouts were unchanged by that store fix. Its shared pin was
 CLI/SEI now passes in all four Region/mode runs. The Core retains I from before
 CLI/SEI/PLP for the next boundary; RTI uses restored I immediately. Every
 affected Machine and Drive saves the latch in an explicit new envelope and
-still reads its old files. Core serde bytes and the Plugin ABI stay unchanged.
+still reads its old files. Core serde bytes and the Family ABI stay unchanged.
 New-format continuation, legacy loading and truncated-latch refusal have
 focused regressions. This is not a cycle-exact IRQ/NMI/BRK pipeline.
 The release Host also loads a preserved published version-2 Acid800 State
@@ -271,7 +271,7 @@ sources are Altirra Hardware Reference chapter 2 (HALT, page 30), section 4.14
 refresh cycles on an otherwise blank line. A focused regression initially
 reported six elapsed clocks for a six-cycle INC crossing refresh slot 25;
 it now reports seven for either RMW write. The existing RMW-to-WSYNC regression
-still passes. No Core cycle, POKEY logic, State schema or Plugin ABI changed.
+still passes. No Core cycle, POKEY logic, State schema or Family ABI changed.
 
 Real PAL/NTSC runs now pass both ordinary and illegal-instruction timing.
 The accurate-mode serial-port timing diagnostic also passes after this
@@ -298,7 +298,7 @@ stack frame and proves deterministic continuation from a State saved before
 the BRK. Both regressions failed before the fix.
 
 No new latch or State schema is needed: the Machine's existing serialized
-Hardware NMI edge survives until consumed. CPU serde and the Plugin ABI are
+Hardware NMI edge survives until consumed. CPU serde and the Family ABI are
 unchanged. The shared pin for this increment is
 `293f6d33c9a1648c199e0d6c2a67cba05a87a6b2`.
 Fast mode still fails the BRK case because it advances Chips only after an
@@ -423,7 +423,7 @@ v2, v3 and stamped-v4 private files also load through the release Host and
 produce byte-identical duplicate v5 continuations; their original hashes
 are unchanged. Earlier pre-stamped private v4 captures fail timing decoding
 with `InvalidBooleanValue(252)` and are not guessed or silently repaired.
-Older Plugins cannot read v5, so preserve original files for rollback.
+Older Families cannot read v5, so preserve original files for rollback.
 
 HSCROL now uses a bitmap shift-clock feedback ring, latched playfield
 start/stop deadlines and line-buffer continuity. GTIA implements modes 9/10/11,

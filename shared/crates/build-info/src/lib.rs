@@ -22,7 +22,7 @@
 //! and `RC_GIT_DIRTY` (`1`), and are `0` / `unknown` otherwise.
 //!
 //! The *tag* is the whole stamp in one string with semver build metadata: `0.1.0+412.a1b2c3d4e5.2026-10-17` and, for a dirty tree,
-//! `...2026-10-17.dirty`. Plugins put it in their descriptor's `version`; [`Info::parse`] reads it back in the host.
+//! `...2026-10-17.dirty`. Families put it in their descriptor's `version`; [`Info::parse`] reads it back in the host.
 
 use std::fmt;
 
@@ -66,7 +66,7 @@ impl fmt::Display for BuildInfo {
     }
 }
 
-/// The same stamp as owned strings, as read back from a plugin's version tag.
+/// The same stamp as owned strings, as read back from a family's version tag.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Info {
     pub version: String,
@@ -77,7 +77,7 @@ pub struct Info {
 }
 
 impl Info {
-    /// Reads a tag written by [`BuildInfo::tag`]. A plain version (`0.1.0`, from a plugin built without this crate) comes back with
+    /// Reads a tag written by [`BuildInfo::tag`]. A plain version (`0.1.0`, from a family built without this crate) comes back with
     /// an empty build, commit and date.
     pub fn parse(tag: &str) -> Info {
         let Some((version, meta)) = tag.split_once('+') else {
@@ -144,7 +144,7 @@ macro_rules! build_info {
     };
 }
 
-/// The tag of the crate this is written in, as a `&'static str` (for a plugin's descriptor). Needs [`emit`] in its `build.rs`.
+/// The tag of the crate this is written in, as a `&'static str` (for a family's descriptor). Needs [`emit`] in its `build.rs`.
 #[macro_export]
 macro_rules! version_tag {
     () => {
@@ -283,7 +283,7 @@ mod tests {
     }
 
     #[test]
-    fn a_plain_version_from_an_older_plugin_is_still_readable() {
+    fn a_plain_version_from_an_older_family_is_still_readable() {
         let parsed = Info::parse("0.1.0");
         assert_eq!(parsed.version, "0.1.0");
         assert!(parsed.build.is_empty() && parsed.commit.is_empty() && !parsed.dirty);

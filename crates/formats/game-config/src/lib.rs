@@ -37,7 +37,7 @@ pub struct GameConfig {
     /// the CLI's own `--snapshot`/`--tape`/`--disk` flags already do.
     pub media: Option<String>,
     pub tape_speed: Option<u32>,
-    /// Freeform machine-plugin-declared options (e.g. `rom`, `ram_banks`,
+    /// Freeform machine-family-declared options (e.g. `rom`, `ram_banks`,
     /// `speaker_type`), under `[options]`. Overrides the same key in
     /// `retroclawd.toml`'s `[machines.<id>]` section when both are
     /// present. Validated against the selected machine's declared

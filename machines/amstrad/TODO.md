@@ -1,6 +1,6 @@
 # TODO / Roadmap
 
-Backlog for the Amstrad CPC family, moved from the host repository's TODO.md. Host-wide items (plugin architecture, input, shaders, parked machines) stay in the host.
+Backlog for the Amstrad CPC family, moved from the host repository's TODO.md. Host-wide items (family architecture, input, shaders, parked machines) stay in the host.
 
 ## Amstrad CPC roadmap
 
@@ -36,8 +36,8 @@ Keep the CRTC and Gate Array inside the CPC machine crate until a second machine
 
 ### DONE: cassette input (`.cdt`/`.tzx`)
 
-The host plugin bridge accepts `.cdt` as the TZX-compatible container CPC tooling uses and installs it
-on the selected CPC plugin instance. CPC bus wiring models the cassette motor and live tape input;
+The host family bridge accepts `.cdt` as the TZX-compatible container CPC tooling uses and installs it
+on the selected CPC family instance. CPC bus wiring models the cassette motor and live tape input;
 controls the cassette motor, Port B bit 7 exposes live tape input, and playback advances at machine
 step granularity only while the motor is on. Motor-off pauses transport immediately and returns EAR
 idle-high; motor-on resumes from the same position. Save states preserve cassette motor state plus
@@ -103,7 +103,7 @@ needed reconciling -- see `CREDITS.md`:
   hardware sprites are composited afterwards (`plus_video.rs`) in the ASIC's Mode-2-pixel units,
   relative to the display area's origin. Not modelled: the scroll register's "extend border" bit.
 - Analogue joystick: 2 real ADC axis pairs, digital-direction-driven (`Cpc::set_analog_axis`,
-  `AnalogJoy1Left/Right/Up/Down`/`AnalogJoy2*` key names through the plugin) -- centred at rest by
+  `AnalogJoy1Left/Right/Up/Down`/`AnalogJoy2*` key names through the family) -- centred at rest by
   deliberate engineering choice (a usable default), not CPCTech's own measured "nothing attached"
   reading. The classic digital joystick port (keyboard matrix line 9) keeps working unchanged on
   every Plus/GX4000 model too, real hardware fact.
@@ -133,7 +133,7 @@ Current retroclawd strengths: all six CPC/Plus/GX4000 models; register-driven CR
 Gate Array modes 0/1/2, palette, contention, and frame interrupts; i8255/AY keyboard
 and audio; standard and Extended DSK parsing; real-time CDT/TZX input; Plus ASIC
 sprites, 4096-colour palette, split/scroll, PRI, vectored IM2, DMA sound, analogue
-joystick; model-aware internal save states; browser/TCP debugger through plugin APIs.
+joystick; model-aware internal save states; browser/TCP debugger through family APIs.
 
 | Area | Caprice32 | ZEsarUX | retroclawd status | Priority |
 | --- | --- | --- | --- | --- |
@@ -145,7 +145,7 @@ joystick; model-aware internal save states; browser/TCP debugger through plugin 
 | FDC timing | Seek is immediate; coarse transfer timing | 80 T-states/track seek; no rotational timing | **DONE**: opt-in real 80 T-states/track Seek/Recalibrate timing (CPC only; `zx_spectrum`'s +3 FDC keeps its original instant behavior) | DONE |
 | Tape | CDT/VOC input; no verified save path | CDT input; save output to TAP/TZX/PZX/O/P/P81 | **DONE**: `.voc` input; CPC cassette output recorded to `.cdt`/`.tzx`/`.voc` (`--tape-save`), proven by a real-firmware SAVE->LOAD round trip | DONE |
 | Peripheral hardware | Printer, phazer lightguns, Net4CPC, Multiface 2, digital/mouse joystick | Digital joystick, Dandanator, generic ZRCP; no CPC printer/lightgun/Multiface | AMX mouse + both digital joysticks done; no printer/lightgun/network/Multiface/Dandanator | P2 |
-| Debugger | Local memory editor/disassembler/breakpoints | Generic ZRCP CPC commands | **PARTIAL DONE**: `assemble`/`extended-stack`/`get-paging-state` now implemented in the ZRCP-compatible plugin; `write-port` added 2026-10-01; remaining ZEsarUX-specific commands still deferred | P3 remainder |
+| Debugger | Local memory editor/disassembler/breakpoints | Generic ZRCP CPC commands | **PARTIAL DONE**: `assemble`/`extended-stack`/`get-paging-state` now implemented in the ZRCP-compatible family; `write-port` added 2026-10-01; remaining ZEsarUX-specific commands still deferred | P3 remainder |
 
 Important source-backed corrections: Caprice32 accepts Mode 3 but does not implement
 the Gate Array IN-as-OUT quirk; ZEsarUX has no CPC `.sna` reader, only CPC `.zsf` and
@@ -161,13 +161,13 @@ therefore verified by round trip against the real firmware instead (item 6 below
 1. **DONE P0 cartridge interoperability** — new format-only `cpc-cartridge` crate parses
    RIFF `AMS!` containers and `cb00`-`cb31` 16K chunks, preserves declared bank indexes,
    zero-fills short pages, rejects malformed/truncated/duplicate/out-of-range/oversized
-   chunks, and writes canonical sparse containers. CPC plugin creation accepts `.cpr` for
+   chunks, and writes canonical sparse containers. CPC family creation accepts `.cpr` for
    GX4000, while raw flat cartridge input remains valid. CLI `--rom` and game-config `media`
    both reach the same creation path.
 2. **DONE P0 CPC snapshot interoperability** — new format-only `cpc-snapshot` crate parses
    and writes CPC SNA v1/v2/v3 (`MV - SNA`) with CPU, RAM, Gate Array, CRTC, PPI, AY,
    ROM/RAM selection, CPC model, and verified v3 FDC/printer/timing fields. CPC machine and
-   plugin load/save `.sna`; model/RAM mismatches return errors. Public SNA has no ASIC fields,
+   family load/save `.sna`; model/RAM mismatches return errors. Public SNA has no ASIC fields,
    so Plus/GX4000 ASIC state stays in the existing internal `.state` format rather than an
    invented extension.
 3. **DONE P1 display compatibility** — classic and Plus renderers decode undocumented Mode 3
@@ -198,11 +198,11 @@ therefore verified by round trip against the real firmware instead (item 6 below
    license constraint neither of which was approved here.
 6. **DONE (tape input) P2 tape/peripherals** — `zx-tape` gained `parse_voc`/`write_voc` (real
    VOC block types 0x00-0x09, 8-bit unsigned PCM only, matching Caprice32's own `VOC_THRESHOLD`
-   for the level-decode threshold), wired through CPC and ZX Spectrum plugin tape dispatch and
+   for the level-decode threshold), wired through CPC and ZX Spectrum family tape dispatch and
    `--tape`/game-config media. Printer, phazer/lightgun, Dandanator/Multiface, and Net4CPC
-   remain deferred -- each needs its own host/plugin I/O contract, not attempted this pass.
-7. **DONE (partial) P3 debugger interoperability** — the ZRCP-compatible TCP plugin
-   (`debug-zrcp-plugin`) implements real `assemble` (single-instruction assemble-and-poke via
+   remain deferred -- each needs its own host/family I/O contract, not attempted this pass.
+7. **DONE (partial) P3 debugger interoperability** — the ZRCP-compatible TCP family
+   (`debug-zrcp-family`) implements real `assemble` (single-instruction assemble-and-poke via
    the existing `z80::disassemble::assemble_one` assembler, now wired end-to-end through a new
    `DebuggerCommand::Assemble` host round trip that didn't exist before), `extended-stack`
    (real SP-relative memory dump), and `get-paging-state` (CPC/128K-Spectrum paging text).
@@ -223,7 +223,7 @@ Second-pass execution acceptance evidence: full workspace `cargo test --workspac
 passes with zero failures; `cargo clippy --workspace --all-targets --release -- -D warnings` is
 clean; `cargo build --release -p retroclawd` succeeds. Release CLI smoke tests: `--ram-banks`
 accepted on CPC6128 and rejected with a real model-mismatch error on CPC464; `--tape *.voc` loads
-through the real plugin path. `nec765`/`dsk`/`zx-tape`/`debug-zrcp-plugin` all gained new,
+through the real family path. `nec765`/`dsk`/`zx-tape`/`debug-zrcp-family` all gained new,
 behavior-real (not tautological) unit tests: bounded Seek-timing countdown via `tick`, weak-sector
 copy rotation through the real CPC FDC ports end to end, VOC parse/write round trips, and a real
 `assemble` -> poke -> `read-memory` readback round trip through the ZRCP command dispatcher. Two
@@ -301,7 +301,7 @@ and a `CLAUDE.md`/`CREDITS.md` update; status is tracked here, not in commit mes
    recording is written as CDT and as VOC, and a freshly booted machine `LOAD`s each back to identical
    bytes. Live through the binary: a patched SNA ran the same `SAVE` and produced a valid TZX (115
    blocks, 29004 pulses, ~21 s, ends with a `0x20` pause) and a 931861-byte VOC; a run with no SAVE
-   wrote nothing. Limits: ZX Spectrum has no MIC recording yet (the plugin command answers
+   wrote nothing. Limits: ZX Spectrum has no MIC recording yet (the family command answers
    "unsupported"), only the CPC cassette output is recorded.
 7. **Arkanoid.cdt** -- **LOADS AND RUNS (2026-10-01).** The earlier timing theories (cycle drift, IM1 4-vs-5 NOP,
    interrupt phase) were wrong: tracing what actually executed showed the firmware had never read the first

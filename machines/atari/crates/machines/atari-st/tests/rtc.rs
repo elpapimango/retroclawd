@@ -1,4 +1,4 @@
-//! The Mega ST's clock: BCD digits as the registers show them, counting machine time, writes, banks and the plugin options.
+//! The Mega ST's clock: BCD digits as the registers show them, counting machine time, writes, banks and the family options.
 //! (The registers Hatari keeps are compared in `timing_probes.rs`, P32; its time registers follow the host.)
 
 use atari_st::rtc::{Rtc, parse_time};
