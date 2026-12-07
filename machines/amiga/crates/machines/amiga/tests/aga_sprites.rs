@@ -63,3 +63,15 @@ fn p70_wide2() {
 fn p70_wide4() {
     compare("p70_wide4", 84);
 }
+
+/// 16-bit sprites from the left border (HSTART $70 on): clipped to the display window, and shown with BRDSPRT and ECSENA (fact S12). The rows
+/// below 200 are the probe's plane memory past its data, which the reference leaves as it was.
+#[test]
+fn p75_clip() {
+    compare("p75_clip", 200);
+}
+
+#[test]
+fn p75_brdsprt() {
+    compare("p75_brdsprt", 200);
+}

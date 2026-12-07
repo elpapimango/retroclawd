@@ -210,6 +210,7 @@ impl Bus {
                 self.bitplane.write_bplpt(plane, o & 2 == 0, w);
             }
             // The AGA registers (BPLCON3/4, the ECS/AGA beam registers, DIWHIGH, FMODE) are stored on the A1200 until slice 11 gives them an effect.
+            // BPLCON3's BRDSPRT shows sprites in the border with ECSENA on the AGA chip only (fact S12); the rest is AGA's.
             0x106 if self.model == Model::A1200 => {
                 self.shadow[(o / 2) as usize] = w;
                 self.denise.write_bplcon3(w);

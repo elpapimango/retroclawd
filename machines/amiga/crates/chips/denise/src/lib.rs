@@ -21,6 +21,8 @@ pub struct Denise {
     aga: bool,
     /// BPLCON3 (bank, PF2OF, LOCT, ...) and BPLCON4 (BPLAM, sprite banks); the defaults are the OCS-equivalent ones.
     bplcon3: u16,
+    /// Sprites are clipped to the horizontal display window unless BRDSPRT and ECSENA are set (fact S12).
+    clip_sprites: bool,
     bplcon4: u16,
     /// BPLCON0: bit 15 HIRES, 14-12 BPU, 11 HAM, 10 DBLPF, 9 COLOR.
     bplcon0: u16,
@@ -71,6 +73,7 @@ impl Denise {
             colors: vec![0; 256],
             aga: false,
             bplcon3: 0x0C00,
+            clip_sprites: false,
             bplcon4: 0x0011,
             bplcon0: 0,
             bplcon1: 0,
@@ -116,6 +119,11 @@ impl Denise {
 
     pub fn set_aga(&mut self, aga: bool) {
         self.aga = aga;
+    }
+
+    /// Clip the sprites to the horizontal display window, as the reference does (fact S12); off in a bare Denise.
+    pub fn set_sprite_window_clip(&mut self, on: bool) {
+        self.clip_sprites = on;
     }
 
     pub fn write_bplcon3(&mut self, v: u16) {
@@ -381,7 +389,7 @@ impl Denise {
 
     /// The colour of one pixel: playfield index `pf` (0 transparent) against the frontmost sprite pixel, by BPLCON2.
     fn compose(&mut self, pf: usize, sprite: Option<(u8, u8)>, in_window: bool) -> [u8; 3] {
-        // Outside the horizontal window the playfield shows nothing, but a sprite is still drawn (fact S11: only the vertical window cuts it).
+        // Outside the horizontal window the playfield shows nothing; a sprite there is cut in `colour_clock` unless BRDSPRT shows it (fact S12).
         let pf = if in_window { pf } else { 0 };
         if self.dual() {
             return self.compose_dual(pf, sprite);
@@ -409,7 +417,11 @@ impl Denise {
         let pf1 = (idx & 1) | (idx >> 1 & 2) | (idx >> 2 & 4) | (idx >> 3 & 8);
         let pf2 = (idx >> 1 & 1) | (idx >> 2 & 2) | (idx >> 3 & 4) | (idx >> 4 & 8);
         // PF2OF (BPLCON3 bits 12-10) is where playfield 2's colours start: 8 by default, as on the OCS chips (fact A5).
-        let pf2_base = [0usize, 2, 4, 8, 16, 32, 64, 128][usize::from((self.bplcon3 >> 10) & 7)];
+        let pf2_base = if self.aga {
+            [0usize, 2, 4, 8, 16, 32, 64, 128][usize::from((self.bplcon3 >> 10) & 7)]
+        } else {
+            8
+        };
         let p1 = (self.bplcon2 & 7).min(4) as u8;
         let p2 = ((self.bplcon2 >> 3) & 7).min(4) as u8;
         let layers = if self.bplcon2 & 0x40 != 0 {
@@ -458,6 +470,13 @@ impl Denise {
         let mut sp: [SpriteSample; 2] = [self.sprites.sample(p0), self.sprites.sample(p0 + 1)];
         if !self.sprites_enabled {
             sp = [SpriteSample::default(); 2];
+        }
+        if self.clip_sprites && !(self.bplcon0 & 1 != 0 && self.bplcon3 & 2 != 0) {
+            for k in 0..2 {
+                if !display[2 * k] {
+                    sp[k] = SpriteSample::default();
+                }
+            }
         }
         for k in 0..2 {
             let shown = if display[2 * k] { idx[2 * k] } else { 0 };

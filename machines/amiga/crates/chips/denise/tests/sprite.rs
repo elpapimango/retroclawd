@@ -196,3 +196,37 @@ fn a_wide_sprite_draws_one_word_after_another() {
         );
     }
 }
+
+/// The reference clips a sprite to the horizontal display window unless BPLCON0 ECSENA (bit 0) and BPLCON3 BRDSPRT (bit 1) are both set
+/// (fact S12); a clipped sprite does not collide either.
+#[test]
+fn a_sprite_outside_the_display_window_is_clipped_unless_brdsprt_and_ecsena_are_set() {
+    let red = expand(0xF00);
+    let lit = |d: &mut Denise, display: bool| {
+        d.write_color(0, 0x000);
+        d.write_color(17, 0xF00);
+        arm(d, 0, 100, 0xFFFF, 0x0000, 0);
+        let out = line(d, 80, display);
+        (0..160).any(|p| at(&out, p) == red)
+    };
+    let mut d = Denise::new();
+    d.set_sprite_window_clip(true);
+    assert!(!lit(&mut d, false), "clipped in the border");
+    let mut d = Denise::new();
+    d.set_sprite_window_clip(true);
+    assert!(lit(&mut d, true), "shown in the window");
+    let mut d = Denise::new();
+    d.set_sprite_window_clip(true);
+    d.write_bplcon0(0x0001);
+    d.write_bplcon3(0x0002);
+    assert!(
+        lit(&mut d, false),
+        "BRDSPRT with ECSENA shows it in the border"
+    );
+    let mut d = Denise::new();
+    d.set_sprite_window_clip(true);
+    d.write_bplcon3(0x0002);
+    assert!(!lit(&mut d, false), "BRDSPRT without ECSENA does not");
+    let mut d = Denise::new();
+    assert!(lit(&mut d, false), "unclipped by default");
+}

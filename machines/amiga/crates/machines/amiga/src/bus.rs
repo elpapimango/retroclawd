@@ -265,6 +265,7 @@ impl Bus {
         bitplane.set_aga(aga);
         let mut denise = Denise::new();
         denise.set_aga(aga);
+        denise.set_sprite_window_clip(true);
         Self {
             model: cfg.model,
             fast_mode: cfg.execution == crate::config::Execution::Fast,

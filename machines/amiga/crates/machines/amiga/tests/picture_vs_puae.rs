@@ -88,6 +88,7 @@ picture!(
     p42_ham_scroll,
     p43_ehb,
     p44_interlace,
+    p75_right,
 );
 
 // Fact V17 (hires with DDFSTRT $38) is closed by V18: the fetch count follows the span DDFSTOP - DDFSTRT rounded up to whole blocks (`p40_h38*`, `p61_h40`).
