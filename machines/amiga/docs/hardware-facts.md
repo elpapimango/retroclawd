@@ -223,65 +223,70 @@ Not observed: the 68040 MMU tables (PUAE's translation was not probed), the exac
 
 ## 68EC020 timing (CT; A1200, PUAE `puae_cpu_compatibility=exact`, Kickstart 3.1 40.68)
 
-`scenarios/gen_speed_probe.py` / `speed_check.py`: 14 MHz clocks per `body; dbf` iteration. Places are code/data memory and the instruction cache; "fast" is Zorro fast RAM at $200000. A second run gave the same numbers within 1 %.
+`scenarios/gen_speed_probe.py` / `speed_check.py`: 14 MHz clocks per `body; dbf` iteration, each case started at raster line $40. Places are code/data memory and the instruction cache; "fast" is Zorro fast RAM at $200000. A second run gave the same numbers within 1 %.
 
 **CT1** [O] DMA off
 
-| body | chip/chip off | chip/chip on | fast/chip off | fast/fast off | fast/fast on |
-|---|---|---|---|---|---|
-| empty | 28.4 | 4.1 | 14.1 | 14.1 | 4.1 |
-| add.l x8 | 84.7 | 21.1 | 31.1 | 31.1 | 21.1 |
-| move.w read | 40.7 | 8.5 | 24.5 | 19.2 | 6.2 |
-| move.l read | 40.4 | 8.5 | 24.5 | 19.2 | 6.2 |
-| move.l write | 40.4 | 8.5 | 28.1 | 20.2 | 6.2 |
-| move.l read x4 | 77.5 | 33.4 | 56.7 | 32.6 | 15.6 |
-| mulu.w | 60.5 | 26.3 | 37.2 | 37.2 | 26.2 |
-| divu.w | 76.2 | 40.3 | 51.2 | 51.2 | 40.2 |
-| lsl.l #8 | 40.7 | 6.3 | 17.2 | 17.2 | 6.2 |
-| bra.s | 72.6 | 6.3 | 29.2 | 29.2 | 6.2 |
-| tst + bne not taken | 40.7 | 8.4 | 18.4 | 18.4 | 8.4 |
-| movem.l 6 regs | 92.5 | 48.7 | 68.1 | 36.2 | 23.2 |
-| bfextu | 44.7 | 8.5 | 28.1 | 21.2 | 8.2 |
+| body | chip/chip off | chip/chip on | fast/chip off | fast/fast off | fast/fast on | fast/rom on |
+|---|---|---|---|---|---|---|
+| empty | 28.4 | 4.1 | 14.1 | 14.1 | 4.1 | 4.1 |
+| add.l x8 | 84.7 | 21.1 | 31.1 | 31.1 | 21.1 | 21.1 |
+| move.w read | 40.7 | 8.5 | 24.5 | 19.2 | 6.2 | 6.2 |
+| move.l read | 40.4 | 8.5 | 24.5 | 19.2 | 6.2 | 6.2 |
+| move.l write | 40.4 | 8.5 | 28.1 | 20.2 | 6.2 | 6.2 |
+| move.l read x4 | 77.5 | 33.4 | 56.7 | 32.6 | 15.6 | 15.6 |
+| mulu.w | 60.5 | 26.3 | 37.2 | 37.2 | 26.2 | 26.2 |
+| divu.w | 76.2 | 40.3 | 51.2 | 51.2 | 40.2 | 40.2 |
+| lsl.l #8 | 40.7 | 6.3 | 17.2 | 17.2 | 6.2 | 6.2 |
+| bra.s | 72.6 | 6.3 | 29.2 | 29.2 | 6.2 | 6.2 |
+| tst + bne not taken | 40.7 | 8.4 | 18.4 | 18.4 | 8.4 | 8.4 |
+| movem.l 6 regs | 92.5 | 48.7 | 68.1 | 36.2 | 23.2 | 23.2 |
+| bfextu | 44.7 | 8.5 | 28.1 | 21.2 | 8.2 | 8.2 |
 
 **CT2** [O] bitplane DMA, lores 8 planes (BPLCON0 $0210, DDF $38-$D0)
 
-| body | chip/chip off | chip/chip on | fast/chip off | fast/fast off | fast/fast on |
-|---|---|---|---|---|---|
-| empty | 28.4 | 4.1 | 14.1 | 14.1 | 4.1 |
-| add.l x8 | 125.2 | 21.3 | 31.1 | 31.1 | 21.1 |
-| move.w read | 81.9 | 28.5 | 74.9 | 19.2 | 6.2 |
-| move.l read | 123.0 | 28.5 | 53.5 | 19.2 | 6.2 |
-| move.l write | 88.8 | 28.5 | 62.9 | 20.2 | 6.2 |
-| move.l read x4 | 192.7 | 51.4 | 124.8 | 32.6 | 15.6 |
-| mulu.w | 141.9 | 26.3 | 37.2 | 37.2 | 26.2 |
-| divu.w | 153.4 | 40.3 | 51.2 | 51.2 | 40.2 |
-| lsl.l #8 | 112.7 | 6.3 | 17.2 | 17.2 | 6.2 |
-| bra.s | 164.4 | 6.3 | 29.2 | 29.2 | 6.2 |
-| tst + bne not taken | 98.3 | 8.5 | 18.4 | 18.4 | 8.4 |
-| movem.l 6 regs | 196.9 | 103.1 | 166.6 | 36.2 | 23.2 |
-| bfextu | 126.6 | 28.6 | 41.5 | 21.2 | 8.2 |
+| body | chip/chip off | chip/chip on | fast/chip off | fast/fast off | fast/fast on | fast/rom on |
+|---|---|---|---|---|---|---|
+| empty | 96.6 | 4.1 | 14.1 | 14.1 | 4.1 | 4.1 |
+| add.l x8 | 226.6 | 21.3 | 31.1 | 31.1 | 21.1 | 21.1 |
+| move.w read | 116.5 | 28.2 | 82.6 | 19.2 | 6.2 | 6.2 |
+| move.l read | 116.6 | 28.2 | 82.6 | 19.2 | 6.2 | 6.2 |
+| move.l write | 116.6 | 28.5 | 90.8 | 20.2 | 6.2 | 6.2 |
+| move.l read x4 | 199.8 | 109.0 | 130.4 | 32.6 | 15.6 | 15.6 |
+| mulu.w | 141.3 | 26.3 | 37.2 | 37.2 | 26.2 | 26.2 |
+| divu.w | 176.1 | 40.4 | 51.2 | 51.2 | 40.2 | 40.2 |
+| lsl.l #8 | 116.6 | 6.3 | 17.2 | 17.2 | 6.2 | 6.2 |
+| bra.s | 185.2 | 6.3 | 29.0 | 29.0 | 6.2 | 6.2 |
+| tst + bne not taken | 116.6 | 8.6 | 18.4 | 18.4 | 8.4 | 8.4 |
+| movem.l 6 regs | 250.4 | 124.2 | 166.6 | 36.2 | 23.2 | 23.2 |
+| bfextu | 120.2 | 28.6 | 90.8 | 21.2 | 8.2 | 8.2 |
 
 **CT3** [O] bitplane DMA, hires 4 planes (BPLCON0 $C200, DDF $3C-$D4)
 
-| body | chip/chip off | chip/chip on | fast/chip off | fast/fast off | fast/fast on |
-|---|---|---|---|---|---|
-| empty | 28.4 | 4.1 | 14.1 | 14.1 | 4.1 |
-| add.l x8 | 125.2 | 21.4 | 31.1 | 31.1 | 21.1 |
-| move.w read | 81.6 | 28.6 | 70.8 | 19.2 | 6.2 |
-| move.l read | 122.1 | 28.5 | 57.7 | 19.2 | 6.2 |
-| move.l write | 84.4 | 28.6 | 58.8 | 20.2 | 6.2 |
-| move.l read x4 | 197.0 | 51.3 | 124.8 | 32.6 | 15.6 |
-| mulu.w | 141.9 | 26.3 | 37.2 | 37.2 | 26.2 |
-| divu.w | 153.4 | 40.4 | 51.2 | 51.2 | 40.2 |
-| lsl.l #8 | 108.5 | 6.3 | 17.2 | 17.2 | 6.2 |
-| bra.s | 168.2 | 6.3 | 29.2 | 29.2 | 6.2 |
-| tst + bne not taken | 93.5 | 8.5 | 18.4 | 18.4 | 8.4 |
-| movem.l 6 regs | 201.3 | 103.4 | 166.6 | 36.2 | 23.2 |
-| bfextu | 126.6 | 28.6 | 45.6 | 21.2 | 8.2 |
+| body | chip/chip off | chip/chip on | fast/chip off | fast/fast off | fast/fast on | fast/rom on |
+|---|---|---|---|---|---|---|
+| empty | 96.2 | 4.1 | 14.1 | 14.1 | 4.1 | 4.1 |
+| add.l x8 | 226.5 | 21.3 | 31.1 | 31.1 | 21.1 | 21.1 |
+| move.w read | 115.7 | 28.2 | 82.6 | 19.2 | 6.2 | 6.2 |
+| move.l read | 116.2 | 28.2 | 82.6 | 19.2 | 6.2 | 6.2 |
+| move.l write | 116.2 | 28.2 | 90.8 | 20.2 | 6.2 | 6.2 |
+| move.l read x4 | 201.5 | 109.0 | 130.4 | 32.6 | 15.6 | 15.6 |
+| mulu.w | 141.6 | 26.3 | 37.2 | 37.2 | 26.2 | 26.2 |
+| divu.w | 176.1 | 40.4 | 51.2 | 51.2 | 40.2 | 40.2 |
+| lsl.l #8 | 116.2 | 6.3 | 17.2 | 17.2 | 6.2 | 6.2 |
+| bra.s | 185.2 | 6.3 | 29.0 | 29.0 | 6.2 | 6.2 |
+| tst + bne not taken | 116.2 | 8.6 | 18.4 | 18.4 | 8.4 | 8.4 |
+| movem.l 6 regs | 250.4 | 124.2 | 166.6 | 36.2 | 23.2 | 23.2 |
+| bfextu | 120.2 | 28.2 | 90.8 | 21.2 | 8.2 | 8.2 |
 
-**CT4, the costs used** (`[O]`: fitted to CT1 with `speed_check.py --dma off`, all 78 cases within 20 %; the `fast/rom on` place reads its data from the
+**CT4, the costs used** (`[O]`: fitted to CT1-CT3 with `speed_check.py --dma all`, all 234 cases within 20 %; the `fast/rom on` place reads its data from the
 ROM and the reference's numbers there equal fast RAM's): a longword access takes 3 clocks in fast RAM, 4 in ROM, 8 in chip or slow RAM, twice that when it
 straddles a longword; custom registers and CIAs 8 for a byte or word, 16 for a longword. In `rc-m68k` (`timing.rs`): a taken branch with the cache off
 fetches 3 more longwords; up to 2 clocks of an instruction's work run under the previous data access; DBcc taken 4 (expired 6), MULU/MULS.W 22,
 DIVU/DIVS.W 36, bit fields 6 (alongside their own read), MOVE and MOVEM with a memory operand nothing beyond their accesses, everything else 2.
 These are a fit to a dozen loops, not the manual's tables: an instruction no probe ran costs 2.
+
+**CT5, chip bus waits** (`[O]`, CT2 and CT3): a chip RAM, slow RAM or custom register access first waits for a colour clock DMA leaves free, never more
+than a line. The model marks each colour clock the bitplanes, sprites, disk, audio or Copper fetched in, and every one while a blit with BLTPRI runs; the
+CPU looks at the line before the one being run (the machine advances the chip set after each instruction, so the current line is not known). A blit without
+BLTPRI costs the CPU nothing here (not probed).

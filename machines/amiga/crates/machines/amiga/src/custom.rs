@@ -9,10 +9,11 @@ use mc68000::Size;
 pub const RASTER_W: usize = 227 * 4;
 pub const RASTER_H: usize = 313;
 
-struct ChipView<'a>(&'a [u8]);
+struct ChipView<'a>(&'a [u8], &'a mut bool);
 
 impl ChipBus for ChipView<'_> {
     fn read_chip(&mut self, addr: u32) -> u16 {
+        *self.1 = true;
         let m = self.0.len() as u32 - 1;
         let i = (addr & m & !1) as usize;
         u16::from(self.0[i]) << 8 | u16::from(self.0[i + 1])
@@ -325,7 +326,11 @@ impl Bus {
         }
         let vpos = self.beam.vpos();
         let hpos = self.beam.hpos();
+        // whether DMA used this colour clock, for the CPU's wait
+        let mut taken = false;
         if hpos == 0 {
+            self.slot_line ^= 1;
+            self.slots[usize::from(self.slot_line)] = [0; 4];
             self.bitplane.end_line();
             if vpos == 0 {
                 // Interlace (fact V9): each frame flips LOF, so the fields alternate between 313 and 312 lines; the field just drawn is kept for the weave.
@@ -346,8 +351,7 @@ impl Bus {
         // Copper
         let cop_on = self.dmacon.enabled(agnus::dmacon::bit::COPPER);
         let action = {
-            let view = ChipView(&self.chip);
-            let mut view = view;
+            let mut view = ChipView(&self.chip, &mut taken);
             self.copper.tick(&mut view, vpos, hpos, cop_on)
         };
         if let CopperAction::Write { reg, value } = action {
@@ -358,6 +362,7 @@ impl Bus {
             let chip = &self.chip;
             let m = chip.len() as u32 - 1;
             self.audio.colour_clock(hpos, |a| {
+                taken = true;
                 let i = (a & m & !1) as usize;
                 u16::from(chip[i]) << 8 | u16::from(chip[i + 1])
             })
@@ -387,6 +392,7 @@ impl Bus {
             self.cia_b.set_flag(false);
             self.cia_b.set_flag(true);
         }
+        let disk_at = self.diskdma.pointer();
         let ev = self.diskdma.tick(
             &t,
             self.dmacon.enabled(agnus::dmacon::bit::DISK),
@@ -395,6 +401,7 @@ impl Bus {
             &mut self.drives,
             self.fast_mode,
         );
+        taken |= self.diskdma.pointer() != disk_at;
         if ev.blk {
             self.ints.raise(paula::bit::DSKBLK);
         }
@@ -407,6 +414,7 @@ impl Bus {
             let m = chip.len() as u32 - 1;
             let on = self.dmacon.enabled(agnus::dmacon::bit::SPRITE);
             self.sprite_dma.slot(vpos, hpos, on, |a| {
+                taken = true;
                 let i = (a & m & !1) as usize;
                 u16::from(chip[i]) << 8 | u16::from(chip[i + 1])
             })
@@ -432,6 +440,7 @@ impl Bus {
             let chip = &self.chip;
             let m = chip.len() as u32 - 1;
             let f = self.bitplane.fetch(hpos, |a| {
+                taken = true;
                 let i = (a & m & !1) as usize;
                 u16::from(chip[i]) << 8 | u16::from(chip[i + 1])
             });
@@ -442,6 +451,12 @@ impl Bus {
                     self.denise.group_complete(hpos);
                 }
             }
+        }
+        // a blit with priority leaves the CPU no cycle
+        taken |= self.blit_end.is_some() && self.dmacon.enabled(agnus::dmacon::bit::BLTPRI);
+        if taken {
+            let h = usize::from(hpos);
+            self.slots[usize::from(self.slot_line)][h / 64] |= 1 << (h % 64);
         }
         // Pixels: the display window in lores pixels (fact D4).
         let (hs, he) = self.bitplane.h_window();

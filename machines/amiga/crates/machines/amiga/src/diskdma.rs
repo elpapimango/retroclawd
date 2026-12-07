@@ -172,6 +172,11 @@ impl DiskDma {
     }
 
     /// One colour clock. `dma_enabled` = DMAEN and DSKEN, `wordsync` = ADKCON bit 10.
+    /// Where the next DMA word goes: it moves when the disk used the chip bus.
+    pub(crate) fn pointer(&self) -> u32 {
+        self.ptr
+    }
+
     pub fn tick(
         &mut self,
         t: &Tick,

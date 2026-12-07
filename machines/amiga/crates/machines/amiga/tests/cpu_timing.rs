@@ -44,6 +44,55 @@ fn fast_a1200_keeps_the_old_clocks() {
     assert_eq!([m.step(), m.step(), m.step()], [4, 4, 4]);
 }
 
+/// Clocks of 100 000 instructions of a `move.l (a0),d1` loop with the cache on, with or without eight lores bitplanes.
+fn read_loop(a0: u32, planes: bool) -> u64 {
+    let mut words: Vec<u16> = vec![
+        0x7001, 0x4E7B, 0x0002, // cache on
+        0x13FC, 0x0003, 0x00BF, 0xE201, // CIA-A DDRA
+        0x13FC, 0x0000, 0x00BF, 0xE001, // overlay off
+    ];
+    if planes {
+        // BPLCON0 (8 planes), DIWSTRT, DIWSTOP, DDFSTRT, DDFSTOP, DMACON
+        for (reg, v) in [
+            (0x100, 0x0210),
+            (0x08E, 0x2C81),
+            (0x090, 0x2CC1),
+            (0x092, 0x38),
+            (0x094, 0xD0),
+            (0x096, 0x8300),
+        ] {
+            words.extend([0x33FC, v, 0x00DF, 0xF000 | reg]);
+        }
+    }
+    words.extend([0x207C, (a0 >> 16) as u16, a0 as u16]); // movea.l #a0,a0
+    words.extend([0x2210, 0x60FC]); // move.l (a0),d1 ; bra.s back
+    let mut rom = vec![0u8; 512 * 1024];
+    rom[0..4].copy_from_slice(&0x0004_0000u32.to_be_bytes());
+    rom[4..8].copy_from_slice(&0x00F8_0008u32.to_be_bytes());
+    for (i, w) in words.iter().enumerate() {
+        rom[8 + 2 * i..10 + 2 * i].copy_from_slice(&w.to_be_bytes());
+    }
+    let mut cfg = Config::a1200(rom);
+    cfg.execution = Execution::Accurate;
+    let mut m = Amiga::new_unhashed(cfg).expect("machine");
+    for _ in 0..20 {
+        m.step();
+    }
+    let total = (0..100_000).map(|_| u64::from(m.step())).sum();
+    assert_eq!(m.stopped(), None);
+    total
+}
+
+#[test]
+fn bitplane_dma_slows_chip_loops_and_not_rom_ones() {
+    let (off, on) = (read_loop(0x1000, false), read_loop(0x1000, true));
+    assert!(
+        on * 10 > off * 12,
+        "chip reads: {off} without DMA, {on} with"
+    );
+    assert_eq!(read_loop(0x00F8_0100, true), read_loop(0x00F8_0100, false));
+}
+
 #[test]
 fn a_state_taken_in_a_cached_loop_resumes_with_the_same_clocks() {
     let mut m = looping(Execution::Accurate);

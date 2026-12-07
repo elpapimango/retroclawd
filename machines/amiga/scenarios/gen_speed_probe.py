@@ -3,7 +3,7 @@
 
     gen_speed_probe.py OUT.s OUT.json [--dma off|lores8|hires4]
 
-Each case runs N iterations timed by CIA-A timer A and leaves the E clocks taken as a word at $40004 + 2k; $600DF00D at $40000 when all are done. OUT.json
+Each case starts at raster line $40 and runs N iterations timed by CIA-A timer A and leaves the E clocks taken as a word at $40004 + 2k; $600DF00D at $40000 when all are done. OUT.json
 holds N and the cases in order. Clocks of the 68EC020 per iteration are value * 20 / N. `speed_check.py` runs it here and in the reference."""
 import argparse
 import json
@@ -60,7 +60,10 @@ def program(dma):
             else:
                 out += [f"    jsr     r{k}"]
             out += [f"    bra.w   n{k}", f"r{k}:", "    moveq   #3,d1", "    move.l  #100000,d2", "    moveq   #0,d3", f"    move.w  #{N - 1},d0",
-                    "    move.b  #$00,$bfee01", "    move.b  #$ff,$bfe401", "    move.b  #$ff,$bfe501", "    move.b  #$19,$bfee01", f"l{k}:"]
+                    "    move.b  #$00,$bfee01", "    move.b  #$ff,$bfe401", "    move.b  #$ff,$bfe501",
+                    # every case starts at line $40, inside the display window, so the DMA cases see DMA
+                    f"s{k}:", "    move.l  $dff004,d4", "    and.l   #$1ff00,d4", "    cmp.l   #$04000,d4", f"    bne.s   s{k}",
+                    "    move.b  #$19,$bfee01", f"l{k}:"]
             out += ["    " + i.format(k=k) for i in body]
             out += [f"    dbf     d0,l{k}", f"x{k}:", "    move.b  #$08,$bfee01", "    moveq   #0,d1", "    move.b  $bfe501,d1", "    lsl.w   #8,d1",
                     "    move.b  $bfe401,d1", "    not.w   d1", "    move.w  d1,(a3)+", "    rts", f"e{k}:", f"n{k}:"]

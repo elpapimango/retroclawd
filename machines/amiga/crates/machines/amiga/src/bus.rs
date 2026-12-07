@@ -53,6 +53,9 @@ pub struct Bus {
     pub(crate) raster_prev: Vec<u32>,
     pub(crate) interlaced: bool,
     pub(crate) dmacon: Dmacon,
+    /// Colour clocks DMA took, a bit each, for the line being run and the one before (`slot_line` picks the current one).
+    pub(crate) slots: [[u64; 4]; 2],
+    pub(crate) slot_line: u8,
     /// The last word that crossed the data bus: what a read of an address no device answers returns (fact G9).
     last_word: u16,
     /// A report that stopped the machine (an access without a fact row).
@@ -101,6 +104,8 @@ pub(crate) struct BusState {
     raster_prev: Vec<u32>,
     interlaced: bool,
     dmacon: Dmacon,
+    slots: [[u64; 4]; 2],
+    slot_line: u8,
     last_word: u16,
 }
 
@@ -138,6 +143,8 @@ impl Bus {
             raster_prev: self.raster_prev.clone(),
             interlaced: self.interlaced,
             dmacon: self.dmacon.clone(),
+            slots: self.slots,
+            slot_line: self.slot_line,
             last_word: self.last_word,
         }
     }
@@ -203,6 +210,8 @@ impl Bus {
         self.raster_prev = s.raster_prev;
         self.interlaced = s.interlaced;
         self.dmacon = s.dmacon;
+        self.slots = s.slots;
+        self.slot_line = s.slot_line & 1;
         self.last_word = s.last_word;
         self.stop = None;
         Ok(())
@@ -301,6 +310,8 @@ impl Bus {
             raster_prev: vec![0; crate::custom::RASTER_W * crate::custom::RASTER_H],
             interlaced: false,
             dmacon: Dmacon::new(),
+            slots: [[0; 4]; 2],
+            slot_line: 0,
             last_word: 0,
             stop: None,
             unmapped_reads: 0,
@@ -648,16 +659,35 @@ const CHIP_CLOCKS: u32 = 8;
 
 /// The 68020's view of the bus: longs are two word cycles of the same 16-bit decode (the chip RAM of the A1200 is 32 bits wide, its
 /// timing is a later pass; the registers are the same). A refused access cannot happen here.
+impl Bus {
+    /// 68EC020 clocks until the chip bus has a colour clock free, for an access starting `elapsed` clocks into the
+    /// instruction. The line being run is not known yet, so the one before stands for it; never more than one line.
+    fn dma_wait(&self, elapsed: u32) -> u32 {
+        let taken = &self.slots[usize::from(self.slot_line ^ 1)];
+        let start = u32::from(self.beam.hpos()) + elapsed / 4;
+        let free = (0..227)
+            .find(|i| {
+                let h = ((start + i) % 227) as usize;
+                taken[h / 64] >> (h % 64) & 1 == 0
+            })
+            .unwrap_or(227);
+        free * 4
+    }
+}
+
 impl m68k::Bus for Bus {
     /// 68EC020 clocks of one access (facts CT4): a longword on the 32-bit memories, twice for one that straddles a longword
     /// or goes to the 16-bit chips.
-    fn access_clocks(&mut self, addr: u32, size: m68k::Size, _write: bool, _elapsed: u32) -> u32 {
+    fn access_clocks(&mut self, addr: u32, size: m68k::Size, _write: bool, elapsed: u32) -> u32 {
         let long = size == m68k::Size::L;
         let straddles = long && addr & 2 != 0;
         match self.decode(addr & 0xFF_FFFF) {
             Target::Fast(_) => FAST_CLOCKS * (1 + u32::from(straddles)),
             Target::Rom(_) => ROM_CLOCKS * (1 + u32::from(straddles)),
-            Target::Chip(_) | Target::Slow(_) => CHIP_CLOCKS * (1 + u32::from(straddles)),
+            Target::Chip(_) | Target::Slow(_) => {
+                self.dma_wait(elapsed) + CHIP_CLOCKS * (1 + u32::from(straddles))
+            }
+            Target::Custom(_) => self.dma_wait(elapsed) + CHIP_CLOCKS * (1 + u32::from(long)),
             _ => CHIP_CLOCKS * (1 + u32::from(long)),
         }
     }
@@ -787,5 +817,19 @@ impl Bus {
             }
             _ => 0,
         }
+    }
+}
+
+#[cfg(test)]
+mod timing_tests {
+    use super::*;
+
+    #[test]
+    fn a_fully_taken_line_bounds_the_wait() {
+        let mut bus = Bus::new_unhashed(&crate::Config::a1200(vec![0; 512 * 1024])).unwrap();
+        let free = m68k::Bus::access_clocks(&mut bus, 0x00DF_F180, m68k::Size::W, true, 0);
+        bus.slots = [[u64::MAX; 4]; 2];
+        let taken = m68k::Bus::access_clocks(&mut bus, 0x00DF_F180, m68k::Size::W, true, 0);
+        assert!(taken > free && taken <= 228 * 4 + free, "{free} {taken}");
     }
 }
