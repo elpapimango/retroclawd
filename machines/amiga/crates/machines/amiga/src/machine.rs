@@ -8,7 +8,7 @@ use crate::config::Model;
 #[derive(serde::Serialize, serde::Deserialize)]
 struct MachineState {
     cpu: Cpu,
-    half: u32,
+    half: i32,
     clocks: u64,
     e_acc: u32,
     cc_acc: u32,
@@ -90,8 +90,9 @@ impl Cpu {
         }
     }
 
-    /// Runs one instruction; the clocks it took in 68000 clocks (7.09 MHz; the 68EC020 runs at twice that: `half` carries the odd one).
-    fn step(&mut self, bus: &mut Bus, half: &mut u32) -> u32 {
+    /// Runs one instruction; the clocks it took in 68000 clocks (7.09 MHz; the 68EC020 runs at twice that: `half` carries the difference,
+    /// negative when a step was rounded up).
+    fn step(&mut self, bus: &mut Bus, half: &mut i32) -> u32 {
         match self {
             Cpu::M68000(c) => {
                 c.set_ipl(bus.ints.level());
@@ -99,9 +100,10 @@ impl Cpu {
             }
             Cpu::M68k(c) => {
                 c.ipl = bus.ints.level();
-                let n = c.step(bus) + *half;
-                *half = n & 1;
-                (n / 2).max(1)
+                let n = c.step(bus) as i32 + *half;
+                let charged = (n / 2).max(1);
+                *half = n - 2 * charged;
+                charged as u32
             }
         }
     }
@@ -109,7 +111,7 @@ impl Cpu {
 
 pub struct Amiga {
     pub(crate) cpu: Cpu,
-    half: u32,
+    half: i32,
     pub(crate) bus: Bus,
     clocks: u64,
     e_acc: u32,
@@ -388,6 +390,8 @@ impl Amiga {
             return 0;
         }
         let pc0 = self.cpu.pc();
+        // where in the E clock's 20 68EC020 clocks this instruction starts, for CIA accesses
+        self.bus.e_phase = (2 * self.e_acc as i32 + self.half).rem_euclid(20) as u32;
         let c = self.cpu.step(&mut self.bus, &mut self.half);
         self.advance(c);
         if self.bus.stop.is_some() && self.bus.pc_hint == 0 {

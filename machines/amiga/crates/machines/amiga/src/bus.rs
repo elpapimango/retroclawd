@@ -56,6 +56,8 @@ pub struct Bus {
     /// Colour clocks DMA took, a bit each, for the line being run and the one before (`slot_line` picks the current one).
     pub(crate) slots: [[u64; 4]; 2],
     pub(crate) slot_line: u8,
+    /// The E clock's phase at the start of the instruction, in 68EC020 clocks (set before each step, not saved).
+    pub(crate) e_phase: u32,
     /// The last word that crossed the data bus: what a read of an address no device answers returns (fact G9).
     last_word: u16,
     /// A report that stopped the machine (an access without a fact row).
@@ -312,6 +314,7 @@ impl Bus {
             dmacon: Dmacon::new(),
             slots: [[0; 4]; 2],
             slot_line: 0,
+            e_phase: 0,
             last_word: 0,
             stop: None,
             unmapped_reads: 0,
@@ -656,6 +659,7 @@ impl M68kBus for Bus {
 const FAST_CLOCKS: u32 = 3;
 const ROM_CLOCKS: u32 = 4;
 const CHIP_CLOCKS: u32 = 8;
+const CIA_SYNC: u32 = 30;
 
 /// The 68020's view of the bus: longs are two word cycles of the same 16-bit decode (the chip RAM of the A1200 is 32 bits wide, its
 /// timing is a later pass; the registers are the same). A refused access cannot happen here.
@@ -688,6 +692,11 @@ impl m68k::Bus for Bus {
                 self.dma_wait(elapsed) + CHIP_CLOCKS * (1 + u32::from(straddles))
             }
             Target::Custom(_) => self.dma_wait(elapsed) + CHIP_CLOCKS * (1 + u32::from(long)),
+            Target::Cia => {
+                // the access ends on an E clock edge, at least `CIA_SYNC` clocks on (fact CT6)
+                let start = (self.e_phase + elapsed) % 20;
+                (start + CIA_SYNC).div_ceil(20) * 20 - start + 40 * u32::from(long)
+            }
             _ => CHIP_CLOCKS * (1 + u32::from(long)),
         }
     }

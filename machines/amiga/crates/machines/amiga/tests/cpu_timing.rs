@@ -93,6 +93,39 @@ fn bitplane_dma_slows_chip_loops_and_not_rom_ones() {
     assert_eq!(read_loop(0x00F8_0100, true), read_loop(0x00F8_0100, false));
 }
 
+/// The 68000 clocks of 3000 instructions of `words` looping in ROM with the cache on, after the first rounds.
+fn looped(words: &[u16]) -> u64 {
+    let mut all: Vec<u16> = vec![0x7001, 0x4E7B, 0x0002]; // cache on
+    all.extend([0x207C, 0x00F8, 0x0100]); // movea.l #$f80100,a0
+    all.extend(words);
+    let mut rom = vec![0u8; 512 * 1024];
+    rom[0..4].copy_from_slice(&0x0004_0000u32.to_be_bytes());
+    rom[4..8].copy_from_slice(&0x00F8_0008u32.to_be_bytes());
+    for (i, w) in all.iter().enumerate() {
+        rom[8 + 2 * i..10 + 2 * i].copy_from_slice(&w.to_be_bytes());
+    }
+    let mut cfg = Config::a1200(rom);
+    cfg.execution = Execution::Accurate;
+    let mut m = Amiga::new_unhashed(cfg).expect("machine");
+    for _ in 0..30 {
+        m.step();
+    }
+    (0..3000).map(|_| u64::from(m.step())).sum()
+}
+
+#[test]
+fn odd_and_empty_steps_are_not_counted_twice() {
+    // move.l (a0),d1 ; add.l d1,d2 ; bra.s : 4 + 0 + 2 68EC020 clocks, 3 of the 68000's
+    assert_eq!(looped(&[0x2210, 0xD481, 0x60FA]), 3000);
+}
+
+#[test]
+fn a_cia_read_takes_two_e_clocks() {
+    // tst.b $bfe001 ; bra.s : 40 68EC020 clocks a round, 20 of the 68000's
+    let total = looped(&[0x4A39, 0x00BF, 0xE001, 0x60F8]);
+    assert!((29_980..=30_020).contains(&total), "{total}");
+}
+
 #[test]
 fn a_state_taken_in_a_cached_loop_resumes_with_the_same_clocks() {
     let mut m = looping(Execution::Accurate);

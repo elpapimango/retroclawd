@@ -24,6 +24,12 @@ BODIES = [
     ("tst + bne not taken", ["tst.l   d3", "bne.s   x{k}"]),
     ("movem.l 6 regs", ["movem.l d2-d7,(a0)"]),
     ("bfextu", ["dc.w    $e9d0,$1008"]),  # bfextu (a0){{0:8}},d1
+    ("read + add.l", ["move.l  (a0),d1", "add.l   d1,d2"]),
+    ("muls.l", ["dc.w    $4c01,$2800"]),  # muls.l d1,d2
+    ("divs.l", ["dc.w    $4c41,$2802"]),  # divs.l d1,d2
+    ("lsl.l d1", ["dc.w    $e3aa"]),  # lsl.l d1,d2
+    ("cia read", ["tst.b   $bfe001"]),
+    ("cia read x2", ["tst.b   $bfe001", "tst.b   $bfe001"]),
 ]
 # name, code in fast RAM, data in fast RAM, cache on
 PLACES = [

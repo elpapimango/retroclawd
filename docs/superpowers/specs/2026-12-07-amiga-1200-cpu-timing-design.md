@@ -1,6 +1,6 @@
 # Amiga 1200 CPU timing: design
 
-Status: built 2026-12-07 (speed criterion met, 234 of 234; host cost 17 %, over the 10 % asked; `accurate` kept as default, see `machines/amiga/docs/benchmarks.md`).
+Status: built 2026-12-07 (speed criterion met, 342 of 342; host cost 17 %, over the 10 % asked; `accurate` kept as default, see `machines/amiga/docs/benchmarks.md`).
 Plan: `docs/superpowers/plans/2026-12-07-amiga-1200-cpu-timing.md`.
 
 ## Why
