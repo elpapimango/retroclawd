@@ -15,6 +15,10 @@ Status labels:
 
 ## Next up (2026-12-01)
 
+- **Performance tests for every CPU crate** (retroclawd-core: z80, mos6502, mc68000, m68k, huc6280, w65c816 and the others): a benchmark per core with a recorded baseline, then profile and optimise.
+- **One 68k crate?** `rc-mc68000` (68000 only, bus-cycle exact: ST, Genesis, Mega-CD, Neo Geo, A500) and `rc-m68k` (68000-040, instruction level, approximate timing: A1200) are two engines with confusing names. Decide: rename, one crate holding both, or a real merge. Benchmarks first.
+- **Atari ST: rename the `accuracy` option to the common `--execution-mode fast|accurate`** (`family_api::ExecutionMode`, `atari-st-family`), as the
+  other machines have it (owner, 2026-12-07). Check the manifests, scripts, docs, config files and save states that name `accuracy`.
 - **BACKLOG: video output in `--headless`.** A flag such as `--video-out FILE` that records the run as a video: `.mp4` (H.264 with the
   machine's sound as AAC, through an `ffmpeg` found on PATH or a built-in encoder) and/or an animated PNG (`.apng`, no extra tools), at the
   machine's own frame rate, with `--video-from`/`--video-frames` to pick a stretch (and `--at` actions still working). Same framebuffer and

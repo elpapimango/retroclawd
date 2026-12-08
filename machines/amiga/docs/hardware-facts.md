@@ -220,3 +220,94 @@ Not observed: the 68040 MMU tables (PUAE's translation was not probed), the exac
 | A9 | AGA FMODE ($1FC) bits 1-0: each plane fetches 1, 2 or 4 words at once (0 = 16 bits, 1 and 2 = 32, 3 = 64). A fetch group lasts as long as its pixels (lores 8 colour clocks a word, hires 4); a block is a group, or two groups in hires at 16 bits, at least 8 colour clocks; blocks run from DDFSTRT through the first block that starts at or after DDFSTOP (V18). The planes' slots are in the first 8 (lores) or 4 (hires) colour clocks of the group, and the words are consecutive in memory. The picture starts later with the width: 16 pixels at 64 bits [O], 8 at 32 bits [H?]. Not modelled: sprite widths (FMODE bits 3-2), scan doubling (bits 15-14), pointer alignment | [O] Workbench 3.0 on the A1200: hires, FMODE 3, DDF $38-$D8, BPL1MOD 72 over 160-byte rows = 88 bytes fetched; 0 of 206640 pixels differ from the reference | `agnus/tests/fmode.rs`, `denise/tests/modes.rs` |
 | A10 | AGA FMODE bits 3-2 (SPAGEM, SPR32): sprites are 16 pixels wide (00), 32 (01, 10) or 64 (11). The data of a line is the A words (SPRxDATA, 1, 2 or 4 words, leftmost 16 pixels first) then the B words; the control block (SPRxPOS, SPRxCTL, zero padding) is as long as a line, 2, 4 or 8 words. A wide sprite shows its words left to right from HSTART, like a 16-bit one. [O] against PUAE, probes `p70_wide1/2/4` (`gen_sprite_probe.py --wide N`): rows from the start to the end of the sprite, 0 pixels differ. The reference never fetches the next control block of a 32 or 64-bit sprite: it keeps reading data lines past VSTOP (a chained sprite shows at once, VSTART ignored; the next sprites' lists are drawn as data 64 or 32 lines later). The hardware does not do that, so this machine reads the control block at VSTOP as for 16-bit sprites; the rows past VSTOP are not compared. Scan doubling (FMODE bits 15-14) and the sprite pointer alignment are not modelled. |
 | A11 | FMODE bits 15-14 (BSCAN2, SSCAN2) are not modelled. On a 15 kHz screen the bitplane picture is identical with either or both set, with and without a modulo (`p80_scan_*`, `p80_scanmod_*`: 0 pixels differ); SSCAN2 (bit 14) changes nothing in a sprite probe either; BSCAN2 (bit 15) adds a pair of lit columns near x 584 and 616 to a sprite probe that is not explained | [O] |
+
+## 68EC020 timing (CT; A1200, PUAE `puae_cpu_compatibility=exact`, Kickstart 3.1 40.68)
+
+`scenarios/gen_speed_probe.py` / `speed_check.py`: 14 MHz clocks per `body; dbf` iteration, each case started at raster line $40. Places are code/data memory and the instruction cache; "fast" is Zorro fast RAM at $200000. A second run gave the same numbers within 1 %.
+
+**CT1** [O] DMA off
+
+| body | chip/chip off | chip/chip on | fast/chip off | fast/fast off | fast/fast on | fast/rom on |
+|---|---|---|---|---|---|---|
+| empty | 28.4 | 4.1 | 14.1 | 14.1 | 4.1 | 4.1 |
+| add.l x8 | 84.7 | 21.1 | 31.1 | 31.1 | 21.1 | 21.1 |
+| move.w read | 40.4 | 8.5 | 24.5 | 19.2 | 6.2 | 6.2 |
+| move.l read | 40.7 | 8.5 | 24.5 | 19.2 | 6.2 | 6.2 |
+| move.l write | 40.7 | 8.5 | 28.1 | 20.2 | 6.2 | 6.2 |
+| move.l read x4 | 77.5 | 33.4 | 56.8 | 32.6 | 15.6 | 15.6 |
+| mulu.w | 60.5 | 26.3 | 37.2 | 37.2 | 26.2 | 26.2 |
+| divu.w | 76.2 | 40.3 | 51.2 | 51.2 | 40.2 | 40.2 |
+| lsl.l #8 | 40.7 | 6.3 | 17.2 | 17.2 | 6.2 | 6.2 |
+| bra.s | 72.6 | 6.3 | 29.0 | 29.0 | 6.2 | 6.2 |
+| tst + bne not taken | 40.7 | 8.4 | 18.4 | 18.4 | 8.4 | 8.4 |
+| movem.l 6 regs | 92.9 | 48.7 | 68.1 | 36.2 | 23.2 | 23.2 |
+| bfextu | 44.7 | 8.5 | 28.1 | 21.2 | 8.2 | 8.2 |
+| read + add.l | 52.7 | 8.8 | 28.1 | 20.4 | 8.4 | 8.4 |
+| muls.l | 36.6 | 8.3 | 18.2 | 18.2 | 8.2 | 8.2 |
+| divs.l | 48.4 | 8.3 | 18.2 | 18.2 | 8.2 | 8.2 |
+| lsl.l d1 | 36.3 | 6.2 | 17.2 | 17.2 | 6.2 | 6.2 |
+| cia read | 80.0 | 40.0 | 60.0 | 60.0 | 40.0 | 40.0 |
+| cia read x2 | 105.4 | 80.0 | 100.0 | 100.0 | 80.0 | 80.0 |
+
+**CT2** [O] bitplane DMA, lores 8 planes (BPLCON0 $0210, DDF $38-$D0)
+
+| body | chip/chip off | chip/chip on | fast/chip off | fast/fast off | fast/fast on | fast/rom on |
+|---|---|---|---|---|---|---|
+| empty | 96.6 | 4.1 | 14.1 | 14.1 | 4.1 | 4.1 |
+| add.l x8 | 226.5 | 21.3 | 31.1 | 31.1 | 21.1 | 21.1 |
+| move.w read | 116.6 | 28.6 | 82.6 | 19.2 | 6.2 | 6.2 |
+| move.l read | 116.5 | 28.5 | 82.6 | 19.2 | 6.2 | 6.2 |
+| move.l write | 116.5 | 28.5 | 90.8 | 20.2 | 6.2 | 6.2 |
+| move.l read x4 | 199.8 | 109.0 | 130.4 | 32.6 | 15.6 | 15.6 |
+| mulu.w | 141.6 | 26.3 | 37.2 | 37.2 | 26.2 | 26.2 |
+| divu.w | 175.8 | 40.4 | 51.2 | 51.2 | 40.2 | 40.2 |
+| lsl.l #8 | 116.6 | 6.3 | 17.2 | 17.2 | 6.2 | 6.2 |
+| bra.s | 185.2 | 6.3 | 29.2 | 29.2 | 6.2 | 6.2 |
+| tst + bne not taken | 116.6 | 8.6 | 18.4 | 18.4 | 8.4 | 8.4 |
+| movem.l 6 regs | 244.2 | 124.2 | 166.6 | 36.2 | 23.2 | 23.2 |
+| bfextu | 120.2 | 28.6 | 90.8 | 21.2 | 8.2 | 8.2 |
+| read + add.l | 128.8 | 29.5 | 90.8 | 20.4 | 8.4 | 8.4 |
+| muls.l | 112.1 | 8.6 | 18.2 | 18.2 | 8.2 | 8.2 |
+| divs.l | 124.1 | 8.6 | 18.2 | 18.2 | 8.2 | 8.2 |
+| lsl.l d1 | 112.0 | 6.3 | 17.2 | 17.2 | 6.2 | 6.2 |
+| cia read | 196.6 | 40.0 | 60.0 | 60.0 | 40.0 | 40.0 |
+| cia read x2 | 262.6 | 80.3 | 100.0 | 100.0 | 80.0 | 80.0 |
+
+**CT3** [O] bitplane DMA, hires 4 planes (BPLCON0 $C200, DDF $3C-$D4)
+
+| body | chip/chip off | chip/chip on | fast/chip off | fast/fast off | fast/fast on | fast/rom on |
+|---|---|---|---|---|---|---|
+| empty | 96.2 | 4.1 | 14.1 | 14.1 | 4.1 | 4.1 |
+| add.l x8 | 226.5 | 21.3 | 31.1 | 31.1 | 21.1 | 21.1 |
+| move.w read | 116.2 | 28.2 | 82.6 | 19.2 | 6.2 | 6.2 |
+| move.l read | 115.8 | 28.2 | 82.6 | 19.2 | 6.2 | 6.2 |
+| move.l write | 115.8 | 28.2 | 90.8 | 20.2 | 6.2 | 6.2 |
+| move.l read x4 | 201.5 | 109.0 | 130.4 | 32.6 | 15.6 | 15.6 |
+| mulu.w | 141.2 | 26.3 | 37.2 | 37.2 | 26.2 | 26.2 |
+| divu.w | 176.1 | 40.4 | 51.2 | 51.2 | 40.2 | 40.2 |
+| lsl.l #8 | 116.2 | 6.3 | 17.2 | 17.2 | 6.2 | 6.2 |
+| bra.s | 185.2 | 6.3 | 29.2 | 29.2 | 6.2 | 6.2 |
+| tst + bne not taken | 116.2 | 8.6 | 18.4 | 18.4 | 8.4 | 8.4 |
+| movem.l 6 regs | 244.2 | 124.2 | 166.6 | 36.2 | 23.2 | 23.2 |
+| bfextu | 120.2 | 28.6 | 90.8 | 21.2 | 8.2 | 8.2 |
+| read + add.l | 128.8 | 29.5 | 90.8 | 20.4 | 8.4 | 8.4 |
+| muls.l | 112.1 | 8.3 | 18.2 | 18.2 | 8.2 | 8.2 |
+| divs.l | 124.1 | 8.3 | 18.2 | 18.2 | 8.2 | 8.2 |
+| lsl.l d1 | 112.0 | 6.3 | 17.2 | 17.2 | 6.2 | 6.2 |
+| cia read | 196.6 | 40.0 | 60.0 | 60.0 | 40.0 | 40.0 |
+| cia read x2 | 261.3 | 80.3 | 100.0 | 100.0 | 80.0 | 80.0 |
+
+**CT4, the costs used** (`[O]`: fitted to CT1-CT3 with `speed_check.py --dma all`, all 342 cases within 20 %; the `fast/rom on` place reads its data from the
+ROM and the reference's numbers there equal fast RAM's): a longword access takes 3 clocks in fast RAM, 4 in ROM, 8 in chip or slow RAM, twice that when it
+straddles a longword; custom registers 8 for a byte or word, 16 for a longword (CIAs: CT6). In `rc-m68k` (`timing.rs`): a taken branch with the cache off
+fetches 3 more longwords; half the length of a data access, at most 4 clocks, of the following instructions' work runs under it; DBcc taken 4 (expired 6), MULU/MULS.W 22,
+DIVU/DIVS.W 36, MULx.L and DIVx.L 4 (as the reference has them; the real chip takes far longer), bit fields 6 (alongside their own read), MOVE and MOVEM with a memory operand nothing beyond their accesses, everything else 2.
+These are a fit to some twenty loops, not the manual's tables: an instruction no probe ran costs 2.
+
+**CT5, chip bus waits** (`[O]`, CT2 and CT3): a chip RAM, slow RAM or custom register access first waits for a colour clock DMA leaves free, never more
+than a line. The model marks each colour clock the bitplanes, sprites, disk, audio or Copper fetched in, and every one while a blit with BLTPRI runs; the
+CPU looks at the line before the one being run (the machine advances the chip set after each instruction, so the current line is not known). A blit without
+BLTPRI costs the CPU nothing here (not probed).
+
+**CT6, CIA accesses** (`[O]`, the `cia read` rows): a CIA byte or word access ends on an E clock edge (every 20 68EC020 clocks) at least 30 clocks after
+it starts; a longword takes 40 more. The 30 is a fit: any value from 29 to 38 meets the cached loops.
