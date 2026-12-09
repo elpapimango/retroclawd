@@ -16,9 +16,9 @@ use atari_st::serial::{FileSink, FileSource, LinePeer, MIDI_FRAME_CYCLES};
 use atari_st::{Accuracy, AtariSt, Chipset, Config, Monitor, RamSize, Region};
 use family_api::{
     AddressSpaceInfo, BinaryBlob, CartridgeStatus, ChipSnapshot, CpuFamily, CpuInfo, DebugCommand,
-    DebugResponse, DebugValue, DisassemblyLine, DiskStatus, FnFamily, HostMouseButton,
-    ListProfilesRequest, ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION, MachineCapability,
-    MachineCommand, MachineCreateRequest, MachineCreateResponse, MachineFamily,
+    DebugResponse, DebugValue, DisassemblyLine, DiskStatus, ExecutionMode, FnFamily,
+    HostMouseButton, ListProfilesRequest, ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION,
+    MachineCapability, MachineCommand, MachineCreateRequest, MachineCreateResponse, MachineFamily,
     MachineInstanceCallRequest, MachineInstanceCallResponse, MachineInstanceHandle, MachineKeyInfo,
     MachineMetadata, MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse,
     MediaKind, MediaSlot, MediaSnapshot, NamedValue, REQUIRED_MACHINE_DEBUG_CAPABILITIES,
@@ -272,17 +272,14 @@ fn machine_profile_for(chipset: Chipset) -> MachineProfile {
                 text("stfm"),
                 "Model (metadata; the models differ only in drives and the TV modulator)",
             ),
-            option(
-                "accuracy",
-                text_choices(&["fast", "accurate"]),
-                text("fast"),
-                "Emulation granularity: fast batches whole instructions, accurate follows every bus cycle",
+            ExecutionMode::option(
+                "Emulation granularity: fast (default) batches whole instructions, accurate follows every bus cycle",
             ),
             option(
                 "borders",
                 text_choices(&["off", "on"]),
                 text("off"),
-                "Draw the picture with its borders (832x552; needs accuracy = accurate)",
+                "Draw the picture with its borders (832x552; needs execution_mode = accurate)",
             ),
             #[cfg(feature = "debug")]
             option(
@@ -651,7 +648,10 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     let rom =
         blob(&req.roms, "rom").ok_or_else(|| "missing required binary blob: rom".to_string())?;
     let mut ram = RamSize::M1;
-    let mut accuracy = Accuracy::Fast;
+    let accuracy = match ExecutionMode::from_options(&req.options)? {
+        Some(ExecutionMode::Accurate) => Accuracy::Accurate,
+        Some(ExecutionMode::Fast) | None => Accuracy::Fast,
+    };
     let mut monitor = Monitor::Colour;
     let mut borders = false;
     let mut model = "stfm".to_string();
@@ -671,13 +671,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
                 ram = RamSize::parse(v)
                     .ok_or_else(|| format!("option \"ram\": unknown size \"{v}\""))?;
             }
-            ("accuracy", DebugValue::Text(v)) => {
-                accuracy = match v.as_str() {
-                    "fast" => Accuracy::Fast,
-                    "accurate" => Accuracy::Accurate,
-                    other => return Err(format!("option \"accuracy\": unknown value \"{other}\"")),
-                };
-            }
+            ("execution_mode", _) => {} // read above
             ("borders", DebugValue::Text(v)) => {
                 borders = match v.as_str() {
                     "off" => false,
@@ -1436,7 +1430,7 @@ mod tests {
             "ram",
             "monitor",
             "model",
-            "accuracy",
+            "execution_mode",
             "trace_file",
             "trace_limit",
             "io_trace_file",
@@ -1445,6 +1439,26 @@ mod tests {
             assert!(keys.contains(&key), "{key} missing from {keys:?}");
         }
         assert!(p.options.iter().any(|o| o.key == "rom" && o.required));
+        assert!(!keys.contains(&"accuracy"), "the old name is gone");
+    }
+
+    /// Borders exist only in the accurate machine, so they show which one the option built.
+    #[test]
+    fn execution_mode_picks_the_accurate_machine() {
+        let with_borders = |mode: &str| {
+            create_machine(MachineCreateRequest {
+                machine_id: MACHINE_ID.to_string(),
+                region: Some("pal".to_string()),
+                roms: vec![BinaryBlob {
+                    key: "rom".to_string(),
+                    bytes: rom(&[0x60FE]),
+                }],
+                options: vec![text("execution_mode", mode), text("borders", "on")],
+            })
+            .map(|made| made.instance)
+        };
+        assert!(with_borders("accurate").is_ok());
+        assert!(with_borders("fast").is_err());
     }
 
     #[test]

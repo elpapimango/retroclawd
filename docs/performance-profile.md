@@ -50,7 +50,7 @@ between):
 CARGO_PROFILE_PROFILING_STRIP=false cargo build --profile profiling -p retroclawd
 samply record --save-only -o amiga-500.json.gz -- target/profiling/rcd amiga-500 --firmware auto --headless --frames 1500
 samply record --save-only -o amiga-1200.json.gz -- target/profiling/rcd amiga-1200 --firmware auto --headless --frames 1500
-samply record --save-only -o atari-st.json.gz -- target/profiling/rcd atari-st --firmware auto --accuracy accurate --headless --frames 6000
+samply record --save-only -o atari-st.json.gz -- target/profiling/rcd atari-st --firmware auto --execution-mode accurate --headless --frames 6000
 samply record --save-only -o genesis.json.gz -- target/profiling/rcd genesis --rom <Sonic 2> --headless --frames 3000
 python ../retroclawd-core/tools/profile_summary.py genesis.json.gz
 ```
@@ -68,7 +68,7 @@ second (including start-up). "All 3" is `CARGO_PROFILE_RELEASE_OPT_LEVEL=3`.
 |---|---|---|---|
 | `amiga-500`, Kickstart 1.3, probe example, 600 frames | 62 | 83 | +32 % |
 | `amiga-1200`, Kickstart 3.1, probe example, 600 frames | 46 | 58 | +26 % |
-| `atari-st --accuracy accurate`, EmuTOS, 3000 frames | 257 | 270 | +5 % |
+| `atari-st --execution-mode accurate`, EmuTOS, 3000 frames | 257 | 270 | +5 % |
 | `genesis`, Sonic 2, 2000 frames | 206 | 244 | +18 % |
 
 `rcd.exe` grows from 63.3 MB to 81.4 MB when everything is built at 3. Adding only the hot crates would cost less: from

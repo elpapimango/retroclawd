@@ -195,7 +195,7 @@ rcd pcengine --rom game.pce                            # HuCards, no firmware; -
 rcd pcengine-cd --firmware auto --disc game.chd        # System Card by --firmware auto (--system-card 1|2|3); press Run to start
 ```
 
-The Atari ST family has save states, floppy and hard-disk writing, an accurate (`--accuracy accurate`) mode that follows every
+The Atari ST family has save states, floppy and hard-disk writing, an accurate (`--execution-mode accurate`) mode that follows every
 bus cycle, and the Blitter and DMA sound on the STE. The Mega-CD has save states and CHD discs; the Neo Geo a memory card
 and a backup RAM file. Open points and what is parked are in `TODO.md`.
 

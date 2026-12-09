@@ -218,7 +218,7 @@ images, AHDI/FAT16 made by `rcdisk hd`, EmuTOS shows drive C). A `.prg` given to
 (`-f gemdos` for a relocatable `.PRG`), `rcdis --cpu 68000`, `rcld` with `machine = "atari-st"`, `rc_common::prg` (the GEMDOS
 executable format) and `rcdisk hd`. The manifest now has S3W, S5, S8P, S9S, S10 and S11 as well. Scenario media build: `machines/atari/scenarios/build.sh`.
 **Phase 3 (2026-10-23, slices 13-17; plan `docs/superpowers/plans/2026-10-22-atari-st-phase3.md`, spec Status 2026-10-23).**
-`--accuracy accurate` follows every bus cycle: the 68000 (`mc68000`, bus transactions now equal SingleStepTests', 996 322 of
+`--execution-mode accurate` follows every bus cycle: the 68000 (`mc68000`, bus transactions now equal SingleStepTests', 996 322 of
 1 000 060 cases, interrupt timing pinned to UM Table 8-14) takes 4-clock aligned cycles with wait states, devices are brought up
 to date at the cycle of the access (`events.rs`, `waits.rs`), the Shifter keeps the clock of every palette/resolution/sync write
 (`fetch.rs`: picture window and left/right/top/bottom borders; `render_exact`, `render_overscan`: the `borders = on` option's
