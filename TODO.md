@@ -19,6 +19,9 @@ Status labels:
 - **One 68k crate?** `rc-mc68000` (68000 only, bus-cycle exact: ST, Genesis, Mega-CD, Neo Geo, A500) and `rc-m68k` (68000-040, instruction level, approximate timing: A1200) are two engines with confusing names. Decide: rename, one crate holding both, or a real merge. Benchmarks first.
 - **Atari ST: rename the `accuracy` option to the common `--execution-mode fast|accurate`** (`family_api::ExecutionMode`, `atari-st-family`), as the
   other machines have it (owner, 2026-12-07). Check the manifests, scripts, docs, config files and save states that name `accuracy`.
+- **CLI help and messages still call the program `retroclawd`** (owner, 2026-12-08), e.g. "Must be the first argument when given directly, e.g.
+  `retroclawd cpc6128 --rom cpc6128.rom`. Required for emulation". Use the name of the executable that was started (`rcd`, `rcdd`, `rcda`, `rcdc`, `rcdh`),
+  not a fixed one: the clap `name`, usage and help texts, the "no machine given" error and the other messages in `apps/retroclawd/src/lib.rs`.
 - **BACKLOG: video output in `--headless`.** A flag such as `--video-out FILE` that records the run as a video: `.mp4` (H.264 with the
   machine's sound as AAC, through an `ffmpeg` found on PATH or a built-in encoder) and/or an animated PNG (`.apng`, no extra tools), at the
   machine's own frame rate, with `--video-from`/`--video-frames` to pick a stretch (and `--at` actions still working). Same framebuffer and
@@ -1553,8 +1556,8 @@ Recorded baselines that still guide future work:
 - `vic_ii::render_text` gained about 1.40x from precomputed SIMD mask/palette tables; constructing
   SIMD lanes per cell was slower than scalar code. Preserve the precomputation strategy.
 - Use `cargo build --profile profiling` for optimized binaries with symbols.
-- Release profile size optimization is intentional; hot emulator crates have package-level
-  `opt-level = 3` overrides in the workspace manifest.
+- The release profile is built for speed (2026-12-08, owner): `opt-level = 3`, fat LTO, one codegen unit, for every crate (it was `"s"`
+  with per-package overrides). `panic` stays "unwind" for `family_api::guard`.
 
 No optimization task is active without a current profile showing a real bottleneck.
 
