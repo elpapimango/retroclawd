@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use c64::{C64, C64Key, JoystickButton, MouseMode, PaddleDirection, SidModel, VicAccuracy};
@@ -86,7 +85,7 @@ mod net;
 
 struct FamilyState {
     next_instance: MachineInstanceHandle,
-    instances: HashMap<MachineInstanceHandle, InstanceRecord>,
+    instances: family_api::InstanceMap<InstanceRecord>,
 }
 
 struct InstanceRecord {
@@ -158,7 +157,7 @@ impl FamilyState {
     fn new() -> Self {
         Self {
             next_instance: 1,
-            instances: HashMap::new(),
+            instances: Default::default(),
         }
     }
 

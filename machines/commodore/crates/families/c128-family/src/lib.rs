@@ -2,7 +2,6 @@
 //! (`c128`), optionally with a real 1541/1570/1571/1581 on the IEC bus
 //! (`drive_link`).
 
-use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use c128::{C128, C128Key, JoystickButton, VicAccuracy};
@@ -85,7 +84,7 @@ static STATE: OnceLock<Mutex<FamilyState>> = OnceLock::new();
 
 struct FamilyState {
     next_instance: MachineInstanceHandle,
-    instances: HashMap<MachineInstanceHandle, InstanceRecord>,
+    instances: family_api::InstanceMap<InstanceRecord>,
 }
 
 struct InstanceRecord {
@@ -151,7 +150,7 @@ impl FamilyState {
     fn new() -> Self {
         Self {
             next_instance: 1,
-            instances: HashMap::new(),
+            instances: Default::default(),
         }
     }
 

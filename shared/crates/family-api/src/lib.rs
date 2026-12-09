@@ -1,6 +1,7 @@
 pub mod execution_mode;
 pub mod family;
 pub mod guard;
+pub mod instance_map;
 pub mod protocol;
 #[cfg(feature = "testkit")]
 pub mod testkit;
@@ -9,6 +10,7 @@ pub use testkit::{decode_message, encode_message};
 
 pub use execution_mode::ExecutionMode;
 pub use family::{FnFamily, MachineFamily, MachineInstanceHandle};
+pub use instance_map::{HandleHash, InstanceMap};
 pub use protocol::{
     AddressSpaceInfo, BinaryBlob, BitmapExplorerDefaults, BitmapPaletteColor, CartridgeStatus,
     ChipSnapshot, CpuFamily, CpuInfo, DebugCommand, DebugResponse, DebugValue, DisassemblyLine,

@@ -10,12 +10,18 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 static CRASH: Mutex<Option<String>> = Mutex::new(None);
+/// Set after the message is: asked before every emulated instruction, which a lock and a copy of the text are too dear for.
+static CRASHED: AtomicBool = AtomicBool::new(false);
 
 /// The text of the first panic caught, if any.
 #[must_use]
 pub fn crash_message() -> Option<String> {
+    if !has_crashed() {
+        return None;
+    }
     CRASH
         .lock()
         .map_or_else(|e| e.into_inner().clone(), |g| g.clone())
@@ -24,7 +30,7 @@ pub fn crash_message() -> Option<String> {
 /// Whether a panic was ever caught.
 #[must_use]
 pub fn has_crashed() -> bool {
-    crash_message().is_some()
+    CRASHED.load(Ordering::Acquire)
 }
 
 fn payload_text(payload: &(dyn std::any::Any + Send)) -> String {
@@ -43,6 +49,7 @@ fn record(site: &str, payload: &(dyn std::any::Any + Send)) -> String {
     if slot.is_none() {
         *slot = Some(text.clone());
     }
+    CRASHED.store(true, Ordering::Release);
     text
 }
 
