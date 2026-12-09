@@ -169,7 +169,6 @@ dependencies = [
  "denise",
  "paula",
  "rc-m68k",
- "rc-mc68000",
  "serde",
  "serde_json",
  "sha1",
@@ -500,8 +499,8 @@ dependencies = [
  "ikbd",
  "mc6850",
  "mc68901",
+ "rc-m68k",
  "rc-machine",
- "rc-mc68000",
  "serde",
  "sha1",
  "st-floppy",
@@ -516,8 +515,8 @@ dependencies = [
  "atari-st",
  "build-info",
  "family-api",
+ "rc-m68k",
  "rc-machine",
- "rc-mc68000",
  "serde",
 ]
 
@@ -3227,8 +3226,8 @@ dependencies = [
  "bincode",
  "crc32fast",
  "md-cart",
+ "rc-m68k",
  "rc-machine",
- "rc-mc68000",
  "rc-z80",
  "serde",
  "sn76489",
@@ -4332,8 +4331,8 @@ dependencies = [
  "bincode",
  "crc32fast",
  "neo-set",
+ "rc-m68k",
  "rc-machine",
- "rc-mc68000",
  "rc-z80",
  "serde",
  "ym2610",
@@ -5503,9 +5502,9 @@ checksum = "f170f5c625b99b23841b444a864fd040618cc87e999623625f3fd7a47b58982d"
 
 [[package]]
 name = "rc-m68k"
-version = "0.3.0"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ccb8819e0bd2980c4b2e50f9559024c76ea912c8cee9fb9f25a7cdb00a109b19"
+checksum = "926362a0968d2844ea8cc1a89fc6b400a1e50c1eb13195ecca8221ea7b9327b5"
 dependencies = [
  "serde",
 ]
@@ -6184,8 +6183,8 @@ dependencies = [
  "genesis",
  "mcd-asic",
  "mcd-gate-array",
+ "rc-m68k",
  "rc-machine",
- "rc-mc68000",
  "rf5c164",
  "serde",
 ]
