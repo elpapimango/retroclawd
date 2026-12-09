@@ -4,7 +4,6 @@
 //! Slices 1-3 of the Amiga plan: the A500 runs Kickstart to the insert-disk screen. No disk, audio, keyboard or sprites yet; the commands for
 //! those answer "unsupported" with the slice that brings them.
 
-use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use amiga::machine::Amiga;
@@ -78,14 +77,14 @@ struct InstanceRecord {
 
 struct FamilyState {
     next_instance: MachineInstanceHandle,
-    instances: HashMap<MachineInstanceHandle, InstanceRecord>,
+    instances: family_api::InstanceMap<InstanceRecord>,
 }
 
 fn state() -> &'static Mutex<FamilyState> {
     STATE.get_or_init(|| {
         Mutex::new(FamilyState {
             next_instance: 1,
-            instances: HashMap::new(),
+            instances: Default::default(),
         })
     })
 }

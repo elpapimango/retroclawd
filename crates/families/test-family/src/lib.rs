@@ -7,7 +7,6 @@
 //! through NOPs, a disk slot that accepts `.dsk` images, a tape slot that
 //! accepts `.tap`, `.sna` snapshots and a state blob. It is linked only into
 //! the host's test binary and is not part of the shipped program.
-use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use family_api::{
@@ -99,14 +98,14 @@ struct InstanceRecord {
 
 struct FamilyState {
     next_instance: MachineInstanceHandle,
-    instances: HashMap<MachineInstanceHandle, InstanceRecord>,
+    instances: family_api::InstanceMap<InstanceRecord>,
 }
 
 impl FamilyState {
     fn new() -> Self {
         Self {
             next_instance: 1,
-            instances: HashMap::new(),
+            instances: Default::default(),
         }
     }
 
