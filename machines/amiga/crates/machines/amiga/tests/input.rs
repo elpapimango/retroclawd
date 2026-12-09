@@ -1,7 +1,7 @@
 //! Keyboard, mouse and joystick through the bus (facts I1-I12), with a made-up ROM.
 use amiga::keyboard::wire_byte;
 use amiga::{Bus, Config, JoyBits};
-use mc68000::{FunctionCode, M68kBus, Size};
+use m68k::{Bus as M68kBus, FunctionCode, Size};
 
 const FC: FunctionCode = FunctionCode::SUPERVISOR_DATA;
 const DFF: u32 = 0xDFF000;

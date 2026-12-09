@@ -719,7 +719,11 @@ fn handle_sub_debug(
                 let raw: Vec<u8> = (0..10u64)
                     .map(|i| side.sub_peek((cursor + i) as u32))
                     .collect();
-                let (text, len) = genesis::mc68000::disassemble::disassemble(&raw, cursor as u32);
+                let (text, len) = genesis::m68k::disassemble::disassemble(
+                    &raw,
+                    cursor as u32,
+                    genesis::m68k::Model::M68000,
+                );
                 let len = len.clamp(2, 10);
                 out.push(DisassemblyLine {
                     address: cursor,
@@ -752,7 +756,11 @@ fn disassembly_68k(machine: &Genesis, start: u64, lines: u32) -> Vec<Disassembly
         let raw: Vec<u8> = (0..10u64)
             .map(|i| machine.read_memory(cursor + i))
             .collect();
-        let (text, len) = genesis::mc68000::disassemble::disassemble(&raw, cursor as u32);
+        let (text, len) = genesis::m68k::disassemble::disassemble(
+            &raw,
+            cursor as u32,
+            genesis::m68k::Model::M68000,
+        );
         let len = len.clamp(2, 10);
         out.push(DisassemblyLine {
             address: cursor,

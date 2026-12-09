@@ -2,7 +2,7 @@
 //! (`IO write.b $ffff8001 = $0a pc=fc0188`), so a run can be compared line by line with Hatari's. Register values
 //! only; ROM and RAM contents never appear.
 
-use mc68000::Size;
+use m68k::Size;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct IoAccess {
@@ -22,6 +22,7 @@ impl IoAccess {
         let (kind, value) = match self.size {
             Size::Byte => ("b", format!("{:02x}", self.value & 0xFF)),
             Size::Word => ("w", format!("{:04x}", self.value & 0xFFFF)),
+            Size::Long => unreachable!("the 68000 has a 16-bit bus"),
         };
         format!(
             "IO {}.{kind} $ff{:06x} = ${value} pc={:x}",

@@ -20,7 +20,7 @@ struct MachineState {
 /// address bus 24 bits wide).
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) enum Cpu {
-    M68000(mc68000::Cpu),
+    M68000(m68k::m68000::Cpu),
     M68k(Box<m68k::Cpu>),
 }
 
@@ -42,7 +42,7 @@ impl Cpu {
     fn new(model: Model, accurate: bool, bus: &mut Bus) -> Self {
         match model {
             Model::A500 | Model::A500Plus => {
-                let mut cpu = mc68000::Cpu::new();
+                let mut cpu = m68k::m68000::Cpu::new();
                 cpu.reset(bus);
                 Cpu::M68000(cpu)
             }

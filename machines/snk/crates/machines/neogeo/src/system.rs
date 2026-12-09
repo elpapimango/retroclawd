@@ -3,7 +3,7 @@
 
 use crate::Bus;
 use crate::video::{self, Sources, SpriteLayout};
-use mc68000::Cpu;
+use m68k::m68000::Cpu;
 use std::io::Read;
 
 const Z80_DIVIDER: u64 = 6;

@@ -10,7 +10,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 amiga = { path = ".." }
-mc68000 = { package = "rc-mc68000", version = "0.1" }
+m68k = { package = "rc-m68k", version = "0.4" }
 
 [[bin]]
 name = "state_load"

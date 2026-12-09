@@ -7,7 +7,7 @@
 
 use crate::Bus;
 use crate::system::NeoGeo;
-use mc68000::Cpu;
+use m68k::m68000::Cpu;
 
 const MAGIC: &[u8; 4] = b"RCST";
 const MACHINE_ID: &[u8] = b"neogeo";

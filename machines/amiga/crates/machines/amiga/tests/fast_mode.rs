@@ -42,7 +42,7 @@ fn a_state_of_the_other_mode_is_refused_by_name() {
 mod disk {
     use amiga::adf::{ADF_SIZE, Adf, TRACK_WORDS};
     use amiga::{Bus, Config, Execution};
-    use mc68000::{FunctionCode, M68kBus, Size};
+    use m68k::{Bus as M68kBus, FunctionCode, Size};
 
     const FC: FunctionCode = FunctionCode::SUPERVISOR_DATA;
 

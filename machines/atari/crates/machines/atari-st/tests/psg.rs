@@ -4,8 +4,8 @@ mod common;
 use common::{BRA_SELF, RAM_SIZES, config, move_b, rom};
 
 use atari_st::{AtariSt, RamSize, StBus};
+use m68k::{Bus as M68kBus, BusFault, FunctionCode, Size};
 use machine::Machine;
-use mc68000::{BusFault, FunctionCode, M68kBus, Size};
 
 const SUPER: FunctionCode = FunctionCode::SUPERVISOR_DATA;
 const USER: FunctionCode = FunctionCode::USER_DATA;

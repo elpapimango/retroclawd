@@ -1,5 +1,5 @@
+use m68k::m68000::{Cpu, RunState};
 use machine::{Addr, AudioFormat, FrameRate, Machine, RunStats};
-use mc68000::{Cpu, RunState};
 
 use crate::bus::Bus;
 use crate::config::{Config, M68K_DIVIDER, Region, frame_clocks};

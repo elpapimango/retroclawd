@@ -5,7 +5,7 @@ use crate::config::{Config, Model};
 use agnus::{Beam, Bitplane, Copper, Dmacon};
 use cia_8520::Cia;
 use denise::Denise;
-use mc68000::{BusFault, FunctionCode, IackResponse, M68kBus, Size};
+use m68k::{Bus as M68kBus, BusFault, FunctionCode, IackResponse, Size};
 use paula::Interrupts;
 
 const CHIP_WINDOW: u32 = 0x20_0000;
@@ -461,6 +461,7 @@ impl Bus {
             Size::Byte if o & 1 == 1 => nib,
             Size::Byte => self.floating(size),
             Size::Word => (self.floating(size) & 0xFF00) | nib,
+            Size::Long => unreachable!("a long is split into words before this"),
         }
     }
 
@@ -473,6 +474,7 @@ impl Bus {
             Size::Word => {
                 u32::from(self.rom[i]) << 8 | u32::from(self.rom[(i + 1) % self.rom.len()])
             }
+            Size::Long => unreachable!("a long is split into words before this"),
         }
     }
 
@@ -481,6 +483,7 @@ impl Bus {
         match size {
             Size::Byte => u32::from(buf[i]),
             Size::Word => u32::from(buf[i]) << 8 | u32::from(buf[i + 1]),
+            Size::Long => unreachable!("a long is split into words before this"),
         }
     }
 
@@ -492,6 +495,7 @@ impl Bus {
                 buf[i] = (v >> 8) as u8;
                 buf[i + 1] = v as u8;
             }
+            Size::Long => unreachable!("a long is split into words before this"),
         }
     }
 
@@ -518,7 +522,14 @@ impl Bus {
 }
 
 impl M68kBus for Bus {
-    fn read(&mut self, addr: u32, size: Size, _fc: FunctionCode) -> Result<u32, BusFault> {
+    fn read(&mut self, addr: u32, size: Size, fc: FunctionCode) -> Result<u32, BusFault> {
+        // A long is the 68020's: two word cycles of the same 16-bit decode (the chip RAM of the A1200 is 32 bits wide,
+        // its timing is in `access_clocks`; the registers are the same).
+        if size == Size::Long {
+            let hi = self.read(addr, Size::Word, fc)?;
+            let lo = self.read(addr.wrapping_add(2), Size::Word, fc)?;
+            return Ok(hi << 16 | lo);
+        }
         let a = addr & 0xFF_FFFF;
         let v = match self.decode(a) {
             Target::Rom(i) => self.rom_read(i, size),
@@ -544,6 +555,7 @@ impl M68kBus for Bus {
                 match size {
                     Size::Byte => u32::from(if a & 1 == 1 { lo } else { hi }),
                     Size::Word => u32::from(hi) << 8 | u32::from(lo),
+                    Size::Long => unreachable!("a long is split into words before this"),
                 }
             }
             Target::Rtc(o) => self.rtc_read(o, size),
@@ -553,6 +565,7 @@ impl M68kBus for Bus {
                 Some(w) => match size {
                     Size::Word => u32::from(w),
                     Size::Byte => u32::from(if a & 1 == 0 { (w >> 8) as u8 } else { w as u8 }),
+                    Size::Long => unreachable!("a long is split into words before this"),
                 },
                 None => {
                     self.unmapped_reads += 1;
@@ -579,8 +592,13 @@ impl M68kBus for Bus {
         addr: u32,
         size: Size,
         value: u32,
-        _fc: FunctionCode,
+        fc: FunctionCode,
     ) -> Result<(), BusFault> {
+        if size == Size::Long {
+            self.write(addr, Size::Word, value >> 16, fc)?;
+            return self.write(addr.wrapping_add(2), Size::Word, value & 0xFFFF, fc);
+        }
+        let value = value & size.mask();
         let a = addr & 0xFF_FFFF;
         if size == Size::Word {
             self.last_word = value as u16;
@@ -653,37 +671,11 @@ impl M68kBus for Bus {
     fn iack(&mut self, _level: u8) -> IackResponse {
         IackResponse::Autovector
     }
-}
 
-/// 68EC020 clocks of a longword access on the A1200 (facts CT4).
-const FAST_CLOCKS: u32 = 3;
-const ROM_CLOCKS: u32 = 4;
-const CHIP_CLOCKS: u32 = 8;
-const CIA_SYNC: u32 = 30;
-
-/// The 68020's view of the bus: longs are two word cycles of the same 16-bit decode (the chip RAM of the A1200 is 32 bits wide, its
-/// timing is a later pass; the registers are the same). A refused access cannot happen here.
-impl Bus {
-    /// 68EC020 clocks until the chip bus has a colour clock free, for an access starting `elapsed` clocks into the
-    /// instruction. The line being run is not known yet, so the one before stands for it; never more than one line.
-    fn dma_wait(&self, elapsed: u32) -> u32 {
-        let taken = &self.slots[usize::from(self.slot_line ^ 1)];
-        let start = u32::from(self.beam.hpos()) + elapsed / 4;
-        let free = (0..227)
-            .find(|i| {
-                let h = ((start + i) % 227) as usize;
-                taken[h / 64] >> (h % 64) & 1 == 0
-            })
-            .unwrap_or(227);
-        free * 4
-    }
-}
-
-impl m68k::Bus for Bus {
     /// 68EC020 clocks of one access (facts CT4): a longword on the 32-bit memories, twice for one that straddles a longword
     /// or goes to the 16-bit chips.
-    fn access_clocks(&mut self, addr: u32, size: m68k::Size, _write: bool, elapsed: u32) -> u32 {
-        let long = size == m68k::Size::L;
+    fn access_clocks(&mut self, addr: u32, size: Size, _write: bool, elapsed: u32) -> u32 {
+        let long = size == Size::Long;
         let straddles = long && addr & 2 != 0;
         match self.decode(addr & 0xFF_FFFF) {
             Target::Fast(_) => FAST_CLOCKS * (1 + u32::from(straddles)),
@@ -700,30 +692,27 @@ impl m68k::Bus for Bus {
             _ => CHIP_CLOCKS * (1 + u32::from(long)),
         }
     }
+}
 
-    fn read(&mut self, addr: u32, size: m68k::Size, fc: u8) -> u32 {
-        let fc = FunctionCode(fc);
-        match size {
-            m68k::Size::B => M68kBus::read(self, addr, Size::Byte, fc).unwrap_or(0),
-            m68k::Size::W => M68kBus::read(self, addr, Size::Word, fc).unwrap_or(0),
-            m68k::Size::L => {
-                let hi = M68kBus::read(self, addr, Size::Word, fc).unwrap_or(0);
-                let lo = M68kBus::read(self, addr.wrapping_add(2), Size::Word, fc).unwrap_or(0);
-                hi << 16 | lo
-            }
-        }
-    }
+/// 68EC020 clocks of a longword access on the A1200 (facts CT4).
+const FAST_CLOCKS: u32 = 3;
+const ROM_CLOCKS: u32 = 4;
+const CHIP_CLOCKS: u32 = 8;
+const CIA_SYNC: u32 = 30;
 
-    fn write(&mut self, addr: u32, size: m68k::Size, value: u32, fc: u8) {
-        let fc = FunctionCode(fc);
-        let _ = match size {
-            m68k::Size::B => M68kBus::write(self, addr, Size::Byte, value & 0xFF, fc),
-            m68k::Size::W => M68kBus::write(self, addr, Size::Word, value & 0xFFFF, fc),
-            m68k::Size::L => {
-                let _ = M68kBus::write(self, addr, Size::Word, value >> 16, fc);
-                M68kBus::write(self, addr.wrapping_add(2), Size::Word, value & 0xFFFF, fc)
-            }
-        };
+impl Bus {
+    /// 68EC020 clocks until the chip bus has a colour clock free, for an access starting `elapsed` clocks into the
+    /// instruction. The line being run is not known yet, so the one before stands for it; never more than one line.
+    fn dma_wait(&self, elapsed: u32) -> u32 {
+        let taken = &self.slots[usize::from(self.slot_line ^ 1)];
+        let start = u32::from(self.beam.hpos()) + elapsed / 4;
+        let free = (0..227)
+            .find(|i| {
+                let h = ((start + i) % 227) as usize;
+                taken[h / 64] >> (h % 64) & 1 == 0
+            })
+            .unwrap_or(227);
+        free * 4
     }
 }
 
@@ -744,6 +733,7 @@ impl Bus {
             return match size {
                 Size::Byte => byte(bit << 7),
                 Size::Word => u32::from(bit) << 15,
+                Size::Long => unreachable!("a long is split into words before this"),
             };
         }
         let (word, b): (u32, u8) = match a {
@@ -755,6 +745,7 @@ impl Bus {
         match size {
             Size::Word => word,
             Size::Byte => byte(b),
+            Size::Long => unreachable!("a long is split into words before this"),
         }
     }
 
@@ -769,6 +760,7 @@ impl Bus {
         match size {
             Size::Word => u32::from(self.last_word),
             Size::Byte => u32::from(self.last_word as u8),
+            Size::Long => unreachable!("a long is split into words before this"),
         }
     }
 }
@@ -836,9 +828,9 @@ mod timing_tests {
     #[test]
     fn a_fully_taken_line_bounds_the_wait() {
         let mut bus = Bus::new_unhashed(&crate::Config::a1200(vec![0; 512 * 1024])).unwrap();
-        let free = m68k::Bus::access_clocks(&mut bus, 0x00DF_F180, m68k::Size::W, true, 0);
+        let free = M68kBus::access_clocks(&mut bus, 0x00DF_F180, Size::Word, true, 0);
         bus.slots = [[u64::MAX; 4]; 2];
-        let taken = m68k::Bus::access_clocks(&mut bus, 0x00DF_F180, m68k::Size::W, true, 0);
+        let taken = M68kBus::access_clocks(&mut bus, 0x00DF_F180, Size::Word, true, 0);
         assert!(taken > free && taken <= 228 * 4 + free, "{free} {taken}");
     }
 }

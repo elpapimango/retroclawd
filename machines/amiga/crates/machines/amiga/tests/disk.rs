@@ -1,7 +1,7 @@
 //! Disk DMA, DSKBYTR, the sync word, write protection and the change line (facts F4-F7, F11-F14), driven through the bus with a made-up ROM.
 use amiga::adf::{ADF_SIZE, Adf, GAP_WORDS, SECTOR_WORDS, TRACK_WORDS};
 use amiga::{Bus, Config};
-use mc68000::{FunctionCode, M68kBus, Size};
+use m68k::{Bus as M68kBus, FunctionCode, Size};
 
 const FC: FunctionCode = FunctionCode::SUPERVISOR_DATA;
 const DFF: u32 = 0xDFF000;

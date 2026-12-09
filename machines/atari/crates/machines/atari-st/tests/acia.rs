@@ -7,8 +7,8 @@ use common::{BRA_SELF, config, move_b, rom};
 use std::sync::{Arc, Mutex};
 
 use atari_st::{AtariSt, RamSize, SerialPeer, StBus};
+use m68k::{Bus as M68kBus, FunctionCode, IackResponse, Size};
 use machine::Machine;
-use mc68000::{FunctionCode, IackResponse, M68kBus, Size};
 
 const SUPER: FunctionCode = FunctionCode::SUPERVISOR_DATA;
 /// ÷64: one bit is 64 × 16 CPU cycles (the ACIA clock is the CPU clock / 16); 8N1 is 10 bits.

@@ -669,8 +669,11 @@ fn first_fetches() {
         let mut at = u32::from_str_radix(from.trim_start_matches("0x"), 16).unwrap();
         for _ in 0..40 {
             let off = at as usize;
-            let (text, len) =
-                mc68000::disassemble::disassemble(&bus.p[off..(off + 12).min(bus.p.len())], at);
+            let (text, len) = m68k::disassemble::disassemble(
+                &bus.p[off..(off + 12).min(bus.p.len())],
+                at,
+                m68k::Model::M68000,
+            );
             println!("P {at:06X}  {text}");
             at += len as u32;
         }
@@ -680,9 +683,10 @@ fn first_fetches() {
         let mut at = u32::from_str_radix(from.trim_start_matches("0x"), 16).unwrap();
         for _ in 0..16 {
             let off = (at & 0x1_FFFF) as usize;
-            let (text, len) = mc68000::disassemble::disassemble(
+            let (text, len) = m68k::disassemble::disassemble(
                 &bus.bios[off..(off + 12).min(bus.bios.len())],
                 at,
+                m68k::Model::M68000,
             );
             println!("{at:06X}  {text}");
             at += len as u32;

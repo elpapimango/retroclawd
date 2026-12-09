@@ -8,7 +8,7 @@ use crate::io::Io;
 use crate::sound::Sound;
 use crate::tmss::Tmss;
 use crate::z80sys::Z80Sys;
-use mc68000::{BusFault, FunctionCode, IackResponse, M68kBus, Size};
+use m68k::{Bus as M68kBus, BusFault, FunctionCode, IackResponse, Size};
 use vdp::{DmaBus, Vdp};
 
 /// Master clocks of one 68000 bus cycle (4 CPU clocks).
@@ -559,6 +559,7 @@ impl M68kBus for Bus {
                 let lo = self.read_byte(addr | 1);
                 hi.zip(lo).map(|(h, l)| u32::from(h) << 8 | u32::from(l))
             }
+            Size::Long => unreachable!("the 68000 has a 16-bit bus"),
         };
         match value {
             Some(v) => Ok(v),
@@ -627,6 +628,7 @@ impl M68kBus for Bus {
             Size::Word => {
                 self.write_byte(addr, (value >> 8) as u8) && self.write_byte(addr | 1, value as u8)
             }
+            Size::Long => unreachable!("the 68000 has a 16-bit bus"),
         };
         if !ok {
             self.fail(true, addr, size, value);
@@ -842,6 +844,7 @@ mod expansion_tests {
                 0..=0xFFFF => Some(match size {
                     Size::Byte => addr & 0xFF,
                     Size::Word => (addr & 0xFF) << 8 | ((addr + 1) & 0xFF),
+                    Size::Long => unreachable!("the 68000 has a 16-bit bus"),
                 }),
                 0xA1_2000 => Some(0x5A),
                 _ => None,

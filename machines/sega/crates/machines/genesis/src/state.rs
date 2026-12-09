@@ -10,7 +10,7 @@ use crate::io::Io;
 use crate::sound::Sound;
 use crate::tmss::Tmss;
 use crate::z80sys::Z80Sys;
-use mc68000::Cpu;
+use m68k::m68000::Cpu;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use vdp::Vdp;

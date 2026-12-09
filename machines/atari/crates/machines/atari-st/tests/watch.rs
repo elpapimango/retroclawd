@@ -5,8 +5,8 @@ use common::config;
 
 use atari_st::watch::WatchList;
 use atari_st::{Accuracy, AtariSt, Chipset, RamSize, StopReason};
+use m68k::Size;
 use machine::Machine;
-use mc68000::Size;
 
 fn ste_with(program: &[u16]) -> Vec<u8> {
     let mut rom = vec![0u8; 262_144];
