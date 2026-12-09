@@ -15,10 +15,11 @@ Status labels:
 
 ## Next up (2026-12-01)
 
-- **Speed requirement (owner, 2026-12-08): every machine runs at 60 frames a second or more.** Headless on the Ryzen 9 5900HX after the release profile
-  change: A500 96, A1200 67 (thin margin), ST 292, Mega Drive 274. Not measured: the other machines and any machine in a window. Add a check that measures all.
-- **Speed work** (benchmarks done 2026-12-08: retroclawd-core `docs/benchmarks.md`, `docs/performance-profile.md` here). Next, in order: the work the app
-  does around every instruction (ST 34 %), then Amiga sprite sampling (A500 29 %). CPU cores are only 3-12 % of a machine's time.
+- **Speed requirement (owner, 2026-12-08): every machine runs at 60 frames a second or more.** Check: `python tools/speed_test.py` on a release `rcd`.
+  All 28 machines pass headless on the Ryzen 9 5900HX (`docs/performance-profile.md`). Thinnest: Amiga 1200 accurate (75), Atari 8-bit (83-94). Not
+  measured: a window, games under load.
+- **Speed work, next:** Atari 8-bit (83-94 frames a second for a 1.8 MHz 6502: profile it), then pixel output (Amiga A1200, Atari ST `Shifter::draw`,
+  Mega Drive line renderer). Sprites and the per-instruction app work are done (2026-12-08). CPU cores are only 3-12 % of a machine's time.
 - **One 68k crate?** `rc-mc68000` (68000 only, bus-cycle exact: ST, Genesis, Mega-CD, Neo Geo, A500) and `rc-m68k` (68000-040, instruction level, approximate timing: A1200) are two engines with confusing names. Decide: rename, one crate holding both, or a real merge. Benchmarks first.
 - **BACKLOG: video output in `--headless`.** A flag such as `--video-out FILE` that records the run as a video: `.mp4` (H.264 with the
   machine's sound as AAC, through an `ffmpeg` found on PATH or a built-in encoder) and/or an animated PNG (`.apng`, no extra tools), at the

@@ -7,6 +7,34 @@ No code was changed for it. 2026-12-08, AMD Ryzen 9 5900HX, Windows 11, rustc 1.
 below): Amiga 500 +54 %, Amiga 1200 +41 %, Atari ST +19 %, Mega Drive +29 % frames a second. The shares are from the old
 build (`opt-level = "s"`).
 
+## Every machine, frames a second
+
+2026-12-08, `python tools/speed_test.py`: release `rcd`, headless, fastest of 3 runs of 600 frames, on the start-up screen (or the cartridge or disc the
+script names). After the release profile, Amiga sprite and per-instruction changes. Another computer, a window or a busy game gives other numbers;
+a browser running alongside moved single results by up to 15 %.
+
+| Machine | fast | accurate |
+|---|---|---|
+| `amiga-500` / `amiga-500plus` | 130 / 129 | 128 / 124 |
+| `amiga-1200` | 97 | 75 |
+| `atari-800`, `800xl`, `65xe`, `130xe` | 86-90 | 83-94 |
+| `atari-st` / `ste` / `mega-st` | 353 / 360 / 333 | 314 / 324 / 283 |
+| `genesis` / `segacd` | 334 / 203 | 333 / 238 |
+| `neogeo`, `pcengine`, `pcengine-cd` | 376, 486, 396 | |
+| `vic20` | 708 | 804 |
+| `c64` / `c128` | 955 / 1034 | 366 / 394 |
+| `cpc464`, `664`, `6128`, `464plus`, `6128plus`, `gx4000` | 1538-1734 | |
+| `zx81`, `zx-spectrum`, `128`, `2a3` | 4959, 3896, 3093, 3191 | |
+
+What the two changes after the release profile gave, same computer:
+
+| Change | Effect |
+|---|---|
+| Amiga sprites skipped where there are none | A500 +38 %, A1200 +35 % (probe); with the next one, in `rcd`: A500 91 to 128, A1200 56 to 76 |
+| Crash flag atomic, cheaper instance lookup (pinned to one core) | ZX Spectrum +52 %, C64 +18 %, Atari ST +6 %, Mega Drive +4 % |
+
+The Atari ST gained much less than the shares below suggested (34 % "app glue"): the samples counted to `family_step_inner` were not all removable cost.
+
 ## Shares of CPU time
 
 | | `amiga-500` | `amiga-1200` | `atari-st` accurate | `genesis` |

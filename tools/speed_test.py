@@ -4,7 +4,7 @@
     python tools/speed_test.py [--exe target/release/rcd.exe] [--only TEXT] [--frames N] [--runs N] [--min FPS]
 
 The machines come from the program's own --help, so a new machine is reported until it has a line in CASES. Each machine
-runs its start-up (or the cartridge named here) with `--firmware auto`; a machine that cannot start for want of firmware
+runs its start-up (or the cartridge or disc named here), mostly with `--firmware auto`; a machine that cannot start for want of firmware
 or software is SKIP, not a failure. Exits 1 when any measured machine is under the limit. Use a release build, on a
 quiet computer: the number is the fastest of the runs.
 """
@@ -15,22 +15,30 @@ import subprocess
 import sys
 from pathlib import Path
 
-# machine id -> extra arguments. A cartridge is a RomM id; a machine not listed here is reported as NOT MEASURED.
+# machine id -> extra arguments, paths from the top of the repository (the ROM folders there are not committed). A machine
+# not listed here is reported as NOT MEASURED.
+ATARI8 = "machines/atari/roms"
 CASES = {
     **{m: [] for m in (
-        "amiga-500", "amiga-500plus", "amiga-1200",
+        "amiga-500", "amiga-1200",
         "atari-st", "atari-ste", "atari-mega-st",
-        "atari-800", "atari-800xl", "atari-65xe", "atari-130xe",
         "zx81", "zx-spectrum", "zx-spectrum-128", "zx-spectrum-2a3",
-        "cpc464", "cpc664", "cpc6128", "cpc464plus", "cpc6128plus",
+        "cpc464", "cpc6128", "cpc464plus", "cpc6128plus",
         "vic20", "c64", "c128", "segacd",
     )},
-    "gx4000": [],
+    "amiga-500plus": ["--rom-kickstart", "romm:fw/281"],
+    "atari-800": ["--rom-os", f"{ATARI8}/atari800/altirraos_800.rom", "--rom-basic", f"{ATARI8}/atari800/altirra_basic.rom"],
+    **{m: ["--rom-os", f"{ATARI8}/atarixl/altirraos_xl.rom", "--rom-basic", f"{ATARI8}/atarixl/altirra_basic.rom"]
+       for m in ("atari-800xl", "atari-65xe", "atari-130xe")},
+    "cpc664": ["--rom", "machines/amstrad/roms/cpc/cpc664.rom"],
+    "gx4000": ["--rom", "machines/amstrad/software/diagnostics/AmstradDiag.cpr"],
     "genesis": ["--rom", "romm:6759"],
     "neogeo": ["--rom", "romm:7017"],
     "pcengine": ["--rom", "romm:7161"],
-    "pcengine-cd": [],
+    "pcengine-cd": ["--disc", "romm:8782"],
 }
+# machines no firmware.toml lists: `--firmware auto` refuses them
+NO_FIRMWARE = {"amiga-500plus", "gx4000", "pcengine"}
 
 
 def _blocks(help_text):
@@ -65,14 +73,18 @@ def frames_per_second(said):
     return int(found[1]) / float(found[2])
 
 
+ROOT = Path(__file__).resolve().parent.parent
+
+
 def run(command):
-    done = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=600)
+    done = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=600, cwd=ROOT)
     return done.stdout + done.stderr
 
 
 def measure(exe, machine, args, frames, runs):
     """(best frames a second, None) or (None, why it did not run)."""
-    command = [exe, machine, "--firmware", "auto", "--headless", "--frames", str(frames), *args]
+    auto = [] if machine in NO_FIRMWARE else ["--firmware", "auto"]
+    command = [exe, machine, *auto, "--headless", "--frames", str(frames), *args]
     best = 0.0
     for _ in range(runs):
         said = run(command)
@@ -85,15 +97,15 @@ def measure(exe, machine, args, frames, runs):
 
 
 def main():
-    root = Path(__file__).resolve().parent.parent
     suffix = ".exe" if sys.platform == "win32" else ""
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--exe", default=str(root / "target" / "release" / f"rcd{suffix}"))
+    p.add_argument("--exe", default=str(ROOT / "target" / "release" / f"rcd{suffix}"))
     p.add_argument("--only", default="", help="machines whose id contains this")
     p.add_argument("--frames", type=int, default=600)
     p.add_argument("--runs", type=int, default=3)
     p.add_argument("--min", type=float, default=60.0)
     a = p.parse_args()
+    a.exe = str(Path(a.exe).resolve())  # Windows does not start "target/release/rcd.exe"
 
     help_text = run([a.exe, "--help"])
     two = with_execution_mode(help_text)
