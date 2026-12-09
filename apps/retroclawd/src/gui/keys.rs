@@ -479,8 +479,9 @@ fn canonical_machine_key(
             let list: Vec<&str> = names.iter().map(|info| info.name.as_str()).collect();
             format!(
                 "unknown machine key \"{text}\" for \"{host}\" in {section} (keys for {machine}: \
-                 {}; `retroclawd {machine} --list-keys` shows aliases)",
-                list.join(", ")
+                 {}; `{} {machine} --list-keys` shows aliases)",
+                list.join(", "),
+                crate::program::name()
             )
         })
 }

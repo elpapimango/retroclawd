@@ -20,11 +20,6 @@ Status labels:
 - **Speed work** (benchmarks done 2026-12-08: retroclawd-core `docs/benchmarks.md`, `docs/performance-profile.md` here). Next, in order: the work the app
   does around every instruction (ST 34 %), then Amiga sprite sampling (A500 29 %). CPU cores are only 3-12 % of a machine's time.
 - **One 68k crate?** `rc-mc68000` (68000 only, bus-cycle exact: ST, Genesis, Mega-CD, Neo Geo, A500) and `rc-m68k` (68000-040, instruction level, approximate timing: A1200) are two engines with confusing names. Decide: rename, one crate holding both, or a real merge. Benchmarks first.
-- **Atari ST: rename the `accuracy` option to the common `--execution-mode fast|accurate`** (`family_api::ExecutionMode`, `atari-st-family`), as the
-  other machines have it (owner, 2026-12-07). Check the manifests, scripts, docs, config files and save states that name `accuracy`.
-- **CLI help and messages still call the program `retroclawd`** (owner, 2026-12-08), e.g. "Must be the first argument when given directly, e.g.
-  `retroclawd cpc6128 --rom cpc6128.rom`. Required for emulation". Use the name of the executable that was started (`rcd`, `rcdd`, `rcda`, `rcdc`, `rcdh`),
-  not a fixed one: the clap `name`, usage and help texts, the "no machine given" error and the other messages in `apps/retroclawd/src/lib.rs`.
 - **BACKLOG: video output in `--headless`.** A flag such as `--video-out FILE` that records the run as a video: `.mp4` (H.264 with the
   machine's sound as AAC, through an `ffmpeg` found on PATH or a built-in encoder) and/or an animated PNG (`.apng`, no extra tools), at the
   machine's own frame rate, with `--video-from`/`--video-frames` to pick a stretch (and `--at` actions still working). Same framebuffer and
@@ -251,7 +246,7 @@ Parked (not planned; each says what would unblock it):
 
 ### Atari ST: Phase 3 done (kept for the record, 2026-10-23; superseded by the section above)
 
-Phases 1 to 3 are done (spec section 24, Status 2026-10-21, 2026-10-22 and 2026-10-23). Phase 3 gave `--accuracy accurate` (every bus
+Phases 1 to 3 are done (spec section 24, Status 2026-10-21, 2026-10-22 and 2026-10-23). Phase 3 gave `--execution-mode accurate` (every bus
 cycle, wait states, cycle-exact Shifter with borders and mid-line palette, exact MFP/ACIA/IKBD/DMA/FDC timing, the mono monitor, the
 `borders = on` canvas) and a timing oracle (probes run in Hatari 2.6.1 and here, `machines/atari/docs/timing-oracle.md`). Next: Phase 4
 (spec section 5): the Blitter, the STE (its Shifter, DMA sound, joystick ports), the Mega ST clock, memory watchpoints (decision 1 of

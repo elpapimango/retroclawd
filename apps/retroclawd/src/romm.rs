@@ -357,7 +357,8 @@ fn resolve_platform(client: &Client, wanted: &str) -> Result<u64, String> {
     match matches.as_slice() {
         [one] => Ok(number(one, "id")),
         [] => Err(format!(
-            "no platform \"{wanted}\" on the RomM server (see `retroclawd romm platforms`)"
+            "no platform \"{wanted}\" on the RomM server (see `{} romm platforms`)",
+            crate::program::name()
         )),
         many => Err(format!(
             "\"{wanted}\" matches {} platforms; use an id: {}",
@@ -755,7 +756,9 @@ fn cache_clean(days: Option<u64>, out: &mut impl Write) -> Result<(), String> {
 
 fn cache_remove(sources: &[String], out: &mut impl Write) -> Result<(), String> {
     if sources.is_empty() {
-        return Err("usage: retroclawd cache remove <romm:id | romm:fw/id>...".into());
+        return Err(crate::program::named(
+            "usage: {prog} cache remove <romm:id | romm:fw/id>...",
+        ));
     }
     let entries = cache_entries()?;
     for source in sources {
@@ -775,13 +778,13 @@ fn cache_remove(sources: &[String], out: &mut impl Write) -> Result<(), String> 
 
 pub(crate) const USAGE: &str = "\
 usage:
-  retroclawd romm platforms [--all]
-  retroclawd romm games <platform> [--search <text>]
-  retroclawd romm firmware [<platform>]
-  retroclawd romm match [<machine>]
-  retroclawd cache list
-  retroclawd cache clean (--days <N> | --all)
-  retroclawd cache remove <romm:id | romm:fw/id>...
+  {prog} romm platforms [--all]
+  {prog} romm games <platform> [--search <text>]
+  {prog} romm firmware [<platform>]
+  {prog} romm match [<machine>]
+  {prog} cache list
+  {prog} cache clean (--days <N> | --all)
+  {prog} cache remove <romm:id | romm:fw/id>...
 
 <platform> is a RomM platform id, slug or name. `platforms` hides platforms
 with no ROMs and no firmware unless --all is given. Lists are aligned tables
@@ -804,7 +807,7 @@ pub(crate) fn run_verb(args: &[String], out: &mut impl Write) -> Result<(), Stri
             let search = match tail {
                 [] => None,
                 ["--search", term] => Some(*term),
-                _ => return Err(USAGE.into()),
+                _ => return Err(crate::program::named(USAGE)),
             };
             list_games(&Client::new()?, platform, search, out)
         }
@@ -826,7 +829,7 @@ pub(crate) fn run_verb(args: &[String], out: &mut impl Write) -> Result<(), Stri
             &sources.iter().map(|s| (*s).to_string()).collect::<Vec<_>>(),
             out,
         ),
-        _ => Err(USAGE.into()),
+        _ => Err(crate::program::named(USAGE)),
     }
 }
 

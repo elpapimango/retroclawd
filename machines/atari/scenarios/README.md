@@ -92,4 +92,4 @@ The branch displacements are worked out from labels by `assemble` in `make_scena
 manifest's Phase 3 scenarios use them: P01 to P26 (memory dumps compared with Hatari's, exact or a documented
 known gap), S12 (the palette strips of P07 against Hatari's picture), S13 (the same with `--borders on`, the 832 x 552
 canvas), S15 (the EmuTOS desktop on the mono monitor, `--monitor mono`), and the accurate variants S1A to S6A, S8PA to S11A
-of the older scenarios (the same media and goldens with `--accuracy accurate`).
+of the older scenarios (the same media and goldens with `--execution-mode accurate`).

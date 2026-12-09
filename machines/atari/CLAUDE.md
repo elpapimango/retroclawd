@@ -120,7 +120,7 @@ modified by being read. Never committed; without the variable the tests pass and
 
 ## Phase 3 notes (2026-10-23)
 
-- `--accuracy accurate` follows every bus cycle (`StBus::begin_cycle/end_cycle`, `waits.rs`): a device sees a read 3 clocks and
+- `--execution-mode accurate` follows every bus cycle (`StBus::begin_cycle/end_cycle`, `waits.rs`): a device sees a read 3 clocks and
   a write 0 clocks into its 4-clock cycle, the bus is aligned to 4 clocks, the MFP, PSG, FDC data register and `$FF8606` writes
   cost 4 more, the ACIAs wait for the E clock (+8), an interrupt acknowledge likewise, a 16-byte floppy DMA burst holds the
   CPU for 32 clocks. The VBL request comes 64 clocks into a frame. `fast` mode keeps its byte-exact states (`tests/fast_identity.rs`,

@@ -27,6 +27,7 @@ mod listing;
 mod media_set;
 mod overrides;
 mod playlist;
+mod program;
 mod romm;
 mod scripted;
 mod version;
@@ -291,15 +292,10 @@ fn prescan_family_values(args: &[OsString]) -> Vec<String> {
 }
 
 #[derive(Parser)]
-#[command(
-    name = "retroclawd",
-    override_usage = "retroclawd [MACHINE] [OPTIONS]",
-    next_help_heading = "Global options",
-    disable_help_flag = true
-)]
+#[command(next_help_heading = "Global options", disable_help_flag = true)]
 struct CommonArgs {
     /// Machine id to run (discovered from loaded families at startup). Must
-    /// be the first argument when given directly, e.g. `retroclawd
+    /// be the first argument when given directly, e.g. `{prog}
     /// cpc6128 --rom cpc6128.rom`. Required for emulation, either here or
     /// as `machine` in --game-config.
     #[arg(index = 1, value_name = "MACHINE", display_order = 0)]
@@ -399,7 +395,7 @@ struct CommonArgs {
     region: Option<RegionArg>,
 
     /// `auto`: ROM options not named by a flag or config are filled from the
-    /// RomM server's firmware, matched by SHA-1 (see `retroclawd romm match
+    /// RomM server's firmware, matched by SHA-1 (see `{prog} romm match
     /// <machine>`); `off` (the default) uses only the files you name. A single
     /// ROM by id is `--rom romm:fw/<id>`. Also `[romm] firmware` in
     /// retroclawd.toml.
@@ -980,11 +976,11 @@ fn resolve(args: &CommonArgs, config: &GameConfig) -> Result<Resolved, String> {
         None => match &config.machine {
             Some(name) => name.clone(),
             None => {
-                return Err(
-                    "no machine given; pass it as the first argument (e.g. `retroclawd cpc6128 \
-                     --rom cpc6128.rom`) or set `machine` in --game-config"
-                        .into(),
-                );
+                return Err(program::named(
+                    "no machine given; pass it as the first argument (e.g. `{prog} cpc6128 \
+                     --rom cpc6128.rom`) or set `machine` in --game-config",
+                )
+                .into());
             }
         },
     };
@@ -1189,16 +1185,35 @@ fn machine_option_arg(info: &MachineOptionInfo) -> clap::Arg {
 /// section alongside the common ones, and what makes `retroclawd cpc6128
 /// --ram-banks 3` parse at all despite `--ram-banks` never being declared
 /// in this binary's own source.
+/// The `Command` of [`CommonArgs`] under the running program's name, `{prog}` in its help texts filled in.
+fn common_command() -> Command {
+    let name = program::name();
+    CommonArgs::command()
+        .name(name)
+        .bin_name(name)
+        .override_usage(format!("{name} [MACHINE] [OPTIONS]"))
+        .mut_args(|arg| {
+            let help = arg.get_help().map(|h| program::named(&h.to_string()));
+            let long = arg.get_long_help().map(|h| program::named(&h.to_string()));
+            let arg = match help {
+                Some(h) => arg.help(h),
+                None => arg,
+            };
+            match long {
+                Some(h) => arg.long_help(h),
+                None => arg,
+            }
+        })
+}
+
 fn build_command(machine_id: Option<&str>, machine_options: &[MachineOptionInfo]) -> Command {
-    let mut cmd = CommonArgs::command()
-        .next_help_heading("Global options")
-        .arg(
-            clap::Arg::new("help")
-                .short('h')
-                .long("help")
-                .action(clap::ArgAction::Help)
-                .help("Print help (see a summary with '-h')"),
-        );
+    let mut cmd = common_command().next_help_heading("Global options").arg(
+        clap::Arg::new("help")
+            .short('h')
+            .long("help")
+            .action(clap::ArgAction::Help)
+            .help("Print help (see a summary with '-h')"),
+    );
     if let Some(machine_id) = machine_id
         && !machine_options.is_empty()
     {
@@ -1926,7 +1941,7 @@ fn machine_option_value_hint(kind: &MachineOptionKind) -> String {
 /// the ONE selected machine's options, via `build_command`).
 fn render_all_machine_options_overview(profiles: &[MachineProfile]) -> String {
     let mut out = String::new();
-    out.push_str("\nMachine options (run `retroclawd <machine> --help` for just one;\nmachines listed together take the same options):\n\n");
+    out.push_str(&program::named("\nMachine options (run `{prog} <machine> --help` for just one;\nmachines listed together take the same options):\n\n"));
     listing::machine_options_into(&mut out, profiles, listing::text_width(), "", "  ");
     out
 }
@@ -1947,7 +1962,7 @@ fn run_text_verb(args: &[OsString]) -> ExitCode {
         };
     }
     if words.iter().any(|w| w == "-h" || w == "--help") {
-        println!("{}", romm::USAGE);
+        println!("{}", program::named(romm::USAGE));
         return ExitCode::SUCCESS;
     }
     match load_app_config(None) {
@@ -1976,7 +1991,7 @@ pub fn run() -> ExitCode {
     if normalized_args.len() <= 1 {
         print!(
             "{}",
-            render_help_with_single_dash_aliases(&mut CommonArgs::command())
+            render_help_with_single_dash_aliases(&mut common_command())
         );
         return ExitCode::SUCCESS;
     }

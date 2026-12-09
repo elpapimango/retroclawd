@@ -94,7 +94,7 @@ compare = { mode = "exact" }
 id = "P29"
 kind = "memory"
 frames = 1500
-args = ["--accuracy", "accurate"]
+args = ["--execution-mode", "accurate"]
 files = { disk = "atari/software/scenarios/timing/p29.st" }
 start = 49152
 len = 2165
@@ -109,7 +109,7 @@ gap = { reason = "against 60 Hatari runs, 1 of 1409 numbers lies outside Hatari'
 id = "P41"
 kind = "memory"
 frames = 600
-args = ["--accuracy", "accurate"]
+args = ["--execution-mode", "accurate"]
 files = { disk = "atari/software/scenarios/timing/p41.st" }
 start = 49152
 len = 24
@@ -122,7 +122,7 @@ compare = { mode = "envelope", header = 4, record = [3, 1], low = "atari-ste/tim
 id = "P34"
 kind = "memory"
 frames = 700
-args = ["--accuracy", "accurate"]
+args = ["--execution-mode", "accurate"]
 files = { disk = "atari/software/scenarios/timing/p34.st" }
 start = 49152
 len = 844
@@ -139,7 +139,7 @@ gap = { reason = "against 30 Hatari runs, 11 of 525 numbers lie outside Hatari's
 id = "P30"
 kind = "memory"
 frames = 800
-args = ["--accuracy", "accurate"]
+args = ["--execution-mode", "accurate"]
 files = { disk = "atari/software/scenarios/timing/p30.st" }
 start = 49152
 len = 340
@@ -183,7 +183,7 @@ compare = { mode = "exact" }
 id = "S17S"
 kind = "screen"
 frames = 700
-args = ["--accuracy", "accurate"]
+args = ["--execution-mode", "accurate"]
 files = { disk = "atari/software/scenarios/timing/p44.st" }
 golden = "atari-ste/S-p44.png"
 golden_sha256 = "23aa34b0d6576057d08e2db5a95d9e2fdaf82a5fb3453f89196f10e9e9dde8fd"
