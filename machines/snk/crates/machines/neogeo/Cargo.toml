@@ -7,7 +7,7 @@ description = "Neo Geo (MVS/AES cartridge) machine: the 68000's bus"
 
 [dependencies]
 zip = { version = "2", default-features = false, features = ["deflate"] }
-mc68000 = { package = "rc-mc68000", version = "0.1" }
+m68k = { package = "rc-m68k", version = "0.4" }
 machine = { package = "rc-machine", version = "0.1" }
 z80 = { package = "rc-z80", version = "0.1" }
 neo-set = { path = "../../formats/neo-set" }

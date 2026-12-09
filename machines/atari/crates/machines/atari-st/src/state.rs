@@ -2,7 +2,7 @@
 //!
 //! Envelope, all integers big-endian:
 //! - magic `RCST`, schema version (`u16`), machine id (`u8` length, bytes), family version tag (`u8` length, bytes),
-//!   `mc68000` state version (`u16`), accuracy (`u8`), the TOS image's SHA-1 (20 bytes), for each of the two drives
+//!   68000 state version (`u16`), accuracy (`u8`), the TOS image's SHA-1 (20 bytes), for each of the two drives
 //!   a present flag (`u8`), the media's SHA-1 (20 bytes) and a dirty flag (`u8`), the payload length (`u32`);
 //! - the CRC-32 (IEEE) of everything above and the payload, then the payload.
 //!
@@ -21,7 +21,7 @@ use sha1::{Digest, Sha1};
 pub const MAGIC: &[u8; 4] = b"RCST";
 /// The envelope and payload layout. Older schemas would migrate by an explicit chain; there is only this one.
 pub const SCHEMA: u16 = 4;
-/// The `mc68000` crate's saved state layout (its `Cpu` as serialised); bump it with that type.
+/// The saved state layout of `m68k::m68000` (its `Cpu` as serialised); bump it with that type.
 pub const CPU_STATE_VERSION: u16 = 1;
 pub const MACHINE_ID: &str = "atari-st";
 /// A payload larger than this is refused before anything is read.

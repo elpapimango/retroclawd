@@ -3,7 +3,7 @@
 
 use crate::bus::{Region, StBus};
 use crate::io::{self, Decode, Device};
-use mc68000::Size;
+use m68k::Size;
 
 /// A RAM cycle starts on a multiple of 4 clocks: the MMU and the Shifter share the RAM in 4-clock slots, so a cycle that
 /// would start between two of them waits for the next (probe P02: every instruction of a program in RAM takes a multiple of 4

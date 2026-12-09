@@ -4,8 +4,8 @@
 //! processed at its own timestamp before the next instruction; the 68000 samples interrupts only between
 //! instructions (UM 6.3.2), so no event is visible earlier than it would be on the hardware.
 
+use m68k::m68000::{Cpu, RunState};
 use machine::{Addr, FrameRate, Machine, RunStats};
-use mc68000::{Cpu, RunState};
 use serde::{Deserialize, Serialize};
 
 use crate::acia::SerialPeer;
@@ -208,7 +208,7 @@ impl AtariSt {
         let bytes: Vec<u8> = (0..10).map(|i| self.bus.peek(pc.wrapping_add(i))).collect();
         let mut text = format!(
             "${pc:06X} {}",
-            mc68000::disassemble::disassemble(&bytes, pc).0
+            m68k::disassemble::disassemble(&bytes, pc, m68k::Model::M68000).0
         );
         let mut sync: Vec<String> = self
             .bus
@@ -799,7 +799,7 @@ impl Machine for AtariSt {
 
     /// The reset button: the RESET line resets the CPU and the MFP ([D] MC68901 §2.2.3); RAM kept (spec section 9).
     fn reset(&mut self) {
-        mc68000::M68kBus::reset_devices(&mut self.bus);
+        m68k::Bus::reset_devices(&mut self.bus);
         let start = self.bus.now;
         let clocks = self.cpu.reset(&mut self.bus);
         self.after_cpu(start, clocks);

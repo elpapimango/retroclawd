@@ -2,7 +2,7 @@
 //! access in `$000000-$3FFFFF` and `$A12000-$A120FF` to it first (when one is attached); an access it does not answer stops the
 //! machine with the usual report.
 
-use mc68000::Size;
+use m68k::Size;
 use std::any::Any;
 
 pub trait Expansion: Send {

@@ -2,7 +2,7 @@
 //! (facts: `docs/hardware-facts.md`, "MMU").
 
 use atari_st::{Accuracy, BankSize, Config, Monitor, RamSize, Region, StBus, installed_banks};
-use mc68000::{FunctionCode, M68kBus, Size};
+use m68k::{Bus as M68kBus, FunctionCode, Size};
 
 const SUPER: FunctionCode = FunctionCode::SUPERVISOR_DATA;
 

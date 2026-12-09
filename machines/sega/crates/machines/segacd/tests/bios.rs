@@ -2,7 +2,8 @@
 //! `RC_BIOS=... RC_FRAMES=1200 [RC_LIST=904,1146] [RC_SUBLIST=5e8] cargo test --release -p segacd --test bios -- --ignored --nocapture`
 
 use genesis::Region;
-use genesis::mc68000::disassemble::disassemble;
+use genesis::m68k::Model;
+use genesis::m68k::disassemble::disassemble as family_disassemble;
 use machine::Machine;
 use segacd::{SegaCdConfig, SegaCdExp, new_machine};
 use std::collections::BTreeMap;
@@ -919,4 +920,9 @@ fn apply_ports(config: &mut SegaCdConfig) {
         kind(it.next().unwrap_or("six")),
         kind(it.next().unwrap_or("six")),
     ];
+}
+
+/// The 68000's text.
+fn disassemble(bytes: &[u8], pc: u32) -> (String, usize) {
+    family_disassemble(bytes, pc, Model::M68000)
 }

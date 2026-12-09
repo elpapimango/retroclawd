@@ -3,7 +3,7 @@
 use crate::bus::Bus;
 use crate::config::Model;
 use agnus::{ChipBus, CopperAction};
-use mc68000::Size;
+use m68k::Size;
 
 /// The raw raster: 227 colour clocks of 4 hires pixels by 313 lines.
 pub const RASTER_W: usize = 227 * 4;
@@ -75,6 +75,7 @@ impl Bus {
             } else {
                 w as u8
             }),
+            Size::Long => unreachable!("a long is split into words before this"),
         }
     }
 
@@ -107,6 +108,7 @@ impl Bus {
         let w = match size {
             Size::Word => v as u16,
             Size::Byte => u16::from(v as u8) << 8 | u16::from(v as u8),
+            Size::Long => unreachable!("a long is split into words before this"),
         };
         self.write_reg((off & 0x1FE) as u16, w);
     }

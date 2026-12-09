@@ -26,7 +26,7 @@ use crate::mmu::Mmu;
 use crate::psg::Psg;
 use crate::scheduler;
 use crate::serial::FileSink;
-use mc68000::{BusFault, FunctionCode, IackResponse, M68kBus, Size};
+use m68k::{Bus as M68kBus, BusFault, FunctionCode, IackResponse, Size};
 use mc68901::Mfp;
 use st_shifter::{Monitor, Shifter};
 
@@ -957,6 +957,7 @@ impl StBus {
         let ff = match size {
             Size::Byte => 0xFF,
             Size::Word => 0xFFFF,
+            Size::Long => unreachable!("the 68000 has a 16-bit bus"),
         };
         // After a stop the rest of the stopped instruction runs on invented values: it must reach no device and
         // no log line.
@@ -1352,6 +1353,7 @@ impl StBus {
                     let lo = self.region(addr.wrapping_add(1));
                     u16::from_be_bytes([self.byte(&region), self.byte(&lo)]) as u32
                 }
+                Size::Long => unreachable!("the 68000 has a 16-bit bus"),
             },
         })
     }
@@ -1381,6 +1383,7 @@ impl StBus {
                         *b = value as u8;
                     }
                 }
+                Size::Long => unreachable!("the 68000 has a 16-bit bus"),
             },
             // [H] *Internals* p.96: "a write access to these addresses creates a bus error. The GLUE takes care of
             // this."

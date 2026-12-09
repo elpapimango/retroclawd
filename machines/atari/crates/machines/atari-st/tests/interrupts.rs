@@ -2,8 +2,8 @@
 //! clock (facts: `docs/hardware-facts.md`, "Timing and interrupts").
 
 use atari_st::{Accuracy, AtariSt, Config, MfpClock, Monitor, RamSize, Region, StBus};
+use m68k::{Bus as M68kBus, FunctionCode, IackResponse, Size};
 use machine::Machine;
-use mc68000::{FunctionCode, IackResponse, M68kBus, Size};
 
 const SUPER: FunctionCode = FunctionCode::SUPERVISOR_DATA;
 

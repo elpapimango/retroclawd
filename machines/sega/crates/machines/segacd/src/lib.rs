@@ -8,7 +8,8 @@
 pub mod audio;
 pub mod drive;
 
-use genesis::mc68000::{BusFault, Cpu, FunctionCode, IackResponse, M68kBus, Size};
+use genesis::m68k::m68000::Cpu;
+use genesis::m68k::{Bus as M68kBus, BusFault, FunctionCode, IackResponse, Size};
 use genesis::{Config, Expansion, Genesis, Region};
 use mcd_gate_array::{GateArray, WordRamOwner};
 use serde::{Deserialize, Serialize};
@@ -312,6 +313,7 @@ impl SubSide {
                 Size::Word => u32::from(word),
                 Size::Byte if addr & 1 == 0 => u32::from(word >> 8),
                 Size::Byte => u32::from(word & 0xFF),
+                Size::Long => unreachable!("the 68000 has a 16-bit bus"),
             });
         }
         if (0xFF_8000..=0xFF_81FF).contains(&addr) && size == Size::Word {
@@ -324,6 +326,7 @@ impl SubSide {
                 let lo = self.sub_byte(addr | 1)?;
                 Some(u32::from(hi) << 8 | u32::from(lo))
             }
+            Size::Long => unreachable!("the 68000 has a 16-bit bus"),
         }
     }
 
@@ -343,6 +346,7 @@ impl SubSide {
                         (old & 0xFF00) | (value as u16 & 0xFF)
                     }
                 }
+                Size::Long => unreachable!("the 68000 has a 16-bit bus"),
             };
             if self.gate.mode_1m() {
                 return false; // the graphics unit works in 2M mode only; 1M mode is not modelled (fact C8)
@@ -364,6 +368,7 @@ impl SubSide {
                 self.sub_write_byte(addr, (value >> 8) as u8)
                     && self.sub_write_byte(addr | 1, value as u8)
             }
+            Size::Long => unreachable!("the 68000 has a 16-bit bus"),
         }
     }
 }
@@ -829,6 +834,7 @@ impl Expansion for SegaCdExp {
                     let lo = self.main_byte(addr | 1, true)?;
                     Some(u32::from(hi) << 8 | u32::from(lo))
                 }
+                Size::Long => unreachable!("the 68000 has a 16-bit bus"),
             }
         };
         // debugging aid: the main CPU's reads of the flag and status words are logged too, marked by bit 31 of the address
@@ -864,6 +870,7 @@ impl Expansion for SegaCdExp {
                 self.main_write_byte(addr, (value >> 8) as u8)
                     && self.main_write_byte(addr | 1, value as u8)
             }
+            Size::Long => unreachable!("the 68000 has a 16-bit bus"),
         }
     }
 

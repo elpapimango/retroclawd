@@ -12,7 +12,7 @@ pub mod video;
 
 pub use sound::Sound;
 
-use mc68000::{BusFault, FunctionCode, IackResponse, M68kBus, Size};
+use m68k::{Bus as M68kBus, BusFault, FunctionCode, IackResponse, Size};
 
 pub const BIOS_SIZE: usize = 0x2_0000;
 pub const WORK_RAM: usize = 0x1_0000;
@@ -600,6 +600,7 @@ impl M68kBus for Bus {
                 Size::Word => u32::from(w),
                 Size::Byte if addr & 1 == 0 => u32::from(w >> 8),
                 Size::Byte => u32::from(w & 0xFF),
+                Size::Long => unreachable!("the 68000 has a 16-bit bus"),
             });
         }
         if size == Size::Word && (addr & 0xFF_FFF0) == 0x3C_0000 {
@@ -617,6 +618,7 @@ impl M68kBus for Bus {
                 (Some(hi), Some(lo)) => Some(u32::from(hi) << 8 | u32::from(lo)),
                 _ => None,
             },
+            Size::Long => unreachable!("the 68000 has a 16-bit bus"),
         };
         match value {
             Some(v) => {
@@ -648,6 +650,7 @@ impl M68kBus for Bus {
                     Size::Word => value as u16,
                     Size::Byte if addr & 1 == 0 => (old & 0x00FF) | (value as u16 & 0xFF) << 8,
                     Size::Byte => (old & 0xFF00) | (value as u16 & 0xFF),
+                    Size::Long => unreachable!("the 68000 has a 16-bit bus"),
                 };
                 neo_set::carts::pvc_after_write(&mut self.pvc_ram, offset);
                 if offset >= 0xff8 {
@@ -676,6 +679,7 @@ impl M68kBus for Bus {
             let taken = match size {
                 Size::Word => self.protection.write_word(addr, value as u16),
                 Size::Byte => self.protection.write_byte(addr),
+                Size::Long => unreachable!("the 68000 has a 16-bit bus"),
             };
             // a write no cartridge chip answers lands on program ROM and changes nothing (fact N52)
             if taken || self.p.len() > 0x10_0000 {
@@ -695,6 +699,7 @@ impl M68kBus for Bus {
         let ok = match size {
             Size::Byte => self.put(addr, value as u8),
             Size::Word => self.put(addr, (value >> 8) as u8) && self.put(addr | 1, value as u8),
+            Size::Long => unreachable!("the 68000 has a 16-bit bus"),
         };
         if !ok {
             self.report("write", addr, size, Some(value));

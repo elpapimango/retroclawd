@@ -3,7 +3,7 @@
 
 use amiga::{Bus, Config};
 use libfuzzer_sys::fuzz_target;
-use mc68000::{FunctionCode, M68kBus, Size};
+use m68k::{FunctionCode, Bus as M68kBus, Size};
 
 fuzz_target!(|data: &[u8]| {
     let mut b = Bus::unchecked(&Config::a500_plus(vec![0u8; 262_144]));

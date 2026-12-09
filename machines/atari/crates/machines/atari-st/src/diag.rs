@@ -5,7 +5,8 @@
 use std::collections::VecDeque;
 use std::fmt::Write as _;
 
-use mc68000::{Cpu, ExceptionRecord, FaultInfo, Size};
+use m68k::Size;
+use m68k::m68000::{Cpu, ExceptionRecord, FaultInfo};
 
 use crate::bus::{IoStop, StopReason};
 

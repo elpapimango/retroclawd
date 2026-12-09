@@ -5,7 +5,7 @@
 //! Single addresses marked `[O]` were observed in Hatari 2.6.1 (black box) while EmuTOS 1.4 probed them.
 
 use crate::config::Chipset;
-use mc68000::Size;
+use m68k::Size;
 
 /// A device behind the I/O area.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
