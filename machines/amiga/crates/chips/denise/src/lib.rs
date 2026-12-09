@@ -467,10 +467,11 @@ impl Denise {
                 self.next_pixel_index(hires),
             ]
         };
-        let mut sp: [SpriteSample; 2] = [self.sprites.sample(p0), self.sprites.sample(p0 + 1)];
-        if !self.sprites_enabled {
-            sp = [SpriteSample::default(); 2];
-        }
+        let mut sp: [SpriteSample; 2] = if self.sprites_enabled {
+            [self.sprites.sample(p0), self.sprites.sample(p0 + 1)]
+        } else {
+            [SpriteSample::default(); 2]
+        };
         if self.clip_sprites && !(self.bplcon0 & 1 != 0 && self.bplcon3 & 2 != 0) {
             for k in 0..2 {
                 if !display[2 * k] {

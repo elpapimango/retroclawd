@@ -129,9 +129,17 @@ impl Sprites {
     #[must_use]
     pub fn sample(&self, px: i32) -> SpriteSample {
         let mut out = SpriteSample::default();
+        // This runs twice a colour clock, and most of the time no sprite is armed or none is at this pixel.
+        if self.armed == [false; 8] {
+            return out;
+        }
+        let values: [u8; 8] = std::array::from_fn(|n| self.value(n, px));
+        if values == [0; 8] {
+            return out;
+        }
         for g in 0..4 {
-            let even = self.value(2 * g, px);
-            let odd = self.value(2 * g + 1, px);
+            let even = values[2 * g];
+            let odd = values[2 * g + 1];
             let attached = self.ctl[2 * g + 1] & 0x80 != 0;
             let (reg, visible) = if attached {
                 let v = odd << 2 | even;
@@ -151,6 +159,10 @@ impl Sprites {
 
     /// Updates CLXDAT for one pixel: `sample` is the sprites there and `idx` the bitplane colour index (bit k = plane k+1).
     pub fn collide(&mut self, sample: &SpriteSample, idx: usize, dual_playfield: bool) {
+        // With no sprite at the pixel only the two playfields of dual playfield mode can collide.
+        if !dual_playfield && sample.present == [false; 4] {
+            return;
+        }
         let enabled = (self.clxcon >> 6) & 0x3F;
         let want = self.clxcon & 0x3F;
         let matches = |planes: u16| -> bool {
