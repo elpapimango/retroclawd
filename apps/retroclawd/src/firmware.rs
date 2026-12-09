@@ -368,8 +368,11 @@ fn realize(files: &[(&RemoteFirmware, String)]) -> Result<Vec<u8>, String> {
         if actual != *expected {
             return Err(format!(
                 "romm:fw/{} ({}) has SHA-1 {actual} but the server listed {expected}; \
-                 `retroclawd cache remove romm:fw/{}` drops the cached copy",
-                firmware.id, firmware.name, firmware.id
+                 `{} cache remove romm:fw/{}` drops the cached copy",
+                firmware.id,
+                firmware.name,
+                crate::program::name(),
+                firmware.id
             ));
         }
         image.extend_from_slice(&bytes);
@@ -564,8 +567,9 @@ pub(crate) fn fill_from(
     } else {
         Err(format!(
             "--firmware auto: no firmware with a matching SHA-1 for: {}\n\
-             see `retroclawd romm match {machine}`; or name a file with --<option> romm:fw/<id>",
-            missing.join(", ")
+             see `{} romm match {machine}`; or name a file with --<option> romm:fw/<id>",
+            missing.join(", "),
+            crate::program::name()
         ))
     }
 }

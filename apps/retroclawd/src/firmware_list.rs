@@ -12,8 +12,8 @@ use std::path::{Path, PathBuf};
 const REGISTRY: &str = include_str!("../../../docs/firmware-registry.toml");
 
 pub(crate) const USAGE: &str = "\
-rcd firmware list [<machine>]          the firmware the machines accept: file, size, SHA-1, region, whether it has been tested
-rcd firmware check <file|folder>...    which of your files are on the list, and which machines they make ready to run
+{prog} firmware list [<machine>]          the firmware the machines accept: file, size, SHA-1, region, whether it has been tested
+{prog} firmware check <file|folder>...    which of your files are on the list, and which machines they make ready to run
 
 The list is built into the program (docs/firmware.md has it as a table). A file is recognised by its SHA-1 and its SHA-256 is
 checked too; names do not matter. Nothing is copied or changed: point --rom flags at the files, or set them in retroclawd.toml.";
@@ -57,7 +57,7 @@ pub(crate) fn run(args: &[String], out: &mut impl Write) -> Result<(), String> {
     match args.first().map(String::as_str) {
         Some("list") => list(&files, args.get(1).map(String::as_str), out),
         Some("check") if args.len() > 1 => check(&files, &args[1..], out),
-        _ => writeln!(out, "{USAGE}").map_err(|e| e.to_string()),
+        _ => writeln!(out, "{}", crate::program::named(USAGE)).map_err(|e| e.to_string()),
     }
 }
 
