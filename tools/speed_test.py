@@ -33,7 +33,7 @@ CASES = {
     "cpc664": ["--rom", "machines/amstrad/roms/cpc/cpc664.rom"],
     "gx4000": ["--rom", "machines/amstrad/software/diagnostics/AmstradDiag.cpr"],
     "genesis": ["--rom", "romm:6759"],
-    "neogeo": ["--rom", "romm:7017"],
+    "neogeo": ["--rom", "romm:7017", "--backup-ram", "none"],
     "pcengine": ["--rom", "romm:7161"],
     "pcengine-cd": ["--disc", "romm:8782"],
 }
