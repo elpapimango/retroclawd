@@ -3,6 +3,10 @@
 Part two of the CPU benchmark work (`retroclawd-core`, `docs/superpowers/specs/2026-12-08-cpu-benchmarks-design.md`).
 No code was changed for it. 2026-12-08, AMD Ryzen 9 5900HX, Windows 11, rustc 1.100.0.
 
+**Since these recordings** the release profile was changed to `opt-level = 3`, fat LTO and one codegen unit (candidate 2
+below): Amiga 500 +54 %, Amiga 1200 +41 %, Atari ST +19 %, Mega Drive +29 % frames a second. The shares are from the old
+build (`opt-level = "s"`).
+
 ## Shares of CPU time
 
 | | `amiga-500` | `amiga-1200` | `atari-st` accurate | `genesis` |
@@ -26,7 +30,7 @@ No code was changed for it. 2026-12-08, AMD Ryzen 9 5900HX, Windows 11, rustc 1.
    `family_api::guard::has_crashed()`, which locks a global mutex and clones an `Option<String>`, then locks the family's
    state mutex and looks the instance up in a `HashMap` with the default (SipHash) hasher. An atomic flag for the crash and
    a cheaper way to the one instance would remove most of it; the same pattern is in all the family crates.
-2. **Compile setting** (below): no code change, Amiga +26 to 32 %, Mega Drive +18 %.
+2. **Compile setting** (done, see above; the first measurement is below).
 3. **Amiga sprites** (`denise::sprite`: `sample`, `value`, `collide`; 29 % on the A500, 22 % on the A1200). All eight are
    examined twice every colour clock, also when none is armed. Collision rules between playfields must keep working.
 4. **Pixel output:** `Denise::next_pixel_index` (12 %), the Mega Drive's line renderer (`render_line_indexed`,
