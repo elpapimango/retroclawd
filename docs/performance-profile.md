@@ -1,0 +1,77 @@
+# Where the machines spend their time
+
+Part two of the CPU benchmark work (`retroclawd-core`, `docs/superpowers/specs/2026-12-08-cpu-benchmarks-design.md`).
+No code was changed for it. 2026-12-08, AMD Ryzen 9 5900HX, Windows 11, rustc 1.100.0.
+
+**Since these recordings** the release profile was changed to `opt-level = 3`, fat LTO and one codegen unit (candidate 2
+below): Amiga 500 +54 %, Amiga 1200 +41 %, Atari ST +19 %, Mega Drive +29 % frames a second. The shares are from the old
+build (`opt-level = "s"`).
+
+## Shares of CPU time
+
+| | `amiga-500` | `amiga-1200` | `atari-st` accurate | `genesis` |
+|---|---|---|---|---|
+| CPU core | 3 % (`mc68000`) | 12 % (`m68k`) | 7 % | 12 % (68000 9, Z80 3) |
+| Video | 67 % (`denise` 58, `agnus` 9) | 51 % (`denise` 45, `agnus` 7) | 20 % (`st_shifter`) | 41 % (`vdp`) |
+| Sound | 9 % (`paula`) | 8 % (`paula`) | 1 % | 20 % (`ym2612`) |
+| Bus, timers, machine | 17 % | 21 % | 37 % (`atari_st` 34, MFP 3) | 14 % |
+| App glue | 3 % | 7 % | 34 % | 11 % |
+| Windows and under 0.5 % | 1 % | 1 % | 1 % | 2 % |
+
+* All four are `rcd` runs. The Amiga's share of glue is small because its chip set does far more work per instruction.
+  The `amiga` crate share includes the audio mixer (about 1 %), and `agnus` is counted as video although it also times DMA.
+* The Amiga runs show the Kickstart screen, the ST the EmuTOS desktop, the Mega Drive Sonic 2. Games will weigh differently.
+* Standard library time (hash maps, locks, `memcpy`, 128-bit division) is counted for the crate that called it.
+* `genesis`' glue is `sega_family_impl` and `family_api`; the ST's is `atari_st_family_impl`, `family_api` and `retroclawd`.
+
+## What to optimise, in order
+
+1. **Work done around every instruction by the app** (ST 34 %, Mega Drive 11 %, A1200 7 %, A500 3 %; every machine). Each step calls
+   `family_api::guard::has_crashed()`, which locks a global mutex and clones an `Option<String>`, then locks the family's
+   state mutex and looks the instance up in a `HashMap` with the default (SipHash) hasher. An atomic flag for the crash and
+   a cheaper way to the one instance would remove most of it; the same pattern is in all the family crates.
+2. **Compile setting** (done, see above; the first measurement is below).
+3. **Amiga sprites** (`denise::sprite`: `sample`, `value`, `collide`; 29 % on the A500, 22 % on the A1200). All eight are
+   examined twice every colour clock, also when none is armed. Collision rules between playfields must keep working.
+4. **Pixel output:** `Denise::next_pixel_index` (12 %), the Mega Drive's line renderer (`render_line_indexed`,
+   `plane_px_cached`, `plane_tile_row`; about 20 %), `Shifter::draw` (17 % of the ST).
+5. **YM2612** (20 % of the Mega Drive).
+6. **ST timing:** `MfpClock::ticks_at` and `cycle_for` divide 128-bit numbers (3 %); the event scheduler's `BinaryHeap`
+   shows several percent.
+7. **CPU cores** come last for these machines: at 3 to 12 % of the time, a core made twice as fast would give 2 to 6 %.
+   Their own profiles are in `retroclawd-core/docs/benchmarks.md`.
+
+## How it was measured
+
+Build with symbols, record from an administrator terminal, summarise with `retroclawd-core`'s script (do not rebuild in
+between):
+
+```
+CARGO_PROFILE_PROFILING_STRIP=false cargo build --profile profiling -p retroclawd
+samply record --save-only -o amiga-500.json.gz -- target/profiling/rcd amiga-500 --firmware auto --headless --frames 1500
+samply record --save-only -o amiga-1200.json.gz -- target/profiling/rcd amiga-1200 --firmware auto --headless --frames 1500
+samply record --save-only -o atari-st.json.gz -- target/profiling/rcd atari-st --firmware auto --accuracy accurate --headless --frames 6000
+samply record --save-only -o genesis.json.gz -- target/profiling/rcd genesis --rom <Sonic 2> --headless --frames 3000
+python ../retroclawd-core/tools/profile_summary.py genesis.json.gz
+```
+
+## Compile setting: `opt-level`
+
+The release profile builds for size (`opt-level = "s"`) and lists the packages that get `opt-level = 3`. Not on that list,
+among others: `rc-m68k`, `rc-mos6502`, `huc6280` and the Amiga, Mega Drive and PC Engine chip crates (`agnus`, `denise`,
+`paula`, `vdp`, `ym2612`...).
+
+2026-12-08, AMD Ryzen 9 5900HX, Windows 11, rustc 1.100.0, web browser running. Headless, fastest of five runs, frames a
+second (including start-up). "All 3" is `CARGO_PROFILE_RELEASE_OPT_LEVEL=3`.
+
+| Machine and run | As shipped | All 3 | Change |
+|---|---|---|---|
+| `amiga-500`, Kickstart 1.3, probe example, 600 frames | 62 | 83 | +32 % |
+| `amiga-1200`, Kickstart 3.1, probe example, 600 frames | 46 | 58 | +26 % |
+| `atari-st --accuracy accurate`, EmuTOS, 3000 frames | 257 | 270 | +5 % |
+| `genesis`, Sonic 2, 2000 frames | 206 | 244 | +18 % |
+
+`rcd.exe` grows from 63.3 MB to 81.4 MB when everything is built at 3. Adding only the hot crates would cost less: from
+the table above `denise`, `agnus`, `paula`, `rc-m68k`, `cia-8520`, `vdp`, `ym2612` and the family crates.
+
+The A1200 as shipped ran below the 50 frames a second it needs on this PC under that load.

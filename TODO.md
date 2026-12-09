@@ -15,7 +15,10 @@ Status labels:
 
 ## Next up (2026-12-01)
 
-- **Performance tests for every CPU crate** (retroclawd-core: z80, mos6502, mc68000, m68k, huc6280, w65c816 and the others): a benchmark per core with a recorded baseline, then profile and optimise.
+- **Speed requirement (owner, 2026-12-08): every machine runs at 60 frames a second or more.** Headless on the Ryzen 9 5900HX after the release profile
+  change: A500 96, A1200 67 (thin margin), ST 292, Mega Drive 274. Not measured: the other machines and any machine in a window. Add a check that measures all.
+- **Speed work** (benchmarks done 2026-12-08: retroclawd-core `docs/benchmarks.md`, `docs/performance-profile.md` here). Next, in order: the work the app
+  does around every instruction (ST 34 %), then Amiga sprite sampling (A500 29 %). CPU cores are only 3-12 % of a machine's time.
 - **One 68k crate?** `rc-mc68000` (68000 only, bus-cycle exact: ST, Genesis, Mega-CD, Neo Geo, A500) and `rc-m68k` (68000-040, instruction level, approximate timing: A1200) are two engines with confusing names. Decide: rename, one crate holding both, or a real merge. Benchmarks first.
 - **Atari ST: rename the `accuracy` option to the common `--execution-mode fast|accurate`** (`family_api::ExecutionMode`, `atari-st-family`), as the
   other machines have it (owner, 2026-12-07). Check the manifests, scripts, docs, config files and save states that name `accuracy`.
