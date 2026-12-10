@@ -8,7 +8,7 @@ Real time = one frame at the machine's own rate (60.0988 Hz for both NTSC machin
 | Field | Value |
 |---|---|
 | Machine | AMD Ryzen 9 5900HX (8 cores, 3.3 GHz base), 63.4 GB RAM, Windows 11 Pro 10.0.26300 |
-| Commit | `5563c1b` (branch `nes-snes`) |
+| Commit | `d99298c` (branch `nes-snes`) |
 | Build | `cargo build --release -p rcbench`, rustc from the workspace toolchain, default release profile |
 | Input script | `tools/bench/scripts/walk-right.txt` (Start on frame 120, then Right with jumps); the test ROMs ignore it |
 | Frames | 3000 each (about 50 s of emulated time) |
