@@ -73,6 +73,7 @@ members = [
   "machines/sega/crates/machines/segacd",
   "machines/sega/crates/families/sega-family",
   "rctools/crates/rc-suite",
+  "tests/refharness",
   "crates/families/test-family",
   "crates/formats/game-config",
   "crates/formats/app-config",
