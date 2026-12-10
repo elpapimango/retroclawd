@@ -64,7 +64,15 @@ impl Cart {
     pub fn from_ines(n: &Ines) -> Result<Cart, Unsupported> {
         let chip = match n.mapper {
             0 => Chip::Nrom,
-            1 => Chip::Mmc1 { shift: 0, count: 0, control: 0x0C, chr0: 0, chr1: 0, prg: 0, last_write: 0 },
+            1 => Chip::Mmc1 {
+                shift: 0,
+                count: 0,
+                control: 0x0C,
+                chr0: 0,
+                chr1: 0,
+                prg: 0,
+                last_write: 0,
+            },
             2 => Chip::Uxrom { bank: 0 },
             3 => Chip::Cnrom { bank: 0 },
             4 => Chip::Mmc3 {
@@ -129,10 +137,10 @@ impl Cart {
     pub fn cpu_read(&self, addr: u16) -> Option<u8> {
         match addr {
             0x6000..=0x7FFF => {
-                if let Chip::Mmc3 { ram_protect, .. } = self.chip {
-                    if ram_protect & 0x80 == 0 {
-                        return None;
-                    }
+                if let Chip::Mmc3 { ram_protect, .. } = self.chip
+                    && ram_protect & 0x80 == 0
+                {
+                    return None;
                 }
                 Some(self.wram[(addr as usize - 0x6000) % self.wram.len()])
             }
@@ -191,10 +199,10 @@ impl Cart {
     /// CPU write of `$4020-$FFFF`. `cycle` is the CPU cycle count (MMC1 ignores writes on consecutive cycles).
     pub fn cpu_write(&mut self, addr: u16, v: u8, cycle: u64) {
         if (0x6000..0x8000).contains(&addr) {
-            if let Chip::Mmc3 { ram_protect, .. } = self.chip {
-                if ram_protect & 0xC0 != 0x80 {
-                    return;
-                }
+            if let Chip::Mmc3 { ram_protect, .. } = self.chip
+                && ram_protect & 0xC0 != 0x80
+            {
+                return;
             }
             let n = self.wram.len();
             self.wram[(addr as usize - 0x6000) % n] = v;
@@ -207,7 +215,15 @@ impl Cart {
             Chip::Nrom => {}
             Chip::Uxrom { bank } => *bank = v,
             Chip::Cnrom { bank } => *bank = v,
-            Chip::Mmc1 { shift, count, control, chr0, chr1, prg, last_write } => {
+            Chip::Mmc1 {
+                shift,
+                count,
+                control,
+                chr0,
+                chr1,
+                prg,
+                last_write,
+            } => {
                 if cycle == *last_write + 1 {
                     *last_write = cycle;
                     return;
@@ -240,7 +256,18 @@ impl Cart {
                     _ => Mirror::Horizontal,
                 };
             }
-            Chip::Mmc3 { select, regs, mirror_h, ram_protect, latch, counter, reload, irq_enable, irq, .. } => {
+            Chip::Mmc3 {
+                select,
+                regs,
+                mirror_h,
+                ram_protect,
+                latch,
+                counter,
+                reload,
+                irq_enable,
+                irq,
+                ..
+            } => {
                 match (addr & 0xE001, addr & 1) {
                     (0x8000, _) => *select = v,
                     (0x8001, _) => {
@@ -261,7 +288,11 @@ impl Cart {
                     _ => *irq_enable = true,
                 }
                 if self.mirror != Mirror::FourScreen {
-                    self.mirror = if *mirror_h { Mirror::Horizontal } else { Mirror::Vertical };
+                    self.mirror = if *mirror_h {
+                        Mirror::Horizontal
+                    } else {
+                        Mirror::Vertical
+                    };
                 }
             }
         }
@@ -273,7 +304,12 @@ impl Cart {
         match &self.chip {
             Chip::Nrom | Chip::Uxrom { .. } => a % len,
             Chip::Cnrom { bank } => (*bank as usize * 0x2000 + a) % len,
-            Chip::Mmc1 { control, chr0, chr1, .. } => {
+            Chip::Mmc1 {
+                control,
+                chr0,
+                chr1,
+                ..
+            } => {
                 if control & 0x10 == 0 {
                     ((*chr0 as usize & !1) * 0x1000 + a) % len
                 } else if a < 0x1000 {
@@ -322,7 +358,17 @@ impl Cart {
     /// The PPU put `addr` on its address bus at PPU dot count `dot`. MMC3 counts rising edges of A12 that follow a long
     /// enough low period.
     pub fn ppu_bus(&mut self, addr: u16, dot: u64) {
-        if let Chip::Mmc3 { latch, counter, reload, irq_enable, irq, a12_high, a12_low_since, .. } = &mut self.chip {
+        if let Chip::Mmc3 {
+            latch,
+            counter,
+            reload,
+            irq_enable,
+            irq,
+            a12_high,
+            a12_low_since,
+            ..
+        } = &mut self.chip
+        {
             let high = addr & 0x1000 != 0;
             if high && !*a12_high {
                 // A rising edge counts when A12 was low for about three CPU cycles (nine PPU dots).

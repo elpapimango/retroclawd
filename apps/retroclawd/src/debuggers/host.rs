@@ -129,6 +129,21 @@ fn execute_host_command(
             send_command(&ctx.commands, DebuggerCommand::StepLine { over })?;
             Ok(DebuggerHostResponse::Ack)
         }
+        DebuggerHostCommand::StepOut => {
+            send_command(&ctx.commands, DebuggerCommand::StepOut)?;
+            Ok(DebuggerHostResponse::Ack)
+        }
+        DebuggerHostCommand::FrameStep => {
+            send_command(&ctx.commands, DebuggerCommand::FrameStep)?;
+            Ok(DebuggerHostResponse::Ack)
+        }
+        DebuggerHostCommand::RunToAddress { address } => {
+            send_command(
+                &ctx.commands,
+                DebuggerCommand::RunToAddress { addr: address },
+            )?;
+            Ok(DebuggerHostResponse::Ack)
+        }
         DebuggerHostCommand::BackstepInstruction => {
             send_command(&ctx.commands, DebuggerCommand::BackstepInstruction)?;
             Ok(DebuggerHostResponse::Ack)

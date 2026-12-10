@@ -4,7 +4,8 @@
 //! 2048 at every phase), not the console's table: see docs/decisions/nes-snes.md.
 
 const RATE_PERIODS: [u32; 32] = [
-    0, 2048, 1536, 1280, 1024, 768, 640, 512, 384, 320, 256, 192, 160, 128, 96, 80, 64, 48, 40, 32, 24, 20, 16, 12, 10, 8, 6, 5, 4, 3, 2, 1,
+    0, 2048, 1536, 1280, 1024, 768, 640, 512, 384, 320, 256, 192, 160, 128, 96, 80, 64, 48, 40, 32,
+    24, 20, 16, 12, 10, 8, 6, 5, 4, 3, 2, 1,
 ];
 
 fn rate_hit(counter: u32, rate: usize) -> bool {
@@ -12,8 +13,14 @@ fn rate_hit(counter: u32, rate: usize) -> bool {
     if period == 0 {
         return false;
     }
-    let offset = if period % 3 == 0 { 1040 } else if period % 5 == 0 { 536 } else { 0 };
-    (counter + offset) % period == 0
+    let offset = if period.is_multiple_of(3) {
+        1040
+    } else if period.is_multiple_of(5) {
+        536
+    } else {
+        0
+    };
+    (counter + offset).is_multiple_of(period)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -92,7 +99,10 @@ impl Dsp {
         let gauss = (0..256)
             .map(|p| {
                 let f = p as f64 / 256.0;
-                let w: Vec<f64> = [1.0 + f, f, 1.0 - f, 2.0 - f].iter().map(|d| (-(d * d) / (2.0 * sigma * sigma)).exp()).collect();
+                let w: Vec<f64> = [1.0 + f, f, 1.0 - f, 2.0 - f]
+                    .iter()
+                    .map(|d| (-(d * d) / (2.0 * sigma * sigma)).exp())
+                    .collect();
                 let sum: f64 = w.iter().sum();
                 let mut t = [0i32; 4];
                 for i in 0..4 {
@@ -152,7 +162,13 @@ impl Dsp {
             let byte = ram[(addr + 1 + i / 2) & 0xFFFF];
             let nib = if i & 1 == 0 { byte >> 4 } else { byte & 15 } as i32;
             let nib = if nib >= 8 { nib - 16 } else { nib };
-            let mut s = if range <= 12 { (nib << range) >> 1 } else if nib < 0 { -2048 } else { 0 };
+            let mut s = if range <= 12 {
+                (nib << range) >> 1
+            } else if nib < 0 {
+                -2048
+            } else {
+                0
+            };
             let (v1, v2) = (vo.p1, vo.p2);
             match filter {
                 1 => s += v1 + ((-v1) >> 4),
@@ -220,7 +236,7 @@ impl Dsp {
             let mut out = 0i32;
             if self.voices[v].started {
                 // pitch (with modulation by the previous voice)
-                let mut pitch = (self.vreg(v, 2) as i32 | ((self.vreg(v, 3) as i32 & 0x3F) << 8)) as i32;
+                let mut pitch = self.vreg(v, 2) as i32 | ((self.vreg(v, 3) as i32 & 0x3F) << 8);
                 if v > 0 && self.regs[0x2D] & (1 << v) != 0 {
                     pitch += ((prev_out >> 5) * pitch) >> 10;
                 }
@@ -230,7 +246,8 @@ impl Dsp {
                 let k = self.gauss[phase];
                 let vo = &self.voices[v];
                 let at = |i: usize| vo.hist[i] as i32;
-                let interp = ((at(0) * k[0] + at(1) * k[1] + at(2) * k[2] + at(3) * k[3]) >> 11).clamp(-32768, 32767);
+                let interp = ((at(0) * k[0] + at(1) * k[1] + at(2) * k[2] + at(3) * k[3]) >> 11)
+                    .clamp(-32768, 32767);
                 let mut s = interp;
                 if self.regs[0x3D] & (1 << v) != 0 {
                     s = ((self.noise << 1) as i16) as i32;
@@ -274,7 +291,9 @@ impl Dsp {
         let edl = (self.regs[0x7D] & 15) as u32;
         let echo_len = if edl == 0 { 4 } else { edl * 2048 };
         let ea = ((esa + self.echo_pos) & 0xFFFF) as usize;
-        let rd = |r: &[u8; 65536], a: usize| -> i32 { (r[a & 0xFFFF] as u16 | (r[(a + 1) & 0xFFFF] as u16) << 8) as i16 as i32 };
+        let rd = |r: &[u8; 65536], a: usize| -> i32 {
+            (r[a & 0xFFFF] as u16 | (r[(a + 1) & 0xFFFF] as u16) << 8) as i16 as i32
+        };
         let (el, er) = (rd(ram, ea) >> 1, rd(ram, ea + 2) >> 1);
         self.fir_hist[self.fir_pos] = [el, er];
         let mut fl = 0i32;
@@ -286,7 +305,10 @@ impl Dsp {
             fr += h[1] * c;
         }
         self.fir_pos = (self.fir_pos + 7) & 7;
-        let (fl, fr) = ((fl >> 6).clamp(-32768, 32767), (fr >> 6).clamp(-32768, 32767));
+        let (fl, fr) = (
+            (fl >> 6).clamp(-32768, 32767),
+            (fr >> 6).clamp(-32768, 32767),
+        );
         let (mvl, mvr) = (self.regs[0x0C] as i8 as i32, self.regs[0x1C] as i8 as i32);
         let (evl, evr) = (self.regs[0x2C] as i8 as i32, self.regs[0x3C] as i8 as i32);
         let out_l = ((left * mvl) >> 7) + ((fl * evl) >> 7);
@@ -305,7 +327,11 @@ impl Dsp {
             self.echo_pos = 0;
         }
         let _ = self.echo_len_left;
-        let (o_l, o_r) = if flg & 0x40 != 0 { (0, 0) } else { (out_l.clamp(-32768, 32767), out_r.clamp(-32768, 32767)) };
+        let (o_l, o_r) = if flg & 0x40 != 0 {
+            (0, 0)
+        } else {
+            (out_l.clamp(-32768, 32767), out_r.clamp(-32768, 32767))
+        };
         self.samples.push(o_l as i16);
         self.samples.push(o_r as i16);
         self.counter = self.counter.wrapping_sub(1);
@@ -324,7 +350,8 @@ impl Dsp {
             if header & 2 != 0 {
                 let srcn = self.vreg(v, 4) as usize;
                 let entry = dir + srcn * 4 + 2;
-                self.voices[v].brr_addr = ram[entry & 0xFFFF] as u16 | (ram[(entry + 1) & 0xFFFF] as u16) << 8;
+                self.voices[v].brr_addr =
+                    ram[entry & 0xFFFF] as u16 | (ram[(entry + 1) & 0xFFFF] as u16) << 8;
             } else {
                 self.voices[v].mode = EnvMode::Release;
                 self.voices[v].env = 0;

@@ -2,13 +2,24 @@
 //! from the nesdev wiki's register and timing descriptions. `tick` runs one CPU cycle.
 
 const LENGTHS: [u8; 32] = [
-    10, 254, 20, 2, 40, 4, 80, 6, 160, 8, 60, 10, 14, 12, 26, 14, 12, 16, 24, 18, 48, 20, 96, 22, 192, 24, 72, 26, 16, 28, 32, 30,
+    10, 254, 20, 2, 40, 4, 80, 6, 160, 8, 60, 10, 14, 12, 26, 14, 12, 16, 24, 18, 48, 20, 96, 22,
+    192, 24, 72, 26, 16, 28, 32, 30,
 ];
-const DUTY: [[u8; 8]; 4] = [[0, 1, 0, 0, 0, 0, 0, 0], [0, 1, 1, 0, 0, 0, 0, 0], [0, 1, 1, 1, 1, 0, 0, 0], [1, 0, 0, 1, 1, 1, 1, 1]];
-const NOISE_PERIODS: [u16; 16] = [4, 8, 16, 32, 64, 96, 128, 160, 202, 254, 380, 508, 762, 1016, 2034, 4068];
-const DMC_RATES: [u16; 16] = [428, 380, 340, 320, 286, 254, 226, 214, 190, 160, 142, 128, 106, 84, 72, 54];
+const DUTY: [[u8; 8]; 4] = [
+    [0, 1, 0, 0, 0, 0, 0, 0],
+    [0, 1, 1, 0, 0, 0, 0, 0],
+    [0, 1, 1, 1, 1, 0, 0, 0],
+    [1, 0, 0, 1, 1, 1, 1, 1],
+];
+const NOISE_PERIODS: [u16; 16] = [
+    4, 8, 16, 32, 64, 96, 128, 160, 202, 254, 380, 508, 762, 1016, 2034, 4068,
+];
+const DMC_RATES: [u16; 16] = [
+    428, 380, 340, 320, 286, 254, 226, 214, 190, 160, 142, 128, 106, 84, 72, 54,
+];
 const TRIANGLE: [u8; 32] = [
-    15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+    15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    13, 14, 15,
 ];
 
 #[derive(Default, Clone)]
@@ -39,7 +50,11 @@ impl Envelope {
         }
     }
     fn volume(&self) -> u8 {
-        if self.constant { self.period } else { self.decay }
+        if self.constant {
+            self.period
+        } else {
+            self.decay
+        }
     }
 }
 
@@ -66,7 +81,9 @@ impl Pulse {
     fn target(&self) -> u16 {
         let delta = self.period >> self.sweep_shift;
         if self.sweep_negate {
-            self.period.wrapping_sub(delta).wrapping_sub(if self.ones_complement { 1 } else { 0 })
+            self.period
+                .wrapping_sub(delta)
+                .wrapping_sub(if self.ones_complement { 1 } else { 0 })
         } else {
             self.period + delta
         }
@@ -94,7 +111,11 @@ impl Pulse {
         }
     }
     fn output(&self) -> u8 {
-        if !self.enabled || self.length == 0 || self.muted() || DUTY[self.duty as usize][self.step as usize] == 0 {
+        if !self.enabled
+            || self.length == 0
+            || self.muted()
+            || DUTY[self.duty as usize][self.step as usize] == 0
+        {
             0
         } else {
             self.env.volume()
@@ -129,7 +150,6 @@ struct Noise {
 
 #[derive(Default, Clone)]
 struct Dmc {
-    enabled: bool,
     irq_enable: bool,
     irq: bool,
     looping: bool,
@@ -182,11 +202,22 @@ impl Default for Apu {
 impl Apu {
     pub fn new() -> Apu {
         let mut a = Apu {
-            p1: Pulse { ones_complement: true, ..Pulse::default() },
+            p1: Pulse {
+                ones_complement: true,
+                ..Pulse::default()
+            },
             p2: Pulse::default(),
             tri: Triangle::default(),
-            noise: Noise { shift: 1, period: NOISE_PERIODS[0], ..Noise::default() },
-            dmc: Dmc { rate: DMC_RATES[0], silent: true, ..Dmc::default() },
+            noise: Noise {
+                shift: 1,
+                period: NOISE_PERIODS[0],
+                ..Noise::default()
+            },
+            dmc: Dmc {
+                rate: DMC_RATES[0],
+                silent: true,
+                ..Dmc::default()
+            },
             cycle: 0,
             frame_cycle: 0,
             five_step: false,
@@ -241,7 +272,11 @@ impl Apu {
     pub fn write(&mut self, addr: u16, v: u8) {
         match addr {
             0x4000 | 0x4004 => {
-                let p = if addr == 0x4000 { &mut self.p1 } else { &mut self.p2 };
+                let p = if addr == 0x4000 {
+                    &mut self.p1
+                } else {
+                    &mut self.p2
+                };
                 p.duty = v >> 6;
                 p.halt = v & 0x20 != 0;
                 p.env.looping = p.halt;
@@ -249,7 +284,11 @@ impl Apu {
                 p.env.period = v & 15;
             }
             0x4001 | 0x4005 => {
-                let p = if addr == 0x4001 { &mut self.p1 } else { &mut self.p2 };
+                let p = if addr == 0x4001 {
+                    &mut self.p1
+                } else {
+                    &mut self.p2
+                };
                 p.sweep_enable = v & 0x80 != 0;
                 p.sweep_period = (v >> 4) & 7;
                 p.sweep_negate = v & 8 != 0;
@@ -257,11 +296,19 @@ impl Apu {
                 p.sweep_reload = true;
             }
             0x4002 | 0x4006 => {
-                let p = if addr == 0x4002 { &mut self.p1 } else { &mut self.p2 };
+                let p = if addr == 0x4002 {
+                    &mut self.p1
+                } else {
+                    &mut self.p2
+                };
                 p.period = (p.period & 0x700) | v as u16;
             }
             0x4003 | 0x4007 => {
-                let p = if addr == 0x4003 { &mut self.p1 } else { &mut self.p2 };
+                let p = if addr == 0x4003 {
+                    &mut self.p1
+                } else {
+                    &mut self.p2
+                };
                 p.period = (p.period & 0xFF) | ((v as u16 & 7) << 8);
                 if p.enabled {
                     p.length = LENGTHS[(v >> 3) as usize];
@@ -357,7 +404,11 @@ impl Apu {
     pub fn dmc_dma_done(&mut self, byte: u8) {
         self.dmc.dma_request = None;
         self.dmc.buffer = Some(byte);
-        self.dmc.addr = if self.dmc.addr == 0xFFFF { 0x8000 } else { self.dmc.addr + 1 };
+        self.dmc.addr = if self.dmc.addr == 0xFFFF {
+            0x8000
+        } else {
+            self.dmc.addr + 1
+        };
         self.dmc.remaining -= 1;
         if self.dmc.remaining == 0 {
             if self.dmc.looping {
@@ -454,14 +505,14 @@ impl Apu {
         self.cycle += 1;
         if self.reset_delay > 0 {
             self.reset_delay -= 1;
-            if self.reset_delay == 0 {
-                if let Some(mode) = self.pending_mode.take() {
-                    self.five_step = mode;
-                    self.frame_cycle = 0;
-                    if mode {
-                        self.quarter();
-                        self.half();
-                    }
+            if self.reset_delay == 0
+                && let Some(mode) = self.pending_mode.take()
+            {
+                self.five_step = mode;
+                self.frame_cycle = 0;
+                if mode {
+                    self.quarter();
+                    self.half();
                 }
             }
         }
@@ -530,12 +581,24 @@ impl Apu {
 
     fn mix(&self) -> f64 {
         let p = (self.p1.output() + self.p2.output()) as f64;
-        let t = if self.tri.enabled || self.tri.length > 0 { TRIANGLE[self.tri.step as usize] as f64 } else { TRIANGLE[self.tri.step as usize] as f64 };
-        let n = if self.noise.length > 0 && self.noise.shift & 1 == 0 { self.noise.env.volume() as f64 } else { 0.0 };
+        let t = TRIANGLE[self.tri.step as usize] as f64;
+        let n = if self.noise.length > 0 && self.noise.shift & 1 == 0 {
+            self.noise.env.volume() as f64
+        } else {
+            0.0
+        };
         let d = self.dmc.output as f64;
-        let pulse_out = if p == 0.0 { 0.0 } else { 95.88 / (8128.0 / p + 100.0) };
+        let pulse_out = if p == 0.0 {
+            0.0
+        } else {
+            95.88 / (8128.0 / p + 100.0)
+        };
         let tnd = t / 8227.0 + n / 12241.0 + d / 22638.0;
-        let tnd_out = if tnd == 0.0 { 0.0 } else { 159.79 / (1.0 / tnd + 100.0) };
+        let tnd_out = if tnd == 0.0 {
+            0.0
+        } else {
+            159.79 / (1.0 / tnd + 100.0)
+        };
         pulse_out + tnd_out
     }
 

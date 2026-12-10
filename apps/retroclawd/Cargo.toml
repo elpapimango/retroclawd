@@ -77,12 +77,13 @@ nintendo = ["dep:nes-family", "dep:snes-family"]
 amiga = ["dep:amiga-family"]
 # Everything for developing: the debuggers and every trace/diagnostic hook in the program and the machines.
 debug = [
-    "debug-ui", "debug-zrcp", "debug-log", "machine/debug",
+    "debug-ui", "debug-zrcp", "debug-gdb", "debug-log", "machine/debug",
     "zx81-family?/debug", "zx-spectrum-family?/debug", "cpc-family?/debug",
     "atari-st-family?/debug", "sega-family?/debug", "neogeo-family?/debug", "pcengine-family?/debug", "amiga-family?/debug", "nes-family?/debug", "snes-family?/debug",
 ]
 debug-ui = ["dep:tiny_http", "dep:pok"]
 debug-zrcp = []
+debug-gdb = []
 debug-log = ["dep:tracing-subscriber"]
 profiling = ["bevy/trace_tracy"]
 

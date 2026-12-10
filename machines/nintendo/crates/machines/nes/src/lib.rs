@@ -33,7 +33,9 @@ pub mod button {
 
 /// How many of a CPU cycle's three PPU dots run before the bus access of that cycle (the rest run after it).
 static PRE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(2);
-fn pre() -> u32 { PRE.load(std::sync::atomic::Ordering::Relaxed) }
+fn pre() -> u32 {
+    PRE.load(std::sync::atomic::Ordering::Relaxed)
+}
 
 pub struct System {
     pub ppu: ppu::Ppu,
@@ -73,10 +75,10 @@ impl System {
     fn end_cycle(&mut self) {
         self.tick_ppu(3 - pre());
         self.cycles += 1;
-        if !self.in_dma {
-            if let Some(addr) = self.apu.dmc_request() {
-                self.dmc_dma(addr);
-            }
+        if !self.in_dma
+            && let Some(addr) = self.apu.dmc_request()
+        {
+            self.dmc_dma(addr);
         }
     }
 
@@ -127,7 +129,13 @@ impl System {
             0x4015 => (self.apu.read_status() & !0x20) | (self.open_bus & 0x20),
             0x4016 | 0x4017 => {
                 let p = (addr & 1) as usize;
-                let bit = if self.strobe { self.pads[p] & 1 } else { let b = self.pad_shift[p] & 1; self.pad_shift[p] = (self.pad_shift[p] >> 1) | 0x80; b };
+                let bit = if self.strobe {
+                    self.pads[p] & 1
+                } else {
+                    let b = self.pad_shift[p] & 1;
+                    self.pad_shift[p] = (self.pad_shift[p] >> 1) | 0x80;
+                    b
+                };
                 (self.open_bus & 0xE0) | bit
             }
             0x4000..=0x401F => self.open_bus,
@@ -197,7 +205,9 @@ pub struct Nes {
 
 impl Nes {
     pub fn new(cart: Cart) -> Nes {
-        if let Some(v) = std::env::var("NES_PRE").ok().and_then(|v| v.parse().ok()) { PRE.store(v, std::sync::atomic::Ordering::Relaxed); }
+        if let Some(v) = std::env::var("NES_PRE").ok().and_then(|v| v.parse().ok()) {
+            PRE.store(v, std::sync::atomic::Ordering::Relaxed);
+        }
         let mut sys = System {
             ppu: ppu::Ppu::new(),
             apu: apu::Apu::new(),
@@ -215,7 +225,7 @@ impl Nes {
         sys.apu.clock_hz = CPU_HZ;
         let mut cpu = Cpu::ricoh_2a03();
         // The reset sequence takes seven cycles; the three fake pushes leave the stack pointer at $FD.
-        if let Some(v) = std::env::var("NES_PPU_START").ok() {
+        if let Ok(v) = std::env::var("NES_PPU_START") {
             let (a, b) = v.split_once(',').unwrap();
             sys.ppu.scanline = a.parse().unwrap();
             sys.ppu.dot = b.parse().unwrap();
@@ -226,7 +236,11 @@ impl Nes {
         }
         cpu.reset(&mut sys);
         cpu.sp = 0xFD;
-        Nes { cpu, sys, last_cycles: 0 }
+        Nes {
+            cpu,
+            sys,
+            last_cycles: 0,
+        }
     }
 
     pub fn from_ines(bytes: &[u8]) -> Result<Nes, String> {
@@ -254,11 +268,11 @@ impl Nes {
         self.cpu.step(&mut self.sys);
         let end = self.sys.cycles;
         // An NMI edge in the last cycle of an instruction is seen one instruction late.
-        if let Some(c) = self.sys.nmi_cycle {
-            if c < end || c <= start {
-                self.sys.nmi_cycle = None;
-                self.cpu.request_nmi();
-            }
+        if let Some(c) = self.sys.nmi_cycle
+            && (c < end || c <= start)
+        {
+            self.sys.nmi_cycle = None;
+            self.cpu.request_nmi();
         }
         self.last_cycles = (end - start) as u32;
         self.last_cycles
@@ -277,7 +291,11 @@ impl Nes {
         let p = &self.sys.ppu;
         let now = p.scanline as i64 * 341 + p.dot as i64;
         let end = 241 * 341 + 1;
-        let dots = if end > now { end - now } else { 262 * 341 - now + end };
+        let dots = if end > now {
+            end - now
+        } else {
+            262 * 341 - now + end
+        };
         (dots as u32).div_ceil(3)
     }
 
@@ -290,9 +308,28 @@ impl Nes {
         }
     }
 
+    /// Side-effect-free read of a named memory space for the debugger's viewers: `main` (the CPU bus), `ppu` (the PPU bus:
+    /// pattern tables, nametables, palette), `oam` (the 256 sprite bytes) and `palette` (the 32 colour indices).
+    pub fn peek_space(&self, space: &str, addr: u64) -> Option<u8> {
+        let a = addr as usize;
+        match space {
+            "main" => Some(self.peek(addr as u16)),
+            "ppu" => Some(match a & 0x3FFF {
+                0..=0x1FFF => self.sys.cart.chr_read(a as u16 & 0x1FFF),
+                0x2000..=0x3EFF => self.sys.ppu.vram[self.sys.cart.nt_offset(a as u16 & 0x2FFF)],
+                _ => self.sys.ppu.palette[a & 0x1F],
+            }),
+            "oam" => Some(self.sys.ppu.oam[a & 0xFF]),
+            "palette" => Some(self.sys.ppu.palette[a & 0x1F]),
+            _ => None,
+        }
+    }
+
     /// Sets a controller button by the host's key name (`Joy1A`, `Joy2Start`, ...); false when the name is not a key.
     pub fn set_key(&mut self, name: &str, pressed: bool) -> bool {
-        let Some(rest) = name.strip_prefix("Joy") else { return false };
+        let Some(rest) = name.strip_prefix("Joy") else {
+            return false;
+        };
         let (port, button) = match rest.split_at_checked(1) {
             Some(("1", b)) => (0, b),
             Some(("2", b)) => (1, b),
@@ -351,7 +388,12 @@ impl Nes {
     /// The finished picture as 0xAARRGGBB pixels.
     pub fn frame_argb(&self) -> Vec<u32> {
         let pal = palette::argb();
-        self.sys.ppu.frame.iter().map(|&p| pal[p as usize & 0x1FF]).collect()
+        self.sys
+            .ppu
+            .frame
+            .iter()
+            .map(|&p| pal[p as usize & 0x1FF])
+            .collect()
     }
 
     /// Audio produced since the last call, interleaved stereo i16 at [`SAMPLE_RATE`].

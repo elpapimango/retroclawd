@@ -86,7 +86,9 @@ impl Ppu {
             oam: [0; 256],
             vram: [0; 4096],
             palette: [
-                0x09, 0x01, 0x00, 0x01, 0x00, 0x02, 0x02, 0x0D, 0x08, 0x10, 0x08, 0x24, 0x00, 0x00, 0x04, 0x2C, 0x09, 0x01, 0x34, 0x03, 0x00, 0x04, 0x00, 0x14, 0x08, 0x3A, 0x00, 0x02, 0x00, 0x20, 0x2C, 0x08,
+                0x09, 0x01, 0x00, 0x01, 0x00, 0x02, 0x02, 0x0D, 0x08, 0x10, 0x08, 0x24, 0x00, 0x00,
+                0x04, 0x2C, 0x09, 0x01, 0x34, 0x03, 0x00, 0x04, 0x00, 0x14, 0x08, 0x3A, 0x00, 0x02,
+                0x00, 0x20, 0x2C, 0x08,
             ],
             scanline: 261,
             dot: 0,
@@ -143,7 +145,10 @@ impl Ppu {
     }
 
     fn cancel_if_recent(&mut self, window: u64) {
-        if self.nmi_edge_dots.is_some_and(|d| self.dots.wrapping_sub(d) <= window) {
+        if self
+            .nmi_edge_dots
+            .is_some_and(|d| self.dots.wrapping_sub(d) <= window)
+        {
             self.cancel_nmi = true;
         }
     }
@@ -204,7 +209,8 @@ impl Ppu {
                 s
             }
             4 => {
-                let visible_clear = self.rendering() && self.scanline < 240 && (1..=64).contains(&self.dot);
+                let visible_clear =
+                    self.rendering() && self.scanline < 240 && (1..=64).contains(&self.dot);
                 if visible_clear {
                     0xFF
                 } else {
@@ -273,7 +279,8 @@ impl Ppu {
                     self.t = (self.t & !0x1F) | (val as u16 >> 3);
                     self.fine_x = val & 7;
                 } else {
-                    self.t = (self.t & !0x73E0) | ((val as u16 & 7) << 12) | ((val as u16 >> 3) << 5);
+                    self.t =
+                        (self.t & !0x73E0) | ((val as u16 & 7) << 12) | ((val as u16 >> 3) << 5);
                 }
                 self.w = !self.w;
             }
@@ -360,7 +367,10 @@ impl Ppu {
                         self.next_tile = self.bus_read(cart, 0x2000 | (self.v & 0x0FFF));
                     }
                     2 => {
-                        let a = 0x23C0 | (self.v & 0x0C00) | ((self.v >> 4) & 0x38) | ((self.v >> 2) & 7);
+                        let a = 0x23C0
+                            | (self.v & 0x0C00)
+                            | ((self.v >> 4) & 0x38)
+                            | ((self.v >> 2) & 7);
                         let mut at = self.bus_read(cart, a);
                         if self.v & 0x40 != 0 {
                             at >>= 4;
@@ -474,7 +484,11 @@ impl Ppu {
         }
         for slot in 0..8 {
             if let Some(&(n, row)) = found.get(slot) {
-                let (tile, attr, x) = (self.oam[n * 4 + 1], self.oam[n * 4 + 2], self.oam[n * 4 + 3]);
+                let (tile, attr, x) = (
+                    self.oam[n * 4 + 1],
+                    self.oam[n * 4 + 2],
+                    self.oam[n * 4 + 3],
+                );
                 let mut row = row as u16;
                 if attr & 0x80 != 0 {
                     row = h as u16 - 1 - row;
@@ -490,10 +504,20 @@ impl Ppu {
                     lo = lo.reverse_bits();
                     hi = hi.reverse_bits();
                 }
-                self.sprites[slot] = Sprite { x, attr, lo, hi, zero: n == 0 };
+                self.sprites[slot] = Sprite {
+                    x,
+                    attr,
+                    lo,
+                    hi,
+                    zero: n == 0,
+                };
                 self.sprite_count = slot + 1;
             } else {
-                let a = if self.tall() { 0x1000 | (0xFE << 4) } else { (((self.ctrl as u16 >> 3) & 1) << 12) | (0xFF << 4) };
+                let a = if self.tall() {
+                    0x1000 | (0xFE << 4)
+                } else {
+                    (((self.ctrl as u16 >> 3) & 1) << 12) | (0xFF << 4)
+                };
                 let _ = self.bus_read(cart, a);
                 let _ = self.bus_read(cart, a + 8);
             }

@@ -77,7 +77,16 @@ impl Default for Ppu {
 }
 
 /// Sprite sizes (small, large) in pixels by OBSEL bits 5-7.
-const OBJ_SIZES: [(u8, u8); 8] = [(8, 16), (8, 32), (8, 64), (16, 32), (16, 64), (32, 64), (16, 32), (16, 32)];
+const OBJ_SIZES: [(u8, u8); 8] = [
+    (8, 16),
+    (8, 32),
+    (8, 64),
+    (16, 32),
+    (16, 64),
+    (32, 64),
+    (16, 32),
+    (16, 32),
+];
 
 impl Ppu {
     pub fn new() -> Ppu {
@@ -133,7 +142,22 @@ impl Ppu {
     }
 
     pub fn debug_regs(&self) -> String {
-        format!("inidisp {:02x} mode {} tm {:02x} ts {:02x} mosaic {:02x} bgsc {:02x?} nba {:02x?} hofs {:04x?} vofs {:04x?} obsel {:02x} setini {:02x} cgwsel {:02x} cgadsub {:02x}", self.inidisp, self.mode(), self.tm, self.ts, self.mosaic, self.bgsc, self.bgnba, self.bg_hofs, self.bg_vofs, self.obsel, self.setini, self.cgwsel, self.cgadsub)
+        format!(
+            "inidisp {:02x} mode {} tm {:02x} ts {:02x} mosaic {:02x} bgsc {:02x?} nba {:02x?} hofs {:04x?} vofs {:04x?} obsel {:02x} setini {:02x} cgwsel {:02x} cgadsub {:02x}",
+            self.inidisp,
+            self.mode(),
+            self.tm,
+            self.ts,
+            self.mosaic,
+            self.bgsc,
+            self.bgnba,
+            self.bg_hofs,
+            self.bg_vofs,
+            self.obsel,
+            self.setini,
+            self.cgwsel,
+            self.cgadsub
+        )
     }
 
     pub fn overscan(&self) -> bool {
@@ -175,7 +199,11 @@ impl Ppu {
             0x34..=0x36 => ((self.mpy >> (8 * (reg - 0x34))) & 0xFF) as u8,
             0x38 => {
                 let a = self.oam_addr as usize & 0x3FF;
-                let b = if a < 0x200 { self.oam[a] } else { self.oam[0x200 + (a & 0x1F)] };
+                let b = if a < 0x200 {
+                    self.oam[a]
+                } else {
+                    self.oam[0x200 + (a & 0x1F)]
+                };
                 self.oam_addr = (self.oam_addr + 1) & 0x3FF;
                 b
             }
@@ -197,14 +225,21 @@ impl Ppu {
             }
             0x3B => {
                 let c = self.cgram[self.cgadd as usize];
-                let v = if self.cg_second { (c >> 8) as u8 & 0x7F } else { c as u8 };
+                let v = if self.cg_second {
+                    (c >> 8) as u8 & 0x7F
+                } else {
+                    c as u8
+                };
                 if self.cg_second {
                     self.cgadd = self.cgadd.wrapping_add(1);
                 }
                 self.cg_second = !self.cg_second;
                 v
             }
-            0x3E => 0x01 | if self.range_over { 0x40 } else { 0 } | if self.time_over { 0x80 } else { 0 },
+            0x3E => {
+                0x01 | if self.range_over { 0x40 } else { 0 }
+                    | if self.time_over { 0x80 } else { 0 }
+            }
             _ => open_bus,
         }
     }
@@ -249,7 +284,9 @@ impl Ppu {
                 let bg = ((reg - 0x0D) / 2) as usize;
                 if reg & 1 == 1 {
                     // horizontal
-                    self.bg_hofs[bg] = ((v as u16) << 8) | (self.bg_latch & !7) as u16 | (self.hofs_latch & 7) as u16;
+                    self.bg_hofs[bg] = ((v as u16) << 8)
+                        | (self.bg_latch & !7) as u16
+                        | (self.hofs_latch & 7) as u16;
                     self.bg_latch = v;
                     self.hofs_latch = v;
                     if bg == 0 {
@@ -306,7 +343,8 @@ impl Ppu {
                 if !self.cg_second {
                     self.cg_latch = v;
                 } else {
-                    self.cgram[self.cgadd as usize] = ((v as u16 & 0x7F) << 8) | self.cg_latch as u16;
+                    self.cgram[self.cgadd as usize] =
+                        ((v as u16 & 0x7F) << 8) | self.cg_latch as u16;
                     self.cgadd = self.cgadd.wrapping_add(1);
                 }
                 self.cg_second = !self.cg_second;
@@ -395,12 +433,13 @@ impl Ppu {
     fn mosaic_xy(&self, bg: usize, x: usize, y: usize) -> (usize, usize) {
         if self.mosaic & (1 << bg) != 0 {
             let m = (self.mosaic >> 4) as usize + 1;
-            (x - x % m, ((y - 1) / m) * m)
+            (x - x % m, ((y - 1) / m) * m + 1)
         } else {
-            (x, y - 1)
+            (x, y)
         }
     }
 
+    #[allow(clippy::needless_range_loop)]
     fn render_bg(&mut self, bg: usize, y: usize) {
         let bpp = self.bpp(bg);
         let mode = self.mode();
@@ -449,8 +488,17 @@ impl Ppu {
             if ty >= 32 {
                 sy = 1;
             }
-            let screen = if wide && tall { sx + sy * 2 } else if wide { sx } else if tall { sy } else { 0 };
-            let entry = self.vram[(map_base + screen * 0x400 + (ty % 32) * 32 + (tx % 32)) & 0x7FFF];
+            let screen = if wide && tall {
+                sx + sy * 2
+            } else if wide {
+                sx
+            } else if tall {
+                sy
+            } else {
+                0
+            };
+            let entry =
+                self.vram[(map_base + screen * 0x400 + (ty % 32) * 32 + (tx % 32)) & 0x7FFF];
             let hflip = entry & 0x4000 != 0;
             let vflip = entry & 0x8000 != 0;
             let mut ix = px % tile_px;
@@ -474,8 +522,14 @@ impl Ppu {
             let pal = ((entry >> 10) & 7) as usize;
             let color = if direct {
                 let c = c as u16;
-                let (p0, p1, p2) = ((pal & 1) as u16, ((pal >> 1) & 1) as u16, ((pal >> 2) & 1) as u16);
-                ((c & 7) << 2 | p0 << 1) | (((c >> 3) & 7) << 2 | p1 << 1) << 5 | ((c >> 6) << 3 | p2 << 2) << 10
+                let (p0, p1, p2) = (
+                    (pal & 1) as u16,
+                    ((pal >> 1) & 1) as u16,
+                    ((pal >> 2) & 1) as u16,
+                );
+                ((c & 7) << 2 | p0 << 1)
+                    | (((c >> 3) & 7) << 2 | p1 << 1) << 5
+                    | ((c >> 6) << 3 | p2 << 2) << 10
             } else {
                 let idx = match bpp {
                     2 if mode == 0 => bg * 32 + pal * 4 + c as usize,
@@ -485,7 +539,12 @@ impl Ppu {
                 };
                 self.cgram[idx & 255]
             };
-            line[x] = Px { color, opaque: true, prio: ((entry >> 13) & 1) as u8, pal: 0 };
+            line[x] = Px {
+                color,
+                opaque: true,
+                prio: ((entry >> 13) & 1) as u8,
+                pal: 0,
+            };
         }
         self.bg_line[bg] = line;
     }
@@ -500,14 +559,20 @@ impl Ppu {
         let tx = ((col * 8 + (hofs3 & !7)) / 8) % if wide { 64 } else { 32 };
         let ty = (vofs3 / 8) % 32;
         let screen = if tx >= 32 { 1 } else { 0 };
-        let at = |row: usize| self.vram[(map_base + screen * 0x400 + ((ty + row) % 32) * 32 + (tx % 32)) & 0x7FFF];
+        let at = |row: usize| {
+            self.vram[(map_base + screen * 0x400 + ((ty + row) % 32) * 32 + (tx % 32)) & 0x7FFF]
+        };
         let flag = 0x2000u16 << bg;
         if mode == 4 {
             let e = at(0);
             if e & flag == 0 {
                 return (None, None);
             }
-            if e & 0x8000 != 0 { (None, Some(e)) } else { (Some(e), None) }
+            if e & 0x8000 != 0 {
+                (None, Some(e))
+            } else {
+                (Some(e), None)
+            }
         } else {
             let (h, v) = (at(0), at(1));
             ((h & flag != 0).then_some(h), (v & flag != 0).then_some(v))
@@ -529,22 +594,40 @@ impl Ppu {
         if bpp == 8 {
             let w2 = self.vram[(base + 16 + fy) & 0x7FFF];
             let w3 = self.vram[(base + 24 + fy) & 0x7FFF];
-            c |= plane(w2, false) << 4 | plane(w2, true) << 5 | plane(w3, false) << 6 | plane(w3, true) << 7;
+            c |= plane(w2, false) << 4
+                | plane(w2, true) << 5
+                | plane(w3, false) << 6
+                | plane(w3, true) << 7;
         }
         c
     }
 
     fn render_mode7(&mut self, y: usize) {
-        let (a, b, c, d) = (self.m7[0] as i16 as i32, self.m7[1] as i16 as i32, self.m7[2] as i16 as i32, self.m7[3] as i16 as i32);
+        let (a, b, c, d) = (
+            self.m7[0] as i16 as i32,
+            self.m7[1] as i16 as i32,
+            self.m7[2] as i16 as i32,
+            self.m7[3] as i16 as i32,
+        );
         let sext13 = |v: u16| ((v as i32) << 19) >> 19;
         let (cx, cy) = (sext13(self.m7[4]), sext13(self.m7[5]));
         let (hofs, vofs) = (sext13(self.bg_hofs[0]), sext13(self.bg_vofs[0]));
-        let clip = |v: i32| if v & 0x2000 != 0 { v | !0x3FF } else { v & 0x3FF };
+        let clip = |v: i32| {
+            if v & 0x2000 != 0 {
+                v | !0x3FF
+            } else {
+                v & 0x3FF
+            }
+        };
         let flipx = self.m7sel & 1 != 0;
         let flipy = self.m7sel & 2 != 0;
         let wrap = self.m7sel >> 6;
         let (_, my) = self.mosaic_xy(0, 0, y);
-        let yy = if flipy { 255 - my as i32 } else { my as i32 };
+        let yy = if flipy {
+            255 - (my as i32 - 1)
+        } else {
+            my as i32 - 1
+        };
         let x0 = clip(hofs - cx);
         let y0 = clip(vofs - cy);
         let ox = ((a * x0) & !63) + ((b * y0) & !63) + ((b * yy) & !63) + (cx << 8);
@@ -560,16 +643,31 @@ impl Ppu {
                 match wrap {
                     2 => continue, // transparent
                     3 => (0usize, (px & 7) as usize, (py & 7) as usize),
-                    _ => (self.vram[(((py >> 3) & 127) * 128 + ((px >> 3) & 127)) as usize] as usize & 0xFF, (px & 7) as usize, (py & 7) as usize),
+                    _ => (
+                        self.vram[(((py >> 3) & 127) * 128 + ((px >> 3) & 127)) as usize] as usize
+                            & 0xFF,
+                        (px & 7) as usize,
+                        (py & 7) as usize,
+                    ),
                 }
             } else {
-                (self.vram[(((py >> 3) & 127) * 128 + ((px >> 3) & 127)) as usize] as usize & 0xFF, (px & 7) as usize, (py & 7) as usize)
+                (
+                    self.vram[(((py >> 3) & 127) * 128 + ((px >> 3) & 127)) as usize] as usize
+                        & 0xFF,
+                    (px & 7) as usize,
+                    (py & 7) as usize,
+                )
             };
             let c = (self.vram[(tile * 64 + iy * 8 + ix) & 0x7FFF] >> 8) as u8;
             if extbg {
                 let col = c & 0x7F;
                 if col != 0 {
-                    self.bg_line[1][x] = Px { color: self.cgram[col as usize], opaque: true, prio: c >> 7, pal: 0 };
+                    self.bg_line[1][x] = Px {
+                        color: self.cgram[col as usize],
+                        opaque: true,
+                        prio: c >> 7,
+                        pal: 0,
+                    };
                 }
             }
             if c != 0 {
@@ -579,7 +677,12 @@ impl Ppu {
                 } else {
                     self.cgram[c as usize]
                 };
-                self.bg_line[0][x] = Px { color, opaque: true, prio: 0, pal: 0 };
+                self.bg_line[0][x] = Px {
+                    color,
+                    opaque: true,
+                    prio: 0,
+                    pal: 0,
+                };
             }
         }
     }
@@ -588,7 +691,11 @@ impl Ppu {
         let (small, large) = OBJ_SIZES[(self.obsel >> 5) as usize];
         let base = ((self.obsel & 7) as usize) << 13;
         let gap = (((self.obsel >> 3) & 3) as usize + 1) << 12;
-        let first = if self.oam_priority { ((self.oam_reload >> 1) & 127) as usize } else { 0 };
+        let first = if self.oam_priority {
+            ((self.oam_reload >> 1) & 127) as usize
+        } else {
+            0
+        };
         let line = y as i32; // scanline number (1 = first visible); a sprite starts on scanline Y+1
         let mut sprites = Vec::with_capacity(32);
         for i in 0..128 {
@@ -596,8 +703,20 @@ impl Ppu {
             let hi = self.oam[0x200 + (n >> 2)] >> ((n & 3) * 2);
             let is_large = hi & 2 != 0;
             let (sw, sh) = match self.obsel >> 5 {
-                6 => if is_large { (32, 64) } else { (16, 32) },
-                7 => if is_large { (32, 32) } else { (16, 32) },
+                6 => {
+                    if is_large {
+                        (32, 64)
+                    } else {
+                        (16, 32)
+                    }
+                }
+                7 => {
+                    if is_large {
+                        (32, 32)
+                    } else {
+                        (16, 32)
+                    }
+                }
                 _ => {
                     let s = if is_large { large } else { small } as i32;
                     (s, s)
@@ -641,7 +760,9 @@ impl Ppu {
                     self.time_over = true;
                     return;
                 }
-                let t = (tile & 0x100) | ((((tile >> 4) + (row as usize >> 3)) & 15) << 4) | (((tile & 15) + tc) & 15);
+                let t = (tile & 0x100)
+                    | ((((tile >> 4) + (row as usize >> 3)) & 15) << 4)
+                    | (((tile & 15) + tc) & 15);
                 let chr = (if t & 0x100 != 0 { base + gap } else { base }) + (t & 0xFF) * 16;
                 for px in 0..8 {
                     let x = tx + px;
@@ -651,7 +772,12 @@ impl Ppu {
                     let fx = if hflip { 7 - px } else { px } as usize;
                     let c = self.chr_pixel(chr & 0x7FFF, fx, row as usize & 7, 4);
                     if c != 0 && !self.obj_line[x as usize].opaque {
-                        self.obj_line[x as usize] = Px { color: self.cgram[128 + pal * 16 + c as usize], opaque: true, prio, pal: pal as u8 };
+                        self.obj_line[x as usize] = Px {
+                            color: self.cgram[128 + pal * 16 + c as usize],
+                            opaque: true,
+                            prio,
+                            pal: pal as u8,
+                        };
                     }
                 }
             }
@@ -696,12 +822,47 @@ impl Ppu {
     fn order(&self) -> Vec<(usize, u8)> {
         let bg3_front = self.bgmode & 8 != 0;
         match self.mode() {
-            0 => vec![(4, 3), (0, 1), (1, 1), (4, 2), (0, 0), (1, 0), (4, 1), (2, 1), (3, 1), (4, 0), (2, 0), (3, 0)],
+            0 => vec![
+                (4, 3),
+                (0, 1),
+                (1, 1),
+                (4, 2),
+                (0, 0),
+                (1, 0),
+                (4, 1),
+                (2, 1),
+                (3, 1),
+                (4, 0),
+                (2, 0),
+                (3, 0),
+            ],
             1 => {
                 if bg3_front {
-                    vec![(2, 1), (4, 3), (0, 1), (1, 1), (4, 2), (0, 0), (1, 0), (4, 1), (4, 0), (2, 0)]
+                    vec![
+                        (2, 1),
+                        (4, 3),
+                        (0, 1),
+                        (1, 1),
+                        (4, 2),
+                        (0, 0),
+                        (1, 0),
+                        (4, 1),
+                        (4, 0),
+                        (2, 0),
+                    ]
                 } else {
-                    vec![(4, 3), (0, 1), (1, 1), (4, 2), (0, 0), (1, 0), (4, 1), (2, 1), (4, 0), (2, 0)]
+                    vec![
+                        (4, 3),
+                        (0, 1),
+                        (1, 1),
+                        (4, 2),
+                        (0, 0),
+                        (1, 0),
+                        (4, 1),
+                        (2, 1),
+                        (4, 0),
+                        (2, 0),
+                    ]
                 }
             }
             6 => vec![(4, 3), (0, 1), (4, 2), (4, 1), (0, 0), (4, 0)],
@@ -712,16 +873,35 @@ impl Ppu {
                     vec![(4, 3), (4, 2), (4, 1), (0, 0), (4, 0)]
                 }
             }
-            _ => vec![(4, 3), (0, 1), (4, 2), (1, 1), (4, 1), (0, 0), (4, 0), (1, 0)],
+            _ => vec![
+                (4, 3),
+                (0, 1),
+                (4, 2),
+                (1, 1),
+                (4, 1),
+                (0, 0),
+                (4, 0),
+                (1, 0),
+            ],
         }
     }
 
-    fn pick(&self, order: &[(usize, u8)], enabled: u8, window_mask: u8, x: usize) -> (u16, usize, bool) {
+    fn pick(
+        &self,
+        order: &[(usize, u8)],
+        enabled: u8,
+        window_mask: u8,
+        x: usize,
+    ) -> (u16, usize, bool) {
         for &(layer, prio) in order {
             if enabled & (1 << layer) == 0 {
                 continue;
             }
-            let px = if layer == 4 { self.obj_line[x] } else { self.bg_line[layer][x] };
+            let px = if layer == 4 {
+                self.obj_line[x]
+            } else {
+                self.bg_line[layer][x]
+            };
             if !px.opaque || px.prio != prio {
                 continue;
             }
@@ -740,7 +920,8 @@ impl Ppu {
         let bright = (self.inidisp & 15) as u32;
         let tm = self.tm & 0x1F;
         let ts = self.ts & 0x1F;
-        let fixed = (self.fixed[0] as u16) | (self.fixed[1] as u16) << 5 | (self.fixed[2] as u16) << 10;
+        let fixed =
+            (self.fixed[0] as u16) | (self.fixed[1] as u16) << 5 | (self.fixed[2] as u16) << 10;
         let (clip_mode, prevent_mode) = ((self.cgwsel >> 6) & 3, (self.cgwsel >> 4) & 3);
         let add_sub = self.cgwsel & 2 != 0;
         let mut out = [0u32; WIDTH];
@@ -759,8 +940,16 @@ impl Ppu {
             }
             let layer_bit = if layer == 5 { 0x20 } else { 1 << layer };
             if self.cgadsub & layer_bit != 0 && math_ok && !region(prevent_mode) {
-                let (sub, sub_layer, _) = if add_sub { self.pick(&order, ts, self.tsw, x) } else { (fixed, 5, true) };
-                let sub = if add_sub && sub_layer == 5 { fixed } else { sub };
+                let (sub, sub_layer, _) = if add_sub {
+                    self.pick(&order, ts, self.tsw, x)
+                } else {
+                    (fixed, 5, true)
+                };
+                let sub = if add_sub && sub_layer == 5 {
+                    fixed
+                } else {
+                    sub
+                };
                 let halve = self.cgadsub & 0x40 != 0 && !(add_sub && sub_layer == 5);
                 let subtract = self.cgadsub & 0x80 != 0;
                 let mut res = 0u16;
@@ -775,7 +964,11 @@ impl Ppu {
                 }
                 color = res;
             }
-            let (r, g, b) = ((color & 31) as u32, ((color >> 5) & 31) as u32, ((color >> 10) & 31) as u32);
+            let (r, g, b) = (
+                (color & 31) as u32,
+                ((color >> 5) & 31) as u32,
+                ((color >> 10) & 31) as u32,
+            );
             let scale = |c: u32| {
                 let c5 = (c * bright + 7) / 15;
                 (c5 << 3) | (c5 >> 2)

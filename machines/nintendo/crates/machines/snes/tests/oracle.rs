@@ -26,7 +26,10 @@ fn ours(rom: &[u8], frames: usize, script: &InputScript) -> Vec<(String, Vec<u8>
         s.set_pad(0, pad(script.mask_at(f)));
         s.run_frame();
         let h = s.sys.ppu.frame_height;
-        let rgb: Vec<u8> = s.sys.ppu.frame[..256 * h].iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect();
+        let rgb: Vec<u8> = s.sys.ppu.frame[..256 * h]
+            .iter()
+            .flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8])
+            .collect();
         out.push((video_hash(&rgb, 256, h), rgb, h));
     }
     out
@@ -51,7 +54,10 @@ fn pictures_against_the_reference() {
     let sys = PathBuf::from(sys);
     let core = PathBuf::from(cores).join("bsnes_libretro.dll");
     let dir = PathBuf::from(roms).join("snes");
-    let frames: usize = std::env::var("ORACLE_FRAMES").ok().and_then(|f| f.parse().ok()).unwrap_or(300);
+    let frames: usize = std::env::var("ORACLE_FRAMES")
+        .ok()
+        .and_then(|f| f.parse().ok())
+        .unwrap_or(300);
     let Ok(names) = std::env::var("ORACLE_ROMS") else {
         eprintln!("ORACLE_ROMS unset: skipped");
         return;
@@ -61,7 +67,11 @@ fn pictures_against_the_reference() {
             Ok(p) => InputScript::parse(&std::fs::read_to_string(p).unwrap()).unwrap(),
             Err(_) => InputScript::default(),
         };
-        let path = if std::path::Path::new(n).is_absolute() { PathBuf::from(n) } else { dir.join(n) };
+        let path = if std::path::Path::new(n).is_absolute() {
+            PathBuf::from(n)
+        } else {
+            dir.join(n)
+        };
         let theirs = run(&Options {
             core: core.to_str().unwrap().into(),
             rom: path.to_str().unwrap().into(),
@@ -95,7 +105,14 @@ fn pictures_against_the_reference() {
                 best = (matched, shift, differing);
             }
         }
-        println!("{n}: {}/{} frames equal (shift {}), first divergence {:?}, differing {:?}", best.0, frames, best.1, best.2.first(), &best.2[..best.2.len().min(12)]);
+        println!(
+            "{n}: {}/{} frames equal (shift {}), first divergence {:?}, differing {:?}",
+            best.0,
+            frames,
+            best.1,
+            best.2.first(),
+            &best.2[..best.2.len().min(12)]
+        );
         if std::env::var_os("ORACLE_DUMP").is_some() {
             for &i in best.2.iter().take(6) {
                 let j = (i as i32 - 1 + best.1) as usize;
@@ -103,17 +120,33 @@ fn pictures_against_the_reference() {
                     let m = &mine[j].1;
                     let n = m.len().min(t.len());
                     let bad = (0..n).filter(|&k| m[k] != t[k]).count();
-                    let max = (0..n).map(|k| (m[k] as i32 - t[k] as i32).abs()).max().unwrap_or(0);
-                    println!("  frame {i}: {bad} differing channel bytes of {n}, max {max}, sizes {} vs {}", m.len(), t.len());
+                    let max = (0..n)
+                        .map(|k| (m[k] as i32 - t[k] as i32).abs())
+                        .max()
+                        .unwrap_or(0);
+                    println!(
+                        "  frame {i}: {bad} differing channel bytes of {n}, max {max}, sizes {} vs {}",
+                        m.len(),
+                        t.len()
+                    );
                 }
             }
         }
-        let at = std::env::var("ORACLE_AT").ok().and_then(|v| v.parse::<usize>().ok());
-        if let (Some(d), Some(&first)) = (std::env::var_os("ORACLE_DUMP"), at.as_ref().or(best.2.first())) {
+        let at = std::env::var("ORACLE_AT")
+            .ok()
+            .and_then(|v| v.parse::<usize>().ok());
+        if let (Some(d), Some(&first)) = (
+            std::env::var_os("ORACLE_DUMP"),
+            at.as_ref().or(best.2.first()),
+        ) {
             let stem = path.file_stem().unwrap().to_string_lossy().into_owned();
             let j = (first as i32 - 1 + best.1).max(0) as usize;
             let d = PathBuf::from(d);
-            std::fs::write(d.join(format!("{stem}_ours.ppm")), ppm(&mine[j].1, 256, mine[j].2)).unwrap();
+            std::fs::write(
+                d.join(format!("{stem}_ours.ppm")),
+                ppm(&mine[j].1, 256, mine[j].2),
+            )
+            .unwrap();
             if let Some(t) = theirs.frames[first - 1].rgb.as_ref() {
                 let h = t.len() / 3 / 256;
                 std::fs::write(d.join(format!("{stem}_theirs.ppm")), ppm(t, 256, h)).unwrap();

@@ -37,29 +37,40 @@ unsafe impl GlobalAlloc for Counting {
 static A: Counting = Counting;
 
 fn nes_pad(m: u16) -> u8 {
-    ((m & 1) as u8) * nes::button::B
-        | ((m >> 8 & 1) as u8) * nes::button::A
-        | ((m >> 2 & 1) as u8) * nes::button::SELECT
-        | ((m >> 3 & 1) as u8) * nes::button::START
-        | ((m >> 4 & 1) as u8) * nes::button::UP
-        | ((m >> 5 & 1) as u8) * nes::button::DOWN
-        | ((m >> 6 & 1) as u8) * nes::button::LEFT
-        | ((m >> 7 & 1) as u8) * nes::button::RIGHT
+    (((m & 1) as u8) * nes::button::B)
+        | (((m >> 8 & 1) as u8) * nes::button::A)
+        | (((m >> 2 & 1) as u8) * nes::button::SELECT)
+        | (((m >> 3 & 1) as u8) * nes::button::START)
+        | (((m >> 4 & 1) as u8) * nes::button::UP)
+        | (((m >> 5 & 1) as u8) * nes::button::DOWN)
+        | (((m >> 6 & 1) as u8) * nes::button::LEFT)
+        | (((m >> 7 & 1) as u8) * nes::button::RIGHT)
 }
 
 fn snes_pad(m: u16) -> u16 {
-    (0..12).filter(|i| m >> i & 1 != 0).fold(0, |v, i| v | 1 << (15 - i))
+    (0..12)
+        .filter(|i| m >> i & 1 != 0)
+        .fold(0, |v, i| v | 1 << (15 - i))
 }
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     if a.len() < 2 {
-        eprintln!("usage: rcbench nes|snes ROM [--frames N] [--input SCRIPT] [--oracle CORE --system-dir DIR]");
+        eprintln!(
+            "usage: rcbench nes|snes ROM [--frames N] [--input SCRIPT] [--oracle CORE --system-dir DIR]"
+        );
         std::process::exit(2);
     }
-    let opt = |name: &str| a.iter().position(|x| x == name).and_then(|i| a.get(i + 1)).cloned();
+    let opt = |name: &str| {
+        a.iter()
+            .position(|x| x == name)
+            .and_then(|i| a.get(i + 1))
+            .cloned()
+    };
     let frames: u64 = opt("--frames").and_then(|v| v.parse().ok()).unwrap_or(3000);
-    let script = opt("--input").map(|p| InputScript::parse(&std::fs::read_to_string(p).unwrap()).unwrap()).unwrap_or_default();
+    let script = opt("--input")
+        .map(|p| InputScript::parse(&std::fs::read_to_string(p).unwrap()).unwrap())
+        .unwrap_or_default();
     let rom = std::fs::read(&a[1]).unwrap();
     let mut times = Vec::with_capacity(frames as usize);
     let hz = 60.0988;
@@ -117,6 +128,10 @@ fn main() {
         })
         .unwrap();
         let s = t.elapsed().as_secs_f64();
-        println!("oracle seconds={s:.3} fps={:.1} realtime={:.2}x (with per-frame hashing)", frames as f64 / s, frames as f64 / s / hz);
+        println!(
+            "oracle seconds={s:.3} fps={:.1} realtime={:.2}x (with per-frame hashing)",
+            frames as f64 / s,
+            frames as f64 / s / hz
+        );
     }
 }

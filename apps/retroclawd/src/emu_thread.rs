@@ -981,6 +981,12 @@ fn tick(
         {
             if dbg.take_pending_backstep() {
                 dbg.execute_backstep_instruction(m);
+            } else if dbg.take_pending_step_out() {
+                dbg.execute_step_out(m);
+            } else if dbg.take_pending_frame_step() {
+                dbg.execute_frame_step(m);
+            } else if let Some(target) = dbg.take_pending_run_to() {
+                dbg.execute_run_to(m, target);
             } else if let Some(over) = dbg.take_pending_step_line() {
                 dbg.execute_step_line(m, over);
             } else if dbg.take_pending_step_over() {

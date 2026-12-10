@@ -44,6 +44,15 @@ pub(crate) enum DebuggerCommand {
     StepLine {
         over: bool,
     },
+    /// Run until the current subroutine returns: the first return instruction that runs at call depth 0 (calls made on the
+    /// way are counted, so their returns do not stop it). A breakpoint or a port hit stops it earlier.
+    StepOut,
+    /// Run to the end of the frame the machine is in (the next time it reports a frame end), then pause again.
+    FrameStep,
+    /// Run until the program counter reaches `addr` ("run to cursor"), then pause again. A breakpoint stops it earlier.
+    RunToAddress {
+        addr: Addr,
+    },
     /// Restore the previous debugger-captured machine state (one instruction
     /// of reverse-stepping history).
     BackstepInstruction,
@@ -308,6 +317,8 @@ const MAX_HISTORY_ENTRIES: usize = 512;
 const MAX_PUBLISHED_HISTORY_ENTRIES: usize = 64;
 const MAX_REVERSE_STATES: usize = MAX_HISTORY_ENTRIES;
 const STEP_OVER_MAX_INSTRUCTIONS: usize = 200_000;
+/// Limits of the longer paused-mode runs: step out, frame step and run to cursor.
+const RUN_MAX_INSTRUCTIONS: usize = 5_000_000;
 /// The most instructions (or step-overs) one source-line step runs before it gives up.
 const STEP_LINE_MAX_STEPS: usize = 100_000;
 
@@ -330,6 +341,9 @@ pub(crate) struct DebuggerLink {
     pending_step_over: bool,
     pending_step_line: Option<bool>,
     pending_backstep: bool,
+    pending_step_out: bool,
+    pending_frame_step: bool,
+    pending_run_to: Option<Addr>,
     /// `None` = disassembly follows `pc` every tick (the default). `Some`
     /// = parked at that address by `SetDisassemblyWindow`, until `FollowPc`
     /// clears it back to `None`.
@@ -368,6 +382,9 @@ impl DebuggerLink {
             pending_step_over: false,
             pending_step_line: None,
             pending_backstep: false,
+            pending_step_out: false,
+            pending_frame_step: false,
+            pending_run_to: None,
             disassembly_addr: None,
             disassembly_lines: DEFAULT_DISASSEMBLY_LINES,
             reverse_states: VecDeque::new(),
@@ -411,6 +428,18 @@ impl DebuggerLink {
     /// `Some(over)` when a source-line step is waiting.
     pub(crate) fn take_pending_step_line(&mut self) -> Option<bool> {
         self.pending_step_line.take()
+    }
+
+    pub(crate) fn take_pending_step_out(&mut self) -> bool {
+        std::mem::take(&mut self.pending_step_out)
+    }
+
+    pub(crate) fn take_pending_frame_step(&mut self) -> bool {
+        std::mem::take(&mut self.pending_frame_step)
+    }
+
+    pub(crate) fn take_pending_run_to(&mut self) -> Option<Addr> {
+        self.pending_run_to.take()
     }
 
     pub(crate) fn take_pending_backstep(&mut self) -> bool {
@@ -461,6 +490,21 @@ impl DebuggerLink {
                 DebuggerCommand::StepLine { over } => {
                     if self.mode == RunMode::Paused {
                         self.pending_step_line = Some(over);
+                    }
+                }
+                DebuggerCommand::StepOut => {
+                    if self.mode == RunMode::Paused {
+                        self.pending_step_out = true;
+                    }
+                }
+                DebuggerCommand::FrameStep => {
+                    if self.mode == RunMode::Paused {
+                        self.pending_frame_step = true;
+                    }
+                }
+                DebuggerCommand::RunToAddress { addr } => {
+                    if self.mode == RunMode::Paused {
+                        self.pending_run_to = Some(addr);
                     }
                 }
                 DebuggerCommand::BackstepInstruction => {
@@ -680,6 +724,94 @@ impl DebuggerLink {
             "step-over limit ({STEP_OVER_MAX_INSTRUCTIONS}) reached before 0x{fallthrough_pc:04X}"
         ));
         total_cycles
+    }
+
+    /// Runs until the subroutine the program is in returns (see `DebuggerCommand::StepOut`).
+    pub(crate) fn execute_step_out(&mut self, machine: &mut HostedMachine) -> u64 {
+        if self.mode != RunMode::Paused {
+            return 0;
+        }
+        let mut total: u64 = 0;
+        let mut depth: i64 = 0;
+        for _ in 0..RUN_MAX_INSTRUCTIONS {
+            let outcome = self.step_once(machine);
+            total = total.saturating_add(outcome.cycles);
+            if self.report_port_hit() {
+                return total;
+            }
+            let fallthrough = outcome.before_pc.wrapping_add(outcome.consumed as u64);
+            if is_step_over_candidate(&outcome.text) && outcome.after_pc != fallthrough {
+                depth += 1;
+            } else if is_return(&outcome.text) {
+                depth -= 1;
+                if depth < 0 {
+                    self.last_break = None;
+                    self.last_event = Some(format!("returned to 0x{:04X}", outcome.after_pc));
+                    return total;
+                }
+            }
+            if let Some(hit) = self.breakpoint_hit_at_pc(machine) {
+                self.last_break = Some(hit);
+                return total;
+            }
+        }
+        self.last_event = Some(format!("step-out limit ({RUN_MAX_INSTRUCTIONS}) reached"));
+        total
+    }
+
+    /// Runs to the end of the current frame (the machine's own frame-end report), then stays paused.
+    pub(crate) fn execute_frame_step(&mut self, machine: &mut HostedMachine) -> u64 {
+        if self.mode != RunMode::Paused {
+            return 0;
+        }
+        let mut total: u64 = 0;
+        let _ = machine.take_frame_end();
+        for _ in 0..RUN_MAX_INSTRUCTIONS {
+            let outcome = self.step_once(machine);
+            total = total.saturating_add(outcome.cycles);
+            if self.report_port_hit() {
+                return total;
+            }
+            if machine.take_frame_end() {
+                self.last_break = None;
+                self.last_event = Some("frame stepped".to_string());
+                return total;
+            }
+            if let Some(hit) = self.breakpoint_hit_at_pc(machine) {
+                self.last_break = Some(hit);
+                return total;
+            }
+        }
+        self.last_event = Some(format!("frame-step limit ({RUN_MAX_INSTRUCTIONS}) reached"));
+        total
+    }
+
+    /// Runs until the program counter is `target` (run to cursor), then stays paused.
+    pub(crate) fn execute_run_to(&mut self, machine: &mut HostedMachine, target: Addr) -> u64 {
+        if self.mode != RunMode::Paused {
+            return 0;
+        }
+        let mut total: u64 = 0;
+        for _ in 0..RUN_MAX_INSTRUCTIONS {
+            let outcome = self.step_once(machine);
+            total = total.saturating_add(outcome.cycles);
+            if self.report_port_hit() {
+                return total;
+            }
+            if machine.pc() == target {
+                self.last_break = None;
+                self.last_event = Some(format!("reached 0x{target:04X}"));
+                return total;
+            }
+            if let Some(hit) = self.breakpoint_hit_at_pc(machine) {
+                self.last_break = Some(hit);
+                return total;
+            }
+        }
+        self.last_event = Some(format!(
+            "run-to limit ({RUN_MAX_INSTRUCTIONS}) reached before 0x{target:04X}"
+        ));
+        total
     }
 
     /// Steps until the source line changes (`--source-info`): with `over`, calls count as part of their line. Without debug
@@ -1017,6 +1149,14 @@ fn is_step_over_candidate(text: &str) -> bool {
     let upper = text.trim_start().to_ascii_uppercase();
     // Z80 CALL/RST, 6502/68000 JSR, 68000/HuC6280 BSR, 65816 JSL, 68000 TRAP (a system call returns after it)
     ["CALL", "RST", "JSR", "BSR", "JSL", "TRAP"]
+        .iter()
+        .any(|m| upper.starts_with(m))
+}
+
+fn is_return(text: &str) -> bool {
+    let upper = text.trim_start().to_ascii_uppercase();
+    // Z80 RET/RETI/RETN, 6502/65816/SPC700 RTS/RTI/RTL/RET, 68000 RTS/RTR/RTE
+    ["RET", "RTS", "RTI", "RTL", "RTR", "RTE"]
         .iter()
         .any(|m| upper.starts_with(m))
 }
@@ -1369,6 +1509,24 @@ mod tests {
         // A name the machine does not have is still the assembler's error.
         assert!(assemble_with_symbols(&CpuFamily::Mos6502, "c64", "JSR NOWHERE", 0).is_err());
         assert_eq!(stub_machine().cpu_family(), CpuFamily::Z80);
+    }
+
+    #[test]
+    fn step_out_recognises_the_returns_of_every_cpu() {
+        for text in [
+            "RET", "RET NZ", "RETI", "RETN", "RTS", "RTI", "RTL", "RTE", "rts",
+        ] {
+            assert!(super::is_return(text), "{text}");
+        }
+        for text in [
+            "JSR $1234",
+            "CALL $0000",
+            "LDA #$00",
+            "BRA $10",
+            "JMP ($FFFC)",
+        ] {
+            assert!(!super::is_return(text), "{text}");
+        }
     }
 
     #[test]

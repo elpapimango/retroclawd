@@ -11,6 +11,7 @@ name = "snes_family_impl"
 build-info = { path = "../../../../../shared/crates/build-info" }
 family-api = { path = "../../../../../shared/crates/family-api" }
 w65c816 = { package = "rc-w65c816", version = "0.1" }
+spc700 = { package = "rc-spc700", version = "0.1" }
 sfc = { package = "rc-sfc", version = "0.1" }
 snes = { path = "../../machines/snes" }
 

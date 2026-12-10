@@ -1,0 +1,79 @@
+# STATUS: NES and SNES (branch `nes-snes`)
+
+Decisions with their reasons: `docs/decisions/nes-snes.md`. Bench: `docs/bench/nes-snes.md`. Hashes of the media: `machines/nintendo/media.toml`.
+Family notes: `machines/nintendo/CLAUDE.md`.
+
+## References (black boxes, driven through libretro by `tests/refharness`; never read, decompiled or copied)
+
+| Reference | Version | File SHA-256 |
+|---|---|---|
+| Mesen (NES) | 0.9.9 | `59823ABAA5B56D7AC778266DD58D4F97F559B565DA36D000E99DF655BD5BC2D7` |
+| bsnes (SNES) | 115 | `DD58543EE29FAAC83A60443143158F704CBAAE19FF23FEC50CD5D06AAF315F7B` |
+
+Both harness checks passed first: Mesen runs blargg `instr_test-v5/01-basics` to "Passed", bsnes runs PeterLemon `CPUADC` to all PASS rows.
+
+## What passes
+
+**Crates (retroclawd-core)** `rc-mos6502` 0.1.2 published (the 2A03's ARR #imm stays binary with D set: found by blargg `03-immediate`).
+`rc-w65c816`: SingleStepTests 65816, 5 080 400 cases in 512 files, 0 failures. `rc-spc700`: SingleStepTests, every file passes.
+fmt, clippy `-D warnings` and `cargo test --workspace` pass in retroclawd-core.
+
+**Tools (retroclawd-tools)** `rcrom` (new crate, published as 0.6.5) reads iNES / NES 2.0 and SNES headers; `rcdis` has a real-ROM
+round trip over sampled SFC images. rcasm, rcdis and rcld already supported 65816, SPC700 and the NES / SNES layouts. fmt, clippy and tests pass.
+rcsnap holds computer snapshots, not cartridges, so it is unchanged.
+
+**NES** (`machines/nintendo/crates/machines/nes`): nestest follows the reference log for all 8991 instructions; blargg
+instr_test-v5 16/16, instr_timing 2/2, ppu_vbl_nmi 10/10, apu_test 8/8 (the test fails on anything but `cpu_timing_test6`).
+Pictures against Mesen, 900 frames: Super Mario Bros., Mega Man 2, Zelda 900/900; Mega Man 3 and Super Mario Bros. 3 899/900.
+Mappers 0-4, battery RAM files. Smoke case `nes-smb` (recorded hash).
+
+**SNES** (`machines/nintendo/crates/machines/snes`): Super Mario World, Super Metroid and Zelda: A Link to the Past boot to their
+title screens through `rcd`. Pictures against bsnes, PeterLemon test ROMs (240 frames): the CPU (ADC to TRN), SPC700 and BANK ROMs
+are 221 to 238 of 240 frames equal; the differing frames are the first ten, the fade-in (see open items); every static result
+screen is pixel-equal and shows PASS in every row. The SPC700 audio ROMs are 240/240 equal as pictures. Smoke case `snes-smw` (recorded hash).
+
+**Audio** (not bit-exact, see open items): against bsnes, over 900 frames, level ours/theirs and correlation of the 30-frame level
+envelopes: Axel-F 1.09 / 0.98, FFVII Prelude 1.00 / 0.99, Italo 1.01 / 0.98, Play Noise 0.99 / 1.00, Speech Synth 1.00 / 0.98,
+Super Mario World 0.99 / 0.96, Zelda 1.00 / 0.94, Super Metroid 0.90 / 0.99; zero-crossing rate ratios 0.91 to 1.21. Against Mesen:
+Mega Man 2 level 1.26, Zelda 1.23, Mega Man 3 1.26 (ours louder), envelope correlation 0.99 to 1.00.
+
+**Bench** (`tools/bench`, release): NES 7.95x real time, worst frame 3.69 ms; SNES 4.95x, worst frame 6.03 ms. Both targets (at least
+1.0x, worst frame under 16 ms) are met. Details and the reference cores' times: `docs/bench/nes-snes.md`.
+
+**Debugging (rcdd only, behind the `debug` feature)**: inventory first: debug-ui (HTTP), debug-zrcp, debug-log, step, step over,
+step by source line, back-step, breakpoints with conditions, memory and port watch, snapshots and states, symbols, `--at` input scripts.
+Added: step out, frame step, run to cursor (debug-ui `/api/step-out`, `/api/frame-step`, `/api/run-to`; zrcp `step-out`, `frame-step`,
+`run-to`), a GDB remote serial protocol stub (`--debugger debug-gdb:port=2331`), named memory spaces (SNES `wram`, `vram`, `cgram`,
+`oam`, `apuram`; NES `ppu`, `oam`, `palette`) and the SNES sound CPU as a second debug CPU (`spc`). See the verification lines at the end.
+
+## Open items and what was skipped
+
+- **SNES fade-in**: below brightness 8 bsnes shows darker values than ours (for white: 5, 16, 30, 47, 66, 87, 109 at brightness 1-7,
+  ours 16, 33, 49, 66, 82, 99, 115); from 8 up they are equal. The cause is not found (the hardware documents give a linear ramp).
+  This is the whole difference in the PeterLemon test ROMs.
+- **SNES colour math**: in the Super Mario World title demo (frame 500 on) 28% of the pixels differ by a few low bits in one or more
+  channels where colour math adds the sub-screen to the backdrop. Super Mario World equals bsnes for 285 of 900 frames (shift -1),
+  Super Metroid 427 of 900, Zelda 213 of 900 (shift -3); the early frames are equal.
+- **SNES audio**: the S-DSP's Gaussian table is replaced by a computed kernel (no public text of the 512 values at hand), so audio is
+  close but not bit-exact. Echo, noise and pitch modulation are written from the public descriptions and checked only by the
+  level / pitch comparison above.
+- **SNES**: no coprocessors (Super Mario Kart needs a DSP-1, SuperFX and SA-1 games do not run), no hi-res or interlace output
+  (modes 5 and 6 draw 256 wide), Mode 7 is untested against a reference, no save states, no `rcdd` ladder for the SNES test ROMs beyond the above.
+- **NES**: `cpu_timing_test6` reports only on screen (no `$6000` result) and is not judged; one transition frame in Mega Man 3 and
+  Super Mario Bros. 3 differs from Mesen (cause open); our output is 1.23 to 1.26 times Mesen's level; no save states; mappers above 4 are not implemented.
+  `NES_PRE` and `NES_PPU_START` are development overrides of fitted constants and should be removed.
+- **Debugger**: GDB watchpoints (`Z2`-`Z4`) and threads are not supported; the zrcp additions take 16-bit addresses like the rest of zrcp
+  (use debug-ui or GDB for 24-bit machines).
+- **Workspace clippy**: `cargo clippy --workspace --all-targets -- -D warnings` was not clean before this branch (CLAUDE.md: about 135 lints
+  from a newer toolchain); the crates added here (`nes`, `snes`, both families, `refharness`, `rcbench`) are clean, fmt is clean everywhere.
+- Super Mario Kart (DSP-1) and the 58 `CHIP__*` / MSU-1 PeterLemon ROMs are not run.
+
+## Blockers met
+
+None blocked a deliverable. RomM had no test ROMs (test ROMs came from public GitHub repositories, see the decisions log); the
+firmware directory holds nothing the SNES or NES need.
+
+## Not pushed
+
+Everything is committed on local branches (`nes-snes` here, `nes-2a03-arr` in retroclawd-core, `nes-snes-rcrom` in retroclawd-tools); nothing is pushed
+and no pull request is opened.

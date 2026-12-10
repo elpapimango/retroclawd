@@ -33,7 +33,12 @@ compile_error!(
 );
 #[cfg(all(
     feature = "variant-home",
-    any(feature = "sega", feature = "snk", feature = "nec", feature = "nintendo")
+    any(
+        feature = "sega",
+        feature = "snk",
+        feature = "nec",
+        feature = "nintendo"
+    )
 ))]
 compile_error!(
     "rcdh is the home-computer-only program: build it with --no-default-features --features variant-home"

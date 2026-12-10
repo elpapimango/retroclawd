@@ -60,11 +60,19 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
 }
 
 extern "C" fn environment(cmd: u32, data: *mut c_void) -> bool {
-    if std::env::var_os("REFHARNESS_TRACE").is_some() { eprintln!("env {cmd}"); }
+    if std::env::var_os("REFHARNESS_TRACE").is_some() {
+        eprintln!("env {cmd}");
+    }
     // Bit 16 marks an experimental command; it is not part of the identity.
     match cmd & 0xFFFF {
-        3 => unsafe { *(data as *mut bool) = true; true }, // GET_CAN_DUPE
-        9 | 31 => with(|s| unsafe { *(data as *mut *const c_char) = s.system_dir.as_ptr(); true }), // system, save dir
+        3 => unsafe {
+            *(data as *mut bool) = true;
+            true
+        }, // GET_CAN_DUPE
+        9 | 31 => with(|s| unsafe {
+            *(data as *mut *const c_char) = s.system_dir.as_ptr();
+            true
+        }), // system, save dir
         10 => {
             let fmt = unsafe { *(data as *const u32) };
             with(|s| {
@@ -80,14 +88,25 @@ extern "C" fn environment(cmd: u32, data: *mut c_void) -> bool {
         15 => {
             // GET_VARIABLE { key, value }
             let var = data as *mut [*const c_char; 2];
-            let key = unsafe { CStr::from_ptr((*var)[0]) }.to_string_lossy().into_owned();
+            let key = unsafe { CStr::from_ptr((*var)[0]) }
+                .to_string_lossy()
+                .into_owned();
             with(|s| match s.options.get(&key) {
-                Some(v) => unsafe { (*var)[1] = v.as_ptr(); true },
+                Some(v) => unsafe {
+                    (*var)[1] = v.as_ptr();
+                    true
+                },
                 None => false,
             })
         }
-        17 => unsafe { *(data as *mut bool) = false; true }, // GET_VARIABLE_UPDATE
-        52 => unsafe { *(data as *mut u32) = 0; true },       // GET_CORE_OPTIONS_VERSION
+        17 => unsafe {
+            *(data as *mut bool) = false;
+            true
+        }, // GET_VARIABLE_UPDATE
+        52 => unsafe {
+            *(data as *mut u32) = 0;
+            true
+        }, // GET_CORE_OPTIONS_VERSION
         11 | 16 | 32 | 35 | 36 | 37 | 8 | 18 | 12 | 1 | 6 => true, // accepted, ignored
         _ => false,
     }
@@ -118,7 +137,6 @@ extern "C" fn input_state(port: u32, device: u32, _index: u32, id: u32) -> i16 {
     }
     with(|s| ((s.mask >> id) & 1) as i16)
 }
-
 
 pub struct Options {
     pub core: String,
@@ -168,7 +186,10 @@ pub fn run(o: &Options) -> Result<RunResult, String> {
     let _guard = RUN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut options = HashMap::new();
     for (k, v) in &o.options {
-        options.insert(k.clone(), CString::new(v.as_str()).map_err(|e| e.to_string())?);
+        options.insert(
+            k.clone(),
+            CString::new(v.as_str()).map_err(|e| e.to_string())?,
+        );
     }
     *STATE.lock().unwrap() = Some(State {
         system_dir: CString::new(o.system_dir.as_str()).map_err(|e| e.to_string())?,
@@ -181,34 +202,72 @@ pub fn run(o: &Options) -> Result<RunResult, String> {
     let mut res = RunResult::default();
     let core_bytes = std::fs::read(&o.core).map_err(|e| format!("core: {e}"))?;
     res.library_sha256 = hex(&Sha256::digest(&core_bytes));
-    let lib = unsafe { libloading::Library::new(&o.core) }.map_err(|e| format!("load core: {e}"))?;
+    let lib =
+        unsafe { libloading::Library::new(&o.core) }.map_err(|e| format!("load core: {e}"))?;
     macro_rules! sym {
         ($name:literal, $ty:ty) => {
             *unsafe { lib.get::<$ty>($name) }.map_err(|e| format!("symbol: {e}"))?
         };
     }
     let api_version = sym!(b"retro_api_version\0", unsafe extern "C" fn() -> u32);
-    let get_system_info = sym!(b"retro_get_system_info\0", unsafe extern "C" fn(*mut SystemInfo));
-    let get_av_info = sym!(b"retro_get_system_av_info\0", unsafe extern "C" fn(*mut AvInfo));
-    let set_env = sym!(b"retro_set_environment\0", unsafe extern "C" fn(extern "C" fn(u32, *mut c_void) -> bool));
-    let set_video = sym!(b"retro_set_video_refresh\0", unsafe extern "C" fn(extern "C" fn(*const c_void, u32, u32, usize)));
-    let set_sample = sym!(b"retro_set_audio_sample\0", unsafe extern "C" fn(extern "C" fn(i16, i16)));
-    let set_batch = sym!(b"retro_set_audio_sample_batch\0", unsafe extern "C" fn(extern "C" fn(*const i16, usize) -> usize));
-    let set_poll = sym!(b"retro_set_input_poll\0", unsafe extern "C" fn(extern "C" fn()));
-    let set_state = sym!(b"retro_set_input_state\0", unsafe extern "C" fn(extern "C" fn(u32, u32, u32, u32) -> i16));
+    let get_system_info = sym!(
+        b"retro_get_system_info\0",
+        unsafe extern "C" fn(*mut SystemInfo)
+    );
+    let get_av_info = sym!(
+        b"retro_get_system_av_info\0",
+        unsafe extern "C" fn(*mut AvInfo)
+    );
+    let set_env = sym!(
+        b"retro_set_environment\0",
+        unsafe extern "C" fn(extern "C" fn(u32, *mut c_void) -> bool)
+    );
+    let set_video = sym!(
+        b"retro_set_video_refresh\0",
+        unsafe extern "C" fn(extern "C" fn(*const c_void, u32, u32, usize))
+    );
+    let set_sample = sym!(
+        b"retro_set_audio_sample\0",
+        unsafe extern "C" fn(extern "C" fn(i16, i16))
+    );
+    let set_batch = sym!(
+        b"retro_set_audio_sample_batch\0",
+        unsafe extern "C" fn(extern "C" fn(*const i16, usize) -> usize)
+    );
+    let set_poll = sym!(
+        b"retro_set_input_poll\0",
+        unsafe extern "C" fn(extern "C" fn())
+    );
+    let set_state = sym!(
+        b"retro_set_input_state\0",
+        unsafe extern "C" fn(extern "C" fn(u32, u32, u32, u32) -> i16)
+    );
     let init = sym!(b"retro_init\0", unsafe extern "C" fn());
-    let load_game = sym!(b"retro_load_game\0", unsafe extern "C" fn(*const GameInfo) -> bool);
+    let load_game = sym!(
+        b"retro_load_game\0",
+        unsafe extern "C" fn(*const GameInfo) -> bool
+    );
     let run_frame = sym!(b"retro_run\0", unsafe extern "C" fn());
-    let get_mem = sym!(b"retro_get_memory_data\0", unsafe extern "C" fn(u32) -> *mut c_void);
-    let get_mem_size = sym!(b"retro_get_memory_size\0", unsafe extern "C" fn(u32) -> usize);
+    let get_mem = sym!(
+        b"retro_get_memory_data\0",
+        unsafe extern "C" fn(u32) -> *mut c_void
+    );
+    let get_mem_size = sym!(
+        b"retro_get_memory_size\0",
+        unsafe extern "C" fn(u32) -> usize
+    );
 
     if unsafe { api_version() } != 1 {
         return Err("core speaks another libretro API version".into());
     }
     let mut si: SystemInfo = unsafe { std::mem::zeroed() };
     unsafe { get_system_info(&mut si) };
-    res.core_name = unsafe { CStr::from_ptr(si.library_name) }.to_string_lossy().into_owned();
-    res.core_version = unsafe { CStr::from_ptr(si.library_version) }.to_string_lossy().into_owned();
+    res.core_name = unsafe { CStr::from_ptr(si.library_name) }
+        .to_string_lossy()
+        .into_owned();
+    res.core_version = unsafe { CStr::from_ptr(si.library_version) }
+        .to_string_lossy()
+        .into_owned();
     let rom = std::fs::read(&o.rom).map_err(|e| format!("rom: {e}"))?;
     res.rom_sha256 = hex(&Sha256::digest(&rom));
     unsafe {
@@ -223,7 +282,11 @@ pub fn run(o: &Options) -> Result<RunResult, String> {
     let cpath = CString::new(o.rom.as_str()).map_err(|e| e.to_string())?;
     let game = GameInfo {
         path: cpath.as_ptr(),
-        data: if si.need_fullpath { std::ptr::null() } else { rom.as_ptr() as *const c_void },
+        data: if si.need_fullpath {
+            std::ptr::null()
+        } else {
+            rom.as_ptr() as *const c_void
+        },
         size: rom.len(),
         meta: std::ptr::null(),
     };
@@ -234,11 +297,15 @@ pub fn run(o: &Options) -> Result<RunResult, String> {
     unsafe { get_av_info(&mut av) };
     res.fps = av.timing.fps;
     res.sample_rate = av.timing.sample_rate;
-    res.av = format!("{}x{} fps {:.4} rate {:.1}", av.geometry.base_width, av.geometry.base_height, av.timing.fps, av.timing.sample_rate);
+    res.av = format!(
+        "{}x{} fps {:.4} rate {:.1}",
+        av.geometry.base_width, av.geometry.base_height, av.timing.fps, av.timing.sample_rate
+    );
 
     let mem = |kind: u32| -> Option<Vec<u8>> {
         let (p, n) = unsafe { (get_mem(kind), get_mem_size(kind)) };
-        (!p.is_null() && n != 0).then(|| unsafe { std::slice::from_raw_parts(p as *const u8, n) }.to_vec())
+        (!p.is_null() && n != 0)
+            .then(|| unsafe { std::slice::from_raw_parts(p as *const u8, n) }.to_vec())
     };
     for frame in 1..=o.frames {
         with(|s| {
@@ -249,7 +316,9 @@ pub fn run(o: &Options) -> Result<RunResult, String> {
         let keep = o.keep_all || o.keep.contains(&frame);
         let f = with(|s| {
             let (rgb, w, h) = s.last_video.clone().unwrap_or_default();
-            let probe = o.probe.and_then(|(x, y)| rgb.get((y * w + x) * 3..(y * w + x) * 3 + 3).map(hex));
+            let probe = o
+                .probe
+                .and_then(|(x, y)| rgb.get((y * w + x) * 3..(y * w + x) * 3 + 3).map(hex));
             Frame {
                 n: frame,
                 video: video_hash(&rgb, w, h),

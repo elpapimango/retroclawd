@@ -181,7 +181,7 @@ dependencies = [
  "amiga",
  "build-info",
  "family-api",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "serde",
  "sha1",
 ]
@@ -468,7 +468,7 @@ dependencies = [
  "pia-6520",
  "pokey",
  "rc-atari-media",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "rc-mos6502",
  "serde",
  "sha1",
@@ -483,7 +483,7 @@ dependencies = [
  "build-info",
  "family-api",
  "gtia",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "rc-mos6502",
  "serde",
 ]
@@ -500,7 +500,7 @@ dependencies = [
  "mc6850",
  "mc68901",
  "rc-m68k",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "serde",
  "sha1",
  "st-floppy",
@@ -516,7 +516,7 @@ dependencies = [
  "build-info",
  "family-api",
  "rc-m68k",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "serde",
 ]
 
@@ -2143,7 +2143,7 @@ dependencies = [
  "rc-d64",
  "rc-d71",
  "rc-d81",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "rc-mos6502",
  "rc-z80",
  "serde",
@@ -2165,7 +2165,7 @@ dependencies = [
  "rc-d71",
  "rc-d81",
  "rc-g64",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "rc-mos6502",
  "rc-z80",
  "serde",
@@ -2181,7 +2181,7 @@ dependencies = [
  "rc-d64",
  "rc-d71",
  "rc-d81",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "rc-mos6502",
  "serde",
  "via6522",
@@ -2203,7 +2203,7 @@ dependencies = [
  "rc-d64",
  "rc-d71",
  "rc-d81",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "rc-mos6502",
  "serde",
  "sid",
@@ -2225,7 +2225,7 @@ dependencies = [
  "rc-d71",
  "rc-d81",
  "rc-g64",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "rc-mos6502",
  "serde",
  "toml 0.8.23",
@@ -2590,7 +2590,7 @@ dependencies = [
  "nec765",
  "rc-cpc-snapshot",
  "rc-dsk",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "rc-z80",
  "rc-zx-tape",
  "serde",
@@ -2607,7 +2607,7 @@ dependencies = [
  "rc-cpc-cartridge",
  "rc-cpc-snapshot",
  "rc-dsk",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "rc-z80",
  "rc-zx-tape",
  "serde",
@@ -2869,7 +2869,7 @@ dependencies = [
  "rc-d64",
  "rc-d71",
  "rc-d81",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "serde",
 ]
 
@@ -3227,7 +3227,7 @@ dependencies = [
  "crc32fast",
  "md-cart",
  "rc-m68k",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "rc-z80",
  "serde",
  "sn76489",
@@ -4332,7 +4332,7 @@ dependencies = [
  "crc32fast",
  "neo-set",
  "rc-m68k",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "rc-z80",
  "serde",
  "ym2610",
@@ -5532,18 +5532,16 @@ dependencies = [
 [[package]]
 name = "rc-machine"
 version = "0.1.0"
-
-[[package]]
-name = "rc-machine"
-version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c984f022bee44a3589337482b1e6218137d1d2f58b397ebf314b024ce215a28d"
 
 [[package]]
 name = "rc-mos6502"
 version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4f6a3200e3a467d81da57bfd428aa57726e4f8357a23ca9dea7bd76be651df7b"
 dependencies = [
- "rc-machine 0.1.0",
+ "rc-machine",
  "serde",
 ]
 
@@ -5619,7 +5617,7 @@ version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "633cc2a9f757cb1e81efb6c2421a7f76aa16a9f6d312a05a06ff0b343798a987"
 dependencies = [
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "serde",
 ]
 
@@ -5658,7 +5656,7 @@ dependencies = [
  "rc-common",
  "rc-huc6280",
  "rc-m68k",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "rc-mos6502",
  "rc-spc700",
  "rc-w65c816",
@@ -5905,7 +5903,7 @@ dependencies = [
  "png",
  "pok",
  "rc-dsk",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "rc-mos6502",
  "rc-z80",
  "reqwest",
@@ -6201,7 +6199,7 @@ dependencies = [
  "family-api",
  "genesis",
  "md-cart",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "segacd",
  "serde",
 ]
@@ -6217,7 +6215,7 @@ dependencies = [
  "mcd-asic",
  "mcd-gate-array",
  "rc-m68k",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "rf5c164",
  "serde",
 ]
@@ -6479,6 +6477,7 @@ dependencies = [
  "build-info",
  "family-api",
  "rc-sfc",
+ "rc-spc700",
  "rc-w65c816",
  "snes",
 ]
@@ -6698,7 +6697,7 @@ version = "0.1.0"
 dependencies = [
  "family-api",
  "rc-dsk",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "serde",
 ]
 
@@ -7320,7 +7319,7 @@ dependencies = [
  "drive-link",
  "rc-c64-tape",
  "rc-d64",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "rc-mos6502",
  "serde",
  "sha1",
@@ -7340,7 +7339,7 @@ dependencies = [
  "bincode",
  "build-info",
  "family-api",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "rc-mos6502",
  "serde",
  "vic-i",
@@ -8483,7 +8482,7 @@ dependencies = [
  "bincode",
  "nec765",
  "rc-dsk",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "rc-sna-snapshot",
  "rc-szx-snapshot",
  "rc-z80",
@@ -8500,7 +8499,7 @@ dependencies = [
  "build-info",
  "family-api",
  "rc-dsk",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "rc-sna-snapshot",
  "rc-szx-snapshot",
  "rc-z80",
@@ -8516,7 +8515,7 @@ name = "zx81"
 version = "0.1.0"
 dependencies = [
  "bincode",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "rc-z80",
  "rc-zx-tape",
  "rc-zx81-snapshot",
@@ -8530,7 +8529,7 @@ version = "0.1.0"
 dependencies = [
  "build-info",
  "family-api",
- "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rc-machine",
  "rc-z80",
  "rc-zx-tape",
  "rc-zx81-snapshot",

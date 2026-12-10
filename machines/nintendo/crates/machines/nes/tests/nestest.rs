@@ -9,10 +9,19 @@ fn rom_dir() -> Option<PathBuf> {
 }
 
 fn field(line: &str, key: &str) -> u32 {
-    let i = line.find(key).unwrap_or_else(|| panic!("no {key} in {line}")) + key.len();
+    let i = line
+        .find(key)
+        .unwrap_or_else(|| panic!("no {key} in {line}"))
+        + key.len();
     let rest = line[i..].trim_start();
-    let end = rest.find(|c: char| !c.is_ascii_hexdigit()).unwrap_or(rest.len());
-    let radix = if matches!(key, "A:" | "X:" | "Y:" | "P:" | "SP:") { 16 } else { 10 };
+    let end = rest
+        .find(|c: char| !c.is_ascii_hexdigit())
+        .unwrap_or(rest.len());
+    let radix = if matches!(key, "A:" | "X:" | "Y:" | "P:" | "SP:") {
+        16
+    } else {
+        10
+    };
     u32::from_str_radix(&rest[..end], radix).unwrap()
 }
 
@@ -43,8 +52,20 @@ fn nestest_follows_the_reference_log() {
         assert_eq!(nes.sys.cycles as u32, field(line, "CYC:"), "CYC {ctx}");
         let ppu = &line[line.find("PPU:").unwrap() + 4..];
         let (sl, dot) = ppu.split_once(',').unwrap();
-        assert_eq!(nes.sys.ppu.scanline as u32, sl.trim().parse::<u32>().unwrap(), "scanline {ctx}");
-        assert_eq!(nes.sys.ppu.dot as u32, dot.split_whitespace().next().unwrap().parse::<u32>().unwrap(), "dot {ctx}");
+        assert_eq!(
+            nes.sys.ppu.scanline as u32,
+            sl.trim().parse::<u32>().unwrap(),
+            "scanline {ctx}"
+        );
+        assert_eq!(
+            nes.sys.ppu.dot as u32,
+            dot.split_whitespace()
+                .next()
+                .unwrap()
+                .parse::<u32>()
+                .unwrap(),
+            "dot {ctx}"
+        );
         nes.step();
     }
     // nestest leaves its result in $0002 and $0003: zero means every test passed.

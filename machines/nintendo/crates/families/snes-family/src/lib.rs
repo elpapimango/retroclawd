@@ -6,11 +6,12 @@
 use std::sync::{Mutex, OnceLock};
 
 use family_api::{
-    AddressSpaceInfo, CpuFamily, CpuInfo, DebugCommand, DebugResponse, DebugValue, DisassemblyLine, FnFamily,
-    ListProfilesRequest, ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION, MachineCapability, MachineCommand,
-    MachineCreateRequest, MachineCreateResponse, MachineFamily, MachineInstanceCallRequest, MachineInstanceCallResponse,
-    MachineInstanceHandle, MachineKeyInfo, MachineMetadata, MachineOptionInfo, MachineOptionKind, MachineProfile,
-    MachineResponse, MediaKind, NamedValue, REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField, RegisterSnapshot,
+    AddressSpaceInfo, CpuFamily, CpuInfo, DebugCommand, DebugResponse, DebugValue, DisassemblyLine,
+    FnFamily, ListProfilesRequest, ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION,
+    MachineCapability, MachineCommand, MachineCreateRequest, MachineCreateResponse, MachineFamily,
+    MachineInstanceCallRequest, MachineInstanceCallResponse, MachineInstanceHandle, MachineKeyInfo,
+    MachineMetadata, MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse,
+    MediaKind, NamedValue, REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField, RegisterSnapshot,
 };
 use snes::{MASTER_HZ, SAMPLE_RATE, Snes};
 
@@ -52,7 +53,10 @@ impl Drop for InstanceRecord {
 
 impl FamilyState {
     fn new() -> Self {
-        Self { next_instance: 1, instances: Default::default() }
+        Self {
+            next_instance: 1,
+            instances: Default::default(),
+        }
     }
 
     fn allocate_instance(&mut self) -> MachineInstanceHandle {
@@ -61,8 +65,13 @@ impl FamilyState {
         instance
     }
 
-    fn record_mut(&mut self, instance: MachineInstanceHandle) -> Result<&mut InstanceRecord, String> {
-        self.instances.get_mut(&instance).ok_or_else(|| format!("unknown machine instance handle {instance}"))
+    fn record_mut(
+        &mut self,
+        instance: MachineInstanceHandle,
+    ) -> Result<&mut InstanceRecord, String> {
+        self.instances
+            .get_mut(&instance)
+            .ok_or_else(|| format!("unknown machine instance handle {instance}"))
     }
 }
 
@@ -101,12 +110,20 @@ fn machine_profile() -> MachineProfile {
             },
         ],
         key_names: key_names(),
-        cpus: vec![CpuInfo {
-            id: "main".to_string(),
-            name: "Ricoh 5A22 (65C816)".to_string(),
-            family: CpuFamily::Other("65c816".to_string()),
-            address_space: "main".to_string(),
-        }],
+        cpus: vec![
+            CpuInfo {
+                id: "main".to_string(),
+                name: "Ricoh 5A22 (65C816)".to_string(),
+                family: CpuFamily::Other("65c816".to_string()),
+                address_space: "main".to_string(),
+            },
+            CpuInfo {
+                id: "spc".to_string(),
+                name: "Sony SPC700 (S-SMP)".to_string(),
+                family: CpuFamily::Other("spc700".to_string()),
+                address_space: "apuram".to_string(),
+            },
+        ],
         axis_names: Vec::new(),
     }
 }
@@ -140,7 +157,9 @@ const KEYS: [(&str, &[&str]); 24] = [
 ];
 
 fn key_names() -> Vec<MachineKeyInfo> {
-    KEYS.iter().map(|(name, aliases)| MachineKeyInfo::with_aliases(name, aliases)).collect()
+    KEYS.iter()
+        .map(|(name, aliases)| MachineKeyInfo::with_aliases(name, aliases))
+        .collect()
 }
 
 fn metadata() -> MachineMetadata {
@@ -174,14 +193,21 @@ fn save_path(option: Option<&str>, rom: &[u8]) -> Option<std::path::PathBuf> {
 
 fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, String> {
     if req.machine_id != MACHINE_ID {
-        return Err(format!("unsupported machine id \"{}\" (family supports snes)", req.machine_id));
+        return Err(format!(
+            "unsupported machine id \"{}\" (family supports snes)",
+            req.machine_id
+        ));
     }
     let mut sram_option = None;
     for option in &req.options {
         match (option.key.as_str(), &option.value) {
             ("sram", DebugValue::Text(v)) => sram_option = Some(v.clone()),
             ("execution_mode", _) => {}
-            (key, _) => return Err(format!("unsupported machine-create option \"{key}\" for snes")),
+            (key, _) => {
+                return Err(format!(
+                    "unsupported machine-create option \"{key}\" for snes"
+                ));
+            }
         }
     }
     let rom = req
@@ -203,10 +229,22 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     } else {
         None
     };
-    let mut state = state().lock().map_err(|_| "family state mutex poisoned".to_string())?;
+    let mut state = state()
+        .lock()
+        .map_err(|_| "family state mutex poisoned".to_string())?;
     let instance = state.allocate_instance();
-    state.instances.insert(instance, InstanceRecord { machine, breakpoints: Vec::new(), sram });
-    Ok(MachineCreateResponse { instance, metadata: metadata() })
+    state.instances.insert(
+        instance,
+        InstanceRecord {
+            machine,
+            breakpoints: Vec::new(),
+            sram,
+        },
+    );
+    Ok(MachineCreateResponse {
+        instance,
+        metadata: metadata(),
+    })
 }
 
 fn register_snapshot(machine: &Snes) -> RegisterSnapshot {
@@ -217,7 +255,10 @@ fn register_snapshot(machine: &Snes) -> RegisterSnapshot {
         value,
         width_bits: bits,
     };
-    let flag = |name: &str, bit: u8| NamedValue { key: name.to_string(), value: DebugValue::Bool(c.p & bit != 0) };
+    let flag = |name: &str, bit: u8| NamedValue {
+        key: name.to_string(),
+        value: DebugValue::Bool(c.p & bit != 0),
+    };
     RegisterSnapshot {
         cpu_family: CpuFamily::Other("65c816".to_string()),
         registers: vec![
@@ -248,18 +289,105 @@ fn register_snapshot(machine: &Snes) -> RegisterSnapshot {
 fn disassemble(machine: &mut Snes, start: u64, lines: u32) -> Vec<DisassemblyLine> {
     let mut out = Vec::new();
     let mut pc = start as u32 & 0xFF_FFFF;
-    let (m16, x16) = (!machine.cpu.e && machine.cpu.p & 0x20 == 0, !machine.cpu.e && machine.cpu.p & 0x10 == 0);
+    let (m16, x16) = (
+        !machine.cpu.e && machine.cpu.p & 0x20 == 0,
+        !machine.cpu.e && machine.cpu.p & 0x10 == 0,
+    );
     for _ in 0..lines {
-        let bytes: Vec<u8> = (0..4).map(|i| machine.peek(pc.wrapping_add(i) & 0xFF_FFFF)).collect();
+        let bytes: Vec<u8> = (0..4)
+            .map(|i| machine.peek(pc.wrapping_add(i) & 0xFF_FFFF))
+            .collect();
         let (text, len) = w65c816::disassemble::disassemble(&bytes, pc, m16, x16);
-        out.push(DisassemblyLine { address: u64::from(pc), bytes: bytes[..len].to_vec(), text });
+        out.push(DisassemblyLine {
+            address: u64::from(pc),
+            bytes: bytes[..len].to_vec(),
+            text,
+        });
         // the program counter wraps inside its bank
         pc = (pc & 0xFF_0000) | (pc.wrapping_add(len as u32) & 0xFFFF);
     }
     out
 }
 
-fn handle_debug_command(record: &mut InstanceRecord, command: DebugCommand) -> Result<DebugResponse, String> {
+/// A debug command addressed to the sound CPU (`OnCpu { cpu: "spc", .. }`): its registers, its 64 KB and its disassembly.
+fn handle_spc_debug(
+    record: &mut InstanceRecord,
+    command: DebugCommand,
+) -> Result<DebugResponse, String> {
+    match command {
+        DebugCommand::GetRegisters => {
+            let c = &record.machine.spc;
+            let field = |name: &str, value: u64, bits: u16| RegisterField {
+                bank: "spc".to_string(),
+                name: name.to_string(),
+                value,
+                width_bits: bits,
+            };
+            let flag = |name: &str, bit: u8| NamedValue {
+                key: name.to_string(),
+                value: DebugValue::Bool(c.psw & bit != 0),
+            };
+            Ok(DebugResponse::Registers(RegisterSnapshot {
+                cpu_family: CpuFamily::Other("spc700".to_string()),
+                registers: vec![
+                    field("A", u64::from(c.a), 8),
+                    field("X", u64::from(c.x), 8),
+                    field("Y", u64::from(c.y), 8),
+                    field("SP", u64::from(c.sp), 8),
+                    field("PC", u64::from(c.pc), 16),
+                    field("PSW", u64::from(c.psw), 8),
+                ],
+                flags: vec![
+                    flag("N", 0x80),
+                    flag("V", 0x40),
+                    flag("P", 0x20),
+                    flag("B", 0x10),
+                    flag("H", 0x08),
+                    flag("I", 0x04),
+                    flag("Z", 0x02),
+                    flag("C", 0x01),
+                ],
+            }))
+        }
+        DebugCommand::ReadMemory { address, len, .. } => Ok(DebugResponse::Memory(
+            (0..u64::from(len))
+                .map(|i| record.machine.sys.apu.ram[(address.wrapping_add(i) & 0xFFFF) as usize])
+                .collect(),
+        )),
+        DebugCommand::GetDisassembly { start, lines } => {
+            let mut pc = start.unwrap_or_else(|| u64::from(record.machine.spc.pc)) as u16;
+            let mut out = Vec::new();
+            for _ in 0..lines {
+                let bytes: Vec<u8> = (0..3)
+                    .map(|i| record.machine.sys.apu.ram[pc.wrapping_add(i) as usize])
+                    .collect();
+                let (text, len) = spc700::disassemble::disassemble(&bytes, pc);
+                out.push(DisassemblyLine {
+                    address: u64::from(pc),
+                    bytes: bytes[..len].to_vec(),
+                    text,
+                });
+                pc = pc.wrapping_add(len as u16);
+            }
+            Ok(DebugResponse::Disassembly(out))
+        }
+        DebugCommand::GetAddressSpaces => {
+            Ok(DebugResponse::AddressSpaces(vec![AddressSpaceInfo {
+                name: "apuram".to_string(),
+                addr_width_bits: 16,
+                bank_context: Vec::new(),
+            }]))
+        }
+        _ => {
+            Err("unsupported: this debug command is not implemented for the spc700 yet".to_string())
+        }
+    }
+}
+
+fn handle_debug_command(
+    record: &mut InstanceRecord,
+    command: DebugCommand,
+) -> Result<DebugResponse, String> {
     match command {
         DebugCommand::Pause | DebugCommand::Resume => Ok(DebugResponse::Ack),
         DebugCommand::StepInstruction | DebugCommand::StepOver => {
@@ -282,26 +410,63 @@ fn handle_debug_command(record: &mut InstanceRecord, command: DebugCommand) -> R
             Ok(DebugResponse::Ack)
         }
         DebugCommand::ListBreakpoints => Ok(DebugResponse::Breakpoints(record.breakpoints.clone())),
-        DebugCommand::GetRegisters => Ok(DebugResponse::Registers(register_snapshot(&record.machine))),
-        DebugCommand::GetAddressSpaces => Ok(DebugResponse::AddressSpaces(vec![AddressSpaceInfo {
-            name: "main".to_string(),
-            addr_width_bits: 24,
-            bank_context: Vec::new(),
-        }])),
-        DebugCommand::ReadMemory { address, len, .. } => Ok(DebugResponse::Memory(
-            (0..u64::from(len)).map(|i| record.machine.peek(address.wrapping_add(i) as u32 & 0xFF_FFFF)).collect(),
+        DebugCommand::GetRegisters => {
+            Ok(DebugResponse::Registers(register_snapshot(&record.machine)))
+        }
+        DebugCommand::GetAddressSpaces => Ok(DebugResponse::AddressSpaces(
+            [
+                ("main", 24),
+                ("wram", 17),
+                ("vram", 16),
+                ("cgram", 9),
+                ("oam", 10),
+                ("apuram", 16),
+            ]
+            .into_iter()
+            .map(|(name, bits)| AddressSpaceInfo {
+                name: name.to_string(),
+                addr_width_bits: bits,
+                bank_context: Vec::new(),
+            })
+            .collect(),
         )),
+        DebugCommand::ReadMemory {
+            address,
+            len,
+            space,
+        } => {
+            let space = space.as_deref().unwrap_or("main");
+            (0..u64::from(len))
+                .map(|i| {
+                    record.machine.peek_space(space, address.wrapping_add(i)).ok_or_else(|| {
+                        format!("unknown memory space \"{space}\" (main, wram, vram, cgram, oam, apuram)")
+                    })
+                })
+                .collect::<Result<Vec<u8>, String>>()
+                .map(DebugResponse::Memory)
+        }
         DebugCommand::GetDisassembly { start, lines } => {
             let start = start.unwrap_or_else(|| u64::from(record.machine.cpu.pc24()));
-            Ok(DebugResponse::Disassembly(disassemble(&mut record.machine, start, lines)))
+            Ok(DebugResponse::Disassembly(disassemble(
+                &mut record.machine,
+                start,
+                lines,
+            )))
         }
         DebugCommand::GetMachineMetadata => Ok(DebugResponse::MachineMetadata(metadata())),
-        DebugCommand::OnCpu { command, .. } => handle_debug_command(record, *command),
+        DebugCommand::OnCpu { cpu, command } => match cpu.as_str() {
+            "main" => handle_debug_command(record, *command),
+            "spc" => handle_spc_debug(record, *command),
+            other => Err(format!("unknown cpu \"{other}\" (main, spc)")),
+        },
         _ => Err("unsupported: this debug command is not implemented for the snes yet".to_string()),
     }
 }
 
-fn handle_machine_command(record: &mut InstanceRecord, command: MachineCommand) -> Result<MachineResponse, String> {
+fn handle_machine_command(
+    record: &mut InstanceRecord,
+    command: MachineCommand,
+) -> Result<MachineResponse, String> {
     match command {
         MachineCommand::GetClockHz => Ok(MachineResponse::ClockHz(MASTER_HZ as u64)),
         MachineCommand::GetFrameHz => Ok(MachineResponse::FrameHz(60)),
@@ -322,25 +487,43 @@ fn handle_machine_command(record: &mut InstanceRecord, command: MachineCommand) 
         MachineCommand::IsHalted => Ok(MachineResponse::Halted(record.machine.cpu.stopped)),
         MachineCommand::GetPc => Ok(MachineResponse::Pc(u64::from(record.machine.cpu.pc24()))),
         MachineCommand::ReadMemory { address, len, .. } => Ok(MachineResponse::Memory(
-            (0..u64::from(len)).map(|i| record.machine.peek(address.wrapping_add(i) as u32 & 0xFF_FFFF)).collect(),
+            (0..u64::from(len))
+                .map(|i| {
+                    record
+                        .machine
+                        .peek(address.wrapping_add(i) as u32 & 0xFF_FFFF)
+                })
+                .collect(),
         )),
         MachineCommand::KeyEvent { key, pressed } => {
-            let canonical = key_names().into_iter().find(|info| info.matches(&key)).map_or(key.clone(), |info| info.name);
+            let canonical = key_names()
+                .into_iter()
+                .find(|info| info.matches(&key))
+                .map_or(key.clone(), |info| info.name);
             if record.machine.set_key(&canonical, pressed) {
                 Ok(MachineResponse::Ack)
             } else {
                 Err(format!("unknown key \"{key}\" (try --list-keys)"))
             }
         }
-        MachineCommand::RenderFrame => {
-            Ok(MachineResponse::Frame { width: 256, height: record.machine.sys.ppu.frame_height as u32, rgb: record.machine.render_rgb() })
-        }
+        MachineCommand::RenderFrame => Ok(MachineResponse::Frame {
+            width: 256,
+            height: record.machine.sys.ppu.frame_height as u32,
+            rgb: record.machine.render_rgb(),
+        }),
         MachineCommand::DrainAudio => Ok(MachineResponse::AudioPcm {
             channels: 2,
             sample_rate: SAMPLE_RATE,
-            samples: record.machine.take_audio().into_iter().map(|s| f32::from(s) / 32768.0).collect(),
+            samples: record
+                .machine
+                .take_audio()
+                .into_iter()
+                .map(|s| f32::from(s) / 32768.0)
+                .collect(),
         }),
-        MachineCommand::Debug(command) => Ok(MachineResponse::Debug(handle_debug_command(record, command)?)),
+        MachineCommand::Debug(command) => Ok(MachineResponse::Debug(handle_debug_command(
+            record, command,
+        )?)),
         _ => Err("unsupported: this command is not implemented for the snes yet".to_string()),
     }
 }
@@ -349,14 +532,20 @@ fn handle_instance_call(
     instance: MachineInstanceHandle,
     request: MachineInstanceCallRequest,
 ) -> Result<MachineInstanceCallResponse, String> {
-    let mut state = state().lock().map_err(|_| "family state mutex poisoned".to_string())?;
+    let mut state = state()
+        .lock()
+        .map_err(|_| "family state mutex poisoned".to_string())?;
     let record = state.record_mut(instance)?;
     let response = handle_machine_command(record, request.command)?;
     Ok(MachineInstanceCallResponse { response })
 }
 
 fn family_list_profiles(_request: ListProfilesRequest) -> Result<ListProfilesResponse, String> {
-    family_api::guard::guarded_call("list_profiles", || Ok(ListProfilesResponse { profiles: vec![machine_profile()] }))
+    family_api::guard::guarded_call("list_profiles", || {
+        Ok(ListProfilesResponse {
+            profiles: vec![machine_profile()],
+        })
+    })
 }
 
 fn family_create_instance(request: MachineCreateRequest) -> Result<MachineCreateResponse, String> {
@@ -365,7 +554,9 @@ fn family_create_instance(request: MachineCreateRequest) -> Result<MachineCreate
 
 fn family_destroy_instance(instance: MachineInstanceHandle) -> Result<(), String> {
     family_api::guard::guarded_call("destroy_instance", || {
-        let mut state = state().lock().map_err(|_| "family state mutex poisoned".to_string())?;
+        let mut state = state()
+            .lock()
+            .map_err(|_| "family state mutex poisoned".to_string())?;
         if state.instances.remove(&instance).is_some() {
             Ok(())
         } else {
@@ -386,7 +577,9 @@ fn family_step(instance: MachineInstanceHandle) -> u32 {
         return 4;
     }
     family_api::guard::guarded("step", 4, || {
-        let Ok(mut state) = state().lock() else { return 0 };
+        let Ok(mut state) = state().lock() else {
+            return 0;
+        };
         match state.instances.get_mut(&instance) {
             Some(record) => record.machine.step().0,
             None => 0,
@@ -400,7 +593,9 @@ fn family_step_frame(instance: MachineInstanceHandle) -> (u32, bool) {
         return (4, false);
     }
     family_api::guard::guarded("step", (4, false), || {
-        let Ok(mut state) = state().lock() else { return (0, false) };
+        let Ok(mut state) = state().lock() else {
+            return (0, false);
+        };
         match state.instances.get_mut(&instance) {
             Some(record) => record.machine.step(),
             None => (0, false),
@@ -410,13 +605,20 @@ fn family_step_frame(instance: MachineInstanceHandle) -> (u32, bool) {
 
 fn family_halted(instance: MachineInstanceHandle) -> bool {
     family_api::guard::has_crashed()
-        || !state().lock().is_ok_and(|s| s.instances.get(&instance).is_some_and(|r| !r.machine.cpu.stopped))
+        || !state().lock().is_ok_and(|s| {
+            s.instances
+                .get(&instance)
+                .is_some_and(|r| !r.machine.cpu.stopped)
+        })
 }
 
 fn family_pc(instance: MachineInstanceHandle) -> u64 {
     family_api::guard::guarded("pc_wide", 0, || {
         let Ok(state) = state().lock() else { return 0 };
-        state.instances.get(&instance).map_or(0, |r| u64::from(r.machine.cpu.pc24()))
+        state
+            .instances
+            .get(&instance)
+            .map_or(0, |r| u64::from(r.machine.cpu.pc24()))
     })
 }
 
@@ -453,8 +655,19 @@ mod tests {
     #[test]
     fn host_key_names_resolve_to_machine_keys() {
         let keys = key_names();
-        for (host, want) in [("x", "Joy1A"), ("s", "Joy1X"), ("Enter", "Joy1Start"), ("ArrowUp", "Joy1Up")] {
-            assert_eq!(keys.iter().find(|k| k.matches(host)).map(|k| k.name.as_str()), Some(want), "{host}");
+        for (host, want) in [
+            ("x", "Joy1A"),
+            ("s", "Joy1X"),
+            ("Enter", "Joy1Start"),
+            ("ArrowUp", "Joy1Up"),
+        ] {
+            assert_eq!(
+                keys.iter()
+                    .find(|k| k.matches(host))
+                    .map(|k| k.name.as_str()),
+                Some(want),
+                "{host}"
+            );
         }
     }
 }

@@ -11,11 +11,13 @@
 
 // A build with every debugger feature off keeps the machinery but uses none of it.
 #![cfg_attr(
-    not(any(feature = "debug-ui", feature = "debug-zrcp")),
+    not(any(feature = "debug-ui", feature = "debug-zrcp", feature = "debug-gdb")),
     allow(dead_code, unused_imports)
 )]
 
 pub(crate) mod api;
+#[cfg(feature = "debug-gdb")]
+mod gdb;
 mod host;
 #[cfg(feature = "debug-log")]
 mod log;
@@ -109,6 +111,8 @@ fn built_in_infos() -> Vec<DebuggerInfo> {
     infos.push(ui::describe());
     #[cfg(feature = "debug-zrcp")]
     infos.push(zrcp::describe());
+    #[cfg(feature = "debug-gdb")]
+    infos.push(gdb::describe());
     infos.sort_by(|a, b| a.selector.cmp(&b.selector));
     infos
 }
@@ -125,6 +129,8 @@ pub(crate) fn canonical_selector(selector: &str) -> Option<&'static str> {
         Some("debug-ui")
     } else if selector.eq_ignore_ascii_case("debug-log") {
         Some("debug-log")
+    } else if selector.eq_ignore_ascii_case("debug-gdb") {
+        Some("debug-gdb")
     } else if selector.eq_ignore_ascii_case("debug-zrcp")
         || selector.eq_ignore_ascii_case("debug-tcp")
     {
@@ -145,6 +151,8 @@ fn start_one(selector: &str, options: &[NamedValue], host: &HostBridge) -> Resul
         "debug-ui" => ui::start(options, instance, host),
         #[cfg(feature = "debug-zrcp")]
         "debug-zrcp" => zrcp::start(options, instance, host),
+        #[cfg(feature = "debug-gdb")]
+        "debug-gdb" => gdb::start(options, instance, host),
         other => Err(format!(
             "the {other} debugger is not part of this build (built-in debuggers: {})",
             built_in_infos()
@@ -166,7 +174,7 @@ pub(crate) fn start_debuggers(
     for selection in options.selections {
         let Some(selector) = canonical_selector(&selection.selector) else {
             return Err(format!(
-                "unsupported debugger selector {:?}; expected one of debug-ui, debug-log, debug-zrcp (or legacy debug-tcp)",
+                "unsupported debugger selector {:?}; expected one of debug-ui, debug-log, debug-zrcp, debug-gdb (or legacy debug-tcp)",
                 selection.selector
             ));
         };

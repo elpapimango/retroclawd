@@ -33,7 +33,18 @@ struct DmaChannel {
 
 impl DmaChannel {
     fn new() -> Self {
-        DmaChannel { ctrl: 0xFF, dest: 0xFF, src: 0xFFFFFF, size: 0xFFFF, ibank: 0xFF, table: 0xFFFF, line: 0xFF, unused: 0xFF, hdma_active: false, hdma_do: false }
+        DmaChannel {
+            ctrl: 0xFF,
+            dest: 0xFF,
+            src: 0xFFFFFF,
+            size: 0xFFFF,
+            ibank: 0xFF,
+            table: 0xFFFF,
+            line: 0xFF,
+            unused: 0xFF,
+            hdma_active: false,
+            hdma_do: false,
+        }
     }
 }
 
@@ -84,11 +95,19 @@ fn rom_speed_clocks(bank: u8, addr: u16, memsel: u8) -> u64 {
             0x4000..=0x41FF => 12,
             0x4200..=0x5FFF => 6,
             _ => {
-                if bank >= 0x80 && memsel & 1 != 0 { 6 } else { 8 }
+                if bank >= 0x80 && memsel & 1 != 0 {
+                    6
+                } else {
+                    8
+                }
             }
         },
         _ => {
-            if bank >= 0xC0 && memsel & 1 != 0 { 6 } else { 8 }
+            if bank >= 0xC0 && memsel & 1 != 0 {
+                6
+            } else {
+                8
+            }
         }
     }
 }
@@ -101,13 +120,21 @@ impl System {
         }
         let off = match self.mapping {
             Mapping::LoRom => match bank {
-                0x00..=0x3F | 0x80..=0xBF if addr >= 0x8000 => ((bank as usize & 0x7F) << 15) | (addr as usize & 0x7FFF),
-                0x40..=0x6F | 0xC0..=0xEF => ((bank as usize & 0x3F) << 15) | (addr as usize & 0x7FFF) | if addr >= 0x8000 { 0 } else { 0 },
-                0x70..=0x7D | 0xF0..=0xFF if addr >= 0x8000 => ((bank as usize & 0x7F) << 15) | (addr as usize & 0x7FFF),
+                0x00..=0x3F | 0x80..=0xBF if addr >= 0x8000 => {
+                    ((bank as usize & 0x7F) << 15) | (addr as usize & 0x7FFF)
+                }
+                0x40..=0x6F | 0xC0..=0xEF => {
+                    ((bank as usize & 0x7F) << 15) | (addr as usize & 0x7FFF)
+                }
+                0x70..=0x7D | 0xF0..=0xFF if addr >= 0x8000 => {
+                    ((bank as usize & 0x7F) << 15) | (addr as usize & 0x7FFF)
+                }
                 _ => return None,
             },
             _ => match bank {
-                0x00..=0x3F | 0x80..=0xBF if addr >= 0x8000 => ((bank as usize & 0x3F) << 16) | addr as usize,
+                0x00..=0x3F | 0x80..=0xBF if addr >= 0x8000 => {
+                    ((bank as usize & 0x3F) << 16) | addr as usize
+                }
                 0x40..=0x7D | 0xC0..=0xFF => ((bank as usize & 0x3F) << 16) | addr as usize,
                 _ => return None,
             },
@@ -121,11 +148,15 @@ impl System {
         }
         let i = match self.mapping {
             Mapping::LoRom => match bank {
-                0x70..=0x7D | 0xF0..=0xFF if addr < 0x8000 => ((bank as usize & 0x0F) << 15) | addr as usize,
+                0x70..=0x7D | 0xF0..=0xFF if addr < 0x8000 => {
+                    ((bank as usize & 0x0F) << 15) | addr as usize
+                }
                 _ => return None,
             },
             _ => match bank {
-                0x20..=0x3F | 0xA0..=0xBF if (0x6000..0x8000).contains(&addr) => ((bank as usize & 0x1F) << 13) | (addr as usize & 0x1FFF),
+                0x20..=0x3F | 0xA0..=0xBF if (0x6000..0x8000).contains(&addr) => {
+                    ((bank as usize & 0x1F) << 13) | (addr as usize & 0x1FFF)
+                }
                 _ => return None,
             },
         };
@@ -141,18 +172,36 @@ impl System {
             0x00..=0x3F | 0x80..=0xBF => match addr {
                 0x0000..=0x1FFF => Some(self.wram[addr as usize]),
                 0x2100..=0x213F => Some(self.ppu.read((addr & 0xFF) as u8, self.open_bus)),
-                0x2140..=0x217F => Some(self.apu.apu_to_cpu[(addr & 3) as usize]),
+                0x2140..=0x217F => {
+                    let v = self.apu.apu_to_cpu[(addr & 3) as usize];
+                    if self.apu.trace_ports {
+                        self.apu.port_log.push(('R', (addr & 3) as u8, v));
+                    }
+                    Some(v)
+                }
                 0x2180 => {
                     let v = self.wram[self.wram_addr as usize & 0x1FFFF];
                     self.wram_addr = (self.wram_addr + 1) & 0x1FFFF;
                     Some(v)
                 }
                 0x4016 => {
-                    let v = if self.joy_strobe { (self.joy[0] >> 15) as u8 & 1 } else { let b = (self.joy_shift[0] >> 15) as u8 & 1; self.joy_shift[0] = (self.joy_shift[0] << 1) | 1; b };
+                    let v = if self.joy_strobe {
+                        (self.joy[0] >> 15) as u8 & 1
+                    } else {
+                        let b = (self.joy_shift[0] >> 15) as u8 & 1;
+                        self.joy_shift[0] = (self.joy_shift[0] << 1) | 1;
+                        b
+                    };
                     Some(v | (self.open_bus & 0xFC))
                 }
                 0x4017 => {
-                    let v = if self.joy_strobe { (self.joy[1] >> 15) as u8 & 1 } else { let b = (self.joy_shift[1] >> 15) as u8 & 1; self.joy_shift[1] = (self.joy_shift[1] << 1) | 1; b };
+                    let v = if self.joy_strobe {
+                        (self.joy[1] >> 15) as u8 & 1
+                    } else {
+                        let b = (self.joy_shift[1] >> 15) as u8 & 1;
+                        self.joy_shift[1] = (self.joy_shift[1] << 1) | 1;
+                        b
+                    };
                     Some(v | 0x1C | (self.open_bus & 0xE0))
                 }
                 0x4210 => {
@@ -167,8 +216,13 @@ impl System {
                 }
                 0x4212 => {
                     let vis = self.ppu.visible_lines();
-                    let autojoy = self.line >= vis + 1 && self.line < vis + 4;
-                    Some(if self.in_vblank { 0x80 } else { 0 } | if self.hvbjoy_hblank { 0x40 } else { 0 } | autojoy as u8 | (self.open_bus & 0x3E))
+                    let autojoy = self.line > vis && self.line < vis + 4;
+                    Some(
+                        if self.in_vblank { 0x80 } else { 0 }
+                            | if self.hvbjoy_hblank { 0x40 } else { 0 }
+                            | autojoy as u8
+                            | (self.open_bus & 0x3E),
+                    )
                 }
                 0x4213 => Some(0xFF),
                 0x4214 => Some(self.rddiv as u8),
@@ -177,7 +231,11 @@ impl System {
                 0x4217 => Some((self.rdmpy >> 8) as u8),
                 0x4218..=0x421F => {
                     let i = (addr - 0x4218) as usize;
-                    Some(if i & 1 == 0 { self.joy_auto[i / 2] as u8 } else { (self.joy_auto[i / 2] >> 8) as u8 })
+                    Some(if i & 1 == 0 {
+                        self.joy_auto[i / 2] as u8
+                    } else {
+                        (self.joy_auto[i / 2] >> 8) as u8
+                    })
                 }
                 0x4300..=0x437F => {
                     let c = &self.dma[((addr >> 4) & 7) as usize];
@@ -197,9 +255,15 @@ impl System {
                         _ => self.open_bus,
                     })
                 }
-                _ => self.sram_index(bank, addr).map(|i| self.sram[i]).or_else(|| self.rom_byte(bank, addr)),
+                _ => self
+                    .sram_index(bank, addr)
+                    .map(|i| self.sram[i])
+                    .or_else(|| self.rom_byte(bank, addr)),
             },
-            _ => self.sram_index(bank, addr).map(|i| self.sram[i]).or_else(|| self.rom_byte(bank, addr)),
+            _ => self
+                .sram_index(bank, addr)
+                .map(|i| self.sram[i])
+                .or_else(|| self.rom_byte(bank, addr)),
         };
         v.unwrap_or(self.open_bus)
     }
@@ -213,7 +277,12 @@ impl System {
             0x00..=0x3F | 0x80..=0xBF => match addr {
                 0x0000..=0x1FFF => self.wram[addr as usize] = v,
                 0x2100..=0x213F => self.ppu.write((addr & 0xFF) as u8, v),
-                0x2140..=0x217F => self.apu.cpu_to_apu[(addr & 3) as usize] = v,
+                0x2140..=0x217F => {
+                    self.apu.cpu_to_apu[(addr & 3) as usize] = v;
+                    if self.apu.trace_ports {
+                        self.apu.port_log.push(('W', (addr & 3) as u8, v));
+                    }
+                }
                 0x2180 => {
                     self.wram[self.wram_addr as usize & 0x1FFFF] = v;
                     self.wram_addr = (self.wram_addr + 1) & 0x1FFFF;
@@ -309,17 +378,34 @@ impl w65c816::Bus for System {
 }
 
 const HDMA_COUNT: [usize; 8] = [1, 2, 2, 4, 4, 4, 2, 4];
-const HDMA_OFFS: [[u8; 4]; 8] = [[0, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 0], [0, 0, 1, 1], [0, 1, 2, 3], [0, 1, 0, 1], [0, 0, 0, 0], [0, 0, 1, 1]];
+const HDMA_OFFS: [[u8; 4]; 8] = [
+    [0, 0, 0, 0],
+    [0, 1, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 1, 1],
+    [0, 1, 2, 3],
+    [0, 1, 0, 1],
+    [0, 0, 0, 0],
+    [0, 0, 1, 1],
+];
 
 impl System {
-    fn dma_unit(&mut self, c: usize, a_addr: &mut u32, remaining: &mut u32, fixed: bool, dec: bool, mode: usize) {
+    fn dma_unit(
+        &mut self,
+        c: usize,
+        a_addr: &mut u32,
+        remaining: &mut u32,
+        fixed: bool,
+        dec: bool,
+        mode: usize,
+    ) {
         let ctrl = self.dma[c].ctrl;
         let b_to_a = ctrl & 0x80 != 0;
-        for i in 0..HDMA_COUNT[mode] {
+        for &offset in HDMA_OFFS[mode].iter().take(HDMA_COUNT[mode]) {
             if *remaining == 0 {
                 break;
             }
-            let b = 0x2100 | (self.dma[c].dest.wrapping_add(HDMA_OFFS[mode][i])) as u32;
+            let b = 0x2100 | (self.dma[c].dest.wrapping_add(offset)) as u32;
             if b_to_a {
                 let v = self.read_raw(b);
                 self.write_raw(*a_addr, v);
@@ -352,9 +438,20 @@ impl System {
             let ctrl = self.dma[c].ctrl;
             let mode = (ctrl & 7) as usize;
             let mut src = self.dma[c].src;
-            let mut remaining = if self.dma[c].size == 0 { 0x10000 } else { self.dma[c].size as u32 };
+            let mut remaining = if self.dma[c].size == 0 {
+                0x10000
+            } else {
+                self.dma[c].size as u32
+            };
             while remaining > 0 {
-                self.dma_unit(c, &mut src, &mut remaining, ctrl & 8 != 0, ctrl & 0x10 != 0, mode);
+                self.dma_unit(
+                    c,
+                    &mut src,
+                    &mut remaining,
+                    ctrl & 8 != 0,
+                    ctrl & 0x10 != 0,
+                    mode,
+                );
             }
             self.dma[c].src = src;
             self.dma[c].size = 0;
@@ -405,7 +502,11 @@ impl System {
             let mode = (ctrl & 7) as usize;
             if self.dma[c].hdma_do {
                 let indirect = ctrl & 0x40 != 0;
-                let mut addr = if indirect { (self.dma[c].ibank as u32) << 16 | self.dma[c].size as u32 } else { (self.dma[c].src & 0xFF0000) | self.dma[c].table as u32 };
+                let mut addr = if indirect {
+                    (self.dma[c].ibank as u32) << 16 | self.dma[c].size as u32
+                } else {
+                    (self.dma[c].src & 0xFF0000) | self.dma[c].table as u32
+                };
                 let mut left = HDMA_COUNT[mode] as u32;
                 let start = addr;
                 self.dma_unit(c, &mut addr, &mut left, false, false, mode);
@@ -435,6 +536,9 @@ pub struct Snes {
     last_clocks: u64,
     stage: u8,
     line_base: u64,
+    /// Dev aid: when set, the program counters of the last 64 sound-CPU instructions are kept in `spc_history`.
+    pub record_spc: bool,
+    pub spc_history: std::collections::VecDeque<u16>,
 }
 
 impl Snes {
@@ -481,7 +585,17 @@ impl Snes {
         let mut spc = spc700::Cpu::new();
         spc.reset(&mut sys.apu);
         sys.clocks = 0;
-        Snes { cpu, spc, sys, spc_budget: 0, last_clocks: 0, stage: 0, line_base: 0 }
+        Snes {
+            cpu,
+            spc,
+            sys,
+            spc_budget: 0,
+            last_clocks: 0,
+            stage: 0,
+            line_base: 0,
+            record_spc: false,
+            spc_history: Default::default(),
+        }
     }
 
     /// The reset button: both processors restart from their vectors; RAM and the picture units keep their contents.
@@ -507,7 +621,9 @@ impl Snes {
     }
     /// A host key by the family's name (`Joy1A`, `Joy2Start`...): false if unknown.
     pub fn set_key(&mut self, name: &str, pressed: bool) -> bool {
-        let Some(rest) = name.strip_prefix("Joy") else { return false };
+        let Some(rest) = name.strip_prefix("Joy") else {
+            return false;
+        };
         let (port, button) = rest.split_at(1);
         let port = match port {
             "1" => 0,
@@ -541,12 +657,36 @@ impl Snes {
     /// The picture as 24-bit RGB, `256 x frame_height`.
     pub fn render_rgb(&self) -> Vec<u8> {
         let h = self.sys.ppu.frame_height;
-        self.sys.ppu.frame[..256 * h].iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect()
+        self.sys.ppu.frame[..256 * h]
+            .iter()
+            .flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8])
+            .collect()
     }
 
     pub fn take_audio(&mut self) -> Vec<i16> {
         std::mem::take(&mut self.sys.apu.dsp.samples)
     }
+    /// Side-effect-free read of a named memory space for the debugger's viewers: `main` (the 24-bit CPU bus), `wram`,
+    /// `vram` (bytes of the 32K words), `cgram`, `oam` (544 bytes) and `apuram` (the SPC700's 64 KB).
+    pub fn peek_space(&mut self, space: &str, addr: u64) -> Option<u8> {
+        let a = addr as usize;
+        match space {
+            "main" => Some(self.peek(addr as u32 & 0xFF_FFFF)),
+            "wram" => Some(self.sys.wram[a & 0x1FFFF]),
+            "vram" => {
+                let w = self.sys.ppu.vram[(a >> 1) & 0x7FFF];
+                Some(if a & 1 == 0 { w as u8 } else { (w >> 8) as u8 })
+            }
+            "cgram" => {
+                let w = self.sys.ppu.cgram[(a >> 1) & 0xFF];
+                Some(if a & 1 == 0 { w as u8 } else { (w >> 8) as u8 })
+            }
+            "oam" => Some(self.sys.ppu.oam[a % 544]),
+            "apuram" => Some(self.sys.apu.ram[a & 0xFFFF]),
+            _ => None,
+        }
+    }
+
     pub fn peek(&mut self, a: u32) -> u8 {
         self.sys.read_raw(a)
     }
@@ -557,6 +697,12 @@ impl Snes {
         self.spc_budget += dt as i64 * 1_024_000;
         const PER: i64 = 21_477_272;
         while self.spc_budget >= PER {
+            if self.record_spc {
+                if self.spc_history.len() == 64 {
+                    self.spc_history.pop_front();
+                }
+                self.spc_history.push_back(self.spc.pc);
+            }
             let c = self.spc.step(&mut self.sys.apu);
             self.sys.apu.tick(c);
             self.spc_budget -= c as i64 * PER;
