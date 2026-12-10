@@ -18,93 +18,38 @@ struct MachineState {
 
 /// The processor: the bus-cycle exact 68000 of the A500, or `rc-m68k`'s 68EC020 of the A1200 (instruction exact, clocks estimated, the
 /// address bus 24 bits wide).
-#[derive(serde::Serialize, serde::Deserialize)]
-pub(crate) enum Cpu {
-    M68000(m68k::m68000::Cpu),
-    M68k(Box<m68k::Cpu>),
+pub(crate) type Cpu = m68k::Processor;
+
+fn new_cpu(model: Model, accurate: bool, bus: &mut Bus) -> Cpu {
+    match model {
+        Model::A500 | Model::A500Plus => {
+            let mut cpu = Cpu::new(m68k::Model::M68000);
+            cpu.reset(bus);
+            cpu
+        }
+        Model::A1200 => {
+            let mut cpu = m68k::Cpu::new(m68k::Model::M68020);
+            cpu.address_mask = 0x00FF_FFFF;
+            // `accurate`: the cache, execution costs and the bus's price for each access; `fast`: the flat estimate.
+            cpu.timing = accurate;
+            cpu.reset(bus);
+            Cpu::M68k(Box::new(cpu))
+        }
+    }
 }
 
-impl Cpu {
-    fn clone_state(&self) -> Cpu {
-        match self {
-            Cpu::M68000(c) => Cpu::M68000(c.clone()),
-            Cpu::M68k(c) => Cpu::M68k(c.clone()),
-        }
-    }
-
-    fn same_kind(&self, other: &Cpu) -> bool {
-        matches!(
-            (self, other),
-            (Cpu::M68000(_), Cpu::M68000(_)) | (Cpu::M68k(_), Cpu::M68k(_))
-        )
-    }
-
-    fn new(model: Model, accurate: bool, bus: &mut Bus) -> Self {
-        match model {
-            Model::A500 | Model::A500Plus => {
-                let mut cpu = m68k::m68000::Cpu::new();
-                cpu.reset(bus);
-                Cpu::M68000(cpu)
-            }
-            Model::A1200 => {
-                let mut cpu = m68k::Cpu::new(m68k::Model::M68020);
-                cpu.address_mask = 0x00FF_FFFF;
-                // `accurate`: the cache, execution costs and the bus's price for each access; `fast`: the flat estimate.
-                cpu.timing = accurate;
-                cpu.reset(bus);
-                Cpu::M68k(Box::new(cpu))
-            }
-        }
-    }
-
-    fn pc(&self) -> u32 {
-        match self {
-            Cpu::M68000(c) => c.pc,
-            Cpu::M68k(c) => c.pc,
-        }
-    }
-
-    fn set_pc(&mut self, pc: u32) {
-        match self {
-            Cpu::M68000(c) => c.pc = pc,
-            Cpu::M68k(c) => c.pc = pc,
-        }
-    }
-
-    fn sr(&self) -> u16 {
-        match self {
-            Cpu::M68000(c) => c.sr(),
-            Cpu::M68k(c) => c.sr(),
-        }
-    }
-
-    fn registers(&self) -> ([u32; 8], [u32; 8]) {
-        match self {
-            Cpu::M68000(c) => {
-                let mut a = [0u32; 8];
-                a[..7].copy_from_slice(&c.a);
-                a[7] = c.a7();
-                (c.d, a)
-            }
-            Cpu::M68k(c) => (c.d, c.a),
-        }
-    }
-
-    /// Runs one instruction; the clocks it took in 68000 clocks (7.09 MHz; the 68EC020 runs at twice that: `half` carries the difference,
-    /// negative when a step was rounded up).
-    fn step(&mut self, bus: &mut Bus, half: &mut i32) -> u32 {
-        match self {
-            Cpu::M68000(c) => {
-                c.set_ipl(bus.ints.level());
-                c.step(bus)
-            }
-            Cpu::M68k(c) => {
-                c.ipl = bus.ints.level();
-                let n = c.step(bus) as i32 + *half;
-                let charged = (n / 2).max(1);
-                *half = n - 2 * charged;
-                charged as u32
-            }
+/// Runs one instruction; the clocks it took in 68000 clocks (7.09 MHz; the 68EC020 runs at twice that: `half` carries the difference,
+/// negative when a step was rounded up).
+fn step_cpu(cpu: &mut Cpu, bus: &mut Bus, half: &mut i32) -> u32 {
+    cpu.set_ipl(bus.ints.level());
+    let n = cpu.step(bus);
+    match cpu {
+        Cpu::M68000(_) => n,
+        Cpu::M68k(_) => {
+            let n = n as i32 + *half;
+            let charged = (n / 2).max(1);
+            *half = n - 2 * charged;
+            charged as u32
         }
     }
 }
@@ -153,7 +98,7 @@ impl Amiga {
             Bus::new_unhashed(&cfg)?
         };
         let accurate = cfg.execution == crate::config::Execution::Accurate;
-        let cpu = Cpu::new(cfg.model, accurate, &mut bus);
+        let cpu = new_cpu(cfg.model, accurate, &mut bus);
         Ok(Self {
             cpu,
             half: 0,
@@ -308,7 +253,7 @@ impl Amiga {
             return Err(crate::state::StateError::Stopped);
         }
         let payload = crate::state::encode_payload(&MachineState {
-            cpu: self.cpu.clone_state(),
+            cpu: self.cpu.clone(),
             half: self.half,
             clocks: self.clocks,
             e_acc: self.e_acc,
@@ -392,7 +337,7 @@ impl Amiga {
         let pc0 = self.cpu.pc();
         // where in the E clock's 20 68EC020 clocks this instruction starts, for CIA accesses
         self.bus.e_phase = (2 * self.e_acc as i32 + self.half).rem_euclid(20) as u32;
-        let c = self.cpu.step(&mut self.bus, &mut self.half);
+        let c = step_cpu(&mut self.cpu, &mut self.bus, &mut self.half);
         self.advance(c);
         if self.bus.stop.is_some() && self.bus.pc_hint == 0 {
             self.bus.pc_hint = pc0;
