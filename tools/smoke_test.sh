@@ -20,7 +20,7 @@ ROOT="$PWD"
 # Git Bash on Windows: hand native programs (cargo, the app) C:/... style paths.
 command -v cygpath >/dev/null 2>&1 && ROOT="$(cygpath -m "$PWD")"
 
-PROFILE=release; BUILD=1; UPDATE=0; FAMILIES="sinclair,amstrad,commodore"; BUILD_FLAGS=()
+PROFILE=release; BUILD=1; UPDATE=0; FAMILIES="sinclair,amstrad,commodore,atari,amiga,sega,snk,nec"; BUILD_FLAGS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dev) PROFILE=debug; BUILD_FLAGS+=(--dev); shift ;;
@@ -57,6 +57,16 @@ CASES=(
   "cpc6128|amstrad|4000000|cpc6128 --rom $A/cpc/cpc6128.rom"
   "c64|commodore|2000000|c64 --rom-kernal $C/c64/kernal-901227-03.bin --rom-basic $C/c64/basic-901226-01.bin --rom-char $C/c64/chargen-901225-01.bin"
   "c128|commodore|6000000|c128 --rom-basic $OUT/c128-basic.bin --rom-kernal $C/c128/kernal-318020-05.bin --rom-char $C/c128/chargen-390059-01.bin --rom-c64-basic $C/c128/basic64-901226-01.bin --rom-c64-kernal $C/c128/kernal64-901227-03.bin"
+  # Families whose firmware comes from firmware.toml (--firmware auto). These cases are skipped unless that family's roms
+  # folder exists, and they have no baseline hash until someone with the ROMs runs --update. The cycle counts are
+  # starting values, not measured ones. PC Engine (HuCards need no firmware) has no case: it needs a game dump.
+  "atari-800xl|atari|2000000|atari-800xl --firmware auto"
+  "atari-st|atari|4000000|atari-st --firmware auto"
+  "amiga-500|amiga|4000000|amiga-500 --firmware auto"
+  "genesis|sega|100f|genesis --firmware auto"
+  "segacd|sega|100f|segacd --firmware auto"
+  "neogeo|snk|100f|neogeo --firmware auto"
+  "pcengine-cd|nec|100f|pcengine-cd --firmware auto"
 )
 
 declare -A OLD
@@ -69,8 +79,9 @@ for entry in "${CASES[@]}"; do
   IFS='|' read -r name fam cycles args <<< "$entry"
   [[ ",$FAMILIES," == *",$fam,"* ]] || continue
   png="$OUT/$name.png"
-  first_rom="$(grep -oE "machines/[^ ]+" <<< "$args" | head -1)"
+  first_rom="$(grep -oE "machines/[^ ]+" <<< "$args" | head -1 || true)"
   if [[ -n $first_rom && ! -f $first_rom ]]; then echo "skip  $name: $first_rom not present"; continue; fi
+  if [[ -z $first_rom && $args == *"--firmware auto"* && ! -d machines/$fam/roms ]]; then echo "skip  $name: machines/$fam/roms not present"; continue; fi
   # shellcheck disable=SC2086
   # "100f" = 100 whole frames (a ROM that HALTs for the next frame, like the ZX81's, needs them); a plain number
   # is --max-cycles.
