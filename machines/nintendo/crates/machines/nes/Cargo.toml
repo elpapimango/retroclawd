@@ -1,0 +1,13 @@
+[package]
+name = "nes"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+mos6502 = { package = "rc-mos6502", version = "0.1.1" }
+ines = { package = "rc-ines", version = "0.1" }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+refharness = { path = "../../../../../tests/refharness" }

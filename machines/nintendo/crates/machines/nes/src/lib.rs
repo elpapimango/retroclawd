@@ -1,0 +1,280 @@
+//! The Nintendo Entertainment System / Famicom (NTSC): a Ricoh 2A03 (6502 without decimal mode plus the sound unit), the 2C02
+//! picture processor, a cartridge with a mapper chip, and two standard controllers.
+//!
+//! The 6502 core reports every bus cycle in order; each one advances the PPU by three dots and the APU by one cycle, so the
+//! picture, the sound and the interrupts stay in step to the cycle.
+
+pub mod apu;
+pub mod cart;
+pub mod palette;
+mod palette_data;
+pub mod ppu;
+
+use cart::Cart;
+use mos6502::{Bus, Cpu};
+
+pub const WIDTH: usize = ppu::WIDTH;
+pub const HEIGHT: usize = ppu::HEIGHT;
+/// CPU clock of the NTSC machine (master 21.477272 MHz / 12).
+pub const CPU_HZ: f64 = 1_789_772.727;
+pub const SAMPLE_RATE: u32 = 48_000;
+
+/// Controller buttons, as bits of the byte the host sets.
+pub mod button {
+    pub const A: u8 = 1;
+    pub const B: u8 = 2;
+    pub const SELECT: u8 = 4;
+    pub const START: u8 = 8;
+    pub const UP: u8 = 16;
+    pub const DOWN: u8 = 32;
+    pub const LEFT: u8 = 64;
+    pub const RIGHT: u8 = 128;
+}
+
+/// How many of a CPU cycle's three PPU dots run before the bus access of that cycle (the rest run after it).
+static PRE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(2);
+fn pre() -> u32 { PRE.load(std::sync::atomic::Ordering::Relaxed) }
+
+pub struct System {
+    pub ppu: ppu::Ppu,
+    pub apu: apu::Apu,
+    pub cart: Cart,
+    pub ram: [u8; 2048],
+    open_bus: u8,
+    pub cycles: u64,
+    pub pads: [u8; 2],
+    pad_shift: [u8; 2],
+    strobe: bool,
+    /// CPU cycle in which the PPU's NMI line rose, until the CPU's instruction boundary has seen it.
+    nmi_cycle: Option<u64>,
+    in_dma: bool,
+}
+
+impl System {
+    fn tick_ppu(&mut self, n: u32) {
+        for _ in 0..n {
+            self.ppu.tick(&mut self.cart);
+            if self.ppu.nmi_edge {
+                self.ppu.nmi_edge = false;
+                self.nmi_cycle = Some(self.cycles + 1);
+            }
+            if self.ppu.cancel_nmi {
+                self.ppu.cancel_nmi = false;
+                self.nmi_cycle = None;
+            }
+        }
+    }
+
+    fn begin_cycle(&mut self) {
+        self.apu.tick();
+        self.tick_ppu(pre());
+    }
+
+    fn end_cycle(&mut self) {
+        self.tick_ppu(3 - pre());
+        self.cycles += 1;
+        if !self.in_dma {
+            if let Some(addr) = self.apu.dmc_request() {
+                self.dmc_dma(addr);
+            }
+        }
+    }
+
+    /// The DMC fetches a sample byte: the CPU loses four cycles.
+    fn dmc_dma(&mut self, addr: u16) {
+        self.in_dma = true;
+        for _ in 0..3 {
+            self.begin_cycle();
+            self.end_cycle();
+        }
+        self.begin_cycle();
+        let b = self.read_inner(addr);
+        self.end_cycle();
+        self.apu.dmc_dma_done(b);
+        self.in_dma = false;
+    }
+
+    fn oam_dma(&mut self, page: u8) {
+        self.in_dma = true;
+        self.begin_cycle();
+        self.end_cycle();
+        if self.cycles & 1 == 1 {
+            self.begin_cycle();
+            self.end_cycle();
+        }
+        for i in 0..256u16 {
+            self.begin_cycle();
+            let b = self.read_inner((page as u16) << 8 | i);
+            self.end_cycle();
+            self.begin_cycle();
+            self.ppu.write_reg(4, b, &mut self.cart);
+            self.end_cycle();
+        }
+        self.in_dma = false;
+    }
+
+    fn take_cancel(&mut self) {
+        if self.ppu.cancel_nmi {
+            self.ppu.cancel_nmi = false;
+            self.nmi_cycle = None;
+        }
+    }
+
+    fn read_inner(&mut self, addr: u16) -> u8 {
+        let v = match addr {
+            0..=0x1FFF => self.ram[addr as usize & 0x7FF],
+            0x2000..=0x3FFF => self.ppu.read_reg(addr, &mut self.cart),
+            0x4015 => (self.apu.read_status() & !0x20) | (self.open_bus & 0x20),
+            0x4016 | 0x4017 => {
+                let p = (addr & 1) as usize;
+                let bit = if self.strobe { self.pads[p] & 1 } else { let b = self.pad_shift[p] & 1; self.pad_shift[p] = (self.pad_shift[p] >> 1) | 0x80; b };
+                (self.open_bus & 0xE0) | bit
+            }
+            0x4000..=0x401F => self.open_bus,
+            _ => self.cart.cpu_read(addr).unwrap_or(self.open_bus),
+        };
+        self.open_bus = v;
+        self.take_cancel();
+        v
+    }
+
+    fn write_inner(&mut self, addr: u16, v: u8) {
+        self.open_bus = v;
+        match addr {
+            0..=0x1FFF => self.ram[addr as usize & 0x7FF] = v,
+            0x2000..=0x3FFF => self.ppu.write_reg(addr, v, &mut self.cart),
+            0x4014 => self.oam_dma(v),
+            0x4016 => {
+                let s = v & 1 != 0;
+                if self.strobe && !s {
+                    self.pad_shift = self.pads;
+                }
+                self.strobe = s;
+                if s {
+                    self.pad_shift = self.pads;
+                }
+            }
+            0x4000..=0x4013 | 0x4015 | 0x4017 => self.apu.write(addr, v),
+            0x4018..=0x5FFF => {}
+            _ => self.cart.cpu_write(addr, v, self.cycles),
+        }
+        self.take_cancel();
+    }
+
+    fn irq_line(&self) -> bool {
+        self.apu.irq() || self.cart.irq()
+    }
+}
+
+impl Bus for System {
+    fn read(&mut self, addr: u16) -> u8 {
+        self.begin_cycle();
+        let v = self.read_inner(addr);
+        self.end_cycle();
+        v
+    }
+    fn write(&mut self, addr: u16, val: u8) {
+        self.begin_cycle();
+        self.write_inner(addr, val);
+        self.end_cycle();
+    }
+    fn dummy_cycle(&mut self, addr: u16, write: bool, value: u8) {
+        // The hardware really performs these accesses (a dummy read of $2002 clears the flag).
+        if write {
+            self.write(addr, value);
+        } else {
+            self.read(addr);
+        }
+    }
+}
+
+pub struct Nes {
+    pub cpu: Cpu,
+    pub sys: System,
+    /// Cycles of the last instruction including DMA, for hosts that count them.
+    pub last_cycles: u32,
+}
+
+impl Nes {
+    pub fn new(cart: Cart) -> Nes {
+        if let Some(v) = std::env::var("NES_PRE").ok().and_then(|v| v.parse().ok()) { PRE.store(v, std::sync::atomic::Ordering::Relaxed); }
+        let mut sys = System {
+            ppu: ppu::Ppu::new(),
+            apu: apu::Apu::new(),
+            cart,
+            ram: [0; 2048],
+            open_bus: 0,
+            cycles: 0,
+            pads: [0; 2],
+            pad_shift: [0; 2],
+            strobe: false,
+            nmi_cycle: None,
+            in_dma: false,
+        };
+        sys.apu.sample_rate = SAMPLE_RATE as f64;
+        sys.apu.clock_hz = CPU_HZ;
+        let mut cpu = Cpu::ricoh_2a03();
+        // The reset sequence takes seven cycles; the three fake pushes leave the stack pointer at $FD.
+        for _ in 0..5 {
+            sys.begin_cycle();
+            sys.end_cycle();
+        }
+        cpu.reset(&mut sys);
+        cpu.sp = 0xFD;
+        Nes { cpu, sys, last_cycles: 0 }
+    }
+
+    pub fn from_ines(bytes: &[u8]) -> Result<Nes, String> {
+        let n = ines::Ines::parse(bytes).map_err(|e| e.to_string())?;
+        let cart = Cart::from_ines(&n).map_err(|e| format!("mapper {} is not supported", e.0))?;
+        Ok(Nes::new(cart))
+    }
+
+    pub fn reset(&mut self) {
+        self.sys.ppu.reset();
+        self.sys.apu.reset();
+        self.cpu.reset(&mut self.sys);
+    }
+
+    pub fn set_pad(&mut self, port: usize, buttons: u8) {
+        self.sys.pads[port & 1] = buttons;
+    }
+
+    /// One CPU instruction (and the DMA it started). Returns the CPU cycles it took.
+    pub fn step(&mut self) -> u32 {
+        let start = self.sys.cycles;
+        if self.sys.irq_line() {
+            self.cpu.request_irq();
+        }
+        self.cpu.step(&mut self.sys);
+        let end = self.sys.cycles;
+        // An NMI edge in the last cycle of an instruction is seen one instruction late.
+        if let Some(c) = self.sys.nmi_cycle {
+            if c < end || c <= start {
+                self.sys.nmi_cycle = None;
+                self.cpu.request_nmi();
+            }
+        }
+        self.last_cycles = (end - start) as u32;
+        self.last_cycles
+    }
+
+    /// Runs until the PPU reaches the start of vertical blank.
+    pub fn run_frame(&mut self) {
+        self.sys.ppu.frame_done = false;
+        while !self.sys.ppu.frame_done {
+            self.step();
+        }
+    }
+
+    /// The finished picture as 0xAARRGGBB pixels.
+    pub fn frame_argb(&self) -> Vec<u32> {
+        let pal = palette::argb();
+        self.sys.ppu.frame.iter().map(|&p| pal[p as usize & 0x1FF]).collect()
+    }
+
+    /// Audio produced since the last call, interleaved stereo i16 at [`SAMPLE_RATE`].
+    pub fn take_audio(&mut self) -> Vec<i16> {
+        std::mem::take(&mut self.sys.apu.samples)
+    }
+}

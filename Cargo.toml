@@ -74,6 +74,7 @@ members = [
   "machines/sega/crates/families/sega-family",
   "rctools/crates/rc-suite",
   "tests/refharness",
+  "machines/nintendo/crates/machines/nes",
   "crates/families/test-family",
   "crates/formats/game-config",
   "crates/formats/app-config",
@@ -107,3 +108,7 @@ codegen-units = 1
 [profile.profiling]
 inherits = "release"
 debug = true
+
+# TEMPORARY (nes-snes branch): the unpublished rc-mos6502 0.1.2 (ARR on the 2A03). Remove once it is on crates.io.
+[patch.crates-io]
+rc-mos6502 = { path = "../retroclawd-core/crates/mos6502" }

@@ -1,5 +1,7 @@
 //! Pieces shared by the harness binary and by anything that replays the same input script against our own emulator.
 
+pub mod core;
+
 use sha2::{Digest, Sha256};
 
 /// RetroPad button ids (libretro.h `RETRO_DEVICE_ID_JOYPAD_*`).

@@ -181,7 +181,7 @@ dependencies = [
  "amiga",
  "build-info",
  "family-api",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "serde",
  "sha1",
 ]
@@ -322,7 +322,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "parking_lot",
  "percent-encoding",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
  "wl-clipboard-rs",
  "x11rb",
 ]
@@ -468,7 +468,7 @@ dependencies = [
  "pia-6520",
  "pokey",
  "rc-atari-media",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "rc-mos6502",
  "serde",
  "sha1",
@@ -483,7 +483,7 @@ dependencies = [
  "build-info",
  "family-api",
  "gtia",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "rc-mos6502",
  "serde",
 ]
@@ -500,7 +500,7 @@ dependencies = [
  "mc6850",
  "mc68901",
  "rc-m68k",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "serde",
  "sha1",
  "st-floppy",
@@ -516,7 +516,7 @@ dependencies = [
  "build-info",
  "family-api",
  "rc-m68k",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "serde",
 ]
 
@@ -1427,7 +1427,7 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-time",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2143,7 +2143,7 @@ dependencies = [
  "rc-d64",
  "rc-d71",
  "rc-d81",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "rc-mos6502",
  "rc-z80",
  "serde",
@@ -2165,7 +2165,7 @@ dependencies = [
  "rc-d71",
  "rc-d81",
  "rc-g64",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "rc-mos6502",
  "rc-z80",
  "serde",
@@ -2181,7 +2181,7 @@ dependencies = [
  "rc-d64",
  "rc-d71",
  "rc-d81",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "rc-mos6502",
  "serde",
  "via6522",
@@ -2203,7 +2203,7 @@ dependencies = [
  "rc-d64",
  "rc-d71",
  "rc-d81",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "rc-mos6502",
  "serde",
  "sid",
@@ -2225,7 +2225,7 @@ dependencies = [
  "rc-d71",
  "rc-d81",
  "rc-g64",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "rc-mos6502",
  "serde",
  "toml 0.8.23",
@@ -2590,7 +2590,7 @@ dependencies = [
  "nec765",
  "rc-cpc-snapshot",
  "rc-dsk",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "rc-z80",
  "rc-zx-tape",
  "serde",
@@ -2607,7 +2607,7 @@ dependencies = [
  "rc-cpc-cartridge",
  "rc-cpc-snapshot",
  "rc-dsk",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "rc-z80",
  "rc-zx-tape",
  "serde",
@@ -2869,7 +2869,7 @@ dependencies = [
  "rc-d64",
  "rc-d71",
  "rc-d81",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "serde",
 ]
 
@@ -2934,7 +2934,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3227,7 +3227,7 @@ dependencies = [
  "crc32fast",
  "md-cart",
  "rc-m68k",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "rc-z80",
  "serde",
  "sn76489",
@@ -4332,7 +4332,7 @@ dependencies = [
  "crc32fast",
  "neo-set",
  "rc-m68k",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "rc-z80",
  "serde",
  "ym2610",
@@ -4348,6 +4348,16 @@ dependencies = [
  "neogeo",
  "serde",
  "ym2610",
+]
+
+[[package]]
+name = "nes"
+version = "0.1.0"
+dependencies = [
+ "rc-ines",
+ "rc-mos6502",
+ "refharness",
+ "serde",
 ]
 
 [[package]]
@@ -4404,7 +4414,7 @@ version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4899,7 +4909,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d8fae84b431384b68627d0f9b3b1245fcf9f46f6c0e3dc902e9dce64edd1967"
 dependencies = [
  "libc",
- "windows-sys 0.45.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5286,7 +5296,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5512,16 +5522,18 @@ dependencies = [
 [[package]]
 name = "rc-machine"
 version = "0.1.0"
+
+[[package]]
+name = "rc-machine"
+version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c984f022bee44a3589337482b1e6218137d1d2f58b397ebf314b024ce215a28d"
 
 [[package]]
 name = "rc-mos6502"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b0775635fad0c14e34e72f845d875030f8065329470f5e3870cb41e261edd9e7"
+version = "0.1.2"
 dependencies = [
- "rc-machine",
+ "rc-machine 0.1.0",
  "serde",
 ]
 
@@ -5597,7 +5609,7 @@ version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "633cc2a9f757cb1e81efb6c2421a7f76aa16a9f6d312a05a06ff0b343798a987"
 dependencies = [
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "serde",
 ]
 
@@ -5636,7 +5648,7 @@ dependencies = [
  "rc-common",
  "rc-huc6280",
  "rc-m68k",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "rc-mos6502",
  "rc-spc700",
  "rc-w65c816",
@@ -5872,7 +5884,7 @@ dependencies = [
  "png",
  "pok",
  "rc-dsk",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "rc-mos6502",
  "rc-z80",
  "reqwest",
@@ -6015,7 +6027,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6167,7 +6179,7 @@ dependencies = [
  "family-api",
  "genesis",
  "md-cart",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "segacd",
  "serde",
 ]
@@ -6183,7 +6195,7 @@ dependencies = [
  "mcd-asic",
  "mcd-gate-array",
  "rc-m68k",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "rf5c164",
  "serde",
 ]
@@ -6615,7 +6627,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix 1.1.6",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6634,7 +6646,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "230a1b821ccbd75b185820a1f1ff7b14d21da1e442e22c0863ea5f08771a8874"
 dependencies = [
  "rustix 1.1.6",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6643,7 +6655,7 @@ version = "0.1.0"
 dependencies = [
  "family-api",
  "rc-dsk",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "serde",
 ]
 
@@ -7265,7 +7277,7 @@ dependencies = [
  "drive-link",
  "rc-c64-tape",
  "rc-d64",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "rc-mos6502",
  "serde",
  "sha1",
@@ -7285,7 +7297,7 @@ dependencies = [
  "bincode",
  "build-info",
  "family-api",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "rc-mos6502",
  "serde",
  "vic-i",
@@ -7740,7 +7752,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -8428,7 +8440,7 @@ dependencies = [
  "bincode",
  "nec765",
  "rc-dsk",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "rc-sna-snapshot",
  "rc-szx-snapshot",
  "rc-z80",
@@ -8445,7 +8457,7 @@ dependencies = [
  "build-info",
  "family-api",
  "rc-dsk",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "rc-sna-snapshot",
  "rc-szx-snapshot",
  "rc-z80",
@@ -8461,7 +8473,7 @@ name = "zx81"
 version = "0.1.0"
 dependencies = [
  "bincode",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "rc-z80",
  "rc-zx-tape",
  "rc-zx81-snapshot",
@@ -8475,7 +8487,7 @@ version = "0.1.0"
 dependencies = [
  "build-info",
  "family-api",
- "rc-machine",
+ "rc-machine 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "rc-z80",
  "rc-zx-tape",
  "rc-zx81-snapshot",
