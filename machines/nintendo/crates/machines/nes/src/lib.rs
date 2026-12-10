@@ -215,6 +215,11 @@ impl Nes {
         sys.apu.clock_hz = CPU_HZ;
         let mut cpu = Cpu::ricoh_2a03();
         // The reset sequence takes seven cycles; the three fake pushes leave the stack pointer at $FD.
+        if let Some(v) = std::env::var("NES_PPU_START").ok() {
+            let (a, b) = v.split_once(',').unwrap();
+            sys.ppu.scanline = a.parse().unwrap();
+            sys.ppu.dot = b.parse().unwrap();
+        }
         for _ in 0..5 {
             sys.begin_cycle();
             sys.end_cycle();
