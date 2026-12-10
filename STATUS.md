@@ -44,7 +44,7 @@ Mega Man 2 level 1.26, Zelda 1.23, Mega Man 3 1.26 (ours louder), envelope corre
 step by source line, back-step, breakpoints with conditions, memory and port watch, snapshots and states, symbols, `--at` input scripts.
 Added: step out, frame step, run to cursor (debug-ui `/api/step-out`, `/api/frame-step`, `/api/run-to`; zrcp `step-out`, `frame-step`,
 `run-to`), a GDB remote serial protocol stub (`--debugger debug-gdb:port=2331`), named memory spaces (SNES `wram`, `vram`, `cgram`,
-`oam`, `apuram`; NES `ppu`, `oam`, `palette`) and the SNES sound CPU as a second debug CPU (`spc`). See the verification lines at the end.
+`oam`, `apuram`; NES `ppu`, `oam`, `palette`) and the SNES sound CPU as a second debug CPU (`spc`). Verified live (rcdd, SMW): GDB stub steps and reads registers/memory, frame-step, run-to and step-out report correctly, and rcdd (debug off) writes a screenshot byte-identical to rcd at frame 600. A latent bug was fixed on the way: `--debugger` was prescanned but rejected by clap, so no debugger could start.
 
 ## Open items and what was skipped
 
