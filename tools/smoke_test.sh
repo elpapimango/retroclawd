@@ -20,7 +20,7 @@ ROOT="$PWD"
 # Git Bash on Windows: hand native programs (cargo, the app) C:/... style paths.
 command -v cygpath >/dev/null 2>&1 && ROOT="$(cygpath -m "$PWD")"
 
-PROFILE=release; BUILD=1; UPDATE=0; FAMILIES="sinclair,amstrad,commodore"; BUILD_FLAGS=()
+PROFILE=release; BUILD=1; UPDATE=0; FAMILIES="sinclair,amstrad,commodore,nintendo"; BUILD_FLAGS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dev) PROFILE=debug; BUILD_FLAGS+=(--dev); shift ;;
@@ -48,6 +48,12 @@ if [[ -f $C/c128/basiclo-318018-04.bin ]]; then
   cat $C/c128/basiclo-318018-04.bin $C/c128/basichi-318019-04.bin > "$OUT/c128-basic.bin"
 fi
 
+# The Nintendo cases boot commercial cartridges you fetch yourself (`tools/fetch_romm.py software/roms/nes <id>`; never
+# committed). They are copied to short names here because the case arguments are split on spaces.
+NES_ROM="software/roms/nes/Super Mario Bros. (World).nes"; SNES_ROM="software/roms/snes/Super Mario World (USA).sfc"
+[[ -f $NES_ROM ]] && cp "$NES_ROM" "$OUT/smb.nes"
+[[ -f $SNES_ROM ]] && cp "$SNES_ROM" "$OUT/smw.sfc"
+
 # case-name | family | max cycles (or Nf = N frames) | machine + arguments
 CASES=(
   "zx81|sinclair|100f|zx81 --rom $S/zx81/zx81-550-original.rom"
@@ -56,6 +62,8 @@ CASES=(
   "cpc464|amstrad|4000000|cpc464 --rom $A/cpc/cpc464.rom"
   "cpc6128|amstrad|4000000|cpc6128 --rom $A/cpc/cpc6128.rom"
   "c64|commodore|2000000|c64 --rom-kernal $C/c64/kernal-901227-03.bin --rom-basic $C/c64/basic-901226-01.bin --rom-char $C/c64/chargen-901225-01.bin"
+  "nes-smb|nintendo|300f|nes --rom $OUT/smb.nes"
+  "snes-smw|nintendo|600f|snes --rom $OUT/smw.sfc"
   "c128|commodore|6000000|c128 --rom-basic $OUT/c128-basic.bin --rom-kernal $C/c128/kernal-318020-05.bin --rom-char $C/c128/chargen-390059-01.bin --rom-c64-basic $C/c128/basic64-901226-01.bin --rom-c64-kernal $C/c128/kernal64-901227-03.bin"
 )
 
@@ -69,7 +77,7 @@ for entry in "${CASES[@]}"; do
   IFS='|' read -r name fam cycles args <<< "$entry"
   [[ ",$FAMILIES," == *",$fam,"* ]] || continue
   png="$OUT/$name.png"
-  first_rom="$(grep -oE "machines/[^ ]+" <<< "$args" | head -1)"
+  first_rom="$(grep -oE "(machines|target/smoke)/[^ ]+" <<< "$args" | head -1)"
   if [[ -n $first_rom && ! -f $first_rom ]]; then echo "skip  $name: $first_rom not present"; continue; fi
   # shellcheck disable=SC2086
   # "100f" = 100 whole frames (a ROM that HALTs for the next frame, like the ZX81's, needs them); a plain number

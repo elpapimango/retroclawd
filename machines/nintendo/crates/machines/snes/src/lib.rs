@@ -433,6 +433,8 @@ pub struct Snes {
     pub sys: System,
     spc_budget: i64,
     last_clocks: u64,
+    stage: u8,
+    line_base: u64,
 }
 
 impl Snes {
@@ -479,7 +481,18 @@ impl Snes {
         let mut spc = spc700::Cpu::new();
         spc.reset(&mut sys.apu);
         sys.clocks = 0;
-        Snes { cpu, spc, sys, spc_budget: 0, last_clocks: 0 }
+        Snes { cpu, spc, sys, spc_budget: 0, last_clocks: 0, stage: 0, line_base: 0 }
+    }
+
+    /// The reset button: both processors restart from their vectors; RAM and the picture units keep their contents.
+    pub fn reset(&mut self) {
+        self.cpu.reset(&mut self.sys);
+        self.spc.reset(&mut self.sys.apu);
+        self.sys.clocks = 0;
+        self.last_clocks = 0;
+        self.line_base = 0;
+        self.stage = 0;
+        self.sys.line = 0;
     }
 
     pub fn battery_ram(&self) -> &[u8] {
@@ -492,6 +505,45 @@ impl Snes {
     pub fn set_pad(&mut self, port: usize, mask: u16) {
         self.sys.joy[port & 1] = mask;
     }
+    /// A host key by the family's name (`Joy1A`, `Joy2Start`...): false if unknown.
+    pub fn set_key(&mut self, name: &str, pressed: bool) -> bool {
+        let Some(rest) = name.strip_prefix("Joy") else { return false };
+        let (port, button) = rest.split_at(1);
+        let port = match port {
+            "1" => 0,
+            "2" => 1,
+            _ => return false,
+        };
+        // register bits, most significant first: B Y Select Start Up Down Left Right A X L R
+        let bit = match button {
+            "B" => 15,
+            "Y" => 14,
+            "Select" => 13,
+            "Start" => 12,
+            "Up" => 11,
+            "Down" => 10,
+            "Left" => 9,
+            "Right" => 8,
+            "A" => 7,
+            "X" => 6,
+            "L" => 5,
+            "R" => 4,
+            _ => return false,
+        };
+        if pressed {
+            self.sys.joy[port] |= 1 << bit;
+        } else {
+            self.sys.joy[port] &= !(1 << bit);
+        }
+        true
+    }
+
+    /// The picture as 24-bit RGB, `256 x frame_height`.
+    pub fn render_rgb(&self) -> Vec<u8> {
+        let h = self.sys.ppu.frame_height;
+        self.sys.ppu.frame[..256 * h].iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect()
+    }
+
     pub fn take_audio(&mut self) -> Vec<i16> {
         std::mem::take(&mut self.sys.apu.dsp.samples)
     }
@@ -511,26 +563,23 @@ impl Snes {
         }
     }
 
-    /// Runs the CPU to `until` master clocks into the line.
-    fn run_to(&mut self, until: u64) {
-        while self.sys.clocks < until {
-            self.cpu.set_irq(self.sys.irq_flag);
-            if self.sys.nmi_pending_edge {
-                self.sys.nmi_pending_edge = false;
-                self.cpu.trigger_nmi();
-            }
-            if self.cpu.waiting && !self.sys.irq_flag && !self.cpu.nmi_pending {
-                // WAI: idle until the next event; jump to the next interesting clock
-                self.sys.clocks = (self.sys.clocks + 8).min(until.max(self.sys.clocks + 8));
-            } else {
-                self.cpu.step(&mut self.sys);
-            }
-            if self.sys.mdmaen != 0 {
-                self.sys.run_gp_dma();
-            }
-            self.advance_spc();
-            self.check_irq();
+    /// One instruction (or one idle slice while waiting) with the DMA, sound unit and interrupt checks it triggers.
+    fn step_one(&mut self) {
+        self.cpu.set_irq(self.sys.irq_flag);
+        if self.sys.nmi_pending_edge {
+            self.sys.nmi_pending_edge = false;
+            self.cpu.trigger_nmi();
         }
+        if self.cpu.waiting && !self.sys.irq_flag && !self.cpu.nmi_pending {
+            self.sys.clocks += 8;
+        } else {
+            self.cpu.step(&mut self.sys);
+        }
+        if self.sys.mdmaen != 0 {
+            self.sys.run_gp_dma();
+        }
+        self.advance_spc();
+        self.check_irq();
     }
 
     fn check_irq(&mut self) {
@@ -553,15 +602,46 @@ impl Snes {
     /// Runs one frame (262 lines) and leaves the picture in `sys.ppu.frame`.
     pub fn run_frame(&mut self) {
         loop {
-            self.run_line();
-            if self.sys.frame_ready {
-                self.sys.frame_ready = false;
+            let (_, ended) = self.step();
+            if ended {
                 return;
             }
         }
     }
 
-    pub fn run_line(&mut self) {
+    /// One instruction: the master clocks it took and whether the frame ended (vertical blank began) in it.
+    pub fn step(&mut self) -> (u32, bool) {
+        let before = self.sys.clocks + self.line_base;
+        loop {
+            if self.stage == 0 {
+                self.line_start();
+                self.stage = 1;
+            }
+            let target = if self.stage == 1 { 1096 } else { LINE_CLOCKS };
+            if self.sys.clocks >= target {
+                if self.stage == 1 {
+                    self.hblank_start();
+                    self.stage = 2;
+                } else {
+                    self.sys.clocks -= LINE_CLOCKS;
+                    self.last_clocks = self.last_clocks.saturating_sub(LINE_CLOCKS);
+                    self.line_base += LINE_CLOCKS;
+                    self.sys.line += 1;
+                    if self.sys.line >= LINES {
+                        self.sys.line = 0;
+                    }
+                    self.stage = 0;
+                }
+                continue;
+            }
+            self.step_one();
+            let ended = std::mem::take(&mut self.sys.frame_ready);
+            let now = self.sys.clocks + self.line_base;
+            return ((now - before) as u32, ended);
+        }
+    }
+
+    fn line_start(&mut self) {
         let line = self.sys.line;
         let vis = self.sys.ppu.visible_lines();
         self.sys.irq_line_fired = false;
@@ -585,25 +665,17 @@ impl Snes {
             self.sys.frame_ready = true;
             self.sys.frames += 1;
         }
-        let start = self.sys.clocks;
-        let _ = start;
-        let base = self.sys.clocks.min(LINE_CLOCKS);
-        let _ = base;
-        // the line's clock counter: `clocks` runs from 0 at line start; carry over the overshoot
-        self.run_to(1096);
+    }
+
+    fn hblank_start(&mut self) {
+        let line = self.sys.line;
+        let vis = self.sys.ppu.visible_lines();
         self.sys.hvbjoy_hblank = true;
         if (1..=vis).contains(&line) {
             self.sys.ppu.render_line(line as usize);
         }
         if line < vis {
             self.sys.hdma_line();
-        }
-        self.run_to(LINE_CLOCKS);
-        self.sys.clocks -= LINE_CLOCKS;
-        self.last_clocks = self.last_clocks.saturating_sub(LINE_CLOCKS);
-        self.sys.line += 1;
-        if self.sys.line >= LINES {
-            self.sys.line = 0;
         }
     }
 }

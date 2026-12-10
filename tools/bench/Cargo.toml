@@ -1,0 +1,12 @@
+[package]
+name = "rcbench"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[dependencies]
+nes = { path = "../../machines/nintendo/crates/machines/nes" }
+snes = { path = "../../machines/nintendo/crates/machines/snes" }
+sfc = { package = "rc-sfc", version = "0.1" }
+refharness = { path = "../../tests/refharness" }

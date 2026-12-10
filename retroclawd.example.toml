@@ -215,3 +215,12 @@ quit = "ctrl+KC_F12"
 
 # [machines.c64.pads.1]
 # west = "Joy2Fire1"
+
+# Nintendo: no firmware. The cartridge image comes from --rom or here.
+[machines.nes]
+# rom = "software/roms/nes/game.nes"   # iNES / NES 2.0, mappers 0, 1, 2, 3, 4
+# sram = "saves/game.sav"              # battery RAM file (default saves/nes-<hash>.sav); "none" keeps it in memory
+
+[machines.snes]
+# rom = "software/roms/snes/game.sfc"  # LoROM or HiROM, no coprocessor chips
+# sram = "saves/game.srm"              # battery RAM file (default saves/snes-<hash>.sav); "none" keeps it in memory

@@ -13,7 +13,7 @@
 #   --dev        a debug-profile build instead of release
 #   --only X     build just rcd or just rcdd
 #   --features   machine selection, e.g. `home` or `console,arcade` (default: all-machines).
-#                `home` = Sinclair, Amstrad, Commodore, Atari; `console` = Sega, SNK; `arcade` = SNK
+#                `home` = Sinclair, Amstrad, Commodore, Atari; `console` = Sega, SNK, NEC, Nintendo (NES, SNES); `arcade` = SNK
 #   --variant K  build only the single-kind program: rcda (arcade: SNK), rcdc (console: Sega, SNK) or rcdh (home
 #                computers: Sinclair, Amstrad, Commodore, Atari); no debug code, like rcd
 #   --tools      also get the tool suite (rcasm, rcdis, rcdisk, rctape, rcsnap, rcld, rcchd: the separate retroclawd-tools project,

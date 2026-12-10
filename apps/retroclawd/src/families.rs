@@ -71,6 +71,8 @@ pub(crate) fn all() -> Vec<&'static dyn MachineFamily> {
     families.push(pcengine_family_impl::family());
     #[cfg(feature = "nintendo")]
     families.push(nes_family_impl::family());
+    #[cfg(feature = "nintendo")]
+    families.push(snes_family_impl::family());
     families
 }
 

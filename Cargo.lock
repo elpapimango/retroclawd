@@ -5666,6 +5666,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "rcbench"
+version = "0.1.0"
+dependencies = [
+ "nes",
+ "rc-sfc",
+ "refharness",
+ "snes",
+]
+
+[[package]]
 name = "rcdisk"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5905,6 +5915,7 @@ dependencies = [
  "serde_json",
  "sha1",
  "sha2",
+ "snes-family",
  "tempfile",
  "terminal_size",
  "test-family",
@@ -6449,6 +6460,27 @@ name = "sn76489"
 version = "0.1.0"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "snes"
+version = "0.1.0"
+dependencies = [
+ "rc-sfc",
+ "rc-spc700",
+ "rc-w65c816",
+ "refharness",
+]
+
+[[package]]
+name = "snes-family"
+version = "0.1.0"
+dependencies = [
+ "build-info",
+ "family-api",
+ "rc-sfc",
+ "rc-w65c816",
+ "snes",
 ]
 
 [[package]]
