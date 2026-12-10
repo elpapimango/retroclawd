@@ -1,6 +1,6 @@
 # TODO / Roadmap
 
-Updated 2026-12-01.
+Updated 2026-12-09.
 
 This file is the current backlog, not a development diary. Completed implementation detail belongs
 in `CLAUDE.md`, source comments, `CREDITS.md`, and git history.
@@ -20,7 +20,9 @@ Status labels:
   measured: a window, games under load.
 - **Speed work, next:** Atari 8-bit (83-94 frames a second for a 1.8 MHz 6502: profile it), then pixel output (Amiga A1200, Atari ST `Shifter::draw`,
   Mega Drive line renderer). Sprites and the per-instruction app work are done (2026-12-08). CPU cores are only 3-12 % of a machine's time.
-- **One 68k crate?** `rc-mc68000` (68000 only, bus-cycle exact: ST, Genesis, Mega-CD, Neo Geo, A500) and `rc-m68k` (68000-040, instruction level, approximate timing: A1200) are two engines with confusing names. Decide: rename, one crate holding both, or a real merge. Benchmarks first.
+- **One 68k crate: stage 1 DONE 2026-12-09** (`rc-m68k` 0.4: the bus-cycle-exact 68000 engine is its module `m68000`, one `Bus`, one disassembler; `rc-mc68000` yanked). Stage 2 (timing as a type parameter, 0.4.1) under way; stages 3-4 move the 68010-040 into the shared engine (design `retroclawd-core/docs/superpowers/specs/2026-12-08-one-68k-core-design.md`).
+- **BACKLOG (owner, 2026-12-09): machine ids named by maker.** Rename `genesis` to `sega-genesis` and `segacd` to `sega-cd` (`--help`, the machine ids, manifests, docs, saved settings; keep the old ids as accepted aliases for config files and scripts, as was done for other renames; check `tools/speed_test.py` CASES, the scenario manifests and `machines/sega/`).
+- **BACKLOG (owner, 2026-12-09): new machines, in this order of ease.** `sega-mastersystem` (Z80, the Mega Drive's SN76489 and a VDP that is the TMS9918's successor; Game Gear later), then `nintendo-nes` (2A03: `rc-mos6502` already has the Ricoh variant; PPU, APU, mappers) and `nintendo-snes` (65C816 `rc-w65c816`, SPC700 `rc-spc700`, SA-1 and Super FX cores exist in retroclawd-core; PPU, DSP). Games and firmware are on RomM (check platforms, the BIOS needs, and the owner's sets first). Each goes through the `add-machine` playbook (`docs/new-machine-playbook.md`): intake file, hardware facts, scenarios, reference emulator as a black box. The X68000 (68000 and 68030) is the other planned machine and needs the one-68k work.
 - **BACKLOG: video output in `--headless`.** A flag such as `--video-out FILE` that records the run as a video: `.mp4` (H.264 with the
   machine's sound as AAC, through an `ffmpeg` found on PATH or a built-in encoder) and/or an animated PNG (`.apng`, no extra tools), at the
   machine's own frame rate, with `--video-from`/`--video-frames` to pick a stretch (and `--at` actions still working). Same framebuffer and
