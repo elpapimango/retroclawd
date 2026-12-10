@@ -1,0 +1,789 @@
+//! The S-PPU1 and S-PPU2 picture processors, one scanline at a time. Written from the public register documentation (Fullsnes,
+//! the SNES dev wiki): the background modes 0-7, sprites, windows, colour math and the Mode 7 matrix. The picture is drawn
+//! from the state the registers hold when the line's visible part ends, so writes in the horizontal blank (HDMA, IRQ handlers)
+//! apply to the next line. Not drawn yet: hi-res modes 5 and 6 (drawn as 256 wide), pseudo hi-res, interlace.
+
+pub const WIDTH: usize = 256;
+pub const MAX_HEIGHT: usize = 239;
+
+#[derive(Clone, Copy, Default)]
+struct Px {
+    /// 15-bit BGR colour, or 0 with `opaque` false.
+    color: u16,
+    opaque: bool,
+    prio: u8,
+    /// Sprites: the palette number (0-7); only 4-7 take part in colour math.
+    pal: u8,
+}
+
+#[derive(Clone)]
+pub struct Ppu {
+    pub vram: Vec<u16>,
+    pub cgram: [u16; 256],
+    pub oam: [u8; 544],
+    // registers
+    pub inidisp: u8,
+    obsel: u8,
+    oam_addr: u16,
+    oam_reload: u16,
+    oam_latch: u8,
+    oam_priority: bool,
+    bgmode: u8,
+    mosaic: u8,
+    bgsc: [u8; 4],
+    bgnba: [u8; 4],
+    bg_hofs: [u16; 4],
+    bg_vofs: [u16; 4],
+    bg_latch: u8,
+    hofs_latch: u8,
+    vmain: u8,
+    vmaddr: u16,
+    vram_prefetch: u16,
+    m7sel: u8,
+    m7: [u16; 6],
+    m7_latch: u8,
+    mpy: i32,
+    cgadd: u8,
+    cg_latch: u8,
+    cg_second: bool,
+    w12sel: u8,
+    w34sel: u8,
+    wobjsel: u8,
+    wh: [u8; 4],
+    wbglog: u8,
+    wobjlog: u8,
+    tm: u8,
+    ts: u8,
+    tmw: u8,
+    tsw: u8,
+    cgwsel: u8,
+    cgadsub: u8,
+    fixed: [u8; 3],
+    setini: u8,
+    pub range_over: bool,
+    pub time_over: bool,
+    // frame output
+    pub frame: Vec<u32>,
+    pub frame_height: usize,
+    // line buffers
+    bg_line: [[Px; WIDTH]; 4],
+    obj_line: [Px; WIDTH],
+}
+
+impl Default for Ppu {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Sprite sizes (small, large) in pixels by OBSEL bits 5-7.
+const OBJ_SIZES: [(u8, u8); 8] = [(8, 16), (8, 32), (8, 64), (16, 32), (16, 64), (32, 64), (16, 32), (16, 32)];
+
+impl Ppu {
+    pub fn new() -> Ppu {
+        Ppu {
+            vram: vec![0; 0x8000],
+            cgram: [0; 256],
+            oam: [0; 544],
+            inidisp: 0x80,
+            obsel: 0,
+            oam_addr: 0,
+            oam_reload: 0,
+            oam_latch: 0,
+            oam_priority: false,
+            bgmode: 0,
+            mosaic: 0,
+            bgsc: [0; 4],
+            bgnba: [0; 4],
+            bg_hofs: [0; 4],
+            bg_vofs: [0; 4],
+            bg_latch: 0,
+            hofs_latch: 0,
+            vmain: 0,
+            vmaddr: 0,
+            vram_prefetch: 0,
+            m7sel: 0,
+            m7: [0; 6],
+            m7_latch: 0,
+            mpy: 0,
+            cgadd: 0,
+            cg_latch: 0,
+            cg_second: false,
+            w12sel: 0,
+            w34sel: 0,
+            wobjsel: 0,
+            wh: [0; 4],
+            wbglog: 0,
+            wobjlog: 0,
+            tm: 0,
+            ts: 0,
+            tmw: 0,
+            tsw: 0,
+            cgwsel: 0,
+            cgadsub: 0,
+            fixed: [0; 3],
+            setini: 0,
+            range_over: false,
+            time_over: false,
+            frame: vec![0; WIDTH * MAX_HEIGHT],
+            frame_height: 224,
+            bg_line: [[Px::default(); WIDTH]; 4],
+            obj_line: [Px::default(); WIDTH],
+        }
+    }
+
+    pub fn debug_regs(&self) -> String {
+        format!("inidisp {:02x} mode {} tm {:02x} ts {:02x} mosaic {:02x} bgsc {:02x?} nba {:02x?} hofs {:04x?} vofs {:04x?} obsel {:02x} setini {:02x} cgwsel {:02x} cgadsub {:02x}", self.inidisp, self.mode(), self.tm, self.ts, self.mosaic, self.bgsc, self.bgnba, self.bg_hofs, self.bg_vofs, self.obsel, self.setini, self.cgwsel, self.cgadsub)
+    }
+
+    pub fn overscan(&self) -> bool {
+        self.setini & 4 != 0
+    }
+    pub fn visible_lines(&self) -> u16 {
+        if self.overscan() { 239 } else { 224 }
+    }
+    pub fn forced_blank(&self) -> bool {
+        self.inidisp & 0x80 != 0
+    }
+    pub fn brightness(&self) -> u8 {
+        self.inidisp & 15
+    }
+
+    // ---- registers -------------------------------------------------------------------------------------------
+
+    fn vram_increment(&self) -> u16 {
+        match self.vmain & 3 {
+            0 => 1,
+            1 => 32,
+            _ => 128,
+        }
+    }
+
+    fn vram_addr(&self) -> usize {
+        let a = self.vmaddr;
+        let t = match (self.vmain >> 2) & 3 {
+            0 => a,
+            1 => (a & 0xFF00) | ((a & 0x00E0) >> 5) | ((a & 0x001F) << 3),
+            2 => (a & 0xFE00) | ((a & 0x01C0) >> 6) | ((a & 0x003F) << 3),
+            _ => (a & 0xFC00) | ((a & 0x0380) >> 7) | ((a & 0x007F) << 3),
+        };
+        t as usize & 0x7FFF
+    }
+
+    pub fn read(&mut self, reg: u8, open_bus: u8) -> u8 {
+        match reg {
+            0x34..=0x36 => ((self.mpy >> (8 * (reg - 0x34))) & 0xFF) as u8,
+            0x38 => {
+                let a = self.oam_addr as usize & 0x3FF;
+                let b = if a < 0x200 { self.oam[a] } else { self.oam[0x200 + (a & 0x1F)] };
+                self.oam_addr = (self.oam_addr + 1) & 0x3FF;
+                b
+            }
+            0x39 => {
+                let v = self.vram_prefetch as u8;
+                if self.vmain & 0x80 == 0 {
+                    self.vram_prefetch = self.vram[self.vram_addr()];
+                    self.vmaddr = self.vmaddr.wrapping_add(self.vram_increment());
+                }
+                v
+            }
+            0x3A => {
+                let v = (self.vram_prefetch >> 8) as u8;
+                if self.vmain & 0x80 != 0 {
+                    self.vram_prefetch = self.vram[self.vram_addr()];
+                    self.vmaddr = self.vmaddr.wrapping_add(self.vram_increment());
+                }
+                v
+            }
+            0x3B => {
+                let c = self.cgram[self.cgadd as usize];
+                let v = if self.cg_second { (c >> 8) as u8 & 0x7F } else { c as u8 };
+                if self.cg_second {
+                    self.cgadd = self.cgadd.wrapping_add(1);
+                }
+                self.cg_second = !self.cg_second;
+                v
+            }
+            0x3E => 0x01 | if self.range_over { 0x40 } else { 0 } | if self.time_over { 0x80 } else { 0 },
+            _ => open_bus,
+        }
+    }
+
+    pub fn write(&mut self, reg: u8, v: u8) {
+        match reg {
+            0x00 => self.inidisp = v,
+            0x01 => self.obsel = v,
+            0x02 => {
+                self.oam_reload = (self.oam_reload & 0x100) | v as u16;
+                self.oam_addr = self.oam_reload << 1;
+            }
+            0x03 => {
+                self.oam_reload = (self.oam_reload & 0xFF) | ((v as u16 & 1) << 8);
+                self.oam_priority = v & 0x80 != 0;
+                self.oam_addr = self.oam_reload << 1;
+            }
+            0x04 => {
+                let a = self.oam_addr as usize & 0x3FF;
+                if a >= 0x200 {
+                    self.oam[0x200 + (a & 0x1F)] = v;
+                } else if a & 1 == 0 {
+                    self.oam_latch = v;
+                } else {
+                    self.oam[a - 1] = self.oam_latch;
+                    self.oam[a] = v;
+                }
+                self.oam_addr = (self.oam_addr + 1) & 0x3FF;
+            }
+            0x05 => self.bgmode = v,
+            0x06 => self.mosaic = v,
+            0x07..=0x0A => self.bgsc[(reg - 7) as usize] = v,
+            0x0B => {
+                self.bgnba[0] = v & 15;
+                self.bgnba[1] = v >> 4;
+            }
+            0x0C => {
+                self.bgnba[2] = v & 15;
+                self.bgnba[3] = v >> 4;
+            }
+            0x0D..=0x14 => {
+                let bg = ((reg - 0x0D) / 2) as usize;
+                if reg & 1 == 1 {
+                    // horizontal
+                    self.bg_hofs[bg] = ((v as u16) << 8) | (self.bg_latch & !7) as u16 | (self.hofs_latch & 7) as u16;
+                    self.bg_latch = v;
+                    self.hofs_latch = v;
+                    if bg == 0 {
+                        self.m7[4] = (((v as u16) << 8) | self.m7_latch as u16) & 0x1FFF;
+                        self.m7_latch = v;
+                    }
+                } else {
+                    self.bg_vofs[bg] = ((v as u16) << 8) | self.bg_latch as u16;
+                    self.bg_latch = v;
+                    if bg == 0 {
+                        self.m7[5] = (((v as u16) << 8) | self.m7_latch as u16) & 0x1FFF;
+                        self.m7_latch = v;
+                    }
+                }
+            }
+            0x15 => self.vmain = v,
+            0x16 => {
+                self.vmaddr = (self.vmaddr & 0xFF00) | v as u16;
+                self.vram_prefetch = self.vram[self.vram_addr()];
+            }
+            0x17 => {
+                self.vmaddr = (self.vmaddr & 0x00FF) | ((v as u16) << 8);
+                self.vram_prefetch = self.vram[self.vram_addr()];
+            }
+            0x18 => {
+                let a = self.vram_addr();
+                self.vram[a] = (self.vram[a] & 0xFF00) | v as u16;
+                if self.vmain & 0x80 == 0 {
+                    self.vmaddr = self.vmaddr.wrapping_add(self.vram_increment());
+                }
+            }
+            0x19 => {
+                let a = self.vram_addr();
+                self.vram[a] = (self.vram[a] & 0x00FF) | ((v as u16) << 8);
+                if self.vmain & 0x80 != 0 {
+                    self.vmaddr = self.vmaddr.wrapping_add(self.vram_increment());
+                }
+            }
+            0x1A => self.m7sel = v,
+            0x1B..=0x20 => {
+                let i = (reg - 0x1B) as usize;
+                self.m7[i] = ((v as u16) << 8) | self.m7_latch as u16;
+                self.m7_latch = v;
+                if i < 2 {
+                    // the multiplication result: M7A (16 bit signed) times the last byte written to M7B (8 bit signed)
+                }
+                self.mpy = (self.m7[0] as i16 as i32) * (self.m7[1] as i16 >> 8) as i32;
+            }
+            0x21 => {
+                self.cgadd = v;
+                self.cg_second = false;
+            }
+            0x22 => {
+                if !self.cg_second {
+                    self.cg_latch = v;
+                } else {
+                    self.cgram[self.cgadd as usize] = ((v as u16 & 0x7F) << 8) | self.cg_latch as u16;
+                    self.cgadd = self.cgadd.wrapping_add(1);
+                }
+                self.cg_second = !self.cg_second;
+            }
+            0x23 => self.w12sel = v,
+            0x24 => self.w34sel = v,
+            0x25 => self.wobjsel = v,
+            0x26..=0x29 => self.wh[(reg - 0x26) as usize] = v,
+            0x2A => self.wbglog = v,
+            0x2B => self.wobjlog = v,
+            0x2C => self.tm = v,
+            0x2D => self.ts = v,
+            0x2E => self.tmw = v,
+            0x2F => self.tsw = v,
+            0x30 => self.cgwsel = v,
+            0x31 => self.cgadsub = v,
+            0x32 => {
+                let level = v & 31;
+                if v & 0x20 != 0 {
+                    self.fixed[0] = level;
+                }
+                if v & 0x40 != 0 {
+                    self.fixed[1] = level;
+                }
+                if v & 0x80 != 0 {
+                    self.fixed[2] = level;
+                }
+            }
+            0x33 => self.setini = v,
+            _ => {}
+        }
+    }
+
+    // ---- scanline ---------------------------------------------------------------------------------------------
+
+    pub fn mode(&self) -> u8 {
+        self.bgmode & 7
+    }
+
+    fn bpp(&self, bg: usize) -> u8 {
+        match (self.mode(), bg) {
+            (0, _) => 2,
+            (1, 0 | 1) => 4,
+            (1, _) => 2,
+            (2, _) => 4,
+            (3, 0) => 8,
+            (3, _) => 4,
+            (4, 0) => 8,
+            (4, _) => 2,
+            (5, 0) => 4,
+            (5, _) => 2,
+            (6, _) => 4,
+            _ => 8,
+        }
+    }
+
+    pub fn render_line(&mut self, y: usize) {
+        self.frame_height = self.visible_lines() as usize;
+        let row = &mut self.frame[(y - 1) * WIDTH..y * WIDTH];
+        if self.inidisp & 0x80 != 0 {
+            row.fill(0);
+            return;
+        }
+        let mode = self.mode();
+        self.obj_line = [Px::default(); WIDTH];
+        for b in &mut self.bg_line {
+            *b = [Px::default(); WIDTH];
+        }
+        if mode == 7 {
+            self.render_mode7(y);
+        } else {
+            let n = match mode {
+                0 => 4,
+                1 => 3,
+                6 => 1,
+                _ => 2,
+            };
+            for bg in 0..n {
+                self.render_bg(bg, y);
+            }
+        }
+        self.render_objects(y);
+        self.compose(y);
+    }
+
+    fn mosaic_xy(&self, bg: usize, x: usize, y: usize) -> (usize, usize) {
+        if self.mosaic & (1 << bg) != 0 {
+            let m = (self.mosaic >> 4) as usize + 1;
+            (x - x % m, ((y - 1) / m) * m)
+        } else {
+            (x, y - 1)
+        }
+    }
+
+    fn render_bg(&mut self, bg: usize, y: usize) {
+        let bpp = self.bpp(bg);
+        let mode = self.mode();
+        let big = self.bgmode & (0x10 << bg) != 0;
+        let tile_px = if big { 16 } else { 8 };
+        let sc = self.bgsc[bg];
+        let map_base = ((sc & 0xFC) as usize) << 8;
+        let wide = sc & 1 != 0;
+        let tall = sc & 2 != 0;
+        let chr_base = (self.bgnba[bg] as usize) << 12;
+        let words_per_tile = match bpp {
+            2 => 8,
+            4 => 16,
+            _ => 32,
+        };
+        let direct = self.cgwsel & 1 != 0 && bpp == 8 && (mode == 3 || mode == 4);
+        let offset_mode = matches!(mode, 2 | 4 | 6) && bg < 2;
+        let mut line = [Px::default(); WIDTH];
+        for x in 0..WIDTH {
+            let (mx, my) = self.mosaic_xy(bg, x, y);
+            let mut hofs = self.bg_hofs[bg] as usize;
+            let mut vofs = self.bg_vofs[bg] as usize;
+            if offset_mode {
+                let col = (mx + (hofs & 7)) / 8;
+                if col >= 1 {
+                    let (oh, ov) = self.offset_entry(bg, mode, col - 1);
+                    if let Some(h) = oh {
+                        hofs = (hofs & 7) | (h as usize & 0x3F8);
+                    }
+                    if let Some(v) = ov {
+                        vofs = v as usize & 0x3FF;
+                    }
+                }
+            }
+            let px = (mx + hofs) & 0x3FF;
+            let py = (my + vofs) & 0x3FF;
+            let tx = px / tile_px;
+            let ty = py / tile_px;
+            let (mut sx, mut sy) = (0, 0);
+            let map_w = if wide { 64 } else { 32 };
+            let map_h = if tall { 64 } else { 32 };
+            let (tx, ty) = (tx % map_w, ty % map_h);
+            if tx >= 32 {
+                sx = 1;
+            }
+            if ty >= 32 {
+                sy = 1;
+            }
+            let screen = if wide && tall { sx + sy * 2 } else if wide { sx } else if tall { sy } else { 0 };
+            let entry = self.vram[(map_base + screen * 0x400 + (ty % 32) * 32 + (tx % 32)) & 0x7FFF];
+            let hflip = entry & 0x4000 != 0;
+            let vflip = entry & 0x8000 != 0;
+            let mut ix = px % tile_px;
+            let mut iy = py % tile_px;
+            if hflip {
+                ix = tile_px - 1 - ix;
+            }
+            if vflip {
+                iy = tile_px - 1 - iy;
+            }
+            let mut ch = (entry & 0x3FF) as usize;
+            if big {
+                ch += (ix / 8) + (iy / 8) * 16;
+            }
+            let (fx, fy) = (ix % 8, iy % 8);
+            let base = (chr_base + ch * words_per_tile) & 0x7FFF;
+            let c = self.chr_pixel(base, fx, fy, bpp);
+            if c == 0 {
+                continue;
+            }
+            let pal = ((entry >> 10) & 7) as usize;
+            let color = if direct {
+                let c = c as u16;
+                let (p0, p1, p2) = ((pal & 1) as u16, ((pal >> 1) & 1) as u16, ((pal >> 2) & 1) as u16);
+                ((c & 7) << 2 | p0 << 1) | (((c >> 3) & 7) << 2 | p1 << 1) << 5 | ((c >> 6) << 3 | p2 << 2) << 10
+            } else {
+                let idx = match bpp {
+                    2 if mode == 0 => bg * 32 + pal * 4 + c as usize,
+                    2 => pal * 4 + c as usize,
+                    4 => pal * 16 + c as usize,
+                    _ => c as usize,
+                };
+                self.cgram[idx & 255]
+            };
+            line[x] = Px { color, opaque: true, prio: ((entry >> 13) & 1) as u8, pal: 0 };
+        }
+        self.bg_line[bg] = line;
+    }
+
+    /// The offset-per-tile entry of BG3 for tile column `col` (counted from the second tile): (horizontal, vertical) scroll.
+    fn offset_entry(&self, bg: usize, mode: u8, col: usize) -> (Option<u16>, Option<u16>) {
+        let sc = self.bgsc[2];
+        let map_base = ((sc & 0xFC) as usize) << 8;
+        let wide = sc & 1 != 0;
+        let hofs3 = self.bg_hofs[2] as usize;
+        let vofs3 = self.bg_vofs[2] as usize;
+        let tx = ((col * 8 + (hofs3 & !7)) / 8) % if wide { 64 } else { 32 };
+        let ty = (vofs3 / 8) % 32;
+        let screen = if tx >= 32 { 1 } else { 0 };
+        let at = |row: usize| self.vram[(map_base + screen * 0x400 + ((ty + row) % 32) * 32 + (tx % 32)) & 0x7FFF];
+        let flag = 0x2000u16 << bg;
+        if mode == 4 {
+            let e = at(0);
+            if e & flag == 0 {
+                return (None, None);
+            }
+            if e & 0x8000 != 0 { (None, Some(e)) } else { (Some(e), None) }
+        } else {
+            let (h, v) = (at(0), at(1));
+            ((h & flag != 0).then_some(h), (v & flag != 0).then_some(v))
+        }
+    }
+
+    fn chr_pixel(&self, base: usize, fx: usize, fy: usize, bpp: u8) -> u8 {
+        let shift = 7 - fx;
+        let plane = |word: u16, hi: bool| -> u8 {
+            let b = if hi { (word >> 8) as u8 } else { word as u8 };
+            (b >> shift) & 1
+        };
+        let w0 = self.vram[(base + fy) & 0x7FFF];
+        let mut c = plane(w0, false) | plane(w0, true) << 1;
+        if bpp >= 4 {
+            let w1 = self.vram[(base + 8 + fy) & 0x7FFF];
+            c |= plane(w1, false) << 2 | plane(w1, true) << 3;
+        }
+        if bpp == 8 {
+            let w2 = self.vram[(base + 16 + fy) & 0x7FFF];
+            let w3 = self.vram[(base + 24 + fy) & 0x7FFF];
+            c |= plane(w2, false) << 4 | plane(w2, true) << 5 | plane(w3, false) << 6 | plane(w3, true) << 7;
+        }
+        c
+    }
+
+    fn render_mode7(&mut self, y: usize) {
+        let (a, b, c, d) = (self.m7[0] as i16 as i32, self.m7[1] as i16 as i32, self.m7[2] as i16 as i32, self.m7[3] as i16 as i32);
+        let sext13 = |v: u16| ((v as i32) << 19) >> 19;
+        let (cx, cy) = (sext13(self.m7[4]), sext13(self.m7[5]));
+        let (hofs, vofs) = (sext13(self.bg_hofs[0]), sext13(self.bg_vofs[0]));
+        let clip = |v: i32| if v & 0x2000 != 0 { v | !0x3FF } else { v & 0x3FF };
+        let flipx = self.m7sel & 1 != 0;
+        let flipy = self.m7sel & 2 != 0;
+        let wrap = self.m7sel >> 6;
+        let (_, my) = self.mosaic_xy(0, 0, y);
+        let yy = if flipy { 255 - my as i32 } else { my as i32 };
+        let x0 = clip(hofs - cx);
+        let y0 = clip(vofs - cy);
+        let ox = ((a * x0) & !63) + ((b * y0) & !63) + ((b * yy) & !63) + (cx << 8);
+        let oy = ((c * x0) & !63) + ((d * y0) & !63) + ((d * yy) & !63) + (cy << 8);
+        let extbg = self.setini & 0x40 != 0;
+        for x in 0..WIDTH {
+            let (mx, _) = self.mosaic_xy(0, x, y);
+            let xx = if flipx { 255 - mx as i32 } else { mx as i32 };
+            let px = (ox + a * xx) >> 8;
+            let py = (oy + c * xx) >> 8;
+            let outside = !(0..1024).contains(&px) || !(0..1024).contains(&py);
+            let (tile, ix, iy) = if outside {
+                match wrap {
+                    2 => continue, // transparent
+                    3 => (0usize, (px & 7) as usize, (py & 7) as usize),
+                    _ => (self.vram[(((py >> 3) & 127) * 128 + ((px >> 3) & 127)) as usize] as usize & 0xFF, (px & 7) as usize, (py & 7) as usize),
+                }
+            } else {
+                (self.vram[(((py >> 3) & 127) * 128 + ((px >> 3) & 127)) as usize] as usize & 0xFF, (px & 7) as usize, (py & 7) as usize)
+            };
+            let c = (self.vram[(tile * 64 + iy * 8 + ix) & 0x7FFF] >> 8) as u8;
+            if extbg {
+                let col = c & 0x7F;
+                if col != 0 {
+                    self.bg_line[1][x] = Px { color: self.cgram[col as usize], opaque: true, prio: c >> 7, pal: 0 };
+                }
+            }
+            if c != 0 {
+                let color = if self.cgwsel & 1 != 0 {
+                    let c = c as u16;
+                    (c & 7) << 2 | ((c >> 3) & 7) << 7 | (c >> 6) << 13
+                } else {
+                    self.cgram[c as usize]
+                };
+                self.bg_line[0][x] = Px { color, opaque: true, prio: 0, pal: 0 };
+            }
+        }
+    }
+
+    fn render_objects(&mut self, y: usize) {
+        let (small, large) = OBJ_SIZES[(self.obsel >> 5) as usize];
+        let base = ((self.obsel & 7) as usize) << 13;
+        let gap = (((self.obsel >> 3) & 3) as usize + 1) << 12;
+        let first = if self.oam_priority { ((self.oam_reload >> 1) & 127) as usize } else { 0 };
+        let line = y as i32; // scanline number (1 = first visible); a sprite starts on scanline Y+1
+        let mut sprites = Vec::with_capacity(32);
+        for i in 0..128 {
+            let n = (first + i) & 127;
+            let hi = self.oam[0x200 + (n >> 2)] >> ((n & 3) * 2);
+            let is_large = hi & 2 != 0;
+            let (sw, sh) = match self.obsel >> 5 {
+                6 => if is_large { (32, 64) } else { (16, 32) },
+                7 => if is_large { (32, 32) } else { (16, 32) },
+                _ => {
+                    let s = if is_large { large } else { small } as i32;
+                    (s, s)
+                }
+            };
+            let sx = self.oam[n * 4] as i32 | if hi & 1 != 0 { -256 } else { 0 };
+            let sy = (self.oam[n * 4 + 1] as i32 + 1) & 0xFF;
+            let mut row = (line - sy) & 0xFF;
+            if row >= sh || sx + sw <= 0 || sx >= 256 {
+                continue;
+            }
+            if sprites.len() == 32 {
+                self.range_over = true;
+                break;
+            }
+            let attr = self.oam[n * 4 + 3];
+            let vflip = attr & 0x80 != 0;
+            if vflip {
+                row = sh - 1 - row;
+            }
+            sprites.push((n, sx, row, sw, attr));
+        }
+        if sprites.is_empty() {
+            return;
+        }
+        // draw in index order: a lower-numbered sprite wins where two overlap
+        let mut tiles = 0;
+        for &(n, sx, row, sw, attr) in &sprites {
+            let tile = self.oam[n * 4 + 2] as usize | ((attr as usize & 1) << 8);
+            let pal = ((attr >> 1) & 7) as usize;
+            let prio = (attr >> 4) & 3;
+            let hflip = attr & 0x40 != 0;
+            for tcol in 0..(sw / 8) {
+                let tc = if hflip { sw / 8 - 1 - tcol } else { tcol } as usize;
+                let tx = sx + tcol * 8;
+                if tx + 8 <= 0 || tx >= 256 {
+                    continue;
+                }
+                tiles += 1;
+                if tiles > 34 {
+                    self.time_over = true;
+                    return;
+                }
+                let t = (tile & 0x100) | ((((tile >> 4) + (row as usize >> 3)) & 15) << 4) | (((tile & 15) + tc) & 15);
+                let chr = (if t & 0x100 != 0 { base + gap } else { base }) + (t & 0xFF) * 16;
+                for px in 0..8 {
+                    let x = tx + px;
+                    if !(0..256).contains(&x) {
+                        continue;
+                    }
+                    let fx = if hflip { 7 - px } else { px } as usize;
+                    let c = self.chr_pixel(chr & 0x7FFF, fx, row as usize & 7, 4);
+                    if c != 0 && !self.obj_line[x as usize].opaque {
+                        self.obj_line[x as usize] = Px { color: self.cgram[128 + pal * 16 + c as usize], opaque: true, prio, pal: pal as u8 };
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- windows and composition -----------------------------------------------------------------------------
+
+    /// Whether window logic masks layer `layer` (0-3 BG, 4 OBJ, 5 colour) at `x`.
+    fn window_masked(&self, layer: usize, x: usize) -> bool {
+        let sel = match layer {
+            0 | 1 => self.w12sel >> (layer * 4),
+            2 | 3 => self.w34sel >> ((layer - 2) * 4),
+            _ => self.wobjsel >> ((layer - 4) * 4),
+        };
+        let logic = match layer {
+            0..=3 => (self.wbglog >> (layer * 2)) & 3,
+            _ => (self.wobjlog >> ((layer - 4) * 2)) & 3,
+        };
+        let test = |n: usize, inv: bool| -> bool {
+            let (l, r) = (self.wh[n * 2] as usize, self.wh[n * 2 + 1] as usize);
+            (x >= l && x <= r) != inv
+        };
+        let (en1, en2) = (sel & 2 != 0, sel & 8 != 0);
+        match (en1, en2) {
+            (false, false) => false,
+            (true, false) => test(0, sel & 1 != 0),
+            (false, true) => test(1, sel & 4 != 0),
+            (true, true) => {
+                let (a, b) = (test(0, sel & 1 != 0), test(1, sel & 4 != 0));
+                match logic {
+                    0 => a || b,
+                    1 => a && b,
+                    2 => a != b,
+                    _ => a == b,
+                }
+            }
+        }
+    }
+
+    /// The layers (BG 0-3, OBJ 4) with their priority bit, front to back, for the current mode.
+    fn order(&self) -> Vec<(usize, u8)> {
+        let bg3_front = self.bgmode & 8 != 0;
+        match self.mode() {
+            0 => vec![(4, 3), (0, 1), (1, 1), (4, 2), (0, 0), (1, 0), (4, 1), (2, 1), (3, 1), (4, 0), (2, 0), (3, 0)],
+            1 => {
+                if bg3_front {
+                    vec![(2, 1), (4, 3), (0, 1), (1, 1), (4, 2), (0, 0), (1, 0), (4, 1), (4, 0), (2, 0)]
+                } else {
+                    vec![(4, 3), (0, 1), (1, 1), (4, 2), (0, 0), (1, 0), (4, 1), (2, 1), (4, 0), (2, 0)]
+                }
+            }
+            6 => vec![(4, 3), (0, 1), (4, 2), (4, 1), (0, 0), (4, 0)],
+            7 => {
+                if self.setini & 0x40 != 0 {
+                    vec![(4, 3), (4, 2), (1, 1), (4, 1), (0, 0), (4, 0), (1, 0)]
+                } else {
+                    vec![(4, 3), (4, 2), (4, 1), (0, 0), (4, 0)]
+                }
+            }
+            _ => vec![(4, 3), (0, 1), (4, 2), (1, 1), (4, 1), (0, 0), (4, 0), (1, 0)],
+        }
+    }
+
+    fn pick(&self, order: &[(usize, u8)], enabled: u8, window_mask: u8, x: usize) -> (u16, usize, bool) {
+        for &(layer, prio) in order {
+            if enabled & (1 << layer) == 0 {
+                continue;
+            }
+            let px = if layer == 4 { self.obj_line[x] } else { self.bg_line[layer][x] };
+            if !px.opaque || px.prio != prio {
+                continue;
+            }
+            if window_mask & (1 << layer) != 0 && self.window_masked(layer, x) {
+                continue;
+            }
+            // objects with palettes 0-3 take no part in colour math
+            let math = layer != 4 || px.pal >= 4;
+            return (px.color, layer, math);
+        }
+        (self.cgram[0], 5, true)
+    }
+
+    fn compose(&mut self, y: usize) {
+        let order = self.order();
+        let bright = (self.inidisp & 15) as u32;
+        let tm = self.tm & 0x1F;
+        let ts = self.ts & 0x1F;
+        let fixed = (self.fixed[0] as u16) | (self.fixed[1] as u16) << 5 | (self.fixed[2] as u16) << 10;
+        let (clip_mode, prevent_mode) = ((self.cgwsel >> 6) & 3, (self.cgwsel >> 4) & 3);
+        let add_sub = self.cgwsel & 2 != 0;
+        let mut out = [0u32; WIDTH];
+        for (x, o) in out.iter_mut().enumerate() {
+            let (main, layer, math_ok) = self.pick(&order, tm, self.tmw, x);
+            let in_color_window = self.window_masked(5, x);
+            let region = |m: u8| match m {
+                0 => false,
+                1 => !in_color_window,
+                2 => in_color_window,
+                _ => true,
+            };
+            let mut color = main;
+            if region(clip_mode) {
+                color = 0;
+            }
+            let layer_bit = if layer == 5 { 0x20 } else { 1 << layer };
+            if self.cgadsub & layer_bit != 0 && math_ok && !region(prevent_mode) {
+                let (sub, sub_layer, _) = if add_sub { self.pick(&order, ts, self.tsw, x) } else { (fixed, 5, true) };
+                let sub = if add_sub && sub_layer == 5 { fixed } else { sub };
+                let halve = self.cgadsub & 0x40 != 0 && !(add_sub && sub_layer == 5);
+                let subtract = self.cgadsub & 0x80 != 0;
+                let mut res = 0u16;
+                for ch in 0..3 {
+                    let a = ((color >> (ch * 5)) & 31) as i32;
+                    let b = ((sub >> (ch * 5)) & 31) as i32;
+                    let mut v = if subtract { a - b } else { a + b };
+                    if halve {
+                        v >>= 1;
+                    }
+                    res |= (v.clamp(0, 31) as u16) << (ch * 5);
+                }
+                color = res;
+            }
+            let (r, g, b) = ((color & 31) as u32, ((color >> 5) & 31) as u32, ((color >> 10) & 31) as u32);
+            let scale = |c: u32| {
+                let c5 = (c * bright + 7) / 15;
+                (c5 << 3) | (c5 >> 2)
+            };
+            *o = scale(r) << 16 | scale(g) << 8 | scale(b);
+        }
+        let h = self.visible_lines() as usize;
+        self.frame_height = h;
+        self.frame[(y - 1) * WIDTH..y * WIDTH].copy_from_slice(&out);
+    }
+}
