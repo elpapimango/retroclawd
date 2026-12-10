@@ -1,11 +1,11 @@
 ---
 name: add-machine
-description: Add a new retro machine end to end to retroclawd with no questions. Use whenever a machine or console is added. Updates tools and crates first, validates against black-box reference emulators and test media, adds debugging to the debug-enabled executable, and records every decision.
+description: Add a new retro machine end to end to retroclawd with no questions. Use whenever a machine or console is added. Updates tools and crates first, validates against black-box reference emulators and test media, adds debugging to the debug-enabled executable, benchmarks the machine, and records every decision.
 ---
 
 # add-machine
 
-Goal: one run produces a bootable, validated, debuggable machine. Never ask the user questions. Decide with the defaults, record each decision in `docs/decisions/<machine>.md` (one line: decision, reason), and continue. The task prompt names the machine, its chips, the reference emulators and the test media. Where the prompt is silent, use the defaults below.
+Goal: one run produces a bootable, validated, debuggable, benchmarked machine. Never ask the user questions. Decide with the defaults, record each decision in `docs/decisions/<machine>.md` (one line: decision, reason), and continue. The task prompt names the machine, its chips, the reference emulators, the test media and the speed targets. Where the prompt is silent, use the defaults below.
 
 ## Rules
 1. Clean room. Write cores from public hardware documentation and test ROMs. Never copy code from anywhere.
@@ -13,14 +13,15 @@ Goal: one run produces a bootable, validated, debuggable machine. Never ask the 
 3. Pin every reference emulator by name, version and file hash in the decisions log.
 4. When our output disagrees with a reference, decide using the test ROM's expected result or the hardware documentation. A reference can be wrong.
 5. Never commit ROMs, firmware, emulator binaries or secrets. Tests read paths from environment variables and skip when they are unset. Commit only hashes and expected outputs.
-6. Order is fixed: shared CPU and format crates, then publish, then the tools, then the machine plugin, then debugging.
+6. Order is fixed: shared CPU and format crates, then publish, then the tools, then the machine plugin, then debugging, then the bench.
 7. Publishing is permanent. Dry-run on a clean tree first, and publish only after tests, clippy and fmt pass. Use semver.
 8. Debugging lives only in the debug-enabled executable, behind a feature flag. Debug features must not change emulation output when off.
-9. Each validation stage must pass before the next begins.
-10. If a blocker stops one part, skip only that part and finish the rest. Report blockers at the end.
+9. The bench lives in its own tool, runs in release builds only, and uses a fixed workload. Record the machine and build with every result. Never lower a target to pass it.
+10. Each validation stage must pass before the next begins.
+11. If a blocker stops one part, skip only that part and finish the rest. Report blockers at the end.
 
 ## Steps
-1. **Survey.** Read the repo's guidance files, the README and TODO, the closest existing family under the machines directory, and the build and smoke-test scripts. Confirm which shared crate repo is current. Inventory the existing debugger before adding anything.
+1. **Survey.** Read the repo's guidance files, the README and TODO, the closest existing family under the machines directory, and the build and smoke-test scripts. Confirm which shared crate repo is current. Inventory the existing debugger and any existing bench before adding anything.
 2. **Reference harness.** Build a harness that drives a reference emulator through its public interface. It records per-frame video hashes, per-frame audio hashes and memory dumps for a given media file and input script, and can replay that script against our emulator. Check it against a test with a known result before relying on it.
 3. **Crates.** Add or confirm the CPU, chip and format crates the machine needs. Unit-test each, run its instruction test suites, then publish in dependency order.
 4. **Tools.** Update the toolchain to the new crate versions so it can assemble, disassemble, package and inspect the new machine's code and media. Add round-trip tests against local media. Point dependencies at published versions.
@@ -28,8 +29,9 @@ Goal: one run produces a bootable, validated, debuggable machine. Never ask the 
 6. **Test media.** Fetch test media and firmware from the media server named in the prompt, into the configured local directories. Record hashes in the test manifest.
 7. **Validation ladder.** CPU instruction tests, then timing and video (compare frame hashes to the reference, reporting the first divergent frame), then audio (compare to the reference), then a commercial title reaching its title screen headless, matching the reference over the boot sequence, then smoke-test hashes.
 8. **Debugging.** Add only the missing debug features to the debug-enabled executable, from this list: execution control (step into, step over, step out, run to cursor, frame-step), breakpoints and watchpoints with conditions, register, memory and video-memory viewers, disassembly with symbols from the link map, call stack, per-instruction trace log, snapshot save and restore, deterministic input replay, and a GDB-style remote stub. Check that the boot test matches with debug features on and off. Use the debugger on every validation failure and record the finding.
-9. **Wire up.** Register the machine in the build script, the example config, the smoke test (with recorded hashes) and the README machine table.
-10. **Finish.** Write `STATUS.md` listing what passes, what is skipped and why, plus reference versions and the decisions log path.
+9. **Bench.** Build the bench tool. It reports, per machine, emulated frames per second relative to real time, mean and worst frame time, and peak memory, using a fixed commercial title and a fixed input script. Time the same workload on the reference emulator for context. Apply the speed targets from the prompt, or default to real-time speed with worst frame time under 16 ms. Record results and the machine and build they came from. If a target is missed, record the cause and do not lower the target.
+10. **Wire up.** Register the machine in the build script, the example config, the smoke test (with recorded hashes) and the README machine table.
+11. **Finish.** Write `STATUS.md` listing what passes, what is skipped and why, plus reference versions, bench results and the decisions log path.
 
 ## Done when
 - The build script builds the plugin.
@@ -37,5 +39,6 @@ Goal: one run produces a bootable, validated, debuggable machine. Never ask the 
 - The smoke test boots the machine to its recorded hashes.
 - Reference comparisons are recorded with versions and divergence points.
 - The debug-enabled executable builds, and its debug features do not change output when disabled.
+- The bench runs and its results are recorded against the targets.
 - Every changed crate is published and the tools use the published versions.
-- The decisions log and `STATUS.md` are current.
+- The decisions log, bench record and `STATUS.md` are current.
