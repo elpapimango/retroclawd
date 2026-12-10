@@ -59,14 +59,14 @@ CASES=(
   "c128|commodore|6000000|c128 --rom-basic $OUT/c128-basic.bin --rom-kernal $C/c128/kernal-318020-05.bin --rom-char $C/c128/chargen-390059-01.bin --rom-c64-basic $C/c128/basic64-901226-01.bin --rom-c64-kernal $C/c128/kernal64-901227-03.bin"
   # Families whose firmware comes from firmware.toml (--firmware auto). These cases are skipped unless that family's roms
   # folder exists, and they have no baseline hash until someone with the ROMs runs --update. The cycle counts are
-  # starting values, not measured ones. PC Engine (HuCards need no firmware) has no case: it needs a game dump.
-  "atari-800xl|atari|2000000|atari-800xl --firmware auto"
+  # measured on the first --update (2026-12-10), each from a picture looked at. Games named romm:<id> come from the RomM server. PC Engine (HuCards need no firmware) has no case: it needs a game dump.
+  "atari-800xl|atari|2000000|atari-800xl --rom-os machines/atari/roms/atarixl/altirraos_xl.rom --rom-basic machines/atari/roms/atarixl/altirra_basic.rom"
   "atari-st|atari|4000000|atari-st --firmware auto"
   "amiga-500|amiga|4000000|amiga-500 --firmware auto"
-  "genesis|sega|100f|genesis --firmware auto"
-  "segacd|sega|100f|segacd --firmware auto"
-  "neogeo|snk|100f|neogeo --firmware auto"
-  "pcengine-cd|nec|100f|pcengine-cd --firmware auto"
+  "genesis|sega|600f|genesis --firmware auto --rom romm:6761"
+  "segacd|sega|3000f|segacd --firmware auto"
+  "neogeo|snk|600f|neogeo --firmware auto --rom romm:7017"
+  "pcengine-cd|nec|300f|pcengine-cd --firmware auto --disc machines/nec/software/cd/sfz.chd"
 )
 
 declare -A OLD
@@ -81,6 +81,7 @@ for entry in "${CASES[@]}"; do
   png="$OUT/$name.png"
   first_rom="$(grep -oE "machines/[^ ]+" <<< "$args" | head -1 || true)"
   if [[ -n $first_rom && ! -f $first_rom ]]; then echo "skip  $name: $first_rom not present"; continue; fi
+  if [[ $args == *"romm:"* && ( -z ${ROMM_URL:-} || -z ${ROMM_TOKEN:-} ) ]]; then echo "skip  $name: needs a RomM server (ROMM_URL, ROMM_TOKEN)"; continue; fi
   if [[ -z $first_rom && $args == *"--firmware auto"* && ! -d machines/$fam/roms ]]; then echo "skip  $name: machines/$fam/roms not present"; continue; fi
   # shellcheck disable=SC2086
   # "100f" = 100 whole frames (a ROM that HALTs for the next frame, like the ZX81's, needs them); a plain number
