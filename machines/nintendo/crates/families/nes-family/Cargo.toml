@@ -1,0 +1,21 @@
+[package]
+name = "nes-family"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "nes_family_impl"
+
+[dependencies]
+build-info = { path = "../../../../../shared/crates/build-info" }
+family-api = { path = "../../../../../shared/crates/family-api" }
+mos6502 = { package = "rc-mos6502", version = "0.1.2" }
+nes = { path = "../../machines/nes" }
+
+[build-dependencies]
+build-info = { path = "../../../../../shared/crates/build-info" }
+
+[features]
+# Reserved: the debug build forwards its feature here like the other families.
+debug = []

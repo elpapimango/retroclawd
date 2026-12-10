@@ -4361,6 +4361,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nes-family"
+version = "0.1.0"
+dependencies = [
+ "build-info",
+ "family-api",
+ "nes",
+ "rc-mos6502",
+]
+
+[[package]]
 name = "nix"
 version = "0.31.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5880,6 +5890,7 @@ dependencies = [
  "file-loader",
  "game-config",
  "neogeo-family",
+ "nes-family",
  "pcengine-family",
  "png",
  "pok",

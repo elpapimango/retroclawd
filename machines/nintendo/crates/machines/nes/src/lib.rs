@@ -264,6 +264,82 @@ impl Nes {
         self.last_cycles
     }
 
+    /// One CPU instruction, and whether the frame ended in it (the PPU reached the start of vertical blank).
+    pub fn step_frame(&mut self) -> (u32, bool) {
+        let c = self.step();
+        let end = self.sys.ppu.frame_done;
+        self.sys.ppu.frame_done = false;
+        (c, end)
+    }
+
+    /// CPU cycles until the PPU's next start of vertical blank (scanline 241, dot 1), for the host's frame budget.
+    pub fn cycles_to_frame_end(&self) -> u32 {
+        let p = &self.sys.ppu;
+        let now = p.scanline as i64 * 341 + p.dot as i64;
+        let end = 241 * 341 + 1;
+        let dots = if end > now { end - now } else { 262 * 341 - now + end };
+        (dots as u32).div_ceil(3)
+    }
+
+    /// Side-effect-free read for debuggers (the PPU and APU registers read as zero).
+    pub fn peek(&self, addr: u16) -> u8 {
+        match addr {
+            0..=0x1FFF => self.sys.ram[addr as usize & 0x7FF],
+            0x4018..=0xFFFF => self.sys.cart.cpu_read(addr).unwrap_or(0),
+            _ => 0,
+        }
+    }
+
+    /// Sets a controller button by the host's key name (`Joy1A`, `Joy2Start`, ...); false when the name is not a key.
+    pub fn set_key(&mut self, name: &str, pressed: bool) -> bool {
+        let Some(rest) = name.strip_prefix("Joy") else { return false };
+        let (port, button) = match rest.split_at_checked(1) {
+            Some(("1", b)) => (0, b),
+            Some(("2", b)) => (1, b),
+            _ => return false,
+        };
+        let bit = match button {
+            "A" => button::A,
+            "B" => button::B,
+            "Select" => button::SELECT,
+            "Start" => button::START,
+            "Up" => button::UP,
+            "Down" => button::DOWN,
+            "Left" => button::LEFT,
+            "Right" => button::RIGHT,
+            _ => return false,
+        };
+        if pressed {
+            self.sys.pads[port] |= bit;
+        } else {
+            self.sys.pads[port] &= !bit;
+        }
+        true
+    }
+
+    /// The cartridge's battery-backed RAM, if it has a battery.
+    pub fn battery_ram(&self) -> Option<&[u8]> {
+        self.sys.cart.battery.then(|| self.sys.cart.wram())
+    }
+
+    /// Restores battery-backed RAM saved earlier (a shorter or longer file fills what fits).
+    pub fn set_battery_ram(&mut self, data: &[u8]) {
+        let w = self.sys.cart.wram_mut();
+        let n = w.len().min(data.len());
+        w[..n].copy_from_slice(&data[..n]);
+    }
+
+    /// The picture as packed RGB24 (256 x 240).
+    pub fn render_rgb(&self) -> Vec<u8> {
+        let pal = palette::argb();
+        let mut out = Vec::with_capacity(WIDTH * HEIGHT * 3);
+        for &p in &self.sys.ppu.frame {
+            let c = pal[p as usize & 0x1FF];
+            out.extend_from_slice(&[(c >> 16) as u8, (c >> 8) as u8, c as u8]);
+        }
+        out
+    }
+
     /// Runs until the PPU reaches the start of vertical blank.
     pub fn run_frame(&mut self) {
         self.sys.ppu.frame_done = false;

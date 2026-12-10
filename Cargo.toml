@@ -75,6 +75,7 @@ members = [
   "rctools/crates/rc-suite",
   "tests/refharness",
   "machines/nintendo/crates/machines/nes",
+  "machines/nintendo/crates/families/nes-family",
   "crates/families/test-family",
   "crates/formats/game-config",
   "crates/formats/app-config",
