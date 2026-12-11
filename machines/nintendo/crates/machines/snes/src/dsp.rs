@@ -23,7 +23,29 @@ fn rate_hit(counter: u32, rate: usize) -> bool {
     (counter + offset).is_multiple_of(period)
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+use serde::{Deserialize, Serialize};
+
+/// kernel[phase] = the four taps for a fractional position phase/256 between samples 1 and 2
+fn gauss_table() -> Vec<[i32; 4]> {
+    let sigma = 0.62f64;
+    (0..256)
+        .map(|p| {
+            let f = p as f64 / 256.0;
+            let w: Vec<f64> = [1.0 + f, f, 1.0 - f, 2.0 - f]
+                .iter()
+                .map(|d| (-(d * d) / (2.0 * sigma * sigma)).exp())
+                .collect();
+            let sum: f64 = w.iter().sum();
+            let mut t = [0i32; 4];
+            for i in 0..4 {
+                t[i] = (w[i] / sum * 2048.0).round() as i32;
+            }
+            t
+        })
+        .collect()
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 enum EnvMode {
     Attack,
     Decay,
@@ -31,7 +53,7 @@ enum EnvMode {
     Release,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 struct Voice {
     brr_addr: u16,
     brr_pos: u8,
@@ -69,8 +91,9 @@ impl Voice {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Dsp {
+    #[serde(with = "crate::state::array")]
     pub regs: [u8; 128],
     voices: [Voice; 8],
     counter: u32,
@@ -82,6 +105,7 @@ pub struct Dsp {
     echo_len_left: u32,
     fir_hist: [[i32; 2]; 8],
     fir_pos: usize,
+    #[serde(skip, default = "gauss_table")]
     gauss: Vec<[i32; 4]>,
     pub samples: Vec<i16>,
 }
@@ -94,23 +118,6 @@ impl Default for Dsp {
 
 impl Dsp {
     pub fn new() -> Dsp {
-        // kernel[phase] = the four taps for a fractional position phase/256 between samples 1 and 2
-        let sigma = 0.62f64;
-        let gauss = (0..256)
-            .map(|p| {
-                let f = p as f64 / 256.0;
-                let w: Vec<f64> = [1.0 + f, f, 1.0 - f, 2.0 - f]
-                    .iter()
-                    .map(|d| (-(d * d) / (2.0 * sigma * sigma)).exp())
-                    .collect();
-                let sum: f64 = w.iter().sum();
-                let mut t = [0i32; 4];
-                for i in 0..4 {
-                    t[i] = (w[i] / sum * 2048.0).round() as i32;
-                }
-                t
-            })
-            .collect();
         let mut regs = [0u8; 128];
         regs[0x6C] = 0xE0; // muted, echo writes off, reset
         Dsp {
@@ -125,9 +132,20 @@ impl Dsp {
             echo_len_left: 0,
             fir_hist: [[0; 2]; 8],
             fir_pos: 0,
-            gauss,
+            gauss: gauss_table(),
             samples: Vec::new(),
         }
+    }
+
+    /// Whether the fields a saved state sets are inside what the sound code indexes with.
+    pub fn check_state(&self) -> Result<(), String> {
+        if self.fir_pos >= 8 {
+            return Err("the echo filter position is out of range".to_string());
+        }
+        if self.samples.len() > 1 << 20 {
+            return Err("too many unplayed samples".to_string());
+        }
+        Ok(())
     }
 
     pub fn read(&self, addr: u8) -> u8 {

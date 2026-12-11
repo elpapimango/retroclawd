@@ -25,7 +25,7 @@ with a test ROM or the hardware documentation, the test ROM or documentation dec
 - `ppu.rs` draws a line at H-blank from the register state then (modes 0-7 without hi-res, sprites, windows, colour math,
   mosaic, offset-per-tile). `dsp.rs` is the S-DSP (BRR, envelopes, noise, pitch modulation, echo with FIR); its Gaussian
   kernel is computed, not the console's table. `apu.rs` has the SPC700's 64 KB, ports, timers and the documented 64-byte IPL.
-- LoROM and HiROM only: no DSP-n, SuperFX, SA-1, S-DD1; no hi-res or interlace output; no save states.
+- LoROM and HiROM only: no DSP-n, SuperFX, SA-1, S-DD1; no hi-res or interlace output. Save states (2026-12-11, `state.rs`): `RCST` envelope, bincode payload, ROM CRC check, fuzz test; the ROM and the host's buttons are not saved.
 - Dev examples in `crates/machines/snes/examples/` (`regs`, `where`, `pcs`, `spctrace`, `spchist`, `ports`, `inidisp`, `probe`, `dump`) print
   register state, the loops a game is stuck in, sound-CPU traces and port traffic. `Snes::record_spc` and `Apu::trace_ports` feed them.
 - Debugger spaces: `main`, `wram`, `vram`, `cgram`, `oam`, `apuram`; second CPU `spc` (registers, memory, disassembly).

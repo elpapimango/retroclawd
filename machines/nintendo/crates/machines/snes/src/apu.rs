@@ -2,6 +2,7 @@
 //! the 64-byte boot ROM (the documented IPL: it waits for the main CPU's upload handshake at ports 0-3).
 
 use crate::dsp::Dsp;
+use serde::{Deserialize, Serialize};
 
 /// The IPL boot ROM, as documented in the public hardware references.
 pub const IPL: [u8; 64] = [
@@ -11,7 +12,9 @@ pub const IPL: [u8; 64] = [
     0xF6, 0xDA, 0x00, 0xBA, 0xF4, 0xC4, 0xF4, 0xDD, 0x5D, 0xD0, 0xDB, 0x1F, 0x00, 0x00, 0xC0, 0xFF,
 ];
 
+#[derive(Serialize, Deserialize)]
 pub struct Apu {
+    #[serde(with = "crate::state::boxed")]
     pub ram: Box<[u8; 65536]>,
     pub dsp: Dsp,
     pub cpu_to_apu: [u8; 4],
@@ -26,11 +29,18 @@ pub struct Apu {
     dsp_acc: u32,
     /// Dev aid: when set, every access to the four ports is appended to `port_log` as `(who, port, value)` with `who` one of
     /// `W` (main CPU wrote), `R` (main CPU read), `w` (sound CPU wrote), `r` (sound CPU read).
+    #[serde(skip)]
     pub trace_ports: bool,
+    #[serde(skip)]
     pub port_log: Vec<(char, u8, u8)>,
 }
 
 impl Apu {
+    /// Whether the fields a saved state sets are inside what the sound unit indexes with.
+    pub fn check_state(&self) -> Result<(), String> {
+        self.dsp.check_state()
+    }
+
     pub fn new() -> Apu {
         Apu {
             ram: Box::new([0; 65536]),

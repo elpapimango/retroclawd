@@ -1,14 +1,16 @@
 //! The Super Nintendo / Super Famicom: 65C816 (`rc-w65c816`), S-PPU, S-SMP (`rc-spc700`) with the S-DSP, DMA and HDMA,
 //! LoROM / HiROM cartridges. Timing is kept per bus access (6, 8 or 12 master clocks by region) and the picture is drawn a
-//! scanline at a time. Not done: coprocessor cartridges (DSP-n, SuperFX, SA-1), hi-res output, interlace, save states.
+//! scanline at a time. Not done: coprocessor cartridges (DSP-n, SuperFX, SA-1), hi-res output, interlace. Save states: `state`.
 #![forbid(unsafe_code)]
 
 pub mod apu;
 pub mod dsp;
 pub mod ppu;
+pub mod state;
 
 use apu::Apu;
 use ppu::Ppu;
+use serde::{Deserialize, Serialize};
 use sfc::{Mapping, Sfc};
 use w65c816::Cpu;
 
@@ -17,6 +19,7 @@ pub const LINE_CLOCKS: u64 = 1364;
 pub const LINES: u16 = 262;
 pub const SAMPLE_RATE: u32 = 32_000;
 
+#[derive(Serialize, Deserialize)]
 struct DmaChannel {
     ctrl: u8,
     dest: u8,
@@ -48,9 +51,13 @@ impl DmaChannel {
     }
 }
 
+#[derive(Serialize, Deserialize)]
 pub struct System {
+    /// The cartridge is not part of a state (a state carries a checksum of it).
+    #[serde(skip)]
     rom: Vec<u8>,
     sram: Vec<u8>,
+    #[serde(skip, default = "default_mapping")]
     mapping: Mapping,
     wram: Vec<u8>,
     pub ppu: Ppu,
@@ -94,6 +101,10 @@ pub struct System {
     hvbjoy_hblank: bool,
     pub frame_ready: bool,
     pub frames: u64,
+}
+
+fn default_mapping() -> Mapping {
+    Mapping::LoRom
 }
 
 /// The DRAM refresh: where in the line it starts (master clocks) and how long the processor waits.
@@ -141,6 +152,32 @@ fn rom_speed_clocks(bank: u8, addr: u16, memsel: u8) -> u64 {
 }
 
 impl System {
+    fn mapping_id(&self) -> u8 {
+        match self.mapping {
+            Mapping::LoRom => 0,
+            Mapping::HiRom => 1,
+            Mapping::ExHiRom => 2,
+        }
+    }
+
+    /// Whether a loaded state fits this machine and the fields it sets are inside what the code indexes with.
+    fn check_state(&self, s: &System) -> Result<(), String> {
+        if s.sram.len() != self.sram.len() {
+            return Err("the battery RAM has another size".to_string());
+        }
+        if s.wram.len() != self.wram.len() {
+            return Err("the work RAM has another size".to_string());
+        }
+        if s.wram_addr > 0x1FFFF {
+            return Err("the work RAM address is out of range".to_string());
+        }
+        if s.line >= LINES {
+            return Err("the scanline is out of range".to_string());
+        }
+        s.ppu.check_state(&self.ppu)?;
+        s.apu.check_state()
+    }
+
     fn rom_byte(&self, bank: u8, addr: u16) -> Option<u8> {
         let len = self.rom.len();
         if len == 0 {
@@ -696,6 +733,16 @@ impl Snes {
             record_spc: false,
             spc_history: Default::default(),
         }
+    }
+
+    /// The machine's changing state as an `RCST` blob (see `state`).
+    pub fn save_state(&self) -> Vec<u8> {
+        state::save(self)
+    }
+
+    /// Loads a blob made by `save_state` of the same cartridge; on an error the machine is unchanged.
+    pub fn load_state(&mut self, bytes: &[u8]) -> Result<(), String> {
+        state::load(self, bytes)
     }
 
     /// The reset button: both processors restart from their vectors; RAM and the picture units keep their contents.
