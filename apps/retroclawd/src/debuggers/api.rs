@@ -90,6 +90,14 @@ pub enum DebuggerHostCommand {
         over: bool,
     },
     BackstepInstruction,
+    /// Run until the current subroutine returns.
+    StepOut,
+    /// Run to the end of the current frame.
+    FrameStep,
+    /// Run until the program counter reaches `address`.
+    RunToAddress {
+        address: Addr,
+    },
     ResetMachine,
     KeyEvent {
         key: String,

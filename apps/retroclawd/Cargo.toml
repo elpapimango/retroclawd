@@ -46,6 +46,8 @@ neogeo-family = { path = "../../machines/snk/crates/families/neogeo-family", opt
 sega-family = { path = "../../machines/sega/crates/families/sega-family", optional = true }
 amiga-family = { path = "../../machines/amiga/crates/families/amiga-family", optional = true }
 pcengine-family = { path = "../../machines/nec/crates/families/pcengine-family", optional = true }
+nes-family = { path = "../../machines/nintendo/crates/families/nes-family", optional = true }
+snes-family = { path = "../../machines/nintendo/crates/families/snes-family", optional = true }
 tiny_http = { version = "0.12", optional = true }
 tracing-subscriber = { version = "0.3", features = ["fmt", "time"], optional = true }
 
@@ -56,7 +58,7 @@ default = ["all-machines"]
 all-machines = ["home", "console", "arcade"]
 # The machines, by kind. A family feature links that family's machines into the program.
 home = ["sinclair", "amstrad", "commodore", "atari", "amiga"]
-console = ["sega", "snk", "nec"]
+console = ["sega", "snk", "nec", "nintendo"]
 arcade = ["snk"]
 # The single-kind programs: rcda (arcade), rcdc (console), rcdh (home). Build each with `--no-default-features`
 # and its own feature (tools/build_all.sh --variant a|c|h does); a variant that finds a machine of another kind
@@ -71,15 +73,17 @@ atari = ["dep:atari-st-family", "dep:atari-8bit-family"]
 snk = ["dep:neogeo-family"]
 sega = ["dep:sega-family"]
 nec = ["dep:pcengine-family"]
+nintendo = ["dep:nes-family", "dep:snes-family"]
 amiga = ["dep:amiga-family"]
 # Everything for developing: the debuggers and every trace/diagnostic hook in the program and the machines.
 debug = [
-    "debug-ui", "debug-zrcp", "debug-log", "machine/debug",
+    "debug-ui", "debug-zrcp", "debug-gdb", "debug-log", "machine/debug",
     "zx81-family?/debug", "zx-spectrum-family?/debug", "cpc-family?/debug",
-    "atari-st-family?/debug", "sega-family?/debug", "neogeo-family?/debug", "pcengine-family?/debug", "amiga-family?/debug",
+    "atari-st-family?/debug", "sega-family?/debug", "neogeo-family?/debug", "pcengine-family?/debug", "amiga-family?/debug", "nes-family?/debug", "snes-family?/debug",
 ]
 debug-ui = ["dep:tiny_http", "dep:pok"]
 debug-zrcp = []
+debug-gdb = []
 debug-log = ["dep:tracing-subscriber"]
 profiling = ["bevy/trace_tracy"]
 

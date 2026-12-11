@@ -1,0 +1,11 @@
+# Fixed input for the bench (RetroPad names, see tests/refharness): press Start on frame 120 to leave the title screen,
+# then hold Right and tap A (jump) now and then.
+120 start
+130
+200 right
+260 right,a
+275 right
+330 right,a
+345 right
+400 right,a
+415 right

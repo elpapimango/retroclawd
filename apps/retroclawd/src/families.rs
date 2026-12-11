@@ -11,7 +11,8 @@ use family_api::MachineFamily;
         feature = "atari",
         feature = "amiga",
         feature = "sega",
-        feature = "nec"
+        feature = "nec",
+        feature = "nintendo"
     )
 ))]
 compile_error!(
@@ -32,7 +33,12 @@ compile_error!(
 );
 #[cfg(all(
     feature = "variant-home",
-    any(feature = "sega", feature = "snk", feature = "nec")
+    any(
+        feature = "sega",
+        feature = "snk",
+        feature = "nec",
+        feature = "nintendo"
+    )
 ))]
 compile_error!(
     "rcdh is the home-computer-only program: build it with --no-default-features --features variant-home"
@@ -68,6 +74,10 @@ pub(crate) fn all() -> Vec<&'static dyn MachineFamily> {
     families.push(sega_family_impl::family());
     #[cfg(feature = "nec")]
     families.push(pcengine_family_impl::family());
+    #[cfg(feature = "nintendo")]
+    families.push(nes_family_impl::family());
+    #[cfg(feature = "nintendo")]
+    families.push(snes_family_impl::family());
     families
 }
 

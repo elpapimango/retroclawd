@@ -223,6 +223,11 @@ struct SourceBreakpointBody {
 }
 
 #[derive(serde::Deserialize)]
+struct RunToBody {
+    addr: Addr,
+}
+
+#[derive(serde::Deserialize)]
 struct BreakpointBody {
     addr: Addr,
     #[serde(default)]
@@ -486,6 +491,34 @@ fn handle_request(mut request: tiny_http::Request, host: &HostBridge, instance_i
                 Err(e) => respond_error(request, e),
             }
         }
+        (Method::Post, "/api/step-out") => {
+            let result = host_command(host, instance_id, DebuggerHostCommand::StepOut);
+            match expect_ack(result) {
+                Ok(()) => respond_ok(request),
+                Err(e) => respond_error(request, e),
+            }
+        }
+        (Method::Post, "/api/frame-step") => {
+            let result = host_command(host, instance_id, DebuggerHostCommand::FrameStep);
+            match expect_ack(result) {
+                Ok(()) => respond_ok(request),
+                Err(e) => respond_error(request, e),
+            }
+        }
+        (Method::Post, "/api/run-to") => match read_body_json::<RunToBody>(&mut request) {
+            Ok(body) => {
+                let result = host_command(
+                    host,
+                    instance_id,
+                    DebuggerHostCommand::RunToAddress { address: body.addr },
+                );
+                match expect_ack(result) {
+                    Ok(()) => respond_ok(request),
+                    Err(e) => respond_error(request, e),
+                }
+            }
+            Err(e) => respond_error(request, e),
+        },
         (Method::Post, "/api/backstep") => {
             let result = host_command(host, instance_id, DebuggerHostCommand::BackstepInstruction);
             match expect_ack(result) {

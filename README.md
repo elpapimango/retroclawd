@@ -33,6 +33,7 @@ Machines:
 | Sega | Mega Drive / Genesis (cartridges, lock-on, J-Cart, EEPROM); Mega-CD (real BIOS, `.cue`/`.iso`/`.chd` discs) | 68000, Z80 |
 | SNK | Neo Geo (MVS and AES sets, memory card, backup RAM) | 68000, Z80 |
 | NEC | PC Engine / TurboGrafx-16 (HuCards, backup unit, SuperGrafx); CD-ROM² and Super CD-ROM² (no Arcade Card) | HuC6280 |
+| Nintendo | NES / Famicom (mappers 0-4); Super Nintendo / Super Famicom (LoROM, HiROM, no coprocessor chips) | 2A03, 65C816 + SPC700 |
 
 The CPU cores (Z80, validated with ZEXALL/ZEXDOC; NMOS 6502 with the illegal opcodes, validated with Klaus
 Dormann's and Tom Seddon's suites; 68000, validated against SingleStepTests) and the chips several families share
@@ -111,7 +112,7 @@ for their own leading subcommand-like argument. Machine ids are the machines lin
 program (`rcd -lm` prints the list): `zx81`, `zx-spectrum`, `zx-spectrum-128`, `zx-spectrum-2a3`, `cpc464`,
 `cpc664`, `cpc6128`, `cpc464plus`, `cpc6128plus`, `gx4000`, `c64`, `c128`, `vic20`, `atari-800`, `atari-800xl`,
 `atari-65xe`, `atari-130xe`, `amiga-500`, `amiga-1200`, `atari-st`, `atari-mega-st`, `atari-ste`, `genesis`, `segacd`, `neogeo`, `pcengine`,
-`pcengine-cd`. The machine (and every other setting)
+`pcengine-cd`, `nes`, `snes`. The machine (and every other setting)
 can also come entirely from `--game-config`/`retroclawd.toml` -- see
 **Machine-specific options** below -- so `rcd cpc6128 --disk
 game.dsk` works with no `--rom` flag at all once that machine's ROM path is
@@ -194,6 +195,8 @@ rcd segacd --firmware auto --disc game.cue             # the real Mega-CD BIOS; 
 rcd neogeo --firmware auto --rom romm:7017             # a set as .zip or romm:<id>; the system set neogeo.zip by --firmware auto
 rcd pcengine --rom game.pce                            # HuCards, no firmware; --supergrafx, --backup-ram
 rcd pcengine-cd --firmware auto --disc game.chd        # System Card by --firmware auto (--system-card 1|2|3); press Run to start
+rcd nes --rom game.nes                                 # iNES / NES 2.0, mappers 0-4; battery RAM in saves/nes-<hash>.sav
+rcd snes --rom game.sfc                                # LoROM / HiROM, no coprocessors; battery RAM in saves/snes-<hash>.sav
 ```
 
 The Atari ST family has save states, floppy and hard-disk writing, an accurate (`--execution-mode accurate`) mode that follows every

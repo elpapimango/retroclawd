@@ -1795,6 +1795,34 @@ fn handle_command(
             ))?;
             Ok(CommandOutcome::Reply("OK".to_string()))
         }
+        "step-out" | "cpu-step-out" | "so" => {
+            expect_ack(host_command(
+                host,
+                instance_id,
+                DebuggerHostCommand::StepOut,
+            ))?;
+            Ok(CommandOutcome::Reply("OK".to_string()))
+        }
+        "frame-step" | "step-frame" | "fs" => {
+            expect_ack(host_command(
+                host,
+                instance_id,
+                DebuggerHostCommand::FrameStep,
+            ))?;
+            Ok(CommandOutcome::Reply("OK".to_string()))
+        }
+        "run-to" | "run-to-cursor" | "rt" => {
+            let Some(token) = args.first() else {
+                return Err("run-to requires an address".to_string());
+            };
+            let address = u64::from(parse_u16(token)?);
+            expect_ack(host_command(
+                host,
+                instance_id,
+                DebuggerHostCommand::RunToAddress { address },
+            ))?;
+            Ok(CommandOutcome::Reply("OK".to_string()))
+        }
         "backstep" | "step-back" | "cpu-step-back" => {
             expect_ack(host_command(
                 host,
@@ -3015,6 +3043,9 @@ mod tests {
                         | DebuggerHostCommand::FollowPc
                         | DebuggerHostCommand::StepOverInstruction
                         | DebuggerHostCommand::StepLine { .. }
+                        | DebuggerHostCommand::StepOut
+                        | DebuggerHostCommand::FrameStep
+                        | DebuggerHostCommand::RunToAddress { .. }
                         | DebuggerHostCommand::BackstepInstruction
                         | DebuggerHostCommand::ClearAllBreakpoints
                         | DebuggerHostCommand::SetBreakpointCondition { .. }
