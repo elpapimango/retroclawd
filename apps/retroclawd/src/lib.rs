@@ -31,6 +31,7 @@ mod program;
 mod romm;
 mod scripted;
 mod version;
+mod video_out;
 use std::collections::{HashMap, HashSet};
 use std::env;
 use std::ffi::OsString;
@@ -477,6 +478,26 @@ struct CommonArgs {
     /// be checked for a tone's frequency or for silence.
     #[arg(long, value_name = "FILE", requires = "frames")]
     dump_audio: Option<String>,
+    /// With `--frames`: record the run as a video at the machine's own frame rate. The extension picks the format: `.apng`
+    /// (animated PNG, lossless, no sound), `.avi` (Motion JPEG with the machine's sound, no outside tool) or `.mp4` (H.264 and
+    /// AAC, needs `ffmpeg` on PATH).
+    #[arg(long, value_name = "FILE", requires = "frames")]
+    video_out: Option<String>,
+    /// With `--video-out`: the first frame to record (the run before it still happens).
+    #[arg(
+        long,
+        value_name = "FRAME",
+        default_value_t = 0,
+        requires = "video_out"
+    )]
+    video_from: u32,
+    /// With `--video-out`: how many frames to record (default: to the end of the run).
+    #[arg(long, value_name = "N", requires = "video_out")]
+    video_frames: Option<u32>,
+    /// With `--video-out`: enlarge the picture by this whole factor (nearest neighbour), for players that show a 256 pixel
+    /// wide picture as a postage stamp.
+    #[arg(long, value_name = "N", default_value_t = 1, value_parser = clap::value_parser!(u32).range(1..=8), requires = "video_out")]
+    video_scale: u32,
     /// With `--frames`: each time the program counter reaches `ADDR` (e.g. a text-output routine such as the CPC's
     /// `0xBB5A`), append the low byte of register `REG` (`A`, ...) to `FILE`: a transcript of what a test program printed,
     /// readable even when the text scrolls off the screen. `--capture-at 0xBB5A:A=out.txt`.
@@ -3188,6 +3209,40 @@ fn run_headless(
         let mut cycles = 0u64;
         let mut audio: Vec<f32> = Vec::new();
         let mut captured: Vec<u8> = Vec::new();
+        // `--video-out`: the frames from `--video-from` on, as many as `--video-frames` (default: to the end)
+        let video_end = args
+            .video_frames
+            .map_or(frames, |n| args.video_from.saturating_add(n).min(frames));
+        let mut video = match &args.video_out {
+            None => None,
+            Some(path) if args.video_from >= video_end => {
+                eprintln!(
+                    "--video-out {path}: --video-from {} leaves no frame to record in a run of {frames}",
+                    args.video_from
+                );
+                return ExitCode::FAILURE;
+            }
+            Some(path) => {
+                let rate = machine.frame_rate();
+                let format = machine::Machine::audio_format(&machine);
+                match video_out::VideoWriter::create(
+                    path,
+                    u64::from(video_end - args.video_from),
+                    (rate.num, rate.den),
+                    video_out::AudioSpec {
+                        channels: u16::from(format.channels),
+                        sample_rate: format.sample_rate,
+                    },
+                    args.video_scale,
+                ) {
+                    Ok(w) => Some(w),
+                    Err(e) => {
+                        eprintln!("{e}");
+                        return ExitCode::FAILURE;
+                    }
+                }
+            }
+        };
         for frame in 0..frames {
             actions.run_due(frame, &mut machine);
             if let Some(t) = typing.as_mut()
@@ -3208,8 +3263,34 @@ fn run_headless(
                     false
                 }),
             };
-            if args.dump_audio.is_some() {
-                audio.extend(machine.drain_audio());
+            let recording = video.is_some() && (args.video_from..video_end).contains(&frame);
+            if args.dump_audio.is_some() || recording || video.is_some() {
+                let played = machine.drain_audio();
+                if recording && let Some(writer) = video.as_mut() {
+                    let Some((width, height, rgb)) = machine.render_frame() else {
+                        eprintln!("no video output implemented for {machine_id} yet");
+                        return ExitCode::FAILURE;
+                    };
+                    if let Err(e) = writer.push(width, height, &rgb, &played) {
+                        eprintln!("{e}");
+                        return ExitCode::FAILURE;
+                    }
+                }
+                if args.dump_audio.is_some() {
+                    audio.extend(played);
+                }
+            }
+        }
+        if let (Some(writer), Some(path)) = (video.take(), &args.video_out) {
+            match writer.finish() {
+                Ok(()) => println!(
+                    "wrote {} frames of video to {path}",
+                    video_end - args.video_from
+                ),
+                Err(e) => {
+                    eprintln!("{e}");
+                    return ExitCode::FAILURE;
+                }
             }
         }
         if let Some(path) = &args.dump_audio {
@@ -3918,6 +3999,53 @@ mod tests {
         };
         assert!(try_parse(&["--headless", "--dump-audio", "a.wav"]).is_err());
         assert!(try_parse(&["--headless", "--frames", "5", "--dump-audio", "a.wav"]).is_ok());
+    }
+
+    #[test]
+    fn video_out_needs_frames_and_its_options_need_video_out() {
+        let try_parse = |flags: &[&str]| {
+            let mut argv = vec!["retroclawd", "zx81"];
+            argv.extend_from_slice(flags);
+            CommonArgs::try_parse_from(argv)
+        };
+        assert!(try_parse(&["--headless", "--video-out", "a.avi"]).is_err());
+        let ok = try_parse(&[
+            "--headless",
+            "--frames",
+            "9",
+            "--video-out",
+            "a.avi",
+            "--video-from",
+            "2",
+            "--video-frames",
+            "4",
+            "--video-scale",
+            "3",
+        ])
+        .unwrap();
+        assert_eq!(
+            (ok.video_from, ok.video_frames, ok.video_scale),
+            (2, Some(4), 3)
+        );
+        assert!(try_parse(&["--headless", "--frames", "9", "--video-from", "2"]).is_err());
+        assert!(
+            try_parse(&[
+                "--headless",
+                "--frames",
+                "9",
+                "--video-out",
+                "a.avi",
+                "--video-scale",
+                "0"
+            ])
+            .is_err()
+        );
+        assert_eq!(
+            try_parse(&["--headless", "--frames", "9", "--video-out", "a.avi"])
+                .unwrap()
+                .video_scale,
+            1
+        );
     }
 
     fn frames_is_headless_only_and_excludes_max_cycles() {

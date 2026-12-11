@@ -94,50 +94,6 @@ pub(crate) fn group_by_kind<'a>(
         .collect()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn machines_are_listed_by_kind_in_their_own_order() {
-        let groups = group_by_kind([
-            "c64",
-            "sega-genesis",
-            "zx81",
-            "gx4000",
-            "amiga-500",
-            "sega-cd",
-        ]);
-        assert_eq!(
-            groups,
-            vec![
-                ("home computers", vec!["c64", "zx81", "amiga-500"]),
-                ("consoles", vec!["sega-genesis", "gx4000", "sega-cd"]),
-            ]
-        );
-    }
-
-    #[test]
-    fn a_kind_without_a_machine_has_no_heading() {
-        assert_eq!(
-            group_by_kind(["pcengine", "nes"]),
-            vec![("consoles", vec!["pcengine", "nes"])]
-        );
-        assert!(group_by_kind([]).is_empty());
-    }
-
-    #[test]
-    fn the_neo_geo_is_a_console_except_in_the_arcade_program() {
-        let expected = if cfg!(feature = "variant-arcade") {
-            MachineKind::Arcade
-        } else {
-            MachineKind::Console
-        };
-        assert_eq!(machine_kind("neogeo"), expected);
-        assert_eq!(machine_kind("atari-st"), MachineKind::Home);
-    }
-}
-
 /// Every machine family this build contains.
 #[allow(unused_mut, clippy::vec_init_then_push)]
 pub(crate) fn all() -> Vec<&'static dyn MachineFamily> {
@@ -221,4 +177,48 @@ pub(crate) fn firmware_manifests() -> Vec<(&'static str, &'static str)> {
         include_str!("../../../machines/nec/firmware.toml"),
     ));
     manifests
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn machines_are_listed_by_kind_in_their_own_order() {
+        let groups = group_by_kind([
+            "c64",
+            "sega-genesis",
+            "zx81",
+            "gx4000",
+            "amiga-500",
+            "sega-cd",
+        ]);
+        assert_eq!(
+            groups,
+            vec![
+                ("home computers", vec!["c64", "zx81", "amiga-500"]),
+                ("consoles", vec!["sega-genesis", "gx4000", "sega-cd"]),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_kind_without_a_machine_has_no_heading() {
+        assert_eq!(
+            group_by_kind(["pcengine", "nes"]),
+            vec![("consoles", vec!["pcengine", "nes"])]
+        );
+        assert!(group_by_kind([]).is_empty());
+    }
+
+    #[test]
+    fn the_neo_geo_is_a_console_except_in_the_arcade_program() {
+        let expected = if cfg!(feature = "variant-arcade") {
+            MachineKind::Arcade
+        } else {
+            MachineKind::Console
+        };
+        assert_eq!(machine_kind("neogeo"), expected);
+        assert_eq!(machine_kind("atari-st"), MachineKind::Home);
+    }
 }

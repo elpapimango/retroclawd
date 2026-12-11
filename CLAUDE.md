@@ -100,6 +100,8 @@ It keeps exact half-waves in slow TED timer clocks and rejects unsupported or
 malformed headers, inconsistent sizes and oversized payloads. No C16/Plus4
 Machine, Host media route or hardware cassette playback is implemented yet.
 
+**Headless video (2026-12-11):** `rcd <machine> --headless --frames N --video-out FILE` (`.apng`, `.avi` with sound, `.mp4` through `ffmpeg`; `--video-from`, `--video-frames`, `--video-scale`): `apps/retroclawd/src/video_out.rs`.
+
 ## Keymaps and typed characters (2026-10-30)
 
 `assets/keymaps/{uk,us,es,de,fr,sv,no,da}.toml` and `us-c64.toml` ship inside the program (`apps/retroclawd/src/builtin_keymaps.rs`, selected by
