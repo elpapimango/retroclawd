@@ -29,6 +29,7 @@ Machines:
 | Amstrad | CPC464, CPC664, CPC6128, CPC464+/6128+, GX4000 | Z80 |
 | Commodore | VIC-20; C64, C128 (8502 and Z80, 40/80 columns), 1541/1570/1571/1581 drives | 6502, 6510/8502, Z80 |
 | Atari | 800/800XL/65XE/130XE; ST, Mega ST, STE (floppies, ACSI hard disks, Blitter, DMA sound) | 6502, 68000 |
+| Amiga | Amiga 500 and 1200 (early: Kickstart 1.3 boots to the insert-disk screen; no disk DMA, sound, keyboard or mouse yet, see `machines/amiga/README.md`) | 68000 |
 | Sega | Mega Drive / Genesis (cartridges, lock-on, J-Cart, EEPROM); Mega-CD (real BIOS, `.cue`/`.iso`/`.chd` discs) | 68000, Z80 |
 | SNK | Neo Geo (MVS and AES sets, memory card, backup RAM) | 68000, Z80 |
 | NEC | PC Engine / TurboGrafx-16 (HuCards, backup unit, SuperGrafx); CD-ROM² and Super CD-ROM² (no Arcade Card) | HuC6280 |
@@ -67,7 +68,7 @@ cargo build --release -p retroclawd --bin rcdd --features debug --target-dir tar
 ```
 
 Smaller builds pick their machines by cargo feature: `--no-default-features --features home` (Sinclair, Amstrad,
-Commodore, Atari), `console` (Sega, SNK, NEC), `arcade` (SNK), or one family (`sinclair`, `amstrad`, `commodore`, `atari`,
+Commodore, Atari, Amiga), `console` (Sega, SNK, NEC), `arcade` (SNK), or one family (`sinclair`, `amstrad`, `commodore`, `atari`, `amiga`,
 `sega`, `snk`, `nec`). The separate `rcdd` target folder keeps both builds cached. `tools/build_all.sh --variant a|c|h` builds the
 single-kind programs `rcda` (arcade), `rcdc` (console) and `rcdh` (home computers).
 
@@ -77,7 +78,7 @@ The repository is one cargo workspace:
 |---|---|
 | `apps/retroclawd` | the application (`rcd`, `rcdd`) |
 | `shared/` | the shared crates: `machine`, `family-api` (the typed machine protocol), the Z80, 6502 and 68000 cores, AY-3-8910, uPD765A, WD1770, `.dsk`, tape formats |
-| `machines/<family>/` | `sinclair`, `amstrad`, `commodore`, `atari`, `sega`, `snk`, `nec`: machines, chips, formats, ROM tables (`firmware.toml`), documentation, scenario manifests; `roms/` and `software/` hold your own, git-ignored dumps |
+| `machines/<family>/` | `sinclair`, `amstrad`, `commodore`, `atari`, `amiga`, `sega`, `snk`, `nec`: machines, chips, formats, ROM tables (`firmware.toml`), documentation, scenario manifests; `roms/` and `software/` hold your own, git-ignored dumps |
 | `crates/` | app-only crates (configuration files, file loading, POK cheats) |
 | `rctools/` | the scenario runner and integration suites that drive `rcdd` (the command-line tools are their own project, see Tools) |
 | `tools/` | build, smoke-test and check scripts |
@@ -110,7 +111,7 @@ cpc6128 --rom machines/amstrad/roms/cpc/cpc6128.rom`), the same convention `git`
 for their own leading subcommand-like argument. Machine ids are the machines linked into the
 program (`rcd -lm` prints the list): `zx81`, `zx-spectrum`, `zx-spectrum-128`, `zx-spectrum-2a3`, `cpc464`,
 `cpc664`, `cpc6128`, `cpc464plus`, `cpc6128plus`, `gx4000`, `c64`, `c128`, `vic20`, `atari-800`, `atari-800xl`,
-`atari-65xe`, `atari-130xe`, `atari-st`, `atari-mega-st`, `atari-ste`, `genesis`, `segacd`, `neogeo`, `pcengine`,
+`atari-65xe`, `atari-130xe`, `amiga-500`, `amiga-1200`, `atari-st`, `atari-mega-st`, `atari-ste`, `genesis`, `segacd`, `neogeo`, `pcengine`,
 `pcengine-cd`, `nes`, `snes`. The machine (and every other setting)
 can also come entirely from `--game-config`/`retroclawd.toml` -- see
 **Machine-specific options** below -- so `rcd cpc6128 --disk
