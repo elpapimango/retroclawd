@@ -4354,6 +4354,8 @@ dependencies = [
 name = "nes"
 version = "0.1.0"
 dependencies = [
+ "bincode",
+ "crc32fast",
  "rc-ines",
  "rc-mos6502",
  "refharness",

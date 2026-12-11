@@ -5,9 +5,11 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 
 [dependencies]
-mos6502 = { package = "rc-mos6502", version = "0.1.1" }
+mos6502 = { package = "rc-mos6502", version = "0.1.3" }
 ines = { package = "rc-ines", version = "0.1" }
 serde = { version = "1", features = ["derive"] }
+bincode = { version = "2", features = ["serde"] }
+crc32fast = "1"
 
 [dev-dependencies]
 refharness = { path = "../../../../../tests/refharness" }

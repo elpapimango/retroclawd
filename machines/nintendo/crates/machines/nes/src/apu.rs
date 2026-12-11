@@ -1,6 +1,8 @@
 //! The 2A03's sound unit: two pulse channels, triangle, noise and DMC, the frame counter, and the non-linear mixer. Written
 //! from the nesdev wiki's register and timing descriptions. `tick` runs one CPU cycle.
 
+use serde::{Deserialize, Serialize};
+
 const LENGTHS: [u8; 32] = [
     10, 254, 20, 2, 40, 4, 80, 6, 160, 8, 60, 10, 14, 12, 26, 14, 12, 16, 24, 18, 48, 20, 96, 22,
     192, 24, 72, 26, 16, 28, 32, 30,
@@ -22,7 +24,7 @@ const TRIANGLE: [u8; 32] = [
     13, 14, 15,
 ];
 
-#[derive(Default, Clone)]
+#[derive(Default, Clone, Serialize, Deserialize)]
 struct Envelope {
     start: bool,
     looping: bool,
@@ -58,7 +60,7 @@ impl Envelope {
     }
 }
 
-#[derive(Default, Clone)]
+#[derive(Default, Clone, Serialize, Deserialize)]
 struct Pulse {
     ones_complement: bool,
     enabled: bool,
@@ -123,7 +125,7 @@ impl Pulse {
     }
 }
 
-#[derive(Default, Clone)]
+#[derive(Default, Clone, Serialize, Deserialize)]
 struct Triangle {
     enabled: bool,
     control: bool,
@@ -136,7 +138,7 @@ struct Triangle {
     length: u8,
 }
 
-#[derive(Default, Clone)]
+#[derive(Default, Clone, Serialize, Deserialize)]
 struct Noise {
     enabled: bool,
     env: Envelope,
@@ -148,7 +150,7 @@ struct Noise {
     length: u8,
 }
 
-#[derive(Default, Clone)]
+#[derive(Default, Clone, Serialize, Deserialize)]
 struct Dmc {
     irq_enable: bool,
     irq: bool,
@@ -172,7 +174,7 @@ struct Dmc {
 /// reference's (Mesen's output was 1.23-1.26 times ours at the earlier 64000, with the same envelope).
 const OUTPUT_GAIN: f64 = 51200.0;
 
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Apu {
     p1: Pulse,
     p2: Pulse,
@@ -204,6 +206,21 @@ impl Default for Apu {
 }
 
 impl Apu {
+    /// Whether the fields a saved state sets are inside what the channels index with.
+    pub fn check_state(&self) -> Result<(), String> {
+        let pulse_ok = |p: &Pulse| p.duty < 4 && p.step < 8;
+        if !pulse_ok(&self.p1) || !pulse_ok(&self.p2) {
+            return Err("a pulse channel's duty or step is out of range".to_string());
+        }
+        if self.tri.step >= 32 {
+            return Err("the triangle's step is out of range".to_string());
+        }
+        if self.samples.len() > 1 << 20 {
+            return Err("too many unplayed samples".to_string());
+        }
+        Ok(())
+    }
+
     pub fn new() -> Apu {
         let mut a = Apu {
             p1: Pulse {

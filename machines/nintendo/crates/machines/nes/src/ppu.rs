@@ -2,13 +2,14 @@
 //! the registers, the `v`/`t`/`x`/`w` scroll registers, the background fetch pattern and the sprite rules.
 
 use crate::cart::Cart;
+use serde::{Deserialize, Serialize};
 
 pub const WIDTH: usize = 256;
 pub const HEIGHT: usize = 240;
 const READ_CANCEL_WINDOW: u64 = 2;
 const WRITE_CANCEL_WINDOW: u64 = 2;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
 struct Sprite {
     x: u8,
     attr: u8,
@@ -17,6 +18,7 @@ struct Sprite {
     zero: bool,
 }
 
+#[derive(Serialize, Deserialize)]
 pub struct Ppu {
     // registers
     ctrl: u8,
@@ -29,7 +31,9 @@ pub struct Ppu {
     w: bool,
     read_buffer: u8,
     open_bus: u8,
+    #[serde(with = "crate::state::bytes")]
     pub oam: [u8; 256],
+    #[serde(with = "crate::state::bytes")]
     pub vram: [u8; 4096],
     pub palette: [u8; 32],
     // position
@@ -71,6 +75,20 @@ impl Default for Ppu {
 }
 
 impl Ppu {
+    /// Whether the fields a saved state sets are inside what the picture code indexes with.
+    pub fn check_state(&self) -> Result<(), String> {
+        if self.scanline > 261 || self.dot > 340 {
+            return Err("the picture position is out of range".to_string());
+        }
+        if self.sprite_count > self.sprites.len() {
+            return Err("more sprites than a line holds".to_string());
+        }
+        if self.frame.len() != WIDTH * HEIGHT {
+            return Err("the picture has the wrong size".to_string());
+        }
+        Ok(())
+    }
+
     pub fn new() -> Ppu {
         Ppu {
             ctrl: 0,
