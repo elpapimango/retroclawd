@@ -67,6 +67,10 @@ Added: step out, frame step, run to cursor (debug-ui `/api/step-out`, `/api/fram
   from a newer toolchain); the crates added here (`nes`, `snes`, both families, `refharness`, `rcbench`) are clean, fmt is clean everywhere.
 - Super Mario Kart (DSP-1) and the 58 `CHIP__*` / MSU-1 PeterLemon ROMs are not run.
 
+## Oracle numbers (2026-12-11, shift 0, 900 frames, bsnes 115 with neutral video options)
+
+Frames equal to bsnes: A Link to the Past 899 (frame 83 differs), Super Mario World 398 (first divergence frame 303), Super Metroid 576 (first divergence 476), HelloWorld 225 of 240 (first divergence frame 5; its fade-in leads by one frame, cause open). Open items and their order: TODO.md, "NES / SNES handoff".
+
 ## Blockers met
 
 None blocked a deliverable. RomM had no test ROMs (test ROMs came from public GitHub repositories, see the decisions log); the
