@@ -2,8 +2,9 @@
 //! Written from the nesdev wiki's register descriptions; nothing here comes from another emulator's source.
 
 use ines::{Ines, Mirroring as InesMirroring};
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Mirror {
     Horizontal,
     Vertical,
@@ -12,7 +13,7 @@ pub enum Mirror {
     FourScreen,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 enum Chip {
     Nrom,
     Mmc1 {
@@ -60,7 +61,67 @@ pub struct Cart {
 #[derive(Debug)]
 pub struct Unsupported(pub u16);
 
+/// What a cartridge holds that changes while it runs: the mapper chip, the mirroring, battery or work RAM and CHR RAM. The
+/// PRG and CHR ROM are not part of it (a state carries a CRC of them instead).
+#[derive(Serialize, Deserialize)]
+pub struct CartState {
+    chip: Chip,
+    mirror: Mirror,
+    wram: Vec<u8>,
+    /// The CHR memory when it is RAM, else empty.
+    chr_ram: Vec<u8>,
+}
+
 impl Cart {
+    /// A checksum of the ROM contents and the board: the machine a state belongs to.
+    pub fn identity(&self) -> u32 {
+        let mut h = crc32fast::Hasher::new();
+        h.update(&self.mapper.to_le_bytes());
+        h.update(&self.prg);
+        if !self.chr_ram {
+            h.update(&self.chr);
+        }
+        h.finalize()
+    }
+
+    pub fn save_state(&self) -> CartState {
+        CartState {
+            chip: self.chip.clone(),
+            mirror: self.mirror,
+            wram: self.wram.clone(),
+            chr_ram: if self.chr_ram {
+                self.chr.clone()
+            } else {
+                Vec::new()
+            },
+        }
+    }
+
+    /// Takes a saved cartridge state; refuses one from another board (the mapper chip, the memory sizes).
+    pub fn check_state(&self, s: &CartState) -> Result<(), String> {
+        if std::mem::discriminant(&s.chip) != std::mem::discriminant(&self.chip) {
+            return Err("the state has another mapper chip".to_string());
+        }
+        if s.wram.len() != self.wram.len() {
+            return Err("the state has another size of work RAM".to_string());
+        }
+        let ram = if self.chr_ram { self.chr.len() } else { 0 };
+        if s.chr_ram.len() != ram {
+            return Err("the state has another size of CHR RAM".to_string());
+        }
+        Ok(())
+    }
+
+    /// Replaces the changing part; call `check_state` first.
+    pub fn load_state(&mut self, s: CartState) {
+        self.chip = s.chip;
+        self.mirror = s.mirror;
+        self.wram = s.wram;
+        if self.chr_ram {
+            self.chr = s.chr_ram;
+        }
+    }
+
     pub fn from_ines(n: &Ines) -> Result<Cart, Unsupported> {
         let chip = match n.mapper {
             0 => Chip::Nrom,

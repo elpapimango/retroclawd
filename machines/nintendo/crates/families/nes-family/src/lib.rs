@@ -86,7 +86,12 @@ fn machine_profile() -> MachineProfile {
         default_region: Some("ntsc".to_string()),
         contract_version: MACHINE_PROFILE_CONTRACT_VERSION,
         debug_capabilities: REQUIRED_MACHINE_DEBUG_CAPABILITIES.to_vec(),
-        capabilities: vec![MachineCapability::Video, MachineCapability::Audio, MachineCapability::Debug],
+        capabilities: vec![
+            MachineCapability::Video,
+            MachineCapability::Audio,
+            MachineCapability::SaveState,
+            MachineCapability::Debug,
+        ],
         media_kinds: vec![MediaKind::Cartridge],
         options: vec![
             MachineOptionInfo {
@@ -411,6 +416,11 @@ fn handle_machine_command(
                 .map(|s| f32::from(s) / 32768.0)
                 .collect(),
         }),
+        MachineCommand::SaveState => Ok(MachineResponse::StateBlob(record.machine.save_state())),
+        MachineCommand::LoadState { bytes } => {
+            record.machine.load_state(&bytes)?;
+            Ok(MachineResponse::Ack)
+        }
         MachineCommand::Debug(command) => Ok(MachineResponse::Debug(handle_debug_command(
             record, command,
         )?)),
@@ -540,6 +550,47 @@ mod tests {
         let p = machine_profile();
         assert_eq!(p.machine_id, "nes");
         assert!(p.options.iter().any(|o| o.key == "rom" && o.required));
+    }
+
+    #[test]
+    fn save_states_go_through_the_save_and_load_commands() {
+        assert!(
+            machine_profile()
+                .capabilities
+                .contains(&MachineCapability::SaveState)
+        );
+        let mut rom = vec![b'N', b'E', b'S', 0x1A, 1, 0, 0, 0];
+        rom.resize(16, 0);
+        let mut prg = vec![0xEAu8; 16384];
+        prg[0x3FFC..0x3FFE].copy_from_slice(&0x8000u16.to_le_bytes());
+        rom.extend_from_slice(&prg);
+        let mut record = InstanceRecord {
+            machine: Nes::from_ines(&rom).unwrap(),
+            breakpoints: Vec::new(),
+            sram: None,
+        };
+        for _ in 0..1000 {
+            record.machine.step();
+        }
+        let Ok(MachineResponse::StateBlob(blob)) =
+            handle_machine_command(&mut record, MachineCommand::SaveState)
+        else {
+            panic!("SaveState gave no blob");
+        };
+        let pc = record.machine.cpu.pc;
+        for _ in 0..500 {
+            record.machine.step();
+        }
+        assert_ne!(record.machine.cpu.pc, pc);
+        handle_machine_command(&mut record, MachineCommand::LoadState { bytes: blob }).unwrap();
+        assert_eq!(record.machine.cpu.pc, pc);
+        let bad = handle_machine_command(
+            &mut record,
+            MachineCommand::LoadState {
+                bytes: vec![1, 2, 3],
+            },
+        );
+        assert!(bad.is_err());
     }
 
     #[test]

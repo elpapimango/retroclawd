@@ -9,6 +9,7 @@ pub mod cart;
 pub mod palette;
 mod palette_data;
 pub mod ppu;
+pub mod state;
 
 use cart::Cart;
 use mos6502::{Bus, Cpu};
@@ -240,6 +241,16 @@ impl Nes {
         let n = ines::Ines::parse(bytes).map_err(|e| e.to_string())?;
         let cart = Cart::from_ines(&n).map_err(|e| format!("mapper {} is not supported", e.0))?;
         Ok(Nes::new(cart))
+    }
+
+    /// The machine's changing state as an `RCST` blob (see `state`).
+    pub fn save_state(&self) -> Vec<u8> {
+        state::save(self)
+    }
+
+    /// Loads a blob made by `save_state` of the same cartridge; on an error the machine is unchanged.
+    pub fn load_state(&mut self, bytes: &[u8]) -> Result<(), String> {
+        state::load(self, bytes)
     }
 
     pub fn reset(&mut self) {
