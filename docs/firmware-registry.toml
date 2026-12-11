@@ -766,7 +766,7 @@ sha256 = "5a5497f47bf3892d60476151494b8e5b7949e6db728ed513d162095d54de1b9a"
 crc32 = "3f888cf4"
 status = "accepted"
 retrobios = "bios/Sega/Mega Drive/GEN_boot.md"
-machines = ["genesis"]
+machines = ["sega-genesis"]
 size = 2048
 
 [[file]]
@@ -782,7 +782,7 @@ sha256 = "b1c2036b79467514eaaa69c76e5ba83801621e821059caa53cb921a0b21e3af4"
 crc32 = "9f6f6276"
 status = "tested"
 retrobios = "bios/Sega/Mega CD/us_scd2_9306.bin"
-machines = ["segacd"]
+machines = ["sega-cd"]
 size = 131072
 
 [[file]]
@@ -798,7 +798,7 @@ sha256 = "807384678ef259494d943eddb6954dfc7069693d0dde0c424e2028488d88e81a"
 crc32 = "c6d10268"
 status = "accepted"
 retrobios = "bios/Sega/Mega CD/bios_CD_U.bin"
-machines = ["segacd"]
+machines = ["sega-cd"]
 size = 131072
 
 [[file]]
@@ -814,7 +814,7 @@ sha256 = "4acda6ced2951f4fc34b42cc08c7510b8edc1f716b17ce4f84920751a98b9204"
 crc32 = "2e49d72c"
 status = "accepted"
 retrobios = "bios/Sega/Mega CD/.variants/segacd2_v211x_us.bin.ecc837c3"
-machines = ["segacd"]
+machines = ["sega-cd"]
 size = 131072
 
 [[file]]
@@ -830,7 +830,7 @@ sha256 = "779b09a46c25ae2b1493e0ec7e1aaf4b5963aa2e13b3aa1378b2ce5ccccca2e9"
 crc32 = "e7e3afe2"
 status = "accepted"
 retrobios = "bios/Sega/Mega CD/.variants/segacd_v100_us.bin.96ea588d"
-machines = ["segacd"]
+machines = ["sega-cd"]
 size = 131072
 
 [[file]]
@@ -846,7 +846,7 @@ sha256 = "fe608a2a07676a23ab5fd5eee2f53c9e2526d69a28aa16ccd85c0ec42e6933cb"
 crc32 = "0507b590"
 status = "accepted"
 retrobios = "bios/Sega/Mega CD/eu_mcd2_9303.bin"
-machines = ["segacd"]
+machines = ["sega-cd"]
 size = 131072
 
 [[file]]
@@ -862,7 +862,7 @@ sha256 = "71eb86242d8d155ead2ab86721ef5ca236aba004018c500d46e55fc81ddd79b4"
 crc32 = "4d5cb8da"
 status = "accepted"
 retrobios = "bios/Sega/Mega CD/eu_mcd2_9306.bin"
-machines = ["segacd"]
+machines = ["sega-cd"]
 size = 131072
 
 [[file]]
@@ -878,7 +878,7 @@ sha256 = "16735df92fcc1d0fc6a1eced244867e95281c5006340926082b74e363e073dc4"
 crc32 = "529ac15a"
 status = "accepted"
 retrobios = "bios/Sega/Mega CD/MCD_eu_100.bin"
-machines = ["segacd"]
+machines = ["sega-cd"]
 size = 131072
 
 [[file]]
@@ -894,7 +894,7 @@ sha256 = "e8f226369a2ba79afa7bdab412538540ca10191032c01a12da4e19b7c6065cc2"
 crc32 = "c1aa217f"
 status = "accepted"
 retrobios = "bios/Sega/Mega CD/MCD_eu_221.bin"
-machines = ["segacd"]
+machines = ["sega-cd"]
 size = 131072
 
 [[file]]
@@ -910,7 +910,7 @@ sha256 = "7133fc2dd2fe5b7d0acd53a5f10f3d00b5d31270239ad20d74ef32393e24af88"
 crc32 = "dd6cc972"
 status = "accepted"
 retrobios = "bios/Sega/Mega CD/jp_mcd2_921222.bin"
-machines = ["segacd"]
+machines = ["sega-cd"]
 size = 131072
 
 [[file]]
@@ -926,7 +926,7 @@ sha256 = "e8dbee3edcd1b2751c72c1d9ae0dac1aacd9203804bfc1a35ea098d8778bcb1c"
 crc32 = "550f30bb"
 status = "accepted"
 retrobios = "bios/Sega/Mega CD/jp_mcd1_9112.bin"
-machines = ["segacd"]
+machines = ["sega-cd"]
 size = 131072
 
 [[file]]
@@ -942,7 +942,7 @@ sha256 = "923eb9da740f98ab1572085e3d351e2c0982df0906b0b99efb68a9997c94cf8f"
 crc32 = "9d2da8f2"
 status = "accepted"
 retrobios = "bios/Sega/Mega CD/MCD_jp_100p.bin"
-machines = ["segacd"]
+machines = ["sega-cd"]
 size = 131072
 
 [[file]]
@@ -958,7 +958,7 @@ sha256 = "b1c2036b79467514eaaa69c76e5ba83801621e821059caa53cb921a0b21e3af4"
 crc32 = "9f6f6276"
 status = "tested"
 retrobios = "bios/Sega/Mega CD/us_scd2_9306.bin"
-machines = ["segacd"]
+machines = ["sega-cd"]
 size = 131072
 
 [[file]]
@@ -974,7 +974,7 @@ sha256 = "807384678ef259494d943eddb6954dfc7069693d0dde0c424e2028488d88e81a"
 crc32 = "c6d10268"
 status = "accepted"
 retrobios = "bios/Sega/Mega CD/bios_CD_U.bin"
-machines = ["segacd"]
+machines = ["sega-cd"]
 size = 131072
 
 [[file]]

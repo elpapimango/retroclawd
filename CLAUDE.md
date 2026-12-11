@@ -242,7 +242,7 @@ Unfinished and unsourced items are the `[H?]` rows of `machines/atari/docs/hardw
 
 ## Sega Mega Drive / Genesis (2026-10-24)
 
-`machines/sega` (`elpapimango/retroclawd-sega`, public) builds `sega_family` with one machine id, `genesis`
+`machines/sega` (`elpapimango/retroclawd-sega`, public) builds `sega_family` with one machine id, `sega-genesis` (`genesis` until 2026-12-11; the old ids `genesis` and `segacd` still work as arguments and in settings files: `app_config::RENAMED_MACHINES`)
 (NTSC/PAL/Japan from the ROM header, `--console-region` overrides). Design `docs/superpowers/specs/2026-10-24-sega-genesis-design.md`,
 plan `docs/superpowers/plans/2026-10-24-sega-genesis.md`; every hardware fact is a row of `machines/sega/docs/hardware-facts.md`
 (`[D]/[H]/[O]/[H?]`, sources in `docs/sources.md`). Two CPUs: the 68000 (`m68k::m68000`, `step()` returns master clocks, 53.69 MHz NTSC /

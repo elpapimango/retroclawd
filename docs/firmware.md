@@ -38,7 +38,7 @@ One file per machine and option, the preferred and tested one. Variants and regi
 | atari-800xl, atari-65xe, atari-130xe | rom_os | altirraos_xl.rom | 16384 | `738b9590a29f424ad2c9d3f9cb1d170de79241f7` |
 | atari-ste | rom | etos256uk.img | 262144 | `b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72` |
 | atari-ste | rom | etos256us.img | 262144 | `2e0a0160d14e5340913b330aa7fe817adcf62365` |
-| segacd | rom_bios | us_scd2_9306.bin | 131072 | `5adb6c3af218c60868e6b723ec47e36bbdf5e6f0` |
+| sega-cd | rom_bios | us_scd2_9306.bin | 131072 | `5adb6c3af218c60868e6b723ec47e36bbdf5e6f0` |
 | neogeo | rom_bios | neogeo.zip | 2438734 | `420194cc1171adb1920d2ff05e3b7b9ae2b73942` |
 | pcengine-cd | rom_syscard | syscard3.pce | 262144 | `79f5ff55dd10187c7fd7b8daab0b3ffbd1f56a2c` |
 | pcengine-cd | rom_syscard | syscard3u.pce | 262144 | `d02611d99921986147c753df14c7349b31d71950` |
@@ -117,20 +117,20 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 
 | machines | option | file | region | role | size | SHA-1 | SHA-256 | status | RetroBIOS |
 |---|---|---|---|---|---|---|---|---|---|
-| genesis | rom_tmss | GEN_boot.md | tmss=on | preferred | 2048 | `3f50b76b0529db7f79c396b5e808cc0786ffc311` | `5a5497f47bf3892d60476151494b8e5b7949e6db728ed513d162095d54de1b9a` | accepted | Sega/Mega Drive/GEN_boot.md |
-| segacd | rom_bios | us_scd2_9306.bin | console_region=usa | preferred | 131072 | `5adb6c3af218c60868e6b723ec47e36bbdf5e6f0` | `b1c2036b79467514eaaa69c76e5ba83801621e821059caa53cb921a0b21e3af4` | tested | Sega/Mega CD/us_scd2_9306.bin |
-| segacd | rom_bios | bios_CD_U.bin | console_region=usa | alternate | 131072 | `f4f315adcef9b8feb0364c21ab7f0eaf5457f3ed` | `807384678ef259494d943eddb6954dfc7069693d0dde0c424e2028488d88e81a` | accepted | Sega/Mega CD/bios_CD_U.bin |
-| segacd | rom_bios | segacd2_v211x_us.bin | console_region=usa | alternate | 131072 | `328a3228c29fba244b9db2055adc1ec4f7a87e6b` | `4acda6ced2951f4fc34b42cc08c7510b8edc1f716b17ce4f84920751a98b9204` | accepted | Sega/Mega CD/.variants/segacd2_v211x_us.bin.ecc837c3 |
-| segacd | rom_bios | segacd_v100_us.bin | console_region=usa | alternate | 131072 | `c5c24e6439a148b7f4c7ea269d09b7a23fe25075` | `779b09a46c25ae2b1493e0ec7e1aaf4b5963aa2e13b3aa1378b2ce5ccccca2e9` | accepted | Sega/Mega CD/.variants/segacd_v100_us.bin.96ea588d |
-| segacd | rom_bios | eu_mcd2_9303.bin | console_region=europe | preferred | 131072 | `7063192ae9f6b696c5b81bc8f0a9fe6f0c400e58` | `fe608a2a07676a23ab5fd5eee2f53c9e2526d69a28aa16ccd85c0ec42e6933cb` | accepted | Sega/Mega CD/eu_mcd2_9303.bin |
-| segacd | rom_bios | eu_mcd2_9306.bin | console_region=europe | alternate | 131072 | `f5f60f03501908962446ee02fc27d98694dd157d` | `71eb86242d8d155ead2ab86721ef5ca236aba004018c500d46e55fc81ddd79b4` | accepted | Sega/Mega CD/eu_mcd2_9306.bin |
-| segacd | rom_bios | MCD_eu_100.bin | console_region=europe | alternate | 131072 | `f891e0ea651e2232af0c5c4cb46a0cae2ee8f356` | `16735df92fcc1d0fc6a1eced244867e95281c5006340926082b74e363e073dc4` | accepted | Sega/Mega CD/MCD_eu_100.bin |
-| segacd | rom_bios | MCD_eu_221.bin | console_region=europe | alternate | 131072 | `9de4eda59f544db2d5fd7e6514601f7b648d8eb4` | `e8f226369a2ba79afa7bdab412538540ca10191032c01a12da4e19b7c6065cc2` | accepted | Sega/Mega CD/MCD_eu_221.bin |
-| segacd | rom_bios | jp_mcd2_921222.bin | console_region=japan | preferred | 131072 | `d203cfe22c03ae479dd8ca33840cf8d9776eb3ff` | `7133fc2dd2fe5b7d0acd53a5f10f3d00b5d31270239ad20d74ef32393e24af88` | accepted | Sega/Mega CD/jp_mcd2_921222.bin |
-| segacd | rom_bios | jp_mcd1_9112.bin | console_region=japan | alternate | 131072 | `e4193c6ae44c3cea002707d2a88f1fbcced664de` | `e8dbee3edcd1b2751c72c1d9ae0dac1aacd9203804bfc1a35ea098d8778bcb1c` | accepted | Sega/Mega CD/jp_mcd1_9112.bin |
-| segacd | rom_bios | MCD_jp_100p.bin | console_region=japan | alternate | 131072 | `4846f448160059a7da0215a5df12ca160f26dd69` | `923eb9da740f98ab1572085e3d351e2c0982df0906b0b99efb68a9997c94cf8f` | accepted | Sega/Mega CD/MCD_jp_100p.bin |
-| segacd | rom_bios | us_scd2_9306.bin | console_region=auto | preferred | 131072 | `5adb6c3af218c60868e6b723ec47e36bbdf5e6f0` | `b1c2036b79467514eaaa69c76e5ba83801621e821059caa53cb921a0b21e3af4` | tested | Sega/Mega CD/us_scd2_9306.bin |
-| segacd | rom_bios | bios_CD_U.bin | console_region=auto | alternate | 131072 | `f4f315adcef9b8feb0364c21ab7f0eaf5457f3ed` | `807384678ef259494d943eddb6954dfc7069693d0dde0c424e2028488d88e81a` | accepted | Sega/Mega CD/bios_CD_U.bin |
+| sega-genesis | rom_tmss | GEN_boot.md | tmss=on | preferred | 2048 | `3f50b76b0529db7f79c396b5e808cc0786ffc311` | `5a5497f47bf3892d60476151494b8e5b7949e6db728ed513d162095d54de1b9a` | accepted | Sega/Mega Drive/GEN_boot.md |
+| sega-cd | rom_bios | us_scd2_9306.bin | console_region=usa | preferred | 131072 | `5adb6c3af218c60868e6b723ec47e36bbdf5e6f0` | `b1c2036b79467514eaaa69c76e5ba83801621e821059caa53cb921a0b21e3af4` | tested | Sega/Mega CD/us_scd2_9306.bin |
+| sega-cd | rom_bios | bios_CD_U.bin | console_region=usa | alternate | 131072 | `f4f315adcef9b8feb0364c21ab7f0eaf5457f3ed` | `807384678ef259494d943eddb6954dfc7069693d0dde0c424e2028488d88e81a` | accepted | Sega/Mega CD/bios_CD_U.bin |
+| sega-cd | rom_bios | segacd2_v211x_us.bin | console_region=usa | alternate | 131072 | `328a3228c29fba244b9db2055adc1ec4f7a87e6b` | `4acda6ced2951f4fc34b42cc08c7510b8edc1f716b17ce4f84920751a98b9204` | accepted | Sega/Mega CD/.variants/segacd2_v211x_us.bin.ecc837c3 |
+| sega-cd | rom_bios | segacd_v100_us.bin | console_region=usa | alternate | 131072 | `c5c24e6439a148b7f4c7ea269d09b7a23fe25075` | `779b09a46c25ae2b1493e0ec7e1aaf4b5963aa2e13b3aa1378b2ce5ccccca2e9` | accepted | Sega/Mega CD/.variants/segacd_v100_us.bin.96ea588d |
+| sega-cd | rom_bios | eu_mcd2_9303.bin | console_region=europe | preferred | 131072 | `7063192ae9f6b696c5b81bc8f0a9fe6f0c400e58` | `fe608a2a07676a23ab5fd5eee2f53c9e2526d69a28aa16ccd85c0ec42e6933cb` | accepted | Sega/Mega CD/eu_mcd2_9303.bin |
+| sega-cd | rom_bios | eu_mcd2_9306.bin | console_region=europe | alternate | 131072 | `f5f60f03501908962446ee02fc27d98694dd157d` | `71eb86242d8d155ead2ab86721ef5ca236aba004018c500d46e55fc81ddd79b4` | accepted | Sega/Mega CD/eu_mcd2_9306.bin |
+| sega-cd | rom_bios | MCD_eu_100.bin | console_region=europe | alternate | 131072 | `f891e0ea651e2232af0c5c4cb46a0cae2ee8f356` | `16735df92fcc1d0fc6a1eced244867e95281c5006340926082b74e363e073dc4` | accepted | Sega/Mega CD/MCD_eu_100.bin |
+| sega-cd | rom_bios | MCD_eu_221.bin | console_region=europe | alternate | 131072 | `9de4eda59f544db2d5fd7e6514601f7b648d8eb4` | `e8f226369a2ba79afa7bdab412538540ca10191032c01a12da4e19b7c6065cc2` | accepted | Sega/Mega CD/MCD_eu_221.bin |
+| sega-cd | rom_bios | jp_mcd2_921222.bin | console_region=japan | preferred | 131072 | `d203cfe22c03ae479dd8ca33840cf8d9776eb3ff` | `7133fc2dd2fe5b7d0acd53a5f10f3d00b5d31270239ad20d74ef32393e24af88` | accepted | Sega/Mega CD/jp_mcd2_921222.bin |
+| sega-cd | rom_bios | jp_mcd1_9112.bin | console_region=japan | alternate | 131072 | `e4193c6ae44c3cea002707d2a88f1fbcced664de` | `e8dbee3edcd1b2751c72c1d9ae0dac1aacd9203804bfc1a35ea098d8778bcb1c` | accepted | Sega/Mega CD/jp_mcd1_9112.bin |
+| sega-cd | rom_bios | MCD_jp_100p.bin | console_region=japan | alternate | 131072 | `4846f448160059a7da0215a5df12ca160f26dd69` | `923eb9da740f98ab1572085e3d351e2c0982df0906b0b99efb68a9997c94cf8f` | accepted | Sega/Mega CD/MCD_jp_100p.bin |
+| sega-cd | rom_bios | us_scd2_9306.bin | console_region=auto | preferred | 131072 | `5adb6c3af218c60868e6b723ec47e36bbdf5e6f0` | `b1c2036b79467514eaaa69c76e5ba83801621e821059caa53cb921a0b21e3af4` | tested | Sega/Mega CD/us_scd2_9306.bin |
+| sega-cd | rom_bios | bios_CD_U.bin | console_region=auto | alternate | 131072 | `f4f315adcef9b8feb0364c21ab7f0eaf5457f3ed` | `807384678ef259494d943eddb6954dfc7069693d0dde0c424e2028488d88e81a` | accepted | Sega/Mega CD/bios_CD_U.bin |
 
 ## snk
 

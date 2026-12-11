@@ -27,7 +27,7 @@ def main():
         name = open(os.path.join(d, "name.txt"), encoding="utf-8").read().strip() if os.path.exists(os.path.join(d, "name.txt")) else gid
         best = None
         for _ in range(a.runs):
-            r = subprocess.run([HOST, "genesis", "--rom", rom, "--headless", "--frames", str(a.frames)], capture_output=True,
+            r = subprocess.run([HOST, "sega-genesis", "--rom", rom, "--headless", "--frames", str(a.frames)], capture_output=True,
                                text=True, env=ENV)
             m = re.search(r"([0-9.]+)s elapsed", r.stdout + r.stderr)
             if m:

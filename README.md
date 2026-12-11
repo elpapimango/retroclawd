@@ -111,7 +111,7 @@ cpc6128 --rom machines/amstrad/roms/cpc/cpc6128.rom`), the same convention `git`
 for their own leading subcommand-like argument. Machine ids are the machines linked into the
 program (`rcd -lm` prints the list): `zx81`, `zx-spectrum`, `zx-spectrum-128`, `zx-spectrum-2a3`, `cpc464`,
 `cpc664`, `cpc6128`, `cpc464plus`, `cpc6128plus`, `gx4000`, `c64`, `c128`, `vic20`, `atari-800`, `atari-800xl`,
-`atari-65xe`, `atari-130xe`, `amiga-500`, `amiga-1200`, `atari-st`, `atari-mega-st`, `atari-ste`, `genesis`, `segacd`, `neogeo`, `pcengine`,
+`atari-65xe`, `atari-130xe`, `amiga-500`, `amiga-1200`, `atari-st`, `atari-mega-st`, `atari-ste`, `sega-genesis`, `sega-cd`, `neogeo`, `pcengine`,
 `pcengine-cd`, `nes`, `snes`. The machine (and every other setting)
 can also come entirely from `--game-config`/`retroclawd.toml` -- see
 **Machine-specific options** below -- so `rcd cpc6128 --disk

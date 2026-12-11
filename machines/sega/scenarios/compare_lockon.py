@@ -50,7 +50,7 @@ def main():
                         "--system-dir", os.path.join(ROOT, "software", "oracles", "system_sk"), "--input", script,
                         "--option", "genesis_plus_gx_lock_on=sonic & knuckles", "--out-frame", gp],
                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        cmd = [HOST, "genesis", "--rom", a.sk, "--lock-on", a.s3, "--headless", "--frames", str(n), "--dump-screen", ours]
+        cmd = [HOST, "sega-genesis", "--rom", a.sk, "--lock-on", a.s3, "--headless", "--frames", str(n), "--dump-screen", ours]
         for f, b, h in taps:
             if f <= n:
                 cmd += ["--at", f"{f}:key_down=Joy1{b}"]

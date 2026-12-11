@@ -18,7 +18,7 @@ OUT = os.path.join(ROOT, "software", "out", "ramscan")
 
 def ours(rom, n):
     env = dict(os.environ)
-    r = subprocess.run([HOST, "genesis", "--rom", rom, "--headless", "--frames", str(n), "--dump-memory", "0xFF0000:65536"],
+    r = subprocess.run([HOST, "sega-genesis", "--rom", rom, "--headless", "--frames", str(n), "--dump-memory", "0xFF0000:65536"],
                        capture_output=True, text=True, env=env)
     d = bytearray(0x10000)
     for line in r.stdout.splitlines():

@@ -1,4 +1,4 @@
-machine = "genesis"
+machine = "sega-genesis"
 # Probe ROMs come from scenarios/build.sh (software/scenarios/, not committed). The goldens are the memory the probes leave
 # behind in Genesis Plus GX, PicoDrive, BlastEm and clownmdemu (they agree: scenarios/probe.py), never committed.
 

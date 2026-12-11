@@ -86,7 +86,7 @@ def main():
         for opt in a.gpgx_option:
             cmd += ["--option", opt]
         subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        cmd = [HOST, "genesis", "--rom", a.rom, "--headless", "--frames", str(n), "--dump-screen", ours]
+        cmd = [HOST, "sega-genesis", "--rom", a.rom, "--headless", "--frames", str(n), "--dump-screen", ours]
         if a.region:
             cmd += ["--console-region", a.region]
         cmd += a.ours

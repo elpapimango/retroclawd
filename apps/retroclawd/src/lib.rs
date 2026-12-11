@@ -245,7 +245,7 @@ fn prescan_machine_arg(args: &[OsString]) -> Option<String> {
         // family-declared options (and flags) then belong in the command too.
         prescan_game_config_machine(args)
     } else {
-        Some(text.into_owned())
+        Some(app_config::canonical_machine_id(&text))
     }
 }
 
@@ -264,7 +264,10 @@ fn prescan_game_config_machine(args: &[OsString]) -> Option<String> {
             continue;
         };
         let body = fs::read_to_string(&path).ok()?;
-        return game_config::parse(&body).ok()?.machine;
+        return game_config::parse(&body)
+            .ok()?
+            .machine
+            .map(|id| app_config::canonical_machine_id(&id));
     }
     None
 }
@@ -975,9 +978,9 @@ struct Resolved {
 
 fn resolve(args: &CommonArgs, config: &GameConfig) -> Result<Resolved, String> {
     let machine_id = match args.machine.clone() {
-        Some(machine_id) => machine_id,
+        Some(machine_id) => app_config::canonical_machine_id(&machine_id),
         None => match &config.machine {
-            Some(name) => name.clone(),
+            Some(name) => app_config::canonical_machine_id(name),
             None => {
                 return Err(program::named(
                     "no machine given; pass it as the first argument (e.g. `{prog} cpc6128 \
@@ -4093,6 +4096,27 @@ mod tests {
         assert_eq!(
             resolve_auto_run_profile(&args, &resolved, &run_requested()).unwrap(),
             Some(gui::AutoRunProfile::C64Run)
+        );
+    }
+
+    #[test]
+    fn the_renamed_sega_ids_still_select_their_machines() {
+        let argv = |a: &[&str]| a.iter().map(OsString::from).collect::<Vec<_>>();
+        assert_eq!(
+            prescan_machine_arg(&argv(&["rcd", "genesis", "--rom", "x"])).as_deref(),
+            Some("sega-genesis")
+        );
+        assert_eq!(
+            prescan_machine_arg(&argv(&["rcd", "SegaCD"])).as_deref(),
+            Some("sega-cd")
+        );
+        assert_eq!(
+            prescan_machine_arg(&argv(&["rcd", "sega-cd"])).as_deref(),
+            Some("sega-cd")
+        );
+        assert_eq!(
+            prescan_machine_arg(&argv(&["rcd", "c64"])).as_deref(),
+            Some("c64")
         );
     }
 

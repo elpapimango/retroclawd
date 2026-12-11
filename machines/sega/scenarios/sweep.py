@@ -36,7 +36,7 @@ def run(job):
     os.makedirs(OUT, exist_ok=True)
     png = os.path.join(OUT, f"{gid}.png")
     env = dict(os.environ)
-    r = subprocess.run([HOST, "genesis", "--rom", rom, "--headless", "--frames", str(frames), "--dump-screen", png],
+    r = subprocess.run([HOST, "sega-genesis", "--rom", rom, "--headless", "--frames", str(frames), "--dump-screen", png],
                        capture_output=True, text=True, env=env, timeout=600)
     notes = []
     stops = [l for l in r.stderr.splitlines() if "stop:" in l]
