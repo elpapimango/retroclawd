@@ -87,7 +87,12 @@ fn machine_profile() -> MachineProfile {
         default_region: Some("ntsc".to_string()),
         contract_version: MACHINE_PROFILE_CONTRACT_VERSION,
         debug_capabilities: REQUIRED_MACHINE_DEBUG_CAPABILITIES.to_vec(),
-        capabilities: vec![MachineCapability::Video, MachineCapability::Audio, MachineCapability::Debug],
+        capabilities: vec![
+            MachineCapability::Video,
+            MachineCapability::Audio,
+            MachineCapability::SaveState,
+            MachineCapability::Debug,
+        ],
         media_kinds: vec![MediaKind::Cartridge],
         options: vec![
             MachineOptionInfo {
@@ -521,6 +526,11 @@ fn handle_machine_command(
                 .map(|s| f32::from(s) / 32768.0)
                 .collect(),
         }),
+        MachineCommand::SaveState => Ok(MachineResponse::StateBlob(record.machine.save_state())),
+        MachineCommand::LoadState { bytes } => {
+            record.machine.load_state(&bytes)?;
+            Ok(MachineResponse::Ack)
+        }
         MachineCommand::Debug(command) => Ok(MachineResponse::Debug(handle_debug_command(
             record, command,
         )?)),
@@ -650,6 +660,46 @@ mod tests {
         let p = machine_profile();
         assert_eq!(p.machine_id, "snes");
         assert!(p.options.iter().any(|o| o.key == "rom" && o.required));
+    }
+
+    #[test]
+    fn save_states_go_through_the_save_and_load_commands() {
+        assert!(
+            machine_profile()
+                .capabilities
+                .contains(&MachineCapability::SaveState)
+        );
+        let mut rom = vec![0u8; 0x8000];
+        rom[0x7FFC..0x7FFE].copy_from_slice(&0x8000u16.to_le_bytes());
+        let mut sfc = sfc::Sfc::build(rom, &sfc::BuildOptions::default()).unwrap();
+        sfc.fix_checksum();
+        let mut record = InstanceRecord {
+            machine: Snes::from_sfc(&sfc),
+            breakpoints: Vec::new(),
+            sram: None,
+        };
+        for _ in 0..3 {
+            record.machine.run_frame();
+        }
+        let Ok(MachineResponse::StateBlob(blob)) =
+            handle_machine_command(&mut record, MachineCommand::SaveState)
+        else {
+            panic!("SaveState gave no blob");
+        };
+        let frames = record.machine.sys.frames;
+        for _ in 0..3 {
+            record.machine.run_frame();
+        }
+        assert_ne!(record.machine.sys.frames, frames);
+        handle_machine_command(&mut record, MachineCommand::LoadState { bytes: blob }).unwrap();
+        assert_eq!(record.machine.sys.frames, frames);
+        let bad = handle_machine_command(
+            &mut record,
+            MachineCommand::LoadState {
+                bytes: vec![1, 2, 3],
+            },
+        );
+        assert!(bad.is_err());
     }
 
     #[test]

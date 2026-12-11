@@ -3,6 +3,8 @@
 //! from the state the registers hold when the line's visible part ends, so writes in the horizontal blank (HDMA, IRQ handlers)
 //! apply to the next line. Not drawn yet: hi-res modes 5 and 6 (drawn as 256 wide), pseudo hi-res, interlace.
 
+use serde::{Deserialize, Serialize};
+
 pub const WIDTH: usize = 256;
 pub const MAX_HEIGHT: usize = 239;
 
@@ -16,10 +18,12 @@ struct Px {
     pal: u8,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Ppu {
     pub vram: Vec<u16>,
+    #[serde(with = "crate::state::array")]
     pub cgram: [u16; 256],
+    #[serde(with = "crate::state::array")]
     pub oam: [u8; 544],
     // registers
     pub inidisp: u8,
@@ -66,8 +70,19 @@ pub struct Ppu {
     pub frame: Vec<u32>,
     pub frame_height: usize,
     // line buffers
+    // (line buffers are redrawn for every line: not part of a state)
+    #[serde(skip, default = "empty_bg_lines")]
     bg_line: [[Px; WIDTH]; 4],
+    #[serde(skip, default = "empty_line")]
     obj_line: [Px; WIDTH],
+}
+
+fn empty_bg_lines() -> [[Px; WIDTH]; 4] {
+    [[Px::default(); WIDTH]; 4]
+}
+
+fn empty_line() -> [Px; WIDTH] {
+    [Px::default(); WIDTH]
 }
 
 impl Default for Ppu {
@@ -89,6 +104,20 @@ const OBJ_SIZES: [(u8, u8); 8] = [
 ];
 
 impl Ppu {
+    /// Whether the fields a saved state sets are inside what the picture code indexes with (`like` is this machine's unit).
+    pub fn check_state(&self, like: &Ppu) -> Result<(), String> {
+        if self.vram.len() != like.vram.len() {
+            return Err("the video RAM has another size".to_string());
+        }
+        if self.frame.len() != like.frame.len() {
+            return Err("the picture has another size".to_string());
+        }
+        if self.frame_height > MAX_HEIGHT {
+            return Err("the picture is too tall".to_string());
+        }
+        Ok(())
+    }
+
     pub fn new() -> Ppu {
         Ppu {
             vram: vec![0; 0x8000],
