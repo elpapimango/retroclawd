@@ -51,6 +51,8 @@ const C64_READY_PC_RANGE: std::ops::RangeInclusive<u64> = 0xE5CD..=0xE5D4;
 /// the prompt on the real ROMs, not disassembled) -- the C128-mode counterpart
 /// of `C64_READY_PC_RANGE`.
 const C128_READY_PC_RANGE: std::ops::RangeInclusive<u64> = 0xC25E..=0xC262;
+/// The VIC-20 KERNAL's "wait for a key" loop (`$E5E8-$E5EF`, the same code as the C64's at another address; both KERNALs).
+const VIC20_READY_PC_RANGE: std::ops::RangeInclusive<u64> = 0xE5E8..=0xE5EF;
 /// Minimum wait before a C64-mode C128 disk load is checked for completion
 /// (the real drive protocol is slow: the load itself takes many seconds).
 const C128_C64_LOAD_FOLLOWUP_DELAY_MS: u64 = 3_000;
@@ -174,6 +176,8 @@ pub(crate) enum AutoRunProfile {
     /// format -- see `c64-family`'s own `finish_basic_program_
     /// load` doc comment for what already made this safe to `RUN`).
     C64Run,
+    /// A VIC-20 `.prg`: the family loads it again at the prompt and links a BASIC program (option `run`); type `RUN` + Enter.
+    Vic20Run,
     /// C128 mode with a `--true-drive` disk: type `RUN"*"` + Enter (BASIC 7
     /// loads the first program and runs it).
     C128Disk,
@@ -226,6 +230,7 @@ impl AutoRunState {
             ),
             AutoRunProfile::CpcDisk
             | AutoRunProfile::C64Run
+            | AutoRunProfile::Vic20Run
             | AutoRunProfile::C128Disk
             | AutoRunProfile::C128Run => (None, VecDeque::new()),
             AutoRunProfile::C128C64Disk => (
@@ -306,6 +311,9 @@ fn auto_run_ready(profile: AutoRunProfile, snapshot: Option<&Res<DebugSnapshotRe
         AutoRunProfile::C128Disk | AutoRunProfile::C128Run => {
             current_pc(snapshot).is_some_and(|pc| C128_READY_PC_RANGE.contains(&pc))
         }
+        AutoRunProfile::Vic20Run => {
+            current_pc(snapshot).is_some_and(|pc| VIC20_READY_PC_RANGE.contains(&pc))
+        }
         AutoRunProfile::CpcDisk => true,
     }
 }
@@ -325,6 +333,11 @@ fn auto_run_ready_target_desc(profile: AutoRunProfile) -> String {
             "0x{:04X}..=0x{:04X}",
             C128_READY_PC_RANGE.start(),
             C128_READY_PC_RANGE.end()
+        ),
+        AutoRunProfile::Vic20Run => format!(
+            "0x{:04X}..=0x{:04X}",
+            VIC20_READY_PC_RANGE.start(),
+            VIC20_READY_PC_RANGE.end()
         ),
         AutoRunProfile::CpcDisk => String::new(),
     }
@@ -430,7 +443,7 @@ fn auto_run_actions(profile: AutoRunProfile) -> VecDeque<(AutoRunKey, bool)> {
             push_key(&mut actions, KeyD);
             push_key(&mut actions, Enter);
         }
-        AutoRunProfile::C64Run => {
+        AutoRunProfile::C64Run | AutoRunProfile::Vic20Run => {
             push_key(&mut actions, KeyR);
             push_key(&mut actions, KeyU);
             push_key(&mut actions, KeyN);

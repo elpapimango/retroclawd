@@ -109,7 +109,7 @@ whatever Shift/AltGr or physical key produced it, so the AltGr layer and the ISO
 (`KC_NUBS` binds that key by name); `ß Æ Œ` type two letters one frame apart (`Held::follow` in `gui/keys.rs`). The ZX Spectrum family types
 `\ | { } ~ [ ]` and `(c)` as the ROM's extended-mode sequence in machine time (`extended.rs`, other key events wait behind it in order); the CPC
 types `~` as Control+2. A `.prg` goes to the family as a ready-made program only on a 68000 machine (`program_goes_to_family`): the VIC-20 also
-declares `Program` but wants the host to read the load address, and used to fail with "requires exactly one unsigned org Option".
+declares `Program` but wants the host to read the load address, and used to fail with "requires exactly one unsigned org Option". The VIC-20 has `--run` since 2026-12-11 (`vic20-family`: the program is loaded again at the prompt, a BASIC program is linked, the host types `RUN`; checked headless with a `POKE 36879` program: `--run --type 'RUN\n'`).
 
 ## Scenario manifests (2026-10-18)
 
