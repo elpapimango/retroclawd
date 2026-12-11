@@ -1579,3 +1579,34 @@ These are complete and should not reappear as open work:
 - Browser debugger with disassembly, memory view, Bitmap Explorer, breakpoints, pause/step,
   assemble-and-poke, and save/load operations.
 - CPC 464 firmware boot and C64 KERNAL/BASIC boot.
+
+## NES / SNES handoff (2026-12-11, branch `nes-snes-followup`, PR #51; read this first in a new session)
+
+Setup on a new machine: `git checkout nes-snes-followup`; ROMs, test ROMs, SST data and `software/env.sh` are git-ignored and live only on the old machine. Rebuild with
+`tools/fetch_romm.py DEST ID...` (ROMM_URL / ROMM_TOKEN in the shell environment; RomM ids: NES 8369 8410 8411 8637 8642, SNES 7783 7914 7916 7918), the
+test ROMs per `machines/nintendo/media.toml` (hashes; PeterLemon/SNES from raw.githubusercontent, gilyon/snes-tests v1.4 release zip flattened to
+`software/test-roms/snes-gilyon/dir__file`), SingleStepTests 65816 and spc700 (only opcodes 01,21,41,61,81,a1,c1,e1 of the 65816 were restored). `software/env.sh` sets
+`RC_LIBRETRO_CORES` (RetroArch `cores`, Mesen 0.9.9 and bsnes 115, pins in `docs/decisions/nes-snes.md`), `RC_FIRMWARE_DIR`, `RC_ROMS_DIR`.
+Oracle runs: `ORACLE_ROMS=<path;path> ORACLE_FRAMES=900 ORACLE_SHIFT=0 cargo test --release -p snes --test oracle -- --nocapture`
+(other env: `ORACLE_INPUT`, `ORACLE_DUMP`, `ORACLE_AT`, `ORACLE_ENTROPY`). Probes: `cargo run --release -p snes --example timingprobe|resetprobe|brightness`.
+Never commit ROMs, firmware, cores or tokens. Rule: oracles (Mesen, bsnes) are black boxes through libretro only.
+
+State: `rc-w65c816` 0.1.1 is published (retroclawd-core PR #13 open, not merged; local core `main` is one commit ahead of origin). The bsnes libretro core needs
+`bsnes_video_gamma/luminance/saturation = 100` or it darkens low values (an oracle artifact; already set in `tests/oracle.rs`).
+Oracle at shift 0, 900 frames: ALttP 899 equal (frame 83 differs), SMW 398 (first divergence 303), Super Metroid 576 (476), HelloWorld 225/240 frames (first divergence 5).
+
+Open items, in order:
+1. **SNES timing/accuracy.**
+   - HelloWorld fade-in leads bsnes by one frame; cause unknown. Its init code (`software/test-roms/snes/HelloWorld__HelloWorld.sfc`) runs several frames before the `BIT $4210` loop. A `BIT $4210` poll loop of my own matches bsnes, so look at the init (VRAM/CGRAM loads, DMA, HDMA).
+   - DMA cost: bsnes is 4-12 clocks longer than ours, and the gap varies with the DMA start phase (timingprobe rows `nop xN + dma 16`). `run_gp_dma` in `snes/src/lib.rs` has a start cost of 12 now; model the CPU/DMA clock alignment.
+   - Remaining probe gaps: `lda ($10),y` (4 clocks), `dma 16/64/256`. Extend `timingprobe.rs` (HDMA, mul/div latency, `$4016` reads, IRQ/NMI latency).
+   - SMW diverges at frame 303, ALttP at frame 83, Super Metroid at frame 476: dump the frames (`ORACLE_DUMP`, `ORACLE_AT`), find the first differing pixels, decide by hardware docs or test ROMs, not by the oracle.
+   - Colour-math low bits: recheck now that the gamma artifact is gone.
+   - PeterLemon sweep (98 ROMs, 240 frames, shift 0): rerun; before the timing work only 10 were fully equal, the others differed in the first 4-15 frames.
+2. **Audio.** Source the real S-DSP Gaussian table from public documentation (ours is a computed kernel); re-run `nes/tests/audio.rs` against Mesen to confirm the new `OUTPUT_GAIN` (51200, was 64000) brings the level ratio to about 1.0; recheck SNES audio ratios.
+3. **Save states** for NES and SNES (none yet; follow the `RCST` envelope of the other families: id, schema, ROM identity check, CRC, size cap).
+4. **Coverage.** SNES hi-res and interlace output (modes 5/6 draw 256 wide); DSP-1 (Super Mario Kart); NES mappers above 4; Mode 7 against bsnes; SA-1 and Super FX games.
+5. **Input mappings.** Run the new test `the_nes_and_snes_layouts_follow_the_pads_buttons` (`cargo test -p retroclawd pad_layouts`, long build); check default keyboard keys with `--list-keys`, the `[machines.nes|snes.keys]` and `pads` overrides, and add a default Joy2 keyboard set if wanted.
+6. **Docs and checks before merging PR #51.** Update `STATUS.md` (done for the dev overrides; add the new oracle numbers and gilyon suites), `docs/decisions/nes-snes.md` (neutral bsnes video options, gilyon suites, the `(dp,X)` quirk and the SingleStepTests disagreement, H/V latch, DRAM refresh 40 clocks at clock 538, power-on offset 184, NES output gain), `docs/bench/nes-snes.md` if speed changed. Build `rcd`, run `tools/smoke_test.sh --families nintendo` (the snes hashes probably changed; view the pictures, then `--update`), `cargo fmt --all --check`, clippy on `nes snes nes-family snes-family refharness`.
+7. **Full SST data** for the 65816 (512 files) and spc700 are not restored; restore them before a full core test run.
+8. When PR #13 (core) is merged, `git pull` in `../retroclawd-core`. When this worktree is removed, `rmdir software` (a junction to the main checkout) first.

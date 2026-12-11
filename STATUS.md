@@ -60,8 +60,7 @@ Added: step out, frame step, run to cursor (debug-ui `/api/step-out`, `/api/fram
 - **SNES**: no coprocessors (Super Mario Kart needs a DSP-1, SuperFX and SA-1 games do not run), no hi-res or interlace output
   (modes 5 and 6 draw 256 wide), Mode 7 is untested against a reference, no save states, no `rcdd` ladder for the SNES test ROMs beyond the above.
 - **NES**: `cpu_timing_test6` reports only on screen (no `$6000` result) and is not judged; one transition frame in Mega Man 3 and
-  Super Mario Bros. 3 differs from Mesen (cause open); our output is 1.23 to 1.26 times Mesen's level; no save states; mappers above 4 are not implemented.
-  `NES_PRE` and `NES_PPU_START` are development overrides of fitted constants and should be removed.
+  Super Mario Bros. 3 differs from Mesen (cause open); our output level was 1.23 to 1.26 times Mesen's (gain lowered 2026-12-11, not re-measured); no save states; mappers above 4 are not implemented.
 - **Debugger**: GDB watchpoints (`Z2`-`Z4`) and threads are not supported; the zrcp additions take 16-bit addresses like the rest of zrcp
   (use debug-ui or GDB for 24-bit machines).
 - **Workspace clippy**: `cargo clippy --workspace --all-targets -- -D warnings` was not clean before this branch (CLAUDE.md: about 135 lints
