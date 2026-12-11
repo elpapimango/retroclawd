@@ -2262,8 +2262,8 @@ fn handle_command(
 
             let start_idx = usize::from(start);
             let end_idx = start_idx.saturating_add(items).min(MAPPED_MEMORY_ZONE_LEN);
-            for idx in start_idx..end_idx {
-                session.mem_breakpoints[idx] = ty;
+            for slot in &mut session.mem_breakpoints[start_idx..end_idx] {
+                *slot = ty;
             }
             Ok(CommandOutcome::Reply("OK".to_string()))
         }
