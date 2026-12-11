@@ -5537,9 +5537,9 @@ checksum = "c984f022bee44a3589337482b1e6218137d1d2f58b397ebf314b024ce215a28d"
 
 [[package]]
 name = "rc-mos6502"
-version = "0.1.2"
+version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4f6a3200e3a467d81da57bfd428aa57726e4f8357a23ca9dea7bd76be651df7b"
+checksum = "741b08dddbdd1ca1036353b11477a9f7a702cbbc8d0e4a864ce790c356ed0365"
 dependencies = [
  "rc-machine",
  "serde",
