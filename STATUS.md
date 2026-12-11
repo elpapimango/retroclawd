@@ -54,8 +54,8 @@ Added: step out, frame step, run to cursor (debug-ui `/api/step-out`, `/api/fram
 - **SNES colour math**: in the Super Mario World title demo (frame 500 on) 28% of the pixels differ by a few low bits in one or more
   channels where colour math adds the sub-screen to the backdrop. Super Mario World equals bsnes for 285 of 900 frames (shift -1),
   Super Metroid 427 of 900, Zelda 213 of 900 (shift -3); the early frames are equal.
-- **SNES audio**: the S-DSP's Gaussian table is replaced by a computed kernel (no public text of the 512 values at hand), so audio is
-  close but not bit-exact. Echo, noise and pitch modulation are written from the public descriptions and checked only by the
+- **SNES audio**: the S-DSP uses the documented 512-entry Gaussian table (2026-12-11); audio is still compared by level and pitch,
+  not bit for bit. Echo, noise and pitch modulation are written from the public descriptions and checked only by the
   level / pitch comparison above.
 - **SNES**: no coprocessors (Super Mario Kart needs a DSP-1, SuperFX and SA-1 games do not run), no hi-res or interlace output
   (modes 5 and 6 draw 256 wide), Mode 7 is untested against a reference, no save states, no `rcdd` ladder for the SNES test ROMs beyond the above.

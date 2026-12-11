@@ -1,5 +1,5 @@
-//! Our sound against bsnes's (libretro, a black box) for the same cartridge: bit-exact hashes cannot match (the DSP's Gaussian
-//! kernel here is computed, see docs/decisions/nes-snes.md, and the two cores resample differently), so the comparison is on what
+//! Our sound against bsnes's (libretro, a black box) for the same cartridge: bit-exact hashes cannot match (the two cores
+//! resample differently, see docs/decisions/nes-snes.md), so the comparison is on what
 //! a listener hears: the level (RMS) and the pitch (zero-crossings per second of the left channel) in windows of 30 frames.
 //! Needs `RC_LIBRETRO_CORES`, `RC_FIRMWARE_DIR`, `RC_ROMS_DIR`; skipped otherwise. `AUDIO_ROMS=a.sfc;b.sfc`, `AUDIO_FRAMES`.
 
