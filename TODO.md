@@ -51,8 +51,7 @@ a known defect with a cheap fix; each item says what would reopen it.
 - **Sega CD:** accurate execution mode, FMV speed (needs a full FMV disc), the remaining `[H?]` facts (C6, C9, C18-C21, D2, E12, E15, C22, G rotation
   details), the LED bits of C15. The probe tooling (`machines/sega/scenarios/mcd/`) is ready for each.
 - **Neo Geo:** nothing open on the raster lines (closed with MAME as a second reference); see `machines/snk/docs/neogeo-gaps.md` for sound details.
-- **`cargo clippy --workspace --all-targets -- -D warnings`:** about 135 lints remain on a newer toolchain, 128 of them "unnecessary `unsafe` block" in the
-  test modules of the `*-family` crates (left from the C ABI), plus a few in `mcd-asic` tests and `neogeo`. A mechanical cleanup, not started.
+- **DONE 2026-12-11: `cargo clippy --workspace --all-targets -- -D warnings` is clean** with default features and with `--features debug`. Keep it so.
 
 ## Test review: acid tests, not exhaustive validation (2026-10-17)
 
@@ -1607,7 +1606,7 @@ Open items, in order:
 2. **Audio.** Source the real S-DSP Gaussian table from public documentation (ours is a computed kernel); re-run `nes/tests/audio.rs` against Mesen to confirm the new `OUTPUT_GAIN` (51200, was 64000) brings the level ratio to about 1.0; recheck SNES audio ratios.
 3. **Save states** for NES and SNES (none yet; follow the `RCST` envelope of the other families: id, schema, ROM identity check, CRC, size cap).
 4. **Coverage.** SNES hi-res and interlace output (modes 5/6 draw 256 wide); DSP-1 (Super Mario Kart); NES mappers above 4; Mode 7 against bsnes; SA-1 and Super FX games.
-5. **Input mappings.** Run the new test `the_nes_and_snes_layouts_follow_the_pads_buttons` (`cargo test -p retroclawd pad_layouts`, long build); check default keyboard keys with `--list-keys`, the `[machines.nes|snes.keys]` and `pads` overrides, and add a default Joy2 keyboard set if wanted.
+5. **Input mappings.** The test `the_nes_and_snes_layouts_follow_the_pads_buttons` passes (2026-12-11, `cargo test -p retroclawd pad_layouts`); still to do: check default keyboard keys with `--list-keys`, the `[machines.nes|snes.keys]` and `pads` overrides, and add a default Joy2 keyboard set if wanted.
 6. **Docs and checks (PR #51 is merged).** Update `STATUS.md` with the new oracle numbers and gilyon suites, `docs/decisions/nes-snes.md` (neutral bsnes video options, gilyon suites, the `(dp,X)` quirk and the SingleStepTests disagreement, H/V latch, DRAM refresh 40 clocks at clock 538, power-on offset 184, NES output gain), `docs/bench/nes-snes.md` if speed changed. Then `tools/smoke_test.sh --families nintendo` (view the pictures before `--update`), `cargo fmt --all --check`, clippy on `nes snes nes-family snes-family refharness`.
 7. **Full SST data** for the 65816 (512 files) and spc700 are not restored; restore them before a full core test run.
 8. Core PR #13 is merged (`rc-w65c816` 0.1.1); `git pull` in `../retroclawd-core`. When the `nes-snes-followup` worktree is removed, `rmdir software` (a junction to the main checkout) first.
