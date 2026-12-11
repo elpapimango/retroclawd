@@ -69,7 +69,7 @@ impl MachineKind {
 pub(crate) fn machine_kind(id: &str) -> MachineKind {
     match id {
         "neogeo" if cfg!(feature = "variant-arcade") => MachineKind::Arcade,
-        "gx4000" | "genesis" | "segacd" | "neogeo" | "pcengine" | "pcengine-cd" | "nes"
+        "gx4000" | "sega-genesis" | "sega-cd" | "neogeo" | "pcengine" | "pcengine-cd" | "nes"
         | "snes" => MachineKind::Console,
         _ => MachineKind::Home,
     }
@@ -100,12 +100,19 @@ mod tests {
 
     #[test]
     fn machines_are_listed_by_kind_in_their_own_order() {
-        let groups = group_by_kind(["c64", "genesis", "zx81", "gx4000", "amiga-500", "segacd"]);
+        let groups = group_by_kind([
+            "c64",
+            "sega-genesis",
+            "zx81",
+            "gx4000",
+            "amiga-500",
+            "sega-cd",
+        ]);
         assert_eq!(
             groups,
             vec![
                 ("home computers", vec!["c64", "zx81", "amiga-500"]),
-                ("consoles", vec!["genesis", "gx4000", "segacd"]),
+                ("consoles", vec!["sega-genesis", "gx4000", "sega-cd"]),
             ]
         );
     }
