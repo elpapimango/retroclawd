@@ -130,6 +130,11 @@ fn profile() -> MachineProfile {
                 kind: MachineOptionKind::Bool, default: Some(DebugValue::Bool(false)), required: false,
                 description: "Attach a real 1541 at IEC device 8 for D64 Media; Drive CPU steps at instruction granularity in both execution modes; no fast-load trap".to_string(),
             },
+            MachineOptionInfo {
+                key: "run".to_string(), flag: "run".to_string(), short: Some('r'),
+                kind: MachineOptionKind::Bool, default: Some(DebugValue::Bool(false)), required: false,
+                description: "Start an attached .prg: it is loaded again once BASIC is at its prompt, linked when it is a BASIC program, and RUN is typed".to_string(),
+            },
             ExecutionMode::option("fast (default): instruction-batched Chips; accurate: Chips advance on each CPU bus cycle, including dummy accesses. VIC-I sub-clock effects and interlace remain unimplemented"),
             MachineOptionInfo {
                 key: "ram_expansion".to_string(), flag: "ram-expansion".to_string(), short: None,
@@ -150,6 +155,46 @@ struct Instance {
     paused: bool,
     breakpoints: BTreeSet<u64>,
     held: BTreeSet<String>,
+    /// The `run` option: a program attached before the prompt is loaded again once BASIC is idle (the cold start's `NEW`
+    /// rewrites the head of program memory) and, when it sits at BASIC's start, linked so that `RUN` finds it.
+    auto_run: bool,
+    pending_program: Option<(u16, Vec<u8>)>,
+}
+
+/// The KERNAL's "wait for a key" loop (`LDA $C6 / STA $CC / STA $0292 / BEQ`) in both KERNALs (901486-06 and -07): the machine
+/// is idle at its `READY.` prompt.
+const KERNAL_IDLE_PC: std::ops::RangeInclusive<u16> = 0xE5E8..=0xE5EF;
+const MAX_BASIC_LINES: usize = 20_000;
+const MAX_BASIC_LINE_LEN: usize = 300;
+
+/// Chains the line links of a tokenised BASIC program poked at `start` (a `.prg` carries none that are valid) and sets
+/// VARTAB, ARYTAB and STREND (`$2D-$32`) behind it, as a real `LOAD` does.
+fn link_basic_program(machine: &mut Vic20, start: u16) -> Result<(), String> {
+    let mut addr = start;
+    for _ in 0..MAX_BASIC_LINES {
+        if machine.read_memory(addr.into()) == 0
+            && machine.read_memory(addr.wrapping_add(1).into()) == 0
+        {
+            let end = addr.wrapping_add(2).to_le_bytes();
+            for pointer in [0x2D, 0x2F, 0x31] {
+                machine.load(pointer, &end);
+            }
+            return Ok(());
+        }
+        let mut next = addr.wrapping_add(4);
+        let mut scanned = 0;
+        while machine.read_memory(next.into()) != 0 {
+            next = next.wrapping_add(1);
+            scanned += 1;
+            if scanned > MAX_BASIC_LINE_LEN {
+                return Err("malformed BASIC program (line too long to link)".to_string());
+            }
+        }
+        next = next.wrapping_add(1);
+        machine.load(addr.into(), &next.to_le_bytes());
+        addr = next;
+    }
+    Err("malformed BASIC program (too many lines to link)".to_string())
 }
 
 fn physical_keys(held: &BTreeSet<String>) -> BTreeSet<String> {
@@ -186,6 +231,7 @@ impl Instance {
         };
         let mut expansion = Expansion::None;
         let mut true_drive = false;
+        let mut auto_run = false;
         let mut seen = BTreeSet::new();
         for option in &request.options {
             if !seen.insert(&option.key) {
@@ -194,6 +240,7 @@ impl Instance {
             match (option.key.as_str(), &option.value) {
                 ("execution_mode", _) => {}
                 ("true_drive", DebugValue::Bool(value)) => true_drive = *value,
+                ("run", DebugValue::Bool(value)) => auto_run = *value,
                 ("ram_expansion", DebugValue::Text(value)) => {
                     expansion = match value.as_str() {
                         "none" => Expansion::None,
@@ -251,6 +298,8 @@ impl Instance {
             paused: false,
             breakpoints: BTreeSet::new(),
             held: BTreeSet::new(),
+            auto_run,
+            pending_program: None,
         })
     }
 
@@ -259,7 +308,26 @@ impl Instance {
             self.paused = true;
             return 4;
         }
-        self.machine.step()
+        let cycles = self.machine.step();
+        self.inject_pending_program();
+        cycles
+    }
+
+    fn inject_pending_program(&mut self) {
+        if self.pending_program.is_some()
+            && KERNAL_IDLE_PC.contains(&(self.machine.pc() as u16))
+            && let Some((org, bytes)) = self.pending_program.take()
+        {
+            self.machine.load(org.into(), &bytes);
+            let txttab = u16::from_le_bytes([
+                self.machine.read_memory(0x2B),
+                self.machine.read_memory(0x2C),
+            ]);
+            if org == txttab {
+                // A malformed program is left as loaded; `RUN` reports it.
+                let _ = link_basic_program(&mut self.machine, org);
+            }
+        }
     }
 
     fn key(&mut self, name: &str, pressed: bool) -> Result<(), String> {
@@ -680,6 +748,9 @@ impl Instance {
                 };
                 check_address(address)?;
                 self.machine.load_program(address as u16, &bytes)?;
+                if self.auto_run {
+                    self.pending_program = Some((address as u16, bytes));
+                }
                 Ok(MachineResponse::Ack)
             }
             MachineCommand::AttachMedia {
@@ -1396,6 +1467,82 @@ mod tests {
         assert!(error.contains("slot 0"));
         assert!(error.len() < 200);
         assert_eq!(instance.machine.save_state(), before);
+    }
+
+    /// `10 PRINT` (line link wrong on purpose, as a .prg from a tool may carry) at the unexpanded VIC-20's BASIC start.
+    const BASIC_PROGRAM: [u8; 11] = [0xFF, 0xFF, 10, 0, 0x99, 0x22, 0x41, 0x22, 0, 0, 0];
+
+    fn run_request(run: bool) -> MachineCreateRequest {
+        let mut request = request();
+        if run {
+            request.options.push(NamedValue {
+                key: "run".to_string(),
+                value: DebugValue::Bool(true),
+            });
+        }
+        request
+    }
+
+    fn attach_program(instance: &mut Instance, org: u64, bytes: Vec<u8>) {
+        instance
+            .command(MachineCommand::AttachMedia {
+                slot: MediaSlot::Other("program".to_string()),
+                kind: MediaKind::Program,
+                name: None,
+                bytes,
+                options: vec![NamedValue {
+                    key: "org".to_string(),
+                    value: DebugValue::U64(org),
+                }],
+            })
+            .unwrap();
+    }
+
+    #[test]
+    fn run_loads_a_basic_program_again_at_the_prompt_and_links_it() {
+        let mut instance = Instance::create(run_request(true)).unwrap();
+        attach_program(&mut instance, 0x1001, BASIC_PROGRAM.to_vec());
+        // BASIC's cold start clears the head of program memory and sets TXTTAB
+        instance.machine.load(0x1001, &[0; 3]);
+        instance.machine.load(0x2B, &[0x01, 0x10]);
+        instance.step();
+        assert_eq!(
+            instance.read_memory(0x1001, 3, None).unwrap(),
+            [0, 0, 0],
+            "not before the prompt"
+        );
+        instance.machine.set_pc(0xE5E8);
+        instance.step();
+        assert_eq!(
+            instance.read_memory(0x1001, 11, None).unwrap()[2..],
+            BASIC_PROGRAM[2..]
+        );
+        // the line link points at the end marker, and VARTAB, ARYTAB and STREND behind it
+        assert_eq!(instance.read_memory(0x1001, 2, None).unwrap(), [0x0A, 0x10]);
+        for pointer in [0x2D, 0x2F, 0x31] {
+            assert_eq!(
+                instance.read_memory(pointer, 2, None).unwrap(),
+                [0x0C, 0x10]
+            );
+        }
+        assert!(instance.pending_program.is_none());
+    }
+
+    #[test]
+    fn run_leaves_machine_code_unlinked_and_without_run_nothing_is_queued() {
+        let mut instance = Instance::create(run_request(true)).unwrap();
+        instance.machine.load(0x2B, &[0x01, 0x10]);
+        attach_program(&mut instance, 0x1400, vec![0xA9, 0x01, 0x60]);
+        instance.machine.set_pc(0xE5E8);
+        instance.step();
+        assert_eq!(
+            instance.read_memory(0x2D, 2, None).unwrap(),
+            [0, 0],
+            "no BASIC pointers for machine code"
+        );
+        let mut plain = Instance::create(run_request(false)).unwrap();
+        attach_program(&mut plain, 0x1001, BASIC_PROGRAM.to_vec());
+        assert!(plain.pending_program.is_none());
     }
 
     #[test]

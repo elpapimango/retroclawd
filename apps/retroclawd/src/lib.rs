@@ -1094,6 +1094,15 @@ fn resolve_auto_run_profile(
         })?;
 
     let extension = media_extension(media_path);
+    if resolved.machine_id == "vic20" {
+        return match extension.as_str() {
+            "prg" => Ok(Some(gui::AutoRunProfile::Vic20Run)),
+            ext if is_p00_extension(ext) => Ok(Some(gui::AutoRunProfile::Vic20Run)),
+            _ => Err(format!(
+                "--run on the vic20 starts a .prg/.p00 program; {media_path} (.{extension}) needs a typed LOAD (a disk also needs --true-drive)"
+            )),
+        };
+    }
     if resolved.machine_id == "c128" {
         // The C128 boots into C128 mode (BASIC 7) or, with `mode = c64`, the
         // C64's; the startup command differs and a disk needs a true drive.
@@ -4084,6 +4093,29 @@ mod tests {
         assert_eq!(
             resolve_auto_run_profile(&args, &resolved, &run_requested()).unwrap(),
             Some(gui::AutoRunProfile::C64Run)
+        );
+    }
+
+    #[test]
+    fn resolve_auto_run_profile_picks_vic20_run_for_a_prg_and_refuses_a_disk() {
+        let mut resolved = resolved_with_media(None);
+        resolved.machine_id = "vic20".to_string();
+        assert_eq!(
+            resolve_auto_run_profile(
+                &args_with(&["--program", "game.prg"]),
+                &resolved,
+                &run_requested()
+            )
+            .unwrap(),
+            Some(gui::AutoRunProfile::Vic20Run)
+        );
+        assert!(
+            resolve_auto_run_profile(
+                &args_with(&["--disk", "game.d64"]),
+                &resolved,
+                &run_requested()
+            )
+            .is_err()
         );
     }
 
