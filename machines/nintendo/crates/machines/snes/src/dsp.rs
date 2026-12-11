@@ -145,6 +145,21 @@ impl Dsp {
         if self.samples.len() > 1 << 20 {
             return Err("too many unplayed samples".to_string());
         }
+        // the longest echo buffer is 15 * 2048 bytes, a tick counter stays under 0x7800, the envelope under 0x800
+        if self.echo_pos >= 15 * 2048 || self.counter > 0x77FF || self.noise_counter > 0xFFFF_0000 {
+            return Err("a sound counter is out of range".to_string());
+        }
+        for v in &self.voices {
+            if v.brr_pos >= 16 {
+                return Err("a voice's sample position is out of range".to_string());
+            }
+            if !(0..=0x7FF).contains(&v.env) {
+                return Err("a voice's envelope is out of range".to_string());
+            }
+            if !(-32768..=32767).contains(&v.p1) || !(-32768..=32767).contains(&v.p2) {
+                return Err("a voice's filter history is out of range".to_string());
+            }
+        }
         Ok(())
     }
 
@@ -424,6 +439,32 @@ impl Dsp {
                 }
             }
             vo.env = vo.env.clamp(0, 0x7FF);
+        }
+    }
+}
+
+#[cfg(test)]
+mod state_tests {
+    use super::*;
+
+    #[test]
+    fn a_state_with_values_the_code_indexes_with_out_of_range_is_refused() {
+        assert!(Dsp::new().check_state().is_ok());
+        type Damage = fn(&mut Dsp);
+        let cases: [(&str, Damage); 8] = [
+            ("fir_pos", |d| d.fir_pos = 8),
+            ("brr_pos", |d| d.voices[3].brr_pos = 16),
+            ("env", |d| d.voices[0].env = 0x800),
+            ("negative env", |d| d.voices[0].env = -1),
+            ("p1", |d| d.voices[1].p1 = 40_000),
+            ("echo_pos", |d| d.echo_pos = 15 * 2048),
+            ("counter", |d| d.counter = 0x7800),
+            ("noise_counter", |d| d.noise_counter = u32::MAX),
+        ];
+        for (name, damage) in cases {
+            let mut d = Dsp::new();
+            damage(&mut d);
+            assert!(d.check_state().is_err(), "{name} was accepted");
         }
     }
 }

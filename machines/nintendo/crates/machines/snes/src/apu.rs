@@ -38,6 +38,10 @@ pub struct Apu {
 impl Apu {
     /// Whether the fields a saved state sets are inside what the sound unit indexes with.
     pub fn check_state(&self) -> Result<(), String> {
+        // between two ticks an accumulator is below its timer's period (128, 128, 16 cycles) and the DSP's below 32
+        if self.dsp_acc >= 32 || self.acc[0] >= 128 || self.acc[1] >= 128 || self.acc[2] >= 16 {
+            return Err("a sound timer is out of range".to_string());
+        }
         self.dsp.check_state()
     }
 
@@ -150,5 +154,27 @@ impl spc700::Bus for Apu {
             _ => {}
         }
         self.ram[addr as usize] = v;
+    }
+}
+
+#[cfg(test)]
+mod state_tests {
+    use super::*;
+
+    #[test]
+    fn timer_accumulators_at_or_above_their_period_are_refused() {
+        assert!(Apu::new().check_state().is_ok());
+        type Damage = fn(&mut Apu);
+        let cases: [(&str, Damage); 4] = [
+            ("dsp_acc", |a| a.dsp_acc = 32),
+            ("timer 0", |a| a.acc[0] = 128),
+            ("timer 1", |a| a.acc[1] = 128),
+            ("timer 2", |a| a.acc[2] = 16),
+        ];
+        for (name, damage) in cases {
+            let mut a = Apu::new();
+            damage(&mut a);
+            assert!(a.check_state().is_err(), "{name} was accepted");
+        }
     }
 }

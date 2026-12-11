@@ -178,6 +178,21 @@ impl System {
         s.apu.check_state()
     }
 
+    /// The scheduling fields: the clocks the sound CPU is behind by must be a sane stretch (it runs them as one batch).
+    fn check_schedule(&self, last_clocks: u64, spc_budget: i64, stage: u8) -> Result<(), String> {
+        const PER: i64 = 21_477_272;
+        if last_clocks > self.clocks || self.clocks - last_clocks > 1 << 22 {
+            return Err("the sound CPU's clock is out of range".to_string());
+        }
+        if !(-16 * PER..PER).contains(&spc_budget) {
+            return Err("the sound CPU's budget is out of range".to_string());
+        }
+        if stage > 2 {
+            return Err("the line stage is out of range".to_string());
+        }
+        Ok(())
+    }
+
     fn rom_byte(&self, bank: u8, addr: u16) -> Option<u8> {
         let len = self.rom.len();
         if len == 0 {

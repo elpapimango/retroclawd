@@ -157,6 +157,7 @@ pub fn load(m: &mut Snes, bytes: &[u8]) -> Result<(), String> {
     }
     m.sys
         .check_state(&p.sys)
+        .and_then(|()| p.sys.check_schedule(p.last_clocks, p.spc_budget, p.stage))
         .map_err(|e| format!("the state file is damaged: {e}"))?;
     // what the state does not hold stays with this machine: the cartridge, the host's buttons and the dev aids
     std::mem::swap(&mut p.sys.rom, &mut m.sys.rom);
