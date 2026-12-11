@@ -1604,7 +1604,7 @@ Open items, in order:
    - SMW diverges at frame 303, ALttP at frame 83, Super Metroid at frame 476: dump the frames (`ORACLE_DUMP`, `ORACLE_AT`), find the first differing pixels, decide by hardware docs or test ROMs, not by the oracle.
    - Colour-math low bits: recheck now that the gamma artifact is gone.
    - PeterLemon sweep (98 ROMs, 240 frames, shift 0): rerun; before the timing work only 10 were fully equal, the others differed in the first 4-15 frames.
-2. **Audio.** Source the real S-DSP Gaussian table from public documentation (ours is a computed kernel); re-run `nes/tests/audio.rs` against Mesen to confirm the new `OUTPUT_GAIN` (51200, was 64000) brings the level ratio to about 1.0; recheck SNES audio ratios.
+2. **Audio. DONE 2026-12-11:** the S-DSP Gaussian table is the documented one (`dsp.rs`); `nes/tests/audio.rs` against Mesen confirms `OUTPUT_GAIN` 51200 (level ratio 1.007 Mega Man 2, 0.982 Zelda; Super Mario Bros. and SMB3 are silent in 1800 frames without input); SNES ratios unchanged (SMW 0.991, ALttP 0.990, Super Metroid 0.866: that one is still open).
 3. **Save states:** NES DONE 2026-12-11 (`machines/nintendo/crates/machines/nes/src/state.rs`). SNES DONE 2026-12-11 (`machines/nintendo/crates/machines/snes/src/state.rs`).
 4. **Coverage.** SNES hi-res and interlace output (modes 5/6 draw 256 wide); DSP-1 (Super Mario Kart); NES mappers above 4; Mode 7 against bsnes; SA-1 and Super FX games.
 5. **Input mappings.** The test `the_nes_and_snes_layouts_follow_the_pads_buttons` passes (2026-12-11, `cargo test -p retroclawd pad_layouts`); still to do: check default keyboard keys with `--list-keys`, the `[machines.nes|snes.keys]` and `pads` overrides, and add a default Joy2 keyboard set if wanted.
