@@ -51,6 +51,7 @@ a known defect with a cheap fix; each item says what would reopen it.
 - **Sega CD:** accurate execution mode, FMV speed (needs a full FMV disc), the remaining `[H?]` facts (C6, C9, C18-C21, D2, E12, E15, C22, G rotation
   details), the LED bits of C15. The probe tooling (`machines/sega/scenarios/mcd/`) is ready for each.
 - **Neo Geo:** nothing open on the raster lines (closed with MAME as a second reference); see `machines/snk/docs/neogeo-gaps.md` for sound details.
+- **Brainstorm: what "family" means (owner, 2026-12-11).** The code and docs use "family" for the unit that links machines together (`MachineFamily`, `*-family` crates, `families.rs`), so the ZX81 or the NES is called a family when it is one machine. The owner does not consider a single machine a family; Sinclair is the family, made of the ZX81, the Spectrums and so on. Settle the wording before any rename: what to call the crate-level unit that answers the host (adapter, driver, machine set?), what a "family" is for users (the maker or line: Sinclair, Commodore, Atari, Nintendo), and how `GLOSSARY.md`, `-lm`, `rcb`, the `variant-*` features and the docs follow. Includes the machine-id naming already started with the Sega ids. Brainstorm first (superpowers:brainstorming), then one rename PR.
 - **DONE 2026-12-11: `cargo clippy --workspace --all-targets -- -D warnings` is clean** with default features and with `--features debug`. Keep it so.
 
 ## Test review: acid tests, not exhaustive validation (2026-10-17)
