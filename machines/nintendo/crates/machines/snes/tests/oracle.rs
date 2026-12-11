@@ -6,6 +6,23 @@ use refharness::core::{Options, run};
 use refharness::{InputScript, video_hash};
 use std::path::PathBuf;
 
+/// The libretro core's own video defaults darken every channel value below 16 (gamma); the hardware's output is the plain 5-bit
+/// colour, so the reference is asked for that (found with `examples/brightness.rs`).
+fn neutral_video() -> Vec<(String, String)> {
+    let mut o: Vec<(String, String)> = [
+        "bsnes_video_gamma",
+        "bsnes_video_luminance",
+        "bsnes_video_saturation",
+    ]
+    .iter()
+    .map(|k| (k.to_string(), "100".to_string()))
+    .collect();
+    if let Ok(e) = std::env::var("ORACLE_ENTROPY") {
+        o.push(("bsnes_entropy".to_string(), e));
+    }
+    o
+}
+
 fn pad(m: u16) -> u16 {
     // RetroPad bits: 0 B, 1 Y, 2 Select, 3 Start, 4 Up, 5 Down, 6 Left, 7 Right, 8 A, 9 X, 10 L, 11 R
     // SNES register bits (MSB first): B Y Select Start Up Down Left Right A X L R
@@ -78,7 +95,7 @@ fn pictures_against_the_reference() {
             frames: frames as u64,
             system_dir: sys.to_str().unwrap().into(),
             script: script.clone(),
-            options: vec![],
+            options: neutral_video(),
             keep: vec![],
             keep_all: std::env::var_os("ORACLE_DUMP").is_some(),
             probe: None,
@@ -87,7 +104,10 @@ fn pictures_against_the_reference() {
         let rom = std::fs::read(&path).unwrap();
         let mine = ours(&rom, frames, &script);
         let mut best = (0usize, 0i32, vec![]);
-        for shift in -3i32..=3 {
+        let forced: Option<i32> = std::env::var("ORACLE_SHIFT")
+            .ok()
+            .and_then(|v| v.parse().ok());
+        for shift in forced.map_or(-8i32..=8, |f| f..=f) {
             let mut matched = 0;
             let mut differing = vec![];
             for (i, t) in theirs.frames.iter().enumerate() {

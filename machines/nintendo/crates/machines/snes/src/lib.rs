@@ -77,7 +77,16 @@ pub struct System {
     joy_strobe: bool,
     dma: [DmaChannel; 8],
     open_bus: u8,
+    // H/V counter latch ($2137, $213C, $213D, $213F) and the programmable I/O port
+    wrio: u8,
+    ophct: u16,
+    opvct: u16,
+    hv_read_high: [bool; 2],
+    latch_flag: bool,
+    ppu2_open: u8,
     // timing
+    refresh_done: bool,
+    refresh_ahead: u32,
     pub line: u16,
     pub dot_clock: u64,
     clocks: u64,
@@ -85,6 +94,25 @@ pub struct System {
     hvbjoy_hblank: bool,
     pub frame_ready: bool,
     pub frames: u64,
+}
+
+/// The DRAM refresh: where in the line it starts (master clocks) and how long the processor waits.
+const REFRESH_AT: u64 = 538;
+const REFRESH_CLOCKS: u64 = 40;
+
+/// Master clocks of line 0 that have passed when the first instruction after reset starts. Measured against the reference with
+/// `examples/resetprobe.rs` (its first `LDA $2137` latches dot 53 there, 7 here without it): 184 puts ours on the same dot.
+const POWER_ON_CLOCKS: u64 = 184;
+
+/// The horizontal counter (a dot, 0-339) at `clocks` master clocks into a line: a dot is 4 clocks, except dots 323 and 327 which are 6.
+fn dot_of(clocks: u64) -> u16 {
+    match clocks {
+        0..=1291 => (clocks / 4) as u16,
+        1292..=1297 => 323,
+        1298..=1309 => 324 + ((clocks - 1298) / 4) as u16,
+        1310..=1315 => 327,
+        _ => 328 + ((clocks - 1316) / 4).min(11) as u16,
+    }
 }
 
 fn rom_speed_clocks(bank: u8, addr: u16, memsel: u8) -> u64 {
@@ -163,6 +191,38 @@ impl System {
         Some(i % self.sram.len())
     }
 
+    /// Spends bus time. Once a line the DRAM refresh stops the processor for 40 master clocks, from about clock 538 on: every
+    /// refresh point the span reaches adds them (measured against the reference with `examples/timingprobe.rs`). A long block
+    /// (DMA) runs past line ends before they are processed; the refreshes of those later lines are counted now and
+    /// `refresh_ahead` hands them to `line_start`.
+    fn spend(&mut self, clocks: u64) {
+        let start = self.clocks;
+        self.clocks += clocks;
+        let mut k = 0;
+        loop {
+            let point = REFRESH_AT + k * LINE_CLOCKS;
+            if point > self.clocks {
+                break;
+            }
+            if start < point && !(k == 0 && self.refresh_done) {
+                self.clocks += REFRESH_CLOCKS;
+                if k == 0 {
+                    self.refresh_done = true;
+                } else {
+                    self.refresh_ahead += 1;
+                }
+            }
+            k += 1;
+        }
+    }
+
+    /// Copies the current beam position to the counters the program reads back through $213C and $213D.
+    fn latch_hv(&mut self) {
+        self.ophct = dot_of(self.clocks);
+        self.opvct = self.line;
+        self.latch_flag = true;
+    }
+
     fn read_raw(&mut self, a: u32) -> u8 {
         let bank = (a >> 16) as u8;
         let addr = a as u16;
@@ -171,6 +231,31 @@ impl System {
             0x7F => Some(self.wram[0x10000 + addr as usize]),
             0x00..=0x3F | 0x80..=0xBF => match addr {
                 0x0000..=0x1FFF => Some(self.wram[addr as usize]),
+                0x2137 => {
+                    if self.wrio & 0x80 != 0 {
+                        self.latch_hv();
+                    }
+                    Some(self.open_bus)
+                }
+                0x213C | 0x213D => {
+                    let which = (addr & 1) as usize; // $213C: horizontal (0), $213D: vertical (1)
+                    let counter = if which == 0 { self.ophct } else { self.opvct };
+                    let v = if self.hv_read_high[which] {
+                        (counter >> 8) as u8 & 1 | (self.ppu2_open & 0xFE)
+                    } else {
+                        counter as u8
+                    };
+                    self.hv_read_high[which] = !self.hv_read_high[which];
+                    self.ppu2_open = v;
+                    Some(v)
+                }
+                0x213F => {
+                    let v = (self.latch_flag as u8) << 6 | (self.ppu2_open & 0x20) | 0x03;
+                    self.latch_flag = false;
+                    self.hv_read_high = [false; 2];
+                    self.ppu2_open = v;
+                    Some(v)
+                }
                 0x2100..=0x213F => Some(self.ppu.read((addr & 0xFF) as u8, self.open_bus)),
                 0x2140..=0x217F => {
                     let v = self.apu.apu_to_cpu[(addr & 3) as usize];
@@ -224,7 +309,7 @@ impl System {
                             | (self.open_bus & 0x3E),
                     )
                 }
-                0x4213 => Some(0xFF),
+                0x4213 => Some(self.wrio),
                 0x4214 => Some(self.rddiv as u8),
                 0x4215 => Some((self.rddiv >> 8) as u8),
                 0x4216 => Some(self.rdmpy as u8),
@@ -320,6 +405,13 @@ impl System {
                         self.rdmpy = self.wrdiv % v as u16;
                     }
                 }
+                0x4201 => {
+                    // a 1 to 0 change of bit 7 latches the counters (the light-gun input)
+                    if self.wrio & 0x80 != 0 && v & 0x80 == 0 {
+                        self.latch_hv();
+                    }
+                    self.wrio = v;
+                }
                 0x4207 => self.htime = (self.htime & 0x100) | v as u16,
                 0x4208 => self.htime = (self.htime & 0xFF) | (v as u16 & 1) << 8,
                 0x4209 => self.vtime = (self.vtime & 0x100) | v as u16,
@@ -362,18 +454,18 @@ impl System {
 
 impl w65c816::Bus for System {
     fn read(&mut self, a: u32) -> u8 {
-        self.clocks += rom_speed_clocks((a >> 16) as u8, a as u16, self.memsel);
+        self.spend(rom_speed_clocks((a >> 16) as u8, a as u16, self.memsel));
         let v = self.read_raw(a);
         self.open_bus = v;
         v
     }
     fn write(&mut self, a: u32, v: u8) {
-        self.clocks += rom_speed_clocks((a >> 16) as u8, a as u16, self.memsel);
+        self.spend(rom_speed_clocks((a >> 16) as u8, a as u16, self.memsel));
         self.open_bus = v;
         self.write_raw(a, v);
     }
     fn idle(&mut self, _a: u32) {
-        self.clocks += 6;
+        self.spend(6);
     }
 }
 
@@ -414,7 +506,7 @@ impl System {
                 self.open_bus = v;
                 self.write_raw(b, v);
             }
-            self.clocks += 8;
+            self.spend(8);
             if !fixed {
                 let bank = *a_addr & 0xFF0000;
                 let lo = (*a_addr as u16).wrapping_add(if dec { 0xFFFF } else { 1 });
@@ -429,12 +521,12 @@ impl System {
         if en == 0 {
             return;
         }
-        self.clocks += 8;
+        self.spend(12);
         for c in 0..8 {
             if en & (1 << c) == 0 {
                 continue;
             }
-            self.clocks += 8;
+            self.spend(8);
             let ctrl = self.dma[c].ctrl;
             let mode = (ctrl & 7) as usize;
             let mut src = self.dma[c].src;
@@ -557,6 +649,12 @@ impl Snes {
             nmi_pending_edge: false,
             irq_line_fired: false,
             irq_flag: false,
+            wrio: 0xFF,
+            ophct: 0,
+            opvct: 0,
+            hv_read_high: [false; 2],
+            latch_flag: false,
+            ppu2_open: 0,
             htime: 0x1FF,
             vtime: 0x1FF,
             wrmpya: 0xFF,
@@ -572,6 +670,8 @@ impl Snes {
             joy_strobe: false,
             dma: std::array::from_fn(|_| DmaChannel::new()),
             open_bus: 0,
+            refresh_done: false,
+            refresh_ahead: 0,
             line: 0,
             dot_clock: 0,
             clocks: 0,
@@ -584,7 +684,7 @@ impl Snes {
         cpu.reset(&mut sys);
         let mut spc = spc700::Cpu::new();
         spc.reset(&mut sys.apu);
-        sys.clocks = 0;
+        sys.clocks = POWER_ON_CLOCKS;
         Snes {
             cpu,
             spc,
@@ -602,7 +702,7 @@ impl Snes {
     pub fn reset(&mut self) {
         self.cpu.reset(&mut self.sys);
         self.spc.reset(&mut self.sys.apu);
-        self.sys.clocks = 0;
+        self.sys.clocks = POWER_ON_CLOCKS;
         self.last_clocks = 0;
         self.line_base = 0;
         self.stage = 0;
@@ -791,6 +891,8 @@ impl Snes {
         let line = self.sys.line;
         let vis = self.sys.ppu.visible_lines();
         self.sys.irq_line_fired = false;
+        self.sys.refresh_done = self.sys.refresh_ahead > 0;
+        self.sys.refresh_ahead = self.sys.refresh_ahead.saturating_sub(1);
         self.sys.hvbjoy_hblank = false;
         if line == 0 {
             self.sys.in_vblank = false;

@@ -75,6 +75,9 @@ extern "C" fn environment(cmd: u32, data: *mut c_void) -> bool {
         }), // system, save dir
         10 => {
             let fmt = unsafe { *(data as *const u32) };
+            if std::env::var_os("REFHARNESS_TRACE").is_some() {
+                eprintln!("set pixel format {fmt}");
+            }
             with(|s| {
                 s.format = match fmt {
                     0 => PixelFormat::Xrgb1555,
@@ -91,6 +94,9 @@ extern "C" fn environment(cmd: u32, data: *mut c_void) -> bool {
             let key = unsafe { CStr::from_ptr((*var)[0]) }
                 .to_string_lossy()
                 .into_owned();
+            if std::env::var_os("REFHARNESS_TRACE").is_some() {
+                eprintln!("get variable {key}");
+            }
             with(|s| match s.options.get(&key) {
                 Some(v) => unsafe {
                     (*var)[1] = v.as_ptr();

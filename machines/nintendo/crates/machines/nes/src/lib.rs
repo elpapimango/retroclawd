@@ -31,10 +31,11 @@ pub mod button {
     pub const RIGHT: u8 = 128;
 }
 
-/// How many of a CPU cycle's three PPU dots run before the bus access of that cycle (the rest run after it).
-static PRE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(2);
+/// How many of a CPU cycle's three PPU dots run before the bus access of that cycle (the rest run after it). Fitted against
+/// the blargg ppu_vbl_nmi suite (values 0-3 tried; 2 passes all ten).
+const PRE: u32 = 2;
 fn pre() -> u32 {
-    PRE.load(std::sync::atomic::Ordering::Relaxed)
+    PRE
 }
 
 pub struct System {
@@ -205,9 +206,6 @@ pub struct Nes {
 
 impl Nes {
     pub fn new(cart: Cart) -> Nes {
-        if let Some(v) = std::env::var("NES_PRE").ok().and_then(|v| v.parse().ok()) {
-            PRE.store(v, std::sync::atomic::Ordering::Relaxed);
-        }
         let mut sys = System {
             ppu: ppu::Ppu::new(),
             apu: apu::Apu::new(),
@@ -225,11 +223,6 @@ impl Nes {
         sys.apu.clock_hz = CPU_HZ;
         let mut cpu = Cpu::ricoh_2a03();
         // The reset sequence takes seven cycles; the three fake pushes leave the stack pointer at $FD.
-        if let Ok(v) = std::env::var("NES_PPU_START") {
-            let (a, b) = v.split_once(',').unwrap();
-            sys.ppu.scanline = a.parse().unwrap();
-            sys.ppu.dot = b.parse().unwrap();
-        }
         for _ in 0..5 {
             sys.begin_cycle();
             sys.end_cycle();

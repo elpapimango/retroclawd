@@ -117,6 +117,40 @@ mod tests {
     }
 
     #[test]
+    fn the_nes_and_snes_layouts_follow_the_pads_buttons() {
+        let one = |s: &str| vec![s.to_string()];
+        let n = names(&[
+            "Joy1Up",
+            "Joy1A",
+            "Joy1B",
+            "Joy1Select",
+            "Joy1Start",
+            "Joy2A",
+        ]);
+        let map = bindings("nes", &n);
+        assert_eq!(map[&(1, PadButton::South)], one("Joy1B"));
+        assert_eq!(map[&(1, PadButton::East)], one("Joy1A"));
+        assert_eq!(map[&(1, PadButton::Select)], one("Joy1Select"));
+        assert_eq!(map[&(2, PadButton::East)], one("Joy2A"));
+        let n = names(&[
+            "Joy1A",
+            "Joy1B",
+            "Joy1X",
+            "Joy1Y",
+            "Joy1L",
+            "Joy1R",
+            "Joy1Start",
+        ]);
+        let map = bindings("snes", &n);
+        assert_eq!(map[&(1, PadButton::South)], one("Joy1B"));
+        assert_eq!(map[&(1, PadButton::East)], one("Joy1A"));
+        assert_eq!(map[&(1, PadButton::West)], one("Joy1Y"));
+        assert_eq!(map[&(1, PadButton::North)], one("Joy1X"));
+        assert_eq!(map[&(1, PadButton::L1)], one("Joy1L"));
+        assert_eq!(map[&(1, PadButton::R1)], one("Joy1R"));
+    }
+
+    #[test]
     fn the_genesis_layout_puts_a_b_c_on_the_bottom_row_and_start_and_mode_on_the_centre_buttons() {
         let n = names(&[
             "Joy1Up",
