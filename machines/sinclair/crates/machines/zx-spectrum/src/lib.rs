@@ -1306,6 +1306,7 @@ impl Machine for ZxSpectrum {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "debug")]
     fn port_watches_latch_the_cpus_own_in_and_out_only() {
         use machine::{PortHit, PortWatch};
         let mut spectrum = ZxSpectrum::new(vec![0; ROM_SIZE], Region::Pal, Model::Spectrum48);
@@ -1338,6 +1339,7 @@ mod tests {
         assert_eq!(spectrum.take_port_hit(), None);
     }
 
+    #[cfg(feature = "debug")]
     fn a_block_otir_trips_a_port_watch_on_its_first_iteration() {
         use machine::{PortHit, PortWatch};
         let mut spectrum = ZxSpectrum::new(vec![0; ROM_SIZE], Region::Pal, Model::Spectrum48);
@@ -1373,6 +1375,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "debug")]
     fn write_port_is_decoded_like_a_cpu_out() {
         let mut spectrum = ZxSpectrum::new(vec![0; ROM_SIZE], Region::Pal, Model::Spectrum48);
         spectrum.write_port(0x00FE, 0x05);
@@ -1390,6 +1393,7 @@ mod tests {
         assert_eq!(spectrum.bus.border_color(), 3, "not a ULA address");
     }
     /// Merged (every check kept): `port_watches_latch_the_cpus_own_in_and_out_only`, `a_block_otir_trips_a_port_watch_on_its_first_iteration`, `write_port_is_decoded_like_a_cpu_out`.
+    #[cfg(feature = "debug")] // asserts options and hooks only the debug build declares
     #[test]
     fn port_watch_cases() {
         port_watches_latch_the_cpus_own_in_and_out_only();

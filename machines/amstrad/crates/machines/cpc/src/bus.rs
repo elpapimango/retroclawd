@@ -3940,6 +3940,7 @@ pub(crate) mod tests {
         cpc.bus.read_io(0xF400)
     }
 
+    #[cfg(feature = "debug")]
     fn port_watches_follow_the_cpc_loose_decode_through_a_mask() {
         use machine::{PortHit, PortWatch};
         let mut cpc = test_cpc();
@@ -3974,6 +3975,7 @@ pub(crate) mod tests {
         assert_eq!(cpc.take_port_hit(), None);
     }
 
+    #[cfg(feature = "debug")]
     fn write_port_is_decoded_like_a_cpu_out() {
         let mut cpc = test_cpc_model(Model::Cpc6128);
         assert_eq!(cpc.bus.peek(0x0000), 0xAA, "lower ROM is visible at reset");
@@ -3993,6 +3995,7 @@ pub(crate) mod tests {
         assert_eq!(cpc.bus.peek(0x4000), 0xC5);
     }
     /// Merged (every check kept): `port_watches_follow_the_cpc_loose_decode_through_a_mask`, `write_port_is_decoded_like_a_cpu_out`.
+    #[cfg(feature = "debug")] // asserts options and hooks only the debug build declares
     #[test]
     fn port_watch_cases() {
         port_watches_follow_the_cpc_loose_decode_through_a_mask();

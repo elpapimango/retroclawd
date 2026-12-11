@@ -979,8 +979,7 @@ fn resolve(args: &CommonArgs, config: &GameConfig) -> Result<Resolved, String> {
                 return Err(program::named(
                     "no machine given; pass it as the first argument (e.g. `{prog} cpc6128 \
                      --rom cpc6128.rom`) or set `machine` in --game-config",
-                )
-                .into());
+                ));
             }
         },
     };

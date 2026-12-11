@@ -487,6 +487,7 @@ impl Machine for Zx81 {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "debug")]
     fn port_watches_latch_the_cpus_own_out() {
         use machine::{PortHit, PortWatch};
         let mut zx81 = Zx81::new(vec![0; ROM_SIZE], Region::Pal);
@@ -512,6 +513,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "debug")]
     fn write_port_is_decoded_like_a_cpu_out() {
         let mut zx81 = Zx81::new(vec![0; ROM_SIZE], Region::Pal);
         assert!(!zx81.bus.nmi_generator_running());
@@ -523,6 +525,7 @@ mod tests {
         assert!(!zx81.bus.nmi_generator_running());
     }
     /// Merged (every check kept): `port_watches_latch_the_cpus_own_out`, `write_port_is_decoded_like_a_cpu_out`.
+    #[cfg(feature = "debug")] // asserts options and hooks only the debug build declares
     #[test]
     fn port_watch_cases() {
         port_watches_latch_the_cpus_own_out();
