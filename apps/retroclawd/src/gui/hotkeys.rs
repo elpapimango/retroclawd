@@ -33,6 +33,7 @@ pub(crate) enum Action {
     Version,
     Pause,
     Screenshot,
+    Record,
     QuickSave,
     QuickLoad,
     StateSlotNext,
@@ -102,7 +103,7 @@ pub(crate) struct ActionInfo {
 /// and Scroll Lock (plus chords on those): none of them is a key any
 /// emulated machine uses (the C64's F1/F3/F5/F7 and the Spectrum/CPC/C64
 /// letter and modifier keys all stay with the machine).
-pub(crate) const ACTIONS: [ActionInfo; 35] = [
+pub(crate) const ACTIONS: [ActionInfo; 36] = [
     ActionInfo {
         action: Action::Reset,
         name: "reset",
@@ -171,6 +172,13 @@ pub(crate) const ACTIONS: [ActionInfo; 35] = [
         name: "screenshot",
         default: Some("print_screen"),
         help: "save the current frame as screenshots/<machine>-<time>.png",
+        hold: false,
+    },
+    ActionInfo {
+        action: Action::Record,
+        name: "record",
+        default: Some("shift+print_screen"),
+        help: "start or stop recording the window as videos/<machine>-<time>.avi (picture and sound)",
         hold: false,
     },
     ActionInfo {

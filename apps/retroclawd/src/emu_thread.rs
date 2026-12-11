@@ -343,6 +343,8 @@ pub(crate) enum EmuCommand {
     TogglePause,
     /// Save the current frame as a PNG under `screenshots/`.
     Screenshot,
+    /// Start recording the picture and sound to `videos/` as an AVI, or stop and close the file.
+    ToggleRecording,
     /// Save/load the machine state of the current slot under `states/`.
     QuickSave,
     QuickLoad,
@@ -480,6 +482,17 @@ pub(crate) struct HostControl {
     media: MediaSettings,
     /// The family has crashed (reported once): the machine is held like a pause, since every further call would only fail.
     crashed: bool,
+    /// The recording in progress (`EmuCommand::ToggleRecording`) and the sound heard since its last frame.
+    recording: Option<Recording>,
+}
+
+/// A window recording: an AVI written as the frames are shown.
+struct Recording {
+    writer: crate::video_out::VideoWriter,
+    path: std::path::PathBuf,
+    frames: u64,
+    /// Sound made since the last recorded frame.
+    audio: Vec<f32>,
 }
 
 /// Queues a one-line message for the player (the GUI's toast shows it).
@@ -494,6 +507,13 @@ pub(crate) fn post_message(messages: &Messages, message: impl Into<String>) {
     }
 }
 
+impl Drop for HostControl {
+    /// Quitting while recording still closes the file properly.
+    fn drop(&mut self) {
+        self.stop_recording();
+    }
+}
+
 impl HostControl {
     pub(crate) fn new(
         run_ahead_frames: u32,
@@ -505,6 +525,7 @@ impl HostControl {
         HostControl {
             dialog_open: false,
             crashed: false,
+            recording: None,
             media,
             run_ahead_frames,
             machine_id: file_tag,
@@ -587,6 +608,14 @@ impl HostControl {
                 );
                 let used = if path.exists() { "in use" } else { "empty" };
                 self.say(format!("State slot {} ({used})", self.slot));
+                false
+            }
+            EmuCommand::ToggleRecording => {
+                if self.recording.is_some() {
+                    self.stop_recording();
+                } else {
+                    self.start_recording(machine);
+                }
                 false
             }
             EmuCommand::Screenshot => {
@@ -798,6 +827,73 @@ impl HostControl {
             Err(e) => {
                 self.say(format!("Drive B save failed: {e} -- not {doing}"));
                 false
+            }
+        }
+    }
+
+    fn start_recording(&mut self, machine: &HostedMachine) {
+        let dir = self.base_dir.join("videos");
+        let secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let name = crate::host_files::timestamped_name(&self.machine_id, secs, "avi");
+        let path = crate::host_files::unique_path(dir.join(name));
+        let rate = machine.frame_rate();
+        let format = machine.audio_format();
+        let writer = std::fs::create_dir_all(&dir)
+            .map_err(|e| e.to_string())
+            .and_then(|()| {
+                crate::video_out::VideoWriter::create(
+                    &path.to_string_lossy(),
+                    None,
+                    (rate.num, rate.den),
+                    crate::video_out::AudioSpec {
+                        channels: u16::from(format.channels),
+                        sample_rate: format.sample_rate,
+                    },
+                    1,
+                )
+            });
+        match writer {
+            Ok(writer) => {
+                self.say(format!("Recording: {}", path.display()));
+                self.recording = Some(Recording {
+                    writer,
+                    path,
+                    frames: 0,
+                    audio: Vec::new(),
+                });
+            }
+            Err(e) => self.say(format!("Recording failed: {e}")),
+        }
+    }
+
+    /// Closes the recording, if any, and says what was saved.
+    fn stop_recording(&mut self) {
+        let Some(rec) = self.recording.take() else {
+            return;
+        };
+        match rec.writer.finish() {
+            Ok(()) => self.say(format!(
+                "Recording saved: {} ({} frames)",
+                rec.path.display(),
+                rec.frames
+            )),
+            Err(e) => self.say(format!("Recording failed: {e}")),
+        }
+    }
+
+    /// Adds the frame just shown (and the sound since the last one) to the recording.
+    fn record_frame(&mut self, frame: &(u32, u32, Vec<u8>)) {
+        let Some(rec) = self.recording.as_mut() else {
+            return;
+        };
+        let audio = std::mem::take(&mut rec.audio);
+        match rec.writer.push(frame.0, frame.1, &frame.2, &audio) {
+            Ok(()) => rec.frames += 1,
+            Err(e) => {
+                self.say(format!("Recording stopped: {e}"));
+                self.stop_recording();
             }
         }
     }
@@ -1015,6 +1111,11 @@ fn tick(
     let audio_start = Instant::now();
     if !is_paused {
         let samples = m.drain_audio();
+        if !control.fast_forward
+            && let Some(rec) = control.recording.as_mut()
+        {
+            rec.audio.extend_from_slice(&samples);
+        }
         // Fast-forward drops its audio (sped-up sound is just noise, and
         // queueing it would add seconds of latency after the key is released).
         if !samples.is_empty() && !control.fast_forward {
@@ -1086,6 +1187,12 @@ fn tick(
             *frame_buffer.lock().unwrap() = Some(frame);
         }
         speculative_elapsed = speculative_start.elapsed();
+    }
+    if control.recording.is_some() && !is_paused && !control.fast_forward {
+        let frame = frame_buffer.lock().unwrap().clone();
+        if let Some(frame) = frame {
+            control.record_frame(&frame);
+        }
     }
     let render_elapsed = render_start.elapsed();
 
@@ -1998,6 +2105,40 @@ mod tests {
                 "{file} was not written"
             );
         }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_record_toggle_writes_an_avi_of_the_frames_shown_and_closes_it() {
+        let dir = std::env::temp_dir().join(format!("rc-emu-video-{}", std::process::id()));
+        let mut rig = Rig::new(MediaSettings::default());
+        rig.control.base_dir = dir.clone();
+        rig.apply(EmuCommand::ToggleRecording);
+        assert!(rig.said()[0].starts_with("Recording: "));
+        for _ in 0..3 {
+            let frame = (8u32, 4u32, vec![90u8; 8 * 4 * 3]);
+            rig.control.record_frame(&frame);
+        }
+        rig.apply(EmuCommand::ToggleRecording);
+        let said = rig.said();
+        assert!(said[0].starts_with("Recording saved: "), "{said:?}");
+        assert!(said[0].ends_with("(3 frames)"), "{said:?}");
+        let file = std::fs::read_dir(dir.join("videos"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        assert_eq!(file.extension().unwrap(), "avi");
+        let bytes = std::fs::read(&file).unwrap();
+        assert_eq!(&bytes[..4], b"RIFF");
+        assert_eq!(&bytes[8..12], b"AVI ");
+        // leaving while recording closes the file too
+        rig.apply(EmuCommand::ToggleRecording);
+        rig.control
+            .record_frame(&(8u32, 4u32, vec![90u8; 8 * 4 * 3]));
+        drop(rig);
+        assert_eq!(std::fs::read_dir(dir.join("videos")).unwrap().count(), 2);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
