@@ -168,6 +168,10 @@ struct Dmc {
     pub dma_request: Option<u16>,
 }
 
+/// Mixer output (0..1 for all channels at full volume) to 16-bit samples. 51200 puts the level of the music in the games on the
+/// reference's (Mesen's output was 1.23-1.26 times ours at the earlier 64000, with the same envelope).
+const OUTPUT_GAIN: f64 = 51200.0;
+
 #[derive(Clone)]
 pub struct Apu {
     p1: Pulse,
@@ -615,7 +619,7 @@ impl Apu {
             let r = 0.9952;
             self.hp = r * (self.hp + avg - self.hp_prev_in);
             self.hp_prev_in = avg;
-            let s = (self.hp * 32000.0 * 2.0).clamp(-32768.0, 32767.0) as i16;
+            let s = (self.hp * OUTPUT_GAIN).clamp(-32768.0, 32767.0) as i16;
             self.samples.push(s);
             self.samples.push(s);
         }

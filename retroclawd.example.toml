@@ -220,7 +220,11 @@ quit = "ctrl+KC_F12"
 [machines.nes]
 # rom = "software/roms/nes/game.nes"   # iNES / NES 2.0, mappers 0, 1, 2, 3, 4
 # sram = "saves/game.sav"              # battery RAM file (default saves/nes-<hash>.sav); "none" keeps it in memory
+# Keys: arrows, X = A, Z = B, Right Shift = Select, Enter = Start (pad 1). A gamepad's south/west buttons are B, east/north are A.
+# Rebind with [machines.nes.keys] (Joy1A = "k") or [machines.nes.pads.1] (west = "Joy1A"); `retroclawd nes --list-keys` lists them.
 
 [machines.snes]
 # rom = "software/roms/snes/game.sfc"  # LoROM or HiROM, no coprocessor chips
 # sram = "saves/game.srm"              # battery RAM file (default saves/snes-<hash>.sav); "none" keeps it in memory
+# Keys: arrows, X = A, Z = B, S = X, A = Y, Q = L, W = R, Right Shift = Select, Enter = Start (pad 1). A gamepad's face buttons
+# are the SNES diamond (south B, east A, west Y, north X) and its shoulders L and R. Rebind with [machines.snes.keys] / [machines.snes.pads.1].

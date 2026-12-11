@@ -111,6 +111,48 @@ north = "Joy{n}I"
 start = "Joy{n}Run"
 select = "Joy{n}Select"
 
+# NES: B on the bottom and left face buttons, A on the right and top ones (the pad's B sits left of A), Select and Start as labelled.
+[[layout]]
+machines = ["nes"]
+[layout.buttons]
+up = "Joy{n}Up"
+down = "Joy{n}Down"
+left = "Joy{n}Left"
+right = "Joy{n}Right"
+stick_up = "Joy{n}Up"
+stick_down = "Joy{n}Down"
+stick_left = "Joy{n}Left"
+stick_right = "Joy{n}Right"
+south = "Joy{n}B"
+west = "Joy{n}B"
+east = "Joy{n}A"
+north = "Joy{n}A"
+start = "Joy{n}Start"
+select = "Joy{n}Select"
+
+# SNES: the pad's own diamond (B bottom, A right, Y left, X top) and shoulder buttons.
+[[layout]]
+machines = ["snes"]
+[layout.buttons]
+up = "Joy{n}Up"
+down = "Joy{n}Down"
+left = "Joy{n}Left"
+right = "Joy{n}Right"
+stick_up = "Joy{n}Up"
+stick_down = "Joy{n}Down"
+stick_left = "Joy{n}Left"
+stick_right = "Joy{n}Right"
+south = "Joy{n}B"
+east = "Joy{n}A"
+west = "Joy{n}Y"
+north = "Joy{n}X"
+l1 = "Joy{n}L"
+r1 = "Joy{n}R"
+l2 = "Joy{n}L"
+r2 = "Joy{n}R"
+start = "Joy{n}Start"
+select = "Joy{n}Select"
+
 # Every other machine: a joystick with one fire button, which any face or shoulder button presses.
 [[layout]]
 machines = ["*"]

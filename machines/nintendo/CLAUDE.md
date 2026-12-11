@@ -15,8 +15,6 @@ with a test ROM or the hardware documentation, the test ROM or documentation dec
   and 1 APU cycle, dummy cycles are real accesses. `PRE` (PPU dots before the access, 2) was fitted to the blargg ppu_vbl_nmi suite.
 - Mappers 0, 1, 2, 3, 4 (`cart.rs`); MMC3 counts A12 rises from the PPU's address bus. Battery RAM: file `saves/nes-<hash>.sav`.
 - The 512-colour palette is data observed from Mesen with `scenarios/nes/palette.asm` (built with rcasm/rcld).
-- Dev leftovers: env `NES_PRE` and `NES_PPU_START` override the two fitted constants. They exist for the alignment search and
-  change emulation when set.
 
 ## SNES (`snes`)
 

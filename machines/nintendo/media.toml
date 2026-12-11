@@ -225,3 +225,8 @@ bsnes = "bsnes 115 (bsnes_libretro.dll), SHA-256 DD58543EE29FAAC83A60443143158F7
 "SPC700__PlayTwoSong__PlayTwoSong.sfc" = "5b09082d4f8d737117042fdd603ec9e7ca31ef8c9517c5c5188ba800aac1e676"
 "SPC700__SpeechSynth__SpeechSynth.sfc" = "6bbbcb083db2788afc93804370e5d8052e6c513aa998b8f156a13af7409379d8"
 "SPC700__Twinkle__Twinkle.sfc" = "74bd4116755d9eeb761591107ca3d683fb369f25895e43b2f7c05746f1276817"
+
+[test.snes-gilyon]  # gilyon/snes-tests v1.4 release (MIT), flattened names; tests-*.txt list each test
+"cputest__cputest-basic.sfc" = "d479bde706b9e16d76c0dfe98e2b2d3f5348f9dcb911e6a36b898f4201fc98bb"
+"cputest__cputest-full.sfc" = "f61de78d346a68c166d67472a414e5d207368889d37b977d1338f9221ca6400e"
+"spctest__spctest.sfc" = "3909f03d55b07081a4e9ac437ba5179731ec6c8ac3c715f712daec0f398dde63"
