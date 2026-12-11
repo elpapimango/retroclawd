@@ -2178,8 +2178,15 @@ pub fn run() -> ExitCode {
             println!("no machines discovered");
         } else {
             println!("available machines:");
-            for profile in &report.profiles {
-                println!("- {}", profile.machine_id);
+            let ids = report
+                .profiles
+                .iter()
+                .map(|profile| profile.machine_id.as_str());
+            for (heading, machines) in families::group_by_kind(ids) {
+                println!("{heading}:");
+                for id in machines {
+                    println!("- {id}");
+                }
             }
         }
         for warning in &report.warnings {

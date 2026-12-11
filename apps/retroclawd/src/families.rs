@@ -44,6 +44,93 @@ compile_error!(
     "rcdh is the home-computer-only program: build it with --no-default-features --features variant-home"
 );
 
+/// What a machine is, for `--list-machine`: the programs `rcdh`, `rcdc` and `rcda` each link machines of one kind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MachineKind {
+    Home,
+    Console,
+    Arcade,
+}
+
+impl MachineKind {
+    const ALL: [MachineKind; 3] = [MachineKind::Home, MachineKind::Console, MachineKind::Arcade];
+
+    fn heading(self) -> &'static str {
+        match self {
+            MachineKind::Home => "home computers",
+            MachineKind::Console => "consoles",
+            MachineKind::Arcade => "arcade",
+        }
+    }
+}
+
+/// The kind of a machine id. The Neo Geo is the AES console, except in `rcda` (the arcade program), where it is the MVS
+/// arcade board; the GX4000 is the Amstrad's console and stays one wherever the Amstrad family is linked (`rcdh`).
+pub(crate) fn machine_kind(id: &str) -> MachineKind {
+    match id {
+        "neogeo" if cfg!(feature = "variant-arcade") => MachineKind::Arcade,
+        "gx4000" | "genesis" | "segacd" | "neogeo" | "pcengine" | "pcengine-cd" | "nes"
+        | "snes" => MachineKind::Console,
+        _ => MachineKind::Home,
+    }
+}
+
+/// The machine ids grouped by kind (home computers, consoles, arcade; a kind with no machine is left out), in the order
+/// given inside each group.
+pub(crate) fn group_by_kind<'a>(
+    ids: impl IntoIterator<Item = &'a str>,
+) -> Vec<(&'static str, Vec<&'a str>)> {
+    let ids: Vec<&str> = ids.into_iter().collect();
+    MachineKind::ALL
+        .into_iter()
+        .filter_map(|kind| {
+            let group: Vec<&str> = ids
+                .iter()
+                .copied()
+                .filter(|id| machine_kind(id) == kind)
+                .collect();
+            (!group.is_empty()).then(|| (kind.heading(), group))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn machines_are_listed_by_kind_in_their_own_order() {
+        let groups = group_by_kind(["c64", "genesis", "zx81", "gx4000", "amiga-500", "segacd"]);
+        assert_eq!(
+            groups,
+            vec![
+                ("home computers", vec!["c64", "zx81", "amiga-500"]),
+                ("consoles", vec!["genesis", "gx4000", "segacd"]),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_kind_without_a_machine_has_no_heading() {
+        assert_eq!(
+            group_by_kind(["pcengine", "nes"]),
+            vec![("consoles", vec!["pcengine", "nes"])]
+        );
+        assert!(group_by_kind([]).is_empty());
+    }
+
+    #[test]
+    fn the_neo_geo_is_a_console_except_in_the_arcade_program() {
+        let expected = if cfg!(feature = "variant-arcade") {
+            MachineKind::Arcade
+        } else {
+            MachineKind::Console
+        };
+        assert_eq!(machine_kind("neogeo"), expected);
+        assert_eq!(machine_kind("atari-st"), MachineKind::Home);
+    }
+}
+
 /// Every machine family this build contains.
 #[allow(unused_mut, clippy::vec_init_then_push)]
 pub(crate) fn all() -> Vec<&'static dyn MachineFamily> {
