@@ -15,3 +15,6 @@ dist/
 # Scratch folder for reference checkouts (zesarux, libspectrum, ...); never commit it
 /tmp/
 __pycache__/
+
+# NES/SNES validation: fetched test ROMs, ROMs from RomM and harness output (never committed)
+/software/

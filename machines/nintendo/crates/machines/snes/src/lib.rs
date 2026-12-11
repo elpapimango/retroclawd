@@ -1,0 +1,827 @@
+//! The Super Nintendo / Super Famicom: 65C816 (`rc-w65c816`), S-PPU, S-SMP (`rc-spc700`) with the S-DSP, DMA and HDMA,
+//! LoROM / HiROM cartridges. Timing is kept per bus access (6, 8 or 12 master clocks by region) and the picture is drawn a
+//! scanline at a time. Not done: coprocessor cartridges (DSP-n, SuperFX, SA-1), hi-res output, interlace, save states.
+#![forbid(unsafe_code)]
+
+pub mod apu;
+pub mod dsp;
+pub mod ppu;
+
+use apu::Apu;
+use ppu::Ppu;
+use sfc::{Mapping, Sfc};
+use w65c816::Cpu;
+
+pub const MASTER_HZ: f64 = 21_477_272.0;
+pub const LINE_CLOCKS: u64 = 1364;
+pub const LINES: u16 = 262;
+pub const SAMPLE_RATE: u32 = 32_000;
+
+struct DmaChannel {
+    ctrl: u8,
+    dest: u8,
+    src: u32,
+    size: u16,
+    ibank: u8,
+    table: u16,
+    line: u8,
+    unused: u8,
+    // hdma state
+    hdma_active: bool,
+    hdma_do: bool,
+}
+
+impl DmaChannel {
+    fn new() -> Self {
+        DmaChannel {
+            ctrl: 0xFF,
+            dest: 0xFF,
+            src: 0xFFFFFF,
+            size: 0xFFFF,
+            ibank: 0xFF,
+            table: 0xFFFF,
+            line: 0xFF,
+            unused: 0xFF,
+            hdma_active: false,
+            hdma_do: false,
+        }
+    }
+}
+
+pub struct System {
+    rom: Vec<u8>,
+    sram: Vec<u8>,
+    mapping: Mapping,
+    wram: Vec<u8>,
+    pub ppu: Ppu,
+    pub apu: Apu,
+    // cpu side
+    wram_addr: u32,
+    nmitimen: u8,
+    nmi_flag: bool,
+    nmi_pending_edge: bool,
+    irq_line_fired: bool,
+    irq_flag: bool,
+    htime: u16,
+    vtime: u16,
+    wrmpya: u8,
+    wrdiv: u16,
+    rddiv: u16,
+    rdmpy: u16,
+    mdmaen: u8,
+    hdmaen: u8,
+    memsel: u8,
+    joy: [u16; 2],
+    joy_auto: [u16; 4],
+    joy_shift: [u16; 2],
+    joy_strobe: bool,
+    dma: [DmaChannel; 8],
+    open_bus: u8,
+    // timing
+    pub line: u16,
+    pub dot_clock: u64,
+    clocks: u64,
+    in_vblank: bool,
+    hvbjoy_hblank: bool,
+    pub frame_ready: bool,
+    pub frames: u64,
+}
+
+fn rom_speed_clocks(bank: u8, addr: u16, memsel: u8) -> u64 {
+    match bank {
+        0x00..=0x3F | 0x80..=0xBF => match addr {
+            0x0000..=0x1FFF => 8,
+            0x2000..=0x3FFF => 6,
+            0x4000..=0x41FF => 12,
+            0x4200..=0x5FFF => 6,
+            _ => {
+                if bank >= 0x80 && memsel & 1 != 0 {
+                    6
+                } else {
+                    8
+                }
+            }
+        },
+        _ => {
+            if bank >= 0xC0 && memsel & 1 != 0 {
+                6
+            } else {
+                8
+            }
+        }
+    }
+}
+
+impl System {
+    fn rom_byte(&self, bank: u8, addr: u16) -> Option<u8> {
+        let len = self.rom.len();
+        if len == 0 {
+            return None;
+        }
+        let off = match self.mapping {
+            Mapping::LoRom => match bank {
+                0x00..=0x3F | 0x80..=0xBF if addr >= 0x8000 => {
+                    ((bank as usize & 0x7F) << 15) | (addr as usize & 0x7FFF)
+                }
+                0x40..=0x6F | 0xC0..=0xEF => {
+                    ((bank as usize & 0x7F) << 15) | (addr as usize & 0x7FFF)
+                }
+                0x70..=0x7D | 0xF0..=0xFF if addr >= 0x8000 => {
+                    ((bank as usize & 0x7F) << 15) | (addr as usize & 0x7FFF)
+                }
+                _ => return None,
+            },
+            _ => match bank {
+                0x00..=0x3F | 0x80..=0xBF if addr >= 0x8000 => {
+                    ((bank as usize & 0x3F) << 16) | addr as usize
+                }
+                0x40..=0x7D | 0xC0..=0xFF => ((bank as usize & 0x3F) << 16) | addr as usize,
+                _ => return None,
+            },
+        };
+        Some(self.rom[off % len])
+    }
+
+    fn sram_index(&self, bank: u8, addr: u16) -> Option<usize> {
+        if self.sram.is_empty() {
+            return None;
+        }
+        let i = match self.mapping {
+            Mapping::LoRom => match bank {
+                0x70..=0x7D | 0xF0..=0xFF if addr < 0x8000 => {
+                    ((bank as usize & 0x0F) << 15) | addr as usize
+                }
+                _ => return None,
+            },
+            _ => match bank {
+                0x20..=0x3F | 0xA0..=0xBF if (0x6000..0x8000).contains(&addr) => {
+                    ((bank as usize & 0x1F) << 13) | (addr as usize & 0x1FFF)
+                }
+                _ => return None,
+            },
+        };
+        Some(i % self.sram.len())
+    }
+
+    fn read_raw(&mut self, a: u32) -> u8 {
+        let bank = (a >> 16) as u8;
+        let addr = a as u16;
+        let v = match bank {
+            0x7E => Some(self.wram[addr as usize]),
+            0x7F => Some(self.wram[0x10000 + addr as usize]),
+            0x00..=0x3F | 0x80..=0xBF => match addr {
+                0x0000..=0x1FFF => Some(self.wram[addr as usize]),
+                0x2100..=0x213F => Some(self.ppu.read((addr & 0xFF) as u8, self.open_bus)),
+                0x2140..=0x217F => {
+                    let v = self.apu.apu_to_cpu[(addr & 3) as usize];
+                    if self.apu.trace_ports {
+                        self.apu.port_log.push(('R', (addr & 3) as u8, v));
+                    }
+                    Some(v)
+                }
+                0x2180 => {
+                    let v = self.wram[self.wram_addr as usize & 0x1FFFF];
+                    self.wram_addr = (self.wram_addr + 1) & 0x1FFFF;
+                    Some(v)
+                }
+                0x4016 => {
+                    let v = if self.joy_strobe {
+                        (self.joy[0] >> 15) as u8 & 1
+                    } else {
+                        let b = (self.joy_shift[0] >> 15) as u8 & 1;
+                        self.joy_shift[0] = (self.joy_shift[0] << 1) | 1;
+                        b
+                    };
+                    Some(v | (self.open_bus & 0xFC))
+                }
+                0x4017 => {
+                    let v = if self.joy_strobe {
+                        (self.joy[1] >> 15) as u8 & 1
+                    } else {
+                        let b = (self.joy_shift[1] >> 15) as u8 & 1;
+                        self.joy_shift[1] = (self.joy_shift[1] << 1) | 1;
+                        b
+                    };
+                    Some(v | 0x1C | (self.open_bus & 0xE0))
+                }
+                0x4210 => {
+                    let v = 0x02 | if self.nmi_flag { 0x80 } else { 0 } | (self.open_bus & 0x70);
+                    self.nmi_flag = false;
+                    Some(v)
+                }
+                0x4211 => {
+                    let v = if self.irq_flag { 0x80 } else { 0 } | (self.open_bus & 0x7F);
+                    self.irq_flag = false;
+                    Some(v)
+                }
+                0x4212 => {
+                    let vis = self.ppu.visible_lines();
+                    let autojoy = self.line > vis && self.line < vis + 4;
+                    Some(
+                        if self.in_vblank { 0x80 } else { 0 }
+                            | if self.hvbjoy_hblank { 0x40 } else { 0 }
+                            | autojoy as u8
+                            | (self.open_bus & 0x3E),
+                    )
+                }
+                0x4213 => Some(0xFF),
+                0x4214 => Some(self.rddiv as u8),
+                0x4215 => Some((self.rddiv >> 8) as u8),
+                0x4216 => Some(self.rdmpy as u8),
+                0x4217 => Some((self.rdmpy >> 8) as u8),
+                0x4218..=0x421F => {
+                    let i = (addr - 0x4218) as usize;
+                    Some(if i & 1 == 0 {
+                        self.joy_auto[i / 2] as u8
+                    } else {
+                        (self.joy_auto[i / 2] >> 8) as u8
+                    })
+                }
+                0x4300..=0x437F => {
+                    let c = &self.dma[((addr >> 4) & 7) as usize];
+                    Some(match addr & 15 {
+                        0 => c.ctrl,
+                        1 => c.dest,
+                        2 => c.src as u8,
+                        3 => (c.src >> 8) as u8,
+                        4 => (c.src >> 16) as u8,
+                        5 => c.size as u8,
+                        6 => (c.size >> 8) as u8,
+                        7 => c.ibank,
+                        8 => c.table as u8,
+                        9 => (c.table >> 8) as u8,
+                        10 => c.line,
+                        0xB | 0xF => c.unused,
+                        _ => self.open_bus,
+                    })
+                }
+                _ => self
+                    .sram_index(bank, addr)
+                    .map(|i| self.sram[i])
+                    .or_else(|| self.rom_byte(bank, addr)),
+            },
+            _ => self
+                .sram_index(bank, addr)
+                .map(|i| self.sram[i])
+                .or_else(|| self.rom_byte(bank, addr)),
+        };
+        v.unwrap_or(self.open_bus)
+    }
+
+    fn write_raw(&mut self, a: u32, v: u8) {
+        let bank = (a >> 16) as u8;
+        let addr = a as u16;
+        match bank {
+            0x7E => self.wram[addr as usize] = v,
+            0x7F => self.wram[0x10000 + addr as usize] = v,
+            0x00..=0x3F | 0x80..=0xBF => match addr {
+                0x0000..=0x1FFF => self.wram[addr as usize] = v,
+                0x2100..=0x213F => self.ppu.write((addr & 0xFF) as u8, v),
+                0x2140..=0x217F => {
+                    self.apu.cpu_to_apu[(addr & 3) as usize] = v;
+                    if self.apu.trace_ports {
+                        self.apu.port_log.push(('W', (addr & 3) as u8, v));
+                    }
+                }
+                0x2180 => {
+                    self.wram[self.wram_addr as usize & 0x1FFFF] = v;
+                    self.wram_addr = (self.wram_addr + 1) & 0x1FFFF;
+                }
+                0x2181 => self.wram_addr = (self.wram_addr & 0x1FF00) | v as u32,
+                0x2182 => self.wram_addr = (self.wram_addr & 0x100FF) | (v as u32) << 8,
+                0x2183 => self.wram_addr = (self.wram_addr & 0x0FFFF) | ((v as u32 & 1) << 16),
+                0x4016 => {
+                    self.joy_strobe = v & 1 != 0;
+                    if self.joy_strobe {
+                        self.joy_shift = self.joy;
+                    }
+                }
+                0x4200 => {
+                    let was = self.nmitimen;
+                    self.nmitimen = v;
+                    if v & 0x30 == 0 {
+                        self.irq_flag = false;
+                    }
+                    if v & 0x80 != 0 && was & 0x80 == 0 && self.in_vblank && !self.nmi_flag {
+                        self.nmi_flag = true;
+                        self.nmi_pending_edge = true;
+                    }
+                }
+                0x4202 => self.wrmpya = v,
+                0x4203 => self.rdmpy = self.wrmpya as u16 * v as u16,
+                0x4204 => self.wrdiv = (self.wrdiv & 0xFF00) | v as u16,
+                0x4205 => self.wrdiv = (self.wrdiv & 0x00FF) | (v as u16) << 8,
+                0x4206 => {
+                    if v == 0 {
+                        self.rddiv = 0xFFFF;
+                        self.rdmpy = self.wrdiv;
+                    } else {
+                        self.rddiv = self.wrdiv / v as u16;
+                        self.rdmpy = self.wrdiv % v as u16;
+                    }
+                }
+                0x4207 => self.htime = (self.htime & 0x100) | v as u16,
+                0x4208 => self.htime = (self.htime & 0xFF) | (v as u16 & 1) << 8,
+                0x4209 => self.vtime = (self.vtime & 0x100) | v as u16,
+                0x420A => self.vtime = (self.vtime & 0xFF) | (v as u16 & 1) << 8,
+                0x420B => self.mdmaen = v,
+                0x420C => self.hdmaen = v,
+                0x420D => self.memsel = v,
+                0x4300..=0x437F => {
+                    let c = &mut self.dma[((addr >> 4) & 7) as usize];
+                    match addr & 15 {
+                        0 => c.ctrl = v,
+                        1 => c.dest = v,
+                        2 => c.src = (c.src & 0xFFFF00) | v as u32,
+                        3 => c.src = (c.src & 0xFF00FF) | (v as u32) << 8,
+                        4 => c.src = (c.src & 0x00FFFF) | (v as u32) << 16,
+                        5 => c.size = (c.size & 0xFF00) | v as u16,
+                        6 => c.size = (c.size & 0x00FF) | (v as u16) << 8,
+                        7 => c.ibank = v,
+                        8 => c.table = (c.table & 0xFF00) | v as u16,
+                        9 => c.table = (c.table & 0x00FF) | (v as u16) << 8,
+                        10 => c.line = v,
+                        0xB | 0xF => c.unused = v,
+                        _ => {}
+                    }
+                }
+                _ => {
+                    if let Some(i) = self.sram_index(bank, addr) {
+                        self.sram[i] = v;
+                    }
+                }
+            },
+            _ => {
+                if let Some(i) = self.sram_index(bank, addr) {
+                    self.sram[i] = v;
+                }
+            }
+        }
+    }
+}
+
+impl w65c816::Bus for System {
+    fn read(&mut self, a: u32) -> u8 {
+        self.clocks += rom_speed_clocks((a >> 16) as u8, a as u16, self.memsel);
+        let v = self.read_raw(a);
+        self.open_bus = v;
+        v
+    }
+    fn write(&mut self, a: u32, v: u8) {
+        self.clocks += rom_speed_clocks((a >> 16) as u8, a as u16, self.memsel);
+        self.open_bus = v;
+        self.write_raw(a, v);
+    }
+    fn idle(&mut self, _a: u32) {
+        self.clocks += 6;
+    }
+}
+
+const HDMA_COUNT: [usize; 8] = [1, 2, 2, 4, 4, 4, 2, 4];
+const HDMA_OFFS: [[u8; 4]; 8] = [
+    [0, 0, 0, 0],
+    [0, 1, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 1, 1],
+    [0, 1, 2, 3],
+    [0, 1, 0, 1],
+    [0, 0, 0, 0],
+    [0, 0, 1, 1],
+];
+
+impl System {
+    fn dma_unit(
+        &mut self,
+        c: usize,
+        a_addr: &mut u32,
+        remaining: &mut u32,
+        fixed: bool,
+        dec: bool,
+        mode: usize,
+    ) {
+        let ctrl = self.dma[c].ctrl;
+        let b_to_a = ctrl & 0x80 != 0;
+        for &offset in HDMA_OFFS[mode].iter().take(HDMA_COUNT[mode]) {
+            if *remaining == 0 {
+                break;
+            }
+            let b = 0x2100 | (self.dma[c].dest.wrapping_add(offset)) as u32;
+            if b_to_a {
+                let v = self.read_raw(b);
+                self.write_raw(*a_addr, v);
+            } else {
+                let v = self.read_raw(*a_addr);
+                self.open_bus = v;
+                self.write_raw(b, v);
+            }
+            self.clocks += 8;
+            if !fixed {
+                let bank = *a_addr & 0xFF0000;
+                let lo = (*a_addr as u16).wrapping_add(if dec { 0xFFFF } else { 1 });
+                *a_addr = bank | lo as u32;
+            }
+            *remaining -= 1;
+        }
+    }
+
+    fn run_gp_dma(&mut self) {
+        let en = std::mem::take(&mut self.mdmaen);
+        if en == 0 {
+            return;
+        }
+        self.clocks += 8;
+        for c in 0..8 {
+            if en & (1 << c) == 0 {
+                continue;
+            }
+            self.clocks += 8;
+            let ctrl = self.dma[c].ctrl;
+            let mode = (ctrl & 7) as usize;
+            let mut src = self.dma[c].src;
+            let mut remaining = if self.dma[c].size == 0 {
+                0x10000
+            } else {
+                self.dma[c].size as u32
+            };
+            while remaining > 0 {
+                self.dma_unit(
+                    c,
+                    &mut src,
+                    &mut remaining,
+                    ctrl & 8 != 0,
+                    ctrl & 0x10 != 0,
+                    mode,
+                );
+            }
+            self.dma[c].src = src;
+            self.dma[c].size = 0;
+        }
+    }
+
+    fn hdma_init(&mut self) {
+        let en = self.hdmaen;
+        for c in 0..8 {
+            self.dma[c].hdma_active = false;
+            if en & (1 << c) == 0 {
+                continue;
+            }
+            self.dma[c].table = self.dma[c].src as u16;
+            self.dma[c].hdma_active = true;
+            self.hdma_load(c);
+        }
+    }
+
+    fn hdma_load(&mut self, c: usize) {
+        let bank = self.dma[c].src & 0xFF0000;
+        let t = self.dma[c].table;
+        let line = self.read_raw(bank | t as u32);
+        self.dma[c].table = t.wrapping_add(1);
+        self.dma[c].line = line;
+        if line == 0 {
+            self.dma[c].hdma_active = false;
+            self.dma[c].hdma_do = false;
+            return;
+        }
+        self.dma[c].hdma_do = true;
+        if self.dma[c].ctrl & 0x40 != 0 {
+            let t = self.dma[c].table;
+            let lo = self.read_raw(bank | t as u32);
+            let hi = self.read_raw(bank | t.wrapping_add(1) as u32);
+            self.dma[c].size = lo as u16 | (hi as u16) << 8;
+            self.dma[c].table = t.wrapping_add(2);
+        }
+    }
+
+    fn hdma_line(&mut self) {
+        let en = self.hdmaen;
+        for c in 0..8 {
+            if en & (1 << c) == 0 || !self.dma[c].hdma_active {
+                continue;
+            }
+            let ctrl = self.dma[c].ctrl;
+            let mode = (ctrl & 7) as usize;
+            if self.dma[c].hdma_do {
+                let indirect = ctrl & 0x40 != 0;
+                let mut addr = if indirect {
+                    (self.dma[c].ibank as u32) << 16 | self.dma[c].size as u32
+                } else {
+                    (self.dma[c].src & 0xFF0000) | self.dma[c].table as u32
+                };
+                let mut left = HDMA_COUNT[mode] as u32;
+                let start = addr;
+                self.dma_unit(c, &mut addr, &mut left, false, false, mode);
+                let used = addr.wrapping_sub(start) as u16;
+                if indirect {
+                    self.dma[c].size = self.dma[c].size.wrapping_add(used);
+                } else {
+                    self.dma[c].table = self.dma[c].table.wrapping_add(used);
+                }
+            }
+            let line = self.dma[c].line;
+            let n = (line & 0x7F).wrapping_sub(1) & 0x7F;
+            self.dma[c].line = (line & 0x80) | n;
+            self.dma[c].hdma_do = line & 0x80 != 0;
+            if n == 0 {
+                self.hdma_load(c);
+            }
+        }
+    }
+}
+
+pub struct Snes {
+    pub cpu: Cpu,
+    pub spc: spc700::Cpu,
+    pub sys: System,
+    spc_budget: i64,
+    last_clocks: u64,
+    stage: u8,
+    line_base: u64,
+    /// Dev aid: when set, the program counters of the last 64 sound-CPU instructions are kept in `spc_history`.
+    pub record_spc: bool,
+    pub spc_history: std::collections::VecDeque<u16>,
+}
+
+impl Snes {
+    pub fn from_sfc(sfc: &Sfc) -> Snes {
+        let sram = vec![0u8; sfc.header.ram_bytes().min(0x20000)];
+        let mut sys = System {
+            rom: sfc.rom.clone(),
+            sram,
+            mapping: sfc.mapping,
+            wram: vec![0x55; 0x20000],
+            ppu: Ppu::new(),
+            apu: Apu::new(),
+            wram_addr: 0,
+            nmitimen: 0,
+            nmi_flag: false,
+            nmi_pending_edge: false,
+            irq_line_fired: false,
+            irq_flag: false,
+            htime: 0x1FF,
+            vtime: 0x1FF,
+            wrmpya: 0xFF,
+            wrdiv: 0xFFFF,
+            rddiv: 0,
+            rdmpy: 0,
+            mdmaen: 0,
+            hdmaen: 0,
+            memsel: 0,
+            joy: [0; 2],
+            joy_auto: [0; 4],
+            joy_shift: [0; 2],
+            joy_strobe: false,
+            dma: std::array::from_fn(|_| DmaChannel::new()),
+            open_bus: 0,
+            line: 0,
+            dot_clock: 0,
+            clocks: 0,
+            in_vblank: false,
+            hvbjoy_hblank: false,
+            frame_ready: false,
+            frames: 0,
+        };
+        let mut cpu = Cpu::new();
+        cpu.reset(&mut sys);
+        let mut spc = spc700::Cpu::new();
+        spc.reset(&mut sys.apu);
+        sys.clocks = 0;
+        Snes {
+            cpu,
+            spc,
+            sys,
+            spc_budget: 0,
+            last_clocks: 0,
+            stage: 0,
+            line_base: 0,
+            record_spc: false,
+            spc_history: Default::default(),
+        }
+    }
+
+    /// The reset button: both processors restart from their vectors; RAM and the picture units keep their contents.
+    pub fn reset(&mut self) {
+        self.cpu.reset(&mut self.sys);
+        self.spc.reset(&mut self.sys.apu);
+        self.sys.clocks = 0;
+        self.last_clocks = 0;
+        self.line_base = 0;
+        self.stage = 0;
+        self.sys.line = 0;
+    }
+
+    pub fn battery_ram(&self) -> &[u8] {
+        &self.sys.sram
+    }
+    pub fn set_battery_ram(&mut self, d: &[u8]) {
+        let n = d.len().min(self.sys.sram.len());
+        self.sys.sram[..n].copy_from_slice(&d[..n]);
+    }
+    pub fn set_pad(&mut self, port: usize, mask: u16) {
+        self.sys.joy[port & 1] = mask;
+    }
+    /// A host key by the family's name (`Joy1A`, `Joy2Start`...): false if unknown.
+    pub fn set_key(&mut self, name: &str, pressed: bool) -> bool {
+        let Some(rest) = name.strip_prefix("Joy") else {
+            return false;
+        };
+        let (port, button) = rest.split_at(1);
+        let port = match port {
+            "1" => 0,
+            "2" => 1,
+            _ => return false,
+        };
+        // register bits, most significant first: B Y Select Start Up Down Left Right A X L R
+        let bit = match button {
+            "B" => 15,
+            "Y" => 14,
+            "Select" => 13,
+            "Start" => 12,
+            "Up" => 11,
+            "Down" => 10,
+            "Left" => 9,
+            "Right" => 8,
+            "A" => 7,
+            "X" => 6,
+            "L" => 5,
+            "R" => 4,
+            _ => return false,
+        };
+        if pressed {
+            self.sys.joy[port] |= 1 << bit;
+        } else {
+            self.sys.joy[port] &= !(1 << bit);
+        }
+        true
+    }
+
+    /// The picture as 24-bit RGB, `256 x frame_height`.
+    pub fn render_rgb(&self) -> Vec<u8> {
+        let h = self.sys.ppu.frame_height;
+        self.sys.ppu.frame[..256 * h]
+            .iter()
+            .flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8])
+            .collect()
+    }
+
+    pub fn take_audio(&mut self) -> Vec<i16> {
+        std::mem::take(&mut self.sys.apu.dsp.samples)
+    }
+    /// Side-effect-free read of a named memory space for the debugger's viewers: `main` (the 24-bit CPU bus), `wram`,
+    /// `vram` (bytes of the 32K words), `cgram`, `oam` (544 bytes) and `apuram` (the SPC700's 64 KB).
+    pub fn peek_space(&mut self, space: &str, addr: u64) -> Option<u8> {
+        let a = addr as usize;
+        match space {
+            "main" => Some(self.peek(addr as u32 & 0xFF_FFFF)),
+            "wram" => Some(self.sys.wram[a & 0x1FFFF]),
+            "vram" => {
+                let w = self.sys.ppu.vram[(a >> 1) & 0x7FFF];
+                Some(if a & 1 == 0 { w as u8 } else { (w >> 8) as u8 })
+            }
+            "cgram" => {
+                let w = self.sys.ppu.cgram[(a >> 1) & 0xFF];
+                Some(if a & 1 == 0 { w as u8 } else { (w >> 8) as u8 })
+            }
+            "oam" => Some(self.sys.ppu.oam[a % 544]),
+            "apuram" => Some(self.sys.apu.ram[a & 0xFFFF]),
+            _ => None,
+        }
+    }
+
+    pub fn peek(&mut self, a: u32) -> u8 {
+        self.sys.read_raw(a)
+    }
+
+    fn advance_spc(&mut self) {
+        let dt = self.sys.clocks - self.last_clocks;
+        self.last_clocks = self.sys.clocks;
+        self.spc_budget += dt as i64 * 1_024_000;
+        const PER: i64 = 21_477_272;
+        while self.spc_budget >= PER {
+            if self.record_spc {
+                if self.spc_history.len() == 64 {
+                    self.spc_history.pop_front();
+                }
+                self.spc_history.push_back(self.spc.pc);
+            }
+            let c = self.spc.step(&mut self.sys.apu);
+            self.sys.apu.tick(c);
+            self.spc_budget -= c as i64 * PER;
+        }
+    }
+
+    /// One instruction (or one idle slice while waiting) with the DMA, sound unit and interrupt checks it triggers.
+    fn step_one(&mut self) {
+        self.cpu.set_irq(self.sys.irq_flag);
+        if self.sys.nmi_pending_edge {
+            self.sys.nmi_pending_edge = false;
+            self.cpu.trigger_nmi();
+        }
+        if self.cpu.waiting && !self.sys.irq_flag && !self.cpu.nmi_pending {
+            self.sys.clocks += 8;
+        } else {
+            self.cpu.step(&mut self.sys);
+        }
+        if self.sys.mdmaen != 0 {
+            self.sys.run_gp_dma();
+        }
+        self.advance_spc();
+        self.check_irq();
+    }
+
+    fn check_irq(&mut self) {
+        let mode = (self.sys.nmitimen >> 4) & 3;
+        if mode == 0 || self.sys.irq_line_fired {
+            return;
+        }
+        let dot_clock = self.sys.clocks;
+        let hit = match mode {
+            1 => dot_clock >= self.sys.htime as u64 * 4 + 14,
+            2 => self.sys.line == self.sys.vtime && dot_clock >= 10,
+            _ => self.sys.line == self.sys.vtime && dot_clock >= self.sys.htime as u64 * 4 + 14,
+        };
+        if hit {
+            self.sys.irq_flag = true;
+            self.sys.irq_line_fired = true;
+        }
+    }
+
+    /// Runs one frame (262 lines) and leaves the picture in `sys.ppu.frame`.
+    pub fn run_frame(&mut self) {
+        loop {
+            let (_, ended) = self.step();
+            if ended {
+                return;
+            }
+        }
+    }
+
+    /// One instruction: the master clocks it took and whether the frame ended (vertical blank began) in it.
+    pub fn step(&mut self) -> (u32, bool) {
+        let before = self.sys.clocks + self.line_base;
+        loop {
+            if self.stage == 0 {
+                self.line_start();
+                self.stage = 1;
+            }
+            let target = if self.stage == 1 { 1096 } else { LINE_CLOCKS };
+            if self.sys.clocks >= target {
+                if self.stage == 1 {
+                    self.hblank_start();
+                    self.stage = 2;
+                } else {
+                    self.sys.clocks -= LINE_CLOCKS;
+                    self.last_clocks = self.last_clocks.saturating_sub(LINE_CLOCKS);
+                    self.line_base += LINE_CLOCKS;
+                    self.sys.line += 1;
+                    if self.sys.line >= LINES {
+                        self.sys.line = 0;
+                    }
+                    self.stage = 0;
+                }
+                continue;
+            }
+            self.step_one();
+            let ended = std::mem::take(&mut self.sys.frame_ready);
+            let now = self.sys.clocks + self.line_base;
+            return ((now - before) as u32, ended);
+        }
+    }
+
+    fn line_start(&mut self) {
+        let line = self.sys.line;
+        let vis = self.sys.ppu.visible_lines();
+        self.sys.irq_line_fired = false;
+        self.sys.hvbjoy_hblank = false;
+        if line == 0 {
+            self.sys.in_vblank = false;
+            self.sys.nmi_flag = false;
+            self.sys.ppu.range_over = false;
+            self.sys.ppu.time_over = false;
+            self.sys.hdma_init();
+        }
+        if line == vis + 1 {
+            self.sys.in_vblank = true;
+            self.sys.nmi_flag = true;
+            if self.sys.nmitimen & 0x80 != 0 {
+                self.sys.nmi_pending_edge = true;
+            }
+            if self.sys.nmitimen & 1 != 0 {
+                self.sys.joy_auto = [self.sys.joy[0], self.sys.joy[1], 0, 0];
+            }
+            self.sys.frame_ready = true;
+            self.sys.frames += 1;
+        }
+    }
+
+    fn hblank_start(&mut self) {
+        let line = self.sys.line;
+        let vis = self.sys.ppu.visible_lines();
+        self.sys.hvbjoy_hblank = true;
+        if (1..=vis).contains(&line) {
+            self.sys.ppu.render_line(line as usize);
+        }
+        if line < vis {
+            self.sys.hdma_line();
+        }
+    }
+}

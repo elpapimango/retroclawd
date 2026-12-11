@@ -1,0 +1,11 @@
+[package]
+name = "refharness"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "Drives a libretro core (the reference emulator, a black box) and records per-frame video and audio hashes and RAM dumps"
+
+[dependencies]
+libloading = "0.8"
+sha2 = "0.10"

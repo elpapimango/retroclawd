@@ -1,0 +1,10 @@
+machine = "nes"
+output = "palette.nes"
+
+[[input]]
+asm = ["palette.asm"]
+
+[options]
+mapper = 0
+mirroring = "horizontal"
+chr_ram = 8192

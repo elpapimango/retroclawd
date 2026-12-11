@@ -1,0 +1,536 @@
+//! `debug-gdb`: a GDB remote serial protocol stub on a localhost TCP port. It talks to the machine through the same
+//! `HostBridge` the other debuggers use, so it works for every machine: the register layout GDB sees is whatever the family
+//! reports (sent as a target description), memory is the machine's primary address space, and `s`, `c`, breakpoints (`Z0`/`Z1`),
+//! `g`/`G`/`p`/`P`, `m`/`M` and the break byte (0x03) are supported. Watchpoints and multiple threads are not.
+//!
+//! `gdb -ex 'target remote :2331'` (any GDB or LLDB-compatible client; the register names come from the machine).
+
+use std::io::{ErrorKind, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+use family_api::{DebugValue, NamedValue};
+
+use super::api::{
+    DebuggerHostCommand, DebuggerHostRequest, DebuggerHostResponse, DebuggerInfo,
+    DebuggerOptionInfo, DebuggerRunMode, DebuggerStateSnapshot,
+};
+use super::{HostBridge, Running};
+
+pub(super) const SELECTOR: &str = "debug-gdb";
+const DEFAULT_PORT: u16 = 2331;
+/// How long a single-step waits for the emulation thread to run the instruction.
+const STEP_TIMEOUT: Duration = Duration::from_millis(500);
+
+struct Handle {
+    stop: Arc<AtomicBool>,
+    join: Option<JoinHandle<()>>,
+}
+
+impl Drop for Handle {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(join) = self.join.take() {
+            let _ = join.join();
+        }
+    }
+}
+
+pub(super) fn describe() -> DebuggerInfo {
+    DebuggerInfo {
+        selector: SELECTOR.to_string(),
+        display_name: "Debug GDB".to_string(),
+        summary: "A GDB remote serial protocol stub on a localhost TCP port (registers, memory, step, continue, breakpoints)."
+            .to_string(),
+        options: vec![DebuggerOptionInfo {
+            key: "port".to_string(),
+            value_hint: "0-65535".to_string(),
+            description: format!("TCP listen port (default {DEFAULT_PORT})."),
+        }],
+    }
+}
+
+pub(super) fn start(
+    options: &[NamedValue],
+    instance_id: &str,
+    host: &HostBridge,
+) -> Result<Running, String> {
+    let port = match options.iter().find(|o| o.key == "port").map(|o| &o.value) {
+        None => DEFAULT_PORT,
+        Some(DebugValue::U64(v)) => {
+            u16::try_from(*v).map_err(|_| "port out of range".to_string())?
+        }
+        Some(DebugValue::I64(v)) => {
+            u16::try_from(*v).map_err(|_| "port out of range".to_string())?
+        }
+        Some(DebugValue::Text(t)) => t
+            .trim()
+            .parse()
+            .map_err(|_| "invalid port value".to_string())?,
+        Some(_) => return Err("invalid port value".to_string()),
+    };
+    let listener = TcpListener::bind(("127.0.0.1", port))
+        .map_err(|e| format!("debug-gdb: failed to listen on port {port}: {e}"))?;
+    let bound = listener.local_addr().map_err(|e| e.to_string())?.port();
+    listener.set_nonblocking(true).map_err(|e| e.to_string())?;
+    let stop = Arc::new(AtomicBool::new(false));
+    let (host, instance, stop_thread) = (host.clone(), instance_id.to_string(), stop.clone());
+    let join = thread::Builder::new()
+        .name("debug-gdb".into())
+        .spawn(move || {
+            while !stop_thread.load(Ordering::Relaxed) {
+                match listener.accept() {
+                    Ok((stream, _)) => {
+                        let _ = serve(stream, &host, &instance, &stop_thread);
+                    }
+                    Err(_) => thread::sleep(Duration::from_millis(50)),
+                }
+            }
+        })
+        .map_err(|e| format!("failed to spawn debug-gdb thread: {e}"))?;
+    Ok(Running::new(
+        None,
+        Some(format!("127.0.0.1:{bound}")),
+        Handle {
+            stop,
+            join: Some(join),
+        },
+    ))
+}
+
+fn call(
+    host: &HostBridge,
+    instance: &str,
+    command: DebuggerHostCommand,
+) -> Result<DebuggerHostResponse, String> {
+    host.call(DebuggerHostRequest::Command {
+        instance_id: instance.to_string(),
+        command,
+    })
+}
+
+fn state(host: &HostBridge, instance: &str) -> Result<DebuggerStateSnapshot, String> {
+    match host.call(DebuggerHostRequest::GetState {
+        instance_id: instance.to_string(),
+    })? {
+        DebuggerHostResponse::State(s) => Ok(*s),
+        other => Err(format!("unexpected host response: {other:?}")),
+    }
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn unhex(text: &str) -> Option<Vec<u8>> {
+    if text.len() % 2 != 0 {
+        return None;
+    }
+    (0..text.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(text.get(i..i + 2)?, 16).ok())
+        .collect()
+}
+
+/// A register's bytes in the target's (little-endian) order, as wide as the register is.
+fn reg_bytes(value: u64, bits: u16) -> Vec<u8> {
+    value.to_le_bytes()[..usize::from(bits).div_ceil(8).min(8)].to_vec()
+}
+
+fn target_xml(s: &DebuggerStateSnapshot) -> String {
+    let mut xml = String::from(
+        "<?xml version=\"1.0\"?><!DOCTYPE target SYSTEM \"gdb-target.dtd\"><target version=\"1.0\"><feature name=\"org.retroclawd.cpu\">",
+    );
+    for (i, r) in s.registers.iter().enumerate() {
+        let kind = if r.name.eq_ignore_ascii_case("pc") {
+            " type=\"code_ptr\""
+        } else {
+            ""
+        };
+        xml.push_str(&format!(
+            "<reg name=\"{}\" bitsize=\"{}\" regnum=\"{i}\"{kind}/>",
+            r.name.to_lowercase(),
+            (r.width_bits.div_ceil(8) * 8).max(8)
+        ));
+    }
+    xml.push_str("</feature></target>");
+    xml
+}
+
+struct Link<'a> {
+    stream: TcpStream,
+    host: &'a HostBridge,
+    instance: &'a str,
+    stop: &'a AtomicBool,
+}
+
+impl Link<'_> {
+    fn send(&mut self, payload: &str) -> std::io::Result<()> {
+        let sum = payload.bytes().fold(0u8, |a, b| a.wrapping_add(b));
+        self.stream
+            .write_all(format!("${payload}#{sum:02x}").as_bytes())
+    }
+
+    /// The next packet's payload (acknowledged), a lone break byte as `"\u{3}"`, or `None` once the client is gone.
+    fn recv(&mut self) -> Option<String> {
+        let mut byte = [0u8; 1];
+        let mut data = String::new();
+        let mut inside = false;
+        let mut tail = 0;
+        loop {
+            if self.stop.load(Ordering::Relaxed) {
+                return None;
+            }
+            match self.stream.read(&mut byte) {
+                Ok(0) => return None,
+                Ok(_) => {
+                    let c = byte[0];
+                    if !inside {
+                        match c {
+                            b'$' => {
+                                inside = true;
+                                data.clear();
+                            }
+                            3 => return Some("\u{3}".to_string()),
+                            _ => {}
+                        }
+                    } else if tail > 0 {
+                        tail -= 1;
+                        if tail == 0 {
+                            let _ = self.stream.write_all(b"+");
+                            return Some(data);
+                        }
+                    } else if c == b'#' {
+                        tail = 2;
+                    } else {
+                        data.push(char::from(c));
+                    }
+                }
+                Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {
+                    if !inside {
+                        return Some(String::new());
+                    }
+                }
+                Err(_) => return None,
+            }
+        }
+    }
+
+    /// Whether the client sent a break byte (or anything) while the target runs.
+    fn interrupted(&mut self) -> bool {
+        let mut byte = [0u8; 1];
+        matches!(self.stream.read(&mut byte), Ok(1) if byte[0] == 3)
+    }
+}
+
+fn serve(
+    stream: TcpStream,
+    host: &HostBridge,
+    instance: &str,
+    stop: &AtomicBool,
+) -> Result<(), String> {
+    stream.set_nonblocking(false).map_err(|e| e.to_string())?;
+    stream
+        .set_read_timeout(Some(Duration::from_millis(30)))
+        .map_err(|e| e.to_string())?;
+    stream.set_nodelay(true).ok();
+    let mut link = Link {
+        stream,
+        host,
+        instance,
+        stop,
+    };
+    // GDB expects the target halted when it connects
+    let _ = call(host, instance, DebuggerHostCommand::Pause);
+    while let Some(packet) = link.recv() {
+        if packet.is_empty() {
+            continue;
+        }
+        if packet == "\u{3}" {
+            let _ = call(host, instance, DebuggerHostCommand::Pause);
+            link.send("S02").map_err(|e| e.to_string())?;
+            continue;
+        }
+        match handle(&mut link, &packet) {
+            Reply::Packet(p) => link.send(&p).map_err(|e| e.to_string())?,
+            Reply::Close => return Ok(()),
+        }
+    }
+    let _ = call(host, instance, DebuggerHostCommand::Resume);
+    Ok(())
+}
+
+enum Reply {
+    Packet(String),
+    Close,
+}
+
+/// Waits for the target to stop after a step (`from_pc` is the pc before it) or a continue (`from_pc` is `None`: the machine
+/// must first be seen running, since the resume is only carried out on the emulation thread's next tick).
+fn wait_for_stop(link: &mut Link<'_>, from_pc: Option<u64>) -> Reply {
+    let started = Instant::now();
+    let mut saw_running = from_pc.is_some();
+    loop {
+        if link.interrupted() {
+            let _ = call(link.host, link.instance, DebuggerHostCommand::Pause);
+            return Reply::Packet("S02".to_string());
+        }
+        if let Ok(s) = state(link.host, link.instance) {
+            if s.mode == DebuggerRunMode::Running {
+                saw_running = true;
+            }
+            let moved = from_pc.is_none_or(|pc| s.pc != pc);
+            if s.mode == DebuggerRunMode::Paused && moved && saw_running {
+                return Reply::Packet("S05".to_string());
+            }
+            // a step that did not move the pc (a branch to itself), or a resume that never started, is reported after a while
+            if started.elapsed() > STEP_TIMEOUT && s.mode == DebuggerRunMode::Paused {
+                return Reply::Packet("S05".to_string());
+            }
+        }
+        if link.stop.load(Ordering::Relaxed) {
+            return Reply::Close;
+        }
+        thread::sleep(Duration::from_millis(2));
+    }
+}
+
+fn handle(link: &mut Link<'_>, packet: &str) -> Reply {
+    let (host, instance) = (link.host, link.instance);
+    let ok = || Reply::Packet("OK".to_string());
+    let err = || Reply::Packet("E01".to_string());
+    let empty = || Reply::Packet(String::new());
+    let (head, rest) = packet.split_at(1);
+    match head {
+        "?" => Reply::Packet("S05".to_string()),
+        "g" => match state(host, instance) {
+            Ok(s) => Reply::Packet(hex(&s
+                .registers
+                .iter()
+                .flat_map(|r| reg_bytes(r.value, r.width_bits))
+                .collect::<Vec<u8>>())),
+            Err(_) => err(),
+        },
+        "G" => {
+            let (Ok(s), Some(bytes)) = (state(host, instance), unhex(rest)) else {
+                return err();
+            };
+            let mut at = 0;
+            for r in &s.registers {
+                let n = usize::from(r.width_bits).div_ceil(8).min(8);
+                let Some(chunk) = bytes.get(at..at + n) else {
+                    return err();
+                };
+                at += n;
+                let mut le = [0u8; 8];
+                le[..n].copy_from_slice(chunk);
+                let _ = call(
+                    host,
+                    instance,
+                    DebuggerHostCommand::SetRegister {
+                        name: r.name.clone(),
+                        value: u64::from_le_bytes(le),
+                    },
+                );
+            }
+            ok()
+        }
+        "p" => {
+            let Ok(n) = usize::from_str_radix(rest, 16) else {
+                return err();
+            };
+            match state(host, instance) {
+                Ok(s) => s.registers.get(n).map_or_else(err, |r| {
+                    Reply::Packet(hex(&reg_bytes(r.value, r.width_bits)))
+                }),
+                Err(_) => err(),
+            }
+        }
+        "P" => {
+            let Some((n, v)) = rest.split_once('=') else {
+                return err();
+            };
+            let (Ok(n), Some(bytes), Ok(s)) = (
+                usize::from_str_radix(n, 16),
+                unhex(v),
+                state(host, instance),
+            ) else {
+                return err();
+            };
+            let Some(r) = s.registers.get(n) else {
+                return err();
+            };
+            let mut le = [0u8; 8];
+            let k = bytes.len().min(8);
+            le[..k].copy_from_slice(&bytes[..k]);
+            match call(
+                host,
+                instance,
+                DebuggerHostCommand::SetRegister {
+                    name: r.name.clone(),
+                    value: u64::from_le_bytes(le),
+                },
+            ) {
+                Ok(_) => ok(),
+                Err(_) => err(),
+            }
+        }
+        "m" => {
+            let Some((a, l)) = rest.split_once(',') else {
+                return err();
+            };
+            let (Ok(address), Ok(len)) = (u64::from_str_radix(a, 16), u32::from_str_radix(l, 16))
+            else {
+                return err();
+            };
+            match call(
+                host,
+                instance,
+                DebuggerHostCommand::ReadMemory {
+                    address,
+                    len: len.min(0x1000),
+                },
+            ) {
+                Ok(DebuggerHostResponse::Bytes(b)) => Reply::Packet(hex(&b)),
+                _ => err(),
+            }
+        }
+        "M" => {
+            let Some((spec, data)) = rest.split_once(':') else {
+                return err();
+            };
+            let Some((a, _)) = spec.split_once(',') else {
+                return err();
+            };
+            let (Ok(address), Some(bytes)) = (u64::from_str_radix(a, 16), unhex(data)) else {
+                return err();
+            };
+            match call(host, instance, DebuggerHostCommand::Poke { address, bytes }) {
+                Ok(_) => ok(),
+                Err(_) => err(),
+            }
+        }
+        "s" | "c" => {
+            let from = if head == "s" {
+                state(host, instance).ok().map(|s| s.pc)
+            } else {
+                None
+            };
+            let command = if head == "s" {
+                DebuggerHostCommand::StepInstruction
+            } else {
+                DebuggerHostCommand::Resume
+            };
+            if call(host, instance, command).is_err() {
+                return err();
+            }
+            wait_for_stop(link, from)
+        }
+        "Z" | "z" => {
+            let mut parts = rest.split(',');
+            let (Some(kind), Some(Ok(address))) = (
+                parts.next(),
+                parts.next().map(|a| u64::from_str_radix(a, 16)),
+            ) else {
+                return err();
+            };
+            if kind != "0" && kind != "1" {
+                return empty(); // watchpoints: not supported
+            }
+            let command = if head == "Z" {
+                DebuggerHostCommand::SetBreakpoint {
+                    address,
+                    condition: None,
+                }
+            } else {
+                DebuggerHostCommand::ClearBreakpoint { address }
+            };
+            match call(host, instance, command) {
+                Ok(_) => ok(),
+                Err(_) => err(),
+            }
+        }
+        "D" => {
+            let _ = call(host, instance, DebuggerHostCommand::Resume);
+            let _ = link.send("OK");
+            Reply::Close
+        }
+        "k" => Reply::Close,
+        "H" => ok(),
+        "T" => ok(),
+        "v" => {
+            if rest == "Cont?" {
+                Reply::Packet("vCont;c;s".to_string())
+            } else if let Some(action) = rest.strip_prefix("Cont;") {
+                match action.chars().next() {
+                    Some(a @ ('c' | 's')) => handle(link, &a.to_string()),
+                    _ => empty(),
+                }
+            } else if rest.starts_with("Kill") {
+                Reply::Close
+            } else {
+                empty()
+            }
+        }
+        "q" => {
+            if rest.starts_with("Supported") {
+                Reply::Packet("PacketSize=2000;qXfer:features:read+".to_string())
+            } else if rest == "Attached" {
+                Reply::Packet("1".to_string())
+            } else if rest == "C" {
+                Reply::Packet("QC1".to_string())
+            } else if rest == "fThreadInfo" {
+                Reply::Packet("m1".to_string())
+            } else if rest == "sThreadInfo" {
+                Reply::Packet("l".to_string())
+            } else if let Some(spec) = rest.strip_prefix("Xfer:features:read:target.xml:") {
+                let Some((off, len)) = spec.split_once(',') else {
+                    return err();
+                };
+                let (Ok(off), Ok(len), Ok(s)) = (
+                    usize::from_str_radix(off, 16),
+                    usize::from_str_radix(len, 16),
+                    state(host, instance),
+                ) else {
+                    return err();
+                };
+                let xml = target_xml(&s);
+                let bytes = xml.as_bytes();
+                let end = (off + len).min(bytes.len());
+                let chunk =
+                    String::from_utf8_lossy(bytes.get(off..end).unwrap_or(&[])).into_owned();
+                Reply::Packet(format!(
+                    "{}{chunk}",
+                    if end >= bytes.len() { 'l' } else { 'm' }
+                ))
+            } else {
+                empty()
+            }
+        }
+        _ => empty(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn registers_are_sent_little_endian_at_their_width() {
+        assert_eq!(hex(&reg_bytes(0x1234, 16)), "3412");
+        assert_eq!(hex(&reg_bytes(0xAB, 8)), "ab");
+        assert_eq!(hex(&reg_bytes(0x1, 1)), "01");
+        assert_eq!(hex(&reg_bytes(0x00AB_CDEF, 24)), "efcdab");
+    }
+
+    #[test]
+    fn hex_round_trips() {
+        assert_eq!(unhex("00ff10"), Some(vec![0, 255, 16]));
+        assert_eq!(unhex("0"), None);
+        assert_eq!(unhex("zz"), None);
+        assert_eq!(hex(&[0, 255, 16]), "00ff10");
+    }
+}

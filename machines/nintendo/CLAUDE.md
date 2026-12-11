@@ -1,0 +1,43 @@
+# Nintendo family (NES and SNES)
+
+`machines/nintendo` holds two machines, each with a machine crate and a family crate linked into the program by the `nintendo`
+cargo feature (part of `console`): `nes` (`crates/machines/nes`, `crates/families/nes-family`) and `snes`
+(`crates/machines/snes`, `crates/families/snes-family`). Decisions and their reasons: `docs/decisions/nes-snes.md`. Current
+results, open items and bench: `STATUS.md`, `docs/bench/nes-snes.md`. Hashes of the media the tests use: `media.toml`.
+
+Clean room: written from public documentation (nesdev, Fullsnes, SNES dev wiki, datasheets) and test ROMs. Mesen (NES) and
+bsnes (SNES) are black boxes driven through libretro by `tests/refharness`; their source was never read. Where they disagree
+with a test ROM or the hardware documentation, the test ROM or documentation decides.
+
+## NES (`nes`)
+
+- 2A03 is `rc-mos6502`'s `Cpu::ricoh_2a03()` (decimal mode off). The machine ticks per CPU bus cycle: each cycle runs 3 PPU dots
+  and 1 APU cycle, dummy cycles are real accesses. `PRE` (PPU dots before the access, 2) was fitted to the blargg ppu_vbl_nmi suite.
+- Mappers 0, 1, 2, 3, 4 (`cart.rs`); MMC3 counts A12 rises from the PPU's address bus. Battery RAM: file `saves/nes-<hash>.sav`.
+- The 512-colour palette is data observed from Mesen with `scenarios/nes/palette.asm` (built with rcasm/rcld).
+- Dev leftovers: env `NES_PRE` and `NES_PPU_START` override the two fitted constants. They exist for the alignment search and
+  change emulation when set.
+
+## SNES (`snes`)
+
+- `System` is the 65C816 bus (`w65c816::Bus`): every access adds its region's master clocks (6, 8 or 12), DMA runs after the
+  instruction that starts it, HDMA at the start of H-blank. `Snes::step` runs one instruction and tracks the 1364-clock lines
+  (`stage`: line start, H-blank at clock 1096, line end); the frame ends when vertical blank begins.
+- `ppu.rs` draws a line at H-blank from the register state then (modes 0-7 without hi-res, sprites, windows, colour math,
+  mosaic, offset-per-tile). `dsp.rs` is the S-DSP (BRR, envelopes, noise, pitch modulation, echo with FIR); its Gaussian
+  kernel is computed, not the console's table. `apu.rs` has the SPC700's 64 KB, ports, timers and the documented 64-byte IPL.
+- LoROM and HiROM only: no DSP-n, SuperFX, SA-1, S-DD1; no hi-res or interlace output; no save states.
+- Dev examples in `crates/machines/snes/examples/` (`regs`, `where`, `pcs`, `spctrace`, `spchist`, `ports`, `inidisp`, `probe`, `dump`) print
+  register state, the loops a game is stuck in, sound-CPU traces and port traffic. `Snes::record_spc` and `Apu::trace_ports` feed them.
+- Debugger spaces: `main`, `wram`, `vram`, `cgram`, `oam`, `apuram`; second CPU `spc` (registers, memory, disassembly).
+
+## Running the comparisons
+
+```
+. software/env.sh        # RC_LIBRETRO_CORES, RC_FIRMWARE_DIR, RC_ROMS_DIR (git-ignored helper, see decisions log)
+ORACLE_ROMS="nestest.nes;..." cargo test --release -p nes  --test oracle -- --nocapture
+ORACLE_ROMS="<abs path>.sfc" cargo test --release -p snes --test oracle -- --nocapture   # ORACLE_DUMP=<abs dir> ORACLE_AT=<frame>
+AUDIO_ROMS="..."             cargo test --release -p snes --test audio  -- --nocapture
+cargo test --release -p nes --test blargg -- --nocapture   # fails on any blargg ROM but cpu_timing_test6
+```
+Paths given to the harness must be Windows-style (`pwd -W` in Git Bash).

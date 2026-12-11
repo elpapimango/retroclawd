@@ -280,9 +280,12 @@ fn prescan_family_values(args: &[OsString]) -> Vec<String> {
     let mut iter = args.iter().skip(1);
     while let Some(arg) = iter.next() {
         let text = arg.to_string_lossy();
-        if let Some(value) = text.strip_prefix("--debugger=") {
+        if let Some(value) = text
+            .strip_prefix("--debugger=")
+            .or_else(|| text.strip_prefix("--family="))
+        {
             values.push(value.to_string());
-        } else if text == "--debugger"
+        } else if (text == "--debugger" || text == "--family")
             && let Some(next) = iter.next()
         {
             values.push(next.to_string_lossy().into_owned());
@@ -370,14 +373,14 @@ struct CommonArgs {
     #[cfg(feature = "debug")]
     /// Extra family selectors. Repeatable. Accepted forms:
     /// `debug-ui[:OPT[:OPT...]]`, `debug-log[:OPT[:OPT...]]`,
-    /// `debug-zrcp[:OPT[:OPT...]]` (or legacy `debug-tcp[:OPT[:OPT...]]`),
+    /// `debug-zrcp[:OPT[:OPT...]]` (or legacy `debug-tcp[:OPT[:OPT...]]`), `debug-gdb[:port=N]`,
     /// `debugger[:OPT[:OPT...]]` (legacy alias for `debug-ui`),
     ///
     /// Options use `:` as delimiter and are `KEY=VALUE` pairs.
     /// Examples:
     /// `--debugger debug-log:./output.log:level=trace`
     /// `--debugger debug-ui:port=9090`
-    #[arg(long = "family")]
+    #[arg(long = "debugger", alias = "family")]
     family: Vec<String>,
 
     /// Optional standalone program to load instead of booting the ROM. A

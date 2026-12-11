@@ -1,0 +1,562 @@
+//! The `nes` machine family: profile, options and commands over the `nes` machine crate (Nintendo Entertainment System /
+//! Famicom, NTSC). It is linked into the program and answers the host through `family_api::MachineFamily`: an instance
+//! registry behind a mutex, every entry point wrapped by `family_api::guard`, and the plain fast path for
+//! `step`/`halted`/`pc`.
+
+use std::sync::{Mutex, OnceLock};
+
+use family_api::{
+    AddressSpaceInfo, CpuFamily, CpuInfo, DebugCommand, DebugResponse, DebugValue, DisassemblyLine,
+    FnFamily, ListProfilesRequest, ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION,
+    MachineCapability, MachineCommand, MachineCreateRequest, MachineCreateResponse, MachineFamily,
+    MachineInstanceCallRequest, MachineInstanceCallResponse, MachineInstanceHandle, MachineKeyInfo,
+    MachineMetadata, MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse,
+    MediaKind, NamedValue, REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField, RegisterSnapshot,
+};
+use nes::{CPU_HZ, Nes, SAMPLE_RATE};
+
+const MACHINE_ID: &str = "nes";
+const FAMILY_ID: &str = "retroclawd.nes.machine";
+const FAMILY_VERSION: &str = build_info::version_tag!();
+
+static STATE: OnceLock<Mutex<FamilyState>> = OnceLock::new();
+
+struct FamilyState {
+    next_instance: MachineInstanceHandle,
+    instances: family_api::InstanceMap<InstanceRecord>,
+}
+
+struct InstanceRecord {
+    machine: Nes,
+    breakpoints: Vec<u64>,
+    /// The battery RAM's file and the contents read from it (written back at exit when they changed).
+    sram: Option<(std::path::PathBuf, Vec<u8>)>,
+}
+
+impl Drop for InstanceRecord {
+    fn drop(&mut self) {
+        let (Some((path, loaded)), Some(now)) = (&self.sram, self.machine.battery_ram()) else {
+            return;
+        };
+        if now != loaded.as_slice() {
+            if let Some(dir) = path.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let tmp = path.with_extension("tmp");
+            if std::fs::write(&tmp, now).is_ok() {
+                let _ = std::fs::rename(&tmp, path);
+            }
+        }
+    }
+}
+
+impl FamilyState {
+    fn new() -> Self {
+        Self {
+            next_instance: 1,
+            instances: Default::default(),
+        }
+    }
+
+    fn allocate_instance(&mut self) -> MachineInstanceHandle {
+        let instance = self.next_instance;
+        self.next_instance = self.next_instance.wrapping_add(1).max(1);
+        instance
+    }
+
+    fn record_mut(
+        &mut self,
+        instance: MachineInstanceHandle,
+    ) -> Result<&mut InstanceRecord, String> {
+        self.instances
+            .get_mut(&instance)
+            .ok_or_else(|| format!("unknown machine instance handle {instance}"))
+    }
+}
+
+fn state() -> &'static Mutex<FamilyState> {
+    STATE.get_or_init(|| Mutex::new(FamilyState::new()))
+}
+
+fn machine_profile() -> MachineProfile {
+    MachineProfile {
+        machine_id: MACHINE_ID.to_string(),
+        display_name: "Nintendo Entertainment System / Famicom (NTSC)".to_string(),
+        cpu_family: CpuFamily::Other("2a03".to_string()),
+        default_region: Some("ntsc".to_string()),
+        contract_version: MACHINE_PROFILE_CONTRACT_VERSION,
+        debug_capabilities: REQUIRED_MACHINE_DEBUG_CAPABILITIES.to_vec(),
+        capabilities: vec![MachineCapability::Video, MachineCapability::Audio, MachineCapability::Debug],
+        media_kinds: vec![MediaKind::Cartridge],
+        options: vec![
+            MachineOptionInfo {
+                key: "rom".to_string(),
+                flag: "rom".to_string(),
+                short: None,
+                kind: MachineOptionKind::File,
+                default: None,
+                required: true,
+                description: "The cartridge: an iNES or NES 2.0 image (.nes); mappers 0 (NROM), 1 (MMC1), 2 (UxROM), 3 (CNROM) and 4 (MMC3)".to_string(),
+            },
+            MachineOptionInfo {
+                key: "sram".to_string(),
+                flag: "sram".to_string(),
+                short: None,
+                kind: MachineOptionKind::Text,
+                default: None,
+                required: false,
+                description: "The battery-backed RAM's file for a cartridge with a battery (default saves/nes-<hash>.sav; a missing file is empty RAM), read at start and written at exit when it changed; none: keep it in memory only".to_string(),
+            },
+        ],
+        key_names: key_names(),
+        cpus: vec![CpuInfo {
+            id: "main".to_string(),
+            name: "Ricoh 2A03".to_string(),
+            family: CpuFamily::Other("2a03".to_string()),
+            address_space: "main".to_string(),
+        }],
+        axis_names: Vec::new(),
+    }
+}
+
+/// The inputs and their default host keys: arrows, X (A), Z (B), Right Shift (Select), Enter (Start).
+const KEYS: [(&str, &[&str]); 16] = [
+    ("Joy1Up", &["up", "arrowup"]),
+    ("Joy1Down", &["down", "arrowdown"]),
+    ("Joy1Left", &["left", "arrowleft"]),
+    ("Joy1Right", &["right", "arrowright"]),
+    ("Joy1A", &["x", "keyx"]),
+    ("Joy1B", &["z", "keyz"]),
+    ("Joy1Select", &["shift_right", "shiftright"]),
+    ("Joy1Start", &["enter", "return"]),
+    ("Joy2Up", &[]),
+    ("Joy2Down", &[]),
+    ("Joy2Left", &[]),
+    ("Joy2Right", &[]),
+    ("Joy2A", &[]),
+    ("Joy2B", &[]),
+    ("Joy2Select", &[]),
+    ("Joy2Start", &[]),
+];
+
+fn key_names() -> Vec<MachineKeyInfo> {
+    KEYS.iter()
+        .map(|(name, aliases)| MachineKeyInfo::with_aliases(name, aliases))
+        .collect()
+}
+
+fn metadata() -> MachineMetadata {
+    MachineMetadata {
+        machine_id: MACHINE_ID.to_string(),
+        region: Some("ntsc".to_string()),
+        // 29780.5 CPU cycles a frame: 262 lines of 341 dots, three dots to a CPU cycle
+        frame_rate: (CPU_HZ as u32, 29_781),
+        // 8:7 pixel aspect of the NTSC picture
+        pixel_aspect: (8, 7),
+        audio_channels: 2,
+        audio_sample_rate: SAMPLE_RATE,
+        ..MachineMetadata::default()
+    }
+}
+
+fn save_path(option: Option<&str>, rom: &[u8]) -> Option<std::path::PathBuf> {
+    match option {
+        Some("none") => None,
+        Some(p) => Some(p.into()),
+        None => {
+            // FNV-1a of the ROM names the file
+            let mut h: u64 = 0xcbf29ce484222325;
+            for b in rom {
+                h = (h ^ u64::from(*b)).wrapping_mul(0x100000001b3);
+            }
+            Some(format!("saves/nes-{h:016x}.sav").into())
+        }
+    }
+}
+
+fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, String> {
+    if req.machine_id != MACHINE_ID {
+        return Err(format!(
+            "unsupported machine id \"{}\" (family supports nes)",
+            req.machine_id
+        ));
+    }
+    let mut sram_option = None;
+    for option in &req.options {
+        match (option.key.as_str(), &option.value) {
+            ("sram", DebugValue::Text(v)) => sram_option = Some(v.clone()),
+            ("execution_mode", _) => {}
+            (key, _) => {
+                return Err(format!(
+                    "unsupported machine-create option \"{key}\" for nes"
+                ));
+            }
+        }
+    }
+    let rom = req
+        .roms
+        .iter()
+        .find(|blob| blob.key.eq_ignore_ascii_case("rom"))
+        .map(|blob| blob.bytes.clone())
+        .ok_or_else(|| "missing required binary blob: rom".to_string())?;
+    let mut machine = Nes::from_ines(&rom).map_err(|e| format!("option \"rom\": {e}"))?;
+    let sram = if machine.battery_ram().is_some() {
+        save_path(sram_option.as_deref(), &rom).map(|path| {
+            if let Ok(bytes) = std::fs::read(&path) {
+                machine.set_battery_ram(&bytes);
+            }
+            let loaded = machine
+                .battery_ram()
+                .map(<[u8]>::to_vec)
+                .unwrap_or_default();
+            (path, loaded)
+        })
+    } else {
+        None
+    };
+    let mut state = state()
+        .lock()
+        .map_err(|_| "family state mutex poisoned".to_string())?;
+    let instance = state.allocate_instance();
+    state.instances.insert(
+        instance,
+        InstanceRecord {
+            machine,
+            breakpoints: Vec::new(),
+            sram,
+        },
+    );
+    Ok(MachineCreateResponse {
+        instance,
+        metadata: metadata(),
+    })
+}
+
+fn register_snapshot(machine: &Nes) -> RegisterSnapshot {
+    let c = &machine.cpu;
+    let field = |name: &str, value: u64, bits: u16| RegisterField {
+        bank: "main".to_string(),
+        name: name.to_string(),
+        value,
+        width_bits: bits,
+    };
+    let flag = |name: &str, bit: u8| NamedValue {
+        key: name.to_string(),
+        value: DebugValue::Bool(c.p & bit != 0),
+    };
+    RegisterSnapshot {
+        cpu_family: CpuFamily::Other("2a03".to_string()),
+        registers: vec![
+            field("A", u64::from(c.a), 8),
+            field("X", u64::from(c.x), 8),
+            field("Y", u64::from(c.y), 8),
+            field("S", u64::from(c.sp), 8),
+            field("PC", u64::from(c.pc), 16),
+            field("P", u64::from(c.p), 8),
+        ],
+        flags: vec![
+            flag("N", 0x80),
+            flag("V", 0x40),
+            flag("B", 0x10),
+            flag("D", 0x08),
+            flag("I", 0x04),
+            flag("Z", 0x02),
+            flag("C", 0x01),
+        ],
+    }
+}
+
+fn disassemble(machine: &Nes, start: u64, lines: u32) -> Vec<DisassemblyLine> {
+    let mut out = Vec::new();
+    let mut pc = start as u16;
+    for _ in 0..lines {
+        let bytes: Vec<u8> = (0..3).map(|i| machine.peek(pc.wrapping_add(i))).collect();
+        let (text, len) = mos6502::disassemble::disassemble(&bytes, pc);
+        out.push(DisassemblyLine {
+            address: u64::from(pc),
+            bytes: bytes[..len].to_vec(),
+            text,
+        });
+        pc = pc.wrapping_add(len as u16);
+    }
+    out
+}
+
+fn handle_debug_command(
+    record: &mut InstanceRecord,
+    command: DebugCommand,
+) -> Result<DebugResponse, String> {
+    match command {
+        DebugCommand::Pause | DebugCommand::Resume => Ok(DebugResponse::Ack),
+        DebugCommand::StepInstruction | DebugCommand::StepOver => {
+            record.machine.step();
+            Ok(DebugResponse::Ack)
+        }
+        DebugCommand::SetBreakpoint { address } => {
+            if !record.breakpoints.contains(&address) {
+                record.breakpoints.push(address);
+                record.breakpoints.sort_unstable();
+            }
+            Ok(DebugResponse::Ack)
+        }
+        DebugCommand::ClearBreakpoint { address } => {
+            record.breakpoints.retain(|bp| *bp != address);
+            Ok(DebugResponse::Ack)
+        }
+        DebugCommand::ClearAllBreakpoints => {
+            record.breakpoints.clear();
+            Ok(DebugResponse::Ack)
+        }
+        DebugCommand::ListBreakpoints => Ok(DebugResponse::Breakpoints(record.breakpoints.clone())),
+        DebugCommand::GetRegisters => {
+            Ok(DebugResponse::Registers(register_snapshot(&record.machine)))
+        }
+        DebugCommand::GetAddressSpaces => Ok(DebugResponse::AddressSpaces(
+            [("main", 16), ("ppu", 14), ("oam", 8), ("palette", 5)]
+                .into_iter()
+                .map(|(name, bits)| AddressSpaceInfo {
+                    name: name.to_string(),
+                    addr_width_bits: bits,
+                    bank_context: Vec::new(),
+                })
+                .collect(),
+        )),
+        DebugCommand::ReadMemory {
+            address,
+            len,
+            space,
+        } => {
+            let space = space.as_deref().unwrap_or("main");
+            (0..u64::from(len))
+                .map(|i| {
+                    record
+                        .machine
+                        .peek_space(space, address.wrapping_add(i))
+                        .ok_or_else(|| {
+                            format!("unknown memory space \"{space}\" (main, ppu, oam, palette)")
+                        })
+                })
+                .collect::<Result<Vec<u8>, String>>()
+                .map(DebugResponse::Memory)
+        }
+        DebugCommand::GetDisassembly { start, lines } => {
+            let start = start.unwrap_or_else(|| u64::from(record.machine.cpu.pc));
+            Ok(DebugResponse::Disassembly(disassemble(
+                &record.machine,
+                start,
+                lines,
+            )))
+        }
+        DebugCommand::GetMachineMetadata => Ok(DebugResponse::MachineMetadata(metadata())),
+        DebugCommand::OnCpu { command, .. } => handle_debug_command(record, *command),
+        _ => Err("unsupported: this debug command is not implemented for the nes yet".to_string()),
+    }
+}
+
+fn handle_machine_command(
+    record: &mut InstanceRecord,
+    command: MachineCommand,
+) -> Result<MachineResponse, String> {
+    match command {
+        MachineCommand::GetClockHz => Ok(MachineResponse::ClockHz(CPU_HZ as u64)),
+        MachineCommand::GetFrameHz => Ok(MachineResponse::FrameHz(60)),
+        // the frame now running ends where the PPU's vertical blank starts
+        MachineCommand::GetFrameRate => Ok(MachineResponse::FrameRate(
+            CPU_HZ as u32,
+            record.machine.cycles_to_frame_end(),
+        )),
+        MachineCommand::RequestInterrupt => Ok(MachineResponse::Ack),
+        MachineCommand::Reset => {
+            record.machine.reset();
+            Ok(MachineResponse::Ack)
+        }
+        MachineCommand::Step => {
+            let cycles = record.machine.step();
+            Ok(MachineResponse::Step(family_api::StepResult {
+                cycles,
+                pc: u64::from(record.machine.cpu.pc),
+                halted: false,
+            }))
+        }
+        MachineCommand::IsHalted => Ok(MachineResponse::Halted(record.machine.cpu.halted)),
+        MachineCommand::GetPc => Ok(MachineResponse::Pc(u64::from(record.machine.cpu.pc))),
+        MachineCommand::ReadMemory { address, len, .. } => Ok(MachineResponse::Memory(
+            (0..u64::from(len))
+                .map(|i| record.machine.peek(address.wrapping_add(i) as u16))
+                .collect(),
+        )),
+        MachineCommand::KeyEvent { key, pressed } => {
+            let canonical = key_names()
+                .into_iter()
+                .find(|info| info.matches(&key))
+                .map_or(key.clone(), |info| info.name);
+            if record.machine.set_key(&canonical, pressed) {
+                Ok(MachineResponse::Ack)
+            } else {
+                Err(format!("unknown key \"{key}\" (try --list-keys)"))
+            }
+        }
+        MachineCommand::RenderFrame => Ok(MachineResponse::Frame {
+            width: nes::WIDTH as u32,
+            height: nes::HEIGHT as u32,
+            rgb: record.machine.render_rgb(),
+        }),
+        MachineCommand::DrainAudio => Ok(MachineResponse::AudioPcm {
+            channels: 2,
+            sample_rate: SAMPLE_RATE,
+            samples: record
+                .machine
+                .take_audio()
+                .into_iter()
+                .map(|s| f32::from(s) / 32768.0)
+                .collect(),
+        }),
+        MachineCommand::Debug(command) => Ok(MachineResponse::Debug(handle_debug_command(
+            record, command,
+        )?)),
+        _ => Err("unsupported: this command is not implemented for the nes yet".to_string()),
+    }
+}
+
+fn handle_instance_call(
+    instance: MachineInstanceHandle,
+    request: MachineInstanceCallRequest,
+) -> Result<MachineInstanceCallResponse, String> {
+    let mut state = state()
+        .lock()
+        .map_err(|_| "family state mutex poisoned".to_string())?;
+    let record = state.record_mut(instance)?;
+    let response = handle_machine_command(record, request.command)?;
+    Ok(MachineInstanceCallResponse { response })
+}
+
+fn family_list_profiles(_request: ListProfilesRequest) -> Result<ListProfilesResponse, String> {
+    family_api::guard::guarded_call("list_profiles", || {
+        Ok(ListProfilesResponse {
+            profiles: vec![machine_profile()],
+        })
+    })
+}
+
+fn family_create_instance(request: MachineCreateRequest) -> Result<MachineCreateResponse, String> {
+    family_api::guard::guarded_call("create_instance", || create_machine(request))
+}
+
+fn family_destroy_instance(instance: MachineInstanceHandle) -> Result<(), String> {
+    family_api::guard::guarded_call("destroy_instance", || {
+        let mut state = state()
+            .lock()
+            .map_err(|_| "family state mutex poisoned".to_string())?;
+        if state.instances.remove(&instance).is_some() {
+            Ok(())
+        } else {
+            Err(format!("unknown machine instance handle {instance}"))
+        }
+    })
+}
+
+fn family_instance_call(
+    instance: MachineInstanceHandle,
+    request: MachineInstanceCallRequest,
+) -> Result<MachineInstanceCallResponse, String> {
+    family_api::guard::guarded_call("instance_call", || handle_instance_call(instance, request))
+}
+
+fn family_step(instance: MachineInstanceHandle) -> u32 {
+    if family_api::guard::has_crashed() {
+        return 4;
+    }
+    family_api::guard::guarded("step", 4, || {
+        let Ok(mut state) = state().lock() else {
+            return 0;
+        };
+        match state.instances.get_mut(&instance) {
+            Some(record) => record.machine.step(),
+            None => 0,
+        }
+    })
+}
+
+/// One instruction and whether a frame ended in it: frames end where the PPU's vertical blank starts.
+fn family_step_frame(instance: MachineInstanceHandle) -> (u32, bool) {
+    if family_api::guard::has_crashed() {
+        return (4, false);
+    }
+    family_api::guard::guarded("step", (4, false), || {
+        let Ok(mut state) = state().lock() else {
+            return (0, false);
+        };
+        match state.instances.get_mut(&instance) {
+            Some(record) => record.machine.step_frame(),
+            None => (0, false),
+        }
+    })
+}
+
+fn family_halted(instance: MachineInstanceHandle) -> bool {
+    family_api::guard::has_crashed()
+        || !state().lock().is_ok_and(|s| {
+            s.instances
+                .get(&instance)
+                .is_some_and(|r| !r.machine.cpu.halted)
+        })
+}
+
+fn family_pc(instance: MachineInstanceHandle) -> u64 {
+    family_api::guard::guarded("pc_wide", 0, || {
+        let Ok(state) = state().lock() else { return 0 };
+        state
+            .instances
+            .get(&instance)
+            .map_or(0, |r| u64::from(r.machine.cpu.pc))
+    })
+}
+
+static FAMILY: FnFamily = FnFamily {
+    id: FAMILY_ID,
+    version: FAMILY_VERSION,
+    list_profiles: family_list_profiles,
+    create_instance: family_create_instance,
+    destroy_instance: family_destroy_instance,
+    instance_call: family_instance_call,
+    step: family_step,
+    halted: family_halted,
+    pc: family_pc,
+    step_frame: Some(family_step_frame),
+};
+
+/// The machines of this family, for the host to link in.
+#[must_use]
+pub fn family() -> &'static dyn MachineFamily {
+    &FAMILY
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_profile_names_the_machine() {
+        let p = machine_profile();
+        assert_eq!(p.machine_id, "nes");
+        assert!(p.options.iter().any(|o| o.key == "rom" && o.required));
+    }
+
+    #[test]
+    fn host_key_names_resolve_to_machine_keys() {
+        let keys = key_names();
+        for (host, want) in [
+            ("x", "Joy1A"),
+            ("Enter", "Joy1Start"),
+            ("ArrowUp", "Joy1Up"),
+        ] {
+            assert_eq!(
+                keys.iter()
+                    .find(|k| k.matches(host))
+                    .map(|k| k.name.as_str()),
+                Some(want),
+                "{host}"
+            );
+        }
+    }
+}
