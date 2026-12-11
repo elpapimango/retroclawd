@@ -16,7 +16,7 @@ to find its machines.
 Build both with `tools/build_all.sh` (`--tools` adds the assemblers and test tools; `--features home|console|arcade|<family>`
 selects machines; `--dev` is a debug-profile build). `rcdd` is built in `target/<profile>-debug/` and copied next to `rcd`, so
 the two never rebuild each other. `cargo test --workspace --features debug` runs every unit test (the debug hooks have tests);
-`cargo test -p retroclawd` checks the app without them. `cargo clippy --workspace --all-targets -- -D warnings` is not clean yet: about 135 lints remain from a newer toolchain, nearly all `unsafe` blocks that are no longer needed in the family-glue test modules left from the C ABI (TODO.md). Cargo features pick the machines: `home` (`sinclair`, `amstrad`,
+`cargo test -p retroclawd` checks the app without them. `cargo clippy --workspace --all-targets -- -D warnings` is clean, with and without `--features debug` (2026-12-11). Cargo features pick the machines: `home` (`sinclair`, `amstrad`,
 `commodore`, `atari`), `console` (`sega`, `snk`, `nec`), `arcade` (`snk`); default `all-machines`. The single-kind programs are `rcda` (arcade: SNK), `rcdc` (console: Sega, SNK, NEC) and `rcdh` (home computers):
 `tools/build_all.sh --variant a|c|h` (cargo features `variant-arcade|console|home` with `--no-default-features`; a
 variant with a machine of another kind linked in does not compile). They have no debug build.

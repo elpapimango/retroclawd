@@ -210,7 +210,7 @@ fn main() {
             theirs.push([rgb[i], rgb[i + 1], rgb[i + 2]]);
         }
     }
-    for i in 0..frames {
+    for (i, m) in mine.iter().enumerate().take(frames) {
         let t = theirs
             .get(i)
             .map(|t| format!("{:02x}{:02x}{:02x}", t[0], t[1], t[2]))
@@ -218,9 +218,9 @@ fn main() {
         println!(
             "frame {:2}: ours {:02x}{:02x}{:02x}  bsnes {t}",
             i + 1,
-            mine[i][0],
-            mine[i][1],
-            mine[i][2]
+            m[0],
+            m[1],
+            m[2]
         );
     }
 }

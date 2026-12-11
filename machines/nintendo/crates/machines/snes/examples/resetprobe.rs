@@ -8,10 +8,11 @@ use refharness::core::{Options, run};
 fn rom() -> Vec<u8> {
     let mut r = vec![0xFFu8; 0x8000];
     let mut code: Vec<u8> = vec![0xAD, 0x37, 0x21]; // LDA $2137: latch H/V
-    let mut slot = 0u8;
-    for reg in [0x213Cu16, 0x213C, 0x213D, 0x213D, 0x4210, 0x4212] {
-        code.extend([0xAD, reg as u8, (reg >> 8) as u8, 0x85, slot]); // LDA reg; STA $slot
-        slot += 1;
+    for (slot, reg) in [0x213Cu16, 0x213C, 0x213D, 0x213D, 0x4210, 0x4212]
+        .into_iter()
+        .enumerate()
+    {
+        code.extend([0xAD, reg as u8, (reg >> 8) as u8, 0x85, slot as u8]); // LDA reg; STA $slot
     }
     code.extend([0x9C, 0x2C, 0x21]); // STZ $212C: no layers, the backdrop shows
     code.extend([0xA9, 0x0F, 0x8D, 0x00, 0x21]); // brightness 15, display on

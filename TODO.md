@@ -1,6 +1,6 @@
 # TODO / Roadmap
 
-Updated 2026-12-09.
+Updated 2026-12-11.
 
 This file is the current backlog, not a development diary. Completed implementation detail belongs
 in `CLAUDE.md`, source comments, `CREDITS.md`, and git history.
@@ -20,7 +20,7 @@ Status labels:
   measured: a window, games under load.
 - **Speed work, next:** Atari 8-bit (83-94 frames a second for a 1.8 MHz 6502: profile it), then pixel output (Amiga A1200, Atari ST `Shifter::draw`,
   Mega Drive line renderer). Sprites and the per-instruction app work are done (2026-12-08). CPU cores are only 3-12 % of a machine's time.
-- **One 68k crate: stage 1 DONE 2026-12-09** (`rc-m68k` 0.4: the bus-cycle-exact 68000 engine is its module `m68000`, one `Bus`, one disassembler; `rc-mc68000` yanked). Stage 2 (timing as a type parameter, 0.4.1) under way; stages 3-4 move the 68010-040 into the shared engine (design `retroclawd-core/docs/superpowers/specs/2026-12-08-one-68k-core-design.md`).
+- **One 68k crate: stages 1-3 DONE (2026-12-09/10)**: `rc-m68k` 0.4.2 has the bus-cycle-exact 68000 (`m68k::m68000::Cpu<T: Timing>`), the 68000-68040 engine (`m68k::Cpu`) and `m68k::Processor` (the Amiga uses it). **Stage 4 (the 68010-040 inside the exact engine) is BLOCKED**: it needs a 68020 timing oracle (the PUAE probes cover the A1200 only; SingleStepTests has data for the 68000 only). Decisions: `retroclawd-core/docs/decisions/rc-68k.md`.
 - **BACKLOG (owner, 2026-12-09): machine ids named by maker.** Rename `genesis` to `sega-genesis` and `segacd` to `sega-cd` (`--help`, the machine ids, manifests, docs, saved settings; keep the old ids as accepted aliases for config files and scripts, as was done for other renames; check `tools/speed_test.py` CASES, the scenario manifests and `machines/sega/`).
 - **BACKLOG (owner, 2026-12-11): machine lists split by kind.** `rcb -lm` (and `rcd -lm`) should print the machines in groups: home computers, then consoles (arcade only if it ever has a machine of its own: the Neo Geo counts as a console for the AES and would be a separate arcade entry for the MVS, so decide whether to list it twice or add an `mvs` id). This is the `rcda`/`rcdc`/`rcdh` split again: each single-kind program lists only the machines it has a driver for (`rcdh -lm` shows home computers only, `rcdc -lm` consoles only, `rcda -lm` arcade only). Needs a kind on every machine id in the family registration (`apps/retroclawd/src/families.rs`) and in `rcb::machines()` (retroclawd-tools).
 - **BACKLOG (owner, 2026-12-09): new machines, in this order of ease.** `sega-mastersystem` (Z80, the Mega Drive's SN76489 and a VDP that is the TMS9918's successor; Game Gear later), then `nintendo-nes` (2A03: `rc-mos6502` already has the Ricoh variant; PPU, APU, mappers) and `nintendo-snes` (65C816 `rc-w65c816`, SPC700 `rc-spc700`, SA-1 and Super FX cores exist in retroclawd-core; PPU, DSP). Games and firmware are on RomM (check platforms, the BIOS needs, and the owner's sets first). Each goes through the `add-machine` playbook (`docs/new-machine-playbook.md`): intake file, hardware facts, scenarios, reference emulator as a black box. The X68000 (68000 and 68030) is the other planned machine and needs the one-68k work.
@@ -51,8 +51,7 @@ a known defect with a cheap fix; each item says what would reopen it.
 - **Sega CD:** accurate execution mode, FMV speed (needs a full FMV disc), the remaining `[H?]` facts (C6, C9, C18-C21, D2, E12, E15, C22, G rotation
   details), the LED bits of C15. The probe tooling (`machines/sega/scenarios/mcd/`) is ready for each.
 - **Neo Geo:** nothing open on the raster lines (closed with MAME as a second reference); see `machines/snk/docs/neogeo-gaps.md` for sound details.
-- **`cargo clippy --workspace --all-targets -- -D warnings`:** about 135 lints remain on a newer toolchain, 128 of them "unnecessary `unsafe` block" in the
-  test modules of the `*-family` crates (left from the C ABI), plus a few in `mcd-asic` tests and `neogeo`. A mechanical cleanup, not started.
+- **DONE 2026-12-11: `cargo clippy --workspace --all-targets -- -D warnings` is clean** with default features and with `--features debug`. Keep it so.
 
 ## Test review: acid tests, not exhaustive validation (2026-10-17)
 
@@ -1607,7 +1606,7 @@ Open items, in order:
 2. **Audio.** Source the real S-DSP Gaussian table from public documentation (ours is a computed kernel); re-run `nes/tests/audio.rs` against Mesen to confirm the new `OUTPUT_GAIN` (51200, was 64000) brings the level ratio to about 1.0; recheck SNES audio ratios.
 3. **Save states** for NES and SNES (none yet; follow the `RCST` envelope of the other families: id, schema, ROM identity check, CRC, size cap).
 4. **Coverage.** SNES hi-res and interlace output (modes 5/6 draw 256 wide); DSP-1 (Super Mario Kart); NES mappers above 4; Mode 7 against bsnes; SA-1 and Super FX games.
-5. **Input mappings.** Run the new test `the_nes_and_snes_layouts_follow_the_pads_buttons` (`cargo test -p retroclawd pad_layouts`, long build); check default keyboard keys with `--list-keys`, the `[machines.nes|snes.keys]` and `pads` overrides, and add a default Joy2 keyboard set if wanted.
-6. **Docs and checks before merging PR #51.** Update `STATUS.md` (done for the dev overrides; add the new oracle numbers and gilyon suites), `docs/decisions/nes-snes.md` (neutral bsnes video options, gilyon suites, the `(dp,X)` quirk and the SingleStepTests disagreement, H/V latch, DRAM refresh 40 clocks at clock 538, power-on offset 184, NES output gain), `docs/bench/nes-snes.md` if speed changed. Build `rcd`, run `tools/smoke_test.sh --families nintendo` (the snes hashes probably changed; view the pictures, then `--update`), `cargo fmt --all --check`, clippy on `nes snes nes-family snes-family refharness`.
+5. **Input mappings.** The test `the_nes_and_snes_layouts_follow_the_pads_buttons` passes (2026-12-11, `cargo test -p retroclawd pad_layouts`); still to do: check default keyboard keys with `--list-keys`, the `[machines.nes|snes.keys]` and `pads` overrides, and add a default Joy2 keyboard set if wanted.
+6. **Docs and checks (PR #51 is merged).** Update `STATUS.md` with the new oracle numbers and gilyon suites, `docs/decisions/nes-snes.md` (neutral bsnes video options, gilyon suites, the `(dp,X)` quirk and the SingleStepTests disagreement, H/V latch, DRAM refresh 40 clocks at clock 538, power-on offset 184, NES output gain), `docs/bench/nes-snes.md` if speed changed. Then `tools/smoke_test.sh --families nintendo` (view the pictures before `--update`), `cargo fmt --all --check`, clippy on `nes snes nes-family snes-family refharness`.
 7. **Full SST data** for the 65816 (512 files) and spc700 are not restored; restore them before a full core test run.
-8. When PR #13 (core) is merged, `git pull` in `../retroclawd-core`. When this worktree is removed, `rmdir software` (a junction to the main checkout) first.
+8. Core PR #13 is merged (`rc-w65c816` 0.1.1); `git pull` in `../retroclawd-core`. When the `nes-snes-followup` worktree is removed, `rmdir software` (a junction to the main checkout) first.
