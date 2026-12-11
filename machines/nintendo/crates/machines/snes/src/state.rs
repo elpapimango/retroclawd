@@ -157,7 +157,10 @@ pub fn load(m: &mut Snes, bytes: &[u8]) -> Result<(), String> {
     }
     m.sys
         .check_state(&p.sys)
-        .and_then(|()| p.sys.check_schedule(p.last_clocks, p.spc_budget, p.stage))
+        .and_then(|()| {
+            p.sys
+                .check_schedule(p.last_clocks, p.spc_budget, p.stage, p.line_base)
+        })
         .map_err(|e| format!("the state file is damaged: {e}"))?;
     // what the state does not hold stays with this machine: the cartridge, the host's buttons and the dev aids
     std::mem::swap(&mut p.sys.rom, &mut m.sys.rom);
@@ -172,4 +175,49 @@ pub fn load(m: &mut Snes, bytes: &[u8]) -> Result<(), String> {
     m.stage = p.stage;
     m.line_base = p.line_base;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn machine() -> Snes {
+        let mut sfc = sfc::Sfc::build(vec![0; 0x8000], &sfc::BuildOptions::default()).unwrap();
+        sfc.fix_checksum();
+        Snes::from_sfc(&sfc)
+    }
+
+    #[test]
+    fn scheduling_fields_out_of_range_are_refused() {
+        let m = machine();
+        assert!(
+            m.sys
+                .check_schedule(m.last_clocks, m.spc_budget, m.stage, m.line_base)
+                .is_ok()
+        );
+        let clocks = m.sys.clocks;
+        for (name, last, budget, stage, base) in [
+            ("last clock ahead", clocks + 1, 0, 0, 0),
+            ("clock far behind", 0, 0, 0, 0),
+            ("budget", clocks, 1 << 40, 0, 0),
+            ("negative budget", clocks, -(1 << 40), 0, 0),
+            ("stage", clocks, 0, 3, 0),
+            ("line base", clocks, 0, 0, u64::MAX),
+        ] {
+            let mut m = machine();
+            if name == "clock far behind" {
+                m.sys.clocks = 1 << 30;
+            }
+            assert!(
+                m.sys.check_schedule(last, budget, stage, base).is_err(),
+                "{name} was accepted"
+            );
+        }
+        let mut m = machine();
+        m.sys.clocks = 1 << 24;
+        assert!(
+            m.sys.check_schedule(m.sys.clocks, 0, 0, 0).is_err(),
+            "a clock past a line and a long DMA was accepted"
+        );
+    }
 }

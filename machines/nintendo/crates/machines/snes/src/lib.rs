@@ -179,13 +179,26 @@ impl System {
     }
 
     /// The scheduling fields: the clocks the sound CPU is behind by must be a sane stretch (it runs them as one batch).
-    fn check_schedule(&self, last_clocks: u64, spc_budget: i64, stage: u8) -> Result<(), String> {
+    fn check_schedule(
+        &self,
+        last_clocks: u64,
+        spc_budget: i64,
+        stage: u8,
+        line_base: u64,
+    ) -> Result<(), String> {
         const PER: i64 = 21_477_272;
-        if last_clocks > self.clocks || self.clocks - last_clocks > 1 << 22 {
+        // the clock counts inside a line (a line is 1364 clocks; a long DMA adds up to a few hundred thousand)
+        if self.clocks >= 1 << 23
+            || last_clocks > self.clocks
+            || self.clocks - last_clocks > 1 << 22
+        {
             return Err("the sound CPU's clock is out of range".to_string());
         }
         if !(-16 * PER..PER).contains(&spc_budget) {
             return Err("the sound CPU's budget is out of range".to_string());
+        }
+        if line_base > 1 << 60 {
+            return Err("the line counter is out of range".to_string());
         }
         if stage > 2 {
             return Err("the line stage is out of range".to_string());
