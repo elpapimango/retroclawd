@@ -1,0 +1,21 @@
+[package]
+name = "sms-family"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "sms_family_impl"
+
+[dependencies]
+build-info = { path = "../../../../../shared/crates/build-info" }
+family-api = { path = "../../../../../shared/crates/family-api" }
+z80 = { package = "rc-z80", version = "0.1" }
+sms = { path = "../../machines/sms" }
+
+[build-dependencies]
+build-info = { path = "../../../../../shared/crates/build-info" }
+
+[features]
+# Reserved: the debug build forwards its feature here like the other families.
+debug = []

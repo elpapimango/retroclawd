@@ -1,0 +1,9 @@
+[package]
+name = "sms-vdp"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "The Sega Master System / Game Gear video display processor (315-5124, 315-5246, Game Gear): mode 4, sprites, line and frame interrupts"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }

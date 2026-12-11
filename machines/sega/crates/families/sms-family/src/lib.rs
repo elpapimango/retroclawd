@@ -1,0 +1,788 @@
+//! The Sega Master System and Game Gear as a machine family: two machine ids (`sega-master-system`, `sega-game-gear`) over the
+//! `sms` machine crate. It is linked into the program and answers the host through `family_api::MachineFamily`: an instance
+//! registry behind a mutex, every entry point wrapped by `family_api::guard`, and the plain fast path for `step`/`halted`/`pc`.
+
+use std::sync::{Mutex, OnceLock};
+
+use family_api::{
+    AddressSpaceInfo, BinaryBlob, CpuFamily, CpuInfo, DebugCommand, DebugResponse, DebugValue,
+    DisassemblyLine, FnFamily, ListProfilesRequest, ListProfilesResponse,
+    MACHINE_PROFILE_CONTRACT_VERSION, MachineCapability, MachineCommand, MachineCreateRequest,
+    MachineCreateResponse, MachineFamily, MachineInstanceCallRequest, MachineInstanceCallResponse,
+    MachineInstanceHandle, MachineKeyInfo, MachineMetadata, MachineOptionInfo, MachineOptionKind,
+    MachineProfile, MachineResponse, MediaKind, NamedValue, REQUIRED_MACHINE_DEBUG_CAPABILITIES,
+    RegisterField, RegisterSnapshot,
+};
+use sms::{Config, Model, Region, SAMPLE_RATE, Sms, Tv};
+
+const FAMILY_ID: &str = "retroclawd.sega.sms.machine";
+const FAMILY_VERSION: &str = build_info::version_tag!();
+const MASTER_SYSTEM: &str = "sega-master-system";
+const GAME_GEAR: &str = "sega-game-gear";
+
+static STATE: OnceLock<Mutex<FamilyState>> = OnceLock::new();
+
+struct FamilyState {
+    next_instance: MachineInstanceHandle,
+    instances: family_api::InstanceMap<InstanceRecord>,
+}
+
+struct InstanceRecord {
+    machine: Sms,
+    breakpoints: Vec<u64>,
+    /// The cartridge RAM's file and the contents read from it (written back at exit when they changed).
+    sram: Option<(std::path::PathBuf, Vec<u8>)>,
+}
+
+impl Drop for InstanceRecord {
+    fn drop(&mut self) {
+        let (Some((path, loaded)), Some(now)) = (&self.sram, self.machine.battery_ram()) else {
+            return;
+        };
+        if now != loaded.as_slice() {
+            if let Some(dir) = path.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let tmp = path.with_extension("tmp");
+            if std::fs::write(&tmp, now).is_ok() {
+                let _ = std::fs::rename(&tmp, path);
+            }
+        }
+    }
+}
+
+impl FamilyState {
+    fn new() -> Self {
+        Self {
+            next_instance: 1,
+            instances: Default::default(),
+        }
+    }
+
+    fn allocate_instance(&mut self) -> MachineInstanceHandle {
+        let instance = self.next_instance;
+        self.next_instance = self.next_instance.wrapping_add(1).max(1);
+        instance
+    }
+
+    fn record_mut(
+        &mut self,
+        instance: MachineInstanceHandle,
+    ) -> Result<&mut InstanceRecord, String> {
+        self.instances
+            .get_mut(&instance)
+            .ok_or_else(|| format!("unknown machine instance handle {instance}"))
+    }
+}
+
+fn state() -> &'static Mutex<FamilyState> {
+    STATE.get_or_init(|| Mutex::new(FamilyState::new()))
+}
+
+fn enum_option(key: &str, choices: &[&str], default: &str, description: &str) -> MachineOptionInfo {
+    MachineOptionInfo {
+        key: key.to_string(),
+        flag: key.replace('_', "-"),
+        short: None,
+        kind: MachineOptionKind::Enum {
+            choices: choices.iter().map(|c| c.to_string()).collect(),
+        },
+        default: Some(DebugValue::Text(default.to_string())),
+        required: false,
+        description: description.to_string(),
+    }
+}
+
+fn machine_profile(id: &str) -> MachineProfile {
+    let gg = id == GAME_GEAR;
+    MachineProfile {
+        machine_id: id.to_string(),
+        display_name: if gg { "Sega Game Gear" } else { "Sega Master System / Mark III" }.to_string(),
+        cpu_family: CpuFamily::Z80,
+        default_region: Some("ntsc".to_string()),
+        contract_version: MACHINE_PROFILE_CONTRACT_VERSION,
+        debug_capabilities: REQUIRED_MACHINE_DEBUG_CAPABILITIES.to_vec(),
+        capabilities: vec![
+            MachineCapability::Video,
+            MachineCapability::Audio,
+            MachineCapability::SaveState,
+            MachineCapability::Debug,
+        ],
+        media_kinds: vec![MediaKind::Cartridge],
+        options: vec![
+            MachineOptionInfo {
+                key: "rom".to_string(),
+                flag: "rom".to_string(),
+                short: None,
+                kind: MachineOptionKind::File,
+                default: None,
+                required: true,
+                description: "The cartridge (.sms, .gg, .bin): 16 KB pages, the Sega mapper or the Codemasters one (found by its checksum); a 512-byte copier header is dropped".to_string(),
+            },
+            MachineOptionInfo {
+                key: "rom_bios".to_string(),
+                flag: "rom-bios".to_string(),
+                short: None,
+                kind: MachineOptionKind::File,
+                default: None,
+                required: false,
+                description: if gg {
+                    "The Game Gear's 1 KB BIOS (bios.gg): it runs first, shows the logo and starts the cartridge. Giving it turns `bios` on"
+                } else {
+                    "The console's 8 KB BIOS (bios_U.sms, bios_E.sms or bios_J.sms): it runs first, shows the logo and starts the cartridge. Giving it turns `bios` on"
+                }
+                .to_string(),
+            },
+            enum_option(
+                "bios",
+                &["auto", "off", "on"],
+                "auto",
+                "Run the console's BIOS before the cartridge: auto does when a BIOS file is given; off starts the machine where the BIOS leaves off",
+            ),
+            enum_option(
+                "console_region",
+                &["auto", "export", "japan"],
+                "auto",
+                "The console's region (what software finds out through the I/O ports): auto takes it from the cartridge header, export when there is none",
+            ),
+            enum_option(
+                "tv",
+                &["ntsc", "pal"],
+                "ntsc",
+                "The TV system: NTSC is 262 lines at 59.92 Hz, PAL 313 lines at 49.70 Hz",
+            ),
+            MachineOptionInfo {
+                key: "sram".to_string(),
+                flag: "sram".to_string(),
+                short: None,
+                kind: MachineOptionKind::Text,
+                default: None,
+                required: false,
+                description: "The cartridge RAM's file for a game that saves (default saves/<machine>-<hash>.sav; a missing file is empty RAM), read at start and written at exit when it changed; none: keep it in memory only".to_string(),
+            },
+        ],
+        key_names: key_names(gg),
+        cpus: vec![CpuInfo {
+            id: "main".to_string(),
+            name: "Zilog Z80".to_string(),
+            family: CpuFamily::Z80,
+            address_space: "main".to_string(),
+        }],
+        axis_names: Vec::new(),
+    }
+}
+
+/// The inputs and their default host keys: arrows, X (button 1), Z (button 2), Enter (Pause on the Master System, Start on the
+/// Game Gear).
+const KEYS: [(&str, &[&str]); 12] = [
+    ("Joy1Up", &["up", "arrowup"]),
+    ("Joy1Down", &["down", "arrowdown"]),
+    ("Joy1Left", &["left", "arrowleft"]),
+    ("Joy1Right", &["right", "arrowright"]),
+    ("Joy1A", &["x", "keyx"]),
+    ("Joy1B", &["z", "keyz"]),
+    ("Joy1Start", &["enter", "return"]),
+    ("Joy2Up", &[]),
+    ("Joy2Down", &[]),
+    ("Joy2Left", &[]),
+    ("Joy2Right", &[]),
+    ("Joy2A", &[]),
+];
+
+/// Port B's second button, kept out of the const above so the array stays one fixed length.
+const KEY_2B: (&str, &[&str]) = ("Joy2B", &[]);
+
+fn key_names(_gg: bool) -> Vec<MachineKeyInfo> {
+    KEYS.iter()
+        .chain(std::iter::once(&KEY_2B))
+        .map(|(name, aliases)| MachineKeyInfo::with_aliases(name, aliases))
+        .collect()
+}
+
+fn metadata(id: &str, tv: Tv) -> MachineMetadata {
+    let (w, h) = if id == GAME_GEAR {
+        (160, 144)
+    } else {
+        (256, 192)
+    };
+    let _ = (w, h);
+    MachineMetadata {
+        machine_id: id.to_string(),
+        region: Some(if tv == Tv::Pal { "pal" } else { "ntsc" }.to_string()),
+        // 228 clocks a line, 262 (NTSC) or 313 (PAL) lines a frame
+        frame_rate: (
+            tv.clock_hz() as u32,
+            u32::from(tv.lines()) * sms::LINE_CYCLES,
+        ),
+        pixel_aspect: (8, 7),
+        audio_channels: 2,
+        audio_sample_rate: SAMPLE_RATE,
+        ..MachineMetadata::default()
+    }
+}
+
+fn save_path(option: Option<&str>, id: &str, rom: &[u8]) -> Option<std::path::PathBuf> {
+    match option {
+        Some("none") => None,
+        Some(p) => Some(p.into()),
+        None => {
+            // FNV-1a of the ROM names the file
+            let mut h: u64 = 0xcbf29ce484222325;
+            for b in rom {
+                h = (h ^ u64::from(*b)).wrapping_mul(0x100000001b3);
+            }
+            Some(format!("saves/{id}-{h:016x}.sav").into())
+        }
+    }
+}
+
+fn blob<'a>(roms: &'a [BinaryBlob], key: &str) -> Option<&'a [u8]> {
+    roms.iter()
+        .find(|b| b.key.eq_ignore_ascii_case(key))
+        .map(|b| b.bytes.as_slice())
+}
+
+fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, String> {
+    let id = match req.machine_id.as_str() {
+        MASTER_SYSTEM => MASTER_SYSTEM,
+        GAME_GEAR => GAME_GEAR,
+        other => {
+            return Err(format!(
+                "unsupported machine id \"{other}\" (family supports {MASTER_SYSTEM}, {GAME_GEAR})"
+            ));
+        }
+    };
+    let (mut sram_option, mut bios_option, mut region_option, mut tv) =
+        (None, "auto".to_string(), "auto".to_string(), Tv::Ntsc);
+    for option in &req.options {
+        match (option.key.as_str(), &option.value) {
+            ("sram", DebugValue::Text(v)) => sram_option = Some(v.clone()),
+            ("bios", DebugValue::Text(v)) if matches!(v.as_str(), "auto" | "off" | "on") => {
+                bios_option = v.clone();
+            }
+            ("console_region", DebugValue::Text(v))
+                if matches!(v.as_str(), "auto" | "export" | "japan") =>
+            {
+                region_option = v.clone();
+            }
+            ("tv", DebugValue::Text(v)) if v == "ntsc" => tv = Tv::Ntsc,
+            ("tv", DebugValue::Text(v)) if v == "pal" => tv = Tv::Pal,
+            ("execution_mode", _) => {}
+            (key, _) => {
+                return Err(format!(
+                    "unsupported machine-create option \"{key}\" for {id}"
+                ));
+            }
+        }
+    }
+    let rom = blob(&req.roms, "rom")
+        .ok_or_else(|| "missing required binary blob: rom".to_string())?
+        .to_vec();
+    let model = if id == GAME_GEAR {
+        Model::GameGear
+    } else {
+        Model::MasterSystem
+    };
+    let region = match region_option.as_str() {
+        "export" => Region::Export,
+        "japan" => Region::Japan,
+        _ => sms::cart::header_region(&rom).map_or(Region::Export, |(_, r)| r),
+    };
+    let bios = blob(&req.roms, "rom_bios").map(<[u8]>::to_vec);
+    let bios = match (bios_option.as_str(), bios) {
+        ("off", _) | ("auto", None) => None,
+        ("on", None) => {
+            return Err("option \"bios\": on needs the BIOS file (rom_bios)".to_string());
+        }
+        (_, Some(b)) => {
+            let want = if model == Model::GameGear { 1024 } else { 8192 };
+            if b.len() != want {
+                return Err(format!(
+                    "option \"rom_bios\": the BIOS is {want} bytes, this file has {}",
+                    b.len()
+                ));
+            }
+            Some(b)
+        }
+        (_, None) => None,
+    };
+    let mut machine = Sms::new(Config {
+        model,
+        region,
+        tv,
+        rom: rom.clone(),
+        bios,
+    })
+    .map_err(|e| format!("option \"rom\": {e}"))?;
+    let sram = save_path(sram_option.as_deref(), id, &rom).and_then(|path| {
+        let bytes = std::fs::read(&path).ok()?;
+        machine.set_battery_ram(&bytes);
+        let loaded = machine.battery_ram().map(<[u8]>::to_vec)?;
+        Some((path, loaded))
+    });
+    // a game that has not saved yet gets its file the first time it uses the RAM
+    let sram =
+        sram.or_else(|| save_path(sram_option.as_deref(), id, &rom).map(|p| (p, Vec::new())));
+    let mut state = state()
+        .lock()
+        .map_err(|_| "family state mutex poisoned".to_string())?;
+    let instance = state.allocate_instance();
+    state.instances.insert(
+        instance,
+        InstanceRecord {
+            machine,
+            breakpoints: Vec::new(),
+            sram,
+        },
+    );
+    Ok(MachineCreateResponse {
+        instance,
+        metadata: metadata(id, tv),
+    })
+}
+
+fn register_snapshot(machine: &Sms) -> RegisterSnapshot {
+    let c = &machine.cpu;
+    let field = |name: &str, value: u64, bits: u16| RegisterField {
+        bank: "main".to_string(),
+        name: name.to_string(),
+        value,
+        width_bits: bits,
+    };
+    let flag = |name: &str, bit: u8| NamedValue {
+        key: name.to_string(),
+        value: DebugValue::Bool(c.af as u8 & bit != 0),
+    };
+    RegisterSnapshot {
+        cpu_family: CpuFamily::Z80,
+        registers: c
+            .registers()
+            .into_iter()
+            .map(|(name, value)| {
+                let bits = match name {
+                    "I" | "R" | "IM" | "IFF1" | "IFF2" | "HALT" => 8,
+                    _ => 16,
+                };
+                field(name, value, bits)
+            })
+            .collect(),
+        flags: vec![
+            flag("S", 0x80),
+            flag("Z", 0x40),
+            flag("H", 0x10),
+            flag("P/V", 0x04),
+            flag("N", 0x02),
+            flag("C", 0x01),
+        ],
+    }
+}
+
+fn disassemble(machine: &Sms, start: u64, lines: u32) -> Vec<DisassemblyLine> {
+    let mut out = Vec::new();
+    let mut pc = start as u16;
+    for _ in 0..lines {
+        let bytes: Vec<u8> = (0..4)
+            .map(|i| machine.sys.peek(pc.wrapping_add(i)))
+            .collect();
+        let (text, len) = z80::disassemble::disassemble_at(&bytes, pc);
+        out.push(DisassemblyLine {
+            address: u64::from(pc),
+            bytes: bytes[..len].to_vec(),
+            text,
+        });
+        pc = pc.wrapping_add(len as u16);
+    }
+    out
+}
+
+fn handle_debug_command(
+    record: &mut InstanceRecord,
+    command: DebugCommand,
+) -> Result<DebugResponse, String> {
+    match command {
+        DebugCommand::Pause | DebugCommand::Resume => Ok(DebugResponse::Ack),
+        DebugCommand::StepInstruction | DebugCommand::StepOver => {
+            record.machine.step();
+            Ok(DebugResponse::Ack)
+        }
+        DebugCommand::SetBreakpoint { address } => {
+            if !record.breakpoints.contains(&address) {
+                record.breakpoints.push(address);
+                record.breakpoints.sort_unstable();
+            }
+            Ok(DebugResponse::Ack)
+        }
+        DebugCommand::ClearBreakpoint { address } => {
+            record.breakpoints.retain(|bp| *bp != address);
+            Ok(DebugResponse::Ack)
+        }
+        DebugCommand::ClearAllBreakpoints => {
+            record.breakpoints.clear();
+            Ok(DebugResponse::Ack)
+        }
+        DebugCommand::ListBreakpoints => Ok(DebugResponse::Breakpoints(record.breakpoints.clone())),
+        DebugCommand::GetRegisters => {
+            Ok(DebugResponse::Registers(register_snapshot(&record.machine)))
+        }
+        DebugCommand::GetAddressSpaces => Ok(DebugResponse::AddressSpaces(
+            [("main", 16), ("vram", 14), ("cram", 6)]
+                .into_iter()
+                .map(|(name, bits)| AddressSpaceInfo {
+                    name: name.to_string(),
+                    addr_width_bits: bits,
+                    bank_context: Vec::new(),
+                })
+                .collect(),
+        )),
+        DebugCommand::ReadMemory {
+            address,
+            len,
+            space,
+        } => {
+            let space = space.as_deref().unwrap_or("main");
+            (0..u64::from(len))
+                .map(|i| {
+                    record
+                        .machine
+                        .peek_space(space, address.wrapping_add(i))
+                        .ok_or_else(|| {
+                            format!("unknown memory space \"{space}\" (main, vram, cram)")
+                        })
+                })
+                .collect::<Result<Vec<u8>, String>>()
+                .map(DebugResponse::Memory)
+        }
+        DebugCommand::GetDisassembly { start, lines } => {
+            let start = start.unwrap_or_else(|| u64::from(record.machine.cpu.pc));
+            Ok(DebugResponse::Disassembly(disassemble(
+                &record.machine,
+                start,
+                lines,
+            )))
+        }
+        DebugCommand::GetMachineMetadata => Ok(DebugResponse::MachineMetadata(metadata(
+            if record.machine.sys.model == Model::GameGear {
+                GAME_GEAR
+            } else {
+                MASTER_SYSTEM
+            },
+            record.machine.sys.tv,
+        ))),
+        DebugCommand::OnCpu { command, .. } => handle_debug_command(record, *command),
+        _ => Err(
+            "unsupported: this debug command is not implemented for the Master System yet"
+                .to_string(),
+        ),
+    }
+}
+
+fn handle_machine_command(
+    record: &mut InstanceRecord,
+    command: MachineCommand,
+) -> Result<MachineResponse, String> {
+    match command {
+        MachineCommand::GetClockHz => {
+            Ok(MachineResponse::ClockHz(record.machine.sys.tv.clock_hz()))
+        }
+        MachineCommand::GetFrameHz => Ok(MachineResponse::FrameHz(
+            if record.machine.sys.tv == Tv::Pal {
+                50
+            } else {
+                60
+            },
+        )),
+        MachineCommand::GetFrameRate => Ok(MachineResponse::FrameRate(
+            record.machine.sys.tv.clock_hz() as u32,
+            record.machine.frame_cycles(),
+        )),
+        MachineCommand::RequestInterrupt => Ok(MachineResponse::Ack),
+        MachineCommand::Reset => {
+            record.machine.reset();
+            Ok(MachineResponse::Ack)
+        }
+        MachineCommand::Step => {
+            let cycles = record.machine.step();
+            Ok(MachineResponse::Step(family_api::StepResult {
+                cycles,
+                pc: u64::from(record.machine.cpu.pc),
+                halted: record.machine.cpu.halted,
+            }))
+        }
+        MachineCommand::IsHalted => Ok(MachineResponse::Halted(record.machine.cpu.halted)),
+        MachineCommand::GetPc => Ok(MachineResponse::Pc(u64::from(record.machine.cpu.pc))),
+        MachineCommand::ReadMemory { address, len, .. } => Ok(MachineResponse::Memory(
+            (0..u64::from(len))
+                .map(|i| record.machine.sys.peek(address.wrapping_add(i) as u16))
+                .collect(),
+        )),
+        MachineCommand::KeyEvent { key, pressed } => {
+            let gg = record.machine.sys.model == Model::GameGear;
+            let canonical = key_names(gg)
+                .into_iter()
+                .find(|info| info.matches(&key))
+                .map_or(key.clone(), |info| info.name);
+            if record.machine.set_key(&canonical, pressed) {
+                Ok(MachineResponse::Ack)
+            } else {
+                Err(format!("unknown key \"{key}\" (try --list-keys)"))
+            }
+        }
+        MachineCommand::RenderFrame => {
+            let (width, height, rgb) = record.machine.render_rgb();
+            Ok(MachineResponse::Frame { width, height, rgb })
+        }
+        MachineCommand::DrainAudio => Ok(MachineResponse::AudioPcm {
+            channels: 2,
+            sample_rate: SAMPLE_RATE,
+            samples: record.machine.take_audio(),
+        }),
+        MachineCommand::SaveState => Ok(MachineResponse::StateBlob(record.machine.save_state())),
+        MachineCommand::LoadState { bytes } => {
+            record.machine.load_state(&bytes)?;
+            Ok(MachineResponse::Ack)
+        }
+        MachineCommand::Debug(command) => Ok(MachineResponse::Debug(handle_debug_command(
+            record, command,
+        )?)),
+        _ => Err(
+            "unsupported: this command is not implemented for the Master System yet".to_string(),
+        ),
+    }
+}
+
+fn handle_instance_call(
+    instance: MachineInstanceHandle,
+    request: MachineInstanceCallRequest,
+) -> Result<MachineInstanceCallResponse, String> {
+    let mut state = state()
+        .lock()
+        .map_err(|_| "family state mutex poisoned".to_string())?;
+    let record = state.record_mut(instance)?;
+    let response = handle_machine_command(record, request.command)?;
+    Ok(MachineInstanceCallResponse { response })
+}
+
+fn family_list_profiles(_request: ListProfilesRequest) -> Result<ListProfilesResponse, String> {
+    family_api::guard::guarded_call("list_profiles", || {
+        Ok(ListProfilesResponse {
+            profiles: vec![machine_profile(MASTER_SYSTEM), machine_profile(GAME_GEAR)],
+        })
+    })
+}
+
+fn family_create_instance(request: MachineCreateRequest) -> Result<MachineCreateResponse, String> {
+    family_api::guard::guarded_call("create_instance", || create_machine(request))
+}
+
+fn family_destroy_instance(instance: MachineInstanceHandle) -> Result<(), String> {
+    family_api::guard::guarded_call("destroy_instance", || {
+        let mut state = state()
+            .lock()
+            .map_err(|_| "family state mutex poisoned".to_string())?;
+        if state.instances.remove(&instance).is_some() {
+            Ok(())
+        } else {
+            Err(format!("unknown machine instance handle {instance}"))
+        }
+    })
+}
+
+fn family_instance_call(
+    instance: MachineInstanceHandle,
+    request: MachineInstanceCallRequest,
+) -> Result<MachineInstanceCallResponse, String> {
+    family_api::guard::guarded_call("instance_call", || handle_instance_call(instance, request))
+}
+
+fn family_step(instance: MachineInstanceHandle) -> u32 {
+    if family_api::guard::has_crashed() {
+        return 4;
+    }
+    family_api::guard::guarded("step", 4, || {
+        let Ok(mut state) = state().lock() else {
+            return 0;
+        };
+        match state.instances.get_mut(&instance) {
+            Some(record) => record.machine.step(),
+            None => 0,
+        }
+    })
+}
+
+/// One instruction and whether a frame ended in it: frames end where the line counter wraps to the first line.
+fn family_step_frame(instance: MachineInstanceHandle) -> (u32, bool) {
+    if family_api::guard::has_crashed() {
+        return (4, false);
+    }
+    family_api::guard::guarded("step", (4, false), || {
+        let Ok(mut state) = state().lock() else {
+            return (0, false);
+        };
+        match state.instances.get_mut(&instance) {
+            Some(record) => record.machine.step_frame(),
+            None => (0, false),
+        }
+    })
+}
+
+fn family_halted(instance: MachineInstanceHandle) -> bool {
+    family_api::guard::has_crashed()
+        || !state().lock().is_ok_and(|s| {
+            s.instances
+                .get(&instance)
+                .is_some_and(|r| !r.machine.cpu.halted)
+        })
+}
+
+fn family_pc(instance: MachineInstanceHandle) -> u64 {
+    family_api::guard::guarded("pc_wide", 0, || {
+        let Ok(state) = state().lock() else { return 0 };
+        state
+            .instances
+            .get(&instance)
+            .map_or(0, |r| u64::from(r.machine.cpu.pc))
+    })
+}
+
+static FAMILY: FnFamily = FnFamily {
+    id: FAMILY_ID,
+    version: FAMILY_VERSION,
+    list_profiles: family_list_profiles,
+    create_instance: family_create_instance,
+    destroy_instance: family_destroy_instance,
+    instance_call: family_instance_call,
+    step: family_step,
+    halted: family_halted,
+    pc: family_pc,
+    step_frame: Some(family_step_frame),
+};
+
+/// The machines of this family, for the host to link in.
+#[must_use]
+pub fn family() -> &'static dyn MachineFamily {
+    &FAMILY
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request(id: &str, options: Vec<NamedValue>) -> MachineCreateRequest {
+        // a 32 KB cartridge: `jr $`
+        let mut rom = vec![0u8; 0x8000];
+        rom[..2].copy_from_slice(&[0x18, 0xFE]);
+        MachineCreateRequest {
+            machine_id: id.to_string(),
+            options,
+            roms: vec![BinaryBlob {
+                key: "rom".to_string(),
+                bytes: rom,
+            }],
+            region: None,
+        }
+    }
+
+    #[test]
+    fn both_machines_are_listed() {
+        let ids: Vec<_> = family_list_profiles(ListProfilesRequest {
+            include_experimental: false,
+        })
+        .unwrap()
+        .profiles
+        .into_iter()
+        .map(|p| p.machine_id)
+        .collect();
+        assert_eq!(ids, [MASTER_SYSTEM, GAME_GEAR]);
+    }
+
+    #[test]
+    fn the_game_gear_renders_its_window_and_the_master_system_the_whole_frame() {
+        for (id, want) in [(MASTER_SYSTEM, (256, 192)), (GAME_GEAR, (160, 144))] {
+            let created = create_machine(request(id, Vec::new())).unwrap();
+            let mut state = state().lock().unwrap();
+            let record = state.record_mut(created.instance).unwrap();
+            let Ok(MachineResponse::Frame { width, height, rgb }) =
+                handle_machine_command(record, MachineCommand::RenderFrame)
+            else {
+                panic!("no frame");
+            };
+            assert_eq!((width, height), want);
+            assert_eq!(rgb.len(), (width * height * 3) as usize);
+        }
+    }
+
+    #[test]
+    fn host_key_names_resolve_to_machine_keys() {
+        let keys = key_names(false);
+        for (host, want) in [
+            ("x", "Joy1A"),
+            ("Enter", "Joy1Start"),
+            ("ArrowUp", "Joy1Up"),
+        ] {
+            assert_eq!(
+                keys.iter()
+                    .find(|k| k.matches(host))
+                    .map(|k| k.name.as_str()),
+                Some(want),
+                "{host}"
+            );
+        }
+        assert!(keys.iter().any(|k| k.name == "Joy2B"));
+    }
+
+    #[test]
+    fn a_bios_of_the_wrong_size_and_a_bad_option_are_refused() {
+        let mut req = request(MASTER_SYSTEM, Vec::new());
+        req.roms.push(BinaryBlob {
+            key: "rom_bios".to_string(),
+            bytes: vec![0; 100],
+        });
+        assert!(create_machine(req).unwrap_err().contains("8192"));
+        let bad = request(
+            MASTER_SYSTEM,
+            vec![NamedValue {
+                key: "tv".to_string(),
+                value: DebugValue::Text("secam".to_string()),
+            }],
+        );
+        assert!(create_machine(bad).is_err());
+        let on = request(
+            MASTER_SYSTEM,
+            vec![NamedValue {
+                key: "bios".to_string(),
+                value: DebugValue::Text("on".to_string()),
+            }],
+        );
+        assert!(create_machine(on).unwrap_err().contains("rom_bios"));
+    }
+
+    #[test]
+    fn save_states_go_through_the_save_and_load_commands() {
+        let created = create_machine(request(MASTER_SYSTEM, Vec::new())).unwrap();
+        let mut state = state().lock().unwrap();
+        let record = state.record_mut(created.instance).unwrap();
+        for _ in 0..100 {
+            record.machine.step();
+        }
+        let Ok(MachineResponse::StateBlob(blob)) =
+            handle_machine_command(record, MachineCommand::SaveState)
+        else {
+            panic!("SaveState gave no blob");
+        };
+        let cycles = record.machine.sys.cycles;
+        for _ in 0..50 {
+            record.machine.step();
+        }
+        handle_machine_command(record, MachineCommand::LoadState { bytes: blob }).unwrap();
+        assert_eq!(record.machine.sys.cycles, cycles);
+        assert!(
+            handle_machine_command(
+                record,
+                MachineCommand::LoadState {
+                    bytes: vec![1, 2, 3]
+                }
+            )
+            .is_err()
+        );
+    }
+}

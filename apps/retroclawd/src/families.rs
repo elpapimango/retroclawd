@@ -69,8 +69,8 @@ impl MachineKind {
 pub(crate) fn machine_kind(id: &str) -> MachineKind {
     match id {
         "neogeo" if cfg!(feature = "variant-arcade") => MachineKind::Arcade,
-        "gx4000" | "sega-genesis" | "sega-cd" | "neogeo" | "pcengine" | "pcengine-cd" | "nes"
-        | "snes" => MachineKind::Console,
+        "gx4000" | "sega-genesis" | "sega-cd" | "sega-master-system" | "sega-game-gear"
+        | "neogeo" | "pcengine" | "pcengine-cd" | "nes" | "snes" => MachineKind::Console,
         _ => MachineKind::Home,
     }
 }
@@ -121,7 +121,10 @@ pub(crate) fn all() -> Vec<&'static dyn MachineFamily> {
     #[cfg(feature = "snk")]
     families.push(neogeo_family_impl::family());
     #[cfg(feature = "sega")]
-    families.push(sega_family_impl::family());
+    {
+        families.push(sega_family_impl::family());
+        families.push(sms_family_impl::family());
+    }
     #[cfg(feature = "nec")]
     families.push(pcengine_family_impl::family());
     #[cfg(feature = "nintendo")]
