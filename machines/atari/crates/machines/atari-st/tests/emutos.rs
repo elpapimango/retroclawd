@@ -7,7 +7,7 @@
 //! where they looked and pass.
 
 mod common;
-use common::{MAX_CYCLES, emutos, hatari_io};
+use common::{emutos, hatari_io};
 
 use std::path::PathBuf;
 
@@ -22,6 +22,7 @@ fn run_with(rom: Vec<u8>, ram: RamSize) -> AtariSt {
     common::run_until_stop(rom, ram)
 }
 
+#[cfg(feature = "debug")] // asserts options and hooks only the debug build declares
 #[test]
 fn emutos_runs_deterministically_to_its_first_io_access() {
     let Some(rom) = emutos() else { return };
@@ -44,7 +45,7 @@ fn emutos_runs_deterministically_to_its_first_io_access() {
             stop.size,
             stop.at_cycle
         ),
-        None => eprintln!("EmuTOS ran {MAX_CYCLES} cycles without a stop"),
+        None => eprintln!("EmuTOS ran {} cycles without a stop", common::MAX_CYCLES),
     }
 }
 

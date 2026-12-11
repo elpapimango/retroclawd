@@ -522,12 +522,12 @@ impl Bus {
 }
 
 impl M68kBus for Bus {
-    fn read(&mut self, addr: u32, size: Size, fc: FunctionCode) -> Result<u32, BusFault> {
+    fn read(&mut self, addr: u32, size: Size, _fc: FunctionCode) -> Result<u32, BusFault> {
         // A long is the 68020's: two word cycles of the same 16-bit decode (the chip RAM of the A1200 is 32 bits wide,
         // its timing is in `access_clocks`; the registers are the same).
         if size == Size::Long {
-            let hi = self.read(addr, Size::Word, fc)?;
-            let lo = self.read(addr.wrapping_add(2), Size::Word, fc)?;
+            let hi = self.read(addr, Size::Word, _fc)?;
+            let lo = self.read(addr.wrapping_add(2), Size::Word, _fc)?;
             return Ok(hi << 16 | lo);
         }
         let a = addr & 0xFF_FFFF;
@@ -592,11 +592,11 @@ impl M68kBus for Bus {
         addr: u32,
         size: Size,
         value: u32,
-        fc: FunctionCode,
+        _fc: FunctionCode,
     ) -> Result<(), BusFault> {
         if size == Size::Long {
-            self.write(addr, Size::Word, value >> 16, fc)?;
-            return self.write(addr.wrapping_add(2), Size::Word, value & 0xFFFF, fc);
+            self.write(addr, Size::Word, value >> 16, _fc)?;
+            return self.write(addr.wrapping_add(2), Size::Word, value & 0xFFFF, _fc);
         }
         let value = value & size.mask();
         let a = addr & 0xFF_FFFF;

@@ -1417,6 +1417,7 @@ mod tests {
         ))
     }
 
+    #[cfg(feature = "debug")] // asserts options and hooks only the debug build declares
     #[test]
     fn the_profile_declares_the_options_and_one_m68k_cpu() {
         let p = machine_profile();
@@ -1460,6 +1461,7 @@ mod tests {
         assert!(with_borders("fast").is_err());
     }
 
+    #[cfg(feature = "debug")] // asserts options and hooks only the debug build declares
     #[test]
     fn the_io_stop_report_goes_to_the_diag_file_once() {
         let diag = temp("diag.txt");
@@ -1484,6 +1486,7 @@ mod tests {
         let _ = std::fs::remove_file(&diag);
     }
 
+    #[cfg(feature = "debug")] // asserts options and hooks only the debug build declares
     #[test]
     fn trace_file_lists_pcs_up_to_the_limit() {
         let trace = temp("trace.txt");
@@ -1511,6 +1514,7 @@ mod tests {
         let _ = std::fs::remove_file(&trace);
     }
 
+    #[cfg(feature = "debug")] // asserts options and hooks only the debug build declares
     #[test]
     fn io_trace_file_is_written_on_drop() {
         let io = temp("io.txt");
@@ -2011,6 +2015,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "debug")] // asserts options and hooks only the debug build declares
     #[test]
     fn every_machine_has_the_watch_option() {
         for chipset in [Chipset::St, Chipset::MegaSt, Chipset::Ste] {
