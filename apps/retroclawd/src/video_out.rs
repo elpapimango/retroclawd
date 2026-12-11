@@ -7,7 +7,7 @@
 //! The picture of the first frame fixes the canvas; a later frame of another size is placed at its top left on black.
 
 use std::fs::File;
-use std::io::BufWriter;
+use std::io::{BufWriter, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -54,7 +54,8 @@ fn ffmpeg_available() -> bool {
 pub(crate) struct VideoWriter {
     path: String,
     format: Format,
-    total_frames: u64,
+    /// How many frames will be pushed, when known (an animated PNG states its length up front; a live recording does not know).
+    total_frames: Option<u64>,
     /// Frame rate as a fraction (frames per `den` seconds = `num`).
     fps: (u32, u32),
     audio: AudioSpec,
@@ -72,10 +73,10 @@ enum Sink {
 
 impl VideoWriter {
     /// Checks the file name and the tools; nothing is written until the first frame. `total_frames` is how many frames will
-    /// be pushed (an animated PNG states its length up front).
+    /// be pushed, when that is known (an animated PNG states its length up front, so it needs it).
     pub(crate) fn create(
         path: &str,
-        total_frames: u64,
+        total_frames: Option<u64>,
         fps: (u32, u32),
         audio: AudioSpec,
         scale: u32,
@@ -86,8 +87,13 @@ impl VideoWriter {
                 "--video-out {path}: .mp4 needs `ffmpeg` on PATH; use .avi (Motion JPEG with sound) or .apng (lossless, no sound) instead"
             ));
         }
-        if total_frames == 0 || total_frames > u64::from(u32::MAX) {
+        if total_frames.is_some_and(|n| n == 0 || n > u64::from(u32::MAX)) {
             return Err("--video-out: the video must have at least one frame".to_string());
+        }
+        if format == Format::Apng && total_frames.is_none() {
+            return Err(format!(
+                "--video-out {path}: an animated PNG needs to know its length; record to .avi or .mp4 instead"
+            ));
         }
         if fps.0 == 0 || fps.1 == 0 {
             return Err("--video-out: the machine reports no frame rate".to_string());
@@ -113,7 +119,7 @@ impl VideoWriter {
         rgb: &[u8],
         samples: &[f32],
     ) -> Result<(), String> {
-        if self.pushed >= self.total_frames {
+        if self.total_frames.is_some_and(|n| self.pushed >= n) {
             return Err("--video-out: more frames than the video was made for".to_string());
         }
         if rgb.len() != width as usize * height as usize * 3 {
@@ -153,7 +159,7 @@ impl VideoWriter {
                 let mut enc = png::Encoder::new(BufWriter::new(file), cw, ch);
                 enc.set_color(png::ColorType::Rgb);
                 enc.set_depth(png::BitDepth::Eight);
-                enc.set_animated(self.total_frames as u32, 0)
+                enc.set_animated(self.total_frames.unwrap_or(1) as u32, 0)
                     .map_err(|e| format!("{}: {e}", self.path))?;
                 let writer = enc
                     .write_header()
@@ -163,7 +169,8 @@ impl VideoWriter {
             Format::Avi | Format::Mp4 => {
                 // the intermediate of an .mp4 is kept near-lossless
                 let quality = if self.format == Format::Mp4 { 100 } else { 90 };
-                self.sink = Sink::Avi(Avi::new(cw, ch, self.fps, self.audio, quality));
+                let target = avi_path_for(&self.path, self.format);
+                self.sink = Sink::Avi(Avi::create(&target, cw, ch, self.fps, self.audio, quality)?);
             }
         }
         Ok(())
@@ -171,22 +178,28 @@ impl VideoWriter {
 
     /// Ends the recording: the file is complete after this.
     pub(crate) fn finish(self) -> Result<(), String> {
-        if self.pushed != self.total_frames {
+        if let Some(total) = self.total_frames
+            && self.pushed != total
+        {
             return Err(format!(
-                "--video-out: {} frames were made for a video of {}",
-                self.pushed, self.total_frames
+                "--video-out: {} frames were made for a video of {total}",
+                self.pushed
             ));
         }
         match self.sink {
             Sink::None => Err("--video-out: no frame was recorded".to_string()),
             Sink::Apng(w) => w.finish().map_err(|e| format!("{}: {e}", self.path)),
             Sink::Avi(avi) => {
-                let bytes = avi.finish()?;
                 let has_audio = avi.has_audio();
-                if self.format == Format::Avi {
-                    std::fs::write(&self.path, bytes).map_err(|e| format!("{}: {e}", self.path))
+                avi.finish()?;
+                if self.format == Format::Mp4 {
+                    encode_mp4(
+                        &self.path,
+                        &avi_path_for(&self.path, self.format),
+                        has_audio,
+                    )
                 } else {
-                    encode_mp4(&self.path, &bytes, has_audio)
+                    Ok(())
                 }
             }
         }
@@ -194,29 +207,25 @@ impl VideoWriter {
 }
 
 /// `.mp4` from the intermediate AVI through `ffmpeg`.
-fn encode_mp4(path: &str, avi: &[u8], has_audio: bool) -> Result<(), String> {
-    let tmp: PathBuf = std::env::temp_dir().join(format!("rcd-video-{}.avi", std::process::id()));
-    std::fs::write(&tmp, avi).map_err(|e| format!("{}: {e}", tmp.display()))?;
+fn encode_mp4(path: &str, tmp: &Path, has_audio: bool) -> Result<(), String> {
     let mut cmd = Command::new("ffmpeg");
-    cmd.args(["-y", "-loglevel", "error", "-i"])
-        .arg(&tmp)
-        .args([
-            "-c:v",
-            "libx264",
-            "-crf",
-            "16",
-            "-pix_fmt",
-            "yuv420p",
-            "-vf",
-            "scale=trunc(iw/2)*2:trunc(ih/2)*2:flags=neighbor",
-        ]);
+    cmd.args(["-y", "-loglevel", "error", "-i"]).arg(tmp).args([
+        "-c:v",
+        "libx264",
+        "-crf",
+        "16",
+        "-pix_fmt",
+        "yuv420p",
+        "-vf",
+        "scale=trunc(iw/2)*2:trunc(ih/2)*2:flags=neighbor",
+    ]);
     if has_audio {
         cmd.args(["-c:a", "aac", "-b:a", "192k"]);
     } else {
         cmd.arg("-an");
     }
     let out = cmd.arg(path).stdin(Stdio::null()).output();
-    let _ = std::fs::remove_file(&tmp);
+    let _ = std::fs::remove_file(tmp);
     match out {
         Ok(o) if o.status.success() => Ok(()),
         Ok(o) => Err(format!(
@@ -258,53 +267,110 @@ fn pcm16(samples: &[f32]) -> Vec<u8> {
     out
 }
 
-/// Builds an AVI: Motion JPEG video and, if the machine made any sound, a 16-bit PCM stream. The chunks are collected and the
-/// file assembled at the end (the headers hold totals).
+/// Builds an AVI on disk as the frames come: Motion JPEG video and a 16-bit PCM sound stream (empty when the machine is
+/// silent). The headers hold totals, so they are written first with zeros and rewritten, at the same length, when the
+/// recording ends; the index goes after the frames.
 struct Avi {
+    file: BufWriter<File>,
     width: u32,
     height: u32,
     fps: (u32, u32),
     audio: AudioSpec,
     quality: u8,
-    movi: Vec<u8>,
-    /// (chunk id, offset in `movi` after its 'movi' tag, size, key frame)
+    /// (chunk id, offset after the 'movi' tag, size)
     index: Vec<([u8; 4], u32, u32)>,
+    /// Bytes of chunks written (with padding): the 'movi' list's body after its tag.
+    movi_bytes: u64,
     frames: u32,
     audio_bytes: u64,
     max_chunk: u32,
 }
 
+fn u32le(v: &mut Vec<u8>, x: u32) {
+    v.extend_from_slice(&x.to_le_bytes());
+}
+
+fn u16le(v: &mut Vec<u8>, x: u16) {
+    v.extend_from_slice(&x.to_le_bytes());
+}
+
+/// A chunk: `id`, size, `body`, padded to an even length.
+fn wrap(id: &[u8; 4], body: &[u8]) -> Vec<u8> {
+    let mut v = id.to_vec();
+    u32le(&mut v, body.len() as u32);
+    v.extend_from_slice(body);
+    if body.len() % 2 == 1 {
+        v.push(0);
+    }
+    v
+}
+
+fn list(kind: &[u8; 4], parts: &[Vec<u8>]) -> Vec<u8> {
+    let mut body = kind.to_vec();
+    for p in parts {
+        body.extend_from_slice(p);
+    }
+    wrap(b"LIST", &body)
+}
+
+/// Where a recording is written first: the file itself, or for an `.mp4` a temporary AVI.
+fn avi_path_for(path: &str, format: Format) -> PathBuf {
+    if format == Format::Mp4 {
+        std::env::temp_dir().join(format!("rcd-video-{}.avi", std::process::id()))
+    } else {
+        PathBuf::from(path)
+    }
+}
+
 impl Avi {
-    fn new(width: u32, height: u32, fps: (u32, u32), audio: AudioSpec, quality: u8) -> Avi {
-        Avi {
+    fn create(
+        path: &Path,
+        width: u32,
+        height: u32,
+        fps: (u32, u32),
+        audio: AudioSpec,
+        quality: u8,
+    ) -> Result<Avi, String> {
+        let file = File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let mut avi = Avi {
+            file: BufWriter::new(file),
             width,
             height,
             fps,
             audio,
             quality,
-            movi: Vec::new(),
             index: Vec::new(),
+            movi_bytes: 0,
             frames: 0,
             audio_bytes: 0,
             max_chunk: 0,
-        }
+        };
+        let header = avi.header();
+        avi.file
+            .write_all(&header)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(avi)
     }
 
     fn has_audio(&self) -> bool {
         self.audio_bytes > 0
     }
 
-    fn chunk(&mut self, id: [u8; 4], data: &[u8]) {
-        let offset = 4 + self.movi.len() as u32; // after the 'movi' tag
-        self.index.push((id, offset, data.len() as u32));
-        self.movi.extend_from_slice(&id);
-        self.movi
-            .extend_from_slice(&(data.len() as u32).to_le_bytes());
-        self.movi.extend_from_slice(data);
-        if data.len() % 2 == 1 {
-            self.movi.push(0);
+    fn chunk(&mut self, id: [u8; 4], data: &[u8]) -> Result<(), String> {
+        let offset = 4 + self.movi_bytes;
+        if offset + data.len() as u64 > u64::from(u32::MAX) / 2 {
+            return Err(
+                "--video-out: the AVI would pass 2 GB; stop the recording sooner".to_string(),
+            );
         }
+        self.index.push((id, offset as u32, data.len() as u32));
+        let chunk = wrap(&id, data);
+        self.file
+            .write_all(&chunk)
+            .map_err(|e| format!("video file: {e}"))?;
+        self.movi_bytes += chunk.len() as u64;
         self.max_chunk = self.max_chunk.max(data.len() as u32);
+        Ok(())
     }
 
     fn add_frame(&mut self, rgb: &[u8], pcm: Vec<u8>) -> Result<(), String> {
@@ -317,40 +383,18 @@ impl Avi {
                 jpeg_encoder::ColorType::Rgb,
             )
             .map_err(|e| format!("JPEG: {e}"))?;
-        self.chunk(*b"00dc", &jpeg);
+        self.chunk(*b"00dc", &jpeg)?;
         if !pcm.is_empty() {
             self.audio_bytes += pcm.len() as u64;
-            self.chunk(*b"01wb", &pcm);
+            self.chunk(*b"01wb", &pcm)?;
         }
         self.frames += 1;
         Ok(())
     }
 
-    fn finish(&self) -> Result<Vec<u8>, String> {
-        fn u32le(v: &mut Vec<u8>, x: u32) {
-            v.extend_from_slice(&x.to_le_bytes());
-        }
-        fn u16le(v: &mut Vec<u8>, x: u16) {
-            v.extend_from_slice(&x.to_le_bytes());
-        }
-        /// A chunk or list: `id`, size, then `body`.
-        fn wrap(id: &[u8; 4], body: &[u8]) -> Vec<u8> {
-            let mut v = id.to_vec();
-            u32le(&mut v, body.len() as u32);
-            v.extend_from_slice(body);
-            if body.len() % 2 == 1 {
-                v.push(0);
-            }
-            v
-        }
-        fn list(kind: &[u8; 4], parts: &[Vec<u8>]) -> Vec<u8> {
-            let mut body = kind.to_vec();
-            for p in parts {
-                body.extend_from_slice(p);
-            }
-            wrap(b"LIST", &body)
-        }
-        let audio = self.has_audio();
+    /// Everything before the frames: 'RIFF', the header list and the start of the 'movi' list. Its length does not depend on
+    /// the totals, so it can be written again over the first one.
+    fn header(&self) -> Vec<u8> {
         let (num, den) = self.fps;
         let micros = (1_000_000u64 * u64::from(den) / u64::from(num)) as u32;
         let channels = self.audio.channels.max(1);
@@ -367,7 +411,7 @@ impl Avi {
         u32le(&mut avih, 0x10); // has an index
         u32le(&mut avih, self.frames);
         u32le(&mut avih, 0);
-        u32le(&mut avih, if audio { 2 } else { 1 });
+        u32le(&mut avih, 2);
         u32le(&mut avih, self.max_chunk);
         u32le(&mut avih, self.width);
         u32le(&mut avih, self.height);
@@ -402,42 +446,54 @@ impl Avi {
         for _ in 0..4 {
             u32le(&mut vsf, 0);
         }
-        let mut strls = vec![list(b"strl", &[wrap(b"strh", &vsh), wrap(b"strf", &vsf)])];
 
-        if audio {
-            let mut ash = b"auds".to_vec();
-            u32le(&mut ash, 0); // no handler
-            u32le(&mut ash, 0); // flags
+        let mut ash = b"auds".to_vec();
+        u32le(&mut ash, 0); // no handler
+        u32le(&mut ash, 0); // flags
+        u16le(&mut ash, 0);
+        u16le(&mut ash, 0);
+        u32le(&mut ash, 0);
+        u32le(&mut ash, block_align); // scale
+        u32le(&mut ash, byte_rate); // rate: scale/rate = one sample frame
+        u32le(&mut ash, 0);
+        u32le(&mut ash, (self.audio_bytes / u64::from(block_align)) as u32);
+        u32le(&mut ash, 0);
+        u32le(&mut ash, 0xFFFF_FFFF);
+        u32le(&mut ash, block_align);
+        for _ in 0..4 {
             u16le(&mut ash, 0);
-            u16le(&mut ash, 0);
-            u32le(&mut ash, 0);
-            u32le(&mut ash, block_align); // scale
-            u32le(&mut ash, byte_rate); // rate: scale/rate = one sample frame
-            u32le(&mut ash, 0);
-            u32le(&mut ash, (self.audio_bytes / u64::from(block_align)) as u32);
-            u32le(&mut ash, 0);
-            u32le(&mut ash, 0xFFFF_FFFF);
-            u32le(&mut ash, block_align);
-            for _ in 0..4 {
-                u16le(&mut ash, 0);
-            }
-            let mut asf = Vec::new();
-            u16le(&mut asf, 1); // PCM
-            u16le(&mut asf, channels);
-            u32le(&mut asf, self.audio.sample_rate);
-            u32le(&mut asf, byte_rate);
-            u16le(&mut asf, block_align as u16);
-            u16le(&mut asf, 16);
-            strls.push(list(b"strl", &[wrap(b"strh", &ash), wrap(b"strf", &asf)]));
         }
-        let mut hdrl_parts = vec![wrap(b"avih", &avih)];
-        hdrl_parts.extend(strls);
-        let hdrl = list(b"hdrl", &hdrl_parts);
+        let mut asf = Vec::new();
+        u16le(&mut asf, 1); // PCM
+        u16le(&mut asf, channels);
+        u32le(&mut asf, self.audio.sample_rate);
+        u32le(&mut asf, byte_rate);
+        u16le(&mut asf, block_align as u16);
+        u16le(&mut asf, 16);
 
-        let mut movi_body = b"movi".to_vec();
-        movi_body.extend_from_slice(&self.movi);
-        let movi = wrap(b"LIST", &movi_body);
+        let hdrl = list(
+            b"hdrl",
+            &[
+                wrap(b"avih", &avih),
+                list(b"strl", &[wrap(b"strh", &vsh), wrap(b"strf", &vsf)]),
+                list(b"strl", &[wrap(b"strh", &ash), wrap(b"strf", &asf)]),
+            ],
+        );
+        let idx_len = self.index.len() as u64 * 16 + 8;
+        // 'AVI ' + the header list + the 'movi' list (tag, body) + the index chunk
+        let riff_body = 4 + hdrl.len() as u64 + 12 + self.movi_bytes + idx_len;
+        let mut out = b"RIFF".to_vec();
+        u32le(&mut out, riff_body as u32);
+        out.extend_from_slice(b"AVI ");
+        out.extend_from_slice(&hdrl);
+        out.extend_from_slice(b"LIST");
+        u32le(&mut out, 4 + self.movi_bytes as u32);
+        out.extend_from_slice(b"movi");
+        out
+    }
 
+    /// Writes the index, then the real headers over the first ones.
+    fn finish(mut self) -> Result<(), String> {
         let mut idx = Vec::new();
         for (id, offset, size) in &self.index {
             idx.extend_from_slice(id);
@@ -445,19 +501,13 @@ impl Avi {
             u32le(&mut idx, *offset);
             u32le(&mut idx, *size);
         }
-        let idx1 = wrap(b"idx1", &idx);
-
-        let mut body = b"AVI ".to_vec();
-        body.extend_from_slice(&hdrl);
-        body.extend_from_slice(&movi);
-        body.extend_from_slice(&idx1);
-        if body.len() as u64 > u64::from(u32::MAX) {
-            return Err("--video-out: the AVI would be over 4 GB; record fewer frames".to_string());
-        }
-        let mut out = b"RIFF".to_vec();
-        u32le(&mut out, body.len() as u32);
-        out.extend_from_slice(&body);
-        Ok(out)
+        let header = self.header();
+        let io = |e: std::io::Error| format!("video file: {e}");
+        self.file.write_all(&wrap(b"idx1", &idx)).map_err(io)?;
+        let mut file = self.file.into_inner().map_err(|e| io(e.into_error()))?;
+        file.seek(SeekFrom::Start(0)).map_err(io)?;
+        file.write_all(&header).map_err(io)?;
+        file.flush().map_err(io)
     }
 }
 
@@ -523,7 +573,7 @@ mod tests {
         let path = temp("a.apng");
         let mut w = VideoWriter::create(
             &path,
-            3,
+            Some(3),
             (50, 1),
             AudioSpec {
                 channels: 1,
@@ -559,7 +609,7 @@ mod tests {
             channels: 2,
             sample_rate: 48_000,
         };
-        let mut w = VideoWriter::create(&path, 3, (50, 1), audio, 2).unwrap();
+        let mut w = VideoWriter::create(&path, Some(3), (50, 1), audio, 2).unwrap();
         for i in 0..3u8 {
             w.push(8, 4, &solid(8, 4, [i * 80, 10, 200]), &vec![0.25; 960 * 2])
                 .unwrap();
@@ -610,11 +660,11 @@ mod tests {
     }
 
     #[test]
-    fn a_silent_run_makes_an_avi_without_the_sound_stream() {
+    fn a_silent_run_makes_an_avi_with_an_empty_sound_stream() {
         let path = temp("silent.avi");
         let mut w = VideoWriter::create(
             &path,
-            2,
+            Some(2),
             (60, 1),
             AudioSpec {
                 channels: 1,
@@ -630,8 +680,8 @@ mod tests {
         let b = std::fs::read(&path).unwrap();
         let _ = std::fs::remove_file(&path);
         let avih = b.windows(4).position(|w| w == b"avih").unwrap() + 8;
-        assert_eq!(u32_at(&b, avih + 24), 1, "one stream");
-        assert!(b.windows(4).all(|w| w != b"01wb"));
+        assert_eq!(u32_at(&b, avih + 24), 2, "the sound stream is there, empty");
+        assert!(b.windows(4).all(|w| w != b"01wb"), "no sound chunk");
     }
 
     #[test]
@@ -640,12 +690,12 @@ mod tests {
             channels: 1,
             sample_rate: 44_100,
         };
-        assert!(VideoWriter::create(&temp("x.mkv"), 1, (50, 1), audio, 1).is_err());
-        assert!(VideoWriter::create(&temp("x.avi"), 0, (50, 1), audio, 1).is_err());
-        assert!(VideoWriter::create(&temp("x.avi"), 1, (0, 1), audio, 1).is_err());
+        assert!(VideoWriter::create(&temp("x.mkv"), Some(1), (50, 1), audio, 1).is_err());
+        assert!(VideoWriter::create(&temp("x.avi"), Some(0), (50, 1), audio, 1).is_err());
+        assert!(VideoWriter::create(&temp("x.avi"), Some(1), (0, 1), audio, 1).is_err());
         // too few frames pushed
         let path = temp("short.avi");
-        let mut w = VideoWriter::create(&path, 2, (50, 1), audio, 1).unwrap();
+        let mut w = VideoWriter::create(&path, Some(2), (50, 1), audio, 1).unwrap();
         w.push(2, 2, &solid(2, 2, [0; 3]), &[]).unwrap();
         assert!(
             w.finish()
@@ -653,10 +703,48 @@ mod tests {
                 .contains("1 frames were made for a video of 2")
         );
         // too many, and a picture whose bytes do not fit its size
-        let mut w = VideoWriter::create(&path, 1, (50, 1), audio, 1).unwrap();
+        let mut w = VideoWriter::create(&path, Some(1), (50, 1), audio, 1).unwrap();
         assert!(w.push(2, 2, &[0; 5], &[]).is_err());
         w.push(2, 2, &solid(2, 2, [0; 3]), &[]).unwrap();
         assert!(w.push(2, 2, &solid(2, 2, [0; 3]), &[]).is_err());
         let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn a_recording_of_unknown_length_is_an_avi_whose_totals_are_filled_in_at_the_end() {
+        let path = temp("live.avi");
+        let audio = AudioSpec {
+            channels: 1,
+            sample_rate: 44_100,
+        };
+        let mut w = VideoWriter::create(&path, None, (50, 1), audio, 1).unwrap();
+        for i in 0..7u8 {
+            w.push(8, 4, &solid(8, 4, [i, 0, 0]), &[0.5; 882]).unwrap();
+        }
+        w.finish().unwrap();
+        let b = std::fs::read(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(u32_at(&b, 4) as usize, b.len() - 8, "the RIFF size");
+        let avih = b.windows(4).position(|w| w == b"avih").unwrap() + 8;
+        assert_eq!(u32_at(&b, avih + 16), 7, "frames");
+        let movi = b.windows(4).position(|w| w == b"movi").unwrap();
+        let list_size = u32_at(&b, movi - 4) as usize;
+        assert_eq!(
+            &b[movi + list_size..movi + list_size + 4],
+            b"idx1",
+            "the index follows the frames"
+        );
+    }
+
+    #[test]
+    fn an_animated_png_needs_its_length_and_a_live_recording_cannot_be_one() {
+        let audio = AudioSpec {
+            channels: 1,
+            sample_rate: 44_100,
+        };
+        let error = VideoWriter::create(&temp("x.apng"), None, (50, 1), audio, 1)
+            .err()
+            .unwrap();
+        assert!(error.contains(".avi or .mp4"), "{error}");
     }
 }

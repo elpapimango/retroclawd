@@ -100,7 +100,7 @@ It keeps exact half-waves in slow TED timer clocks and rejects unsupported or
 malformed headers, inconsistent sizes and oversized payloads. No C16/Plus4
 Machine, Host media route or hardware cassette playback is implemented yet.
 
-**Headless video (2026-12-11):** `rcd <machine> --headless --frames N --video-out FILE` (`.apng`, `.avi` with sound, `.mp4` through `ffmpeg`; `--video-from`, `--video-frames`, `--video-scale`): `apps/retroclawd/src/video_out.rs`.
+**Headless video (2026-12-11):** `rcd <machine> --headless --frames N --video-out FILE` (`.apng`, `.avi` with sound, `.mp4` through `ffmpeg`; `--video-from`, `--video-frames`, `--video-scale`): `apps/retroclawd/src/video_out.rs`. In the window the `record` hotkey (Shift+Print Screen) starts and stops an AVI of what is shown plus its sound in `videos/<machine>-<time>.avi` (`EmuCommand::ToggleRecording`; paused and fast-forward ticks are not recorded; a file is closed on quit); the writer streams to disk, so its length need not be known.
 
 ## Keymaps and typed characters (2026-10-30)
 

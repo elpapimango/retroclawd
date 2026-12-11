@@ -3227,7 +3227,7 @@ fn run_headless(
                 let format = machine::Machine::audio_format(&machine);
                 match video_out::VideoWriter::create(
                     path,
-                    u64::from(video_end - args.video_from),
+                    Some(u64::from(video_end - args.video_from)),
                     (rate.num, rate.den),
                     video_out::AudioSpec {
                         channels: u16::from(format.channels),

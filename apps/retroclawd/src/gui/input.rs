@@ -681,6 +681,7 @@ pub(crate) fn hotkey_input(
             }
             Trigger::Pressed(Action::Pause) => send(EmuCommand::TogglePause),
             Trigger::Pressed(Action::Screenshot) => send(EmuCommand::Screenshot),
+            Trigger::Pressed(Action::Record) => send(EmuCommand::ToggleRecording),
             Trigger::Pressed(Action::QuickSave) => send(EmuCommand::QuickSave),
             Trigger::Pressed(Action::QuickLoad) => send(EmuCommand::QuickLoad),
             Trigger::Pressed(Action::StateSlotNext) => send(EmuCommand::StateSlot(1)),
