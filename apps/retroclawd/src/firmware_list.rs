@@ -62,6 +62,8 @@ pub(crate) fn run(args: &[String], out: &mut impl Write) -> Result<(), String> {
 }
 
 fn list(files: &[File], machine: Option<&str>, out: &mut impl Write) -> Result<(), String> {
+    let machine = machine.map(app_config::canonical_machine_id);
+    let machine = machine.as_deref();
     let shown: Vec<&File> = files
         .iter()
         .filter(|f| machine.is_none_or(|m| f.machines.iter().any(|x| x == m)))

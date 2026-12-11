@@ -5,7 +5,7 @@ Guidance for Claude Code working in this repository.
 ## What this is
 
 The Sega family of [retroclawd](https://github.com/elpapimango/retroclawd), a submodule of the application at
-`machines/sega`: the Mega Drive / Genesis (`genesis`) as the machine family `sega_family` (ids `genesis` and `segacd`). The design is
+`machines/sega`: the Mega Drive / Genesis (`sega-genesis`, was `genesis`; the Mega-CD is `sega-cd`, was `segacd`) as the machine family `sega_family` (ids `genesis` and `segacd`). The design is
 `docs/superpowers/specs/2026-10-24-sega-genesis-design.md` and the plan `docs/superpowers/plans/2026-10-24-sega-genesis.md`,
 both in the application repository: read them first.
 

@@ -10,6 +10,26 @@ use std::collections::HashMap;
 
 use serde::Deserialize;
 
+/// Machine ids that were renamed (old, new): saved settings, game configs and scripts that still use an old id keep
+/// working. The new id wins when a file names both.
+pub const RENAMED_MACHINES: &[(&str, &str)] = &[("genesis", "sega-genesis"), ("segacd", "sega-cd")];
+
+/// The current id of a machine id (any letter case), or the id as given when it was never renamed.
+pub fn canonical_machine_id(id: &str) -> String {
+    RENAMED_MACHINES
+        .iter()
+        .find(|(old, _)| old.eq_ignore_ascii_case(id))
+        .map_or_else(|| id.to_string(), |(_, new)| (*new).to_string())
+}
+
+fn rename_machine_sections<T>(machines: &mut HashMap<String, T>) {
+    for (old, new) in RENAMED_MACHINES {
+        if let Some(section) = machines.remove(*old) {
+            machines.entry((*new).to_string()).or_insert(section);
+        }
+    }
+}
+
 #[derive(Debug, Deserialize, PartialEq, Default)]
 #[serde(deny_unknown_fields)]
 pub struct AppConfig {
@@ -100,7 +120,9 @@ pub struct KeymapMachine {
 /// Parses a keymap file's text. Unknown keys are an error, like everywhere
 /// else in this crate.
 pub fn parse_keymap(text: &str) -> Result<KeymapFile, toml::de::Error> {
-    toml::from_str(text)
+    let mut file: KeymapFile = toml::from_str(text)?;
+    rename_machine_sections(&mut file.machines);
+    Ok(file)
 }
 
 /// One string or a list of strings: `reset = "f12"` or `reset = ["f12",
@@ -187,12 +209,43 @@ pub struct MachineSettings {
 /// (`deny_unknown_fields`) rather than silently ignored -- a typo'd key
 /// should not look like a no-op, same stance `game_config::parse` takes.
 pub fn parse(text: &str) -> Result<AppConfig, toml::de::Error> {
-    toml::from_str(text)
+    let mut config: AppConfig = toml::from_str(text)?;
+    rename_machine_sections(&mut config.machines);
+    Ok(config)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn renamed_machine_ids_map_to_the_new_ones() {
+        assert_eq!(canonical_machine_id("genesis"), "sega-genesis");
+        assert_eq!(canonical_machine_id("SegaCD"), "sega-cd");
+        assert_eq!(canonical_machine_id("sega-cd"), "sega-cd");
+        assert_eq!(canonical_machine_id("c64"), "c64");
+    }
+
+    #[test]
+    fn settings_saved_under_an_old_machine_id_load_under_the_new_one() {
+        let config =
+            parse("[machines.genesis]\nregion = \"pal\"\n[machines.c64]\nregion = \"ntsc\"\n")
+                .unwrap();
+        assert!(config.machines.contains_key("sega-genesis"));
+        assert!(!config.machines.contains_key("genesis"));
+        assert!(config.machines.contains_key("c64"));
+        // a file that names both keeps the new section
+        let both =
+            parse("[machines.segacd]\nregion = \"pal\"\n[machines.sega-cd]\nregion = \"ntsc\"\n")
+                .unwrap();
+        assert_eq!(both.machines.len(), 1);
+        assert_eq!(
+            both.machines["sega-cd"],
+            parse("[machines.sega-cd]\nregion = \"ntsc\"\n")
+                .unwrap()
+                .machines["sega-cd"]
+        );
+    }
 
     fn parses_default_section() {
         let config = parse(

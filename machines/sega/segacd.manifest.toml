@@ -1,4 +1,4 @@
-machine = "segacd"
+machine = "sega-cd"
 # The BIOS (a US Model 2, bios_CD_U.bin: RomM firmware `us_scd2_9306.bin`) goes in machines/sega/roms/segacd/ and the discs in
 # machines/sega/software/discs/ (none of them committed). The goldens are Genesis Plus GX's pictures (scenarios/capture_segacd_goldens.py
 # prints their hashes), never committed.

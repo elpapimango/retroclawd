@@ -165,7 +165,7 @@ mod tests {
             "Joy2A",
             "Joy2Start",
         ]);
-        let map = bindings("genesis", &n);
+        let map = bindings("sega-genesis", &n);
         let one = |s: &str| vec![s.to_string()];
         assert_eq!(map[&(1, PadButton::West)], one("Joy1A"));
         assert_eq!(map[&(1, PadButton::South)], one("Joy1B"));
@@ -182,7 +182,7 @@ mod tests {
             "pad 2 has no Up key here"
         );
         assert_eq!(
-            bindings("segacd", &n),
+            bindings("sega-cd", &n),
             map,
             "the Sega CD shares the Genesis layout"
         );

@@ -45,7 +45,7 @@ def times(data, h40):
 
 def ours(rom, env):
     e = dict(os.environ, **env)
-    r = subprocess.run([HOST, "genesis", "--rom", rom, "--headless", "--frames", "5", "--dump-memory", "0xFF0000:176"],
+    r = subprocess.run([HOST, "sega-genesis", "--rom", rom, "--headless", "--frames", "5", "--dump-memory", "0xFF0000:176"],
                        capture_output=True, text=True, env=e)
     d = bytearray()
     for line in r.stdout.splitlines():
@@ -69,7 +69,7 @@ def first_empty(data):
 
 def status_ours(rom, env):
     e = dict(os.environ, **env)
-    r = subprocess.run([HOST, "genesis", "--rom", rom, "--headless", "--frames", "5", "--dump-memory", "0xFF0000:88"],
+    r = subprocess.run([HOST, "sega-genesis", "--rom", rom, "--headless", "--frames", "5", "--dump-memory", "0xFF0000:88"],
                        capture_output=True, text=True, env=e)
     d = bytearray()
     for line in r.stdout.splitlines():

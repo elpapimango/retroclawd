@@ -71,8 +71,8 @@ CASES=(
   "atari-800xl|atari|2000000|atari-800xl --rom-os machines/atari/roms/atarixl/altirraos_xl.rom --rom-basic machines/atari/roms/atarixl/altirra_basic.rom"
   "atari-st|atari|4000000|atari-st --firmware auto"
   "amiga-500|amiga|4000000|amiga-500 --firmware auto"
-  "genesis|sega|600f|genesis --firmware auto --rom romm:6761"
-  "segacd|sega|3000f|segacd --firmware auto"
+  "genesis|sega|600f|sega-genesis --firmware auto --rom romm:6761"
+  "segacd|sega|3000f|sega-cd --firmware auto"
   "neogeo|snk|600f|neogeo --firmware auto --rom romm:7017"
   "pcengine-cd|nec|300f|pcengine-cd --firmware auto --disc machines/nec/software/cd/sfz.chd"
 )

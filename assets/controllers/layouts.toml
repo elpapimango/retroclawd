@@ -9,7 +9,7 @@
 
 # Mega Drive / Genesis and Sega CD: A B C along the bottom, X Y Z above them, as on the 6-button pad.
 [[layout]]
-machines = ["genesis", "segacd"]
+machines = ["sega-genesis", "sega-cd"]
 [layout.buttons]
 up = "Joy{n}Up"
 down = "Joy{n}Down"

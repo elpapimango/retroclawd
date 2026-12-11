@@ -27,7 +27,7 @@ def oracle(rom, frames, length, extra):
 
 
 def ours(rom, frames, length, extra):
-    r = subprocess.run([HOST, "genesis", "--rom", rom, "--headless", "--frames", str(frames), "--dump-memory",
+    r = subprocess.run([HOST, "sega-genesis", "--rom", rom, "--headless", "--frames", str(frames), "--dump-memory",
                         f"0xFF0000:{length}"] + extra, capture_output=True, text=True, env=ENV)
     data = bytearray()
     for line in r.stdout.splitlines():

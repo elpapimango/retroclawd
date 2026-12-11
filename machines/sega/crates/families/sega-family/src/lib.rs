@@ -18,8 +18,8 @@ use family_api::{
 use genesis::{Config, Genesis, Region, Tmss};
 use machine::Machine;
 
-const MACHINE_ID: &str = "genesis";
-const SEGACD_ID: &str = "segacd";
+const MACHINE_ID: &str = "sega-genesis";
+const SEGACD_ID: &str = "sega-cd";
 const FAMILY_ID: &str = "retroclawd.genesis.machine";
 const FAMILY_VERSION: &str = build_info::version_tag!();
 
@@ -1165,7 +1165,7 @@ mod tests {
     #[test]
     fn family_lists_the_genesis_profile() {
         let p = machine_profile();
-        assert_eq!(p.machine_id, "genesis");
+        assert_eq!(p.machine_id, "sega-genesis");
         assert_eq!(p.cpus.len(), 2);
         assert_eq!(p.cpus[0].id, "main");
         assert_eq!(p.cpus[1].id, "z80");
@@ -1466,7 +1466,7 @@ mod tests {
     #[test]
     fn the_family_lists_both_profiles_and_the_cd_has_three_cpus_and_its_own_options() {
         let p = segacd_profile();
-        assert_eq!(p.machine_id, "segacd");
+        assert_eq!(p.machine_id, "sega-cd");
         let cpus: Vec<&str> = p.cpus.iter().map(|c| c.id.as_str()).collect();
         assert_eq!(cpus, ["main", "sub", "z80"]);
         let keys: Vec<&str> = p.options.iter().map(|o| o.key.as_str()).collect();
@@ -1486,7 +1486,7 @@ mod tests {
     #[test]
     fn a_sega_cd_boots_from_its_bios_and_a_wrong_sized_bios_or_unknown_option_is_refused() {
         let created = create_machine(cd_request(Vec::new())).unwrap();
-        assert_eq!(created.metadata.machine_id, "segacd");
+        assert_eq!(created.metadata.machine_id, "sega-cd");
         assert_eq!(created.metadata.region.as_deref(), Some("usa"));
         for _ in 0..5 {
             assert!(family_step_inner(created.instance) > 0);

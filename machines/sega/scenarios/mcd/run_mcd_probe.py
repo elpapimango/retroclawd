@@ -7,7 +7,7 @@ words the main CPU leaves at $FFF000 side by side.
 The two halves are assembled with rcasm (68000). The disc's IP holds only stub_main.s (the BIOS loads 0x600 bytes of IP,
 0x7C after the security block); the probe's main program, assembled for $FF1000, rides at $7000 behind the sub program,
 whose init copies it to word RAM for the stub to fetch. Both are put on a disc by make_probe_disc.py (the security block and header from a
-USA donor disc of the owner's) and booted by the USA BIOS: here with `rcdd segacd --firmware auto`, in Genesis Plus GX and
+USA donor disc of the owner's) and booted by the USA BIOS: here with `rcdd sega-cd --firmware auto`, in Genesis Plus GX and
 PicoDrive (libretro, black boxes) with `bios_CD_U.bin` from software/oracles/system_cd. A core's work RAM comes back as
 16-bit words in the host's byte order; the 'MCDP' mark at $FFF000 tells which. Nothing made here is committed: the disc and
 the dumps stay under --work
@@ -46,7 +46,7 @@ def assemble(src, out):
 
 def run_ours(cue, frames, nbytes, audio=None):
     extra = ["--dump-audio", str(audio)] if audio else []
-    r = subprocess.run([str(RCDD), "segacd", "--headless", "--firmware", "auto", "--disc", str(cue), "--frames", str(frames),
+    r = subprocess.run([str(RCDD), "sega-cd", "--headless", "--firmware", "auto", "--disc", str(cue), "--frames", str(frames),
                         "--dump-memory", f"0x{BASE:X}:{nbytes}"] + extra, capture_output=True, text=True, cwd=REPO)
     data = bytearray()
     for line in r.stdout.splitlines():
