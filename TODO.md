@@ -12,9 +12,9 @@ Status words: **NOW** being done, **EASY** do first, **NEXT** after the easy one
 
 ## 1. Now
 
-- **NEEDS OWNER: profile every machine.** `cargo build --profile profiling -p retroclawd`, then from an **administrator** terminal
-  `python tools/profile_all.py` (one `samply` profile per machine and mode in `profiles/`, git-ignored; `--only TEXT` for one machine). Claude cannot
-  elevate, so nothing has been profiled yet. The results become the speed work list (section 3).
+- **DONE 2026-12-12: profile every machine** (`docs/profile-2026-12-12.md`). To profile again: `cargo build --profile profiling -p retroclawd`, then from an
+  **administrator** terminal `python tools/profile_all.py` (`--only TEXT` for one machine), then `python tools/profile_top.py` (needs `llvm-symbolizer`, found in Visual
+  Studio's LLVM folder). Profiles go to `profiles/` (git-ignored). The first run showed `fun_XXXX` names because the profiling profile inherited `strip = true`.
 
 ## 2. Easy wins, in this order (the easy ones left)
 
@@ -26,7 +26,6 @@ items in `STATUS.md` refreshed.
    what it finds.
 2. **EASY M: the 3 SMS and 9 Game Gear games that fail to compare** (Cosmic Spacehead, Fantastic Dizzy, Micro Machines and nine GG games fail at a
    later frame, cause unknown): run each alone, say which side fails and why. `machines/sega/scenarios/sms/`.
-3. **EASY S: look at the profiles** the owner records (section 1) and turn them into the list in section 3.
 
 Emu-thread items from the review the owner pasted on 2026-12-11 are **NEXT, only if a profile shows them** (checked 2026-12-12: `registers()`, the recording
 frame copy and the run-ahead clone each run once a frame, not once an instruction, so they cost microseconds of a 16 ms frame; the Master System takes 0.5 ms
@@ -36,16 +35,39 @@ instead of `machine.clone()` (about line 1176); batch the per-instruction break 
 change emulated timing). The audio queue as a `Mutex<VecDeque<f32>>` is on purpose; the review's plugin-ABI note is stale since 2026-11-22. The JIT in that
 review is **HELD** (section 5).
 
-## 3. Speed work (after the profiles)
+## 3. Speed work, from the profiles of 2026-12-12
 
-- Thinnest now (2026-12-12, `tools/speed_test.py`, fastest of 3; the full table is in `docs/performance-profile.md`): Amiga 1200 accurate 108, Amiga 500
-  about 190, Atari 8-bit 207-213, Sega CD about 300, SNES 358, Atari ST about 440-500, Genesis about 500, NES 495. All pass 60. Not measured: a window,
-  games under load.
-- Do the machines in that order, each from its profile, each change proved by an identical picture and audio hash (the Atari 8-bit work of 2026-12-12 is the
-  pattern: `machines/atari/crates/machines/atari-8bit/examples/timing.rs` prints the hash and the ms a frame; each shortcut has a test against the old code).
-- Atari 8-bit has about 5 ms a frame left: POKEY about 1 ms (`chips/pokey`, timers and noise per clock), GTIA video, ANTIC.
-- Pixel output: Amiga A1200, Atari ST `Shifter::draw`, Mega Drive line renderer. CPU cores are only 3-12 % of a machine's time.
-- Measure the window and games under load once the headless numbers have been worked through.
+Profiled with samply (`tools/profile_all.py`, read with `tools/profile_top.py`); every machine and mode, crate shares and biggest functions in
+`docs/profile-2026-12-12.md`. All machines pass 60 (table in `docs/performance-profile.md`; thinnest: Amiga 1200 accurate 108, Amiga 500 about 190,
+Atari 8-bit 207-213, Sega CD about 300, SNES about 330-358). Each change must keep the picture and sound byte-identical (capture `--dump-screen` and
+`--dump-audio` before and after; the Atari 8-bit `examples/timing.rs` prints a hash and the ms a frame) and carry a test against the old code.
+Done 2026-12-12: Atari 8-bit GTIA/ANTIC (PR #65); VIC-20 key matrix (accurate +30 %), SID filter coefficients, NES mixer memo (+10 %).
+
+In the order of the thinnest machines first (the share of the profile, the function):
+
+1. **Amiga** (`denise` 32-50 % of the time; done 2026-12-12: `next_pixel_indices` runs four pixels a plane at a time, A1200 121 -> 140 fps fast and 101 -> 116 accurate,
+   A500 about +4 %, A500+ +8 %, picture and sound identical; left: the rest of `colour_clock`, sprites and the colour lookup): was `Denise::next_pixel_index` 18 %, `colour_clock` 9 % (A1200 accurate); then `amiga::bus` `chip_cycle`, `decode`,
+   `read` 12 %, Paula `Audio::advance` 3 %. Pixel output is the whole story; look at doing it per run of pixels and not per colour clock.
+2. **Atari 8-bit** (ANTIC 40 %, POKEY 15 %, GTIA 16 %): `Antic::fetch_slot` 9 %, `Antic::pixel_with` 9 % (still per pixel), `Pokey::timer_clock` 10 %,
+   `Gtia::compose` 7 % (the player/missile case), `tick_color_clock_with_next` 5 %.
+3. **Sega CD and Genesis** (`vdp` 28-39 %, `ym2612` 20 %): `Vdp::render_line_indexed` 16 %, `plane_px_cached` 10 %, `plane_tile_row` 4 %, `rgb_of` 3 %.
+4. **SNES** (`ppu` about 40 %): `Ppu::pick` 18 %, `render_bg` 14 %, `compose` 9 %, `chr_pixel` 12 %.
+5. **Atari ST** (the machine 27-35 %, Rust's own library 25 %): `StBus::run_events` 8 %, `Shifter::draw` 7.5 %, `copy_nonoverlapping` 4.5 %, `Mmu::translate`
+   and `cell` 5 %. Find where the "core" 25 % comes from (iterators and slice indexing in the bus path).
+6. **NES** (`nes` 84 %): `Ppu::tick` 22 %, `Ppu::rendering` 8.5 %, `draw_pixel` 7.5 %.
+7. **C64 and C128 accurate** (`vic_ii` 32 %, `sid` 29 %): `Vic::run_sequencer` 11 %, `run_sprite_logic` 7 %, `Cia::tick` 6 %, `core::iter::range` 5.5 %.
+   Fast mode is mostly the SID (41 %): `Filter::tick` 11 %, `tick_one_cycle` 8 %.
+8. **PC Engine** (`huc6260` 19 %): `Vce::rgb` 12 % and its closure 7 %. Needs an RGB cache in the encoder kept in step with palette and control writes
+   (the state is saved, so the cache must be `serde(skip)` and rebuilt after a restore).
+9. **Master System and Game Gear** (`sms_vdp` 45 %): `render_background` 32 %, `colour` 6 %, slice indexing 6 %.
+10. **Neo Geo**: 20 % of the samples are outside `rcd` (system); `Bus::byte` and `read` 13 %.
+11. **Host guard on the small machines: tried 2026-12-12, not worth it.** The profile showed `panic_count` and `Mutex::lock` at about 6 % of the Spectrum.
+    A non-poisoning `parking_lot` lock in the Spectrum family gave 4412 -> 4511 fps (48K) and 4110 -> 4255 (128K): inside the run-to-run spread, on a machine
+    that already runs 70 times real time. Reverted. Batching instructions per host call (`step_frame`) would remove the cost, but moves where breakpoints and
+    audio sampling happen; leave it until a machine is near 60 fps.
+
+The window and games under load are still unmeasured. The emu-thread review items (section 2) stay behind these: the host path adds under 10 % on the
+machines where it was measured, except on the smallest ones (item 11).
 
 ## 4. Next (medium and large, after the easy ones)
 
@@ -92,6 +114,8 @@ review is **HELD** (section 5).
 
 ## 6. Done recently (kept so the baseline is clear)
 
+- **2026-12-12 (later):** every machine profiled with samply (`tools/profile_all.py`, `tools/profile_top.py`, `docs/profile-2026-12-12.md`); NES and SNES in the speed script;
+  VIC-20 key matrix, SID filter coefficients and NES mixer memo (VIC-20 accurate +30 %, NES +10 %); the TODO rewritten (this file).
 - **2026-12-12:** Master System and Game Gear (PR #63); undrained sound buffer fix, headless 63 to 1846 fps (PR #64); Atari 8-bit 141-145 to 196-213 fps and
   `tools/profile_all.py` (PR #65).
 - **2026-12-11:** machine ids by maker for Sega; machine lists split by kind; recording from the window (Shift+Print Screen) and `--video-out` in headless;

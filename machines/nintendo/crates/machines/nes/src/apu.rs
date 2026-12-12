@@ -197,6 +197,10 @@ pub struct Apu {
     pub samples: Vec<i16>,
     pub sample_rate: f64,
     pub clock_hz: f64,
+    /// The last `mix` inputs (pulses, triangle, noise, DMC) and what they gave: the channels change a few times in a hundred
+    /// cycles, the mixer's divisions ran every cycle (profile of 2026-12-12: 19 % of the NES). Not saved.
+    #[serde(skip)]
+    mix_memo: Option<([u8; 4], f64)>,
 }
 
 impl Default for Apu {
@@ -251,6 +255,7 @@ impl Apu {
             sample_phase: 0.0,
             hp: 0.0,
             hp_prev_in: 0.0,
+            mix_memo: None,
             samples: Vec::new(),
             sample_rate: 48000.0,
             clock_hz: 1_789_773.0,
@@ -600,15 +605,28 @@ impl Apu {
         }
     }
 
-    fn mix(&self) -> f64 {
-        let p = (self.p1.output() + self.p2.output()) as f64;
-        let t = TRIANGLE[self.tri.step as usize] as f64;
+    fn mix(&mut self) -> f64 {
+        let p = self.p1.output() + self.p2.output();
+        let t = TRIANGLE[self.tri.step as usize];
         let n = if self.noise.length > 0 && self.noise.shift & 1 == 0 {
-            self.noise.env.volume() as f64
+            self.noise.env.volume()
         } else {
-            0.0
+            0
         };
-        let d = self.dmc.output as f64;
+        let key = [p, t, n, self.dmc.output];
+        if let Some((last, value)) = self.mix_memo
+            && last == key
+        {
+            return value;
+        }
+        let value = Self::mix_of(key);
+        self.mix_memo = Some((key, value));
+        value
+    }
+
+    /// The nonlinear mixer's formulas for the channel levels `[pulses, triangle, noise, DMC]`.
+    fn mix_of([p, t, n, d]: [u8; 4]) -> f64 {
+        let (p, t, n, d) = (f64::from(p), f64::from(t), f64::from(n), f64::from(d));
         let pulse_out = if p == 0.0 {
             0.0
         } else {
@@ -645,5 +663,45 @@ impl Apu {
     pub fn reset(&mut self) {
         self.write(0x4015, 0);
         self.frame_irq = false;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_mix_memo_returns_what_the_formulas_give_for_the_inputs_in_any_order() {
+        let mut apu = Apu::new();
+        // (triangle step, noise level, DMC level): repeats and returns to an earlier input, which the memo must not confuse
+        let inputs: [(u8, u8, u8); 7] = [
+            (0, 0, 0),
+            (7, 9, 3),
+            (7, 9, 3),
+            (15, 0, 64),
+            (31, 15, 127),
+            (7, 9, 3),
+            (0, 0, 0),
+        ];
+        for (round, (step, noise, dmc)) in inputs.into_iter().enumerate() {
+            apu.tri.step = step;
+            apu.noise.length = 1;
+            apu.noise.shift = 0;
+            apu.noise.env.constant = true;
+            apu.noise.env.period = noise;
+            apu.dmc.output = dmc;
+            let key = [
+                apu.p1.output() + apu.p2.output(),
+                TRIANGLE[usize::from(step)],
+                noise,
+                dmc,
+            ];
+            assert_eq!(
+                apu.mix().to_bits(),
+                Apu::mix_of(key).to_bits(),
+                "round {round}"
+            );
+        }
+        assert!(apu.mix_memo.is_some());
     }
 }

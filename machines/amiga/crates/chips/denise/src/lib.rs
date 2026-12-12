@@ -279,9 +279,56 @@ impl Denise {
         }
     }
 
-    /// Outputs the hires pixel at the current counter and advances it: the planes' bits as an index (0-31, 0-63 with six planes). In lores a
-    /// plane's word lasts 32 hires pixels and each bit two of them; in hires 16 and one.
-    fn next_pixel_index(&mut self, hires: bool) -> usize {
+    /// Outputs the next four hires pixels (one colour clock) and advances the counter: each pixel's planes' bits as an index (0-31, 0-63 with six
+    /// planes). In lores a plane's word lasts 32 hires pixels and each bit two of them; in hires 16 and one. The planes do not depend on one another,
+    /// so each is run through the four pixels in turn (a plane with nothing shifting and nothing due is skipped), which gives the same indices as
+    /// four calls of the one-pixel loop (`next_pixel_index_reference`, the test's yardstick).
+    fn next_pixel_indices(&mut self, hires: bool) -> [usize; 4] {
+        let mut out = [0usize; 4];
+        let shift = if hires { 4 } else { 5 };
+        let span = 1i32 << shift;
+        let px0 = self.px;
+        for pl in 0..8 {
+            if !self.active[pl] && self.pending.iter().all(|p| p.start[pl] > px0 + 3) {
+                continue;
+            }
+            for (t, slot) in out.iter_mut().enumerate() {
+                let px = px0 + t as i32;
+                // Take any pending group for this plane whose start has arrived.
+                for p in &mut self.pending {
+                    if p.start[pl] <= px {
+                        if pl < p.planes as usize {
+                            self.shift[pl] = p.words[pl];
+                            self.shift_n[pl] = p.n;
+                            self.started[pl] = p.start[pl];
+                            self.active[pl] = true;
+                        }
+                        // consumed for this plane: mark with a sentinel by moving it far away
+                        p.start[pl] = i32::MAX;
+                    }
+                }
+                if self.active[pl] {
+                    let k = px - self.started[pl];
+                    let total = i32::from(self.shift_n[pl]) << shift;
+                    if (0..total).contains(&k) {
+                        let (w, k) = (((k >> shift) as usize).min(3), k & (span - 1));
+                        let bit = if hires { k } else { k >> 1 };
+                        *slot |= usize::from(self.shift[pl][w] >> (15 - bit) & 1) << pl;
+                    } else if k >= total {
+                        self.active[pl] = false;
+                    }
+                }
+            }
+        }
+        self.pending
+            .retain(|p| p.start.iter().any(|&s| s != i32::MAX));
+        self.px += 4;
+        out
+    }
+
+    /// The one-pixel loop `next_pixel_indices` replaced, kept as the test's yardstick.
+    #[cfg(test)]
+    fn next_pixel_index_reference(&mut self, hires: bool) -> usize {
         let mut idx = 0usize;
         let span = if hires { 16 } else { 32 };
         for pl in 0..8 {
@@ -460,12 +507,7 @@ impl Denise {
             self.px += 4;
             [0; 4]
         } else {
-            [
-                self.next_pixel_index(hires),
-                self.next_pixel_index(hires),
-                self.next_pixel_index(hires),
-                self.next_pixel_index(hires),
-            ]
+            self.next_pixel_indices(hires)
         };
         let mut sp: [SpriteSample; 2] = if self.sprites_enabled {
             [self.sprites.sample(p0), self.sprites.sample(p0 + 1)]
@@ -501,6 +543,53 @@ const HIRES_SCROLL_UNIT: i32 = 2;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn four_pixels_at_once_give_four_single_pixels_over_random_groups() {
+        let mut seed = 0x2545_F491_4F6C_DD1Du64;
+        let mut next = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        for case in 0..300 {
+            let mut a = Denise::new();
+            a.set_aga(case % 3 == 0);
+            let hires = case % 2 == 0;
+            a.write_bplcon0(
+                if hires { 0x8000 } else { 0 }
+                    | (((next() % 7) as u16) << 12)
+                    | if a.aga && next() % 2 == 0 { 0x10 } else { 0 },
+            );
+            a.write_bplcon1(next() as u16);
+            a.start_line();
+            let mut b = a.clone();
+            for cc in 0..40u16 {
+                if next() % 3 != 0 {
+                    let n = [1usize, 2, 4][(next() % 3) as usize];
+                    for plane in 0..8u8 {
+                        let words: Vec<u16> = (0..n).map(|_| next() as u16).collect();
+                        a.feed_bitplane_words(plane, &words);
+                        b.feed_bitplane_words(plane, &words);
+                    }
+                    a.group_complete(cc);
+                    b.group_complete(cc);
+                }
+                let h = a.hires();
+                let fast = a.next_pixel_indices(h);
+                let slow = [
+                    b.next_pixel_index_reference(h),
+                    b.next_pixel_index_reference(h),
+                    b.next_pixel_index_reference(h),
+                    b.next_pixel_index_reference(h),
+                ];
+                assert_eq!(fast, slow, "case {case} colour clock {cc}");
+                assert_eq!((a.px, a.active, a.started), (b.px, b.active, b.started));
+                assert_eq!(a.pending.len(), b.pending.len());
+            }
+        }
+    }
 
     #[test]
     fn color_nibble_expands_to_8_bits() {
