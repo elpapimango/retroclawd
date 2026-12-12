@@ -144,7 +144,10 @@ impl Audio {
                 }
                 c.want = false;
             }
-            self.advance(n, &mut ev);
+            // an idle channel (nothing playing, no word waiting) has nothing to advance
+            if self.ch[n].playing || self.ch[n].buf.is_some() {
+                self.advance(n, &mut ev);
+            }
         }
         ev
     }

@@ -214,10 +214,12 @@ impl Denise {
     }
 
     #[must_use]
+    #[inline]
     pub fn hires(&self) -> bool {
         self.bplcon0 & 0x8000 != 0
     }
 
+    #[inline]
     fn planes(&self) -> usize {
         if self.aga && self.bplcon0 & 0x10 != 0 {
             return 8;
@@ -366,10 +368,12 @@ impl Denise {
         idx
     }
 
+    #[inline]
     fn dual(&self) -> bool {
         self.bplcon0 & 0x0400 != 0
     }
 
+    #[inline]
     fn ham_mode(&self) -> bool {
         self.bplcon0 & 0x0800 != 0
     }
