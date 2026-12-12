@@ -16,6 +16,7 @@ import glob
 import gzip
 import json
 import re
+import struct
 import shutil
 import subprocess
 from pathlib import Path
@@ -60,6 +61,26 @@ def crate_of(name):
     return head if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", head) else "(other)"
 
 
+def check_same_build(name, code_id, exe):
+    """Stops when `exe` is not the build the profile was recorded with: the addresses would land on other functions and the summary
+    would be nonsense (an Amiga profile with `pcengine` in it). The profile's `codeId` is the exe's link time and image size in hex."""
+    try:
+        with open(exe, "rb") as f:
+            head = f.read(4096)
+        pe = struct.unpack_from("<I", head, 0x3C)[0]
+        stamp, = struct.unpack_from("<I", head, pe + 8)
+        size, = struct.unpack_from("<I", head, pe + 24 + 56)
+    except (OSError, struct.error):
+        return  # the exe is gone or not a PE file: nothing to compare with
+    now = f"{stamp:X}{size:x}"
+    if code_id and code_id.lower() != now.lower():
+        raise SystemExit(
+            f"{name}: recorded with another build of {exe} (profile {code_id}, file on disk {now}).\n"
+            "Do not rebuild between recording and reading. Run `cargo build --profile profiling -p retroclawd`, then "
+            "`python tools/profile_all.py` again, then this."
+        )
+
+
 def summarize(path, symbolizer):
     profile = json.load(gzip.open(path))
     thread = max(profile["threads"], key=lambda t: len(t["samples"]["stack"]))
@@ -68,6 +89,7 @@ def summarize(path, symbolizer):
     if not rcd:
         raise SystemExit(f"{path.name}: no rcd in the profile")
     exe = profile["libs"][rcd[0]]["path"]
+    check_same_build(path.name, profile["libs"][rcd[0]].get("codeId", ""), exe)
 
     def leaf(stack):
         frame = stacks["frame"][stack]
