@@ -249,25 +249,33 @@ impl AtariBus {
             }
         }
         let visible = (8..248).contains(&y);
+        let video_active = h.antic.video_active();
+        // The six playfield pixels of this clock (two color clocks and the lookahead of the second), read once.
+        let base = (17..113).contains(&x).then(|| usize::from(x - 17) * 4);
+        let run = base.map(|base| h.antic.pixels_at::<6>(base));
         for half in 0..2 {
             // GTIA's visible interval begins at HPOS $22 (CPU clock 18).
             if !(18..112).contains(&x) {
                 h.gtia.set_hires(h.antic.hires());
             }
-            let pixel = (17..113)
-                .contains(&x)
-                .then(|| usize::from(x - 17) * 4 + half * 2);
-            let playfield = pixel.map_or([0; 2], |pixel| {
-                [h.antic.pixel_at(pixel), h.antic.pixel_at(pixel + 1)]
-            });
-            let next = pixel
-                .filter(|&pixel| pixel + 3 < WIDTH)
-                .map_or([0; 2], |pixel| {
-                    [h.antic.pixel_at(pixel + 2), h.antic.pixel_at(pixel + 3)]
-                });
+            let pixel = base.map(|base| base + half * 2);
+            let (playfield, next) = match (&run, pixel) {
+                (Some(run), Some(pixel)) => {
+                    let at = half * 2;
+                    (
+                        [run[at], run[at + 1]],
+                        if pixel + 3 < WIDTH {
+                            [run[at + 2], run[at + 3]]
+                        } else {
+                            [0; 2]
+                        },
+                    )
+                }
+                _ => ([0; 2], [0; 2]),
+            };
             let colors = h
                 .gtia
-                .tick_color_clock_with_next(playfield, next, h.antic.video_active());
+                .tick_color_clock_with_next(playfield, next, video_active);
             if let Some(pixel) = pixel.filter(|_| visible) {
                 let start = usize::from(y - 8) * WIDTH + pixel;
                 h.screen[start..start + 2].copy_from_slice(&colors);
