@@ -201,7 +201,7 @@ rcd snes --rom game.sfc                                # LoROM / HiROM, no copro
 
 The Atari ST family has save states, floppy and hard-disk writing, an accurate (`--execution-mode accurate`) mode that follows every
 bus cycle, and the Blitter and DMA sound on the STE. The Mega-CD has save states and CHD discs; the Neo Geo a memory card
-and a backup RAM file. Open points and what is parked are in `TODO.md`.
+and a backup RAM file. Open points and what is parked are in `TODO.md` (older detail: `docs/todo-archive.md`).
 
 ### RomM (firmware and games from your own server)
 
