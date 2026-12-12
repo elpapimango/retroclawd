@@ -156,6 +156,21 @@ impl Psg {
         sum
     }
 
+    /// The level of each of the four channels right now (tones 0-2, then noise), each between 0 and 1: what `output` adds up.
+    /// The Game Gear sends each channel to the left and right speakers separately.
+    pub fn channel_outputs(&self) -> [f32; 4] {
+        let mut out = [0.0; 4];
+        for (c, level) in out.iter_mut().enumerate().take(3) {
+            if self.high[c] {
+                *level = VOLUME[usize::from(self.attenuation[c])];
+            }
+        }
+        if self.lfsr & 1 != 0 {
+            out[3] = VOLUME[usize::from(self.attenuation[3])];
+        }
+        out
+    }
+
     /// Whether a value read back from a saved state is usable.
     pub fn validate(&self) -> Result<(), String> {
         if self.latch > 7
@@ -353,5 +368,18 @@ mod tests {
             0x05,
             "a data byte right after power on goes to register 3"
         );
+    }
+
+    #[test]
+    fn channel_outputs_add_up_to_the_mixed_output() {
+        let mut psg = Psg::new();
+        tone(&mut psg, 0, 4);
+        psg.write(0x90); // channel 0 at full volume
+        psg.write(0xB0); // channel 1 at full volume
+        for _ in 0..40 {
+            psg.tick();
+            let sum: f32 = psg.channel_outputs().iter().sum();
+            assert!((sum - psg.output()).abs() < 1e-6);
+        }
     }
 }

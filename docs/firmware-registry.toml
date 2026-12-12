@@ -978,6 +978,54 @@ machines = ["sega-cd"]
 size = 131072
 
 [[file]]
+family = "sega"
+option = "rom_bios"
+label = "Master System BIOS (US / Europe)"
+region = "bios=on, console_region=export"
+role = "preferred"
+name = "SMS_us_1.3.sms"
+md5 = "840481177270d5642a14ca71ee72844c"
+sha1 = "c315672807d8ddb8d91443729405c766dd95cae7"
+sha256 = "477617917a12a30f9f43844909dc2de6e6a617430f5c9a36306c86414a670d50"
+crc32 = "0072ed54"
+status = "accepted"
+retrobios = "bios/Sega/Master System/SMS_us_1.3.sms"
+machines = ["sega-master-system"]
+size = 8192
+
+[[file]]
+family = "sega"
+option = "rom_bios"
+label = "Master System BIOS (Japan)"
+region = "bios=on, console_region=japan"
+role = "preferred"
+name = "japanese-bios.sms"
+md5 = "24a519c53f67b00640d0048ef7089105"
+sha1 = "a8c1b39a2e41137835eda6a5de6d46dd9fadbaf2"
+sha256 = "67846e26764bd862f19179294347f7353a4166b62ac4198a5ec32933b7da486e"
+crc32 = "48d44a13"
+status = "accepted"
+retrobios = "bios/Sega/Master System/MasterSystem/japanese-bios.sms"
+machines = ["sega-master-system"]
+size = 8192
+
+[[file]]
+family = "sega"
+option = "rom_bios"
+label = "Game Gear BIOS"
+region = "bios=on"
+role = "preferred"
+name = "GG_majesco.gg"
+md5 = "672e104c3be3a238301aceffc3b23fd6"
+sha1 = "914aa165e3d879f060be77870d345b60cfeb4ede"
+sha256 = "8c8a21335038285cfa03dc076100c1f0bfadf3e4ff70796f11f3dfaaab60eee2"
+crc32 = "0ebea9d4"
+status = "accepted"
+retrobios = "bios/Sega/Game Gear/GG_majesco.gg"
+machines = ["sega-game-gear"]
+size = 1024
+
+[[file]]
 family = "snk"
 option = "rom_bios"
 label = "Neo Geo system ROM set (neogeo.zip)"
@@ -1148,7 +1196,7 @@ md5 = "646773759326fbac3b2311fd8c8793ee"
 sha1 = "e21545723fe8374e91342617604f1b3d703094f1"
 sha256 = "6d43840d4099a74170ea0f0425b6257c3891ebcaa39c4d1840075a9ab22b5707"
 crc32 = "1483a091"
-status = "accepted"
+status = "tested"
 retrobios = "bios/Commodore/Amiga/amiga-os-310-a1200.rom"
 machines = ["amiga-1200"]
 size = 524288

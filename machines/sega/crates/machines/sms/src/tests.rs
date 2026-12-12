@@ -1,0 +1,287 @@
+use super::*;
+
+/// A 32 KB ROM of NOPs with the given bytes placed at the given addresses.
+fn rom(parts: &[(usize, &[u8])]) -> Vec<u8> {
+    let mut r = vec![0u8; 0x8000];
+    for (at, bytes) in parts {
+        r[*at..*at + bytes.len()].copy_from_slice(bytes);
+    }
+    r
+}
+
+/// A machine as it is at power on.
+fn power_on(rom: Vec<u8>) -> Sms {
+    Sms::new(Config {
+        model: Model::MasterSystem,
+        region: Region::Export,
+        tv: Tv::Ntsc,
+        rom,
+        bios: None,
+    })
+    .unwrap()
+}
+
+/// A machine whose first RAM byte is cleared, for the programs that use `$C000` as a scratch byte.
+fn machine(rom: Vec<u8>) -> Sms {
+    let mut m = power_on(rom);
+    m.sys.ram[0] = 0;
+    m
+}
+
+/// The program that turns the display and the frame interrupt on and counts frame interrupts in RAM `$C000`.
+fn frame_counter() -> Vec<u8> {
+    rom(&[
+        (
+            0,
+            &[
+                0xF3, // di
+                0x31, 0xF0, 0xDF, // ld sp,$DFF0
+                0x3E, 0x60, 0xD3, 0xBF, 0x3E, 0x81, 0xD3, 0xBF, // register 1 = $60
+                0xFB, // ei
+                0x18, 0xFE, // jr $
+            ],
+        ),
+        (
+            0x38,
+            &[
+                0xF5, // push af
+                0xDB, 0xBF, // in a,($BF): clears the flag
+                0x3A, 0x00, 0xC0, 0x3C, 0x32, 0x00, 0xC0, // inc (ld/inc/ld) the counter
+                0xF1, 0xFB, 0xC9, // pop af, ei, ret
+            ],
+        ),
+    ])
+}
+
+#[test]
+fn one_frame_interrupt_a_frame() {
+    let mut m = machine(frame_counter());
+    for _ in 0..3 {
+        m.run_frame();
+    }
+    assert_eq!(m.sys.ram[0], 3);
+    for _ in 0..7 {
+        m.run_frame();
+    }
+    assert_eq!(m.sys.ram[0], 10);
+}
+
+#[test]
+fn a_frame_is_262_lines_of_228_clocks_on_ntsc_and_313_on_pal() {
+    let mut m = machine(frame_counter());
+    let start = m.sys.cycles;
+    m.run_frame();
+    m.run_frame();
+    let d = m.sys.cycles - start;
+    // each frame ends in the instruction that crosses its last line: within one instruction of the exact length
+    assert!((d as i64 - 2 * 59_736).abs() < 30, "{d}");
+    assert_eq!(m.frame_cycles(), 59_736);
+    let pal = Sms::new(Config {
+        model: Model::MasterSystem,
+        region: Region::Export,
+        tv: Tv::Pal,
+        rom: frame_counter(),
+        bios: None,
+    })
+    .unwrap();
+    assert_eq!(pal.frame_cycles(), 71_364);
+}
+
+#[test]
+fn controller_ports_read_active_low() {
+    let mut m = machine(rom(&[(
+        0,
+        &[
+            0xDB, 0xDC, 0x32, 0x00, 0xC0, 0xDB, 0xDD, 0x32, 0x01, 0xC0, 0x76,
+        ],
+    )]));
+    m.set_key("Joy1Up", true);
+    m.set_key("Joy1B", true);
+    m.set_key("Joy2Left", true);
+    for _ in 0..6 {
+        m.step();
+    }
+    assert_eq!(
+        m.sys.ram[0], !0b0010_0001,
+        "port A: up and button 2 pressed"
+    );
+    assert_eq!(m.sys.ram[1] & 0x0F, !0b0001 & 0x0F, "port B: left pressed");
+}
+
+#[test]
+fn the_v_counter_follows_the_documented_table() {
+    let mut m = machine(rom(&[]));
+    let at = |m: &mut Sms, line| {
+        m.sys.line = line;
+        m.sys.v_counter()
+    };
+    assert_eq!(
+        [
+            at(&mut m, 0),
+            at(&mut m, 0xDA),
+            at(&mut m, 0xDB),
+            at(&mut m, 261)
+        ],
+        [0, 0xDA, 0xD5, 0xFF]
+    );
+    let mut pal = Sms::new(Config {
+        model: Model::MasterSystem,
+        region: Region::Export,
+        tv: Tv::Pal,
+        rom: rom(&[]),
+        bios: None,
+    })
+    .unwrap();
+    assert_eq!(
+        [at(&mut pal, 0xF2), at(&mut pal, 0xF3), at(&mut pal, 312)],
+        [0xF2, 0xBA, 0xFF]
+    );
+}
+
+#[test]
+fn the_sega_mapper_is_driven_by_writes_to_the_top_of_ram() {
+    let mut r = vec![0u8; 4 * cart::PAGE];
+    for (p, chunk) in r.chunks_mut(cart::PAGE).enumerate() {
+        chunk.fill(p as u8 + 0x10);
+    }
+    // ld a,3; ld ($FFFF),a; ld a,($8000); ld ($C000),a; halt
+    r[..12].copy_from_slice(&[
+        0x3E, 0x03, 0x32, 0xFF, 0xFF, 0x3A, 0x00, 0x80, 0x32, 0x00, 0xC0, 0x76,
+    ]);
+    let mut m = machine(r);
+    for _ in 0..5 {
+        m.step();
+    }
+    assert_eq!(m.sys.ram[0], 0x13);
+    assert_eq!(
+        m.sys.ram[0x1FFF], 3,
+        "the write also landed in RAM, which mirrors at $E000"
+    );
+}
+
+#[test]
+fn the_pause_button_takes_the_nmi() {
+    // the NMI handler at $66 stores a marker and returns
+    let mut m = machine(rom(&[
+        (0, &[0x18, 0xFE]),
+        (0x66, &[0x3E, 0x99, 0x32, 0x00, 0xC0, 0xED, 0x45]),
+    ]));
+    m.set_key("Joy1Start", true);
+    for _ in 0..8 {
+        m.step();
+    }
+    assert_eq!(m.sys.ram[0], 0x99);
+}
+
+#[test]
+fn the_psg_makes_sound_and_the_sound_is_a_frame_long() {
+    // tone 0 period 1, volume 0: out ($7F),$81 / $00 / $90
+    let mut m = machine(rom(&[(
+        0,
+        &[
+            0x3E, 0x81, 0xD3, 0x7F, 0x3E, 0x04, 0xD3, 0x7F, 0x3E, 0x90, 0xD3, 0x7F, 0x18, 0xFE,
+        ],
+    )]));
+    m.run_frame();
+    let a = m.take_audio();
+    assert!((1590..=1610).contains(&a.len()), "{} samples", a.len());
+    assert!(a.iter().any(|s| s.abs() > 0.01));
+}
+
+#[test]
+fn a_state_resumes_bit_for_bit_and_a_bad_one_changes_nothing() {
+    let mut a = machine(frame_counter());
+    for _ in 0..4 {
+        a.run_frame();
+    }
+    let blob = a.save_state();
+    let mut b = machine(frame_counter());
+    b.load_state(&blob).unwrap();
+    for _ in 0..5 {
+        a.run_frame();
+        b.run_frame();
+    }
+    assert_eq!(a.sys.ram, b.sys.ram);
+    assert_eq!(a.cpu, b.cpu);
+    assert_eq!(a.take_audio(), b.take_audio());
+    assert_eq!(a.render_rgb().2, b.render_rgb().2);
+    let before = b.save_state();
+    for bad in [vec![1, 2, 3], blob[..blob.len() - 1].to_vec(), {
+        let mut x = blob.clone();
+        let n = x.len();
+        x[n / 2] ^= 0xFF;
+        x
+    }] {
+        assert!(b.load_state(&bad).is_err());
+        assert_eq!(
+            b.save_state(),
+            before,
+            "a refused state leaves the machine alone"
+        );
+    }
+    let mut other = machine(rom(&[(0, &[0x76])]));
+    assert!(other.load_state(&blob).is_err(), "another cartridge");
+}
+
+#[test]
+fn a_bios_is_mapped_until_the_program_turns_it_off() {
+    let mut bios = vec![0xAA; 8192];
+    // ld a,$A8; out ($3E),a; jp $0000: switch the BIOS off and jump into the cartridge
+    bios[..7].copy_from_slice(&[0x3E, 0xA8, 0xD3, 0x3E, 0xC3, 0x00, 0x00]);
+    let m = Sms::new(Config {
+        model: Model::MasterSystem,
+        region: Region::Export,
+        tv: Tv::Ntsc,
+        rom: rom(&[(0, &[0x76])]),
+        bios: Some(bios),
+    })
+    .unwrap();
+    let mut m = m;
+    assert_eq!(m.sys.peek(0), 0x3E);
+    for _ in 0..4 {
+        m.step();
+    }
+    assert_eq!(
+        m.sys.peek(0),
+        0x76,
+        "the cartridge shows after the BIOS is switched off"
+    );
+}
+
+#[test]
+fn the_game_gear_shows_its_window_and_reads_its_start_button() {
+    let mut m = Sms::new(Config {
+        model: Model::GameGear,
+        region: Region::Export,
+        tv: Tv::Ntsc,
+        rom: rom(&[]),
+        bios: None,
+    })
+    .unwrap();
+    let (w, h, rgb) = m.render_rgb();
+    assert_eq!((w, h, rgb.len()), (160, 144, 160 * 144 * 3));
+    assert_eq!(m.sys.read_io(0) & 0x80, 0x80);
+    m.set_key("Joy1Start", true);
+    assert_eq!(m.sys.read_io(0) & 0x80, 0);
+}
+
+#[test]
+fn without_a_bios_the_stack_starts_where_the_bios_leaves_it() {
+    let m = power_on(rom(&[]));
+    assert_eq!(m.cpu.sp, 0xDFF0);
+    assert_eq!(
+        m.sys.ram[0], 0xA8,
+        "the BIOS leaves its memory control copy in RAM"
+    );
+    let mut with = Sms::new(Config {
+        model: Model::MasterSystem,
+        region: Region::Export,
+        tv: Tv::Ntsc,
+        rom: rom(&[]),
+        bios: Some(vec![0; 8192]),
+    })
+    .unwrap();
+    assert_eq!(with.cpu.sp, 0, "the BIOS sets its own");
+    with.reset();
+    assert_eq!(with.cpu.sp, 0);
+}

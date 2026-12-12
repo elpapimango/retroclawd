@@ -45,6 +45,7 @@ atari-st-family = { path = "../../machines/atari/crates/families/atari-st-family
 atari-8bit-family = { path = "../../machines/atari/crates/families/atari-8bit-family", optional = true }
 neogeo-family = { path = "../../machines/snk/crates/families/neogeo-family", optional = true }
 sega-family = { path = "../../machines/sega/crates/families/sega-family", optional = true }
+sms-family = { path = "../../machines/sega/crates/families/sms-family", optional = true }
 amiga-family = { path = "../../machines/amiga/crates/families/amiga-family", optional = true }
 pcengine-family = { path = "../../machines/nec/crates/families/pcengine-family", optional = true }
 nes-family = { path = "../../machines/nintendo/crates/families/nes-family", optional = true }
@@ -72,7 +73,7 @@ amstrad = ["dep:cpc-family"]
 commodore = ["dep:c64-family", "dep:c128-family", "dep:vic20-family"]
 atari = ["dep:atari-st-family", "dep:atari-8bit-family"]
 snk = ["dep:neogeo-family"]
-sega = ["dep:sega-family"]
+sega = ["dep:sega-family", "dep:sms-family"]
 nec = ["dep:pcengine-family"]
 nintendo = ["dep:nes-family", "dep:snes-family"]
 amiga = ["dep:amiga-family"]
@@ -80,7 +81,7 @@ amiga = ["dep:amiga-family"]
 debug = [
     "debug-ui", "debug-zrcp", "debug-gdb", "debug-log", "machine/debug",
     "zx81-family?/debug", "zx-spectrum-family?/debug", "cpc-family?/debug",
-    "atari-st-family?/debug", "sega-family?/debug", "neogeo-family?/debug", "pcengine-family?/debug", "amiga-family?/debug", "nes-family?/debug", "snes-family?/debug",
+    "atari-st-family?/debug", "sega-family?/debug", "sms-family?/debug", "neogeo-family?/debug", "pcengine-family?/debug", "amiga-family?/debug", "nes-family?/debug", "snes-family?/debug",
 ]
 debug-ui = ["dep:tiny_http", "dep:pok"]
 debug-zrcp = []

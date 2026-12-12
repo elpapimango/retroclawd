@@ -7,6 +7,7 @@ publish = false
 
 [dependencies]
 nes = { path = "../../machines/nintendo/crates/machines/nes" }
+sms = { path = "../../machines/sega/crates/machines/sms" }
 snes = { path = "../../machines/nintendo/crates/machines/snes" }
 sfc = { package = "rc-sfc", version = "0.1" }
 refharness = { path = "../../tests/refharness" }

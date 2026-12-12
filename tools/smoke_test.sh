@@ -73,6 +73,8 @@ CASES=(
   "amiga-500|amiga|4000000|amiga-500 --firmware auto"
   "genesis|sega|600f|sega-genesis --firmware auto --rom romm:6761"
   "segacd|sega|3000f|sega-cd --firmware auto"
+  "sms-alexkidd|sega|300f|sega-master-system --rom romm:9371"
+  "gg-axbattler|sega|300f|sega-game-gear --rom romm:9656"
   "neogeo|snk|600f|neogeo --firmware auto --rom romm:7017"
   "pcengine-cd|nec|300f|pcengine-cd --firmware auto --disc machines/nec/software/cd/sfz.chd"
 )

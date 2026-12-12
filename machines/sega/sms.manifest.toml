@@ -1,0 +1,91 @@
+machine = "sega-master-system"
+# The games are the owner's dumps (RomM platform 118), never committed: copy or link them to $RC_ROMS/sms/ (RC_ROMS=software/roms), the
+# SHA-1 of each is in the comment above its scenario. No BIOS is used (the machine starts as the BIOS leaves it). The goldens are
+# Genesis Plus GX's pictures (scenarios/sms/capture_sms_goldens.py prints their hashes), never committed. Written 2026-12-11; this file has
+# not been run through rc-scenarios yet (not installed on that machine): `scenarios/sms/compare_frames.py` and `sweep.sh` checked the same
+# pictures pixel for pixel against the reference (the sweep over 259 games: `machines/sega/docs/sms-facts.md`).
+
+[reference]
+emulator = "genesis-plus-gx"
+version = "1.7.4"
+command = "machines/sega/scenarios/sms/capture_sms_goldens.py (libretro_run.py, system folder with no Master System BIOS used)"
+
+# S1-alexkidd-60: Alex Kidd in Miracle World (Brazil) [p1][!].sms (SHA-1 823c3051018c7acce15a7ff1d704eab5dd686a1f), the first title screen. The comparison reduces both to the colour levels each side shows (the reference expands 5/6-bit).
+[[scenario]]
+id = "S1-alexkidd-60"
+kind = "screen"
+frames = 60
+files = { rom = "sms/Alex Kidd in Miracle World (Brazil) [p1][!].sms" }
+golden = "sms/sms-alexkidd-60.png"
+golden_sha256 = "5203cd22e98be76a3fb269a501397c0e4d4e7f713b9799d1f32f0687d7b1cd54"
+compare = { mode = "similarity", max_mad = 3.5, reason = "another emulator's colour levels: the pictures are identical once reduced to the 4 levels of each channel" }
+
+# S1-alexkidd-300: Alex Kidd in Miracle World (Brazil) [p1][!].sms (SHA-1 823c3051018c7acce15a7ff1d704eab5dd686a1f), the demo. The comparison reduces both to the colour levels each side shows (the reference expands 5/6-bit).
+[[scenario]]
+id = "S1-alexkidd-300"
+kind = "screen"
+frames = 300
+files = { rom = "sms/Alex Kidd in Miracle World (Brazil) [p1][!].sms" }
+golden = "sms/sms-alexkidd-300.png"
+golden_sha256 = "7b40f72558600e2a3353a7ecebaa685894e12e6467f8ce254dc5175f5851a470"
+compare = { mode = "similarity", max_mad = 3.5, reason = "another emulator's colour levels: the pictures are identical once reduced to the 4 levels of each channel" }
+
+# S1-alien-syndrome-900: Alien Syndrome (UE) [!].sms (SHA-1 cf7a9108f13aff9ae65de7cedbd81d9fdd028810), a game with a 512-byte copier header. The comparison reduces both to the colour levels each side shows (the reference expands 5/6-bit).
+[[scenario]]
+id = "S1-alien-syndrome-900"
+kind = "screen"
+frames = 900
+files = { rom = "sms/Alien Syndrome (UE) [!].sms" }
+golden = "sms/sms-alien-syndrome-900.png"
+golden_sha256 = "da92d660cf25426065ff7114b9cae169dd0ebbe21164fc84e9291b59250528f9"
+compare = { mode = "similarity", max_mad = 3.5, reason = "another emulator's colour levels: the pictures are identical once reduced to the 4 levels of each channel" }
+
+# S1-after-burner-900: After Burner (UE) [!].sms (SHA-1 b8ae04c359671ed36efd565706e387ea9f9eacb5), scaled sprites, a copier header. The comparison reduces both to the colour levels each side shows (the reference expands 5/6-bit).
+[[scenario]]
+id = "S1-after-burner-900"
+kind = "screen"
+frames = 900
+files = { rom = "sms/After Burner (UE) [!].sms" }
+golden = "sms/sms-after-burner-900.png"
+golden_sha256 = "1fcb134e73b69217afdcd1b47cc4e84fb2bdf0d99b1fdc632a094c3e463972fc"
+compare = { mode = "similarity", max_mad = 3.5, reason = "another emulator's colour levels: the pictures are identical once reduced to the 4 levels of each channel" }
+
+# S1-action-fighter-900: Action Fighter (UE) [!].sms (SHA-1 b462246fed3cbb9dc3909a2d5befaec65d7a0014), scrolling. The comparison reduces both to the colour levels each side shows (the reference expands 5/6-bit).
+[[scenario]]
+id = "S1-action-fighter-900"
+kind = "screen"
+frames = 900
+files = { rom = "sms/Action Fighter (UE) [!].sms" }
+golden = "sms/sms-action-fighter-900.png"
+golden_sha256 = "0d831a7f550ac5d8dbedb19a356e560c7d638447029bf48fd5ee90df84028588"
+compare = { mode = "similarity", max_mad = 3.5, reason = "another emulator's colour levels: the pictures are identical once reduced to the 4 levels of each channel" }
+
+# S1-alien3-900: Alien 3 (UE) [!].sms (SHA-1 be40ffc72ee19620a8bac89d5d96bbafcefc74e7), the standard Sega mapper. The comparison reduces both to the colour levels each side shows (the reference expands 5/6-bit).
+[[scenario]]
+id = "S1-alien3-900"
+kind = "screen"
+frames = 900
+files = { rom = "sms/Alien 3 (UE) [!].sms" }
+golden = "sms/sms-alien3-900.png"
+golden_sha256 = "c362223d10d74200598375ee7f36386c253df32f7646bf730be70b665c4e0b6e"
+compare = { mode = "similarity", max_mad = 3.5, reason = "another emulator's colour levels: the pictures are identical once reduced to the 4 levels of each channel" }
+
+# S1-alien-storm-900: Alien Storm (UE) [!].sms (SHA-1 d10fd429f780ccd6e9c62a6b6447ff58faf755da), a game with a 512-byte copier header. The comparison reduces both to the colour levels each side shows (the reference expands 5/6-bit).
+[[scenario]]
+id = "S1-alien-storm-900"
+kind = "screen"
+frames = 900
+files = { rom = "sms/Alien Storm (UE) [!].sms" }
+golden = "sms/sms-alien-storm-900.png"
+golden_sha256 = "2a7988452e02d9a49991826977dd554bdfc7e72350014702c86f20b93e3ce37b"
+compare = { mode = "similarity", max_mad = 3.5, reason = "another emulator's colour levels: the pictures are identical once reduced to the 4 levels of each channel" }
+
+# S1-alf-900: ALF (UE) [!].sms (SHA-1 7706485b735f5d7f7a59c7d626b13b23e8696087), a plain 128 KB game. The comparison reduces both to the colour levels each side shows (the reference expands 5/6-bit).
+[[scenario]]
+id = "S1-alf-900"
+kind = "screen"
+frames = 900
+files = { rom = "sms/ALF (UE) [!].sms" }
+golden = "sms/sms-alf-900.png"
+golden_sha256 = "1dc6bd4a2f437bf42ae5102aa5318d37685a58751555238ff50c5306c20fa4ae"
+compare = { mode = "similarity", max_mad = 3.5, reason = "another emulator's colour levels: the pictures are identical once reduced to the 4 levels of each channel" }

@@ -1,0 +1,538 @@
+//! The Sega Master System (Mark III) and the Game Gear: a Z80 at 3.58 MHz, 8 KB of RAM, the VDP, the PSG and a cartridge, with
+//! an optional BIOS. Facts are listed in `machines/sega/docs/sms-facts.md`.
+//!
+//! Time is counted in Z80 clocks. A line is 228 clocks (342 VDP dots, a dot being 2/3 of a Z80 clock); 262 lines make an NTSC
+//! frame and 313 a PAL one. The CPU runs a whole instruction, then the chips catch up to the clock: the line's picture is
+//! drawn at its start, the line counter steps at the end of the active part and the frame interrupt is raised in the line
+//! after the picture.
+#![forbid(unsafe_code)]
+
+pub mod cart;
+pub mod sound;
+pub mod state;
+
+use cart::Cart;
+use machine::Bus;
+use sms_vdp::{Model as VdpModel, Vdp};
+use sn76489::Psg;
+use sound::{STEP_CLOCKS, Sound};
+use z80::Cpu;
+
+pub use sound::SAMPLE_RATE;
+pub use state::MAX_STATE_BYTES;
+
+pub const RAM_SIZE: usize = 0x2000;
+/// Z80 clocks in a line.
+pub const LINE_CYCLES: u32 = 228;
+pub const NTSC_CLOCK_HZ: u64 = 3_579_545;
+pub const PAL_CLOCK_HZ: u64 = 3_546_893;
+/// Where in a line the line counter steps (just after the 256 active pixels, fact V5) and where in the first line after the
+/// picture the frame flag rises (fact V6), in Z80 clocks from the start of the line.
+/// Where in a line the counter steps and the line interrupt rises. Altered Beast's split title needs it at cycle 50 or earlier and
+/// Spider-Man's play screen at 36 or later (both match Genesis Plus GX there), so the middle of 36-50 is used (fact V5).
+const LINE_EVENT_CYCLE: u32 = 43;
+const FRAME_EVENT_CYCLE: u32 = 8;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Model {
+    MasterSystem,
+    GameGear,
+}
+
+/// The region of the console: it decides what the software sees in the I/O ports that tell Japanese and export consoles apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Region {
+    Export,
+    Japan,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tv {
+    Ntsc,
+    Pal,
+}
+
+impl Tv {
+    pub fn clock_hz(self) -> u64 {
+        match self {
+            Tv::Ntsc => NTSC_CLOCK_HZ,
+            Tv::Pal => PAL_CLOCK_HZ,
+        }
+    }
+
+    pub fn lines(self) -> u16 {
+        match self {
+            Tv::Ntsc => 262,
+            Tv::Pal => 313,
+        }
+    }
+}
+
+pub struct Config {
+    pub model: Model,
+    pub region: Region,
+    pub tv: Tv,
+    pub rom: Vec<u8>,
+    /// The BIOS (8 KB; 1 KB on the Game Gear). Without one the machine starts where the BIOS leaves off.
+    pub bios: Option<Vec<u8>>,
+}
+
+/// Controller buttons, as bits of a pad byte.
+pub mod button {
+    pub const UP: u8 = 1;
+    pub const DOWN: u8 = 2;
+    pub const LEFT: u8 = 4;
+    pub const RIGHT: u8 = 8;
+    pub const ONE: u8 = 16;
+    pub const TWO: u8 = 32;
+}
+
+/// Everything on the Z80's buses.
+pub struct System {
+    pub vdp: Vdp,
+    pub psg: Psg,
+    pub sound: Sound,
+    pub ram: Vec<u8>,
+    pub cart: Cart,
+    pub bios: Option<Vec<u8>>,
+    pub pads: [u8; 2],
+    pub model: Model,
+    pub region: Region,
+    pub tv: Tv,
+    /// `$3E` (which memories are enabled) and `$3F` (the controller ports' pin directions and output levels).
+    pub mem_ctrl: u8,
+    pub io_ctrl: u8,
+    /// The Game Gear's start button and its stereo register (`$06`).
+    pub gg_start: bool,
+    pub gg_stereo: u8,
+    /// The H counter as last latched.
+    pub h_latch: u8,
+    pub line: u16,
+    pub line_cycle: u32,
+    pub line_event_done: bool,
+    pub frame_event_done: bool,
+    pub psg_acc: u32,
+    pub cycles: u64,
+    /// The pause button was pressed: the NMI is taken at the next instruction.
+    pub nmi: bool,
+    pub frame_done: bool,
+}
+
+impl System {
+    pub fn total_lines(&self) -> u16 {
+        self.tv.lines()
+    }
+
+    /// The V counter now (fact V7): it counts the lines of the picture and then jumps back so that it ends at `$FF`.
+    pub fn v_counter(&self) -> u8 {
+        let l = self.line;
+        let h = self.vdp.height();
+        let (last, jump_to) = match (self.tv, h) {
+            (Tv::Ntsc, 192) => (0xDA, 0xD5),
+            (Tv::Ntsc, _) => (0xEA, 0xE5),
+            (Tv::Pal, 192) => (0xF2, 0xBA),
+            (Tv::Pal, 224) => (0x102, 0xCA),
+            (Tv::Pal, _) => (0x10A, 0xD2),
+        };
+        if l <= last {
+            l as u8
+        } else {
+            (l - last - 1 + jump_to) as u8
+        }
+    }
+
+    /// The H counter now (fact V8): the dot number halved, with the jump from `$93` to `$E9` at the end of the line.
+    pub fn h_counter(&self) -> u8 {
+        let dot = self.line_cycle * 3 / 2;
+        let h = dot >> 1;
+        if h > 0x93 { (h + 0x55) as u8 } else { h as u8 }
+    }
+
+    fn advance(&mut self, cycles: u32) {
+        self.line_cycle += cycles;
+        self.cycles += u64::from(cycles);
+        self.psg_acc += cycles;
+        while self.psg_acc >= STEP_CLOCKS {
+            self.psg_acc -= STEP_CLOCKS;
+            self.psg.tick();
+            let ch = self.psg.channel_outputs();
+            let (mut l, mut r) = (0.0, 0.0);
+            for (c, level) in ch.iter().enumerate() {
+                // the Game Gear sends each channel to either speaker; the Master System to both
+                let (left, right) = if self.model == Model::GameGear {
+                    (
+                        self.gg_stereo >> (4 + c) & 1 != 0,
+                        self.gg_stereo >> c & 1 != 0,
+                    )
+                } else {
+                    (true, true)
+                };
+                if left {
+                    l += level;
+                }
+                if right {
+                    r += level;
+                }
+            }
+            self.sound.push(l, r);
+        }
+        loop {
+            if !self.line_event_done && self.line_cycle >= LINE_EVENT_CYCLE {
+                self.vdp.line_event(self.line);
+                self.line_event_done = true;
+            }
+            if !self.frame_event_done
+                && self.line == self.vdp.height()
+                && self.line_cycle >= FRAME_EVENT_CYCLE
+            {
+                self.vdp.frame_event();
+                self.frame_event_done = true;
+            }
+            if self.line_cycle < LINE_CYCLES {
+                break;
+            }
+            self.line_cycle -= LINE_CYCLES;
+            self.line += 1;
+            if self.line >= self.total_lines() {
+                self.line = 0;
+                self.frame_done = true;
+            }
+            self.line_event_done = false;
+            self.frame_event_done = false;
+            self.vdp.start_line(self.line);
+        }
+    }
+
+    fn cart_visible(&self) -> bool {
+        self.mem_ctrl & 0x40 == 0
+    }
+
+    fn bios_visible(&self) -> bool {
+        self.mem_ctrl & 0x08 == 0 && self.bios.is_some()
+    }
+
+    fn ram_visible(&self) -> bool {
+        self.mem_ctrl & 0x10 == 0
+    }
+
+    /// The pins of controller port `n` (0 or 1) as the software reads them: TL, TR and TH come from the output level when
+    /// the pin is an output (fact I3).
+    fn th_level(&self, port: usize) -> bool {
+        let (dir, level) = if port == 0 {
+            (0x02, 0x20)
+        } else {
+            (0x08, 0x80)
+        };
+        // an input pin is pulled high
+        self.io_ctrl & dir != 0 || self.io_ctrl & level != 0
+    }
+
+    fn port_dc(&self) -> u8 {
+        let a = self.pads[0] & 0x3F;
+        let b = self.pads[1] & 0x03;
+        let mut v = !(a | b << 6);
+        // port A's TR (bit 5) is an output when `$3F` bit 0 is clear: it then reads the level written (bit 4)
+        if self.io_ctrl & 1 == 0 {
+            v = v & !0x20 | (self.io_ctrl & 0x10) << 1;
+        }
+        v
+    }
+
+    fn port_dd(&self) -> u8 {
+        let b = (self.pads[1] >> 2) & 0x0F;
+        let mut v = !b & 0x0F | 0x30;
+        // port B's TR (bit 3) is an output when `$3F` bit 2 is clear
+        if self.io_ctrl & 4 == 0 {
+            v = v & !0x08 | (self.io_ctrl & 0x40) >> 3;
+        }
+        if self.th_level(0) {
+            v |= 0x40;
+        }
+        if self.th_level(1) {
+            v |= 0x80;
+        }
+        v
+    }
+}
+
+impl Bus for System {
+    fn read(&mut self, addr: u16) -> u8 {
+        self.peek(addr)
+    }
+
+    fn write(&mut self, addr: u16, value: u8) {
+        if addr >= 0xC000 {
+            if self.ram_visible() {
+                self.ram[usize::from(addr) & (RAM_SIZE - 1)] = value;
+            }
+            if addr >= 0xFFFC {
+                self.cart.write_register(addr, value);
+            }
+        } else if self.cart_visible() {
+            self.cart.write(addr, value);
+        }
+    }
+
+    fn read_io(&mut self, port: u16) -> u8 {
+        let p = port as u8;
+        if self.model == Model::GameGear && p <= 6 {
+            return match p {
+                0 => u8::from(!self.gg_start) << 7 | u8::from(self.region == Region::Export) << 6,
+                1 => 0x7F,
+                2 | 4 | 6 => 0xFF,
+                _ => 0,
+            };
+        }
+        match p & 0xC1 {
+            0x40 => self.v_counter(),
+            0x41 => self.h_latch,
+            0x80 => self.vdp.read_data(),
+            0x81 => self.vdp.read_status(),
+            0xC0 => self.port_dc(),
+            0xC1 => self.port_dd(),
+            _ => 0xFF,
+        }
+    }
+
+    fn write_io(&mut self, port: u16, value: u8) {
+        let p = port as u8;
+        if self.model == Model::GameGear && p <= 6 {
+            if p == 6 {
+                self.gg_stereo = value;
+            }
+            return;
+        }
+        match p & 0xC1 {
+            0x00 => self.mem_ctrl = value,
+            0x01 => {
+                self.io_ctrl = value;
+                self.h_latch = self.h_counter();
+            }
+            0x40 | 0x41 => self.psg.write(value),
+            0x80 => self.vdp.write_data(value),
+            0x81 => self.vdp.write_control(value),
+            _ => {}
+        }
+    }
+}
+
+impl System {
+    /// A side-effect-free memory read for the debugger and the CPU's own fetches.
+    pub fn peek(&self, addr: u16) -> u8 {
+        if addr >= 0xC000 {
+            return if self.ram_visible() {
+                self.ram[usize::from(addr) & (RAM_SIZE - 1)]
+            } else {
+                0xFF
+            };
+        }
+        if addr < 0x4000
+            && self.bios_visible()
+            && let Some(bios) = &self.bios
+        {
+            return bios[usize::from(addr) % bios.len()];
+        }
+        if self.cart_visible() {
+            self.cart.read(addr)
+        } else {
+            0xFF
+        }
+    }
+}
+
+pub struct Sms {
+    pub cpu: Cpu,
+    pub sys: System,
+    /// T-states of the last instruction.
+    pub last_cycles: u32,
+}
+
+impl Sms {
+    pub fn new(config: Config) -> Result<Self, String> {
+        let cart = Cart::new(config.rom)?;
+        if let Some(b) = &config.bios
+            && b.is_empty()
+        {
+            return Err("the BIOS is empty".to_string());
+        }
+        let vdp_model = match config.model {
+            Model::MasterSystem => VdpModel::Sms2,
+            Model::GameGear => VdpModel::GameGear,
+        };
+        let bios = config.bios;
+        let mut sys = System {
+            vdp: Vdp::new(vdp_model),
+            psg: Psg::new(),
+            sound: Sound::new(config.tv.clock_hz()),
+            ram: vec![0; RAM_SIZE],
+            cart,
+            // the BIOS leaves the memory control with itself and the card slot off; with no BIOS the machine starts there
+            mem_ctrl: if bios.is_some() { 0 } else { 0xA8 },
+            io_ctrl: 0xFF,
+            bios,
+            pads: [0; 2],
+            model: config.model,
+            region: config.region,
+            tv: config.tv,
+            gg_start: false,
+            gg_stereo: 0xFF,
+            h_latch: 0,
+            line: 0,
+            line_cycle: 0,
+            line_event_done: false,
+            frame_event_done: false,
+            psg_acc: 0,
+            cycles: 0,
+            nmi: false,
+            frame_done: false,
+        };
+        sys.vdp.start_line(0);
+        let mut cpu = Cpu::new();
+        if sys.bios.is_none() {
+            // the BIOS keeps a copy of the memory control value in the first byte of RAM, and games read it back (fact B1)
+            sys.ram[0] = 0xA8;
+            // the BIOS hands the cartridge a stack at the top of RAM, and games that never set their own rely on it (fact B1)
+            cpu.sp = 0xDFF0;
+        }
+        Ok(Self {
+            cpu,
+            sys,
+            last_cycles: 0,
+        })
+    }
+
+    pub fn save_state(&self) -> Vec<u8> {
+        state::save(self)
+    }
+
+    pub fn load_state(&mut self, bytes: &[u8]) -> Result<(), String> {
+        state::load(self, bytes)
+    }
+
+    /// Resets the CPU (the console's RESET button on the Mark III; the VDP and RAM are untouched).
+    pub fn reset(&mut self) {
+        self.cpu = Cpu::new();
+        if self.sys.bios.is_none() {
+            self.cpu.sp = 0xDFF0;
+        }
+    }
+
+    /// One instruction; returns its T-states.
+    pub fn step(&mut self) -> u32 {
+        if self.sys.vdp.irq() {
+            self.cpu.request_interrupt();
+        }
+        if self.sys.nmi {
+            self.sys.nmi = false;
+            self.cpu.request_nmi();
+        }
+        let t = u32::from(self.cpu.step(&mut self.sys));
+        self.sys.advance(t);
+        self.last_cycles = t;
+        t
+    }
+
+    /// One instruction and whether the frame ended in it (the line counter wrapped to the first line).
+    pub fn step_frame(&mut self) -> (u32, bool) {
+        let t = self.step();
+        let done = self.sys.frame_done;
+        self.sys.frame_done = false;
+        (t, done)
+    }
+
+    /// Runs until the current frame ends.
+    pub fn run_frame(&mut self) {
+        self.sys.frame_done = false;
+        while !self.sys.frame_done {
+            self.step();
+        }
+        self.sys.frame_done = false;
+    }
+
+    pub fn frame_cycles(&self) -> u32 {
+        u32::from(self.sys.tv.lines()) * LINE_CYCLES
+    }
+
+    pub fn set_pad(&mut self, port: usize, buttons: u8) {
+        self.sys.pads[port & 1] = buttons;
+    }
+
+    /// Sets a button by the host's key name (`Joy1Up`, `Joy2B`, `Joy1Start`...); false when the name is not a key.
+    pub fn set_key(&mut self, name: &str, pressed: bool) -> bool {
+        let Some(rest) = name.strip_prefix("Joy") else {
+            return false;
+        };
+        let (port, button) = match rest.split_at_checked(1) {
+            Some(("1", b)) => (0, b),
+            Some(("2", b)) => (1, b),
+            _ => return false,
+        };
+        let bit = match button {
+            "Up" => button::UP,
+            "Down" => button::DOWN,
+            "Left" => button::LEFT,
+            "Right" => button::RIGHT,
+            "A" => button::ONE,
+            "B" => button::TWO,
+            "Start" => {
+                // the Master System's pause button (an NMI) and the Game Gear's start button
+                if port == 0 {
+                    if self.sys.model == Model::GameGear {
+                        self.sys.gg_start = pressed;
+                    } else if pressed {
+                        self.sys.nmi = true;
+                    }
+                }
+                return true;
+            }
+            _ => return false,
+        };
+        if pressed {
+            self.sys.pads[port] |= bit;
+        } else {
+            self.sys.pads[port] &= !bit;
+        }
+        true
+    }
+
+    /// The picture: the whole 256-wide frame on the Master System, the 160 x 144 window of it on the Game Gear.
+    pub fn render_rgb(&self) -> (u32, u32, Vec<u8>) {
+        let (w, h, rgb) = self.sys.vdp.frame();
+        if self.sys.model == Model::GameGear {
+            let (x0, y0, cw, ch) = (48usize, 24usize, 160usize, 144usize);
+            let mut out = Vec::with_capacity(cw * ch * 3);
+            for y in y0..y0 + ch {
+                let row = if y < h { y } else { h - 1 };
+                out.extend_from_slice(&rgb[(row * w + x0) * 3..(row * w + x0 + cw) * 3]);
+            }
+            return (cw as u32, ch as u32, out);
+        }
+        (w as u32, h as u32, rgb.to_vec())
+    }
+
+    pub fn take_audio(&mut self) -> Vec<f32> {
+        self.sys.sound.take()
+    }
+
+    pub fn battery_ram(&self) -> Option<&[u8]> {
+        self.sys.cart.battery_ram()
+    }
+
+    pub fn set_battery_ram(&mut self, data: &[u8]) {
+        self.sys.cart.set_battery_ram(data);
+    }
+
+    /// Side-effect-free read of a named memory space: `main` (the CPU's), `vram`, `cram` (palette bytes, two a colour).
+    pub fn peek_space(&self, space: &str, addr: u64) -> Option<u8> {
+        let a = addr as usize;
+        match space {
+            "main" => Some(self.sys.peek(addr as u16)),
+            "vram" => Some(self.sys.vdp.vram()[a & 0x3FFF]),
+            "cram" => Some(self.sys.vdp.cram()[(a >> 1) & 31].to_le_bytes()[a & 1]),
+            _ => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

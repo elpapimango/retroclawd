@@ -1,0 +1,166 @@
+//! Save states: the `RCST` envelope around a bincode payload of what changes while the machine runs. The ROM and BIOS are
+//! not saved: a state carries the cartridge's CRC and loads only into the same cartridge. The host's buttons stay as they
+//! are. The input is untrusted: the envelope is checked completely and the payload decoded and checked before anything is
+//! applied, so a bad state leaves the machine as it was.
+
+use crate::{Sms, cart::CartState, sound::Sound};
+use serde::{Deserialize, Serialize};
+use sms_vdp::Vdp;
+use sn76489::Psg;
+use z80::Cpu;
+
+const MAGIC: &[u8; 4] = b"RCST";
+const MACHINE_ID: &[u8] = b"sega-master-system";
+/// The payload layout: bump when a field is added, removed or reordered.
+const SCHEMA: u16 = 1;
+pub const MAX_STATE_BYTES: usize = 16 * 1024 * 1024;
+
+#[derive(Serialize)]
+struct PayloadRef<'a> {
+    cpu: &'a Cpu,
+    vdp: &'a Vdp,
+    psg: &'a Psg,
+    sound: &'a Sound,
+    cart: CartState,
+    ram: &'a [u8],
+    bus: BusState,
+}
+
+#[derive(Deserialize)]
+struct Payload {
+    cpu: Cpu,
+    vdp: Vdp,
+    psg: Psg,
+    sound: Sound,
+    cart: CartState,
+    ram: Vec<u8>,
+    bus: BusState,
+}
+
+/// The bus's own latches and the position in the frame.
+#[derive(Serialize, Deserialize)]
+pub(crate) struct BusState {
+    pub mem_ctrl: u8,
+    pub io_ctrl: u8,
+    pub gg_stereo: u8,
+    pub h_latch: u8,
+    pub line: u16,
+    pub line_cycle: u32,
+    pub line_event_done: bool,
+    pub frame_event_done: bool,
+    pub psg_acc: u32,
+    pub cycles: u64,
+}
+
+pub fn save(m: &Sms) -> Vec<u8> {
+    let s = &m.sys;
+    let payload = PayloadRef {
+        cpu: &m.cpu,
+        vdp: &s.vdp,
+        psg: &s.psg,
+        sound: &s.sound,
+        cart: s.cart.save_state(),
+        ram: &s.ram,
+        bus: BusState {
+            mem_ctrl: s.mem_ctrl,
+            io_ctrl: s.io_ctrl,
+            gg_stereo: s.gg_stereo,
+            h_latch: s.h_latch,
+            line: s.line,
+            line_cycle: s.line_cycle,
+            line_event_done: s.line_event_done,
+            frame_event_done: s.frame_event_done,
+            psg_acc: s.psg_acc,
+            cycles: s.cycles,
+        },
+    };
+    let body = bincode::serde::encode_to_vec(&payload, bincode::config::standard())
+        .expect("a state always encodes");
+    let mut out = Vec::with_capacity(body.len() + 32);
+    out.extend_from_slice(MAGIC);
+    out.push(MACHINE_ID.len() as u8);
+    out.extend_from_slice(MACHINE_ID);
+    out.extend_from_slice(&SCHEMA.to_le_bytes());
+    out.extend_from_slice(&s.cart.identity().to_le_bytes());
+    out.extend_from_slice(&(body.len() as u64).to_le_bytes());
+    out.extend_from_slice(&crc32fast::hash(&body).to_le_bytes());
+    out.extend_from_slice(&body);
+    out
+}
+
+pub fn load(m: &mut Sms, bytes: &[u8]) -> Result<(), String> {
+    let mut at = 0usize;
+    let mut take = |n: usize| -> Result<&[u8], String> {
+        let s = bytes
+            .get(at..at.checked_add(n).ok_or("the state file is cut short")?)
+            .ok_or_else(|| "the state file is cut short".to_string())?;
+        at += n;
+        Ok(s)
+    };
+    if take(4)? != MAGIC {
+        return Err("not a retroclawd state file".to_string());
+    }
+    let id_len = take(1)?[0] as usize;
+    if take(id_len)? != MACHINE_ID {
+        return Err("the state is from another machine".to_string());
+    }
+    let schema = u16::from_le_bytes(take(2)?.try_into().unwrap());
+    if schema != SCHEMA {
+        return Err(format!(
+            "the state has layout {schema}, this build reads layout {SCHEMA}"
+        ));
+    }
+    if u32::from_le_bytes(take(4)?.try_into().unwrap()) != m.sys.cart.identity() {
+        return Err("the state was saved with another cartridge".to_string());
+    }
+    let len = u64::from_le_bytes(take(8)?.try_into().unwrap());
+    if len > MAX_STATE_BYTES as u64 {
+        return Err(format!(
+            "the state claims {len} bytes of payload (the limit is {MAX_STATE_BYTES})"
+        ));
+    }
+    let crc = u32::from_le_bytes(take(4)?.try_into().unwrap());
+    let body = take(len as usize)?;
+    if crc32fast::hash(body) != crc {
+        return Err("the state file is damaged (checksum)".to_string());
+    }
+    let limit = bincode::config::standard().with_limit::<{ MAX_STATE_BYTES }>();
+    let (p, used): (Payload, usize) = bincode::serde::decode_from_slice(body, limit)
+        .map_err(|e| format!("the state file is damaged: {e}"))?;
+    if used != body.len() {
+        return Err("the state file is damaged: bytes after the payload".to_string());
+    }
+    let damaged = |e: String| format!("the state file is damaged: {e}");
+    m.sys.cart.check_state(&p.cart)?;
+    p.vdp.check_state().map_err(|e| damaged(e.0.to_string()))?;
+    p.psg.validate().map_err(damaged)?;
+    p.sound.check_state().map_err(damaged)?;
+    let b = &p.bus;
+    if p.ram.len() != crate::RAM_SIZE
+        || b.line >= m.sys.total_lines()
+        || b.line_cycle >= crate::LINE_CYCLES + 64
+        || b.psg_acc >= 64
+    {
+        return Err(
+            "the state file is damaged: the machine's position is out of range".to_string(),
+        );
+    }
+    let s = &mut m.sys;
+    s.cart.load_state(p.cart);
+    s.vdp = p.vdp;
+    s.psg = p.psg;
+    s.sound = p.sound;
+    s.ram = p.ram;
+    s.mem_ctrl = b.mem_ctrl;
+    s.io_ctrl = b.io_ctrl;
+    s.gg_stereo = b.gg_stereo;
+    s.h_latch = b.h_latch;
+    s.line = b.line;
+    s.line_cycle = b.line_cycle;
+    s.line_event_done = b.line_event_done;
+    s.frame_event_done = b.frame_event_done;
+    s.psg_acc = b.psg_acc;
+    s.cycles = b.cycles;
+    m.cpu = p.cpu;
+    Ok(())
+}
