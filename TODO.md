@@ -16,35 +16,31 @@ Status words: **NOW** being done, **EASY** do first, **NEXT** after the easy one
   `python tools/profile_all.py` (one `samply` profile per machine and mode in `profiles/`, git-ignored; `--only TEXT` for one machine). Claude cannot
   elevate, so nothing has been profiled yet. The results become the speed work list (section 3).
 
-## 2. Easy wins, in this order
+## 2. Easy wins, in this order (the easy ones left)
 
-1. **EASY S: put NES and SNES in `tools/speed_test.py`** (`CASES`; they are reported NOT MEASURED). ROMs: `tools/fetch_romm.py software/roms/nes <id>`
-   (the smoke test uses Super Mario Bros. and Super Mario World).
-2. **EASY S: refresh the numbers in `docs/performance-profile.md`** (Atari 8-bit is listed at 83-94, now 196-213; add the Master System 1846 and
-   Game Gear 1724; the date) and `docs/bench/*.md` where they quote the program's speed rather than the crate's.
-3. **EASY S-M: the `snes-smw` smoke case reports "picture changed"** (seen 2026-12-12 on a branch that touches only Atari crates). Find out whether
-   the baseline predates the S-DSP commit `43ef913` or a picture really changed; re-record `tools/smoke/baseline.sha256` on purpose or fix the cause.
-4. **EASY S: refresh the open items in `STATUS.md` for NES/SNES.** Some are stale (SNES save states exist since `a86a5a7`; the old backlog line "new
-   machines: NES, SNES" is wrong, both run).
-5. **EASY S: emu-thread, gate `registers()`.** `apps/retroclawd/src/emu_thread.rs` (about line 1145) copies the registers every tick even when no overlay or
-   debugger is open. Only compute them when something reads them.
-6. **EASY S: emu-thread, reuse the recording frame buffer.** The recording path clones the frame out of the mutex into a new `Vec<u8>` every tick
-   (about line 1192): keep one buffer and copy into it.
-7. **EASY S: run `machines/sega/sms.manifest.toml` through `rc-scenarios`** (never run; the tool is not installed here). Fix what it finds.
-8. **EASY M: the 3 SMS and 9 Game Gear games that fail to compare** (Cosmic Spacehead, Fantastic Dizzy, Micro Machines and nine GG games fail at a
+Done 2026-12-12 (PR #67): NES and SNES in `tools/speed_test.py` (495 and 358 fps); `docs/performance-profile.md` remeasured for all 30 machines; the
+`snes-smw` smoke baseline re-recorded (a SNES timing commit of 2026-12-10 had moved the frame; the picture is right and deterministic); NES/SNES open
+items in `STATUS.md` refreshed.
+
+1. **EASY S: run `machines/sega/sms.manifest.toml` through `rc-scenarios`** (never run; build `rctools` and the release `rcdd` first: a long build). Fix
+   what it finds.
+2. **EASY M: the 3 SMS and 9 Game Gear games that fail to compare** (Cosmic Spacehead, Fantastic Dizzy, Micro Machines and nine GG games fail at a
    later frame, cause unknown): run each alone, say which side fails and why. `machines/sega/scenarios/sms/`.
-9. **EASY M: emu-thread, a spare machine for run-ahead** instead of `machine.clone()` every tick when run-ahead is on (about line 1176).
-10. **EASY M: emu-thread, batch the per-instruction break and frame-end checks** in `advance_one_frame` (about line 250). Do 5, 6 and 9 first and
-    measure; do this one only if a capture shows it. It must not change emulated timing.
+3. **EASY S: look at the profiles** the owner records (section 1) and turn them into the list in section 3.
 
-Items 5, 6, 9, 10 come from a review the owner pasted on 2026-12-11 (the audio queue as a `Mutex<VecDeque<f32>>` is on purpose; the review's note about a
-plugin ABI is stale since the machines were linked in on 2026-11-22). The JIT in that review is **HELD** (section 5).
+Emu-thread items from the review the owner pasted on 2026-12-11 are **NEXT, only if a profile shows them** (checked 2026-12-12: `registers()`, the recording
+frame copy and the run-ahead clone each run once a frame, not once an instruction, so they cost microseconds of a 16 ms frame; the Master System takes 0.5 ms
+a frame in the machine alone and 0.54 ms through `rcd`, so the host path adds under 10 %): gate `registers()` (`apps/retroclawd/src/emu_thread.rs`, about line
+1145; four readers: overlay, diagnostics, PC/SP for the tape, the debugger); reuse the recording frame buffer (about line 1192); a spare machine for run-ahead
+instead of `machine.clone()` (about line 1176); batch the per-instruction break and frame-end checks in `advance_one_frame` (about line 250; must not
+change emulated timing). The audio queue as a `Mutex<VecDeque<f32>>` is on purpose; the review's plugin-ABI note is stale since 2026-11-22. The JIT in that
+review is **HELD** (section 5).
 
 ## 3. Speed work (after the profiles)
 
-- Thinnest now (2026-12-12, `tools/speed_test.py`, fastest of 3): Amiga 1200 accurate 113, Amiga 500 about 200, Atari 8-bit 196-213, Sega CD about 320,
-  Atari ST 470-534, Genesis about 530, Neo Geo 590, PC Engine 636, C64/C128 about 590, VIC-20 1090, CPC 2300-2480, Spectrum 4255-4724, ZX81 6522,
-  Master System 1846, Game Gear 1724. All pass 60. Not measured: a window, games under load, NES, SNES.
+- Thinnest now (2026-12-12, `tools/speed_test.py`, fastest of 3; the full table is in `docs/performance-profile.md`): Amiga 1200 accurate 108, Amiga 500
+  about 190, Atari 8-bit 207-213, Sega CD about 300, SNES 358, Atari ST about 440-500, Genesis about 500, NES 495. All pass 60. Not measured: a window,
+  games under load.
 - Do the machines in that order, each from its profile, each change proved by an identical picture and audio hash (the Atari 8-bit work of 2026-12-12 is the
   pattern: `machines/atari/crates/machines/atari-8bit/examples/timing.rs` prints the hash and the ms a frame; each shortcut has a test against the old code).
 - Atari 8-bit has about 5 ms a frame left: POKEY about 1 ms (`chips/pokey`, timers and noise per clock), GTIA video, ANTIC.
