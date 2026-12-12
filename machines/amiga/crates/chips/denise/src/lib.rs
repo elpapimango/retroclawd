@@ -526,6 +526,53 @@ impl Denise {
             self.sprites.collide(&sp[k], shown, self.dual());
         }
         let mut out = [[0u8; 3]; 4];
+        // Without hold-and-modify a pixel's colour depends only on its index, the sprite in front and whether it is in the window, so
+        // a neighbour that has all three the same (a lores pixel is drawn twice, a flat area is many) is not worked out again.
+        let pure = !self.ham_mode();
+        for i in 0..4 {
+            if pure
+                && i > 0
+                && display[i] == display[i - 1]
+                && idx[i] == idx[i - 1]
+                && sp[i / 2].front == sp[(i - 1) / 2].front
+            {
+                out[i] = out[i - 1];
+                continue;
+            }
+            let pf = if display[i] { idx[i] } else { 0 };
+            out[i] = self.compose(pf, sp[i / 2].front, display[i]);
+        }
+        out
+    }
+
+    /// `colour_clock` as it was before pixels reused a neighbour's colour: the test's yardstick.
+    #[cfg(test)]
+    fn colour_clock_reference(&mut self, display: [bool; 4]) -> [[u8; 3]; 4] {
+        let hires = self.hires();
+        let p0 = self.px / 2;
+        let idx = [
+            self.next_pixel_index_reference(hires),
+            self.next_pixel_index_reference(hires),
+            self.next_pixel_index_reference(hires),
+            self.next_pixel_index_reference(hires),
+        ];
+        let mut sp: [SpriteSample; 2] = if self.sprites_enabled {
+            [self.sprites.sample(p0), self.sprites.sample(p0 + 1)]
+        } else {
+            [SpriteSample::default(); 2]
+        };
+        if self.clip_sprites && !(self.bplcon0 & 1 != 0 && self.bplcon3 & 2 != 0) {
+            for k in 0..2 {
+                if !display[2 * k] {
+                    sp[k] = SpriteSample::default();
+                }
+            }
+        }
+        for k in 0..2 {
+            let shown = if display[2 * k] { idx[2 * k] } else { 0 };
+            self.sprites.collide(&sp[k], shown, self.dual());
+        }
+        let mut out = [[0u8; 3]; 4];
         for i in 0..4 {
             let pf = if display[i] { idx[i] } else { 0 };
             out[i] = self.compose(pf, sp[i / 2].front, display[i]);
@@ -587,6 +634,53 @@ mod tests {
                 assert_eq!(fast, slow, "case {case} colour clock {cc}");
                 assert_eq!((a.px, a.active, a.started), (b.px, b.active, b.started));
                 assert_eq!(a.pending.len(), b.pending.len());
+            }
+        }
+    }
+
+    #[test]
+    fn colour_clock_equals_the_version_without_colour_reuse_in_every_mode() {
+        let mut seed = 0x9E37_79B9_7F4A_7C15u64;
+        let mut next = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        for case in 0..400 {
+            let mut a = Denise::new();
+            a.set_aga(case % 4 == 0);
+            let bplcon0 = (next() as u16 & 0x8E00) | (((next() % 7) as u16) << 12);
+            a.write_bplcon0(bplcon0);
+            a.write_bplcon1(next() as u16);
+            a.write_bplcon2(next() as u16 & 0x7F);
+            for c in 0..32 {
+                a.write_color(c, next() as u16 & 0xFFF);
+            }
+            a.start_line();
+            let mut b = a.clone();
+            for cc in 0..30u16 {
+                if next() % 3 != 0 {
+                    for plane in 0..6u8 {
+                        let w = [next() as u16, next() as u16];
+                        let w = if next() % 2 == 0 { [w[0]; 2] } else { w };
+                        a.feed_bitplane_words(plane, &w[..1]);
+                        b.feed_bitplane_words(plane, &w[..1]);
+                    }
+                    a.group_complete(cc);
+                    b.group_complete(cc);
+                }
+                let display = [
+                    next() % 5 != 0,
+                    next() % 5 != 0,
+                    next() % 5 != 0,
+                    next() % 5 != 0,
+                ];
+                assert_eq!(
+                    a.colour_clock(display),
+                    b.colour_clock_reference(display),
+                    "case {case} clock {cc}"
+                );
             }
         }
     }

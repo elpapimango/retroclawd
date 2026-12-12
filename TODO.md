@@ -46,7 +46,7 @@ Done 2026-12-12: Atari 8-bit GTIA/ANTIC (PR #65); VIC-20 key matrix (accurate +3
 In the order of the thinnest machines first (the share of the profile, the function):
 
 1. **Amiga** (`denise` 32-50 % of the time; done 2026-12-12: `next_pixel_indices` runs four pixels a plane at a time, A1200 121 -> 140 fps fast and 101 -> 116 accurate,
-   A500 about +4 %, A500+ +8 %, picture and sound identical; left: the rest of `colour_clock`, sprites and the colour lookup): was `Denise::next_pixel_index` 18 %, `colour_clock` 9 % (A1200 accurate); then `amiga::bus` `chip_cycle`, `decode`,
+   A500 about +4 %, A500+ +8 %, picture and sound identical; then `colour_clock` reuses a neighbouring pixel's colour: A1200 140 -> 153 / 116 -> 128, A500 198 -> 215, A500+ 204 -> 219. Paula `advance` already returns at once for idle channels, nothing to win there. Left: `Bus::chip_cycle`/`decode`/`read`, 12 %): was `Denise::next_pixel_index` 18 %, `colour_clock` 9 % (A1200 accurate); then `amiga::bus` `chip_cycle`, `decode`,
    `read` 12 %, Paula `Audio::advance` 3 %. Pixel output is the whole story; look at doing it per run of pixels and not per colour clock.
 2. **Atari 8-bit** (ANTIC 40 %, POKEY 15 %, GTIA 16 %): `Antic::fetch_slot` 9 %, `Antic::pixel_with` 9 % (still per pixel), `Pokey::timer_clock` 10 %,
    `Gtia::compose` 7 % (the player/missile case), `tick_color_clock_with_next` 5 %.
@@ -71,10 +71,12 @@ machines where it was measured, except on the smallest ones (item 11).
 
 ## 4. Next (medium and large, after the easy ones)
 
-- **NEXT M: a structured `--help`** (owner, 2026-12-11). Global options only in `rcd --help`; what a machine supports in `rcd <machine> --help` (a ZX81
-  has no `--disk`, an NES no `--tape`, a CPC464 no hard disk or CD). Headed, underlined groups like `eza` (Global, Video, Audio, Input, Media, Debugging,
-  Scripting). Checked 2026-12-12: not done (`rcd nes --help` lists 58 options including `--tape`, `--disk`, `--acsi-save`; `cpc464` 62).
-  Needs a pass over every clap flag: which machines take it.
+- **DONE 2026-12-12 (first pass): a structured `--help`** (owner, 2026-12-11). `rcd --help` shows the global options in underlined sections (Machine and
+  settings, Media, Window and picture, Keyboard and controls, Headless and scripted runs, Debugging, Information), each option with the first sentence of
+  its text, and the list of machines; `rcd <machine> --help` adds that machine's own options and leaves out the media options it takes no media for (no
+  `--tape` or `--disk` for the NES, no `--printer-out` outside the Commodores); `--help-long` is clap's full text. Code: `HELP_SECTIONS`,
+  `render_compact_help`, `hide_media_the_machine_lacks` in `apps/retroclawd/src/lib.rs`. Left: the media a family does not declare in `media_kinds` is
+  hidden too (check each family's list is complete), the debug build's own sections, shorter option texts (some are paragraphs), `-h` against `--help`.
 - **NEXT M: Master System and Game Gear, the pictures.** 96 SMS and 52 GG games differ from Genesis Plus GX at one of frames 120/400/900
   (`machines/sega/docs/sms-facts.md`, `scenarios/sms/summarize.py`). Interrupt placement is the main suspect (no single fixed cycle fits all games:
   Altered Beast needs the line event at 50 or earlier, Spider-Man 36 or later; 43 is used), then boot-timing drift at frame 120 (Sonic 2, Great Golf,
