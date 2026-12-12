@@ -28,7 +28,9 @@ pub const NTSC_CLOCK_HZ: u64 = 3_579_545;
 pub const PAL_CLOCK_HZ: u64 = 3_546_893;
 /// Where in a line the line counter steps (just after the 256 active pixels, fact V5) and where in the first line after the
 /// picture the frame flag rises (fact V6), in Z80 clocks from the start of the line.
-const LINE_EVENT_CYCLE: u32 = 172;
+/// Where in a line the counter steps and the line interrupt rises. Any value from 0 to about 52 matches Genesis Plus GX on Altered
+/// Beast's split title (from 54 on it does not), so the middle of the range is used (fact V5).
+const LINE_EVENT_CYCLE: u32 = 24;
 const FRAME_EVENT_CYCLE: u32 = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -385,8 +387,15 @@ impl Sms {
             frame_done: false,
         };
         sys.vdp.start_line(0);
+        let mut cpu = Cpu::new();
+        if sys.bios.is_none() {
+            // the BIOS keeps a copy of the memory control value in the first byte of RAM, and games read it back (fact B1)
+            sys.ram[0] = 0xA8;
+            // the BIOS hands the cartridge a stack at the top of RAM, and games that never set their own rely on it (fact B1)
+            cpu.sp = 0xDFF0;
+        }
         Ok(Self {
-            cpu: Cpu::new(),
+            cpu,
             sys,
             last_cycles: 0,
         })
@@ -403,6 +412,9 @@ impl Sms {
     /// Resets the CPU (the console's RESET button on the Mark III; the VDP and RAM are untouched).
     pub fn reset(&mut self) {
         self.cpu = Cpu::new();
+        if self.sys.bios.is_none() {
+            self.cpu.sp = 0xDFF0;
+        }
     }
 
     /// One instruction; returns its T-states.

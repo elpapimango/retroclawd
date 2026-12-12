@@ -9,7 +9,8 @@ fn rom(parts: &[(usize, &[u8])]) -> Vec<u8> {
     r
 }
 
-fn machine(rom: Vec<u8>) -> Sms {
+/// A machine as it is at power on.
+fn power_on(rom: Vec<u8>) -> Sms {
     Sms::new(Config {
         model: Model::MasterSystem,
         region: Region::Export,
@@ -18,6 +19,13 @@ fn machine(rom: Vec<u8>) -> Sms {
         bios: None,
     })
     .unwrap()
+}
+
+/// A machine whose first RAM byte is cleared, for the programs that use `$C000` as a scratch byte.
+fn machine(rom: Vec<u8>) -> Sms {
+    let mut m = power_on(rom);
+    m.sys.ram[0] = 0;
+    m
 }
 
 /// The program that turns the display and the frame interrupt on and counts frame interrupts in RAM `$C000`.
@@ -255,4 +263,25 @@ fn the_game_gear_shows_its_window_and_reads_its_start_button() {
     assert_eq!(m.sys.read_io(0) & 0x80, 0x80);
     m.set_key("Joy1Start", true);
     assert_eq!(m.sys.read_io(0) & 0x80, 0);
+}
+
+#[test]
+fn without_a_bios_the_stack_starts_where_the_bios_leaves_it() {
+    let m = power_on(rom(&[]));
+    assert_eq!(m.cpu.sp, 0xDFF0);
+    assert_eq!(
+        m.sys.ram[0], 0xA8,
+        "the BIOS leaves its memory control copy in RAM"
+    );
+    let mut with = Sms::new(Config {
+        model: Model::MasterSystem,
+        region: Region::Export,
+        tv: Tv::Ntsc,
+        rom: rom(&[]),
+        bios: Some(vec![0; 8192]),
+    })
+    .unwrap();
+    assert_eq!(with.cpu.sp, 0, "the BIOS sets its own");
+    with.reset();
+    assert_eq!(with.cpu.sp, 0);
 }
