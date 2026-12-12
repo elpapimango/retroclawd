@@ -113,12 +113,14 @@ impl Sprites {
         self.armed[n]
     }
 
+    // `max(1).min(4)` and not `clamp(1, 4)`: the generic clamp was not inlined and showed as 3-5 % of the profile (it runs for every sprite at every pixel)
+    #[allow(clippy::manual_clamp)]
     fn value(&self, n: usize, px: i32) -> u8 {
         if !self.armed[n] {
             return 0;
         }
         let k = px - self.hstart(n) - X_OFFSET;
-        if !(0..16 * i32::from(self.width[n].clamp(1, 4))).contains(&k) {
+        if !(0..16 * i32::from(self.width[n].max(1).min(4))).contains(&k) {
             return 0;
         }
         let (w, bit) = ((k / 16) as usize, 15 - (k % 16) as u32);

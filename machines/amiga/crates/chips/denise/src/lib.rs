@@ -214,10 +214,12 @@ impl Denise {
     }
 
     #[must_use]
+    #[inline]
     pub fn hires(&self) -> bool {
         self.bplcon0 & 0x8000 != 0
     }
 
+    #[inline]
     fn planes(&self) -> usize {
         if self.aga && self.bplcon0 & 0x10 != 0 {
             return 8;
@@ -289,8 +291,23 @@ impl Denise {
         let span = 1i32 << shift;
         let px0 = self.px;
         for pl in 0..8 {
-            if !self.active[pl] && self.pending.iter().all(|p| p.start[pl] > px0 + 3) {
-                continue;
+            if !self.pending.iter().any(|p| p.start[pl] <= px0 + 3) {
+                if !self.active[pl] {
+                    continue;
+                }
+                // Nothing arrives for this plane within the four pixels: when all four are inside the data it is shifting, they are four
+                // bits of it (the usual case); a pixel past the end, or before the start, takes the general path below.
+                let k0 = px0 - self.started[pl];
+                let total = i32::from(self.shift_n[pl]) << shift;
+                if k0 >= 0 && k0 + 3 < total {
+                    for (t, slot) in out.iter_mut().enumerate() {
+                        let k = k0 + t as i32;
+                        let (w, k) = (((k >> shift) as usize).min(3), k & (span - 1));
+                        let bit = if hires { k } else { k >> 1 };
+                        *slot |= usize::from(self.shift[pl][w] >> (15 - bit) & 1) << pl;
+                    }
+                    continue;
+                }
             }
             for (t, slot) in out.iter_mut().enumerate() {
                 let px = px0 + t as i32;
@@ -366,10 +383,12 @@ impl Denise {
         idx
     }
 
+    #[inline]
     fn dual(&self) -> bool {
         self.bplcon0 & 0x0400 != 0
     }
 
+    #[inline]
     fn ham_mode(&self) -> bool {
         self.bplcon0 & 0x0800 != 0
     }
@@ -521,9 +540,13 @@ impl Denise {
                 }
             }
         }
+        let dual = self.dual();
         for k in 0..2 {
-            let shown = if display[2 * k] { idx[2 * k] } else { 0 };
-            self.sprites.collide(&sp[k], shown, self.dual());
+            // with no sprite at the pixel only dual playfield mode can collide (`Sprites::collide` returns at once otherwise)
+            if dual || sp[k].present != [false; 4] {
+                let shown = if display[2 * k] { idx[2 * k] } else { 0 };
+                self.sprites.collide(&sp[k], shown, dual);
+            }
         }
         let mut out = [[0u8; 3]; 4];
         // Without hold-and-modify a pixel's colour depends only on its index, the sprite in front and whether it is in the window, so
