@@ -27,6 +27,13 @@ machine's own rate (59.9227 Hz NTSC).
 Targets (every machine at least 60 fps, real time 1.0x, worst frame under 16 ms): **met**, with the worst frame 11x under the budget (1.406 ms, one
 outlier of three runs; the others stay under 1 ms).
 
+## Through the program (`rcd --headless`, `tools/speed_test.py`, 2026-12-12)
+
+The numbers above are the machine crate alone and drain the audio every frame. Through `rcd sega-master-system --headless` (nothing drains the audio there) the
+first measurement was **63 fps**: the sound buffer trimmed its oldest sample on every new sample once it held three seconds, moving about 1 MB each time
+(15 ms a frame). Fixed the same day (the buffer is trimmed in blocks; test `an_undrained_buffer_stays_bounded_and_cheap`): **1846 fps** Master System and
+**1724 fps** Game Gear through the program, fastest of 3 runs of 600 frames. The lesson: measure through the program, not only the crate.
+
 ## The reference, for context only
 
 Genesis Plus GX 1.7.4 on the same Alex Kidd run: 3208 fps (53.5x), including the harness's per-frame hashing, so it is about 1.7x faster than

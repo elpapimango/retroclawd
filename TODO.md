@@ -16,7 +16,7 @@ Status labels:
 ## Next up (2026-12-01)
 
 - **Speed requirement (owner, 2026-12-08): every machine runs at 60 frames a second or more.** Check: `python tools/speed_test.py` on a release `rcd`.
-  All 28 machines pass headless on the Ryzen 9 5900HX (`docs/performance-profile.md`). Thinnest: Amiga 1200 accurate (75), Atari 8-bit (83-94). Not
+  All 30 machines pass headless on the Ryzen 9 5900HX (`docs/performance-profile.md`; remeasured 2026-12-12 with `tools/speed_test.py`). Thinnest: Amiga 1200 accurate (113), Atari 8-bit (141-145), Amiga 500 (about 200); NES and SNES are not in the script yet. Not
   measured: a window, games under load.
 - **Speed work, next:** Atari 8-bit (83-94 frames a second for a 1.8 MHz 6502: profile it), then pixel output (Amiga A1200, Atari ST `Shifter::draw`,
   Mega Drive line renderer). Sprites and the per-instruction app work are done (2026-12-08). CPU cores are only 3-12 % of a machine's time.
