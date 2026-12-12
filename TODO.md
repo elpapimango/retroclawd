@@ -74,7 +74,7 @@ machines where it was measured, except on the smallest ones (item 11).
 - **DONE 2026-12-12 (first pass): a structured `--help`** (owner, 2026-12-11). `rcd --help` shows the global options in underlined sections (Machine and
   settings, Media, Window and picture, Keyboard and controls, Headless and scripted runs, Debugging, Information), each option with the first sentence of
   its text, and the list of machines; `rcd <machine> --help` adds that machine's own options and leaves out the media options it takes no media for (no
-  `--tape` or `--disk` for the NES, no `--printer-out` outside the Commodores); `--help-long` is clap's full text. Code: `HELP_SECTIONS`,
+  `--tape` or `--disk` for the NES, no `--printer-out` outside the Commodores); `--help-long` is clap's full text. Media options show only in a machine's help (after its own options), not in `rcd --help`; the machine list there is the `--list-machine` text. Code: `HELP_SECTIONS`,
   `render_compact_help`, `hide_media_the_machine_lacks` in `apps/retroclawd/src/lib.rs`. Media lists checked 2026-12-12: every family declares what it takes (CPC by
   model, C64 and C128 refuse snapshots, the Spectrum's cartridge is only an extension map); `every_machine_declares_the_media_it_takes` pins them. `--acsi-save`
   is shown for the Atari ST machines only and `--cartridge-save` (EasyFlash) for the C64. Left: the debug build's own sections, shorter option texts (some are
