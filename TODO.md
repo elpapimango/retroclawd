@@ -46,7 +46,7 @@ Done 2026-12-12: Atari 8-bit GTIA/ANTIC (PR #65); VIC-20 key matrix (accurate +3
 In the order of the thinnest machines first (the share of the profile, the function):
 
 1. **Amiga** (`denise` 32-50 % of the time; done 2026-12-12: `next_pixel_indices` runs four pixels a plane at a time, A1200 121 -> 140 fps fast and 101 -> 116 accurate,
-   A500 about +4 %, A500+ +8 %, picture and sound identical; left: the rest of `colour_clock`, sprites and the colour lookup): was `Denise::next_pixel_index` 18 %, `colour_clock` 9 % (A1200 accurate); then `amiga::bus` `chip_cycle`, `decode`,
+   A500 about +4 %, A500+ +8 %, picture and sound identical; then `colour_clock` reuses a neighbouring pixel's colour: A1200 140 -> 153 / 116 -> 128, A500 198 -> 215, A500+ 204 -> 219. Paula `advance` already returns at once for idle channels, nothing to win there. Left: `Bus::chip_cycle`/`decode`/`read`, 12 %): was `Denise::next_pixel_index` 18 %, `colour_clock` 9 % (A1200 accurate); then `amiga::bus` `chip_cycle`, `decode`,
    `read` 12 %, Paula `Audio::advance` 3 %. Pixel output is the whole story; look at doing it per run of pixels and not per colour clock.
 2. **Atari 8-bit** (ANTIC 40 %, POKEY 15 %, GTIA 16 %): `Antic::fetch_slot` 9 %, `Antic::pixel_with` 9 % (still per pixel), `Pokey::timer_clock` 10 %,
    `Gtia::compose` 7 % (the player/missile case), `tick_color_clock_with_next` 5 %.
