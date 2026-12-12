@@ -13,6 +13,9 @@ const GAIN: f32 = 0.25;
 const DC_POLE: f32 = 0.9994;
 /// Samples kept when nobody drains the machine (about three seconds).
 const MAX_SAMPLES: usize = 2 * 3 * SAMPLE_RATE as usize;
+/// How far past `MAX_SAMPLES` the buffer may grow before the oldest are dropped, so that dropping moves the buffer once in a while and
+/// not once per sample (a headless run never drains it, and trimming every sample cost 15 ms a frame).
+const TRIM_SLACK: usize = MAX_SAMPLES / 4;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Sound {
@@ -56,7 +59,7 @@ impl Sound {
             }
             self.sum = [0.0; 2];
             self.count = 0;
-            if self.out.len() > MAX_SAMPLES {
+            if self.out.len() > MAX_SAMPLES + TRIM_SLACK {
                 self.out.drain(..self.out.len() - MAX_SAMPLES);
             }
         }
@@ -67,7 +70,7 @@ impl Sound {
     }
 
     pub fn check_state(&self) -> Result<(), String> {
-        if self.out.len() > MAX_SAMPLES + 2
+        if self.out.len() > MAX_SAMPLES + TRIM_SLACK + 2
             || self.count > 64
             || self.acc >= self.clock_hz + (1 << 20)
         {
@@ -109,5 +112,30 @@ mod tests {
             "the AC coupling removes the constant: {last}"
         );
         assert!(out.iter().skip(1).step_by(2).all(|r| *r == 0.0));
+    }
+
+    #[test]
+    fn an_undrained_buffer_stays_bounded_and_cheap() {
+        // twelve seconds of PSG steps with nobody taking the samples (a headless run, a stalled audio device)
+        let mut s = Sound::new(3_579_545);
+        let steps = 12 * 3_579_545 / u64::from(STEP_CLOCKS);
+        let start = std::time::Instant::now();
+        for _ in 0..steps {
+            s.push(1.0, 0.0);
+        }
+        let took = start.elapsed();
+        assert!(
+            s.check_state().is_ok(),
+            "the buffer holds {} samples",
+            s.out.len()
+        );
+        assert!(
+            s.out.len() >= MAX_SAMPLES,
+            "the newest three seconds are kept"
+        );
+        assert!(
+            took.as_secs_f64() < 2.0,
+            "{steps} steps took {took:?}: trimming must not move the whole buffer per sample"
+        );
     }
 }
