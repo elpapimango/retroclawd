@@ -75,8 +75,10 @@ machines where it was measured, except on the smallest ones (item 11).
   settings, Media, Window and picture, Keyboard and controls, Headless and scripted runs, Debugging, Information), each option with the first sentence of
   its text, and the list of machines; `rcd <machine> --help` adds that machine's own options and leaves out the media options it takes no media for (no
   `--tape` or `--disk` for the NES, no `--printer-out` outside the Commodores); `--help-long` is clap's full text. Code: `HELP_SECTIONS`,
-  `render_compact_help`, `hide_media_the_machine_lacks` in `apps/retroclawd/src/lib.rs`. Left: the media a family does not declare in `media_kinds` is
-  hidden too (check each family's list is complete), the debug build's own sections, shorter option texts (some are paragraphs), `-h` against `--help`.
+  `render_compact_help`, `hide_media_the_machine_lacks` in `apps/retroclawd/src/lib.rs`. Media lists checked 2026-12-12: every family declares what it takes (CPC by
+  model, C64 and C128 refuse snapshots, the Spectrum's cartridge is only an extension map); `every_machine_declares_the_media_it_takes` pins them. `--acsi-save`
+  is shown for the Atari ST machines only and `--cartridge-save` (EasyFlash) for the C64. Left: the debug build's own sections, shorter option texts (some are
+  paragraphs), `-h` against `--help`.
 - **NEXT M: Master System and Game Gear, the pictures.** 96 SMS and 52 GG games differ from Genesis Plus GX at one of frames 120/400/900
   (`machines/sega/docs/sms-facts.md`, `scenarios/sms/summarize.py`). Interrupt placement is the main suspect (no single fixed cycle fits all games:
   Altered Beast needs the line event at 50 or earlier, Spider-Man 36 or later; 43 is used), then boot-timing drift at frame 120 (Sonic 2, Great Golf,
