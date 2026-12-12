@@ -1436,6 +1436,25 @@ fn has_arg(cmd: &Command, id: &str) -> bool {
     cmd.get_arguments().any(|arg| arg.get_id() == id)
 }
 
+/// Hides the options that exist for one family's machines only (the serial-bus printer, the EasyFlash cartridge file, the ACSI hard
+/// disks), for every other machine.
+fn hide_options_of_other_machines(mut cmd: Command, machine_id: &str) -> Command {
+    let commodore = machine_id.starts_with("c64")
+        || machine_id.starts_with("c128")
+        || machine_id.starts_with("vic20");
+    let atari_st = matches!(machine_id, "atari-st" | "atari-ste" | "atari-mega-st");
+    for (id, applies) in [
+        ("printer_out", commodore),
+        ("cartridge_save", machine_id.starts_with("c64")),
+        ("acsi_save", atari_st),
+    ] {
+        if !applies && has_arg(&cmd, id) {
+            cmd = cmd.mut_arg(id, |arg| arg.hide(true));
+        }
+    }
+    cmd
+}
+
 /// `cmd` for printing `--help` of a machine: the media options the machine takes no such media for are left out.
 fn hide_media_the_machine_lacks(mut cmd: Command, media_kinds: &[MediaKind]) -> Command {
     for kind in [
@@ -2358,10 +2377,7 @@ pub fn run() -> ExitCode {
             && let Some(profile) = report.profiles.iter().find(|p| p.machine_id == id)
         {
             cmd = hide_media_the_machine_lacks(cmd, &profile.media_kinds);
-            // the serial-bus printer is the Commodore machines' alone
-            if !id.starts_with("c64") && !id.starts_with("c128") && !id.starts_with("vic20") {
-                cmd = cmd.mut_arg("printer_out", |arg| arg.hide(true));
-            }
+            cmd = hide_options_of_other_machines(cmd, id);
         }
         // Only the program's own line of the version summary: the machines are listed below, and `--version` gives every build.
         let summary = version::summary(machine_report.as_ref().ok());
@@ -3707,6 +3723,69 @@ fn run_headless(
 
 #[cfg(test)]
 mod tests {
+    /// What each machine declares it takes. `--help` lists the media options by this, so a family that starts taking another kind of
+    /// media (or stops) must change its declaration and this table together, or its option vanishes from (or lingers in) the help.
+    #[test]
+    fn every_machine_declares_the_media_it_takes() {
+        use MediaKind::{Cartridge, Disk, Program, RomSet, Snapshot, Tape};
+        let other = || MediaKind::Other("disc-path".to_string());
+        let table: Vec<(&str, Vec<MediaKind>)> = vec![
+            ("amiga-500", vec![Disk]),
+            ("amiga-500plus", vec![Disk]),
+            ("amiga-1200", vec![Disk]),
+            ("atari-800", vec![Program, Disk, Tape, Cartridge]),
+            ("atari-800xl", vec![Program, Disk, Tape, Cartridge]),
+            ("atari-st", vec![Disk, Cartridge, Program]),
+            ("atari-ste", vec![Disk, Cartridge, Program]),
+            ("atari-mega-st", vec![Disk, Cartridge, Program]),
+            ("c128", vec![Program, Disk]),
+            ("c64", vec![Program, RomSet, Tape, Disk, Cartridge]),
+            ("vic20", vec![Program, Tape, Disk, Cartridge]),
+            ("cpc464", vec![Tape, Snapshot, Program]),
+            ("cpc6128", vec![Tape, Disk, Snapshot, Program]),
+            ("gx4000", vec![Snapshot, Cartridge, Program]),
+            ("nes", vec![Cartridge]),
+            ("snes", vec![Cartridge]),
+            ("neogeo", vec![Cartridge]),
+            ("pcengine", vec![Cartridge]),
+            ("pcengine-cd", vec![other()]),
+            ("sega-genesis", vec![Cartridge]),
+            ("sega-cd", vec![other()]),
+            ("sega-master-system", vec![Cartridge]),
+            ("sega-game-gear", vec![Cartridge]),
+            ("zx-spectrum", vec![Snapshot, Tape, Program, Disk]),
+            ("zx81", vec![Snapshot, Tape]),
+        ];
+        let Ok(report) = family_bridge::startup_report() else {
+            return;
+        };
+        for (id, expected) in table {
+            // a build of one kind of machine (`rcdh`, `rcdc`, `rcda`) has only some of them
+            let Some(profile) = report.profiles.iter().find(|p| p.machine_id == id) else {
+                continue;
+            };
+            let mut declared = profile.media_kinds.clone();
+            let mut expected = expected;
+            declared.sort_by_key(|k| format!("{k:?}"));
+            expected.sort_by_key(|k| format!("{k:?}"));
+            assert_eq!(declared, expected, "{id}");
+        }
+    }
+
+    #[test]
+    fn options_of_one_family_are_hidden_for_the_others() {
+        let text = |id: &str| {
+            let cmd = hide_options_of_other_machines(build_command(None, &[]), id);
+            render_compact_help(&cmd, None)
+        };
+        assert!(text("c64").contains("--printer-out"));
+        assert!(text("c64").contains("--cartridge-save"));
+        assert!(!text("nes").contains("--printer-out"));
+        assert!(!text("vic20").contains("--cartridge-save"));
+        assert!(text("atari-st").contains("--acsi-save"));
+        assert!(!text("amiga-500").contains("--acsi-save"));
+    }
+
     #[test]
     fn the_compact_help_groups_the_options_and_leaves_out_media_a_machine_lacks() {
         let cmd = hide_media_the_machine_lacks(build_command(None, &[]), &[MediaKind::Cartridge]);
