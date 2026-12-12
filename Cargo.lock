@@ -5678,6 +5678,7 @@ dependencies = [
  "nes",
  "rc-sfc",
  "refharness",
+ "sms",
  "snes",
 ]
 

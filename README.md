@@ -30,7 +30,7 @@ Machines:
 | Commodore | VIC-20; C64, C128 (8502 and Z80, 40/80 columns), 1541/1570/1571/1581 drives | 6502, 6510/8502, Z80 |
 | Atari | 800/800XL/65XE/130XE; ST, Mega ST, STE (floppies, ACSI hard disks, Blitter, DMA sound) | 6502, 68000 |
 | Amiga | Amiga 500 and 1200 (early: Kickstart 1.3 boots to the insert-disk screen; no disk DMA, sound, keyboard or mouse yet, see `machines/amiga/README.md`) | 68000 |
-| Sega | Mega Drive / Genesis (cartridges, lock-on, J-Cart, EEPROM); Mega-CD (real BIOS, `.cue`/`.iso`/`.chd` discs) | 68000, Z80 |
+| Sega | Mega Drive / Genesis (cartridges, lock-on, J-Cart, EEPROM); Mega-CD (real BIOS, `.cue`/`.iso`/`.chd` discs); Master System and Game Gear (cartridges, optional BIOS) | 68000, Z80 |
 | SNK | Neo Geo (MVS and AES sets, memory card, backup RAM) | 68000, Z80 |
 | NEC | PC Engine / TurboGrafx-16 (HuCards, backup unit, SuperGrafx); CD-ROM² and Super CD-ROM² (no Arcade Card) | HuC6280 |
 | Nintendo | NES / Famicom (mappers 0-4); Super Nintendo / Super Famicom (LoROM, HiROM, no coprocessor chips) | 2A03, 65C816 + SPC700 |

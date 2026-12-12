@@ -80,3 +80,33 @@ firmware directory holds nothing the SNES or NES need.
 
 Everything is committed on local branches (`nes-snes` here, `nes-2a03-arr` in retroclawd-core, `nes-snes-rcrom` in retroclawd-tools); nothing is pushed
 and no pull request is opened.
+
+---
+
+# STATUS: Sega Master System and Game Gear (branch `master-system`, 2026-12-11)
+
+Decisions with their reasons: `docs/decisions/master-system.md`. Facts: `machines/sega/docs/sms-facts.md`. Bench: `docs/bench/master-system.md`.
+Scripts: `machines/sega/scenarios/sms/`. Ids: `sega-master-system`, `sega-game-gear` (`sms-family`, `sms`, `sms-vdp`).
+
+## Reference (black box, libretro through `tests/refharness`; never read, decompiled or copied)
+
+| Reference | Version | File SHA-256 |
+|---|---|---|
+| Genesis Plus GX | 1.7.4 (60bee4c) | `8865e4e880e726e3ac91f6fc66858375984f4f3ea19ee696e744e8ebab4c583e` |
+
+## What passes
+
+- Crates: `sms-vdp` 14 tests, `sn76489` 11, `sms` 20, `sms-family` 5. fmt, clippy `-D warnings` (with and without `--features debug`) and `cargo test --workspace --features debug` (2527 tests) pass.
+- Pictures against the reference at frames 120, 400 and 900 with no BIOS: Master System 160 of 259 games identical, Game Gear 185 of 246.
+- Smoke cases `sms-alexkidd` and `gg-axbattler` (recorded hashes, pictures looked at).
+- Bench: about 31x real time on both machines, worst frame 1.4 ms (target: 60 fps, worst frame under 16 ms).
+- Firmware list regenerated (3 BIOS files).
+
+## Skipped or open (and why)
+
+- **96 SMS and 52 GG games differ from the reference in a frame, 3 + 9 could not be compared.** Mostly small timing offsets (line and frame interrupt placement is one fixed cycle, which no single value fits for all games: frame flag 24 fixes ten games and breaks four) and boot-timing drift at frame 120. Not chased further: TODO.md "Sega Master System and Game Gear".
+- Audio is not compared with the reference; the mixer gain is not calibrated. YM2413, SG-1000 / SC-3000, exotic mappers, light phaser and paddle are not done.
+- The scenario manifest `machines/sega/sms.manifest.toml` has not been run through `rc-scenarios` (not installed on this machine); the same pictures were compared with `scenarios/sms/compare_frames.py`.
+- BIOS boot is not compared (a first try differed at frame 120).
+- retroclawd-tools (`rcld` layout target, `rcrom` header, `rcasset` tiles, `rcb` template, coverage row) is not changed: recorded as follow-ups, not done.
+- No debug features were added beyond the family's registers, disassembly and memory spaces; the `rcdd` inventory already provides stepping, breakpoints and trace for any machine.

@@ -1,0 +1,46 @@
+# Sega Master System and Game Gear: hardware facts (2026-12-11)
+
+Tags: `[H]` hardware documentation as recalled (not re-checked against a page here), `[O]` observed with Genesis Plus GX 1.7.4 as a black box
+(`machines/sega/scenarios/sms/`), `[?]` open. A fact marked `[O]` names the test that shows it.
+
+## Timing
+
+- **T1 [H]** Z80 at 3 579 545 Hz (NTSC) / 3 546 893 Hz (PAL); a line is 228 Z80 clocks (342 dots); 262 (NTSC) or 313 (PAL) lines. Frame = 59 736 / 71 364 clocks = 59.9227 Hz NTSC. [O] equal to the reference's reported rate.
+- **V5 [O]** The line counter steps and the line interrupt rises early in the line. Altered Beast's split title matches the reference for any cycle 0-50, Spider-Man's play screen for any cycle 36 or later; **43** is used. The real chip is not exactly a fixed cycle (see open items).
+- **V6 [O]** The frame flag (status bit 7) rises at cycle 8 of line 192 (224, 240 on the taller modes). 24 fixes ten games and breaks four, so 8 stays. `[?]` Ys (frame 120), Golden Axe Warrior (frame 900), Golf Mania, Phantasy Star differ from the reference by small timing offsets that neither value changes.
+- **V7/V8 [H]** V counter jumps: NTSC 192-line `$DA` -> `$D5`, 224-line `$EA` -> `$E5`; PAL 192-line `$F2` -> `$BA`, 224-line `$102` -> `$CA`, 240-line `$10A` -> `$D2`. The H counter is latched by a TH transition on port `$3F`.
+
+## VDP (mode 4)
+
+- **V1 [O]** With no BIOS the machine starts with the display off, registers zero, stack `$DFF0`, memory control `$A8`, RAM byte 0 `$A8` (the BIOS keeps its copy of the memory control there). Ace of Aces needs the stack, Sonic 2 and Golden Axe Warrior show the RAM byte in the reference.
+- **V2 [H]** Tall modes (224 and 240 lines, revised chip only) are selected by R0 bit 2 with R1 bits 3/4. A first-version chip ignores them.
+- **V3 [H]** Control port: two writes (low byte, then command), the second selects VRAM read (0), VRAM write (1), register (2), CRAM write (3). A data read refills a buffer; a control write clears the pending flag and the line interrupt and frame flags clear on a status read.
+- **V4 [H]** 8 sprites a line; the ninth sets overflow (status bit 6); two overlapping opaque sprite pixels set the collision flag (bit 5); `$D0` ends the sprite list in 192-line mode; zoom doubles sprites, 8x16 uses tile pairs; R0 bit 3 shifts sprites left 8 pixels; R0 bit 5 hides column 0.
+- **V9 [O]** Background scroll locks (R0 bits 6 and 7: top two rows, right eight columns) and the mask column match the reference across the sweep.
+- **V10 [H]** Game Gear: 12-bit palette (CRAM 64 bytes), visible window 160x144 at (48, 24) of the 256x192 picture, start button on port `$00` bit 7, stereo register `$06`. [O] 160x144 pictures equal the reference's (first Game Gear check: Ax Battler frames 120 and 400).
+
+## Memory and I/O
+
+- **M1 [H]** Sega mapper: `$FFFC` control, `$FFFD`/`$FFFE`/`$FFFF` bank registers for `$0000-$3FFF` (first 1 KB fixed), `$4000-$7FFF`, `$8000-$BFFF`; `$FFFC` bit 3 maps 16 KB cartridge RAM at `$8000` (bit 2 selects the half). 8 KB system RAM at `$C000`, mirrored at `$E000`.
+- **M2 [H]** Codemasters mapper: writes to `$0000`, `$4000`, `$8000` select banks; detected by the header checksum at `$7FE6/$7FE8`.
+- **M3 [H]** A 512-byte header in front of the dump (copier) is detected by file size modulo 16 384 and removed. [O] After Burner, Alien Storm, Alien Syndrome and Altered Beast (all with headers) match the reference.
+- **M4 [H]** The cartridge header (`TMR SEGA` at `$7FF0`) holds a region nibble at `$7FFF` (3 SMS Japan, 4 SMS export, 5 GG Japan, 6/7 GG export).
+- **I1 [H]** Ports decode on bits 7, 6 and 0 only: `$3E` memory control, `$3F` I/O control, `$7E/$7F` V/H counters (read) and PSG (write), `$BE/$BF` VDP data/control, `$DC/$DD` pads.
+- **I3 [H]** TH/TR pin direction and level come from `$3F`; a pad line shows the output level when it is an output, else the input pin.
+- **S11 [H]** The PSG is AC coupled: the output has a DC pole (0.9994) in the mixer.
+- **P1 [H]** The pause button is the NMI on the SMS; on the Game Gear start is a normal button.
+
+## Results (Genesis Plus GX 1.7.4, pictures at frames 120, 400 and 900, no BIOS, no input)
+
+| Set | Games | Identical at all three | Differ | Not comparable |
+|---|---|---|---|---|
+| Master System (RomM platform 118, `.sms`) | 259 | 160 | 96 | 3 |
+| Game Gear (platform 50, `.gg`/`.GG`, 160x144) | 246 | 185 | 52 | 9 |
+
+Command: `machines/sega/scenarios/sms/sweep.sh software/roms/sms 120 400 900` (Game Gear: `MODEL_ARGS="--model sega-game-gear" ... sweep.sh software/roms/gg ...`), summary `summarize.py`. Of 771 frames compared on the Master System, 611 were identical and 46 differed by more than 10 % of the picture (mostly boot-timing drift at frame 120: Sonic 2, Great Golf and the other Japanese games show a Mark III logo in the reference at frame 120, which we do not). The three not comparable (Cosmic Spacehead, Fantastic Dizzy, Micro Machines) fail on a later frame; the cause is not found.
+
+## Open
+
+- `[?]` Japan versus export TH readback; exact interrupt cycle positions (V5/V6); wait states on mapper access; TMS9918 legacy modes (SG-1000); YM2413 FM unit; Codemasters cartridge RAM; Korean mappers; H counter latched only on `$3F` writes.
+- `[?]` Audio level and pitch against the reference: the mixer gain (`GAIN = 0.25`) has not been calibrated.
+- `[?]` BIOS-boot comparison (`--bios on --rom-bios software/firmware/sms/bios_U.sms`): a first try showed a different picture from the reference at frame 120.

@@ -6,7 +6,7 @@ it but we have not run with it. Preferred files come first; `region` is the cons
 `rcd firmware check <folder>` tells which of these a folder of yours holds, and `--firmware auto` fetches them from a RomM server.
 The last column is the file's path in the [RetroBIOS](https://github.com/Abdess/retrobios) collection, where one exists.
 
-## Start here: 31 files that run everything we have tested
+## Start here: 32 files that run everything we have tested
 
 One file per machine and option, the preferred and tested one. Variants and regions follow in the per-family tables.
 
@@ -43,6 +43,7 @@ One file per machine and option, the preferred and tested one. Variants and regi
 | pcengine-cd | rom_syscard | syscard3.pce | 262144 | `79f5ff55dd10187c7fd7b8daab0b3ffbd1f56a2c` |
 | pcengine-cd | rom_syscard | syscard3u.pce | 262144 | `d02611d99921986147c753df14c7349b31d71950` |
 | amiga-500 | rom_kickstart | Kickstart-v1.3-rev34.5-1987-Commodore-A500-A1000-A2000-CDTV.rom | 262144 | `891e9a547772fe0c6c19b610baf8bc4ea7fcb785` |
+| amiga-1200 | rom_kickstart | amiga-os-310-a1200.rom | 524288 | `e21545723fe8374e91342617604f1b3d703094f1` |
 
 Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are verified), ParaDOS (the CPC images carry AMSDOS), the Amiga.
 
@@ -131,6 +132,9 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | sega-cd | rom_bios | MCD_jp_100p.bin | console_region=japan | alternate | 131072 | `4846f448160059a7da0215a5df12ca160f26dd69` | `923eb9da740f98ab1572085e3d351e2c0982df0906b0b99efb68a9997c94cf8f` | accepted | Sega/Mega CD/MCD_jp_100p.bin |
 | sega-cd | rom_bios | us_scd2_9306.bin | console_region=auto | preferred | 131072 | `5adb6c3af218c60868e6b723ec47e36bbdf5e6f0` | `b1c2036b79467514eaaa69c76e5ba83801621e821059caa53cb921a0b21e3af4` | tested | Sega/Mega CD/us_scd2_9306.bin |
 | sega-cd | rom_bios | bios_CD_U.bin | console_region=auto | alternate | 131072 | `f4f315adcef9b8feb0364c21ab7f0eaf5457f3ed` | `807384678ef259494d943eddb6954dfc7069693d0dde0c424e2028488d88e81a` | accepted | Sega/Mega CD/bios_CD_U.bin |
+| sega-master-system | rom_bios | SMS_us_1.3.sms | bios=on, console_region=export | preferred | 8192 | `c315672807d8ddb8d91443729405c766dd95cae7` | `477617917a12a30f9f43844909dc2de6e6a617430f5c9a36306c86414a670d50` | accepted | Sega/Master System/SMS_us_1.3.sms |
+| sega-master-system | rom_bios | japanese-bios.sms | bios=on, console_region=japan | preferred | 8192 | `a8c1b39a2e41137835eda6a5de6d46dd9fadbaf2` | `67846e26764bd862f19179294347f7353a4166b62ac4198a5ec32933b7da486e` | accepted | Sega/Master System/MasterSystem/japanese-bios.sms |
+| sega-game-gear | rom_bios | GG_majesco.gg | bios=on | preferred | 1024 | `914aa165e3d879f060be77870d345b60cfeb4ede` | `8c8a21335038285cfa03dc076100c1f0bfadf3e4ff70796f11f3dfaaab60eee2` | accepted | Sega/Game Gear/GG_majesco.gg |
 
 ## snk
 
@@ -156,11 +160,11 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | amiga-500 | rom_kickstart | Kickstart-v1.3-rev34.5-1987-Commodore-A500-A1000-A2000-CDTV.rom | any | preferred | 262144 | `891e9a547772fe0c6c19b610baf8bc4ea7fcb785` | `ee05862d8102a08436ac4056da7d549db31625c7d47b24dfb7b3c9a5c113ca53` | tested | Commodore/Amiga/Kickstart-v1.3-rev34.5-1987-Commodore-A500-A1000-A2000-CDTV.rom |
 | amiga-500 | rom_kickstart | amiga-os-204.rom | any | alternate | 524288 | `c5839f5cb98a7a8947065c3ed2f14f5f42e334a1` | `d0b70e8a1772614b897f92c33cb299bed3fc8e3de488fc12f67f97fc2486eb79` | accepted | Commodore/Amiga/amiga-os-204.rom |
 | amiga-500 | rom_kickstart | amiga-os-120.rom | any | alternate | 262144 | `11f9e62cf299f72184835b7b2a70a16333fc0d88` | `87cddb1f499e32758de20145e73031a84bab299e3f6e5c8487e76d02b2ee9d16` | accepted | Commodore/Amiga/amiga-os-120.rom |
-| amiga-1200 | rom_kickstart | amiga-os-310-a1200.rom | any | preferred | 524288 | `e21545723fe8374e91342617604f1b3d703094f1` | `6d43840d4099a74170ea0f0425b6257c3891ebcaa39c4d1840075a9ab22b5707` | accepted | Commodore/Amiga/amiga-os-310-a1200.rom |
+| amiga-1200 | rom_kickstart | amiga-os-310-a1200.rom | any | preferred | 524288 | `e21545723fe8374e91342617604f1b3d703094f1` | `6d43840d4099a74170ea0f0425b6257c3891ebcaa39c4d1840075a9ab22b5707` | tested | Commodore/Amiga/amiga-os-310-a1200.rom |
 
 ## Not yet in RetroBIOS
 
-17 of the 65 distinct files are not in the [RetroBIOS](https://github.com/Abdess/retrobios) collection by hash: candidates to submit (`bios/Manufacturer/Console/filename`, see its CONTRIBUTING.md). EmuTOS and the Altirra OS/BASIC replacements are free software.
+17 of the 68 distinct files are not in the [RetroBIOS](https://github.com/Abdess/retrobios) collection by hash: candidates to submit (`bios/Manufacturer/Console/filename`, see its CONTRIBUTING.md). EmuTOS and the Altirra OS/BASIC replacements are free software.
 
 | file | machines | status | size | SHA-1 |
 |---|---|---|---|---|

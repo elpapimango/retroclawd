@@ -1,6 +1,6 @@
 //! Headless speed measurement of the machines in release mode, without the window or the host's pacing.
 //!
-//!   rcbench nes|snes ROM [--frames N] [--input SCRIPT] [--oracle CORE.dll --system-dir DIR]
+//!   rcbench nes|snes|sms|gg ROM [--frames N] [--input SCRIPT] [--oracle CORE.dll --system-dir DIR]
 //!
 //! Prints one line of `key=value` pairs: frames, seconds, fps, real-time factor (against the machine's own frame rate),
 //! mean and worst frame time, and the peak heap in bytes (a counting allocator: the emulator's data, not the process's
@@ -53,11 +53,26 @@ fn snes_pad(m: u16) -> u16 {
         .fold(0, |v, i| v | 1 << (15 - i))
 }
 
+/// Applies a RetroPad mask (the input script's bits) to the Master System / Game Gear pad: B and A buttons, Start, the directions.
+fn sms_pad(m: &mut sms::Sms, mask: u16) {
+    for (bit, key) in [
+        (0, "Joy1B"),
+        (8, "Joy1A"),
+        (3, "Joy1Start"),
+        (4, "Joy1Up"),
+        (5, "Joy1Down"),
+        (6, "Joy1Left"),
+        (7, "Joy1Right"),
+    ] {
+        m.set_key(key, mask >> bit & 1 != 0);
+    }
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     if a.len() < 2 {
         eprintln!(
-            "usage: rcbench nes|snes ROM [--frames N] [--input SCRIPT] [--oracle CORE --system-dir DIR]"
+            "usage: rcbench nes|snes|sms|gg ROM [--frames N] [--input SCRIPT] [--oracle CORE --system-dir DIR]"
         );
         std::process::exit(2);
     }
@@ -73,7 +88,12 @@ fn main() {
         .unwrap_or_default();
     let rom = std::fs::read(&a[1]).unwrap();
     let mut times = Vec::with_capacity(frames as usize);
-    let hz = 60.0988;
+    // the machine's own frame rate: 60.0988 Hz for the NTSC NES and SNES, 59.9227 Hz for the NTSC Master System and Game Gear
+    let hz = if matches!(a[0].as_str(), "sms" | "gg") {
+        59.9227
+    } else {
+        60.0988
+    };
     let start = Instant::now();
     match a[0].as_str() {
         "nes" => {
@@ -90,6 +110,28 @@ fn main() {
             let mut m = snes::Snes::from_sfc(&sfc::Sfc::parse(&rom).unwrap());
             for f in 1..=frames {
                 m.set_pad(0, snes_pad(script.mask_at(f)));
+                let t = Instant::now();
+                m.run_frame();
+                m.take_audio();
+                times.push(t.elapsed().as_secs_f64());
+            }
+        }
+        "sms" | "gg" => {
+            let model = if a[0] == "gg" {
+                sms::Model::GameGear
+            } else {
+                sms::Model::MasterSystem
+            };
+            let mut m = sms::Sms::new(sms::Config {
+                model,
+                region: sms::Region::Export,
+                tv: sms::Tv::Ntsc,
+                rom,
+                bios: None,
+            })
+            .unwrap();
+            for f in 1..=frames {
+                sms_pad(&mut m, script.mask_at(f));
                 let t = Instant::now();
                 m.run_frame();
                 m.take_audio();
