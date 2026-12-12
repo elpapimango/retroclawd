@@ -226,8 +226,115 @@ fn render_help_with_single_dash_aliases(cmd: &mut Command) -> String {
 fn help_requested(args: &[OsString]) -> bool {
     args.iter().skip(1).any(|arg| {
         let text = arg.to_string_lossy();
-        text == "-h" || text == "--help"
+        text == "-h" || text == "--help" || text == "--help-long"
     })
+}
+
+/// The one-line forms of the options that have them (`normalize_cli_args` turns them into the long names).
+const SHORT_FORMS: &[(&str, &str)] = &[
+    ("dump-memory", "-dm"),
+    ("max-cycles", "-mc"),
+    ("no-border", "-nb"),
+    ("show-overlay", "-so"),
+    ("list-machine", "-lm"),
+    ("list-families", "-lf"),
+    ("version", "-V"),
+    ("help", "-h"),
+];
+
+/// The flag as printed: `-nb, --no-border`, `--region <pal|ntsc|japan>`, `[MACHINE]`.
+fn flag_label(arg: &clap::Arg) -> String {
+    let Some(long) = arg.get_long() else {
+        return format!("[{}]", arg.get_id().as_str().to_uppercase());
+    };
+    let mut label = String::new();
+    if let Some((_, short)) = SHORT_FORMS.iter().find(|(l, _)| *l == long) {
+        label.push_str(short);
+        label.push_str(", ");
+    }
+    label.push_str("--");
+    label.push_str(long);
+    if arg.get_action().takes_values() {
+        let values: Vec<String> = arg
+            .get_possible_values()
+            .iter()
+            .filter(|v| !v.is_hide_set())
+            .map(|v| v.get_name().to_string())
+            .collect();
+        if !values.is_empty() && values.len() <= 6 {
+            label.push_str(&format!(" <{}>", values.join("|")));
+        } else {
+            let name = arg
+                .get_value_names()
+                .and_then(|n| n.first())
+                .map_or_else(|| arg.get_id().as_str().to_uppercase(), |n| n.to_string());
+            label.push_str(&format!(" <{name}>"));
+        }
+    }
+    label
+}
+
+/// The compact `--help`: sections with an underlined title, each option as its flag and the first sentence of what it does, then the
+/// selected machine's own options. `--help-long` gives clap's full text.
+fn render_compact_help(cmd: &Command, machine: Option<&MachineProfile>) -> String {
+    let width = listing::text_width();
+    let mut out = String::new();
+    let mut sections: Vec<String> = Vec::new();
+    for arg in cmd.get_arguments().filter(|a| !a.is_hide_set()) {
+        if let Some(h) = arg.get_help_heading()
+            && !sections.iter().any(|s| s == h)
+        {
+            sections.push(h.to_string());
+        }
+    }
+    // the sections in the order of `HELP_SECTIONS`, then any other (the machine's, `Information`)
+    let order = |name: &str| {
+        HELP_SECTIONS
+            .iter()
+            .position(|(h, _)| *h == name)
+            .unwrap_or(usize::MAX)
+    };
+    sections.sort_by_key(|s| order(s));
+    for section in sections {
+        if section.ends_with(" options") {
+            continue;
+        }
+        listing::heading_into(&mut out, &section);
+        for arg in cmd
+            .get_arguments()
+            .filter(|a| !a.is_hide_set() && a.get_help_heading() == Some(section.as_str()))
+        {
+            let text = arg
+                .get_help()
+                .or_else(|| arg.get_long_help())
+                .map(|h| program::named(&h.to_string()))
+                .unwrap_or_default();
+            listing::option_entry(
+                &mut out,
+                &flag_label(arg),
+                &listing::first_sentence(&text),
+                width,
+                "  ",
+            );
+        }
+        out.push('\n');
+    }
+    if let Some(profile) = machine
+        && !profile.options.is_empty()
+    {
+        listing::heading_into(&mut out, &format!("{} options", profile.machine_id));
+        for (flag_line, desc) in listing::machine_option_entries(profile) {
+            listing::option_entry(
+                &mut out,
+                &flag_line,
+                &listing::first_sentence(&desc),
+                width,
+                "  ",
+            );
+        }
+        out.push('\n');
+    }
+    out
 }
 
 /// Extracts the candidate machine id from raw argv: the first token after
@@ -1220,35 +1327,180 @@ fn machine_option_arg(info: &MachineOptionInfo) -> clap::Arg {
 /// section alongside the common ones, and what makes `retroclawd cpc6128
 /// --ram-banks 3` parse at all despite `--ram-banks` never being declared
 /// in this binary's own source.
+/// The sections of `--help`, in order, with the options (by field name) each holds. A machine's own options follow them.
+const HELP_SECTIONS: &[(&str, &[&str])] = &[
+    (
+        "Machine and settings",
+        &["machine", "region", "firmware", "game_config", "config"],
+    ),
+    (
+        "Media",
+        &[
+            "program",
+            "org",
+            "snapshot",
+            "load_state",
+            "tape",
+            "tape_speed",
+            "disk",
+            "disk_b",
+            "cartridge",
+            "printer_out",
+            "disk_save",
+            "disk_b_save",
+            "disk_writeback",
+            "acsi_save",
+            "cartridge_save",
+            "tape_save",
+        ],
+    ),
+    (
+        "Window and picture",
+        &[
+            "fullscreen",
+            "no_vsync",
+            "max_fps",
+            "window_size",
+            "shader",
+            "shader_intensity",
+            "scanline_intensity",
+            "bezel",
+            "no_border",
+            "run_ahead",
+        ],
+    ),
+    (
+        "Keyboard and controls",
+        &["layout", "keymap", "hotkey", "list_hotkeys", "list_keys"],
+    ),
+    (
+        "Headless and scripted runs",
+        &[
+            "headless",
+            "frames",
+            "type_text",
+            "type_after",
+            "type_delay",
+            "at",
+            "dump_screen",
+            "dump_audio",
+            "dump_snapshot",
+            "dump_state",
+            "dump_memory",
+            "max_cycles",
+            "video_out",
+            "video_from",
+            "video_frames",
+            "video_scale",
+            "capture_at",
+            "progress",
+        ],
+    ),
+    (
+        "Debugging",
+        &[
+            "debugger_list",
+            "family",
+            "symbols",
+            "source_info",
+            "source_base",
+            "show_overlay",
+        ],
+    ),
+    (
+        "Information",
+        &["list_machine", "show_version", "list_families"],
+    ),
+];
+
+/// The options that load or save one kind of media: a machine that takes no such media does not list them (they still parse).
+fn media_options(kind: &MediaKind) -> &'static [&'static str] {
+    match kind {
+        MediaKind::Tape => &["tape", "tape_speed", "tape_save"],
+        MediaKind::Disk => &[
+            "disk",
+            "disk_b",
+            "disk_b_save",
+            "disk_save",
+            "disk_writeback",
+            "acsi_save",
+        ],
+        MediaKind::Cartridge => &["cartridge", "cartridge_save"],
+        MediaKind::Snapshot => &["snapshot"],
+        MediaKind::Program => &["program", "org"],
+        _ => &[],
+    }
+}
+
+fn has_arg(cmd: &Command, id: &str) -> bool {
+    cmd.get_arguments().any(|arg| arg.get_id() == id)
+}
+
+/// `cmd` for printing `--help` of a machine: the media options the machine takes no such media for are left out.
+fn hide_media_the_machine_lacks(mut cmd: Command, media_kinds: &[MediaKind]) -> Command {
+    for kind in [
+        MediaKind::Tape,
+        MediaKind::Disk,
+        MediaKind::Cartridge,
+        MediaKind::Snapshot,
+        MediaKind::Program,
+    ] {
+        if !media_kinds.contains(&kind) {
+            for id in media_options(&kind) {
+                if has_arg(&cmd, id) {
+                    cmd = cmd.mut_arg(*id, |arg| arg.hide(true));
+                }
+            }
+        }
+    }
+    cmd
+}
+
 /// The `Command` of [`CommonArgs`] under the running program's name, `{prog}` in its help texts filled in.
 fn common_command() -> Command {
     let name = program::name();
-    CommonArgs::command()
+    let mut cmd = CommonArgs::command()
         .name(name)
         .bin_name(name)
-        .override_usage(format!("{name} [MACHINE] [OPTIONS]"))
-        .mut_args(|arg| {
-            let help = arg.get_help().map(|h| program::named(&h.to_string()));
-            let long = arg.get_long_help().map(|h| program::named(&h.to_string()));
-            let arg = match help {
-                Some(h) => arg.help(h),
-                None => arg,
-            };
-            match long {
-                Some(h) => arg.long_help(h),
-                None => arg,
+        .override_usage(format!("{name} [MACHINE] [OPTIONS]"));
+    for (heading, ids) in HELP_SECTIONS {
+        for id in *ids {
+            // the debugger's options exist only in the debug build
+            if has_arg(&cmd, id) {
+                cmd = cmd.mut_arg(*id, |arg| arg.help_heading(*heading));
             }
-        })
+        }
+    }
+    cmd.mut_args(|arg| {
+        let help = arg.get_help().map(|h| program::named(&h.to_string()));
+        let long = arg.get_long_help().map(|h| program::named(&h.to_string()));
+        let arg = match help {
+            Some(h) => arg.help(h),
+            None => arg,
+        };
+        match long {
+            Some(h) => arg.long_help(h),
+            None => arg,
+        }
+    })
 }
 
 fn build_command(machine_id: Option<&str>, machine_options: &[MachineOptionInfo]) -> Command {
-    let mut cmd = common_command().next_help_heading("Global options").arg(
-        clap::Arg::new("help")
-            .short('h')
-            .long("help")
-            .action(clap::ArgAction::Help)
-            .help("Print help (see a summary with '-h')"),
-    );
+    let mut cmd = common_command()
+        .next_help_heading("Information")
+        .arg(
+            clap::Arg::new("help")
+                .short('h')
+                .long("help")
+                .action(clap::ArgAction::Help)
+                .help("Print this help: every option with one line on what it does"),
+        )
+        .arg(
+            clap::Arg::new("help-long")
+                .long("help-long")
+                .action(clap::ArgAction::SetTrue)
+                .help("Print the full help: every option with its whole description"),
+        );
     if let Some(machine_id) = machine_id
         && !machine_options.is_empty()
     {
@@ -1966,18 +2218,23 @@ fn machine_option_value_hint(kind: &MachineOptionKind) -> String {
     }
 }
 
-/// Renders every discovered machine's own declared options as its own
-/// section, appended to `--help` output when no specific machine was
-/// selected. Deliberately plain hand-formatted text, not a second clap
-/// `Command` -- multiple machines commonly declare the same flag name
-/// (every machine has its own `rom` option), which a single merged
-/// `Command` can't represent (clap requires unique long-flag names), and
-/// this text is display-only regardless (real parsing only ever merges
-/// the ONE selected machine's options, via `build_command`).
-fn render_all_machine_options_overview(profiles: &[MachineProfile]) -> String {
-    let mut out = String::new();
-    out.push_str(&program::named("\nMachine options (run `{prog} <machine> --help` for just one;\nmachines listed together take the same options):\n\n"));
-    listing::machine_options_into(&mut out, profiles, listing::text_width(), "", "  ");
+/// The machines `--help` without a machine names, one line each: the id to give and what it is, with the kinds of media it takes. A
+/// machine's own options (`--rom`, `--ram`, `--drives`, ...) are not listed here: they differ per machine and `{prog} <machine> --help`
+/// shows exactly that machine's (`--list-families` shows every machine's).
+fn render_machine_list(profiles: &[MachineProfile]) -> String {
+    let mut rows: Vec<(&str, &str)> = profiles
+        .iter()
+        .map(|p| (p.machine_id.as_str(), p.display_name.as_str()))
+        .collect();
+    rows.sort_unstable();
+    let width = rows.iter().map(|(id, _)| id.len()).max().unwrap_or(0);
+    let mut out = String::from("\nMachines\n");
+    for (id, name) in rows {
+        out.push_str(&format!("  {id:<width$}  {name}\n"));
+    }
+    out.push_str(&program::named(
+        "\nRun `{prog} <machine> --help` for the options and media that machine takes.\n",
+    ));
     out
 }
 
@@ -2096,19 +2353,38 @@ pub fn run() -> ExitCode {
     let mut cmd = build_command(machine_hint.as_deref(), hinted_options);
 
     if help_requested(&normalized_args) {
-        let mut text = version::summary(machine_report.as_ref().ok());
-        text.push('\n');
-        text.push_str(&render_help_with_single_dash_aliases(&mut cmd));
-        // No specific machine was selected: append every discovered
-        // machine's own options as its own section (clap itself can't
-        // render this in one Command -- every machine that declares a
-        // `rom` option would collide on that same flag name), so `--help`
-        // alone still surfaces the full picture instead of only the
-        // common flags.
+        // A machine's help leaves out the media options it takes no media for (no `--tape` for the NES).
+        if let (Some(id), Ok(report)) = (machine_hint.as_deref(), &machine_report)
+            && let Some(profile) = report.profiles.iter().find(|p| p.machine_id == id)
+        {
+            cmd = hide_media_the_machine_lacks(cmd, &profile.media_kinds);
+            // the serial-bus printer is the Commodore machines' alone
+            if !id.starts_with("c64") && !id.starts_with("c128") && !id.starts_with("vic20") {
+                cmd = cmd.mut_arg("printer_out", |arg| arg.hide(true));
+            }
+        }
+        // Only the program's own line of the version summary: the machines are listed below, and `--version` gives every build.
+        let summary = version::summary(machine_report.as_ref().ok());
+        let mut text = summary.lines().next().unwrap_or_default().to_string();
+        text.push_str("\n\n");
+        let long = normalized_args.iter().any(|a| a == "--help-long");
+        let profile = machine_hint.as_deref().and_then(|id| {
+            machine_report
+                .as_ref()
+                .ok()
+                .and_then(|r| r.profiles.iter().find(|p| p.machine_id == id))
+        });
+        if long {
+            text.push_str(&render_help_with_single_dash_aliases(&mut cmd));
+        } else {
+            text.push_str(&render_compact_help(&cmd, profile));
+        }
+        // No specific machine was selected: list the machines (their own options differ and would collide on flag names such as `rom`
+        // in one Command; `<machine> --help` shows exactly one machine's).
         if machine_hint.is_none()
             && let Ok(report) = &machine_report
         {
-            text.push_str(&render_all_machine_options_overview(&report.profiles));
+            text.push_str(&render_machine_list(&report.profiles));
         }
         print!("{text}");
         return ExitCode::SUCCESS;
@@ -3431,6 +3707,38 @@ fn run_headless(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_compact_help_groups_the_options_and_leaves_out_media_a_machine_lacks() {
+        let cmd = hide_media_the_machine_lacks(build_command(None, &[]), &[MediaKind::Cartridge]);
+        let text = render_compact_help(&cmd, None);
+        for section in [
+            "Machine and settings",
+            "Media",
+            "Window and picture",
+            "Keyboard and controls",
+            "Headless and scripted runs",
+            "Information",
+        ] {
+            assert!(
+                text.contains(&format!("{section}\n{}\n", "-".repeat(section.len()))),
+                "{section}"
+            );
+        }
+        assert!(text.contains("--cartridge "), "{text}");
+        assert!(
+            !text.contains("--tape "),
+            "a cartridge machine has no tape option"
+        );
+        assert!(
+            !text.contains("--disk "),
+            "a cartridge machine has no disk option"
+        );
+        assert!(text.contains("-nb, --no-border"));
+        assert!(text.contains("--region <pal|ntsc|japan>"));
+        // every option sits under exactly one heading: none is listed twice
+        assert_eq!(text.matches("--fullscreen").count(), 1);
+    }
+
     use super::*;
 
     fn args_with(flags: &[&str]) -> CommonArgs {

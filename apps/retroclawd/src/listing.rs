@@ -156,6 +156,56 @@ fn option_groups(profiles: &[MachineProfile]) -> Vec<(Vec<String>, Vec<OptLine>)
     groups
 }
 
+/// One machine's own options as `(flag line, description)` pairs, a run of numbered ones (`--acsi0` to `--acsi7`) as one entry.
+pub(crate) fn machine_option_entries(profile: &MachineProfile) -> Vec<(String, String)> {
+    let lines: Vec<OptLine> = profile
+        .options
+        .iter()
+        .map(|o| OptLine {
+            flag: o.flag.clone(),
+            hint: crate::machine_option_value_hint(&o.kind),
+            desc: o.description.clone(),
+        })
+        .collect();
+    collapse(&lines)
+}
+
+/// The first sentence of a help text on one line (not cut at "e.g." or "i.e."), at most about 200 characters.
+pub(crate) fn first_sentence(text: &str) -> String {
+    let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut end = flat.len();
+    for (i, _) in flat.match_indices(". ") {
+        let before = &flat[..i];
+        let word = before
+            .rsplit(' ')
+            .next()
+            .unwrap_or("")
+            .trim_start_matches(['(', '`']);
+        let in_code = before.matches('`').count() % 2 == 1;
+        if in_code || matches!(word, "e.g" | "i.e" | "etc") || i < 12 {
+            continue;
+        }
+        end = i + 1;
+        break;
+    }
+    let mut out: String = flat[..end].to_string();
+    if out.chars().count() > 200 {
+        // cut at a word, not in the middle of one
+        let cut: String = out.chars().take(197).collect();
+        let cut = cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head);
+        out = format!("{cut} ...");
+    }
+    out
+}
+
+/// A heading with an underline, as the sections of the compact help are set.
+pub(crate) fn heading_into(out: &mut String, title: &str) {
+    out.push_str(title);
+    out.push('\n');
+    out.push_str(&"-".repeat(title.chars().count()));
+    out.push('\n');
+}
+
 /// Every machine's options: one block per distinct option list, headed by the machines that share it.
 pub(crate) fn machine_options_into(
     out: &mut String,
@@ -278,6 +328,26 @@ pub(crate) fn families(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_first_sentence_is_not_cut_at_an_abbreviation_or_inside_code() {
+        assert_eq!(
+            super::first_sentence("Program load address, hex (e.g. 0x4000). Ignored for `.prg`."),
+            "Program load address, hex (e.g. 0x4000)."
+        );
+        assert_eq!(
+            super::first_sentence("Type `a. b` now. More\n text."),
+            "Type `a. b` now."
+        );
+        assert_eq!(
+            super::first_sentence("No full stop here"),
+            "No full stop here"
+        );
+        let long = format!("{} end", "word ".repeat(80));
+        let cut = super::first_sentence(&long);
+        assert!(cut.ends_with(" ..."), "{cut}");
+        assert!(cut.chars().count() <= 204);
+    }
+
     use super::*;
 
     fn wrapped(text: &str, width: usize, first: &str, rest: &str) -> String {
