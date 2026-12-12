@@ -487,6 +487,11 @@ pub struct Sid {
     /// part of `Filter` itself; `output` reads it directly rather than
     /// re-deriving it without a per-cycle input to re-derive it from.
     filter_last_hp: f32,
+    /// The filter's `(cutoff, resonance, model)` of the last cycle with the `w0` and `q_inv` worked out from them (a speed aid: the
+    /// registers change a few times a frame, the filter runs every cycle). Not saved; empty after a restore, so it is worked out
+    /// again.
+    #[serde(skip)]
+    filter_coefficients: Option<((u16, u8, SidModel), f32, f32)>,
 }
 
 impl Default for Sid {
@@ -514,6 +519,7 @@ impl Sid {
             mode_volume: 0,
             filter: Filter::default(),
             filter_last_hp: 0.0,
+            filter_coefficients: None,
         }
     }
 
@@ -646,8 +652,20 @@ impl Sid {
                 filtered_input += voice.sample(ring_mod_msb[i]);
             }
         }
-        let w0 = cutoff_coefficient(self.filter_cutoff, self.model);
-        let q_inv = resonance_q_inv(self.filter_resonance_routing >> 4);
+        let key = (
+            self.filter_cutoff,
+            self.filter_resonance_routing >> 4,
+            self.model,
+        );
+        let (w0, q_inv) = match self.filter_coefficients {
+            Some((cached, w0, q_inv)) if cached == key => (w0, q_inv),
+            _ => {
+                let w0 = cutoff_coefficient(key.0, key.2);
+                let q_inv = resonance_q_inv(key.1);
+                self.filter_coefficients = Some((key, w0, q_inv));
+                (w0, q_inv)
+            }
+        };
         self.filter_last_hp = self.filter.tick(filtered_input, w0, q_inv);
     }
 
@@ -717,6 +735,39 @@ mod tests {
 
     fn write_voice(sid: &mut Sid, voice: usize, offset: u8, value: u8) {
         sid.write((voice * 7) as u8 + offset, value);
+    }
+
+    #[test]
+    fn cached_filter_coefficients_give_the_output_of_working_them_out_every_cycle() {
+        let mut cached = Sid::new();
+        let mut fresh = Sid::new();
+        for sid in [&mut cached, &mut fresh] {
+            write_voice(sid, 0, 0, 0x37);
+            write_voice(sid, 0, 1, 0x1c);
+            write_voice(sid, 0, 4, SAWTOOTH_BIT | 1);
+            sid.write(0x17, 0xF1); // resonance 15, voice 1 through the filter
+            sid.write(0x18, 0x1F); // low-pass, full volume
+        }
+        for cycle in 0..6000u32 {
+            if cycle % 1000 == 0 {
+                // new cutoff and resonance now and then, as a tune does
+                let cutoff = (cycle / 1000) as u8 * 37;
+                let resonance = ((cycle / 1000) as u8 * 3) & 0x0F;
+                for sid in [&mut cached, &mut fresh] {
+                    sid.write(0x16, cutoff);
+                    sid.write(0x17, (resonance << 4) | 1);
+                }
+            }
+            fresh.filter_coefficients = None;
+            cached.tick_one_cycle();
+            fresh.tick_one_cycle();
+            assert_eq!(
+                cached.output().to_bits(),
+                fresh.output().to_bits(),
+                "cycle {cycle}"
+            );
+        }
+        assert!(cached.filter_coefficients.is_some());
     }
 
     fn frequency_registers_round_trip_across_lo_hi_writes() {
