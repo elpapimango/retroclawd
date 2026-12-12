@@ -115,3 +115,5 @@ codegen-units = 1
 [profile.profiling]
 inherits = "release"
 debug = true
+# release strips; without this a profile shows `fun_9a230` and not the function names
+strip = false
