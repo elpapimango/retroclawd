@@ -1550,6 +1550,22 @@ Any public distribution must:
 
 ## Performance
 
+**BACKLOG (owner, 2026-12-11): JIT and emulation-thread review.** Read-only review written in another session (nothing profiled). Checked against the code the same day: the claims about `emu_thread.rs` hold. Not started; it needs a profile first (rule below).
+
+Corrections to the review:
+- "A block-step method would change the plugin ABI" is out of date. There is no plugin ABI since 2026-11-22 (machines are linked in; `family_api` is a Rust trait). A block step on `MachineFamily` / `Machine` is an ordinary internal change. The real constraint stays: a block must stop at the exact instruction where an interrupt, DMA or bus event falls due, or the oracle manifests (Hatari, PUAE, VICE, Genesis Plus GX) break.
+- The CPU cores are only 3-12 % of a machine's time, so a JIT is the last step, not the first. The measured gap is the window under load, then pixel output (see "Speed work, next" above).
+
+What the code shows (`apps/retroclawd/src/emu_thread.rs`, line numbers 2026-12-11):
+1. Run-ahead (about line 1176): `machine.clone()` copies all RAM every tick, then runs the extra frames. Only when `run_ahead_frames` > 0. Fix: restore a saved state into one spare machine kept between ticks.
+2. Recording (about line 1192) clones the whole frame out of the mutex every tick; `render_frame()` returns a new `Vec<u8>` every frame, through a typed request (`MachineCommand::RenderFrame`, `family_bridge.rs`). Fix: two buffers swapped between the threads.
+3. `m.registers()` is called every tick (about line 1145) even with no overlay or debugger. Fix: ask only when one is open.
+4. `advance_one_frame` (about line 250) calls `should_break` and `take_frame_end` after every instruction. Fix: test the break flag only when a breakpoint or watchpoint exists.
+5. The audio queue is `Arc<Mutex<VecDeque<f32>>>` read in the audio callback. The code comment says this was chosen on purpose. Move to an SPSC ring buffer only if the capture shows underruns.
+6. PNG saves, AVI encoding and the RGB conversion could move to a worker thread. All CPUs of one machine stay on one thread (keeps oracle results deterministic).
+
+Plan, in order: (a) Tracy capture (`--profile profiling`, `--features profiling`) of one 68k game and one Z80 game, windowed and headless, under load; record the share of step, render, audio and present. (b) Fix 1-3 if they show; they do not touch emulated timing. (c) Batch the per-instruction checks (4) and measure again. (d) Only then a 68000 JIT, inside the CPU core crate, with debugger breakpoints and step forcing interpretation, and a probe-and-oracle diff with JIT on and off as the gate. Z80, 6502 and 65816 gain less; later.
+
 Recorded baselines that still guide future work:
 
 - Generic `Cpu::step<B: Bus>` removed dynamic dispatch from the Z80 hot path and reduced the
