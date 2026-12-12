@@ -13,6 +13,18 @@ pub const HEIGHT: usize = 240;
 const ROWS: [u8; 16] = [1, 1, 8, 10, 8, 16, 8, 16, 8, 4, 4, 2, 1, 2, 1, 1];
 const BYTES: [u8; 16] = [0, 0, 40, 40, 40, 40, 20, 20, 10, 10, 20, 20, 20, 40, 40, 40];
 
+/// The line-wide values `Antic::pixel_at` works from.
+#[derive(Clone, Copy)]
+struct PixelSetup {
+    mode: usize,
+    pixels_per_byte: usize,
+    start: usize,
+    width: usize,
+    active: bool,
+    fetch_width: usize,
+    origin: isize,
+}
+
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct AnticTimingState {
     first_line: bool,
@@ -736,10 +748,24 @@ impl Antic {
 
     /// Current buffered playfield at a high-resolution screen pixel.
     pub fn pixel_at(&self, x: usize) -> u8 {
+        self.pixel_setup()
+            .map_or(0, |setup| self.pixel_with(&setup, x))
+    }
+
+    /// The playfield at `N` consecutive screen pixels from `x`: what `pixel_at` gives for each, with the line's setup done once.
+    pub fn pixels_at<const N: usize>(&self, x: usize) -> [u8; N] {
+        let Some(setup) = self.pixel_setup() else {
+            return [0; N];
+        };
+        std::array::from_fn(|i| self.pixel_with(&setup, x + i))
+    }
+
+    /// What `pixel_at` derives from the registers and not from the pixel; `None` when every pixel is background.
+    fn pixel_setup(&self) -> Option<PixelSetup> {
         let mode = self.mode();
         let count = usize::from(self.count());
         if !self.video_active() || self.wait_vblank || mode < 2 || count == 0 {
-            return 0;
+            return None;
         }
         let pixels_per_byte = match mode {
             6..=9 => 16 + usize::from(mode >= 8) * 16,
@@ -747,20 +773,39 @@ impl Antic {
             _ => 8,
         };
         let width = count * pixels_per_byte;
-        let start = (WIDTH - width) / 2;
+        let fetch_width = usize::from(self.fetch_count()) * pixels_per_byte;
+        Some(PixelSetup {
+            mode,
+            pixels_per_byte,
+            start: (WIDTH - width) / 2,
+            width,
+            active: self.active(),
+            fetch_width,
+            origin: (WIDTH - fetch_width) as isize / 2
+                + if self.instruction & 0x10 != 0 {
+                    isize::from(self.registers[4] & 15) * 2
+                } else {
+                    0
+                },
+        })
+    }
+
+    fn pixel_with(&self, setup: &PixelSetup, x: usize) -> u8 {
+        let PixelSetup {
+            mode,
+            pixels_per_byte,
+            start,
+            width,
+            active,
+            fetch_width,
+            origin,
+        } = *setup;
         if x < start || x >= start + width {
             return 0;
         }
-        if !self.active() {
+        if !active {
             return 5;
         }
-        let fetch_width = usize::from(self.fetch_count()) * pixels_per_byte;
-        let origin = (WIDTH - fetch_width) as isize / 2
-            + if self.instruction & 0x10 != 0 {
-                isize::from(self.registers[4] & 15) * 2
-            } else {
-                0
-            };
         let source = x as isize - origin;
         if source < 0 || source >= fetch_width as isize {
             return 0;

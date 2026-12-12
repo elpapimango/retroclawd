@@ -12,6 +12,10 @@ pub struct GtiaGraphicsState {
     clock: u16,
     pub(crate) collisions: [u8; 16],
     output: [[u8; 2]; 2],
+    /// Bit `n` is set when `pending[n]` may hold a write (a speed aid: with none set, a clock skips the scan and shift of the
+    /// 6 x 32 slots). Not part of the saved layout; `restore_graphics` rebuilds it.
+    #[serde(skip)]
+    pending_rows: u8,
 }
 
 impl GtiaGraphicsState {
@@ -63,6 +67,13 @@ impl Gtia {
     pub fn restore_graphics(&mut self, state: GtiaGraphicsState) -> Result<(), String> {
         state.validate()?;
         self.graphics = state;
+        self.graphics.pending_rows = self
+            .graphics
+            .pending
+            .iter()
+            .enumerate()
+            .filter(|(_, row)| row.iter().any(Option::is_some))
+            .fold(0, |rows, (delay, _)| rows | 1 << delay);
         Ok(())
     }
 
@@ -83,7 +94,9 @@ impl Gtia {
             // §6.6: HITCLR clears latches, not the shifting graphics.
             self.graphics.collisions.fill(0);
         } else {
-            self.graphics.pending[write_delay(index)][index] = Some(value);
+            let delay = write_delay(index);
+            self.graphics.pending[delay][index] = Some(value);
+            self.graphics.pending_rows |= 1 << delay;
         }
     }
 }
@@ -153,18 +166,64 @@ impl Gtia {
         next: [u8; 2],
         visible_line: bool,
     ) -> [u8; 2] {
-        let hpos = ((self.graphics.clock + 226) % 228) as u8;
+        // The color clock of this call (0..228); HPOS runs two behind it.
+        let clock = self.graphics.clock;
+        let hpos = if clock >= 2 { clock - 2 } else { clock + 226 } as u8;
         let (normal, pf) = self.clock_video(playfield, next, hpos);
         let s = &mut self.graphics;
-        for (index, value) in s.pending[0].iter().enumerate() {
-            if let Some(value) = value {
-                s.effective[index] = *value;
+        if s.pending_rows != 0 {
+            for (index, value) in s.pending[0].iter().enumerate() {
+                if let Some(value) = value {
+                    s.effective[index] = *value;
+                }
+            }
+            s.pending.rotate_left(1);
+            s.pending[5].fill(None);
+            s.pending_rows >>= 1;
+        }
+        s.clock = if clock == 227 { 0 } else { clock + 1 };
+        let (mut players, mut missiles) = self.clock_objects(clock);
+        let s = &mut self.graphics;
+        let shifted = [players, missiles];
+        [players, missiles] = s.output[0];
+        s.output[0] = s.output[1];
+        s.output[1] = shifted;
+        if !visible_line || !(0x22..=0xdd).contains(&hpos) {
+            players = 0;
+            missiles = 0;
+        } else {
+            for index in 0..4 {
+                if missiles & (1 << index) != 0 {
+                    s.collisions[index] |= pf;
+                    s.collisions[8 + index] |= players;
+                }
+                if players & (1 << index) != 0 {
+                    s.collisions[4 + index] |= pf;
+                    s.collisions[12 + index] |= players & !(1 << index);
+                }
             }
         }
-        s.pending.rotate_left(1);
-        s.pending[5].fill(None);
-        let hpos = ((s.clock + 226) % 228) as u8;
-        s.clock = (s.clock + 1) % 228;
+        self.compose_video(normal, players, missiles)
+    }
+
+    /// Clock the eight player and missile comparators and shifters at color clock `clock`; return the players and missiles
+    /// whose shifter output is set. With every shifter empty and still, no size stretching and no comparator at this clock, the
+    /// clock changes nothing and is skipped.
+    fn clock_objects(&mut self, clock: u16) -> (u8, u8) {
+        let s = &self.graphics;
+        let idle = s.shifts == [0; 8]
+            && s.stretch == [0; 8]
+            && s.effective[8..12].iter().all(|size| size & 1 == 0)
+            && s.effective[12] & 0x55 == 0
+            && !s.effective[..8].contains(&(clock as u8));
+        if idle {
+            return (0, 0);
+        }
+        self.clock_objects_general(clock)
+    }
+
+    fn clock_objects_general(&mut self, clock: u16) -> (u8, u8) {
+        let s = &mut self.graphics;
         let mut players = 0;
         let mut missiles = 0;
         for object in 0..8 {
@@ -174,7 +233,7 @@ impl Gtia {
             // two color clocks. Keep the HPOS coordinate at the output stage.
             // Independent proof: Acid800 gtia_pmresize.s runtest/testpat1-7;
             // flattening these stages changes every 4x->1x test pattern.
-            if (hpos + 2) % 228 == s.effective[object] {
+            if clock == u16::from(s.effective[object]) {
                 let data = if player {
                     s.effective[13 + index]
                 } else {
@@ -207,29 +266,33 @@ impl Gtia {
                 s.shifts[object] <<= 1;
             }
         }
-        let shifted = [players, missiles];
-        [players, missiles] = s.output[0];
-        s.output[0] = s.output[1];
-        s.output[1] = shifted;
-        if !visible_line || !(0x22..=0xdd).contains(&hpos) {
-            players = 0;
-            missiles = 0;
-        } else {
-            for index in 0..4 {
-                if missiles & (1 << index) != 0 {
-                    s.collisions[index] |= pf;
-                    s.collisions[8 + index] |= players;
-                }
-                if players & (1 << index) != 0 {
-                    s.collisions[4 + index] |= pf;
-                    s.collisions[12 + index] |= players & !(1 << index);
-                }
-            }
-        }
-        self.compose_video(normal, players, missiles)
+        (players, missiles)
     }
 
-    pub(super) fn compose(&self, code: u8, mut players: u8, missiles: u8) -> u8 {
+    pub(super) fn compose(&self, code: u8, players: u8, missiles: u8) -> u8 {
+        let r = &self.graphics.effective;
+        if players == 0 && missiles == 0 {
+            // Playfield alone: nothing can block it (the priority equations only compare it with players and missiles, and the
+            // fifth player needs a missile), so the colour is its register's, or the background's.
+            let color = match code {
+                1 => r[22],
+                2 => r[23],
+                3 | 5 | 6 => r[24],
+                4 => r[25],
+                _ => r[26],
+            };
+            let color = if code == 6 {
+                (color & 0xf0) | (r[23] & 0x0e)
+            } else {
+                color
+            };
+            return color & 0xfe;
+        }
+        self.compose_general(code, players, missiles)
+    }
+
+    /// The priority equations in full, for any players and missiles.
+    fn compose_general(&self, code: u8, mut players: u8, missiles: u8) -> u8 {
         let r = &self.graphics.effective;
         let prior = r[27];
         let fifth = prior & 0x10 != 0 && missiles != 0;
@@ -292,6 +355,68 @@ impl Gtia {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn playfield_alone_takes_the_short_path_with_the_same_colour() {
+        let mut g = Gtia::new(false);
+        let mut seed = 0x1234_5678_u32;
+        for _ in 0..200 {
+            for value in &mut g.graphics.effective[18..28] {
+                seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                *value = (seed >> 24) as u8;
+            }
+            for code in 0..8 {
+                assert_eq!(
+                    g.compose(code, 0, 0),
+                    g.compose_general(code, 0, 0),
+                    "code {code}, registers {:?}",
+                    &g.graphics.effective[18..28]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn idle_clocks_leave_the_objects_as_the_full_loop_does() {
+        let mut seed = 0x9e37_79b9_u32;
+        let mut next = move || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 24) as u8
+        };
+        for round in 0..300 {
+            let mut fast = Gtia::new(false);
+            // comparator positions anywhere; sizes mostly 0; graphics sparse
+            for value in &mut fast.graphics.effective[..8] {
+                *value = next();
+            }
+            if round % 3 == 0 {
+                for value in &mut fast.graphics.effective[8..13] {
+                    *value = next() & next() & 3;
+                }
+            }
+            for value in &mut fast.graphics.effective[13..18] {
+                *value = if next() & 7 == 0 { next() } else { 0 };
+            }
+            if round % 2 != 0 {
+                for object in 0..8 {
+                    fast.graphics.shifts[object] = if next() & 15 == 0 { next() } else { 0 };
+                    fast.graphics.stretch[object] = next() & 3;
+                }
+                fast.graphics.shifts[4..]
+                    .iter_mut()
+                    .for_each(|s| *s &= 0x3f);
+            }
+            let mut full = fast.clone();
+            for clock in (0..228u16).cycle().take(900) {
+                assert_eq!(
+                    fast.clock_objects(clock),
+                    full.clock_objects_general(clock),
+                    "round {round}, clock {clock}"
+                );
+                assert_eq!(fast.graphics, full.graphics, "round {round}, clock {clock}");
+            }
+        }
+    }
 
     #[test]
     fn invalid_extension_is_rejected_without_mutation() {
