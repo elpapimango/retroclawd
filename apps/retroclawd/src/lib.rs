@@ -276,7 +276,11 @@ fn flag_label(arg: &clap::Arg) -> String {
 
 /// The compact `--help`: sections with an underlined title, each option as its flag and the first sentence of what it does, then the
 /// selected machine's own options. `--help-long` gives clap's full text.
-fn render_compact_help(cmd: &Command, machine: Option<&MachineProfile>) -> String {
+fn render_compact_help(
+    cmd: &Command,
+    machine_id: Option<&str>,
+    machine_options: &[(String, String)],
+) -> String {
     let width = listing::text_width();
     let mut out = format!("Usage: {} [MACHINE] [OPTIONS]\n\n", program::name());
     let mut sections: Vec<String> = Vec::new();
@@ -295,14 +299,11 @@ fn render_compact_help(cmd: &Command, machine: Option<&MachineProfile>) -> Strin
             .unwrap_or(usize::MAX)
     };
     sections.sort_by_key(|s| order(s));
-    for section in sections {
-        if section.ends_with(" options") {
-            continue;
-        }
-        listing::heading_into(&mut out, &section);
+    let section_text = |out: &mut String, section: &str| {
+        listing::heading_into(out, section);
         for arg in cmd
             .get_arguments()
-            .filter(|a| !a.is_hide_set() && a.get_help_heading() == Some(section.as_str()))
+            .filter(|a| !a.is_hide_set() && a.get_help_heading() == Some(section))
         {
             let text = arg
                 .get_help()
@@ -310,7 +311,7 @@ fn render_compact_help(cmd: &Command, machine: Option<&MachineProfile>) -> Strin
                 .map(|h| program::named(&h.to_string()))
                 .unwrap_or_default();
             listing::option_entry(
-                &mut out,
+                out,
                 &flag_label(arg),
                 &listing::first_sentence(&text),
                 width,
@@ -318,21 +319,31 @@ fn render_compact_help(cmd: &Command, machine: Option<&MachineProfile>) -> Strin
             );
         }
         out.push('\n');
-    }
-    if let Some(profile) = machine
-        && !profile.options.is_empty()
-    {
-        listing::heading_into(&mut out, &format!("{} options", profile.machine_id));
-        for (flag_line, desc) in listing::machine_option_entries(profile) {
-            listing::option_entry(
-                &mut out,
-                &flag_line,
-                &listing::first_sentence(&desc),
-                width,
-                "  ",
-            );
+    };
+    for section in sections.iter().filter(|s| !s.ends_with(" options")) {
+        // the media belong to a machine: they follow its options below, and `--help` alone does not list them
+        if section == MEDIA_SECTION {
+            continue;
         }
-        out.push('\n');
+        section_text(&mut out, section);
+    }
+    if let Some(id) = machine_id {
+        if !machine_options.is_empty() {
+            listing::heading_into(&mut out, &format!("{id} options"));
+            for (flag_line, desc) in machine_options {
+                listing::option_entry(
+                    &mut out,
+                    flag_line,
+                    &listing::first_sentence(desc),
+                    width,
+                    "  ",
+                );
+            }
+            out.push('\n');
+        }
+        if sections.iter().any(|s| s == MEDIA_SECTION) {
+            section_text(&mut out, MEDIA_SECTION);
+        }
     }
     out
 }
@@ -1327,6 +1338,9 @@ fn machine_option_arg(info: &MachineOptionInfo) -> clap::Arg {
 /// section alongside the common ones, and what makes `retroclawd cpc6128
 /// --ram-banks 3` parse at all despite `--ram-banks` never being declared
 /// in this binary's own source.
+/// The `--help` section that holds the options loading and saving media; it is shown with a machine's own options, not on its own.
+const MEDIA_SECTION: &str = "Media";
+
 /// The sections of `--help`, in order, with the options (by field name) each holds. A machine's own options follow them.
 const HELP_SECTIONS: &[(&str, &[&str])] = &[
     (
@@ -1334,7 +1348,7 @@ const HELP_SECTIONS: &[(&str, &[&str])] = &[
         &["machine", "region", "firmware", "game_config", "config"],
     ),
     (
-        "Media",
+        MEDIA_SECTION,
         &[
             "program",
             "org",
@@ -2237,23 +2251,19 @@ fn machine_option_value_hint(kind: &MachineOptionKind) -> String {
     }
 }
 
-/// The machines `--help` without a machine names, one line each: the id to give and what it is, with the kinds of media it takes. A
-/// machine's own options (`--rom`, `--ram`, `--drives`, ...) are not listed here: they differ per machine and `{prog} <machine> --help`
-/// shows exactly that machine's (`--list-families` shows every machine's).
-fn render_machine_list(profiles: &[MachineProfile]) -> String {
-    let mut rows: Vec<(&str, &str)> = profiles
-        .iter()
-        .map(|p| (p.machine_id.as_str(), p.display_name.as_str()))
-        .collect();
-    rows.sort_unstable();
-    let width = rows.iter().map(|(id, _)| id.len()).max().unwrap_or(0);
-    let mut out = String::from("\nMachines\n");
-    for (id, name) in rows {
-        out.push_str(&format!("  {id:<width$}  {name}\n"));
+/// The machines by kind, one `- id` a line: what `--list-machine` prints and `--help` shows after the options.
+fn render_machine_listing(profiles: &[MachineProfile]) -> String {
+    if profiles.is_empty() {
+        return "no machines discovered\n".to_string();
     }
-    out.push_str(&program::named(
-        "\nRun `{prog} <machine> --help` for the options and media that machine takes.\n",
-    ));
+    let mut out = String::from("available machines:\n");
+    let ids = profiles.iter().map(|profile| profile.machine_id.as_str());
+    for (heading, machines) in families::group_by_kind(ids) {
+        out.push_str(&format!("{heading}:\n"));
+        for id in machines {
+            out.push_str(&format!("- {id}\n"));
+        }
+    }
     out
 }
 
@@ -2393,14 +2403,24 @@ pub fn run() -> ExitCode {
         if long {
             text.push_str(&render_help_with_single_dash_aliases(&mut cmd));
         } else {
-            text.push_str(&render_compact_help(&cmd, profile));
+            let entries = profile
+                .map(listing::machine_option_entries)
+                .unwrap_or_default();
+            text.push_str(&render_compact_help(
+                &cmd,
+                machine_hint.as_deref(),
+                &entries,
+            ));
         }
         // No specific machine was selected: list the machines (their own options differ and would collide on flag names such as `rom`
         // in one Command; `<machine> --help` shows exactly one machine's).
         if machine_hint.is_none()
             && let Ok(report) = &machine_report
         {
-            text.push_str(&render_machine_list(&report.profiles));
+            text.push_str(&render_machine_listing(&report.profiles));
+            text.push_str(&program::named(
+                "\nRun `{prog} <machine> --help` for the options and media that machine takes.\n",
+            ));
         }
         print!("{text}");
         return ExitCode::SUCCESS;
@@ -2499,21 +2519,7 @@ pub fn run() -> ExitCode {
             }
         };
 
-        if report.profiles.is_empty() {
-            println!("no machines discovered");
-        } else {
-            println!("available machines:");
-            let ids = report
-                .profiles
-                .iter()
-                .map(|profile| profile.machine_id.as_str());
-            for (heading, machines) in families::group_by_kind(ids) {
-                println!("{heading}:");
-                for id in machines {
-                    println!("- {id}");
-                }
-            }
-        }
+        print!("{}", render_machine_listing(&report.profiles));
         for warning in &report.warnings {
             eprintln!("machine family scan warning: {warning}");
         }
@@ -3776,7 +3782,7 @@ mod tests {
     fn options_of_one_family_are_hidden_for_the_others() {
         let text = |id: &str| {
             let cmd = hide_options_of_other_machines(build_command(None, &[]), id);
-            render_compact_help(&cmd, None)
+            render_compact_help(&cmd, Some(id), &[])
         };
         assert!(text("c64").contains("--printer-out"));
         assert!(text("c64").contains("--cartridge-save"));
@@ -3789,7 +3795,12 @@ mod tests {
     #[test]
     fn the_compact_help_groups_the_options_and_leaves_out_media_a_machine_lacks() {
         let cmd = hide_media_the_machine_lacks(build_command(None, &[]), &[MediaKind::Cartridge]);
-        let text = render_compact_help(&cmd, None);
+        let text = render_compact_help(&cmd, Some("nes"), &[]);
+        let alone = render_compact_help(&cmd, None, &[]);
+        assert!(
+            !alone.contains("Media\n") && !alone.contains("--cartridge "),
+            "the media belong to a machine's help, not the global options:\n{alone}"
+        );
         for section in [
             "Machine and settings",
             "Media",
