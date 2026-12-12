@@ -9,22 +9,29 @@ build (`opt-level = "s"`).
 
 ## Every machine, frames a second
 
-2026-12-08, `python tools/speed_test.py`: release `rcd`, headless, fastest of 3 runs of 600 frames, on the start-up screen (or the cartridge or disc the
-script names). After the release profile, Amiga sprite and per-instruction changes. Another computer, a window or a busy game gives other numbers;
-a browser running alongside moved single results by up to 15 %.
+2026-12-12, `python tools/speed_test.py`: release `rcd`, headless, fastest of 3 runs of 600 frames, on the start-up screen (or the cartridge or disc the
+script names). Same computer (Ryzen 9 5900HX), after the Atari 8-bit work of 2026-12-12 and the Master System sound-buffer fix. Another computer, a
+window or a busy game gives other numbers; a browser running alongside moved single results by up to 15 %. Every machine is above the 60 the owner requires.
 
 | Machine | fast | accurate |
 |---|---|---|
-| `amiga-500` / `amiga-500plus` | 130 / 129 | 128 / 124 |
-| `amiga-1200` | 97 | 75 |
-| `atari-800`, `800xl`, `65xe`, `130xe` | 86-90 | 83-94 |
-| `atari-st` / `ste` / `mega-st` | 353 / 360 / 333 | 314 / 324 / 283 |
-| `genesis` / `segacd` | 334 / 203 | 333 / 238 |
-| `neogeo`, `pcengine`, `pcengine-cd` | 376, 486, 396 | |
-| `vic20` | 708 | 804 |
-| `c64` / `c128` | 955 / 1034 | 366 / 394 |
-| `cpc464`, `664`, `6128`, `464plus`, `6128plus`, `gx4000` | 1538-1734 | |
-| `zx81`, `zx-spectrum`, `128`, `2a3` | 4959, 3896, 3093, 3191 | |
+| `amiga-500` / `amiga-500plus` | 189 / 176 | 191 / 181 |
+| `amiga-1200` | 127 | 108 |
+| `atari-800`, `800xl`, `65xe`, `130xe` | 207-209 | 210-213 |
+| `atari-st` / `ste` / `mega-st` | 500 / 498 / 505 | 443 / 442 / 444 |
+| `sega-genesis` / `sega-cd` | 497 / 298 | 505 / 308 |
+| `neogeo`, `pcengine`, `pcengine-cd` | 588, 599, 513 | |
+| `nes`, `snes` | 495, 358 | |
+| `sega-master-system`, `sega-game-gear` | 1786, 1662 | |
+| `vic20` | 985 | 875 |
+| `c64` / `c128` | 1481 / 1467 | 559 / 578 |
+| `cpc464`, `664`, `6128`, `464plus`, `6128plus`, `gx4000` | 2135-2308 | |
+| `zx81`, `zx-spectrum`, `128`, `2a3` | 6250, 4412, 4380, 4027 | |
+
+Before this table (2026-12-08): Amiga 1200 97 / 75, Atari 8-bit 86-90 / 83-94, Atari ST 314-360, Mega Drive about 334; the release profile, the Amiga
+sprite and per-instruction changes and, on 2026-12-12, GTIA and ANTIC shortcuts (Atari 8-bit 141-145 to 207-213, picture and sound unchanged) account
+for the difference. Through `rcd` the Master System ran 63 for a few hours: its undrained sound buffer was trimmed one sample at a time (fixed, 1846).
+The lesson: measure through the program, not only the machine crate.
 
 What the two changes after the release profile gave, same computer:
 

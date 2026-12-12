@@ -33,6 +33,8 @@ CASES = {
     "cpc664": ["--rom", "machines/amstrad/roms/cpc/cpc664.rom"],
     "gx4000": ["--rom", "machines/amstrad/software/diagnostics/AmstradDiag.cpr"],
     "sega-genesis": ["--rom", "romm:6759"],
+    "nes": ["--rom", "software/roms/nes/Super Mario Bros. (World).nes"],
+    "snes": ["--rom", "software/roms/snes/Super Mario World (USA).sfc"],
     "sega-master-system": ["--rom", "romm:9371"],
     "sega-game-gear": ["--rom", "romm:9656"],
     "neogeo": ["--rom", "romm:7017", "--backup-ram", "none"],
@@ -40,7 +42,7 @@ CASES = {
     "pcengine-cd": ["--disc", "romm:8782"],
 }
 # machines no firmware.toml lists: `--firmware auto` refuses them
-NO_FIRMWARE = {"amiga-500plus", "gx4000", "pcengine", "sega-master-system", "sega-game-gear"}
+NO_FIRMWARE = {"amiga-500plus", "gx4000", "pcengine", "sega-master-system", "sega-game-gear", "nes", "snes"}
 
 
 def _blocks(help_text):
