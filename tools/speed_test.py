@@ -3,7 +3,7 @@
 
     python tools/speed_test.py [--exe target/release/rcd.exe] [--only TEXT] [--frames N] [--runs N] [--min FPS]
 
-The machines come from the program's own --help, so a new machine is reported until it has a line in CASES. Each machine
+The machines come from the program's own --list-machine, so a new machine is reported until it has a line in CASES. Each machine
 runs its start-up (or the cartridge or disc named here), mostly with `--firmware auto`; a machine that cannot start for want of firmware
 or software is SKIP, not a failure. Exits 1 when any measured machine is under the limit. Use a release build, on a
 quiet computer: the number is the fastest of the runs.
@@ -45,29 +45,18 @@ CASES = {
 NO_FIRMWARE = {"amiga-500plus", "gx4000", "pcengine", "sega-master-system", "sega-game-gear", "nes", "snes"}
 
 
-def _blocks(help_text):
-    """(machine ids, option lines) for each group of the "Machine options" part of --help."""
-    part = help_text.partition("Machine options")[2]
-    part = part.partition("\n\n")[2]
-    ids, lines = [], []
-    for line in part.splitlines():
-        if re.fullmatch(r"[a-z0-9][a-z0-9-]*(, [a-z0-9][a-z0-9-]*)*,?", line):
-            if lines:
-                yield ids, lines
-                ids, lines = [], []
-            ids += [m for m in re.split(r",\s*", line) if m]
-        elif line.startswith(" "):
-            lines.append(line)
-    if ids:
-        yield ids, lines
+def machine_ids(list_text):
+    """The machine ids of `rcd --list-machine`: the `- id` lines."""
+    return sorted(set(re.findall(r"^- ([a-z0-9][a-z0-9-]*)\s*$", list_text, re.M)))
 
 
-def machine_ids(help_text):
-    return sorted({m for ids, _ in _blocks(help_text) for m in ids})
+def has_execution_mode(machine_help):
+    """Whether one machine's `--help` lists `--execution-mode` (a machine with two speeds)."""
+    return "--execution-mode" in machine_help
 
 
-def with_execution_mode(help_text):
-    return {m for ids, lines in _blocks(help_text) if any("--execution-mode " in l for l in lines) for m in ids}
+def with_execution_mode(exe, ids):
+    return {m for m in ids if has_execution_mode(run([exe, m, "--help"]))}
 
 
 def frames_per_second(said):
@@ -111,11 +100,10 @@ def main():
     a = p.parse_args()
     a.exe = str(Path(a.exe).resolve())  # Windows does not start "target/release/rcd.exe"
 
-    help_text = run([a.exe, "--help"])
-    two = with_execution_mode(help_text)
-    ids = machine_ids(help_text)
+    ids = machine_ids(run([a.exe, "--list-machine"]))
     if not ids:
-        sys.exit(f"no machines found in the help of {a.exe}")
+        sys.exit(f"no machines found in `{a.exe} --list-machine`")
+    two = with_execution_mode(a.exe, ids)
     slow = []
     for machine in ids:
         if a.only not in machine:

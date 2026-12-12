@@ -2,36 +2,27 @@ import unittest
 
 import speed_test
 
-HELP = """Global options:
-  --frames <N>
-          Run N frames
-
-Machine options (run `rcd <machine> --help` for just one;
-machines listed together take the same options):
-
-amiga-1200
-  --rom <file path>
-          Kickstart
-atari-130xe, atari-65xe,
-atari-800xl
-  --execution-mode <execution-mode>
-zx81
-  --rom <file path>
+LIST = """available machines:
+home computers:
+- amiga-1200
+- atari-130xe
+- atari-65xe
+console:
+- sega-genesis
+- zx81
 """
 
 
 class SpeedTest(unittest.TestCase):
-    def test_every_machine_the_help_lists_is_found(self):
+    def test_every_machine_the_list_names_is_found(self):
         self.assertEqual(
-            speed_test.machine_ids(HELP),
-            ["amiga-1200", "atari-130xe", "atari-65xe", "atari-800xl", "zx81"],
+            speed_test.machine_ids(LIST),
+            ["amiga-1200", "atari-130xe", "atari-65xe", "sega-genesis", "zx81"],
         )
 
-    def test_which_machines_have_two_speeds(self):
-        self.assertEqual(
-            speed_test.with_execution_mode(HELP),
-            {"atari-130xe", "atari-65xe", "atari-800xl"},
-        )
+    def test_a_machine_with_two_speeds_lists_the_option_in_its_help(self):
+        self.assertTrue(speed_test.has_execution_mode("  --execution-mode <execution-mode>\n          fast or accurate"))
+        self.assertFalse(speed_test.has_execution_mode("  --rom <file path>\n"))
 
     def test_frames_a_second_from_the_report(self):
         said = "firmware: rom <- x\nran 600 frames, 480780 cycles, 4.000s elapsed\n"

@@ -37,10 +37,12 @@ def main():
     out = Path(a.out)
     out.mkdir(exist_ok=True)
 
-    help_text = st.run([a.exe, "--help"])
-    two = st.with_execution_mode(help_text)
+    ids = st.machine_ids(st.run([a.exe, "--list-machine"]))
+    if not ids:
+        sys.exit(f"no machines found in `{a.exe} --list-machine`")
+    two = st.with_execution_mode(a.exe, ids)
     failed = []
-    for machine in st.machine_ids(help_text):
+    for machine in ids:
         if a.only not in machine or machine not in st.CASES:
             continue
         for mode in ["fast", "accurate"] if machine in two else [None]:
