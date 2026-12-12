@@ -60,8 +60,10 @@ In the order of the thinnest machines first (the share of the profile, the funct
    (the state is saved, so the cache must be `serde(skip)` and rebuilt after a restore).
 9. **Master System and Game Gear** (`sms_vdp` 45 %): `render_background` 32 %, `colour` 6 %, slice indexing 6 %.
 10. **Neo Geo**: 20 % of the samples are outside `rcd` (system); `Bus::byte` and `read` 13 %.
-11. **VIC-20 and the small machines** (Spectrum, ZX81, CPC): the host's step path is 10-20 % of them (`std::panicking::panic_count`, a mutex lock, the
-    instance `HashMap`: `family_api::guard::guarded` in `family_step`). One atomic and one direct pointer would take most of it; every family has the pattern.
+11. **Host guard on the small machines: tried 2026-12-12, not worth it.** The profile showed `panic_count` and `Mutex::lock` at about 6 % of the Spectrum.
+    A non-poisoning `parking_lot` lock in the Spectrum family gave 4412 -> 4511 fps (48K) and 4110 -> 4255 (128K): inside the run-to-run spread, on a machine
+    that already runs 70 times real time. Reverted. Batching instructions per host call (`step_frame`) would remove the cost, but moves where breakpoints and
+    audio sampling happen; leave it until a machine is near 60 fps.
 
 The window and games under load are still unmeasured. The emu-thread review items (section 2) stay behind these: the host path adds under 10 % on the
 machines where it was measured, except on the smallest ones (item 11).
