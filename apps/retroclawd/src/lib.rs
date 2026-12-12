@@ -278,7 +278,7 @@ fn flag_label(arg: &clap::Arg) -> String {
 /// selected machine's own options. `--help-long` gives clap's full text.
 fn render_compact_help(cmd: &Command, machine: Option<&MachineProfile>) -> String {
     let width = listing::text_width();
-    let mut out = String::new();
+    let mut out = format!("Usage: {} [MACHINE] [OPTIONS]\n\n", program::name());
     let mut sections: Vec<String> = Vec::new();
     for arg in cmd.get_arguments().filter(|a| !a.is_hide_set()) {
         if let Some(h) = arg.get_help_heading()
