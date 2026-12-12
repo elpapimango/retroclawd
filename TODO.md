@@ -1550,7 +1550,7 @@ Any public distribution must:
 
 ## Performance
 
-**BACKLOG (owner, 2026-12-11): JIT and emulation-thread review.** Read-only review written in another session (nothing profiled). Checked against the code the same day: the claims about `emu_thread.rs` hold. Not started; it needs a profile first (rule below).
+**BACKLOG (owner, 2026-12-11): JIT and emulation-thread review.** Read-only review written in another session (nothing profiled). Checked against the code the same day: the claims about `emu_thread.rs` hold. Not started; it needs a profile first (rule below). **Owner, same day: the JIT is much later; there are many smaller things to close first.** Items 1-4 below are small and can be done on their own, as filler between bigger items, once a capture shows them.
 
 Corrections to the review:
 - "A block-step method would change the plugin ABI" is out of date. There is no plugin ABI since 2026-11-22 (machines are linked in; `family_api` is a Rust trait). A block step on `MachineFamily` / `Machine` is an ordinary internal change. The real constraint stays: a block must stop at the exact instruction where an interrupt, DMA or bus event falls due, or the oracle manifests (Hatari, PUAE, VICE, Genesis Plus GX) break.
