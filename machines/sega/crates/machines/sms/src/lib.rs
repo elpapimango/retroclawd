@@ -28,9 +28,9 @@ pub const NTSC_CLOCK_HZ: u64 = 3_579_545;
 pub const PAL_CLOCK_HZ: u64 = 3_546_893;
 /// Where in a line the line counter steps (just after the 256 active pixels, fact V5) and where in the first line after the
 /// picture the frame flag rises (fact V6), in Z80 clocks from the start of the line.
-/// Where in a line the counter steps and the line interrupt rises. Any value from 0 to about 52 matches Genesis Plus GX on Altered
-/// Beast's split title (from 54 on it does not), so the middle of the range is used (fact V5).
-const LINE_EVENT_CYCLE: u32 = 24;
+/// Where in a line the counter steps and the line interrupt rises. Altered Beast's split title needs it at cycle 50 or earlier and
+/// Spider-Man's play screen at 36 or later (both match Genesis Plus GX there), so the middle of 36-50 is used (fact V5).
+const LINE_EVENT_CYCLE: u32 = 43;
 const FRAME_EVENT_CYCLE: u32 = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
