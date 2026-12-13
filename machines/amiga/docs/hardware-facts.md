@@ -188,6 +188,7 @@ Tags as elsewhere: [H] manual, [O] observed in PUAE through probe `p15_blit` (12
 | V18 | A write to BPLCON3 ($106) on the OCS and ECS chips does nothing a program can see; 24 of the 341 RomM disks write it (copper lists and start-up code probing for newer chips) and run on in the reference | [O] sweep, e.g. RomM 9037 Alien 3 |
 | V19 | A write to a read-only register (the registers $002-$01E: DMACONR, VPOSR, VHPOSR, JOY0DAT, ..., POTGOR, INTREQR; and DENISEID $07C) does nothing; 13 disks write INTREQR, POTGOR or DMACONR by mistake or by a blind block store | [O] sweep, e.g. RomM 9088 Commando |
 | V20 | A write to $0BC, $0CC, $10C and $10E (BPLCON4 and CLXCON2 on AGA), $1E8, $1F2 or $1FC (nothing on the OCS chips; FMODE and others on AGA) does nothing and the program runs on | [O] sweep, e.g. RomM 9178 Jurassic Park |
+| V21 | A write to $000 (BLTDDAT, "blitter destination early read (dummy address)" in the Hardware Reference Manual's register list, a register the CPU reads as $FFFF, fact R1) does nothing a program can see. State of the Art (Spaceballs) writes $17C0 there at its frame 4137 (a blind block store over the blitter registers) and runs on to its end in Amiberry 8.5.0 (Kickstart 1.3, A500, cycle exact); here it used to stop the machine with the picture black from then on | [H] HRM Appendix A; [O] Amiberry 8.5.0 run of the demo |
 | V16 | Kickstart 2.04's screen after hires: see `sweep-a500.md` | [O] |
 
 ## Save states and fast mode (Z, Task 6; design choices, not hardware)
