@@ -79,6 +79,15 @@ machines where it was measured, except on the smallest ones (item 11).
   model, C64 and C128 refuse snapshots, the Spectrum's cartridge is only an extension map); `every_machine_declares_the_media_it_takes` pins them. `--acsi-save`
   is shown for the Atari ST machines only and `--cartridge-save` (EasyFlash) for the C64. Left: the debug build's own sections, shorter option texts (some are
   paragraphs), `-h` against `--help`.
+- **NEXT S: `--help` second pass, consolidate and simplify** (owner, 2026-12-13; seen in `rcd cpc464 --help` and `rcd snes --help`). Too much, and the
+  split is unclear. (1) "options" and "Media" read as the same thing: a machine's own `--rom`, `--rom-slot`, `--run` sit in one list and `--program`, `--snapshot`,
+  `--tape` in another, with no rule a user can see. Merge into one short list per machine, or give a clear rule (what to run vs how to tune the machine).
+  (2) One name for the game file on every console: SNES has `--rom` ("The cartridge") and, with C64's, `--cartridge`; on a console the cartridge is just the
+  ROM image. Use `--rom <file>`: "ROM image" and keep `--cartridge` only where a cartridge is a separate plug-in (C64, VIC-20, Atari 8-bit, CPC+). Survey
+  2026-12-13: RetroArch and ZSNES take the ROM as a bare positional argument ("rom file", "romname"); MAME has a `-cart` slot name only because it has
+  media slots. No one says "cartridge" for a console's game file. (3) Drop `--load-state` from the media list (it is not media; put it with save states)
+  and do not repeat the same sentence ("instead of booting the ROM") on every line. (4) Texts cut mid-sentence ("none: keep it in ...") and long
+  paragraphs: one short line each, detail in `--help-long`. (5) Rule for every new machine: see the add-machine skill, step 10a.
 - **NEXT M: Master System and Game Gear, the pictures.** 96 SMS and 52 GG games differ from Genesis Plus GX at one of frames 120/400/900
   (`machines/sega/docs/sms-facts.md`, `scenarios/sms/summarize.py`). Interrupt placement is the main suspect (no single fixed cycle fits all games:
   Altered Beast needs the line event at 50 or earlier, Spider-Man 36 or later; 43 is used), then boot-timing drift at frame 120 (Sonic 2, Great Golf,
