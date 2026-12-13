@@ -689,6 +689,10 @@ impl M68kBus for Bus {
         if size == Size::Word {
             self.last_word = value as u16;
         }
+        // A write that starts the blitter does so in its own bus cycle (fact T11), not at the start of the instruction.
+        if a & 0xFF_F000 == 0xDF_F000 && matches!(a & 0x1FE, 0x058 | 0x05E) {
+            self.catch_up_to_access();
+        }
         match self.decode(a) {
             Target::Rom(_) => {}
             Target::Chip(i) => {
