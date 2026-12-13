@@ -22,7 +22,7 @@ w0:
     beq.s   n0
     addq.w  #1,d3
 n0:
-    cmpi.w  #64,$40008
+    cmpi.w  #400,$40008
     bcs.s   w0
     move.w  #$7fff,$dff09a
     move.w  d3,(a2)+
@@ -39,7 +39,7 @@ w1:
     beq.s   n1
     addq.w  #1,d3
 n1:
-    cmpi.w  #64,$40008
+    cmpi.w  #400,$40008
     bcs.s   w1
     move.w  #$7fff,$dff09a
     move.w  d3,(a2)+
@@ -57,7 +57,7 @@ w2:
     beq.s   n2
     addq.w  #1,d3
 n2:
-    cmpi.w  #64,$40008
+    cmpi.w  #400,$40008
     bcs.s   w2
     move.w  #$7fff,$dff09a
     move.w  d3,(a2)+
@@ -76,7 +76,7 @@ w3:
     beq.s   n3
     addq.w  #1,d3
 n3:
-    cmpi.w  #64,$40008
+    cmpi.w  #400,$40008
     bcs.s   w3
     move.w  #$7fff,$dff09a
     move.w  d3,(a2)+
@@ -96,7 +96,7 @@ w4:
     beq.s   n4
     addq.w  #1,d3
 n4:
-    cmpi.w  #64,$40008
+    cmpi.w  #400,$40008
     bcs.s   w4
     move.w  #$7fff,$dff09a
     move.w  d3,(a2)+
@@ -117,7 +117,7 @@ w5:
     beq.s   n5
     addq.w  #1,d3
 n5:
-    cmpi.w  #64,$40008
+    cmpi.w  #400,$40008
     bcs.s   w5
     move.w  #$7fff,$dff09a
     move.w  d3,(a2)+
@@ -139,7 +139,7 @@ w6:
     beq.s   n6
     addq.w  #1,d3
 n6:
-    cmpi.w  #64,$40008
+    cmpi.w  #400,$40008
     bcs.s   w6
     move.w  #$7fff,$dff09a
     move.w  d3,(a2)+
@@ -162,228 +162,8 @@ w7:
     beq.s   n7
     addq.w  #1,d3
 n7:
-    cmpi.w  #64,$40008
+    cmpi.w  #400,$40008
     bcs.s   w7
-    move.w  #$7fff,$dff09a
-    move.w  d3,(a2)+
-    move.w  $40008,(a2)+
-v8:
-    moveq   #0,d3
-    clr.w   $40008
-    move.w  #$7fff,$dff09c
-    move.w  #$c020,$dff09a     ; master enable and VERTB
-w8:
-    move.w  $dff01e,d0
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    btst    #5,d0
-    beq.s   n8
-    addq.w  #1,d3
-n8:
-    cmpi.w  #64,$40008
-    bcs.s   w8
-    move.w  #$7fff,$dff09a
-    move.w  d3,(a2)+
-    move.w  $40008,(a2)+
-v9:
-    moveq   #0,d3
-    clr.w   $40008
-    move.w  #$7fff,$dff09c
-    move.w  #$c020,$dff09a     ; master enable and VERTB
-w9:
-    move.w  $dff01e,d0
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    btst    #5,d0
-    beq.s   n9
-    addq.w  #1,d3
-n9:
-    cmpi.w  #64,$40008
-    bcs.s   w9
-    move.w  #$7fff,$dff09a
-    move.w  d3,(a2)+
-    move.w  $40008,(a2)+
-v10:
-    moveq   #0,d3
-    clr.w   $40008
-    move.w  #$7fff,$dff09c
-    move.w  #$c020,$dff09a     ; master enable and VERTB
-w10:
-    move.w  $dff01e,d0
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    btst    #5,d0
-    beq.s   n10
-    addq.w  #1,d3
-n10:
-    cmpi.w  #64,$40008
-    bcs.s   w10
-    move.w  #$7fff,$dff09a
-    move.w  d3,(a2)+
-    move.w  $40008,(a2)+
-v11:
-    moveq   #0,d3
-    clr.w   $40008
-    move.w  #$7fff,$dff09c
-    move.w  #$c020,$dff09a     ; master enable and VERTB
-w11:
-    move.w  $dff01e,d0
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    btst    #5,d0
-    beq.s   n11
-    addq.w  #1,d3
-n11:
-    cmpi.w  #64,$40008
-    bcs.s   w11
-    move.w  #$7fff,$dff09a
-    move.w  d3,(a2)+
-    move.w  $40008,(a2)+
-v12:
-    moveq   #0,d3
-    clr.w   $40008
-    move.w  #$7fff,$dff09c
-    move.w  #$c020,$dff09a     ; master enable and VERTB
-w12:
-    move.w  $dff01e,d0
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    btst    #5,d0
-    beq.s   n12
-    addq.w  #1,d3
-n12:
-    cmpi.w  #64,$40008
-    bcs.s   w12
-    move.w  #$7fff,$dff09a
-    move.w  d3,(a2)+
-    move.w  $40008,(a2)+
-v13:
-    moveq   #0,d3
-    clr.w   $40008
-    move.w  #$7fff,$dff09c
-    move.w  #$c020,$dff09a     ; master enable and VERTB
-w13:
-    move.w  $dff01e,d0
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    btst    #5,d0
-    beq.s   n13
-    addq.w  #1,d3
-n13:
-    cmpi.w  #64,$40008
-    bcs.s   w13
-    move.w  #$7fff,$dff09a
-    move.w  d3,(a2)+
-    move.w  $40008,(a2)+
-v14:
-    moveq   #0,d3
-    clr.w   $40008
-    move.w  #$7fff,$dff09c
-    move.w  #$c020,$dff09a     ; master enable and VERTB
-w14:
-    move.w  $dff01e,d0
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    btst    #5,d0
-    beq.s   n14
-    addq.w  #1,d3
-n14:
-    cmpi.w  #64,$40008
-    bcs.s   w14
-    move.w  #$7fff,$dff09a
-    move.w  d3,(a2)+
-    move.w  $40008,(a2)+
-v15:
-    moveq   #0,d3
-    clr.w   $40008
-    move.w  #$7fff,$dff09c
-    move.w  #$c020,$dff09a     ; master enable and VERTB
-w15:
-    move.w  $dff01e,d0
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    btst    #5,d0
-    beq.s   n15
-    addq.w  #1,d3
-n15:
-    cmpi.w  #64,$40008
-    bcs.s   w15
     move.w  #$7fff,$dff09a
     move.w  d3,(a2)+
     move.w  $40008,(a2)+

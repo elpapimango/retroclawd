@@ -189,8 +189,18 @@ impl Bus {
                 self.dmacon.write(w);
                 self.audio_dma();
             }
-            0x9A => self.ints.write_intena(w),
-            0x9C => self.ints.write_intreq(w),
+            0x9A | 0x9C => {
+                // A request the processor itself raises is first seen by the sample of the next instruction (fact P7, probe p63).
+                let before = self.ints.level();
+                if o == 0x9A {
+                    self.ints.write_intena(w);
+                } else {
+                    self.ints.write_intreq(w);
+                }
+                if self.ints.level() > before && self.ipl_hold.is_none() {
+                    self.ipl_hold = Some(before);
+                }
+            }
             0x9E => {
                 let b = w & 0x7FFF;
                 if w & 0x8000 != 0 {

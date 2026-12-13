@@ -58,6 +58,20 @@ pub struct Bus {
     pub(crate) slot_line: u8,
     /// The E clock's phase at the start of the instruction, in 68EC020 clocks (set before each step, not saved).
     pub(crate) e_phase: u32,
+    /// Machine time: 68000 clocks run, the E clock and colour clock remainders, and frames counted.
+    pub(crate) clocks: u64,
+    pub(crate) e_acc: u32,
+    pub(crate) cc_acc: u32,
+    pub(crate) frames: u64,
+    /// 68000 only: clocks the running instruction has taken so far, and how many of them the chip side has already been advanced by.
+    pub(crate) instr_clk: u32,
+    pub(crate) instr_done: u32,
+    /// Whether a read of INTREQR brings the chip side up to the access first (the 68000 only: its clocks are known inside the instruction).
+    pub(crate) catch_up: bool,
+    /// The interrupt level the CPU takes at its next instruction boundary.
+    pub(crate) ipl_seen: u8,
+    /// The level to give the CPU at the end of this instruction when the instruction itself raised the request.
+    pub(crate) ipl_hold: Option<u8>,
     /// The last word that crossed the data bus: what a read of an address no device answers returns (fact G9).
     last_word: u16,
     /// A report that stopped the machine (an access without a fact row).
@@ -315,6 +329,15 @@ impl Bus {
             slots: [[0; 4]; 2],
             slot_line: 0,
             e_phase: 0,
+            clocks: 0,
+            e_acc: 0,
+            cc_acc: 0,
+            frames: 0,
+            instr_clk: 0,
+            instr_done: 0,
+            catch_up: cfg.model != Model::A1200,
+            ipl_seen: 0,
+            ipl_hold: None,
             last_word: 0,
             stop: None,
             unmapped_reads: 0,
@@ -521,6 +544,65 @@ impl Bus {
     }
 }
 
+impl Bus {
+    /// Runs the chip side for `c` 68000 clocks. With `early` it returns the interrupt level before the last colour clock (fact P8), what the processor
+    /// samples for its next instruction boundary; without it the result is 0.
+    pub(crate) fn advance(&mut self, c: u32, early: bool) -> u8 {
+        self.clocks += u64::from(c);
+        // The E clock is a tenth of the 68000 clock (fact C0, [H]).
+        self.e_acc += c;
+        let e = self.e_acc / 10;
+        self.e_acc %= 10;
+        if e > 0 {
+            self.cia_a.tick(e);
+            self.cia_b.tick(e);
+        }
+        // The beam: two 68000 clocks to the colour clock (fact B5, [H]). CIA-A's TOD counts vertical syncs, CIA-B's horizontal syncs (fact C8);
+        // VERTB is requested at the start of line 0 (fact P4).
+        self.cc_acc += c;
+        let cc = self.cc_acc / 2;
+        self.cc_acc %= 2;
+        let mut seen = if early { self.ints.level() } else { 0 };
+        for i in 0..cc {
+            if early && i + 1 == cc {
+                seen = self.ints.level();
+            }
+            self.chip_cycle();
+            let ev = self.beam.advance(1);
+            if ev.new_line > 0 {
+                self.cia_b.tod_pulse();
+            }
+            if ev.frame_start > 0 {
+                self.frames += 1;
+                self.cia_a.tod_pulse();
+                self.ints.raise(paula::bit::VERTB);
+            }
+        }
+        // The CIA interrupt pins are level sensitive: INT2 (CIA-A) and INT6 (CIA-B) (fact C18).
+        if self.cia_a.irq() {
+            self.ints.raise(paula::bit::PORTS);
+        }
+        if self.cia_b.irq() {
+            self.ints.raise(paula::bit::EXTER);
+        }
+        seen
+    }
+
+    /// Before a read whose result depends on the chip side's time (INTREQR, DMACONR; fact P9): advances it to the clock the access reaches.
+    fn catch_up_to_access(&mut self) {
+        if self.catch_up {
+            let t = self.instr_clk + ACCESS_AT;
+            if t > self.instr_done {
+                self.advance(t - self.instr_done, false);
+                self.instr_done = t;
+            }
+        }
+    }
+}
+
+/// Clocks into a read cycle at which the data is sampled: its end.
+const ACCESS_AT: u32 = 4;
+
 impl M68kBus for Bus {
     fn read(&mut self, addr: u32, size: Size, _fc: FunctionCode) -> Result<u32, BusFault> {
         // A long is the 68020's: two word cycles of the same 16-bit decode (the chip RAM of the A1200 is 32 bits wide,
@@ -531,6 +613,9 @@ impl M68kBus for Bus {
             return Ok(hi << 16 | lo);
         }
         let a = addr & 0xFF_FFFF;
+        if a & 0xFF_F000 == 0xDF_F000 && (a & 0x1FE == 0x01E || a & 0x1FE == 0x002) {
+            self.catch_up_to_access();
+        }
         let v = match self.decode(a) {
             Target::Rom(i) => self.rom_read(i, size),
             Target::Chip(i) => Self::ram_read(&self.chip, i & (self.chip.len() as u32 - 1), size),
@@ -584,6 +669,7 @@ impl M68kBus for Bus {
         if size == Size::Word {
             self.last_word = v as u16;
         }
+        self.instr_clk += 4;
         Ok(v)
     }
 
@@ -665,7 +751,12 @@ impl M68kBus for Bus {
             }
             Target::Ones | Target::Floating => self.unmapped_writes += 1,
         }
+        self.instr_clk += 4;
         Ok(())
+    }
+
+    fn sync(&mut self, internal_clocks: u32) {
+        self.instr_clk += internal_clocks;
     }
 
     fn iack(&mut self, _level: u8) -> IackResponse {

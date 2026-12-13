@@ -41,7 +41,7 @@ fn new_cpu(model: Model, accurate: bool, bus: &mut Bus) -> Cpu {
 /// Runs one instruction; the clocks it took in 68000 clocks (7.09 MHz; the 68EC020 runs at twice that: `half` carries the difference,
 /// negative when a step was rounded up).
 fn step_cpu(cpu: &mut Cpu, bus: &mut Bus, half: &mut i32) -> u32 {
-    cpu.set_ipl(bus.ints.level());
+    cpu.set_ipl(bus.ipl_seen);
     let n = cpu.step(bus);
     match cpu {
         Cpu::M68000(_) => n,
@@ -58,10 +58,6 @@ pub struct Amiga {
     pub(crate) cpu: Cpu,
     half: i32,
     pub(crate) bus: Bus,
-    clocks: u64,
-    e_acc: u32,
-    cc_acc: u32,
-    frames: u64,
     cfg: Config,
     hashed: bool,
 }
@@ -103,10 +99,6 @@ impl Amiga {
             cpu,
             half: 0,
             bus,
-            clocks: 0,
-            e_acc: 0,
-            cc_acc: 0,
-            frames: 0,
             cfg,
             hashed,
         })
@@ -144,6 +136,14 @@ impl Amiga {
     /// Test and probe aid: copies `code` into RAM at `addr` and starts it there as the boot block would run (user mode, A6 = SysBase,
     /// interrupts masked, USP at `usp`). Only the 68000 model; the Kickstart should have finished its start-up (a couple of hundred frames).
     pub fn inject_program(&mut self, addr: u32, code: &[u8], usp: u32) {
+        // Kickstart idles in STOP; the program would never start while the processor waits for an interrupt its new mask blocks.
+        for _ in 0..1_000_000 {
+            let stopped = matches!(&self.cpu, Cpu::M68000(c) if c.run_state() == m68k::m68000::RunState::Stopped);
+            if !stopped || self.bus.stop.is_some() {
+                break;
+            }
+            self.step();
+        }
         for (i, b) in code.iter().enumerate() {
             self.bus.poke8(addr + i as u32, *b);
         }
@@ -255,10 +255,10 @@ impl Amiga {
         let payload = crate::state::encode_payload(&MachineState {
             cpu: self.cpu.clone(),
             half: self.half,
-            clocks: self.clocks,
-            e_acc: self.e_acc,
-            cc_acc: self.cc_acc,
-            frames: self.frames,
+            clocks: self.bus.clocks,
+            e_acc: self.bus.e_acc,
+            cc_acc: self.bus.cc_acc,
+            frames: self.bus.frames,
             bus: self.bus.snapshot(),
         });
         Ok(crate::state::encode(&self.identity(), &payload))
@@ -281,10 +281,15 @@ impl Amiga {
             .map_err(crate::state::StateError::Payload)?;
         self.cpu = s.cpu;
         self.half = s.half;
-        self.clocks = s.clocks;
-        self.e_acc = s.e_acc;
-        self.cc_acc = s.cc_acc;
-        self.frames = s.frames;
+        self.bus.clocks = s.clocks;
+        self.bus.e_acc = s.e_acc;
+        self.bus.cc_acc = s.cc_acc;
+        self.bus.frames = s.frames;
+        // the interrupt sample and the clocks run inside an instruction are not part of a state (it is taken between instructions)
+        self.bus.ipl_seen = self.bus.ints.level();
+        self.bus.ipl_hold = None;
+        self.bus.instr_clk = 0;
+        self.bus.instr_done = 0;
         Ok(())
     }
 
@@ -336,7 +341,7 @@ impl Amiga {
         }
         let pc0 = self.cpu.pc();
         // where in the E clock's 20 68EC020 clocks this instruction starts, for CIA accesses
-        self.bus.e_phase = (2 * self.e_acc as i32 + self.half).rem_euclid(20) as u32;
+        self.bus.e_phase = (2 * self.bus.e_acc as i32 + self.half).rem_euclid(20) as u32;
         let c = step_cpu(&mut self.cpu, &mut self.bus, &mut self.half);
         self.advance(c);
         if self.bus.stop.is_some() && self.bus.pc_hint == 0 {
@@ -345,46 +350,27 @@ impl Amiga {
         c
     }
 
+    /// Brings the rest of the chip side up to the end of the instruction that took `c` clocks (the part before an INTREQR read is already done:
+    /// `Bus::catch_up`) and gives the CPU the interrupt level it takes at its next instruction boundary.
     fn advance(&mut self, c: u32) {
-        self.clocks += u64::from(c);
-        // The E clock is a tenth of the 68000 clock (fact C0, [H]).
-        self.e_acc += c;
-        let e = self.e_acc / 10;
-        self.e_acc %= 10;
-        if e > 0 {
-            self.bus.cia_a.tick(e);
-            self.bus.cia_b.tick(e);
-        }
-        // The beam: two 68000 clocks to the colour clock (fact B5, [H]). CIA-A's TOD counts vertical syncs, CIA-B's horizontal syncs (fact C8);
-        // VERTB is requested at the start of line 0 (fact P4).
-        self.cc_acc += c;
-        let cc = self.cc_acc / 2;
-        self.cc_acc %= 2;
-        for _ in 0..cc {
-            self.bus.chip_cycle();
-            let ev = self.bus.beam.advance(1);
-            if ev.new_line > 0 {
-                self.bus.cia_b.tod_pulse();
+        let rest = c.saturating_sub(self.bus.instr_done);
+        self.bus.instr_done = 0;
+        self.bus.instr_clk = 0;
+        if self.bus.catch_up {
+            self.bus.ipl_seen = self.bus.advance(rest, true);
+            if let Some(l) = self.bus.ipl_hold.take() {
+                self.bus.ipl_seen = l;
             }
-            if ev.frame_start > 0 {
-                self.frames += 1;
-                self.bus.cia_a.tod_pulse();
-                self.bus.ints.raise(paula::bit::VERTB);
-            }
-        }
-        // The CIA interrupt pins are level sensitive: INT2 (CIA-A) and INT6 (CIA-B) (fact C18).
-        if self.bus.cia_a.irq() {
-            self.bus.ints.raise(paula::bit::PORTS);
-        }
-        if self.bus.cia_b.irq() {
-            self.bus.ints.raise(paula::bit::EXTER);
+        } else {
+            self.bus.advance(rest, false);
+            self.bus.ipl_seen = self.bus.ints.level();
         }
     }
 
     /// Runs until the next frame boundary (or the machine stops).
     pub fn run_frame(&mut self) {
-        let target = self.frames + 1;
-        while self.frames < target && self.bus.stop.is_none() {
+        let target = self.bus.frames + 1;
+        while self.bus.frames < target && self.bus.stop.is_none() {
             if self.step() == 0 {
                 break;
             }
@@ -558,7 +544,7 @@ B: {}",
 
     #[must_use]
     pub fn frames(&self) -> u64 {
-        self.frames
+        self.bus.frames
     }
 
     #[must_use]
@@ -573,8 +559,8 @@ B: {}",
         Some(format!(
             "amiga stopped: {what}\n  pc ${:06X} (the instruction that stopped it), frame {}, cpu clocks {}\n  unmapped reads {}, writes {}\n  INTENA ${:04X} INTREQ ${:04X} overlay {}",
             self.bus.pc_hint,
-            self.frames,
-            self.clocks,
+            self.bus.frames,
+            self.bus.clocks,
             self.bus.unmapped_reads,
             self.bus.unmapped_writes,
             self.bus.ints.intenar(),
