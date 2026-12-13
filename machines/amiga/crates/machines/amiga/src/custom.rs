@@ -321,10 +321,20 @@ impl Bus {
             self.blitter.run_area(&mut self.chip, wd, h)
         };
         // 7.09 MHz clocks to colour clocks; at least one so the busy flag is seen (fact T2).
+        // Area blits stay busy a little longer than the per-word count: 4 clocks, 8 when only one of C and D (or none) is used (fact T11, probe p66; the A1200 is not measured).
+        let extra = if self.blitter.line_mode() || !self.catch_up {
+            0
+        } else if self.blitter.con0 & 0x0F00 == 0
+            || matches!(self.blitter.con0 & 0x0F00, 0x0100 | 0x0200)
+        {
+            8
+        } else {
+            4
+        };
         let busy = if self.fast_mode {
             1
         } else {
-            u64::from(clocks / 2).max(1)
+            u64::from((clocks + extra) / 2).max(1)
         };
         self.blit_end = Some(self.cc_total + busy);
     }
