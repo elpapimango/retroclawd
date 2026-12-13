@@ -250,9 +250,9 @@ impl Bus {
             | 0x110..=0x11A
             | 0x8C
             | 0x1FE => self.shadow[(o / 2) as usize] = w,
-            // Writes the hardware ignores (facts V18-V20): the read-only registers, BPLCON3 and the AGA registers the OCS chips do not have. Games
+            // Writes the hardware ignores (facts V18-V21): BLTDDAT (the blitter's dummy address), the read-only registers, BPLCON3 and the AGA registers the OCS chips do not have. Games
             // write them blind (they probe for newer chips) and run on in the reference.
-            0x02..=0x1E | 0x7C | 0x0BC | 0x0CC | 0x106 | 0x10C | 0x10E | 0x1E8 | 0x1F2 | 0x1FC => {
+            0x00..=0x1E | 0x7C | 0x0BC | 0x0CC | 0x106 | 0x10C | 0x10E | 0x1E8 | 0x1F2 | 0x1FC => {
                 self.unmapped_writes += 1
             }
             _ => self.stop_with(format!(
