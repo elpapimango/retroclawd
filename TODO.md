@@ -22,8 +22,8 @@ Done 2026-12-12 (PR #67): NES and SNES in `tools/speed_test.py` (495 and 358 fps
 `snes-smw` smoke baseline re-recorded (a SNES timing commit of 2026-12-10 had moved the frame; the picture is right and deterministic); NES/SNES open
 items in `STATUS.md` refreshed.
 
-1. **EASY S: run `machines/sega/sms.manifest.toml` through `rc-scenarios`** (never run; build `rctools` and the release `rcdd` first: a long build). Fix
-   what it finds.
+1. **DONE 2026-12-13: `machines/sega/sms.manifest.toml` through `rc-scenarios`**: 8 passed, 0 failed, 0 known gaps (release `rcdd`,
+   `RC_ROMS=software/roms`, goldens in `../goldens/sms`).
 2. **EASY M: the 3 SMS and 9 Game Gear games that fail to compare** (Cosmic Spacehead, Fantastic Dizzy, Micro Machines and nine GG games fail at a
    later frame, cause unknown): run each alone, say which side fails and why. `machines/sega/scenarios/sms/`.
 
