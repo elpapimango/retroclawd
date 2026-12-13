@@ -70,6 +70,7 @@ Tags as elsewhere: [H] manual, [O] observed in PUAE through probe `p15_blit` (12
 | T5 | Shifts: A and B barrel shifters take the bits shifted out of the previous word; masks AFWM/ALWM are applied before the shift; descending swaps the direction | [H] [O] |
 | T6 | Fill (descending only): inclusive and exclusive, carry-in from BLTCON1 bit 2, applied after the logic function | [H] [O] |
 | T7 | Line mode: BLTCON1 bit 4 CLEAR = Y-major, SET = X-major (opposite of a first reading of the manual); bit 3 = minor step goes up/left, bit 2 = major step goes up/left; SIGN is bit 6, ONEDOT bit 1 | [O] |
+| T10 | Line mode writes the destination whatever BLTCON0's USED bit says: with BLTCON0 = $5A4A (A and C used, D not) the reference draws the line through the D pointer like a line with USED set. State of the Art (Spaceballs) draws all its vectors that way; with USED honoured its filled vector scenes were empty | [O] p15 cases 127-132 (`gen_blit_probe.py`, 133 cases now) |
 
 ## Beam, copper, display, registers (B, K, D, R)
 

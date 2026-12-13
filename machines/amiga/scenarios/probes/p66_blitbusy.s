@@ -21,8 +21,8 @@ v0:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #260,$dff058
+    move.w  #$00CA,$dff040
+    move.w  #130,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -45,8 +45,8 @@ v1:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #260,$dff058
+    move.w  #$00CA,$dff040
+    move.w  #130,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -70,8 +70,8 @@ v2:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #260,$dff058
+    move.w  #$00CA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -96,8 +96,8 @@ v3:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #260,$dff058
+    move.w  #$00CA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     nop
@@ -123,12 +123,8 @@ v4:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #260,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$00CA,$dff040
+    move.w  #258,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -151,12 +147,8 @@ v5:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #260,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$00CA,$dff040
+    move.w  #258,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -180,12 +172,8 @@ v6:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #260,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$00CA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -210,12 +198,8 @@ v7:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #260,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$00CA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     nop
@@ -241,16 +225,8 @@ v8:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #260,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$00CA,$dff040
+    move.w  #386,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -273,16 +249,8 @@ v9:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #260,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$00CA,$dff040
+    move.w  #386,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -306,16 +274,8 @@ v10:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #260,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$00CA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -340,16 +300,8 @@ v11:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #260,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$00CA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     nop
@@ -375,20 +327,8 @@ v12:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #260,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$08CA,$dff040
+    move.w  #130,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -411,20 +351,8 @@ v13:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #260,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$08CA,$dff040
+    move.w  #130,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -448,20 +376,8 @@ v14:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #260,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$08CA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -486,20 +402,8 @@ v15:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #260,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$08CA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     nop
@@ -525,8 +429,8 @@ v16:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #388,$dff058
+    move.w  #$08CA,$dff040
+    move.w  #258,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -549,8 +453,8 @@ v17:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #388,$dff058
+    move.w  #$08CA,$dff040
+    move.w  #258,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -574,8 +478,8 @@ v18:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #388,$dff058
+    move.w  #$08CA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -600,8 +504,8 @@ v19:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #388,$dff058
+    move.w  #$08CA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     nop
@@ -627,12 +531,8 @@ v20:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #388,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$08CA,$dff040
+    move.w  #386,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -655,12 +555,8 @@ v21:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #388,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$08CA,$dff040
+    move.w  #386,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -684,12 +580,8 @@ v22:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #388,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$08CA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -714,12 +606,8 @@ v23:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #388,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$08CA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     nop
@@ -745,16 +633,8 @@ v24:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #388,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$04CA,$dff040
+    move.w  #130,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -777,16 +657,8 @@ v25:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #388,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$04CA,$dff040
+    move.w  #130,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -810,16 +682,8 @@ v26:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #388,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$04CA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -844,16 +708,8 @@ v27:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #388,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$04CA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     nop
@@ -879,20 +735,8 @@ v28:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #388,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$04CA,$dff040
+    move.w  #258,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -915,20 +759,8 @@ v29:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #388,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$04CA,$dff040
+    move.w  #258,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -952,20 +784,8 @@ v30:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #388,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$04CA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -990,20 +810,8 @@ v31:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #388,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$04CA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     nop
@@ -1029,8 +837,8 @@ v32:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #196,$dff058
+    move.w  #$04CA,$dff040
+    move.w  #386,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -1053,8 +861,8 @@ v33:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #196,$dff058
+    move.w  #$04CA,$dff040
+    move.w  #386,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -1078,8 +886,8 @@ v34:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #196,$dff058
+    move.w  #$04CA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -1104,8 +912,8 @@ v35:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #196,$dff058
+    move.w  #$04CA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     nop
@@ -1131,12 +939,8 @@ v36:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$02CA,$dff040
+    move.w  #130,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -1159,12 +963,8 @@ v37:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$02CA,$dff040
+    move.w  #130,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -1188,12 +988,8 @@ v38:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$02CA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -1218,12 +1014,8 @@ v39:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$02CA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     nop
@@ -1249,16 +1041,8 @@ v40:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$02CA,$dff040
+    move.w  #258,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -1281,16 +1065,8 @@ v41:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$02CA,$dff040
+    move.w  #258,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -1314,16 +1090,8 @@ v42:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$02CA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -1348,16 +1116,8 @@ v43:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$02CA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     nop
@@ -1383,20 +1143,8 @@ v44:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$02CA,$dff040
+    move.w  #386,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -1419,20 +1167,8 @@ v45:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$02CA,$dff040
+    move.w  #386,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -1456,20 +1192,8 @@ v46:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$02CA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -1494,20 +1218,8 @@ v47:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$02CA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     nop
@@ -1533,8 +1245,8 @@ v48:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0800,$dff040
-    move.w  #196,$dff058
+    move.w  #$01CA,$dff040
+    move.w  #130,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -1557,8 +1269,8 @@ v49:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0800,$dff040
-    move.w  #196,$dff058
+    move.w  #$01CA,$dff040
+    move.w  #130,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -1582,8 +1294,8 @@ v50:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0800,$dff040
-    move.w  #196,$dff058
+    move.w  #$01CA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -1608,8 +1320,8 @@ v51:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0800,$dff040
-    move.w  #196,$dff058
+    move.w  #$01CA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     nop
@@ -1635,12 +1347,8 @@ v52:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0800,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$01CA,$dff040
+    move.w  #258,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -1663,12 +1371,8 @@ v53:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0800,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$01CA,$dff040
+    move.w  #258,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -1692,12 +1396,8 @@ v54:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0800,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$01CA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -1722,12 +1422,8 @@ v55:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0800,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$01CA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     nop
@@ -1753,16 +1449,8 @@ v56:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0800,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$01CA,$dff040
+    move.w  #386,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -1785,16 +1473,8 @@ v57:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0800,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$01CA,$dff040
+    move.w  #386,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -1818,16 +1498,8 @@ v58:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0800,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$01CA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -1852,16 +1524,8 @@ v59:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0800,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$01CA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     nop
@@ -1887,20 +1551,8 @@ v60:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0800,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0CCA,$dff040
+    move.w  #130,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -1923,20 +1575,8 @@ v61:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0800,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0CCA,$dff040
+    move.w  #130,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -1960,20 +1600,8 @@ v62:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0800,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0CCA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -1998,20 +1626,8 @@ v63:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0800,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0CCA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     nop
@@ -2037,8 +1653,8 @@ v64:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$09F0,$dff040
-    move.w  #196,$dff058
+    move.w  #$0CCA,$dff040
+    move.w  #258,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -2061,8 +1677,8 @@ v65:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$09F0,$dff040
-    move.w  #196,$dff058
+    move.w  #$0CCA,$dff040
+    move.w  #258,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -2086,8 +1702,8 @@ v66:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$09F0,$dff040
-    move.w  #196,$dff058
+    move.w  #$0CCA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -2112,8 +1728,8 @@ v67:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$09F0,$dff040
-    move.w  #196,$dff058
+    move.w  #$0CCA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     nop
@@ -2139,12 +1755,8 @@ v68:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$09F0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0CCA,$dff040
+    move.w  #386,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -2167,12 +1779,8 @@ v69:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$09F0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0CCA,$dff040
+    move.w  #386,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -2196,12 +1804,8 @@ v70:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$09F0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0CCA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -2226,12 +1830,8 @@ v71:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$09F0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0CCA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     nop
@@ -2257,16 +1857,8 @@ v72:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$09F0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0ACA,$dff040
+    move.w  #130,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -2289,16 +1881,8 @@ v73:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$09F0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0ACA,$dff040
+    move.w  #130,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -2322,16 +1906,8 @@ v74:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$09F0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0ACA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -2356,16 +1932,8 @@ v75:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$09F0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0ACA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     nop
@@ -2391,20 +1959,8 @@ v76:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$09F0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0ACA,$dff040
+    move.w  #258,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -2427,20 +1983,8 @@ v77:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$09F0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0ACA,$dff040
+    move.w  #258,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -2464,20 +2008,8 @@ v78:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$09F0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0ACA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -2502,20 +2034,8 @@ v79:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$09F0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0ACA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     nop
@@ -2541,8 +2061,8 @@ v80:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0DB0,$dff040
-    move.w  #196,$dff058
+    move.w  #$0ACA,$dff040
+    move.w  #386,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -2565,8 +2085,8 @@ v81:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0DB0,$dff040
-    move.w  #196,$dff058
+    move.w  #$0ACA,$dff040
+    move.w  #386,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -2590,8 +2110,8 @@ v82:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0DB0,$dff040
-    move.w  #196,$dff058
+    move.w  #$0ACA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -2616,8 +2136,8 @@ v83:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0DB0,$dff040
-    move.w  #196,$dff058
+    move.w  #$0ACA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     nop
@@ -2643,12 +2163,8 @@ v84:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0DB0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$09CA,$dff040
+    move.w  #130,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -2671,12 +2187,8 @@ v85:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0DB0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$09CA,$dff040
+    move.w  #130,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -2700,12 +2212,8 @@ v86:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0DB0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$09CA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -2730,12 +2238,8 @@ v87:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0DB0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$09CA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     nop
@@ -2761,16 +2265,8 @@ v88:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0DB0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$09CA,$dff040
+    move.w  #258,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -2793,16 +2289,8 @@ v89:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0DB0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$09CA,$dff040
+    move.w  #258,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -2826,16 +2314,8 @@ v90:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0DB0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$09CA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -2860,16 +2340,8 @@ v91:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0DB0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$09CA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     nop
@@ -2895,20 +2367,8 @@ v92:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0DB0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$09CA,$dff040
+    move.w  #386,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -2931,20 +2391,8 @@ v93:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0DB0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$09CA,$dff040
+    move.w  #386,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -2968,20 +2416,8 @@ v94:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0DB0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$09CA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -3006,20 +2442,8 @@ v95:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0DB0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$09CA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     nop
@@ -3045,8 +2469,8 @@ v96:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0FCA,$dff040
-    move.w  #196,$dff058
+    move.w  #$06CA,$dff040
+    move.w  #130,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -3069,8 +2493,8 @@ v97:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0FCA,$dff040
-    move.w  #196,$dff058
+    move.w  #$06CA,$dff040
+    move.w  #130,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -3094,8 +2518,8 @@ v98:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0FCA,$dff040
-    move.w  #196,$dff058
+    move.w  #$06CA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -3120,8 +2544,8 @@ v99:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0FCA,$dff040
-    move.w  #196,$dff058
+    move.w  #$06CA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     nop
@@ -3147,12 +2571,8 @@ v100:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0FCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$06CA,$dff040
+    move.w  #258,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -3175,12 +2595,8 @@ v101:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0FCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$06CA,$dff040
+    move.w  #258,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -3204,12 +2620,8 @@ v102:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0FCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$06CA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -3234,12 +2646,8 @@ v103:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0FCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$06CA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     nop
@@ -3265,16 +2673,8 @@ v104:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0FCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$06CA,$dff040
+    move.w  #386,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -3297,16 +2697,8 @@ v105:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0FCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$06CA,$dff040
+    move.w  #386,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -3330,16 +2722,8 @@ v106:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0FCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$06CA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -3364,16 +2748,8 @@ v107:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0FCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$06CA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     nop
@@ -3399,20 +2775,8 @@ v108:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0FCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$05CA,$dff040
+    move.w  #130,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -3435,20 +2799,8 @@ v109:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0FCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$05CA,$dff040
+    move.w  #130,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -3472,20 +2824,8 @@ v110:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0FCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$05CA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -3510,20 +2850,8 @@ v111:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0FCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$05CA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     nop
@@ -3549,8 +2877,8 @@ v112:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0AA0,$dff040
-    move.w  #196,$dff058
+    move.w  #$05CA,$dff040
+    move.w  #258,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -3573,8 +2901,8 @@ v113:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0AA0,$dff040
-    move.w  #196,$dff058
+    move.w  #$05CA,$dff040
+    move.w  #258,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -3598,8 +2926,8 @@ v114:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0AA0,$dff040
-    move.w  #196,$dff058
+    move.w  #$05CA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -3624,8 +2952,8 @@ v115:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0AA0,$dff040
-    move.w  #196,$dff058
+    move.w  #$05CA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     nop
@@ -3651,12 +2979,8 @@ v116:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0AA0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$05CA,$dff040
+    move.w  #386,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -3679,12 +3003,8 @@ v117:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0AA0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$05CA,$dff040
+    move.w  #386,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -3708,12 +3028,8 @@ v118:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0AA0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$05CA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -3738,12 +3054,8 @@ v119:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0AA0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$05CA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     nop
@@ -3769,16 +3081,8 @@ v120:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0AA0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$03CA,$dff040
+    move.w  #130,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -3801,16 +3105,8 @@ v121:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0AA0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$03CA,$dff040
+    move.w  #130,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -3834,16 +3130,8 @@ v122:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0AA0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$03CA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -3868,16 +3156,8 @@ v123:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0AA0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$03CA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     nop
@@ -3903,20 +3183,8 @@ v124:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0AA0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$03CA,$dff040
+    move.w  #258,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -3939,20 +3207,8 @@ v125:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0AA0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$03CA,$dff040
+    move.w  #258,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -3976,20 +3232,8 @@ v126:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0AA0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$03CA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -4014,20 +3258,8 @@ v127:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0AA0,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$03CA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     nop
@@ -4053,8 +3285,8 @@ v128:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0BCA,$dff040
-    move.w  #196,$dff058
+    move.w  #$03CA,$dff040
+    move.w  #386,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -4077,8 +3309,8 @@ v129:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0BCA,$dff040
-    move.w  #196,$dff058
+    move.w  #$03CA,$dff040
+    move.w  #386,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -4102,8 +3334,8 @@ v130:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0BCA,$dff040
-    move.w  #196,$dff058
+    move.w  #$03CA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -4128,8 +3360,8 @@ v131:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0BCA,$dff040
-    move.w  #196,$dff058
+    move.w  #$03CA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     nop
@@ -4155,12 +3387,8 @@ v132:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0BCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0ECA,$dff040
+    move.w  #130,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -4183,12 +3411,8 @@ v133:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0BCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0ECA,$dff040
+    move.w  #130,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -4212,12 +3436,8 @@ v134:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0BCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0ECA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -4242,12 +3462,8 @@ v135:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0BCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0ECA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     nop
@@ -4273,16 +3489,8 @@ v136:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0BCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0ECA,$dff040
+    move.w  #258,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -4305,16 +3513,8 @@ v137:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0BCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0ECA,$dff040
+    move.w  #258,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -4338,16 +3538,8 @@ v138:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0BCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0ECA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -4372,16 +3564,8 @@ v139:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0BCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0ECA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     nop
@@ -4407,20 +3591,8 @@ v140:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0BCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0ECA,$dff040
+    move.w  #386,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -4443,20 +3615,8 @@ v141:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0BCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0ECA,$dff040
+    move.w  #386,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -4480,20 +3640,8 @@ v142:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0BCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0ECA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -4518,20 +3666,8 @@ v143:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0BCA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0ECA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     nop
@@ -4557,8 +3693,8 @@ v144:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0C00,$dff040
-    move.w  #196,$dff058
+    move.w  #$0DCA,$dff040
+    move.w  #130,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -4581,8 +3717,8 @@ v145:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0C00,$dff040
-    move.w  #196,$dff058
+    move.w  #$0DCA,$dff040
+    move.w  #130,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -4606,8 +3742,8 @@ v146:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0C00,$dff040
-    move.w  #196,$dff058
+    move.w  #$0DCA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -4632,8 +3768,8 @@ v147:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0C00,$dff040
-    move.w  #196,$dff058
+    move.w  #$0DCA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     nop
@@ -4659,12 +3795,8 @@ v148:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0C00,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0DCA,$dff040
+    move.w  #258,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -4687,12 +3819,8 @@ v149:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0C00,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0DCA,$dff040
+    move.w  #258,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -4716,12 +3844,8 @@ v150:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0C00,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0DCA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -4746,12 +3870,8 @@ v151:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0C00,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0DCA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     nop
@@ -4777,16 +3897,8 @@ v152:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0C00,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0DCA,$dff040
+    move.w  #386,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -4809,16 +3921,8 @@ v153:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0C00,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0DCA,$dff040
+    move.w  #386,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -4842,16 +3946,8 @@ v154:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0C00,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0DCA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -4876,16 +3972,8 @@ v155:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0C00,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0DCA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     nop
@@ -4911,20 +3999,8 @@ v156:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0C00,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0BCA,$dff040
+    move.w  #130,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -4947,20 +4023,8 @@ v157:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0C00,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0BCA,$dff040
+    move.w  #130,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -4984,20 +4048,8 @@ v158:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0C00,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0BCA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -5022,20 +4074,8 @@ v159:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0C00,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0BCA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     nop
@@ -5061,8 +4101,8 @@ v160:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0200,$dff040
-    move.w  #196,$dff058
+    move.w  #$0BCA,$dff040
+    move.w  #258,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -5085,8 +4125,8 @@ v161:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0200,$dff040
-    move.w  #196,$dff058
+    move.w  #$0BCA,$dff040
+    move.w  #258,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -5110,8 +4150,8 @@ v162:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0200,$dff040
-    move.w  #196,$dff058
+    move.w  #$0BCA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -5136,8 +4176,8 @@ v163:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0200,$dff040
-    move.w  #196,$dff058
+    move.w  #$0BCA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     nop
@@ -5163,12 +4203,8 @@ v164:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0200,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0BCA,$dff040
+    move.w  #386,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -5191,12 +4227,8 @@ v165:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0200,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0BCA,$dff040
+    move.w  #386,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -5220,12 +4252,8 @@ v166:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0200,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0BCA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -5250,12 +4278,8 @@ v167:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0200,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0BCA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     nop
@@ -5281,16 +4305,8 @@ v168:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0200,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$07CA,$dff040
+    move.w  #130,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -5313,16 +4329,8 @@ v169:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0200,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$07CA,$dff040
+    move.w  #130,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -5346,16 +4354,8 @@ v170:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0200,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$07CA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -5380,16 +4380,8 @@ v171:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0200,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$07CA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     nop
@@ -5415,20 +4407,8 @@ v172:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0200,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$07CA,$dff040
+    move.w  #258,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -5451,20 +4431,8 @@ v173:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0200,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$07CA,$dff040
+    move.w  #258,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -5488,20 +4456,8 @@ v174:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0200,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$07CA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -5526,20 +4482,8 @@ v175:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0200,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$07CA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     nop
@@ -5565,8 +4509,8 @@ v176:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0400,$dff040
-    move.w  #196,$dff058
+    move.w  #$07CA,$dff040
+    move.w  #386,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -5589,8 +4533,8 @@ v177:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0400,$dff040
-    move.w  #196,$dff058
+    move.w  #$07CA,$dff040
+    move.w  #386,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -5614,8 +4558,8 @@ v178:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0400,$dff040
-    move.w  #196,$dff058
+    move.w  #$07CA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -5640,8 +4584,8 @@ v179:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0400,$dff040
-    move.w  #196,$dff058
+    move.w  #$07CA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     nop
@@ -5667,12 +4611,8 @@ v180:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0400,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0FCA,$dff040
+    move.w  #130,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -5695,12 +4635,8 @@ v181:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0400,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0FCA,$dff040
+    move.w  #130,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -5724,12 +4660,8 @@ v182:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0400,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0FCA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -5754,12 +4686,8 @@ v183:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0400,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0FCA,$dff040
+    move.w  #130,$dff058
     nop
     nop
     nop
@@ -5785,16 +4713,8 @@ v184:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0400,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0FCA,$dff040
+    move.w  #258,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -5817,16 +4737,8 @@ v185:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0400,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0FCA,$dff040
+    move.w  #258,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -5850,16 +4762,8 @@ v186:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0400,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0FCA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -5884,16 +4788,8 @@ v187:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0400,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0FCA,$dff040
+    move.w  #258,$dff058
     nop
     nop
     nop
@@ -5919,20 +4815,8 @@ v188:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0400,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0FCA,$dff040
+    move.w  #386,$dff058
     move.w  $dff002,d1
     move.w  $dff002,d2
     move.w  $dff002,d3
@@ -5955,20 +4839,8 @@ v189:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0400,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0FCA,$dff040
+    move.w  #386,$dff058
     nop
     move.w  $dff002,d1
     move.w  $dff002,d2
@@ -5992,20 +4864,8 @@ v190:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0400,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0FCA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     move.w  $dff002,d1
@@ -6030,20 +4890,8 @@ v191:
     move.l  #$52000,$dff048
     move.l  #$54000,$dff04c
     move.l  #$56000,$dff050
-    move.w  #$0400,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
+    move.w  #$0FCA,$dff040
+    move.w  #386,$dff058
     nop
     nop
     nop
@@ -6064,2021 +4912,6 @@ v191:
 wb191:
     btst    #6,$dff002
     bne.s   wb191
-v192:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$05CC,$dff040
-    move.w  #196,$dff058
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb192:
-    btst    #6,$dff002
-    bne.s   wb192
-v193:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$05CC,$dff040
-    move.w  #196,$dff058
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb193:
-    btst    #6,$dff002
-    bne.s   wb193
-v194:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$05CC,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb194:
-    btst    #6,$dff002
-    bne.s   wb194
-v195:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$05CC,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb195:
-    btst    #6,$dff002
-    bne.s   wb195
-v196:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$05CC,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb196:
-    btst    #6,$dff002
-    bne.s   wb196
-v197:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$05CC,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb197:
-    btst    #6,$dff002
-    bne.s   wb197
-v198:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$05CC,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb198:
-    btst    #6,$dff002
-    bne.s   wb198
-v199:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$05CC,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb199:
-    btst    #6,$dff002
-    bne.s   wb199
-v200:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$05CC,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb200:
-    btst    #6,$dff002
-    bne.s   wb200
-v201:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$05CC,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb201:
-    btst    #6,$dff002
-    bne.s   wb201
-v202:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$05CC,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb202:
-    btst    #6,$dff002
-    bne.s   wb202
-v203:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$05CC,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb203:
-    btst    #6,$dff002
-    bne.s   wb203
-v204:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$05CC,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb204:
-    btst    #6,$dff002
-    bne.s   wb204
-v205:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$05CC,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb205:
-    btst    #6,$dff002
-    bne.s   wb205
-v206:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$05CC,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb206:
-    btst    #6,$dff002
-    bne.s   wb206
-v207:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$05CC,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb207:
-    btst    #6,$dff002
-    bne.s   wb207
-v208:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$03AA,$dff040
-    move.w  #196,$dff058
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb208:
-    btst    #6,$dff002
-    bne.s   wb208
-v209:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$03AA,$dff040
-    move.w  #196,$dff058
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb209:
-    btst    #6,$dff002
-    bne.s   wb209
-v210:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$03AA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb210:
-    btst    #6,$dff002
-    bne.s   wb210
-v211:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$03AA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb211:
-    btst    #6,$dff002
-    bne.s   wb211
-v212:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$03AA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb212:
-    btst    #6,$dff002
-    bne.s   wb212
-v213:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$03AA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb213:
-    btst    #6,$dff002
-    bne.s   wb213
-v214:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$03AA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb214:
-    btst    #6,$dff002
-    bne.s   wb214
-v215:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$03AA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb215:
-    btst    #6,$dff002
-    bne.s   wb215
-v216:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$03AA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb216:
-    btst    #6,$dff002
-    bne.s   wb216
-v217:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$03AA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb217:
-    btst    #6,$dff002
-    bne.s   wb217
-v218:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$03AA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb218:
-    btst    #6,$dff002
-    bne.s   wb218
-v219:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$03AA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb219:
-    btst    #6,$dff002
-    bne.s   wb219
-v220:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$03AA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb220:
-    btst    #6,$dff002
-    bne.s   wb220
-v221:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$03AA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb221:
-    btst    #6,$dff002
-    bne.s   wb221
-v222:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$03AA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb222:
-    btst    #6,$dff002
-    bne.s   wb222
-v223:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$03AA,$dff040
-    move.w  #196,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb223:
-    btst    #6,$dff002
-    bne.s   wb223
-v224:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #769,$dff058
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb224:
-    btst    #6,$dff002
-    bne.s   wb224
-v225:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #769,$dff058
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb225:
-    btst    #6,$dff002
-    bne.s   wb225
-v226:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #769,$dff058
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb226:
-    btst    #6,$dff002
-    bne.s   wb226
-v227:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #769,$dff058
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb227:
-    btst    #6,$dff002
-    bne.s   wb227
-v228:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #769,$dff058
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb228:
-    btst    #6,$dff002
-    bne.s   wb228
-v229:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #769,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb229:
-    btst    #6,$dff002
-    bne.s   wb229
-v230:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #769,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb230:
-    btst    #6,$dff002
-    bne.s   wb230
-v231:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #769,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb231:
-    btst    #6,$dff002
-    bne.s   wb231
-v232:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #769,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb232:
-    btst    #6,$dff002
-    bne.s   wb232
-v233:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #769,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb233:
-    btst    #6,$dff002
-    bne.s   wb233
-v234:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #769,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb234:
-    btst    #6,$dff002
-    bne.s   wb234
-v235:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #769,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb235:
-    btst    #6,$dff002
-    bne.s   wb235
-v236:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #769,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb236:
-    btst    #6,$dff002
-    bne.s   wb236
-v237:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #769,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb237:
-    btst    #6,$dff002
-    bne.s   wb237
-v238:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #769,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb238:
-    btst    #6,$dff002
-    bne.s   wb238
-v239:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #769,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb239:
-    btst    #6,$dff002
-    bne.s   wb239
-v240:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #386,$dff058
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb240:
-    btst    #6,$dff002
-    bne.s   wb240
-v241:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #386,$dff058
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb241:
-    btst    #6,$dff002
-    bne.s   wb241
-v242:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #386,$dff058
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb242:
-    btst    #6,$dff002
-    bne.s   wb242
-v243:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #386,$dff058
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb243:
-    btst    #6,$dff002
-    bne.s   wb243
-v244:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #386,$dff058
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb244:
-    btst    #6,$dff002
-    bne.s   wb244
-v245:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #386,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb245:
-    btst    #6,$dff002
-    bne.s   wb245
-v246:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #386,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb246:
-    btst    #6,$dff002
-    bne.s   wb246
-v247:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #386,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb247:
-    btst    #6,$dff002
-    bne.s   wb247
-v248:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #386,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb248:
-    btst    #6,$dff002
-    bne.s   wb248
-v249:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #386,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb249:
-    btst    #6,$dff002
-    bne.s   wb249
-v250:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #386,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb250:
-    btst    #6,$dff002
-    bne.s   wb250
-v251:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #386,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb251:
-    btst    #6,$dff002
-    bne.s   wb251
-v252:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #386,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb252:
-    btst    #6,$dff002
-    bne.s   wb252
-v253:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #386,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb253:
-    btst    #6,$dff002
-    bne.s   wb253
-v254:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #386,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb254:
-    btst    #6,$dff002
-    bne.s   wb254
-v255:
-    move.l  #$50000,$dff054
-    move.l  #$52000,$dff048
-    move.l  #$54000,$dff04c
-    move.l  #$56000,$dff050
-    move.w  #$0100,$dff040
-    move.w  #386,$dff058
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    nop
-    move.w  $dff002,d1
-    move.w  $dff002,d2
-    move.w  $dff002,d3
-    move.w  $dff002,d4
-    move.w  $dff002,d5
-    move.w  $dff002,d6
-    move.w  $dff002,d7
-    move.w  d1,(a2)+
-    move.w  d2,(a2)+
-    move.w  d3,(a2)+
-    move.w  d4,(a2)+
-    move.w  d5,(a2)+
-    move.w  d6,(a2)+
-    move.w  d7,(a2)+
-wb255:
-    btst    #6,$dff002
-    bne.s   wb255
     move.l  #$600DF00D,$40000
 done: bra.s   done
+bodyend:

@@ -10,13 +10,15 @@ import json
 import sys
 
 # name, BLTCON0, height, width
-CASES = [
-    ("D h4 w4", 0x0100, 4, 4), ("D h6 w4", 0x0100, 6, 4), ("D h3 w4", 0x0100, 3, 4), ("A h3 w4", 0x0800, 3, 4),
-    ("AD h3 w4", 0x09F0, 3, 4), ("ABD h3 w4", 0x0DB0, 3, 4), ("ABCD h3 w4", 0x0FCA, 3, 4), ("AC h3 w4", 0x0AA0, 3, 4), ("ACD h3 w4", 0x0BCA, 3, 4),
-    ("AB h3 w4", 0x0C00, 3, 4), ("C h3 w4", 0x0200, 3, 4), ("B h3 w4", 0x0400, 3, 4), ("BD h3 w4", 0x05CC, 3, 4), ("CD h3 w4", 0x03AA, 3, 4),
-    ("D h3 w1", 0x0100, 12, 1), ("D h3 w2", 0x0100, 6, 2),
-]
-PADS = 16
+COMBOS = ["", "A", "B", "C", "D", "AB", "AC", "AD", "BC", "BD", "CD", "ABC", "ABD", "ACD", "BCD", "ABCD"]
+BITS = {"A": 0x0800, "B": 0x0400, "C": 0x0200, "D": 0x0100}
+# name, BLTCON0, height, width: every channel combination at 4, 8 and 12 words (width 2)
+CASES = []
+for combo in COMBOS:
+    con0 = sum(BITS[c] for c in combo) | 0xCA
+    for h in (2, 4, 6):
+        CASES.append((f"{combo or '-':4} {2 * h:2}w", con0, h, 2))
+PADS = 4
 
 
 def main():
@@ -37,7 +39,7 @@ def main():
             L += [f"    move.w  d{r},(a2)+" for r in range(1, 8)]
             L += [f"wb{n}:", "    btst    #6,$dff002", f"    bne.s   wb{n}"]
             n += 1
-    L += ["    move.l  #$600DF00D,$40000", "done: bra.s   done"]
+    L += ["    move.l  #$600DF00D,$40000", "done: bra.s   done", "bodyend:"]
     open(sys.argv[1], "w", newline="\n").write("\n".join(L) + "\n")
     json.dump({"cases": [c[0] for c in CASES], "pads": PADS}, open(sys.argv[2], "w"))
 
