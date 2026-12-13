@@ -1,8 +1,8 @@
 machine = "sega-master-system"
 # The games are the owner's dumps (RomM platform 118), never committed: copy or link them to $RC_ROMS/sms/ (RC_ROMS=software/roms), the
 # SHA-1 of each is in the comment above its scenario. No BIOS is used (the machine starts as the BIOS leaves it). The goldens are
-# Genesis Plus GX's pictures (scenarios/sms/capture_sms_goldens.py prints their hashes), never committed. Written 2026-12-11; this file has
-# not been run through rc-scenarios yet (not installed on that machine): `scenarios/sms/compare_frames.py` and `sweep.sh` checked the same
+# Genesis Plus GX's pictures (scenarios/sms/capture_sms_goldens.py prints their hashes), never committed. Written 2026-12-11; run through rc-scenarios
+# on 2026-12-13 (8 passed, 0 failed): `scenarios/sms/compare_frames.py` and `sweep.sh` checked the same
 # pictures pixel for pixel against the reference (the sweep over 259 games: `machines/sega/docs/sms-facts.md`).
 
 [reference]
