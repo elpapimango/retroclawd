@@ -73,7 +73,6 @@ impl Blitter {
         let sing = self.con1 & 0x02 != 0;
         let lf = (self.con0 & 0xFF) as u8;
         let use_c = self.con0 & 0x0200 != 0;
-        let use_d = self.con0 & 0x0100 != 0;
         let mut x_bit = u32::from(self.con0 >> 12);
         let mut tex = u32::from(self.con1 >> 12);
         let mut apt = self.pt[A] as u16 as i16;
@@ -101,7 +100,8 @@ impl Blitter {
             if d != 0 {
                 self.zero = false;
             }
-            if use_d && !(sing && onedot_done) {
+            // The destination is written whatever USED says (probe p15, cases with BLTCON0 = $x A4A: the reference draws; fact T10).
+            if !(sing && onedot_done) {
                 let di = (dpt & mask & !1) as usize;
                 mem[di] = (d >> 8) as u8;
                 mem[di + 1] = d as u8;
