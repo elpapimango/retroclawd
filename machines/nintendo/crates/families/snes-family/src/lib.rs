@@ -102,7 +102,7 @@ fn machine_profile() -> MachineProfile {
                 kind: MachineOptionKind::File,
                 default: None,
                 required: true,
-                description: "The cartridge: a LoROM or HiROM image (.sfc/.smc; a 512-byte copier header is skipped); no coprocessor chips".to_string(),
+                description: "ROM image (.sfc, .smc): LoROM or HiROM, no coprocessor chips; a 512-byte copier header is skipped".to_string(),
             },
             MachineOptionInfo {
                 key: "sram".to_string(),

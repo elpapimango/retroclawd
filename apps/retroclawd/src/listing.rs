@@ -171,6 +171,9 @@ pub(crate) fn machine_option_entries(profile: &MachineProfile) -> Vec<(String, S
 }
 
 /// The first sentence of a help text on one line (not cut at "e.g." or "i.e."), at most about 200 characters.
+/// The longest text a line of the compact help holds before it is shortened.
+const SHORT_TEXT: usize = 100;
+
 pub(crate) fn first_sentence(text: &str) -> String {
     let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
     let mut end = flat.len();
@@ -189,11 +192,24 @@ pub(crate) fn first_sentence(text: &str) -> String {
         break;
     }
     let mut out: String = flat[..end].to_string();
-    if out.chars().count() > 200 {
-        // cut at a word, not in the middle of one
-        let cut: String = out.chars().take(197).collect();
-        let cut = cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head);
-        out = format!("{cut} ...");
+    if out.chars().count() > SHORT_TEXT {
+        // a long one ends at its last clause break before the limit (`: `, `; `, `, `, ` (`), so that the line is a whole phrase;
+        // only a text with no break is cut at a word
+        let head: String = out.chars().take(SHORT_TEXT).collect();
+        // a break inside brackets would leave one open: such a break counts only where the brackets before it are closed
+        let closed = |i: usize| head[..i].matches('(').count() == head[..i].matches(')').count();
+        let at = [": ", "; ", ", ", " ("]
+            .iter()
+            .flat_map(|b| head.match_indices(b).map(|(i, _)| i))
+            .filter(|i| *i >= 20 && closed(*i))
+            .max();
+        out = match at {
+            Some(i) => head[..i].trim_end_matches(['.', ',', ';', ':']).to_string(),
+            None => {
+                let cut = head.rsplit_once(' ').map_or(head.as_str(), |(h, _)| h);
+                format!("{cut} ...")
+            }
+        };
     }
     out
 }
@@ -345,7 +361,13 @@ mod tests {
         let long = format!("{} end", "word ".repeat(80));
         let cut = super::first_sentence(&long);
         assert!(cut.ends_with(" ..."), "{cut}");
-        assert!(cut.chars().count() <= 204);
+        assert!(cut.chars().count() <= super::SHORT_TEXT + 4);
+        assert_eq!(
+            super::first_sentence(
+                "ROM image (.sfc, .smc): LoROM or HiROM, no coprocessor chips; a 512-byte copier header is skipped when it is there"
+            ),
+            "ROM image (.sfc, .smc): LoROM or HiROM, no coprocessor chips"
+        );
     }
 
     use super::*;

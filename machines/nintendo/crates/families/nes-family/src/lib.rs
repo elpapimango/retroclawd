@@ -101,7 +101,7 @@ fn machine_profile() -> MachineProfile {
                 kind: MachineOptionKind::File,
                 default: None,
                 required: true,
-                description: "The cartridge: an iNES or NES 2.0 image (.nes); mappers 0 (NROM), 1 (MMC1), 2 (UxROM), 3 (CNROM) and 4 (MMC3)".to_string(),
+                description: "ROM image (.nes): iNES or NES 2.0, mappers 0 (NROM), 1 (MMC1), 2 (UxROM), 3 (CNROM) and 4 (MMC3)".to_string(),
             },
             MachineOptionInfo {
                 key: "sram".to_string(),

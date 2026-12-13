@@ -117,7 +117,7 @@ fn machine_profile(id: &str) -> MachineProfile {
                 kind: MachineOptionKind::File,
                 default: None,
                 required: true,
-                description: "The cartridge (.sms, .gg, .bin): 16 KB pages, the Sega mapper or the Codemasters one (found by its checksum); a 512-byte copier header is dropped".to_string(),
+                description: "ROM image (.sms, .gg, .bin): Sega or Codemasters mapper, found by its checksum; a 512-byte copier header is dropped".to_string(),
             },
             MachineOptionInfo {
                 key: "rom_bios".to_string(),

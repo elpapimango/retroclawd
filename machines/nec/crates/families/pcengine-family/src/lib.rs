@@ -130,7 +130,7 @@ fn machine_profile() -> MachineProfile {
                 kind: MachineOptionKind::File,
                 default: None,
                 required: true,
-                description: "The HuCard: a PC Engine / TurboGrafx-16 ROM (.pce, .tg16, .bin); a 512-byte copier header and bit-reversed US dumps are put right".to_string(),
+                description: "ROM image (.pce, .tg16, .bin); a 512-byte copier header and bit-reversed US dumps are put right".to_string(),
             },
             MachineOptionInfo {
                 key: "console".to_string(),

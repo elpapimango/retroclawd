@@ -79,7 +79,7 @@ machines where it was measured, except on the smallest ones (item 11).
   model, C64 and C128 refuse snapshots, the Spectrum's cartridge is only an extension map); `every_machine_declares_the_media_it_takes` pins them. `--acsi-save`
   is shown for the Atari ST machines only and `--cartridge-save` (EasyFlash) for the C64. Left: the debug build's own sections, shorter option texts (some are
   paragraphs), `-h` against `--help`.
-- **NEXT S: `--help` second pass, consolidate and simplify** (owner, 2026-12-13; seen in `rcd cpc464 --help` and `rcd snes --help`). Too much, and the
+- **DONE 2026-12-13 (PR pending): `--help` second pass, consolidate and simplify** (owner, 2026-12-13; a machine's help now has one list, `<id> options`: its media first, then its own options; a console's game file is `--rom` and its `--cartridge` is left out of the help; `--load-state` is under Machine and settings; lines are cut at a clause break near 100 characters. Not done: value names (`<PROGRAM>`, `<file path>`), `-h` against `--help`. The original item: seen in `rcd cpc464 --help` and `rcd snes --help`). Too much, and the
   split is unclear. (1) "options" and "Media" read as the same thing: a machine's own `--rom`, `--rom-slot`, `--run` sit in one list and `--program`, `--snapshot`,
   `--tape` in another, with no rule a user can see. Merge into one short list per machine, or give a clear rule (what to run vs how to tune the machine).
   (2) One name for the game file on every console: SNES has `--rom` ("The cartridge") and, with C64's, `--cartridge`; on a console the cartridge is just the
