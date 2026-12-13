@@ -205,7 +205,7 @@ fn machine_profile() -> MachineProfile {
                     "rom",
                     MachineOptionKind::File,
                     None,
-                    "The cartridge: a Mega Drive ROM (.md, .gen, .bin) or an interleaved .smd dump",
+                    "ROM image (.md, .gen, .bin, or an interleaved .smd dump)",
                 )
             },
             option(

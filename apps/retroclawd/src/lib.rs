@@ -299,24 +299,23 @@ fn render_compact_help(
             .unwrap_or(usize::MAX)
     };
     sections.sort_by_key(|s| order(s));
-    let section_text = |out: &mut String, section: &str| {
-        listing::heading_into(out, section);
-        for arg in cmd
-            .get_arguments()
+    let entries_of = |section: &str| -> Vec<(String, String)> {
+        cmd.get_arguments()
             .filter(|a| !a.is_hide_set() && a.get_help_heading() == Some(section))
-        {
-            let text = arg
-                .get_help()
-                .or_else(|| arg.get_long_help())
-                .map(|h| program::named(&h.to_string()))
-                .unwrap_or_default();
-            listing::option_entry(
-                out,
-                &flag_label(arg),
-                &listing::first_sentence(&text),
-                width,
-                "  ",
-            );
+            .map(|arg| {
+                let text = arg
+                    .get_help()
+                    .or_else(|| arg.get_long_help())
+                    .map(|h| program::named(&h.to_string()))
+                    .unwrap_or_default();
+                (flag_label(arg), text)
+            })
+            .collect()
+    };
+    let section_text = |out: &mut String, title: &str, entries: &[(String, String)]| {
+        listing::heading_into(out, title);
+        for (flag_line, desc) in entries {
+            listing::option_entry(out, flag_line, &listing::first_sentence(desc), width, "  ");
         }
         out.push('\n');
     };
@@ -325,24 +324,14 @@ fn render_compact_help(
         if section == MEDIA_SECTION {
             continue;
         }
-        section_text(&mut out, section);
+        section_text(&mut out, section, &entries_of(section));
     }
     if let Some(id) = machine_id {
-        if !machine_options.is_empty() {
-            listing::heading_into(&mut out, &format!("{id} options"));
-            for (flag_line, desc) in machine_options {
-                listing::option_entry(
-                    &mut out,
-                    flag_line,
-                    &listing::first_sentence(desc),
-                    width,
-                    "  ",
-                );
-            }
-            out.push('\n');
-        }
-        if sections.iter().any(|s| s == MEDIA_SECTION) {
-            section_text(&mut out, MEDIA_SECTION);
+        // one list for the machine: what it loads (the media) and then its own settings, not two lists a reader must tell apart
+        let mut machine = entries_of(MEDIA_SECTION);
+        machine.extend(machine_options.iter().cloned());
+        if !machine.is_empty() {
+            section_text(&mut out, &format!("{id} options"), &machine);
         }
     }
     out
@@ -505,6 +494,8 @@ struct CommonArgs {
     #[arg(long = "debugger", alias = "family")]
     family: Vec<String>,
 
+    /// Load a program instead of booting.
+    ///
     /// Optional standalone program to load instead of booting the ROM. A
     /// `.prg` path (case-insensitive) is auto-detected: its own real
     /// leading 2-byte little-endian load address is used instead of
@@ -647,6 +638,8 @@ struct CommonArgs {
     #[arg(long)]
     headless: bool,
 
+    /// Load a snapshot instead of booting.
+    ///
     /// Load a snapshot file, replacing this machine's registers and memory
     /// outright instead of booting the ROM. Format is picked by file
     /// extension and must match the selected machine: `.z80`/`.sna`/`.szx`
@@ -656,6 +649,8 @@ struct CommonArgs {
     #[arg(long, conflicts_with = "load_state")]
     snapshot: Option<String>,
 
+    /// Resume from a state file saved with --dump-state.
+    ///
     /// Load a previously-saved --dump-state file, restoring this machine's
     /// full live state outright instead of booting the ROM. Requires the
     /// same ROM (and --tape/--disk, if the saved state had one attached)
@@ -680,6 +675,8 @@ struct CommonArgs {
     #[arg(long, conflicts_with = "snapshot")]
     tape: Option<String>,
 
+    /// Tape speed multiplier (default 1, real time).
+    ///
     /// Tape turbo speed multiplier (defaults to 1, real time, if given
     /// neither here nor as `tape_speed` in --game-config). Plays back the
     /// exact same real pulse protocol, just faster -- not a different
@@ -688,6 +685,8 @@ struct CommonArgs {
     #[arg(long)]
     tape_speed: Option<u32>,
 
+    /// Load a floppy disk image into the first drive.
+    ///
     /// Load a `.dsk`/`.edsk` floppy image into a Spectrum +2A/+3, CPC664,
     /// CPC6128, or CPC6128Plus drive (standard and Extended DSK are
     /// detected by content, not extension), or a `.d64`/`.d71`/`.d81` disk
@@ -701,6 +700,8 @@ struct CommonArgs {
     #[arg(long)]
     disk: Option<String>,
 
+    /// Load a floppy disk image into drive B.
+    ///
     /// A disk for the second drive, drive B (the external drive of a CPC664/6128 or Spectrum +3; the machine refuses it when it has no second
     /// drive). Same formats as `--disk`. Guest writes to it are handled like `--disk`'s: discarded with a warning unless
     /// `--disk-b-save` or `--disk-writeback` (which applies to both drives, each to its own file) is given.
@@ -716,6 +717,8 @@ struct CommonArgs {
     )]
     disk_b_save: Option<String>,
 
+    /// Plug in a cartridge image.
+    ///
     /// Plug a cartridge into the expansion port: a `.crt` image for
     /// `--machine c64` (normal 8K/16K and Ultimax, Simons' BASIC, Ocean,
     /// Fun Play, Super Games, Epyx Fastload, System 3, Dinamic, Zaxxon,
@@ -727,6 +730,8 @@ struct CommonArgs {
     #[arg(long)]
     cartridge: Option<String>,
 
+    /// Write the EasyFlash cartridge, with its flash changes, to this `.crt` file at exit.
+    ///
     /// Write the cartridge, with everything the emulated machine programmed
     /// into its flash, to this `.crt` path when the session ends (EasyFlash
     /// only). The original `--cartridge` file is left untouched; without this
@@ -734,12 +739,16 @@ struct CommonArgs {
     #[arg(long, value_name = "PATH", requires = "cartridge")]
     cartridge_save: Option<String>,
 
+    /// Write the C64's printer output to this text file at exit.
+    ///
     /// Write what the C64 prints to its serial-bus printer (device 4/5, needs
     /// `--printer`) to this text file when the session ends, PETSCII converted
     /// to ASCII.
     #[arg(long, value_name = "PATH")]
     printer_out: Option<String>,
 
+    /// Write the disk, with the guest's changes, to this file at exit.
+    ///
     /// Write the disk image, with everything the emulated machine wrote to
     /// it, to this path when the session ends. The original `--disk` file
     /// is left untouched. Only written if the guest actually modified the
@@ -757,6 +766,8 @@ struct CommonArgs {
     #[arg(long, value_name = "N=FILE")]
     acsi_save: Vec<String>,
 
+    /// Write disk changes back over the `--disk` file at exit.
+    ///
     /// Write the modified disk image back over the `--disk` file itself
     /// when the session ends (atomically: temp file + rename). Without
     /// this or `--disk-save`, guest disk writes are discarded, with a
@@ -764,6 +775,8 @@ struct CommonArgs {
     #[arg(long)]
     disk_writeback: bool,
 
+    /// Write what the program saves to cassette to this file at exit.
+    ///
     /// Record everything the program writes to the cassette output (a real
     /// `SAVE`) and write it to this file when the session ends. The format
     /// follows the extension: `.cdt`/`.tzx` (pulse blocks) or `.voc` (8-bit
@@ -1345,7 +1358,14 @@ const MEDIA_SECTION: &str = "Media";
 const HELP_SECTIONS: &[(&str, &[&str])] = &[
     (
         "Machine and settings",
-        &["machine", "region", "firmware", "game_config", "config"],
+        &[
+            "machine",
+            "region",
+            "firmware",
+            "game_config",
+            "config",
+            "load_state",
+        ],
     ),
     (
         MEDIA_SECTION,
@@ -1353,7 +1373,6 @@ const HELP_SECTIONS: &[(&str, &[&str])] = &[
             "program",
             "org",
             "snapshot",
-            "load_state",
             "tape",
             "tape_speed",
             "disk",
@@ -1467,6 +1486,19 @@ fn hide_options_of_other_machines(mut cmd: Command, machine_id: &str) -> Command
         }
     }
     cmd
+}
+
+/// The media a machine's help lists. A console whose only medium is its cartridge takes the game as its own `--rom` option, and a second
+/// `--cartridge` for the same file would only confuse: the cartridge option is then left out (it still parses).
+fn media_kinds_for_help(profile: &MachineProfile) -> Vec<MediaKind> {
+    let game_is_rom = profile.media_kinds == [MediaKind::Cartridge]
+        && profile.options.iter().any(|o| o.key == "rom");
+    profile
+        .media_kinds
+        .iter()
+        .filter(|k| !(game_is_rom && **k == MediaKind::Cartridge))
+        .cloned()
+        .collect()
 }
 
 /// `cmd` for printing `--help` of a machine: the media options the machine takes no such media for are left out.
@@ -2386,7 +2418,7 @@ pub fn run() -> ExitCode {
         if let (Some(id), Ok(report)) = (machine_hint.as_deref(), &machine_report)
             && let Some(profile) = report.profiles.iter().find(|p| p.machine_id == id)
         {
-            cmd = hide_media_the_machine_lacks(cmd, &profile.media_kinds);
+            cmd = hide_media_the_machine_lacks(cmd, &media_kinds_for_help(profile));
             cmd = hide_options_of_other_machines(cmd, id);
         }
         // Only the program's own line of the version summary: the machines are listed below, and `--version` gives every build.
@@ -3803,7 +3835,7 @@ mod tests {
         );
         for section in [
             "Machine and settings",
-            "Media",
+            "nes options",
             "Window and picture",
             "Keyboard and controls",
             "Headless and scripted runs",

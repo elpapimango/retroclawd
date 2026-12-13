@@ -173,7 +173,7 @@ fn machine_profile() -> MachineProfile {
                     "rom",
                     MachineOptionKind::Text,
                     None,
-                    "The cartridge: the game's zip set (P, S, C, M and V files, as FBNeo and MAME sets are), a path or romm:<id>",
+                    "ROM image: the game's zip set (P, S, C, M and V files, as FBNeo and MAME sets are), a path or romm:<id>",
                 )
             },
             MachineOptionInfo {
