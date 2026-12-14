@@ -28,6 +28,7 @@ Tags: `[H]` hardware documentation as recalled (not re-checked against a page he
 - **I1 [H]** Ports decode on bits 7, 6 and 0 only: `$3E` memory control, `$3F` I/O control, `$7E/$7F` V/H counters (read) and PSG (write), `$BE/$BF` VDP data/control, `$DC/$DD` pads.
 - **I3 [H]** TH/TR pin direction and level come from `$3F`; a pad line shows the output level when it is an output, else the input pin.
 - **S11 [H]** The PSG is AC coupled: the output has a DC pole (0.9994) in the mixer.
+- **V11 [O]** Nine Game Gear cartridges are shown by the reference as 256x192 Master System pictures (224 lines for the Dizzy games), not as the 160x144 window: Excellent Dizzy Collection, Fantastic Dizzy, Mickey Mouse - Castle of Illusion, Olympic Gold - Barcelona '92, Out-Run Europa, Predator 2, Prince of Persia, R.C. Grand Prix and WWF - Steel Cage Challenge (checked 2026-12-14, frames 120, 400, 900 of the 246-game Game Gear sweep). Their headers say Game Gear (region nibble 4, 6 or 7, like the 109 and 117 games that show the 160x144 window), so the header does not tell. These are the sweep's nine "cannot compare" games: ours draws the Game Gear window (160x144), so only the sizes differ. Which mode a cartridge runs in on the real Game Gear (the Master System compatibility mode) is not yet sourced; open question for the owner.
 - **P1 [H]** The pause button is the NMI on the SMS; on the Game Gear start is a normal button.
 
 ## Results (Genesis Plus GX 1.7.4, pictures at frames 120, 400 and 900, no BIOS, no input)
