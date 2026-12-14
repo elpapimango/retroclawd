@@ -24,7 +24,7 @@ items in `STATUS.md` refreshed.
 
 1. **DONE 2026-12-13: `machines/sega/sms.manifest.toml` through `rc-scenarios`**: 8 passed, 0 failed, 0 known gaps (release `rcdd`,
    `RC_ROMS=software/roms`, goldens in `../goldens/sms`).
-2. **EASY M: the 3 SMS and 9 Game Gear games that fail to compare** (Cosmic Spacehead, Fantastic Dizzy, Micro Machines and nine GG games fail at a
+2. **PARTLY DONE 2026-12-14, EASY M: the 3 SMS and 9 Game Gear games that fail to compare** (Fantastic Dizzy fixed: 224/240 mapping; Cosmic Spacehead and Micro Machines: the game picks 224 lines here and 192 in the reference, see `sms-facts.md`; the nine GG games not looked at yet) (Cosmic Spacehead, Fantastic Dizzy, Micro Machines and nine GG games fail at a
    later frame, cause unknown): run each alone, say which side fails and why. `machines/sega/scenarios/sms/`.
 
 Emu-thread items from the review the owner pasted on 2026-12-11 are **NEXT, only if a profile shows them** (checked 2026-12-12: `registers()`, the recording

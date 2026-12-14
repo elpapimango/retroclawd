@@ -121,8 +121,8 @@ impl Vdp {
         let m3 = self.regs[1] & 8 != 0;
         self.height = if m4 && m2 && self.model != Model::Sms1 {
             match (m1, m3) {
-                (false, true) => 224,
-                (true, false) => 240,
+                (true, false) => 224,
+                (false, true) => 240,
                 _ => 192,
             }
         } else {
@@ -587,13 +587,13 @@ mod tests {
     fn the_tall_modes_exist_on_the_revised_chip_only() {
         let mut v = Vdp::new(Model::Sms2);
         reg(&mut v, 0, 0x06);
-        reg(&mut v, 1, 0x48);
-        assert_eq!(v.height(), 224);
         reg(&mut v, 1, 0x50);
+        assert_eq!(v.height(), 224);
+        reg(&mut v, 1, 0x48);
         assert_eq!(v.height(), 240);
         let mut old = Vdp::new(Model::Sms1);
         reg(&mut old, 0, 0x06);
-        reg(&mut old, 1, 0x48);
+        reg(&mut old, 1, 0x50);
         assert_eq!(old.height(), 192);
     }
 
