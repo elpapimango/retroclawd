@@ -239,7 +239,7 @@ mod tests {
             },
             commands,
             crate::debugger::DebuggerLink::new_handle(),
-            "cpc464".to_string(),
+            "amstrad-cpc464".to_string(),
         )
         .expect("debug-log must start");
         assert_eq!(started.len(), 1);

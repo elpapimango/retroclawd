@@ -74,11 +74,11 @@ impl SpectrumKind {
     }
 
     fn from_machine_id(machine_id: &str) -> Option<Self> {
-        if machine_id.eq_ignore_ascii_case("zx-spectrum") {
+        if machine_id.eq_ignore_ascii_case("sinclair-zx-spectrum") {
             Some(Self::Spectrum48)
-        } else if machine_id.eq_ignore_ascii_case("zx-spectrum-128") {
+        } else if machine_id.eq_ignore_ascii_case("sinclair-zx-spectrum-128") {
             Some(Self::Spectrum128)
-        } else if machine_id.eq_ignore_ascii_case("zx-spectrum-2a3") {
+        } else if machine_id.eq_ignore_ascii_case("sinclair-zx-spectrum-2a3") {
             Some(Self::Spectrum2A3)
         } else {
             None
@@ -87,9 +87,9 @@ impl SpectrumKind {
 
     fn machine_id(self) -> &'static str {
         match self {
-            Self::Spectrum48 => "zx-spectrum",
-            Self::Spectrum128 => "zx-spectrum-128",
-            Self::Spectrum2A3 => "zx-spectrum-2a3",
+            Self::Spectrum48 => "sinclair-zx-spectrum",
+            Self::Spectrum128 => "sinclair-zx-spectrum-128",
+            Self::Spectrum2A3 => "sinclair-zx-spectrum-2a3",
         }
     }
 
@@ -1660,7 +1660,7 @@ mod tests {
             drive,
             only_if_modified: false,
         };
-        let create = create_machine(create_request("zx-spectrum-2a3")).unwrap();
+        let create = create_machine(create_request("sinclair-zx-spectrum-2a3")).unwrap();
         let mut guard = state().lock().unwrap();
         let record = guard.instances.get_mut(&create.instance).unwrap();
         assert!(matches!(
@@ -1706,7 +1706,7 @@ mod tests {
         drop(guard);
 
         // A 48K has no controller to put a disk in, in either slot.
-        let create = create_machine(create_request("zx-spectrum")).unwrap();
+        let create = create_machine(create_request("sinclair-zx-spectrum")).unwrap();
         let mut guard = state().lock().unwrap();
         let record = guard.instances.get_mut(&create.instance).unwrap();
         assert!(handle_machine_command(record, disk("a.dsk", 0)).is_err());
@@ -1778,14 +1778,18 @@ mod tests {
             .collect();
         assert_eq!(
             ids,
-            vec!["zx-spectrum", "zx-spectrum-128", "zx-spectrum-2a3"]
+            vec![
+                "sinclair-zx-spectrum",
+                "sinclair-zx-spectrum-128",
+                "sinclair-zx-spectrum-2a3"
+            ]
         );
     }
 
     #[test]
     fn create_instance_and_get_pc_round_trip() {
-        let create_req =
-            adapter_api::encode_message(&create_request("zx-spectrum")).expect("encode create req");
+        let create_req = adapter_api::encode_message(&create_request("sinclair-zx-spectrum"))
+            .expect("encode create req");
         // SAFETY: test shim over `adapter_api::testkit`; the request bytes outlive the call.
         let create_result = { adapter_create_instance_v1(RcSlice::from_bytes(&create_req)) };
         let create_payload = payload(create_result);
@@ -1812,8 +1816,8 @@ mod tests {
 
     #[test]
     fn set_controls_and_snapshot_save_round_trip() {
-        let create_req =
-            adapter_api::encode_message(&create_request("zx-spectrum")).expect("encode create req");
+        let create_req = adapter_api::encode_message(&create_request("sinclair-zx-spectrum"))
+            .expect("encode create req");
         // SAFETY: test shim over `adapter_api::testkit`; the request bytes outlive the call.
         let create_result = { adapter_create_instance_v1(RcSlice::from_bytes(&create_req)) };
         let create_payload = payload(create_result);
@@ -1855,7 +1859,7 @@ mod tests {
     }
 
     fn debug_chip_snapshots_expose_generic_overlay_chip_for_gui_panel() {
-        let create_req = adapter_api::encode_message(&create_request("zx-spectrum-2a3"))
+        let create_req = adapter_api::encode_message(&create_request("sinclair-zx-spectrum-2a3"))
             .expect("encode create req");
         // SAFETY: test shim over `adapter_api::testkit`; the request bytes outlive the call.
         let create_result = { adapter_create_instance_v1(RcSlice::from_bytes(&create_req)) };
@@ -1904,8 +1908,8 @@ mod tests {
     }
 
     fn debug_chip_snapshots_generic_overlay_omits_disk_fields_on_48k() {
-        let create_req =
-            adapter_api::encode_message(&create_request("zx-spectrum")).expect("encode create req");
+        let create_req = adapter_api::encode_message(&create_request("sinclair-zx-spectrum"))
+            .expect("encode create req");
         // SAFETY: test shim over `adapter_api::testkit`; the request bytes outlive the call.
         let create_result = { adapter_create_instance_v1(RcSlice::from_bytes(&create_req)) };
         let create_payload = payload(create_result);

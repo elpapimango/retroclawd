@@ -151,11 +151,11 @@ mod tests {
         .unwrap();
         apply_hotkey_flags(
             &mut config,
-            "c64",
+            "commodore-c64",
             &flags(&["pause=ctrl+p", "pause=f8", "reset=none"]),
         )
         .unwrap();
-        let hotkeys = crate::gui::hotkeys::Hotkeys::resolve(&config, "c64").unwrap();
+        let hotkeys = crate::gui::hotkeys::Hotkeys::resolve(&config, "commodore-c64").unwrap();
         let pause: Vec<String> = hotkeys
             .chords_for(crate::gui::hotkeys::Action::from_name("pause").unwrap())
             .iter()
@@ -177,9 +177,9 @@ mod tests {
     #[test]
     fn hotkey_flags_are_validated_like_the_config() {
         let mut config = AppConfig::default();
-        assert!(apply_hotkey_flags(&mut config, "c64", &flags(&["nonsense"])).is_err());
-        apply_hotkey_flags(&mut config, "c64", &flags(&["warp=f1"])).unwrap();
-        let error = crate::gui::hotkeys::Hotkeys::resolve(&config, "c64").unwrap_err();
+        assert!(apply_hotkey_flags(&mut config, "commodore-c64", &flags(&["nonsense"])).is_err());
+        apply_hotkey_flags(&mut config, "commodore-c64", &flags(&["warp=f1"])).unwrap();
+        let error = crate::gui::hotkeys::Hotkeys::resolve(&config, "commodore-c64").unwrap_err();
         assert!(error.contains("unknown hotkey action \"warp\""), "{error}");
         // The modifier flag sets the hold key.
         let mut config = AppConfig::default();
@@ -191,7 +191,7 @@ mod tests {
     fn a_game_config_layers_its_keys_and_layout_over_the_machine_section() {
         let mut config = app_config::parse(
             r#"
-            [machines.c64.keys]
+            [machines.commodore-c64.keys]
             "KC_SPC" = "space"
             "KC_A" = "a"
             "#,
@@ -205,8 +205,8 @@ mod tests {
             "#,
         )
         .unwrap();
-        apply_game_config(&mut config, "c64", &game);
-        let section = &config.machines["c64"];
+        apply_game_config(&mut config, "commodore-c64", &game);
+        let section = &config.machines["commodore-c64"];
         assert_eq!(section.keys["KC_SPC"].as_slice(), ["joy1_fire1"]);
         assert_eq!(
             section.keys["KC_A"].as_slice(),
@@ -220,7 +220,7 @@ mod tests {
     fn a_game_config_sets_the_window_the_bezel_and_the_shader_for_its_machine() {
         let mut config = app_config::parse(
             r#"
-            [machines.c64]
+            [machines.commodore-c64]
             window_size = "800x600"
             shader = "crt"
             "#,
@@ -234,8 +234,8 @@ mod tests {
             "#,
         )
         .unwrap();
-        apply_game_config(&mut config, "c64", &game);
-        let section = &config.machines["c64"];
+        apply_game_config(&mut config, "commodore-c64", &game);
+        let section = &config.machines["commodore-c64"];
         assert_eq!(section.window_size.as_deref(), Some("1024x768"));
         assert_eq!(section.bezel.as_deref(), Some("default"));
         assert_eq!(section.shader_intensity, Some(0.8));
@@ -253,7 +253,7 @@ mod tests {
             [hotkeys]
             pause = "pause"
 
-            [machines.c64.hotkeys]
+            [machines.commodore-c64.hotkeys]
             quick_save = "f9"
             "#,
         )
@@ -266,9 +266,9 @@ mod tests {
             "#,
         )
         .unwrap();
-        apply_game_config(&mut config, "c64", &game);
-        apply_hotkey_flags(&mut config, "c64", &flags(&["quick_save=ctrl+w"])).unwrap();
-        let hotkeys = crate::gui::hotkeys::Hotkeys::resolve(&config, "c64").unwrap();
+        apply_game_config(&mut config, "commodore-c64", &game);
+        apply_hotkey_flags(&mut config, "commodore-c64", &flags(&["quick_save=ctrl+w"])).unwrap();
+        let hotkeys = crate::gui::hotkeys::Hotkeys::resolve(&config, "commodore-c64").unwrap();
         let chords = |name: &str| -> Vec<String> {
             hotkeys
                 .chords_for(crate::gui::hotkeys::Action::from_name(name).unwrap())

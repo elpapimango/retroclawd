@@ -97,8 +97,10 @@ machines where it was measured, except on the smallest ones (item 11).
   SG-1000 / SC-3000; exotic mappers; light phaser and paddle.
 - **NEXT M: Master System follow-ups in retroclawd-tools:** `rcld` layout target, `rcrom` `TMR SEGA` header, `rcasset` (tile conversion), the `rcb`
   template, the coverage row in `docs/coverage.md`. (`rcrom` publishing is HELD.)
-- **NEXT S-M: machine ids named by maker for the other machines** (`pcengine`, `neogeo`, and so on), by the same table as `sega-genesis` and `sega-cd`
-  (old ids stay accepted: `app_config::RENAMED_MACHINES`). Also open: a real `mvs` arcade id; whether the GX4000 belongs in `rcdh`.
+- **DONE 2026-12-16: machine ids named by maker for every machine** (`sinclair-zx81`, `amstrad-cpc6128`, `commodore-c64`, `nec-pc-engine`, `snk-neo-geo`,
+  `nintendo-snes`; Atari and Amiga ids already did). Old ids stay accepted (`app_config::RENAMED_MACHINES`), and quick-save slots written under them are
+  still loaded. Left as they were: save-state id bytes, default battery-file names, golden and ROM folder names. Still open: a real `mvs` arcade id;
+  whether the GX4000 belongs in `rcdh`.
 - **NEXT M: video recording polish.** `.mp4` choice in the window (today convert the AVI with `ffmpeg`), a recording indicator in the picture.
 - **NEXT L: NES and SNES accuracy** (`STATUS.md` "Open items"): SNES fade-in below brightness 8 (bsnes is darker; cause unknown), SNES colour math low bits,
   NES output level re-measure, one transition frame in Mega Man 3 and Super Mario Bros. 3, `cpu_timing_test6`. Hard parts are **HELD** (section 5).

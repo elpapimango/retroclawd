@@ -1862,8 +1862,8 @@ mod tests {
 
     fn profile_with_debug_contract() -> MachineProfile {
         MachineProfile {
-            machine_id: "zx81".to_string(),
-            display_name: "zx81".to_string(),
+            machine_id: "sinclair-zx81".to_string(),
+            display_name: "sinclair-zx81".to_string(),
             cpu_family: CpuFamily::Z80,
             default_region: Some("pal".to_string()),
             contract_version: MACHINE_PROFILE_CONTRACT_VERSION,
@@ -1907,7 +1907,7 @@ mod tests {
                 .expect_err("newer adapter contract must fail against old host");
         assert_eq!(
             err,
-            "machine profile contract mismatch for zx81 from adapter.dll (retroclawd.test.machine@0.1.0): host=2, adapter=3"
+            "machine profile contract mismatch for sinclair-zx81 from adapter.dll (retroclawd.test.machine@0.1.0): host=2, adapter=3"
         );
     }
 
@@ -1923,7 +1923,7 @@ mod tests {
         .expect_err("older adapter contract must fail against newer host");
         assert_eq!(
             err,
-            "machine profile contract mismatch for zx81 from adapter.dll (retroclawd.test.machine@0.1.0): host=3, adapter=2"
+            "machine profile contract mismatch for sinclair-zx81 from adapter.dll (retroclawd.test.machine@0.1.0): host=3, adapter=2"
         );
     }
     /// Merged (every check kept): `validate_profile_contract_rejects_newer_adapter_contract_for_old_host`, `validate_profile_contract_rejects_older_adapter_contract_for_new_host`.
@@ -1947,7 +1947,7 @@ mod tests {
         assert_eq!(
             warning,
             Some(
-                "profile zx81 declares debug capability table but is missing MachineCapability::Debug"
+                "profile sinclair-zx81 declares debug capability table but is missing MachineCapability::Debug"
                     .to_string()
             )
         );
@@ -1965,7 +1965,7 @@ mod tests {
                 .expect_err("missing required debug capability must fail");
         assert_eq!(
             err,
-            "profile zx81 from adapter.dll (retroclawd.test.machine@0.1.0) is missing required debug contract capabilities: disassembly"
+            "profile sinclair-zx81 from adapter.dll (retroclawd.test.machine@0.1.0) is missing required debug contract capabilities: disassembly"
         );
     }
 

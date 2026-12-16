@@ -130,8 +130,8 @@ pub(crate) struct Filter {
 /// File extensions worth showing for `kind` on this machine. A hint for the
 /// dialog only: the machine adapter still decides what it accepts.
 pub(crate) fn extensions_for(kind: FileKind, machine_id: &str) -> &'static [&'static str] {
-    let spectrum = machine_id.starts_with("zx-spectrum");
-    let cpc = machine_id.starts_with("cpc") || machine_id == "gx4000";
+    let spectrum = machine_id.starts_with("sinclair-zx-spectrum");
+    let cpc = machine_id.starts_with("amstrad-cpc") || machine_id == "amstrad-gx4000";
     let atari8 = matches!(
         machine_id,
         "atari-800" | "atari-800xl" | "atari-65xe" | "atari-130xe"
@@ -140,19 +140,19 @@ pub(crate) fn extensions_for(kind: FileKind, machine_id: &str) -> &'static [&'st
         FileKind::Tape if atari8 => &["cas"],
         FileKind::Tape if spectrum => &["tap", "tzx", "pzx", "csw", "voc", "wav"],
         FileKind::Tape if cpc => &["cdt", "tzx", "voc", "wav"],
-        FileKind::Tape if machine_id == "c64" => &["tap", "t64"],
-        FileKind::Tape if machine_id == "zx81" => {
+        FileKind::Tape if machine_id == "commodore-c64" => &["tap", "t64"],
+        FileKind::Tape if machine_id == "sinclair-zx81" => {
             &["p", "p81", "81", "tzx", "pzx", "csw", "voc", "wav"]
         }
         FileKind::Disk if spectrum || cpc => &["dsk", "edsk"],
         FileKind::Disk if atari8 => &["atr", "xfd"],
-        FileKind::Disk if machine_id == "c64" || machine_id == "c128" => {
+        FileKind::Disk if machine_id == "commodore-c64" || machine_id == "commodore-c128" => {
             &["d64", "d71", "d81", "g64", "x64"]
         }
         FileKind::Disk if machine_id.starts_with("atari-") => &["st", "msa"],
         FileKind::Disk if machine_id.starts_with("amiga-") => &["adf", "adz"],
         FileKind::Snapshot if spectrum => &["z80", "sna", "szx"],
-        FileKind::Snapshot if machine_id == "zx81" => &["p", "p81", "81"],
+        FileKind::Snapshot if machine_id == "sinclair-zx81" => &["p", "p81", "81"],
         FileKind::Snapshot if cpc => &["sna"],
         FileKind::State => &["state"],
         _ => &[],
@@ -193,7 +193,7 @@ fn filters_for(kind: FileKind, machine_id: &str) -> Vec<Filter> {
 fn default_save_extension(action: FileAction, machine_id: &str) -> &'static str {
     match action {
         FileAction::SaveState => "state",
-        FileAction::SaveTape if machine_id == "zx81" => "p",
+        FileAction::SaveTape if machine_id == "sinclair-zx81" => "p",
         FileAction::SaveTape => "cdt",
         FileAction::SaveDisk | FileAction::SaveDiskB => "dsk",
         FileAction::SaveHardDisk => "img",
@@ -1100,7 +1100,7 @@ mod tests {
         let tape = rig.file("game.TZX", b"tape-bytes");
         let (folders, dirs, _) = rig.run(
             FileAction::LoadTape,
-            "cpc464",
+            "amstrad-cpc464",
             ALL_MEDIA,
             clean(),
             vec![Some(tape)],
@@ -1135,7 +1135,7 @@ mod tests {
         let rig = Rig::new("cancel");
         let (folders, _, _) = rig.run(
             FileAction::LoadTape,
-            "cpc464",
+            "amstrad-cpc464",
             ALL_MEDIA,
             clean(),
             vec![None],
@@ -1159,7 +1159,7 @@ mod tests {
         let rig = Rig::new("unsupported");
         rig.run(
             FileAction::LoadDisk,
-            "zx81",
+            "sinclair-zx81",
             &[MediaKind::Snapshot],
             clean(),
             vec![],
@@ -1169,7 +1169,9 @@ mod tests {
         );
         assert_eq!(
             rig.events(),
-            [Event::Say("zx81 has no support for a disk".to_string())]
+            [Event::Say(
+                "sinclair-zx81 has no support for a disk".to_string()
+            )]
         );
     }
 
@@ -1181,7 +1183,7 @@ mod tests {
         let target = rig.dir.join("copy.dsk");
         rig.run(
             FileAction::LoadDisk,
-            "cpc664",
+            "amstrad-cpc664",
             ALL_MEDIA,
             dirty(Some(original)),
             vec![Some(new_disk.clone())],
@@ -1216,7 +1218,7 @@ mod tests {
         let new_disk = rig.file("next.dsk", b"n");
         rig.run(
             FileAction::LoadDisk,
-            "cpc664",
+            "amstrad-cpc664",
             ALL_MEDIA,
             dirty(Some(original.clone())),
             vec![Some(new_disk)],
@@ -1235,7 +1237,7 @@ mod tests {
         let rig = Rig::new("swap-cancel");
         rig.run(
             FileAction::LoadDisk,
-            "cpc664",
+            "amstrad-cpc664",
             ALL_MEDIA,
             dirty(None),
             vec![],
@@ -1260,7 +1262,7 @@ mod tests {
         let rig = Rig::new("eject-discard");
         rig.run(
             FileAction::EjectDisk,
-            "cpc664",
+            "amstrad-cpc664",
             ALL_MEDIA,
             dirty(None),
             vec![],
@@ -1279,7 +1281,7 @@ mod tests {
         let new_disk = rig.file("next.dsk", b"abc");
         rig.run(
             FileAction::LoadDisk,
-            "c64",
+            "commodore-c64",
             ALL_MEDIA,
             clean(),
             vec![Some(new_disk)],
@@ -1308,7 +1310,7 @@ mod tests {
         let go = |rig: &Rig, action| {
             rig.run(
                 action,
-                "c64",
+                "commodore-c64",
                 ALL_MEDIA,
                 clean(),
                 vec![],
@@ -1339,7 +1341,7 @@ mod tests {
         let target = rig.dir.join("mine.state");
         let (_, _, names) = rig.run(
             FileAction::SaveState,
-            "zx-spectrum",
+            "sinclair-zx-spectrum",
             ALL_MEDIA,
             clean(),
             vec![],
@@ -1348,7 +1350,7 @@ mod tests {
             vec![Ok(Some(b"STATE".to_vec()))],
         );
         assert_eq!(std::fs::read(&target).unwrap(), b"STATE");
-        assert_eq!(names, ["zx-spectrum-20231114-221320.state"]);
+        assert_eq!(names, ["sinclair-zx-spectrum-20231114-221320.state"]);
         assert!(
             rig.events()
                 .contains(&Event::Say("State saved: mine.state".to_string()))
@@ -1361,7 +1363,7 @@ mod tests {
         let target = rig.dir.join("shot.SNA");
         let (_, _, names) = rig.run(
             FileAction::SaveSnapshot,
-            "zx-spectrum",
+            "sinclair-zx-spectrum",
             ALL_MEDIA,
             clean(),
             vec![],
@@ -1371,7 +1373,7 @@ mod tests {
         );
         assert_eq!(
             names,
-            ["zx-spectrum-20231114-221320.z80"],
+            ["sinclair-zx-spectrum-20231114-221320.z80"],
             "Spectrum proposes .z80"
         );
         assert!(rig.events().contains(&Event::Export(Export::Snapshot {
@@ -1384,7 +1386,7 @@ mod tests {
         let rig = Rig::new("save-tape");
         rig.run(
             FileAction::SaveTape,
-            "cpc464",
+            "amstrad-cpc464",
             ALL_MEDIA,
             clean(),
             vec![],
@@ -1400,7 +1402,7 @@ mod tests {
 
         rig.run(
             FileAction::SaveTape,
-            "cpc464",
+            "amstrad-cpc464",
             ALL_MEDIA,
             clean(),
             vec![],
@@ -1422,7 +1424,7 @@ mod tests {
         let target = rig.dir.join("copy.dsk");
         rig.run(
             FileAction::SaveDisk,
-            "cpc664",
+            "amstrad-cpc664",
             ALL_MEDIA,
             dirty(Some(rig.dir.join("work.dsk"))),
             vec![],
@@ -1493,7 +1495,7 @@ mod tests {
         let mut folders = FolderMemory::default();
         for _ in 0..2 {
             let mut session = Session {
-                machine_id: "c64",
+                machine_id: "commodore-c64",
                 media_kinds: ALL_MEDIA,
                 emu: &emu,
                 ui: &ui,

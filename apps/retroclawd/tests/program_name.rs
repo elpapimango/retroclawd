@@ -39,7 +39,7 @@ fn help_uses_the_name_of_the_program() {
         "rcd romm platforms",
     );
     assert_names(
-        &said(rcd(), &["zx81", "--help"], &dir),
+        &said(rcd(), &["sinclair-zx81", "--help"], &dir),
         "rcd [MACHINE] [OPTIONS]",
     );
 }

@@ -3,33 +3,33 @@
 # ---- VIC-20. Identity metadata: pinned MAME source in vic20.intake.toml.
 
 [[rom]]
-machines = ["vic20"]
+machines = ["commodore-vic20"]
 option = "basic"
 label = "VIC-20 BASIC (901486-01)"
 sha1 = ["587d1e90950675ab6b12d91248a3f0d640d02e8d"]
 
 [[rom]]
-machines = ["vic20"]
+machines = ["commodore-vic20"]
 option = "kernal"
 label = "VIC-20 PAL KERNAL (901486-07)"
 when = { region = "pal" }
 sha1 = ["ce0137ed69f003a299f43538fa9eee27898e621e"]
 
 [[rom]]
-machines = ["vic20"]
+machines = ["commodore-vic20"]
 option = "kernal"
 label = "VIC-20 NTSC KERNAL (901486-06)"
 when = { region = "ntsc" }
 sha1 = ["06de7ec017a5e78bd6746d89c2ecebb646efeb19"]
 
 [[rom]]
-machines = ["vic20"]
+machines = ["commodore-vic20"]
 option = "char"
 label = "VIC-20 character ROM (901460-03)"
 sha1 = ["4fd85ab6647ee2ac7ba40f729323f2472d35b9b4"]
 
 [[rom]]
-machines = ["vic20"]
+machines = ["commodore-vic20"]
 option = "rom_1541"
 label = "1541 DOS for the VIC-20 IEC Drive"
 when = { true_drive = "true" }
@@ -42,7 +42,7 @@ sha1 = [
 # ---- C64: the US/EU revision 3 set first, older revisions after it.
 
 [[rom]]
-machines = ["c64"]
+machines = ["commodore-c64"]
 option = "kernal"
 label = "C64 KERNAL"
 sha1 = [
@@ -52,13 +52,13 @@ sha1 = [
 ]
 
 [[rom]]
-machines = ["c64"]
+machines = ["commodore-c64"]
 option = "basic"
 label = "C64 BASIC"
 sha1 = ["79015323128650c742a3694c9429aa91f355905e"] # 901226-01
 
 [[rom]]
-machines = ["c64"]
+machines = ["commodore-c64"]
 option = "char"
 label = "C64 character ROM"
 sha1 = ["adc7c31e18c7c7413d54802ef2f4193da14711aa"] # 901225-01
@@ -67,13 +67,13 @@ sha1 = ["adc7c31e18c7c7413d54802ef2f4193da14711aa"] # 901225-01
 
 # One 32K file if the server has it, otherwise the two halves joined (BASIC low, then BASIC high).
 [[rom]]
-machines = ["c128"]
+machines = ["commodore-c128"]
 option = "basic"
 label = "C128 BASIC 32K"
 sha1 = ["953dcdf5784a6b39ef84dd6fd968c7a03d8d6816"]
 
 [[rom]]
-machines = ["c128"]
+machines = ["commodore-c128"]
 option = "basic"
 label = "C128 BASIC (318018-04 + 318019-04)"
 parts = [
@@ -82,7 +82,7 @@ parts = [
 ]
 
 [[rom]]
-machines = ["c128"]
+machines = ["commodore-c128"]
 option = "kernal"
 label = "C128 KERNAL (editor + Z80 BIOS + kernal)"
 sha1 = [
@@ -91,19 +91,19 @@ sha1 = [
 ]
 
 [[rom]]
-machines = ["c128"]
+machines = ["commodore-c128"]
 option = "char"
 label = "C128 character ROM (C64 set, then C128 set)"
 sha1 = ["29ed066d513f2d5c09ff26d9166ba23c2afb2b3f"] # 390059-01
 
 [[rom]]
-machines = ["c128"]
+machines = ["commodore-c128"]
 option = "c64_basic"
 label = "C128 C64-mode BASIC"
 sha1 = ["79015323128650c742a3694c9429aa91f355905e"] # 901226-01
 
 [[rom]]
-machines = ["c128"]
+machines = ["commodore-c128"]
 option = "c64_kernal"
 label = "C128 C64-mode KERNAL"
 sha1 = ["1d503e56df85a62fee696e7618dc5b4e781df1bb"] # 901227-03
@@ -111,7 +111,7 @@ sha1 = ["1d503e56df85a62fee696e7618dc5b4e781df1bb"] # 901227-03
 # ---- Drive DOS for --true-drive, chosen by --drive-type.
 
 [[rom]]
-machines = ["c64", "c128"]
+machines = ["commodore-c64", "commodore-c128"]
 option = "rom_1541"
 label = "1541 DOS"
 when = { true_drive = "true", drive_type = "1541" }
@@ -122,21 +122,21 @@ sha1 = [
 ]
 
 [[rom]]
-machines = ["c64", "c128"]
+machines = ["commodore-c64", "commodore-c128"]
 option = "rom_1541"
 label = "1570 DOS"
 when = { true_drive = "true", drive_type = "1570" }
 sha1 = ["5fc06dc82ff6840f183bd43a4d9b8a16956b2f56"]
 
 [[rom]]
-machines = ["c64", "c128"]
+machines = ["commodore-c64", "commodore-c128"]
 option = "rom_1541"
 label = "1571 DOS"
 when = { true_drive = "true", drive_type = "1571" }
 sha1 = ["f1be619c106641a685f6609e4d43d6fc9eac1e70"]
 
 [[rom]]
-machines = ["c64", "c128"]
+machines = ["commodore-c64", "commodore-c128"]
 option = "rom_1541"
 label = "1581 DOS"
 when = { true_drive = "true", drive_type = "1581" }

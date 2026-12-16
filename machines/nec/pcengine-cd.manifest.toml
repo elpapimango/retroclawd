@@ -1,4 +1,4 @@
-machine = "pcengine-cd"
+machine = "nec-pc-engine-cd"
 # every run starts with a newly formatted backup RAM and keeps no file
 args = ["--backup-ram", "none"]
 # Media and goldens: scenarios/capture_pcecd_goldens.py copies the owner's two CDs (CHDs made by rcchd) and the System Cards into

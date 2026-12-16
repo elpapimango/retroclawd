@@ -109,7 +109,7 @@ fn file_option(key: &str, flag: &str, description: &str) -> MachineOptionInfo {
 
 fn profile() -> MachineProfile {
     MachineProfile {
-        machine_id: "vic20".to_string(), display_name: "Commodore VIC-20".to_string(),
+        machine_id: "commodore-vic20".to_string(), display_name: "Commodore VIC-20".to_string(),
         cpu_family: CpuFamily::Mos6502, default_region: Some("pal".to_string()),
         contract_version: MACHINE_PROFILE_CONTRACT_VERSION,
         debug_capabilities: REQUIRED_MACHINE_DEBUG_CAPABILITIES.to_vec(),
@@ -212,7 +212,7 @@ fn physical_keys(held: &BTreeSet<String>) -> BTreeSet<String> {
 
 impl Instance {
     fn create(request: MachineCreateRequest) -> Result<Self, String> {
-        if request.machine_id != "vic20" {
+        if request.machine_id != "commodore-vic20" {
             return Err(format!("unknown Machine {:?}", request.machine_id));
         }
         let standard = match request.region.as_deref() {
@@ -1038,7 +1038,7 @@ mod tests {
         kernal[8190..].copy_from_slice(&[0, 0xe0]);
         kernal[8188..8190].copy_from_slice(&[0, 0xe0]);
         MachineCreateRequest {
-            machine_id: "vic20".to_string(),
+            machine_id: "commodore-vic20".to_string(),
             region: None,
             options: Vec::new(),
             roms: vec![

@@ -1172,7 +1172,8 @@ mod tests {
             ..KeyNames::default()
         };
         let config = cfg("[keys]\n\"shift+2\" = \"at\"\nq = \"a\"");
-        let zx = KeyBindings::resolve(&config, "zx81", &for_zx81, &defaults(), &[]).unwrap();
+        let zx =
+            KeyBindings::resolve(&config, "sinclair-zx81", &for_zx81, &defaults(), &[]).unwrap();
         let zx = KeyRouter::new(zx);
         assert_eq!(
             zx.plain_names(KeyCode::KeyQ),
@@ -1180,18 +1181,28 @@ mod tests {
             "other bindings still apply"
         );
         let sp = KeyRouter::new(
-            KeyBindings::resolve(&config, "zx-spectrum", &for_spectrum, &defaults(), &[]).unwrap(),
+            KeyBindings::resolve(
+                &config,
+                "sinclair-zx-spectrum",
+                &for_spectrum,
+                &defaults(),
+                &[],
+            )
+            .unwrap(),
         );
         assert_eq!(sp.bindings.map.len(), 2, "the spectrum has both");
         assert_eq!(zx.bindings.map.len(), 1, "zx81 skipped the At binding");
 
         // Nobody has `atx`: an error even in the shared layer.
         let typo = cfg("[keys]\n\"shift+2\" = \"atx\"");
-        let err = KeyBindings::resolve(&typo, "zx81", &for_zx81, &defaults(), &[]).unwrap_err();
+        let err =
+            KeyBindings::resolve(&typo, "sinclair-zx81", &for_zx81, &defaults(), &[]).unwrap_err();
         assert!(err.contains("atx") && err.contains("[keys]"), "{err}");
         // A machine-specific binding is strict: zx81 has no `at`.
-        let strict = cfg("[machines.zx81.keys]\n\"shift+2\" = \"at\"");
-        assert!(KeyBindings::resolve(&strict, "zx81", &for_zx81, &defaults(), &[]).is_err());
+        let strict = cfg("[machines.sinclair-zx81.keys]\n\"shift+2\" = \"at\"");
+        assert!(
+            KeyBindings::resolve(&strict, "sinclair-zx81", &for_zx81, &defaults(), &[]).is_err()
+        );
     }
 
     #[test]

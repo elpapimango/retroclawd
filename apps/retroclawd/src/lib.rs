@@ -1185,7 +1185,7 @@ fn promote_gx4000_cpr_media(
     resolved: &mut Resolved,
     rom_paths: &mut Vec<(String, PathBuf)>,
 ) {
-    if !machine_id.eq_ignore_ascii_case("gx4000") {
+    if !machine_id.eq_ignore_ascii_case("amstrad-gx4000") {
         return;
     }
     if rom_paths.iter().any(|(key, _)| key == "rom") {
@@ -1254,7 +1254,7 @@ fn resolve_auto_run_profile(
         })?;
 
     let extension = media_extension(media_path);
-    if resolved.machine_id == "vic20" {
+    if resolved.machine_id == "commodore-vic20" {
         return match extension.as_str() {
             "prg" => Ok(Some(gui::AutoRunProfile::Vic20Run)),
             ext if is_p00_extension(ext) => Ok(Some(gui::AutoRunProfile::Vic20Run)),
@@ -1263,7 +1263,7 @@ fn resolve_auto_run_profile(
             )),
         };
     }
-    if resolved.machine_id == "c128" {
+    if resolved.machine_id == "commodore-c128" {
         // The C128 boots into C128 mode (BASIC 7) or, with `mode = c64`, the
         // C64's; the startup command differs and a disk needs a true drive.
         let c64_mode = matches!(resolved_options.get("mode"),
@@ -1477,13 +1477,13 @@ fn has_arg(cmd: &Command, id: &str) -> bool {
 /// Hides the options that exist for one adapter's machines only (the serial-bus printer, the EasyFlash cartridge file, the ACSI hard
 /// disks), for every other machine.
 fn hide_options_of_other_machines(mut cmd: Command, machine_id: &str) -> Command {
-    let commodore = machine_id.starts_with("c64")
-        || machine_id.starts_with("c128")
-        || machine_id.starts_with("vic20");
+    let commodore = machine_id.starts_with("commodore-c64")
+        || machine_id.starts_with("commodore-c128")
+        || machine_id.starts_with("commodore-vic20");
     let atari_st = matches!(machine_id, "atari-st" | "atari-ste" | "atari-mega-st");
     for (id, applies) in [
         ("printer_out", commodore),
-        ("cartridge_save", machine_id.starts_with("c64")),
+        ("cartridge_save", machine_id.starts_with("commodore-c64")),
         ("acsi_save", atari_st),
     ] {
         if !applies && has_arg(&cmd, id) {
@@ -1611,7 +1611,7 @@ fn toml_value_to_int(value: &toml::Value, key: &str) -> Result<i64, String> {
 
 /// A `FileSet` option's toml shape is a nested table, slot number (as a
 /// string key, toml has no integer-keyed tables) to path:
-/// `[machines.cpc6128.rom_slot]` / `4 = "extra.rom"` -- mirrors
+/// `[machines.amstrad-cpc6128.rom_slot]` / `4 = "extra.rom"` -- mirrors
 /// the CLI's own repeatable `--rom-slot 4=extra.rom` shorthand.
 fn toml_value_to_file_set(value: &toml::Value, key: &str) -> Result<Vec<(u32, PathBuf)>, String> {
     let toml::Value::Table(table) = value else {
@@ -3815,23 +3815,26 @@ mod tests {
             ("atari-st", vec![Disk, Cartridge, Program]),
             ("atari-ste", vec![Disk, Cartridge, Program]),
             ("atari-mega-st", vec![Disk, Cartridge, Program]),
-            ("c128", vec![Program, Disk]),
-            ("c64", vec![Program, RomSet, Tape, Disk, Cartridge]),
-            ("vic20", vec![Program, Tape, Disk, Cartridge]),
-            ("cpc464", vec![Tape, Snapshot, Program]),
-            ("cpc6128", vec![Tape, Disk, Snapshot, Program]),
-            ("gx4000", vec![Snapshot, Cartridge, Program]),
-            ("nes", vec![Cartridge]),
-            ("snes", vec![Cartridge]),
-            ("neogeo", vec![Cartridge]),
-            ("pcengine", vec![Cartridge]),
-            ("pcengine-cd", vec![other()]),
+            ("commodore-c128", vec![Program, Disk]),
+            (
+                "commodore-c64",
+                vec![Program, RomSet, Tape, Disk, Cartridge],
+            ),
+            ("commodore-vic20", vec![Program, Tape, Disk, Cartridge]),
+            ("amstrad-cpc464", vec![Tape, Snapshot, Program]),
+            ("amstrad-cpc6128", vec![Tape, Disk, Snapshot, Program]),
+            ("amstrad-gx4000", vec![Snapshot, Cartridge, Program]),
+            ("nintendo-nes", vec![Cartridge]),
+            ("nintendo-snes", vec![Cartridge]),
+            ("snk-neo-geo", vec![Cartridge]),
+            ("nec-pc-engine", vec![Cartridge]),
+            ("nec-pc-engine-cd", vec![other()]),
             ("sega-genesis", vec![Cartridge]),
             ("sega-cd", vec![other()]),
             ("sega-master-system", vec![Cartridge]),
             ("sega-game-gear", vec![Cartridge]),
-            ("zx-spectrum", vec![Snapshot, Tape, Program, Disk]),
-            ("zx81", vec![Snapshot, Tape]),
+            ("sinclair-zx-spectrum", vec![Snapshot, Tape, Program, Disk]),
+            ("sinclair-zx81", vec![Snapshot, Tape]),
         ];
         let Ok(report) = adapter_bridge::startup_report() else {
             return;
@@ -3855,10 +3858,10 @@ mod tests {
             let cmd = hide_options_of_other_machines(build_command(None, &[]), id);
             render_compact_help(&cmd, Some(id), &[])
         };
-        assert!(text("c64").contains("--printer-out"));
-        assert!(text("c64").contains("--cartridge-save"));
-        assert!(!text("nes").contains("--printer-out"));
-        assert!(!text("vic20").contains("--cartridge-save"));
+        assert!(text("commodore-c64").contains("--printer-out"));
+        assert!(text("commodore-c64").contains("--cartridge-save"));
+        assert!(!text("nintendo-nes").contains("--printer-out"));
+        assert!(!text("commodore-vic20").contains("--cartridge-save"));
         assert!(text("atari-st").contains("--acsi-save"));
         assert!(!text("amiga-500").contains("--acsi-save"));
     }
@@ -3866,7 +3869,7 @@ mod tests {
     #[test]
     fn the_compact_help_groups_the_options_and_leaves_out_media_a_machine_lacks() {
         let cmd = hide_media_the_machine_lacks(build_command(None, &[]), &[MediaKind::Cartridge]);
-        let text = render_compact_help(&cmd, Some("nes"), &[]);
+        let text = render_compact_help(&cmd, Some("nintendo-nes"), &[]);
         let alone = render_compact_help(&cmd, None, &[]);
         assert!(
             !alone.contains("Media\n") && !alone.contains("--cartridge "),
@@ -3874,7 +3877,7 @@ mod tests {
         );
         for section in [
             "Machine and settings",
-            "nes options",
+            "nintendo-nes options",
             "Window and picture",
             "Keyboard and controls",
             "Headless and scripted runs",
@@ -3923,7 +3926,7 @@ mod tests {
 
     #[test]
     fn paste_settings_default_then_machine_overrides_global() {
-        let s = app_settings_for("", &[], "c64");
+        let s = app_settings_for("", &[], "commodore-c64");
         assert_eq!(s.paste_case, gui::paste::PasteCase::Fold);
         assert_eq!(s.paste_delay_ms, gui::paste::DEFAULT_PASTE_DELAY_MS);
 
@@ -3932,27 +3935,27 @@ mod tests {
             paste_case = "exact"
             paste_delay_ms = 90
 
-            [machines.c64.input]
+            [machines.commodore-c64.input]
             paste_case = "fold"
         "#;
-        let c64 = app_settings_for(toml_text, &[], "c64");
+        let c64 = app_settings_for(toml_text, &[], "commodore-c64");
         assert_eq!(c64.paste_case, gui::paste::PasteCase::Fold);
         assert_eq!(c64.paste_delay_ms, 90);
-        let spectrum = app_settings_for(toml_text, &[], "zx-spectrum");
+        let spectrum = app_settings_for(toml_text, &[], "sinclair-zx-spectrum");
         assert_eq!(spectrum.paste_case, gui::paste::PasteCase::Exact);
 
         let bad = app_config::parse("[input]\npaste_case = \"upper\"").unwrap();
         assert!(
-            resolve_paste_settings(&bad, "c64")
+            resolve_paste_settings(&bad, "commodore-c64")
                 .unwrap_err()
                 .contains("paste_case")
         );
         let zero = app_config::parse("[input]\npaste_delay_ms = 0").unwrap();
-        assert!(resolve_paste_settings(&zero, "c64").is_err());
+        assert!(resolve_paste_settings(&zero, "commodore-c64").is_err());
     }
 
     fn window_and_pacing_settings_default_to_vsync_windowed() {
-        let s = app_settings_for("", &[], "zx-spectrum");
+        let s = app_settings_for("", &[], "sinclair-zx-spectrum");
         assert!(!s.fullscreen && !s.no_vsync);
         assert_eq!(s.max_fps, None);
     }
@@ -3963,21 +3966,21 @@ mod tests {
             fullscreen = true
             max_fps = 50
 
-            [machines.c64]
+            [machines.commodore-c64]
             fullscreen = false
             vsync = false
             max_fps = 120
         "#;
-        let s = app_settings_for(toml_text, &[], "zx-spectrum");
+        let s = app_settings_for(toml_text, &[], "sinclair-zx-spectrum");
         assert!(s.fullscreen && !s.no_vsync);
         assert_eq!(s.max_fps, Some(50));
-        let s = app_settings_for(toml_text, &[], "c64");
+        let s = app_settings_for(toml_text, &[], "commodore-c64");
         assert!(!s.fullscreen && s.no_vsync);
         assert_eq!(s.max_fps, Some(120));
     }
 
     fn vsync_off_in_toml_gets_the_same_60_fps_preset_as_the_flag() {
-        let s = app_settings_for("[default]\nvsync = false", &[], "c64");
+        let s = app_settings_for("[default]\nvsync = false", &[], "commodore-c64");
         assert!(s.no_vsync);
         assert_eq!(s.max_fps, Some(60));
     }
@@ -3987,7 +3990,7 @@ mod tests {
         let s = app_settings_for(
             toml_text,
             &["--fullscreen", "--no-vsync", "--max-fps", "75"],
-            "c64",
+            "commodore-c64",
         );
         assert!(s.fullscreen && s.no_vsync);
         assert_eq!(s.max_fps, Some(75));
@@ -4003,7 +4006,7 @@ mod tests {
 
     #[test]
     fn app_config_rejects_zero_max_fps_and_machine_options_under_default() {
-        let zero = app_config::parse("[machines.c64]\nmax_fps = 0").unwrap();
+        let zero = app_config::parse("[machines.commodore-c64]\nmax_fps = 0").unwrap();
         assert!(validate_app_config(&zero).unwrap_err().contains("max_fps"));
         let rom_in_default = app_config::parse("[default]\nrom = \"x.rom\"").unwrap();
         assert!(
@@ -4015,9 +4018,10 @@ mod tests {
 
     #[test]
     fn hotkeys_resolve_per_machine_and_reject_a_default_hotkeys_section() {
-        let toml_text = "[hotkeys]\nmute = \"f8\"\n[machines.c64.hotkeys]\nreset = \"ctrl+f8\"";
-        let spectrum = app_settings_for(toml_text, &[], "zx-spectrum");
-        let c64 = app_settings_for(toml_text, &[], "c64");
+        let toml_text =
+            "[hotkeys]\nmute = \"f8\"\n[machines.commodore-c64.hotkeys]\nreset = \"ctrl+f8\"";
+        let spectrum = app_settings_for(toml_text, &[], "sinclair-zx-spectrum");
+        let c64 = app_settings_for(toml_text, &[], "commodore-c64");
         let reset_text = |s: &AppSettings| {
             s.hotkeys
                 .chords_for(gui::hotkeys::Action::Reset)
@@ -4040,7 +4044,7 @@ mod tests {
             resolve_app_settings(
                 &args_with(&[]),
                 &config,
-                "c64",
+                "commodore-c64",
                 &gui::keys::KeyNames::default(),
                 &[]
             )
@@ -4053,20 +4057,21 @@ mod tests {
     fn key_bindings_resolve_against_the_machines_key_names() {
         let names =
             gui::keys::KeyNames::only(&adapter_api::key_infos(["KeyA", "SymShift", "Colon"]));
-        let toml_text =
-            "[keys]\nsemicolon = \"colon\"\n[machines.c64.keys]\ncaps_lock = \"symbol_shift\"";
+        let toml_text = "[keys]\nsemicolon = \"colon\"\n[machines.commodore-c64.keys]\ncaps_lock = \"symbol_shift\"";
         let config = app_config::parse(toml_text).unwrap();
         validate_app_config(&config).unwrap();
         // `symbol_shift` is not one of these names' spellings, so c64 is an error...
-        let err = resolve_app_settings(&args_with(&[]), &config, "c64", &names, &[])
+        let err = resolve_app_settings(&args_with(&[]), &config, "commodore-c64", &names, &[])
             .err()
             .expect("unknown machine key");
         assert!(
-            err.contains("symbol_shift") && err.contains("[machines.c64.keys]"),
+            err.contains("symbol_shift") && err.contains("[machines.commodore-c64.keys]"),
             "{err}"
         );
         // ...but another machine only sees the global layer, which is fine.
-        assert!(resolve_app_settings(&args_with(&[]), &config, "zx81", &names, &[]).is_ok());
+        assert!(
+            resolve_app_settings(&args_with(&[]), &config, "sinclair-zx81", &names, &[]).is_ok()
+        );
     }
 
     fn the_old_keymap_section_and_a_default_keys_section_are_explained() {
@@ -4095,11 +4100,11 @@ mod tests {
         let none = app_config::parse("").unwrap();
         let global = app_config::parse("[input]\nlayout = \"symbolic\"").unwrap();
         let machine = app_config::parse(
-            "[input]\nlayout = \"symbolic\"\n[machines.c64.input]\nlayout = \"positional\"",
+            "[input]\nlayout = \"symbolic\"\n[machines.commodore-c64.input]\nlayout = \"positional\"",
         )
         .unwrap();
         let pick = |flags: &[&str], config: &AppConfig, files: &[LoadedKeymap]| {
-            effective_layout(&args_with(flags), config, "c64", files)
+            effective_layout(&args_with(flags), config, "commodore-c64", files)
         };
         assert_eq!(pick(&[], &none, &[]), Ok(Layout::Positional));
         assert_eq!(
@@ -4138,11 +4143,11 @@ mod tests {
         std::fs::write(dir.join("bad.toml"), "[hotkeys]\nreset = \"f1\"").unwrap();
         let config_path = dir.join("retroclawd.toml");
         let config = app_config::parse(
-            "[input]\nkeymap = \"a.toml\"\n[machines.c64.input]\nkeymap = [\"a.toml\"]",
+            "[input]\nkeymap = \"a.toml\"\n[machines.commodore-c64.input]\nkeymap = [\"a.toml\"]",
         )
         .unwrap();
         let mut args = args_with(&["--config", config_path.to_str().unwrap()]);
-        let files = load_keymaps(&args, &config, "c64").unwrap();
+        let files = load_keymaps(&args, &config, "commodore-c64").unwrap();
         assert_eq!(files.len(), 2, "the global and the machine entry");
         assert!(
             files
@@ -4153,26 +4158,28 @@ mod tests {
 
         // A file given with --keymap is the highest layer, relative to the working directory.
         args.keymap = vec![dir.join("a.toml")];
-        let files = load_keymaps(&args, &app_config::parse("").unwrap(), "c64").unwrap();
+        let files = load_keymaps(&args, &app_config::parse("").unwrap(), "commodore-c64").unwrap();
         assert_eq!(files.len(), 1);
         assert!(files[0].upper);
 
         args.keymap = vec![dir.join("bad.toml")];
-        let err = load_keymaps(&args, &app_config::parse("").unwrap(), "c64").unwrap_err();
+        let err =
+            load_keymaps(&args, &app_config::parse("").unwrap(), "commodore-c64").unwrap_err();
         assert!(err.contains("bad.toml") && err.contains("hotkeys"), "{err}");
         args.keymap = vec![dir.join("missing.toml")];
-        let err = load_keymaps(&args, &app_config::parse("").unwrap(), "c64").unwrap_err();
+        let err =
+            load_keymaps(&args, &app_config::parse("").unwrap(), "commodore-c64").unwrap_err();
         assert!(
             err.contains("missing.toml") && err.contains("shipped keymaps"),
             "{err}"
         );
         // a name that is no file is a keymap shipped with the program; a file of that name wins
         args.keymap = vec![PathBuf::from("de")];
-        let files = load_keymaps(&args, &app_config::parse("").unwrap(), "c64").unwrap();
+        let files = load_keymaps(&args, &app_config::parse("").unwrap(), "commodore-c64").unwrap();
         assert_eq!(files[0].file.layout.as_deref(), Some("symbolic"));
         std::fs::write(dir.join("sv"), "layout = \"positional\"").unwrap();
         args.keymap = vec![dir.join("sv")];
-        let files = load_keymaps(&args, &app_config::parse("").unwrap(), "c64").unwrap();
+        let files = load_keymaps(&args, &app_config::parse("").unwrap(), "commodore-c64").unwrap();
         assert_eq!(files[0].file.layout.as_deref(), Some("positional"));
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -4197,10 +4204,12 @@ mod tests {
         );
         // Real pad sections are fine, and the machine's `pads` table is not
         // mistaken for a machine option.
-        let ok = app_config::parse("[pads.1]\nsouth = \"x\"\n[machines.c64.pads.2]\nstart = \"x\"")
-            .unwrap();
+        let ok = app_config::parse(
+            "[pads.1]\nsouth = \"x\"\n[machines.commodore-c64.pads.2]\nstart = \"x\"",
+        )
+        .unwrap();
         assert!(validate_app_config(&ok).is_ok());
-        assert!(!ok.machines["c64"].options.contains_key("pads"));
+        assert!(!ok.machines["commodore-c64"].options.contains_key("pads"));
     }
     /// Merged (every check kept): `the_old_keymap_section_and_a_default_keys_section_are_explained`, `a_default_input_section_is_explained`, `a_default_pads_section_is_explained`.
     #[test]
@@ -4214,10 +4223,10 @@ mod tests {
     fn flat_machine_section_options_are_validated_against_the_declared_schema() {
         let declared = [enum_option("tape_mode", "tape-mode", &["a", "b"], "a")];
         let config = app_config::parse(
-            "[machines.cpc464]\nshader = \"crt\"\ntape_mode = \"b\"\ntape_mdoe = \"a\"",
+            "[machines.amstrad-cpc464]\nshader = \"crt\"\ntape_mode = \"b\"\ntape_mdoe = \"a\"",
         )
         .unwrap();
-        let options = &config.machines["cpc464"].options;
+        let options = &config.machines["amstrad-cpc464"].options;
         assert!(!options.contains_key("shader"));
         let error = validate_declared_option_keys(&declared, options, "cfg").unwrap_err();
         assert!(
@@ -4225,10 +4234,14 @@ mod tests {
             "{error}"
         );
 
-        let old_table = app_config::parse("[machines.cpc464.options]\nrom = \"x\"").unwrap();
-        let error =
-            validate_declared_option_keys(&declared, &old_table.machines["cpc464"].options, "cfg")
-                .unwrap_err();
+        let old_table =
+            app_config::parse("[machines.amstrad-cpc464.options]\nrom = \"x\"").unwrap();
+        let error = validate_declared_option_keys(
+            &declared,
+            &old_table.machines["amstrad-cpc464"].options,
+            "cfg",
+        )
+        .unwrap_err();
         assert!(error.contains("nested `options` table is gone"), "{error}");
     }
 
@@ -4451,7 +4464,7 @@ mod tests {
         assert!(
             CommonArgs::try_parse_from([
                 "retroclawd",
-                "zx81",
+                "sinclair-zx81",
                 "--headless",
                 "--capture-at",
                 "0:A=x"
@@ -4463,7 +4476,7 @@ mod tests {
 
     fn dump_audio_needs_frames() {
         let try_parse = |flags: &[&str]| {
-            let mut argv = vec!["retroclawd", "zx81"];
+            let mut argv = vec!["retroclawd", "sinclair-zx81"];
             argv.extend_from_slice(flags);
             CommonArgs::try_parse_from(argv)
         };
@@ -4474,7 +4487,7 @@ mod tests {
     #[test]
     fn video_out_needs_frames_and_its_options_need_video_out() {
         let try_parse = |flags: &[&str]| {
-            let mut argv = vec!["retroclawd", "zx81"];
+            let mut argv = vec!["retroclawd", "sinclair-zx81"];
             argv.extend_from_slice(flags);
             CommonArgs::try_parse_from(argv)
         };
@@ -4612,7 +4625,7 @@ mod tests {
 
     fn resolved_with_media(media: Option<&str>) -> Resolved {
         Resolved {
-            machine_id: "c64".to_string(),
+            machine_id: "commodore-c64".to_string(),
             region: RegionArg::Pal,
             media: media.map(str::to_string),
             tape_speed: 1,
@@ -4637,7 +4650,7 @@ mod tests {
 
     fn c128_resolved() -> Resolved {
         Resolved {
-            machine_id: "c128".to_string(),
+            machine_id: "commodore-c128".to_string(),
             ..resolved_with_media(None)
         }
     }
@@ -4720,15 +4733,15 @@ mod tests {
             Some("sega-cd")
         );
         assert_eq!(
-            prescan_machine_arg(&argv(&["rcd", "c64"])).as_deref(),
-            Some("c64")
+            prescan_machine_arg(&argv(&["rcd", "commodore-c64"])).as_deref(),
+            Some("commodore-c64")
         );
     }
 
     #[test]
     fn resolve_auto_run_profile_picks_vic20_run_for_a_prg_and_refuses_a_disk() {
         let mut resolved = resolved_with_media(None);
-        resolved.machine_id = "vic20".to_string();
+        resolved.machine_id = "commodore-vic20".to_string();
         assert_eq!(
             resolve_auto_run_profile(
                 &args_with(&["--program", "game.prg"]),
@@ -4967,10 +4980,17 @@ mod tests {
         let declared = vec![required_file_option("rom", "rom")];
         let matches = matches_for(&declared, &["retroclawd"]);
         let empty = HashMap::new();
-        let err = resolve_machine_options("cpc6128", &declared, &matches, &empty, &empty, false)
-            .expect_err("missing required rom should error");
+        let err = resolve_machine_options(
+            "amstrad-cpc6128",
+            &declared,
+            &matches,
+            &empty,
+            &empty,
+            false,
+        )
+        .expect_err("missing required rom should error");
         assert!(err.contains("missing required option \"rom\""));
-        assert!(err.contains("cpc6128"));
+        assert!(err.contains("amstrad-cpc6128"));
     }
 
     #[test]
@@ -4979,11 +4999,11 @@ mod tests {
         let matches = matches_for(&declared, &["retroclawd"]);
         let empty = HashMap::new();
         let resolved =
-            resolve_machine_options("cpc6128", &declared, &matches, &empty, &empty, true)
+            resolve_machine_options("amstrad-cpc6128", &declared, &matches, &empty, &empty, true)
                 .expect("deferred, not an error");
         assert_eq!(resolved.missing_files.len(), 1);
         assert_eq!(resolved.missing_files[0].key, "rom");
-        let err = missing_option_error("cpc6128", &resolved.missing_files[0]);
+        let err = missing_option_error("amstrad-cpc6128", &resolved.missing_files[0]);
         assert!(err.contains("--firmware auto"), "{err}");
     }
 
@@ -5008,7 +5028,7 @@ mod tests {
         game_config_options.insert("typo_key".to_string(), toml::Value::Boolean(true));
         let empty = HashMap::new();
         let err = resolve_machine_options(
-            "zx-spectrum-128",
+            "sinclair-zx-spectrum-128",
             &declared,
             &matches,
             &game_config_options,
@@ -5032,7 +5052,7 @@ mod tests {
         );
         let empty = HashMap::new();
         let resolved = resolve_machine_options(
-            "zx-spectrum-128",
+            "sinclair-zx-spectrum-128",
             &declared,
             &matches,
             &empty,
@@ -5188,16 +5208,21 @@ mod tests {
         let argv = |v: &[&str]| -> Vec<OsString> { v.iter().map(OsString::from).collect() };
         assert_eq!(
             prescan_machine_arg(&argv(&["retroclawd", "--game-config", &path])),
-            Some("c64".to_string())
+            Some("commodore-c64".to_string())
         );
         assert_eq!(
             prescan_machine_arg(&argv(&["retroclawd", &format!("--game-config={path}")])),
-            Some("c64".to_string())
+            Some("commodore-c64".to_string())
         );
         // A positional machine still wins; a missing file is left to the real load.
         assert_eq!(
-            prescan_machine_arg(&argv(&["retroclawd", "cpc464", "--game-config", &path])),
-            Some("cpc464".to_string())
+            prescan_machine_arg(&argv(&[
+                "retroclawd",
+                "amstrad-cpc464",
+                "--game-config",
+                &path
+            ])),
+            Some("amstrad-cpc464".to_string())
         );
         assert_eq!(
             prescan_machine_arg(&argv(&["retroclawd", "--game-config", "/nonexistent.toml"])),

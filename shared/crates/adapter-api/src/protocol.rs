@@ -737,7 +737,7 @@ mod tests {
 
     fn machine_metadata_round_trip_keeps_bitmap_palette_defaults() {
         let metadata = MachineMetadata {
-            machine_id: "zx-spectrum".to_string(),
+            machine_id: "sinclair-zx-spectrum".to_string(),
             model: Some("48k".to_string()),
             region: Some("pal".to_string()),
             notes: Vec::new(),
@@ -785,8 +785,8 @@ mod tests {
         }
 
         let legacy = LegacyMachineProfile {
-            machine_id: "zx81".to_string(),
-            display_name: "zx81".to_string(),
+            machine_id: "sinclair-zx81".to_string(),
+            display_name: "sinclair-zx81".to_string(),
             cpu_family: CpuFamily::Z80,
             default_region: Some("pal".to_string()),
             capabilities: vec![MachineCapability::Video, MachineCapability::Debug],

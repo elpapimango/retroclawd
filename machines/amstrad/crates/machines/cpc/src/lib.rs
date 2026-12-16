@@ -72,12 +72,12 @@ pub enum TapeMotorMode {
 impl Model {
     pub const fn name(self) -> &'static str {
         match self {
-            Self::Cpc464 => "cpc464",
-            Self::Cpc664 => "cpc664",
-            Self::Cpc6128 => "cpc6128",
-            Self::Cpc464Plus => "cpc464plus",
-            Self::Cpc6128Plus => "cpc6128plus",
-            Self::Gx4000 => "gx4000",
+            Self::Cpc464 => "amstrad-cpc464",
+            Self::Cpc664 => "amstrad-cpc664",
+            Self::Cpc6128 => "amstrad-cpc6128",
+            Self::Cpc464Plus => "amstrad-cpc464plus",
+            Self::Cpc6128Plus => "amstrad-cpc6128plus",
+            Self::Gx4000 => "amstrad-gx4000",
         }
     }
 

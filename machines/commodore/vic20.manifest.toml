@@ -1,4 +1,4 @@
-machine = "vic20"
+machine = "commodore-vic20"
 # Firmware and reference-derived goldens are supplied separately, never committed.
 
 [reference]

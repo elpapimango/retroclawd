@@ -60,7 +60,7 @@ On Windows use PowerShell: `tools\build_all.ps1` (same arguments; also `smoke_te
 bash scripts through Git for Windows' bash, so you need Git for Windows and Rust installed, nothing else. (The `.sh`
 files keep LF line endings through `.gitattributes`; a CRLF copy fails in bash.)
 
-Afterwards `target/release/rcd zx81 --rom <your ZX81 ROM>` just works. Plain cargo does the same:
+Afterwards `target/release/rcd sinclair-zx81 --rom <your ZX81 ROM>` just works. Plain cargo does the same:
 
 ```
 cargo build --release -p retroclawd --bin rcd
@@ -109,15 +109,15 @@ target/release/rcd <machine> [--rom <path-to-rom>] [options]      # after tools/
 `<machine>` is a positional argument and must come first (e.g. `retroclawd
 cpc6128 --rom machines/amstrad/roms/cpc/cpc6128.rom`), the same convention `git`/`cargo`/`docker` use
 for their own leading subcommand-like argument. Machine ids are the machines linked into the
-program (`rcd -lm` prints the list): `zx81`, `zx-spectrum`, `zx-spectrum-128`, `zx-spectrum-2a3`, `cpc464`,
-`cpc664`, `cpc6128`, `cpc464plus`, `cpc6128plus`, `gx4000`, `c64`, `c128`, `vic20`, `atari-800`, `atari-800xl`,
-`atari-65xe`, `atari-130xe`, `amiga-500`, `amiga-1200`, `atari-st`, `atari-mega-st`, `atari-ste`, `sega-genesis`, `sega-cd`, `neogeo`, `pcengine`,
-`pcengine-cd`, `nes`, `snes`. The machine (and every other setting)
+program (`rcd -lm` prints the list): `sinclair-zx81`, `sinclair-zx-spectrum`, `sinclair-zx-spectrum-128`, `sinclair-zx-spectrum-2a3`, `amstrad-cpc464`,
+`amstrad-cpc664`, `amstrad-cpc6128`, `amstrad-cpc464plus`, `amstrad-cpc6128plus`, `amstrad-gx4000`, `commodore-c64`, `commodore-c128`, `commodore-vic20`, `atari-800`, `atari-800xl`,
+`atari-65xe`, `atari-130xe`, `amiga-500`, `amiga-1200`, `atari-st`, `atari-mega-st`, `atari-ste`, `sega-genesis`, `sega-cd`, `snk-neo-geo`, `nec-pc-engine`,
+`nec-pc-engine-cd`, `nintendo-nes`, `nintendo-snes`. Ids start with the maker (the old short ids, `c64` or `nes`, are still accepted). The machine (and every other setting)
 can also come entirely from `--game-config`/`retroclawd.toml` -- see
-**Machine-specific options** below -- so `rcd cpc6128 --disk
+**Machine-specific options** below -- so `rcd amstrad-cpc6128 --disk
 game.dsk` works with no `--rom` flag at all once that machine's ROM path is
 configured in `retroclawd.toml` (copy `retroclawd.example.toml`, which points at `machines/<family>/roms/` for your own dumps; the
-+2A/+3 ROM has no default path, so `zx-spectrum-2a3` needs `--rom`).
++2A/+3 ROM has no default path, so `sinclair-zx-spectrum-2a3` needs `--rom`).
 
 This opens a live window showing the machine's video output, booting
 straight from the ROM's reset vector (same as powering on real hardware).
@@ -151,14 +151,14 @@ debugger family selection, dump/state flags, `--headless`, etc.).
 Two ways to see a given machine's own options:
 
 ```
-rcd cpc6128 --help     # common flags + cpc6128's own options
+rcd amstrad-cpc6128 --help     # common flags + its own options
 rcd -lf                # every discovered family's options, machine and debugger
 ```
 
 A flag only exists in a given machine's parsed command line if that
 machine actually declares it -- e.g. `--ram-banks` only parses under
-`cpc6128`/`cpc6128plus` (the only real hardware with that expansion slot);
-`rcd cpc464 --ram-banks 2` is a clean clap "unexpected argument"
+`amstrad-cpc6128`/`amstrad-cpc6128plus` (the only real hardware with that expansion slot);
+`rcd amstrad-cpc464 --ram-banks 2` is a clean clap "unexpected argument"
 error, not a silent no-op.
 
 Every family-declared option can also be set in `retroclawd.toml` directly in
@@ -176,11 +176,11 @@ N=path` on the CLI) becomes a nested slot-number table in toml instead of
 a single value:
 
 ```toml
-[machines.cpc6128]
+[machines.amstrad-cpc6128]
 rom = "machines/amstrad/roms/cpc/cpc6128.rom"
 ram_banks = 3
 
-[machines.cpc6128.rom_slot]
+[machines.amstrad-cpc6128.rom_slot]
 7 = "amsdos.rom"
 ```
 
@@ -192,11 +192,11 @@ Each family's `CLAUDE.md` and `docs/` hold the detail; these are the entry point
 rcd atari-st --firmware auto --disk game.st            # also atari-mega-st, atari-ste; EmuTOS by --firmware auto; --acsi0 hd.img, --program x.prg
 rcd genesis --rom game.md                              # region from the header (--console-region overrides); --cheats, --lock-on
 rcd segacd --firmware auto --disc game.cue             # the real Mega-CD BIOS; .cue, .iso or .chd, or romm:<id>; backup RAM in a file
-rcd neogeo --firmware auto --rom romm:7017             # a set as .zip or romm:<id>; the system set neogeo.zip by --firmware auto
-rcd pcengine --rom game.pce                            # HuCards, no firmware; --supergrafx, --backup-ram
-rcd pcengine-cd --firmware auto --disc game.chd        # System Card by --firmware auto (--system-card 1|2|3); press Run to start
-rcd nes --rom game.nes                                 # iNES / NES 2.0, mappers 0-4; battery RAM in saves/nes-<hash>.sav
-rcd snes --rom game.sfc                                # LoROM / HiROM, no coprocessors; battery RAM in saves/snes-<hash>.sav
+rcd snk-neo-geo --firmware auto --rom romm:7017             # a set as .zip or romm:<id>; the system set neogeo.zip by --firmware auto
+rcd nec-pc-engine --rom game.pce                            # HuCards, no firmware; --supergrafx, --backup-ram
+rcd nec-pc-engine-cd --firmware auto --disc game.chd        # System Card by --firmware auto (--system-card 1|2|3); press Run to start
+rcd nintendo-nes --rom game.nes                                 # iNES / NES 2.0, mappers 0-4; battery RAM in saves/nes-<hash>.sav
+rcd nintendo-snes --rom game.sfc                                # LoROM / HiROM, no coprocessors; battery RAM in saves/snes-<hash>.sav
 ```
 
 The Atari ST family has save states, floppy and hard-disk writing, an accurate (`--execution-mode accurate`) mode that follows every
@@ -222,10 +222,10 @@ is (`--disk romm:42`, `--rom romm:fw/7`, `media = "romm:42"` in a game config). 
 with `RETROCLAWD_CACHE_DIR`; `cache clean --days 90` removes what has not been used for 90 days).
 
 **`--firmware auto`** (or `[romm] firmware = "auto"`) fills every ROM option you did not name -- from a flag, the
-game config or `retroclawd.toml` -- from the server's firmware, matched by SHA-1: `rcd c64 --firmware auto`
+game config or `retroclawd.toml` -- from the server's firmware, matched by SHA-1: `rcd commodore-c64 --firmware auto`
 needs no `--rom-*` flag at all. Which dump satisfies which option is data: each machine family has a `firmware.toml`
 (hashes only), staged next to its libraries as `<family>.firmware.toml` by `tools/build_all.sh`. A downloaded file is
-checked against the hash it was chosen by before a machine sees it, and `rcd romm match c128` shows what
+checked against the hash it was chosen by before a machine sees it, and `rcd romm match commodore-c128` shows what
 would be used (the C128's two BASIC halves are joined into the one image it needs).
 
 ### Batch mode (`--headless`)
@@ -233,7 +233,7 @@ would be used (the C128's two BASIC halves are joined into the one image it need
 For scripting, dumps, or debugging without a window, add `--headless`:
 
 ```
-rcd zx81 --rom machines/sinclair/roms/zx81/zx81.rom --headless --max-cycles 2000000 --dump-screen screen.png
+rcd sinclair-zx81 --rom machines/sinclair/roms/zx81/zx81.rom --headless --max-cycles 2000000 --dump-screen screen.png
 ```
 
 This runs to completion in the terminal instead of opening a window --
@@ -340,7 +340,7 @@ modifier = "KC_RALT"         # optional: hold this with a hotkey
 mute = ["KC_F9", "KC_M"]
 quit = "none"
 
-[machines.c64.hotkeys]
+[machines.commodore-c64.hotkeys]
 reset = "ctrl+KC_F12"
 ```
 
@@ -430,11 +430,11 @@ KC_GRV = "none"                     # the key does nothing
 KC_F = ["caps_shift", "1"]          # a list presses several machine keys together
 KC_AT = "at"                        # QMK's KC_AT is Shift+2: the machine gets its `at`
 
-[machines.zx-spectrum.keys]
+[machines.sinclair-zx-spectrum.keys]
 KC_CAPS = "symbol_shift"
 "shift+KC_7" = "apostrophe"
 
-[machines.c64.keys]
+[machines.commodore-c64.keys]
 KC_LBRC = "at"
 ```
 
@@ -465,7 +465,7 @@ QWERTY `Y`/`Q` place and so types `Y`/`Q` on the emulated machine. Set
 [input]
 layout = "symbolic"        # or --layout symbolic; "positional" is the default
 
-[machines.zx-spectrum.input]
+[machines.sinclair-zx-spectrum.input]
 layout = "positional"      # per machine
 keymap = "keymaps/spectrum.toml"
 ```
@@ -490,7 +490,7 @@ keymap = "keymaps/spectrum.toml"
 - `rcd <machine> --list-keys` shows the layout and keymap files in effect.
 
 **Shipped keymaps:** `uk`, `us`, `es`, `de`, `fr`, `sv`, `no`, `da` (sources in `assets/keymaps/`, built into
-the program) are used by name: `rcd c64 --keymap de` or `[input] keymap = "de"`. Each selects the symbolic
+the program) are used by name: `rcd commodore-c64 --keymap de` or `[input] keymap = "de"`. Each selects the symbolic
 layout for that keyboard, which types the right characters on the ZX Spectrum, the CPC, the C64 and the other machines
 that declare what their keys type. The Atari ST, Mega ST and STE (whose keys are the US positions and whose EmuTOS
 uses the US table by default) have explicit bindings in each file, so e.g. Shift+2 on a German keyboard types `"`.
@@ -498,7 +498,7 @@ Every character of a US keyboard now has a key on the Spectrum (`\ | { } ~ [ ]` 
 keymap is not found.
 
 **US keyboard on the C64:** the shipped `us-c64` keymap (`--keymap us-c64`, or
-`[machines.c64.input] keymap = "us-c64"`) makes a US keyboard type what its keycaps say: `+`
+`[machines.commodore-c64.input] keymap = "us-c64"`) makes a US keyboard type what its keycaps say: `+`
 (Shift and `=`), `:`, `@`, `*`, `^`, `_`, quotes, brackets and the shifted number
 row. Without it the positional default sends Shift+`=` as the C64's Shift and `=`,
 which types nothing useful, because the C64 has its own `+`, `:`, `@`, `*` keys and
@@ -514,7 +514,7 @@ mapping can be kept per keyboard or shared:
 layout = "symbolic"
 [keys]
 KC_GRV = "none"
-[machines.c64.keys]
+[machines.commodore-c64.keys]
 "shift+KC_7" = "slash"  # chords here are host chords, like in retroclawd.toml
 ```
 
@@ -577,7 +577,7 @@ start = "Enter"              # any machine key works
 l1 = ["caps_shift", "1"]     # a list presses several together
 east = "none"
 
-[machines.c64.pads.1]
+[machines.commodore-c64.pads.1]
 west = "Joy2Fire1"           # e.g. play port 2 games on pad 1
 north = "Joy2Up"
 ```
@@ -600,7 +600,7 @@ still double as the Spectrum/CPC joystick as before.
   key names, shifts and pacing); `\n` is Enter. `--type-after <FRAMES>` (default 150) is how long to wait for the prompt: a
   C128 with a real drive (`--true-drive`) probes it for a boot sector first and needs about 500. `--type-delay <MS>` sets the time
   between key events (default: the paste delay, 60); the ZX81 ROM scans keys once a frame and loses them that fast: use 160. For example
-  `rcd c128 ... --headless --frames 400 --type 'PRINT 12*34\n' --dump-memory 0x0400:1000` leaves `408` on the screen
+  `rcd commodore-c128 ... --headless --frames 400 --type 'PRINT 12*34\n' --dump-memory 0x0400:1000` leaves `408` on the screen
 - `--at <FRAME:ACTION[=FILE]>` (repeatable, needs `--frames`) -- run a hotkey or file-dialog action at the start of a frame
   (`FRAMES` itself means after the last frame, before the dumps): `reset`, `freeze`, `screenshot[=FILE]`, `quick_save`,
   `quick_load`, `state_slot_next`, `state_slot_prev`, `load_tape|load_disk|load_snapshot|load_state=FILE`, `eject_tape`,
@@ -649,8 +649,8 @@ still double as the Spectrum/CPC joystick as before.
   otherwise lose that first block. CPCEC does the same with a 2000 ms hold.
 - CPC's cassette motor policy (`--tape-mode`) and ZX Spectrum's fast-load
   trap (`--fast-tape-load`) are machine-declared options now -- see
-  **Machine-specific options** above; run `rcd cpc6128 --help` or
-  `rcd zx-spectrum --help` for their exact descriptions/defaults.
+  **Machine-specific options** above; run `rcd amstrad-cpc6128 --help` or
+  `rcd sinclair-zx-spectrum --help` for their exact descriptions/defaults.
 
 **Disk (`zx-spectrum-2a3`, `cpc664`, `cpc6128`, or `cpc6128plus`)**
 - `--disk-b <path>` -- a disk for the second drive, drive B (the CPC664/6128's or +3's external drive; a machine without one refuses it).
@@ -679,7 +679,7 @@ still double as the Spectrum/CPC joystick as before.
   `.tzx`, `.pzx`, `.csw`, `.voc` and `.wav` tapes play too (real time; rescaled to the ZX81's 3.25 MHz clock).
   `--fast-tape-load` makes `LOAD` store the file at once after the ROM has matched its name from the real signal (a 16K
   program is otherwise minutes of tape). A machine with a 16K or larger pack (`--ram-kb 16`) takes about 2.4 s to reach its prompt.
-- `mouse = "1351-port1"` (or `1351-port2`, `paddle-port1`, `paddle-port2`) in `[machines.c64]` turns the host mouse into a 1351
+- `mouse = "1351-port1"` (or `1351-port2`, `paddle-port1`, `paddle-port2`) in `[machines.commodore-c64]` turns the host mouse into a 1351
   or a paddle pair; keys `Paddle1AInc` etc. drive paddles from the keyboard or a pad.
 - `--reu off|128|256|512` fits a Commodore REU (1700/1764/1750) on the expansion
   port (not together with a cartridge); programs reach it through `$DF00-$DF0A`
@@ -774,20 +774,20 @@ Example: load and run a standalone test program instead of the ROM's own
 boot code, then dump the first 16 bytes of RAM afterward:
 
 ```
-rcd zx81 --rom machines/sinclair/roms/zx81/zx81.rom --program program.bin --headless --dump-memory 0x4000:16
+rcd sinclair-zx81 --rom machines/sinclair/roms/zx81/zx81.rom --program program.bin --headless --dump-memory 0x4000:16
 ```
 
 Example: boot a ROM for a while, then save what's on screen:
 
 ```
-rcd zx81 --rom machines/sinclair/roms/zx81/zx81.rom --headless --max-cycles 2000000 --dump-screen screen.png
-rcd zx-spectrum --rom machines/sinclair/roms/zx-spectrum/spec48.rom --headless --max-cycles 2000000 --dump-screen screen.png
+rcd sinclair-zx81 --rom machines/sinclair/roms/zx81/zx81.rom --headless --max-cycles 2000000 --dump-screen screen.png
+rcd sinclair-zx-spectrum --rom machines/sinclair/roms/zx-spectrum/spec48.rom --headless --max-cycles 2000000 --dump-screen screen.png
 ```
 
 Example: boot with both debugger UI + debug-log families:
 
 ```
-rcd zx-spectrum --rom machines/sinclair/roms/zx-spectrum/spec48.rom --debugger debug-ui:port=9090 --debugger debug-log:stdout
+rcd sinclair-zx-spectrum --rom machines/sinclair/roms/zx-spectrum/spec48.rom --debugger debug-ui:port=9090 --debugger debug-log:stdout
 # then open http://127.0.0.1:9090/
 ```
 
@@ -795,7 +795,7 @@ Example: CPC with its own machine-declared options, RAM expansion, and an
 expansion ROM slot:
 
 ```
-rcd cpc6128 --rom machines/amstrad/roms/cpc/cpc6128.rom --ram-banks 3 --rom-slot 7=amsdos.rom --tape-mode caprice
+rcd amstrad-cpc6128 --rom machines/amstrad/roms/cpc/cpc6128.rom --ram-banks 3 --rom-slot 7=amsdos.rom --tape-mode caprice
 ```
 
 
@@ -872,7 +872,7 @@ for supported headers, size limits and explicit-output behavior.
 - `--mode c128|c64` (boot into C128 or C64 mode), `--display 40|80` (VIC-IIe or VDC screen), `--vic-accuracy
   line|cycle`, `--run` (auto-type `LOAD`/`RUN` for the attached media), `--drive-type 1541|1570|1571|1581`,
   `--true-drive` (a real drive CPU on the IEC bus), and the ROM options `--rom-kernal`, `--rom-basic`,
-  `--rom-char`, `--rom-c64-kernal`, `--rom-c64-basic`. `rcd c128 --help` has the full list.
+  `--rom-char`, `--rom-c64-kernal`, `--rom-c64-basic`. `rcd commodore-c128 --help` has the full list.
 
 **Commodore execution modes (`c64`, `c128`)**
 
@@ -882,7 +882,7 @@ and improves raster effects and BA stalls; it does not change Host pacing.
 The C128 Z80 and 2 MHz CPU paths remain instruction-batched. Media traps and
 true-drive emulation remain independent Options.
 
-Set `execution_mode = "accurate"` under `[machines.c64]` or `[machines.c128]`
+Set `execution_mode = "accurate"` under `[machines.commodore-c64]` or `[machines.commodore-c128]`
 in application configuration, or under `[options]` in a game configuration.
 Normal CLI > game > application > Family precedence applies per Option key.
 The older `vic_accuracy = "line"|"cycle"` key remains supported; contradictory

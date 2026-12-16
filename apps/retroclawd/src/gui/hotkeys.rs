@@ -1287,7 +1287,7 @@ mod tests {
     }
 
     fn defaults() -> Hotkeys {
-        Hotkeys::resolve(&AppConfig::default(), "zx-spectrum").unwrap()
+        Hotkeys::resolve(&AppConfig::default(), "sinclair-zx-spectrum").unwrap()
     }
 
     fn keyboard_with(pressed: &[KeyCode]) -> ButtonInput<KeyCode> {
@@ -1331,7 +1331,7 @@ mod tests {
     fn a_pad_chord_resolves_beside_keyboard_chords_and_is_listed() {
         let hotkeys = Hotkeys::resolve(
             &config("[hotkeys]\nreset = [\"f12\", \"pad1:select+start\"]\npause = \"pad:start\""),
-            "c64",
+            "commodore-c64",
         )
         .unwrap();
         let reset = Action::from_name("reset").unwrap();
@@ -1349,11 +1349,12 @@ mod tests {
         // The same pad chord on two actions is the same error as for keys; a typo is reported with the action.
         let both = Hotkeys::resolve(
             &config("[hotkeys]\nreset = \"pad:start\"\npause = \"pad:start\""),
-            "c64",
+            "commodore-c64",
         )
         .unwrap_err();
         assert!(both.contains("bound to both"), "{both}");
-        let bad = Hotkeys::resolve(&config("[hotkeys]\nreset = \"pad:warp\""), "c64").unwrap_err();
+        let bad = Hotkeys::resolve(&config("[hotkeys]\nreset = \"pad:warp\""), "commodore-c64")
+            .unwrap_err();
         assert!(
             bad.contains("hotkey \"reset\"") && bad.contains("unknown pad button"),
             "{bad}"
@@ -1363,7 +1364,7 @@ mod tests {
     fn a_pad_chord_fires_once_on_its_last_button_and_hides_its_buttons() {
         let hotkeys = Hotkeys::resolve(
             &config("[hotkeys]\nreset = \"pad1:select+start\"\nfast_forward = \"pad:r2\""),
-            "c64",
+            "commodore-c64",
         )
         .unwrap();
         let reset = Action::from_name("reset").unwrap();
@@ -1390,8 +1391,11 @@ mod tests {
     }
 
     fn swallowed_pad_buttons_are_masked_until_they_are_let_go() {
-        let hotkeys =
-            Hotkeys::resolve(&config("[hotkeys]\nreset = \"pad1:select+start\""), "c64").unwrap();
+        let hotkeys = Hotkeys::resolve(
+            &config("[hotkeys]\nreset = \"pad1:select+start\""),
+            "commodore-c64",
+        )
+        .unwrap();
         let mut state = PadHotkeyState::default();
         let mut pads = [pad(
             1,
@@ -1583,14 +1587,14 @@ mod tests {
             reset = "f8"
             mute = "none"
 
-            [machines.c64.hotkeys]
+            [machines.commodore-c64.hotkeys]
             reset = "ctrl+f8"
             "#,
         );
-        let spectrum = Hotkeys::resolve(&cfg, "zx-spectrum").unwrap();
+        let spectrum = Hotkeys::resolve(&cfg, "sinclair-zx-spectrum").unwrap();
         assert_eq!(spectrum.chords_for(Action::Reset)[0].to_text(), "KC_F8");
         assert!(spectrum.chords_for(Action::Mute).is_empty());
-        let c64 = Hotkeys::resolve(&cfg, "c64").unwrap();
+        let c64 = Hotkeys::resolve(&cfg, "commodore-c64").unwrap();
         assert_eq!(c64.chords_for(Action::Reset)[0].to_text(), "ctrl+KC_F8");
         // Untouched actions keep their defaults.
         assert_eq!(c64.chords_for(Action::Fullscreen)[0].key, KeyCode::F11);
@@ -1599,13 +1603,13 @@ mod tests {
     #[test]
     fn several_chords_can_share_one_action() {
         let cfg = config("[hotkeys]\nreset = [\"f12\", \"ctrl+r\"]");
-        let hotkeys = Hotkeys::resolve(&cfg, "c64").unwrap();
+        let hotkeys = Hotkeys::resolve(&cfg, "commodore-c64").unwrap();
         assert_eq!(hotkeys.chords_for(Action::Reset).len(), 2);
     }
 
     #[test]
     fn resolve_rejects_unknown_actions_keys_and_conflicts() {
-        let err = |text: &str| Hotkeys::resolve(&config(text), "c64").unwrap_err();
+        let err = |text: &str| Hotkeys::resolve(&config(text), "commodore-c64").unwrap_err();
         assert!(err("[hotkeys]\nrset = \"f1\"").contains("unknown hotkey action \"rset\""));
         assert!(err("[hotkeys]\nreset = \"f99\"").contains("unknown key"));
         assert!(err("[hotkeys]\nmodifier = \"hyper\"").contains("hotkeys.modifier"));
@@ -1619,7 +1623,7 @@ mod tests {
         assert!(
             Hotkeys::resolve(
                 &config("[hotkeys]\nmute = \"f12\"\nreset = \"none\""),
-                "c64"
+                "commodore-c64"
             )
             .is_ok()
         );
@@ -1690,7 +1694,7 @@ mod tests {
     #[test]
     fn the_hold_modifier_gates_every_hotkey() {
         let cfg = config("[hotkeys]\nmodifier = \"alt_right\"");
-        let hotkeys = Hotkeys::resolve(&cfg, "c64").unwrap();
+        let hotkeys = Hotkeys::resolve(&cfg, "commodore-c64").unwrap();
         assert_eq!(hotkeys.modifier(), Some(KeyCode::AltRight));
 
         // Without the modifier the key is the machine's.
@@ -1712,7 +1716,7 @@ mod tests {
     #[test]
     fn a_chord_on_a_modifier_key_itself_matches() {
         let cfg = config("[hotkeys]\nmute = \"alt_right\"");
-        let hotkeys = Hotkeys::resolve(&cfg, "c64").unwrap();
+        let hotkeys = Hotkeys::resolve(&cfg, "commodore-c64").unwrap();
         let mut state = HotkeyState::default();
         let keyboard = keyboard_with(&[KeyCode::AltRight]);
         assert_eq!(

@@ -1,4 +1,4 @@
-machine = "c64"
+machine = "commodore-c64"
 # Goldens are VICE 3.10 (x64sc) exit screenshots on retroclawd's 384x264 canvas (capture_vice_screen.py --crop 0,3,384,264:
 # VICE's picture is 272 rows with the screen 3 rows lower), taken after a fixed number of emulated cycles (-limitcycles), so
 # there is no timing noise. The palettes differ (normalize), the shapes agree pixel for pixel. S4 (SID) and S7 (hardware

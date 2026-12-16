@@ -6,35 +6,35 @@
 # There is no American System Card 1: the Japanese one serves either console.
 
 [[rom]]
-machines = ["pcengine-cd"]
+machines = ["nec-pc-engine-cd"]
 option = "rom_syscard"
 label = "CD-ROM System Card 1.0 (syscard1.pce)"
 when = { system_card = "1" }
 sha1 = ["a39a66da7de6ba94ab84d04eef7afeec7d4ee66a"]
 
 [[rom]]
-machines = ["pcengine-cd"]
+machines = ["nec-pc-engine-cd"]
 option = "rom_syscard"
 label = "CD-ROM System Card 2.x (syscard2.pce)"
 when = { system_card = "2", console = "pce" }
 sha1 = ["88da02e2503f7c32810f5d93a34849d470742b6d"]
 
 [[rom]]
-machines = ["pcengine-cd"]
+machines = ["nec-pc-engine-cd"]
 option = "rom_syscard"
 label = "TurboGrafx-CD System Card 2.x (syscard2u.pce)"
 when = { system_card = "2", console = "tg16" }
 sha1 = ["2bea3dac98f84b2f2f469fa77ea720b8770d598d"]
 
 [[rom]]
-machines = ["pcengine-cd"]
+machines = ["nec-pc-engine-cd"]
 option = "rom_syscard"
 label = "Super CD-ROM System Card 3.0 (syscard3.pce)"
 when = { system_card = "3", console = "pce" }
 sha1 = ["79f5ff55dd10187c7fd7b8daab0b3ffbd1f56a2c"]
 
 [[rom]]
-machines = ["pcengine-cd"]
+machines = ["nec-pc-engine-cd"]
 option = "rom_syscard"
 label = "TurboGrafx Super System Card 3.0 (syscard3u.pce)"
 when = { system_card = "3", console = "tg16" }

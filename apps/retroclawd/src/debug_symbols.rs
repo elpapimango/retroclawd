@@ -43,11 +43,11 @@ pub(crate) fn table_for(machine_id: &str) -> Arc<SymbolTable> {
 }
 
 fn builtin(machine_id: &str) -> SymbolTable {
-    if machine_id == "c64" || machine_id == "c128" {
+    if machine_id == "commodore-c64" || machine_id == "commodore-c128" {
         let mut table = SymbolTable::from_entries(C64_KERNAL);
         table.merge(&SymbolTable::from_entries(C64_HARDWARE));
         table
-    } else if machine_id.starts_with("zx-spectrum") {
+    } else if machine_id.starts_with("sinclair-zx-spectrum") {
         SymbolTable::from_entries(SPECTRUM_ROM)
     } else {
         SymbolTable::new()
@@ -178,14 +178,23 @@ mod tests {
 
     #[test]
     fn built_in_tables_follow_the_machine() {
-        assert_eq!(builtin("c64").annotate("JSR $FFD2"), "JSR $FFD2  ; CHROUT");
-        assert_eq!(builtin("c128").annotate("STA $D020"), "STA $D020  ; BORDER");
         assert_eq!(
-            builtin("zx-spectrum-48").annotate("CALL 0x0556"),
+            builtin("commodore-c64").annotate("JSR $FFD2"),
+            "JSR $FFD2  ; CHROUT"
+        );
+        assert_eq!(
+            builtin("commodore-c128").annotate("STA $D020"),
+            "STA $D020  ; BORDER"
+        );
+        assert_eq!(
+            builtin("sinclair-zx-spectrum-48").annotate("CALL 0x0556"),
             "CALL 0x0556  ; LD_BYTES"
         );
-        assert!(builtin("zx81").is_empty());
+        assert!(builtin("sinclair-zx81").is_empty());
         // The Spectrum's table must not leak onto a 6502 machine and vice versa.
-        assert_eq!(builtin("c64").annotate("CALL 0x0556"), "CALL 0x0556");
+        assert_eq!(
+            builtin("commodore-c64").annotate("CALL 0x0556"),
+            "CALL 0x0556"
+        );
     }
 }

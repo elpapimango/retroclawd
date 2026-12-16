@@ -1,4 +1,4 @@
-machine = "cpc464"
+machine = "amstrad-cpc464"
 # Goldens are the whole ZEsarUX picture on retroclawd's canvas (capture_zesarux_screen.py --crop 0,-16,768,576: the same
 # 2x scale and horizontal position, 16 rows lower in retroclawd, the border colour filling the gap), compared with
 # retroclawd's picture. S4 (sound) and S7 (hardware test ROMs: the acid suites run in the hand-written suite) are not here

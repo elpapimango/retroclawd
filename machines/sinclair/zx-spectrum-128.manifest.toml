@@ -1,4 +1,4 @@
-machine = "zx-spectrum-128"
+machine = "sinclair-zx-spectrum-128"
 # Goldens are the 256x192 picture only (capture_zesarux_screen.py --crop 48,56,256,192; the border is not compared),
 # compared with retroclawd's picture without its border (--no-border).
 # Not covered: S2 (typed input) because ZEsarUX's ASCII typing cannot move the 128K menu's selection (cursor keys), so

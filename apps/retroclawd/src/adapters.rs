@@ -68,9 +68,10 @@ impl MachineKind {
 /// arcade board; the GX4000 is the Amstrad's console and stays one wherever the Amstrad family is linked (`rcdh`).
 pub(crate) fn machine_kind(id: &str) -> MachineKind {
     match id {
-        "neogeo" if cfg!(feature = "variant-arcade") => MachineKind::Arcade,
-        "gx4000" | "sega-genesis" | "sega-cd" | "sega-master-system" | "sega-game-gear"
-        | "neogeo" | "pcengine" | "pcengine-cd" | "nes" | "snes" => MachineKind::Console,
+        "snk-neo-geo" if cfg!(feature = "variant-arcade") => MachineKind::Arcade,
+        "amstrad-gx4000" | "sega-genesis" | "sega-cd" | "sega-master-system" | "sega-game-gear"
+        | "snk-neo-geo" | "nec-pc-engine" | "nec-pc-engine-cd" | "nintendo-nes"
+        | "nintendo-snes" => MachineKind::Console,
         _ => MachineKind::Home,
     }
 }
@@ -189,18 +190,24 @@ mod tests {
     #[test]
     fn machines_are_listed_by_kind_in_their_own_order() {
         let groups = group_by_kind([
-            "c64",
+            "commodore-c64",
             "sega-genesis",
-            "zx81",
-            "gx4000",
+            "sinclair-zx81",
+            "amstrad-gx4000",
             "amiga-500",
             "sega-cd",
         ]);
         assert_eq!(
             groups,
             vec![
-                ("home computers", vec!["c64", "zx81", "amiga-500"]),
-                ("consoles", vec!["sega-genesis", "gx4000", "sega-cd"]),
+                (
+                    "home computers",
+                    vec!["commodore-c64", "sinclair-zx81", "amiga-500"]
+                ),
+                (
+                    "consoles",
+                    vec!["sega-genesis", "amstrad-gx4000", "sega-cd"]
+                ),
             ]
         );
     }
@@ -208,8 +215,8 @@ mod tests {
     #[test]
     fn a_kind_without_a_machine_has_no_heading() {
         assert_eq!(
-            group_by_kind(["pcengine", "nes"]),
-            vec![("consoles", vec!["pcengine", "nes"])]
+            group_by_kind(["nec-pc-engine", "nintendo-nes"]),
+            vec![("consoles", vec!["nec-pc-engine", "nintendo-nes"])]
         );
         assert!(group_by_kind([]).is_empty());
     }
@@ -221,7 +228,7 @@ mod tests {
         } else {
             MachineKind::Console
         };
-        assert_eq!(machine_kind("neogeo"), expected);
+        assert_eq!(machine_kind("snk-neo-geo"), expected);
         assert_eq!(machine_kind("atari-st"), MachineKind::Home);
     }
 }
