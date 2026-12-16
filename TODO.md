@@ -89,7 +89,7 @@ machines where it was measured, except on the smallest ones (item 11).
   media slots. No one says "cartridge" for a console's game file. (3) Drop `--load-state` from the media list (it is not media; put it with save states)
   and do not repeat the same sentence ("instead of booting the ROM") on every line. (4) Texts cut mid-sentence ("none: keep it in ...") and long
   paragraphs: one short line each, detail in `--help-long`. (5) Rule for every new machine: see the add-machine skill, step 10a.
-- **NEXT M: Master System and Game Gear, the pictures.** 96 SMS and 52 GG games differ from Genesis Plus GX at one of frames 120/400/900
+- **NEXT M: Master System and Game Gear, the pictures.** 61 SMS and 31 GG games differ from Genesis Plus GX at one of frames 120/400/900 (2026-12-16, after the power-on line fix V12; was 97 and 54)
   (`machines/sega/docs/sms-facts.md`, `scenarios/sms/summarize.py`). Interrupt placement is the main suspect (no single fixed cycle fits all games:
   Altered Beast needs the line event at 50 or earlier, Spider-Man 36 or later; 43 is used), then boot-timing drift at frame 120 (Sonic 2, Great Golf,
   the Japanese games).

@@ -39,6 +39,8 @@ Tags: `[H]` hardware documentation as recalled (not re-checked against a page he
 | Master System (RomM platform 118, `.sms`) | 259 | 160 | 96 | 3 |
 | Game Gear (platform 50, `.gg`/`.GG`, 160x144) | 246 | 185 | 52 | 9 |
 
+2026-12-16, after V12: Master System 196 of 259 games identical at every frame (61 differ, 2 cannot be compared), Game Gear 206 of 246 (31 differ, 9 cannot be compared). Newly differing: Vigilante (frame 900) and Zaxxon 3D (all three frames). The paragraph below is the sweep before V12.
+
 Command: `machines/sega/scenarios/sms/sweep.sh software/roms/sms 120 400 900` (Game Gear: `MODEL_ARGS="--model sega-game-gear" ... sweep.sh software/roms/gg ...`), summary `summarize.py`. Of 771 frames compared on the Master System, 611 were identical and 46 differed by more than 10 % of the picture (mostly boot-timing drift at frame 120: Sonic 2, Great Golf and the other Japanese games show a Mark III logo in the reference at frame 120, which we do not). The three not comparable (Cosmic Spacehead, Fantastic Dizzy, Micro Machines) failed on a later frame because the picture height differed. Fantastic Dizzy was our 224/240 mapping the wrong way round (fact V2, fixed 2026-12-14; at frame 400 the sweep of 259 games now has 216 identical pictures and only the two below differ in size). Cosmic Spacehead and Micro Machines: after the frame-120 boot they set R0 `$26`, R1 `$70` as Dizzy does and our picture is 224 lines high, while the reference's stays 192 and its game draws the language menu for 192 lines; so the game takes another path in the reference between frames 120 and 200. Not the TV system (`--tv`) or the console region. Open.
 
 ## Open
