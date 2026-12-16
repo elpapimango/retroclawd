@@ -2,12 +2,12 @@
 //! (`debug-zrcp`) and the `tracing` log sink (`debug-log`).
 //!
 //! They are ordinary modules of the application, each behind a cargo feature of
-//! the same name (all on by default), not families: there is no library to load,
+//! the same name (all on by default), not adapters: there is no library to load,
 //! and no serialisation between a debugger and the application. A
 //! debugger talks to the emulation thread through [`HostBridge`], an in-process
 //! request/response handle onto [`host::HostApiContext`].
 //!
-//! Machines remain families (`family-api`); only the debuggers were folded in.
+//! Machines remain adapters (`adapter-api`); only the debuggers were folded in.
 
 // A build with every debugger feature off keeps the machinery but uses none of it.
 #![cfg_attr(
@@ -28,7 +28,7 @@ mod zrcp;
 
 use std::sync::Arc;
 
-use family_api::NamedValue;
+use adapter_api::NamedValue;
 
 use crate::debugger::{DebuggerCommandSender, DebuggerStateHandle};
 use api::{DebuggerHostRequest, DebuggerHostResponse, DebuggerInfo};
@@ -117,7 +117,7 @@ fn built_in_infos() -> Vec<DebuggerInfo> {
     infos
 }
 
-/// For `--list-families`.
+/// For `--list-adapters`.
 pub(crate) fn built_in() -> Vec<DebuggerInfo> {
     built_in_infos()
 }
@@ -211,7 +211,7 @@ mod tests {
     #[cfg(feature = "debug-log")]
     #[test]
     fn a_debug_log_selection_starts_and_writes_the_requested_file() {
-        use family_api::DebugValue;
+        use adapter_api::DebugValue;
         // Regression: the GUI launcher used to filter `debug-log` out of the
         // selections (assuming a host-side sink existed), so `--debugger
         // debug-log:out.log:debug` never started and wrote nothing.

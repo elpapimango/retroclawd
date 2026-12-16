@@ -22,7 +22,7 @@ claims that VICE rejects the same inputs. Canonical writing has synthetic
 round-trip proof, not a VICE executable or real tape-load verification.
 No source code, firmware or software image was copied.
 
-## VIC-20 (`vic-i`, `vic20`, `vic20-family`)
+## VIC-20 (`vic-i`, `vic20`, `vic20-adapter`)
 
 The VICE raw-tape specification (manual section 17.1) establishes VIC-20
 platform 1, PAL/NTSC timer clocks and TAP-v0/v1 pulse encoding.
@@ -843,7 +843,7 @@ Explicitly out of scope for this pass, same as `d64`'s own entry above:
 no disk *write* path (`CB2`/`OE` stay unwired, no GCR encoder is ever
 invoked from a CPU-driven write), and no `retroclawd` CLI/GUI integration.
 
-## `.tap`/`.t64` cassette loading (`crates/formats/c64-tape`, `crates/machines/c64/src/cia.rs`, `crates/machines/c64/src/bus.rs`, `crates/families/c64-family`, 2026-09-27)
+## `.tap`/`.t64` cassette loading (`crates/formats/c64-tape`, `crates/machines/c64/src/cia.rs`, `crates/machines/c64/src/bus.rs`, `crates/adapters/c64-adapter`, 2026-09-27)
 
 Fourth item of the "drives and baseline media" parity-extension track
 (see `TODO.md`). Several attempted fetches against `c64-wiki.com`,
@@ -939,8 +939,8 @@ mitigation was only actually added after the test caught its absence,
 consistent with this project's own stated "found and fixed by a failing
 test, not guessed correctly the first time" verification ethos.
 
-`.t64` dispatch lives entirely in `c64-family`'s `AttachMedia`
-handler (mirrors `zx-spectrum-family`'s own `media_extension`/
+`.t64` dispatch lives entirely in `c64-adapter`'s `AttachMedia`
+handler (mirrors `zx-spectrum-adapter`'s own `media_extension`/
 extension-sniff pattern) rather than in `c64::C64`/`C64Bus` at all -- a
 `.t64` load is exactly a `.prg`-shaped memory poke (`T64::
 first_program() -> Option<(u16, &[u8])>`, the same `(address, data)`
@@ -963,7 +963,7 @@ confirmed landing exactly at its own stored load address via
 `--dump-memory` the same way `.prg` loading was verified in the previous
 pass.
 
-## `.d64` disk attach, IEC-level KERNAL LOAD fast loader, and auto-run scaffolding (`crates/machines/c64/src/bus.rs`, `crates/formats/d64/src/lib.rs`, `crates/families/c64-family/src/lib.rs`, `apps/retroclawd/src/gui/input.rs`, 2026-09-28)
+## `.d64` disk attach, IEC-level KERNAL LOAD fast loader, and auto-run scaffolding (`crates/machines/c64/src/bus.rs`, `crates/formats/d64/src/lib.rs`, `crates/adapters/c64-adapter/src/lib.rs`, `apps/retroclawd/src/gui/input.rs`, 2026-09-28)
 
 Fifth item of the "drives and baseline media" parity-extension track
 (see `TODO.md`) -- the KERNAL-LOAD-routine trap the previous session's
@@ -1092,7 +1092,7 @@ network-egress policy other entries in this file cite).
   `DIR_TRACK_1571 = 18`/`DIR_SECTOR_1571 = 1`, `BAM_TRACK_1571 = 18`/
   `BAM_SECTOR_1571 = 0`, `BAM_NAME_1571 = 144`/`BAM_ID_1571 = 162` (both
   identical to `d64`'s own already-confirmed offsets, consistent with
-  side 1 being the same DOS-family header sector, not a 1571-specific
+  side 1 being the same DOS-adapter header sector, not a 1571-specific
   reinvention). The second side's own BAM sector location was confirmed
   via a second, more targeted fetch of `vdrive-bam.c` quoting the real
   construction `vdrive->bam_tracks[1] = BAM_TRACK_1571 + vdrive->

@@ -1,4 +1,4 @@
-//! Save states: the `RCST` envelope (the same shape as the Atari family's) around a bincode payload of everything that
+//! Save states: the `RCST` envelope (the same shape as the Atari adapter's) around a bincode payload of everything that
 //! changes while the machine runs. The cartridge itself is not saved: a state carries its CRC and loads only into a machine
 //! with the same ROM, region and FM chip. All input is untrusted: the envelope is checked completely before anything is
 //! applied, so a bad state leaves the machine as it was.

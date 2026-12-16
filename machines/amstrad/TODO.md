@@ -202,7 +202,7 @@ therefore verified by round trip against the real firmware instead (item 6 below
    `--tape`/game-config media. Printer, phazer/lightgun, Dandanator/Multiface, and Net4CPC
    remain deferred -- each needs its own host/family I/O contract, not attempted this pass.
 7. **DONE (partial) P3 debugger interoperability** — the ZRCP-compatible TCP family
-   (`debug-zrcp-family`) implements real `assemble` (single-instruction assemble-and-poke via
+   (`debug-zrcp-adapter`) implements real `assemble` (single-instruction assemble-and-poke via
    the existing `z80::disassemble::assemble_one` assembler, now wired end-to-end through a new
    `DebuggerCommand::Assemble` host round trip that didn't exist before), `extended-stack`
    (real SP-relative memory dump), and `get-paging-state` (CPC/128K-Spectrum paging text).
@@ -223,7 +223,7 @@ Second-pass execution acceptance evidence: full workspace `cargo test --workspac
 passes with zero failures; `cargo clippy --workspace --all-targets --release -- -D warnings` is
 clean; `cargo build --release -p retroclawd` succeeds. Release CLI smoke tests: `--ram-banks`
 accepted on CPC6128 and rejected with a real model-mismatch error on CPC464; `--tape *.voc` loads
-through the real family path. `nec765`/`dsk`/`zx-tape`/`debug-zrcp-family` all gained new,
+through the real family path. `nec765`/`dsk`/`zx-tape`/`debug-zrcp-adapter` all gained new,
 behavior-real (not tautological) unit tests: bounded Seek-timing countdown via `tick`, weak-sector
 copy rotation through the real CPC FDC ports end to end, VOC parse/write round trips, and a real
 `assemble` -> poke -> `read-memory` readback round trip through the ZRCP command dispatcher. Two

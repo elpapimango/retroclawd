@@ -126,7 +126,7 @@ Debugger palette metadata reuses this project's existing machine palette
 constants: ZX Spectrum's conventional normal/bright ULA levels, CPC's
 hardware-numbered Gate Array palette from CPCTech, and C64's Pepto palette
 from `vic-ii`. ZX81 exposes its monochrome black/white display colors. The
-Bitmap Explorer receives these through `family-api`; it does not read or
+Bitmap Explorer receives these through `adapter-api`; it does not read or
 mutate live renderer state.
 
 ## NEC PC Engine / TurboGrafx-16 (2026-11-22)

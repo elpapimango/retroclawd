@@ -287,7 +287,7 @@ mod tests {
         // the list is generated from the manifests; a manifest edited without regenerating it fails here
         let listed: std::collections::BTreeSet<String> =
             registry().unwrap().into_iter().map(|f| f.sha1).collect();
-        for entry in crate::families::firmware_manifests()
+        for entry in crate::adapters::firmware_manifests()
             .iter()
             .flat_map(|(origin, text)| crate::firmware::parse(text, origin).unwrap())
         {

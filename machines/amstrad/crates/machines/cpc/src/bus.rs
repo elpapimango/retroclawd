@@ -101,7 +101,7 @@ const TAPE_PULSE_WIDTH_SAMPLES: usize = 16;
 const CPC_PORT_B_FIXED_HIGH_MASK: u8 = 0x1E;
 const CPC_PORT_B_FIXED_LOW_MASK: u8 = 0x60;
 
-/// Debug-overlay telemetry snapshot exported through the CPC machine family.
+/// Debug-overlay telemetry snapshot exported through the CPC machine adapter.
 #[derive(Debug, Clone)]
 pub struct OverlaySnapshot {
     pub ram_bytes: usize,
@@ -1189,7 +1189,7 @@ impl CpcBus {
         if let Some(v3) = &snapshot.version3 {
             self.set_disk_motor(v3.fdc_motor != 0);
             // Honour the snapshot's CRTC type when it names one this model
-            // can carry: types 3/4 are the ASIC cores (CPC+ family; 4 also
+            // can carry: types 3/4 are the ASIC cores (CPC+ adapter; 4 also
             // the cost-down classic 6128), 0-2 discrete 6845s.
             if let Some(crtc_type) = crate::CrtcType::from_index(v3.crtc_type) {
                 let plausible = if self.model.has_asic() {
@@ -2139,7 +2139,7 @@ impl Cpc {
     }
 
     /// Active-low key byte (`0` bit = pressed) for one CPC keyboard matrix
-    /// line, exposed for host/family diagnostics.
+    /// line, exposed for host/adapter diagnostics.
     pub fn keyboard_row_state(&self, line: u8) -> u8 {
         self.bus.keyboard_line(line)
     }
@@ -2642,7 +2642,7 @@ pub(crate) mod tests {
         Cpc::new(rom, model).unwrap()
     }
 
-    /// GX4000 (or an optional Plus-family cartridge, not exercised by
+    /// GX4000 (or an optional Plus-adapter cartridge, not exercised by
     /// any other test here): a flat `banks * ROM_SIZE`-byte cartridge
     /// image, each bank filled with its own index so tests can identify
     /// which bank is currently visible.

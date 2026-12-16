@@ -1,12 +1,12 @@
-//! Word-wrapped text for the listings the application prints itself (`--list-families`, the machine options appended to
+//! Word-wrapped text for the listings the application prints itself (`--list-adapters`, the machine options appended to
 //! `--help`). clap's `wrap_help` only wraps what clap renders; these are plain strings, so they are wrapped here to the terminal's
 //! width, with a hanging indent so a long description stays under its flag.
 
 use std::fmt::Write;
 
-use family_api::MachineProfile;
+use adapter_api::MachineProfile;
 
-use crate::family_bridge::StartupReport;
+use crate::adapter_bridge::StartupReport;
 
 /// Width used when output is not a terminal (and `COLUMNS` is not set).
 const DEFAULT_WIDTH: usize = 100;
@@ -238,8 +238,8 @@ pub(crate) fn machine_options_into(
     }
 }
 
-/// The `--list-families` text for a startup report (or the error that stopped the scan) and the built-in debuggers.
-pub(crate) fn families(
+/// The `--list-adapters` text for a startup report (or the error that stopped the scan) and the built-in debuggers.
+pub(crate) fn adapters(
     report: Result<&StartupReport, &str>,
     debuggers: &[crate::debuggers::api::DebuggerInfo],
     width: usize,
@@ -250,32 +250,32 @@ pub(crate) fn families(
         &mut out,
         &format!(
             "machine protocol {}, machine profile contract {} (the machines are built into this program)",
-            family_api::PROTOCOL_VERSION,
-            family_api::MACHINE_PROFILE_CONTRACT_VERSION
+            adapter_api::PROTOCOL_VERSION,
+            adapter_api::MACHINE_PROFILE_CONTRACT_VERSION
         ),
         width,
         "  ",
         "  ",
     );
 
-    out.push_str("\nMachine families\n");
+    out.push_str("\nMachine adapters\n");
     match report {
         Ok(report) => {
-            if report.families.is_empty() {
+            if report.adapters.is_empty() {
                 out.push_str("  (none found)\n");
             }
-            for family in &report.families {
-                let _ = writeln!(out, "  {}", crate::version::family_line(family),);
+            for adapter in &report.adapters {
+                let _ = writeln!(out, "  {}", crate::version::adapter_line(adapter),);
                 wrap_into(
                     &mut out,
-                    &format!("machines: {}", family.machine_ids.join(", ")),
+                    &format!("machines: {}", adapter.machine_ids.join(", ")),
                     width,
                     "    ",
                     "              ",
                 );
                 wrap_into(
                     &mut out,
-                    &format!("from:     {}", family.source),
+                    &format!("from:     {}", adapter.source),
                     width,
                     "    ",
                     "              ",
@@ -288,7 +288,7 @@ pub(crate) fn families(
             for warning in &report.warnings {
                 wrap_into(
                     &mut out,
-                    &format!("warning: machine family scan: {warning}"),
+                    &format!("warning: machine adapter scan: {warning}"),
                     width,
                     "",
                     "  ",
@@ -297,7 +297,7 @@ pub(crate) fn families(
         }
         Err(e) => wrap_into(
             &mut out,
-            &format!("machine family discovery failed: {e}"),
+            &format!("machine adapter discovery failed: {e}"),
             width,
             "  ",
             "  ",
@@ -414,16 +414,16 @@ mod tests {
     #[test]
     fn the_listing_fits_its_width_and_names_everything() {
         let report = StartupReport {
-            families: vec![crate::family_bridge::StartupFamilyReport {
-                family_id: "retroclawd.cpc.machine".into(),
-                family_version: "0.1.0+98.b7c8d9e0f1.2026-10-17".into(),
-                source: "families/cpc_family.dll".into(),
+            adapters: vec![crate::adapter_bridge::StartupAdapterReport {
+                adapter_id: "retroclawd.cpc.machine".into(),
+                adapter_version: "0.1.0+98.b7c8d9e0f1.2026-10-17".into(),
+                source: "adapters/cpc_adapter.dll".into(),
                 machine_ids: vec!["cpc464".into(), "cpc664".into(), "cpc6128".into()],
             }],
             profiles: Vec::new(),
             warnings: vec!["a warning ".repeat(12)],
         };
-        let out = families(Ok(&report), &[], 60);
+        let out = adapters(Ok(&report), &[], 60);
         assert!(out.contains("  cpc 0.1.0 build 98 (b7c8d9e0f1, 2026-10-17)\n"));
         assert!(out.contains("    machines: cpc464, cpc664, cpc6128\n"));
         assert!(out.contains("Debuggers"));

@@ -58,7 +58,7 @@ rate; the references use the real raster), the C64's fast loader printing no SEA
 (reference looks wrong), the C64 dead test's clock; each has a note under the family's `docs/`. All are closed (2026-10-19); the CPC
 diagnostics' lines are compared with Caprice32 (`scripts/capture_caprice_screen.py`, `golden_crop` when the reference frames
 the screen differently). Not done: a `trace` kind (S8; the
-family ABI has no instruction trace), memory windows above 64K, S2/S4/S7 on machines where the reference cannot be driven (the 128K
+adapter ABI has no instruction trace), memory windows above 64K, S2/S4/S7 on machines where the reference cannot be driven (the 128K
 menu, the C128's S3), z80test and the CPC acid disks as manifests (the hand-written suites cover them).
 A second Atari ST reference since 2026-11-30: ASE 1.15 (Atari System Emulator, GPL-3.0, Moira core), as a black box:
 `scripts/capture_ase_mem.py ROM FLOPPY SECONDS ADDR LENGTH OUT --ase PATH --machine st|megast|ste` (Windows only: ASE has no

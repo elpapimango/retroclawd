@@ -7,7 +7,7 @@ use std::fs::File;
 use std::io::Write;
 use std::sync::{Mutex, OnceLock};
 
-use family_api::{DebugValue, NamedValue};
+use adapter_api::{DebugValue, NamedValue};
 
 use super::Running;
 use super::api::{DebuggerInfo, DebuggerOptionInfo};

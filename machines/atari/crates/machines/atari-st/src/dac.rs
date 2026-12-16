@@ -2,7 +2,7 @@
 //! filter at 40 % of the sample frequency ("anti-aliasing of the sound data in a sample-frequency-sensitive way") and then a
 //! two-pole fixed 16 kHz low-pass filter, before it reaches the LMC1992.
 //!
-//! [H?] The manual gives the pole counts and the corner frequencies and not the filter family or the damping: this model uses
+//! [H?] The manual gives the pole counts and the corner frequencies and not the filter adapter or the damping: this model uses
 //! Butterworth responses (two biquads of Q 0.5412 and 1.3066 for the four poles, one of Q 0.7071 for the two), the flattest
 //! choice, applied to the 44 100 Hz output stream. At the 50 kHz rate the corner is 20 kHz, close to that stream's Nyquist
 //! frequency, so only the 16 kHz section does much there.

@@ -23,7 +23,7 @@ emulation inside: these are file/format and code tools. The emulator application
 ## Decisions already made (do not re-ask)
 
 - **Repository model:** one tools repository that depends on **all four existing repositories by git revision**,
-  crates only (never the machine family libraries): `retroclawd-crates` (shared: `machine`, `family-api`, `z80`,
+  crates only (never the machine family libraries): `retroclawd-crates` (shared: `machine`, `adapter-api`, `z80`,
   `mos6502`, `ay-3-8910`, `nec765`, `dsk`, `zx-tape`), `retroclawd-sinclair` (`z80-snapshot`, `sna-snapshot`,
   `szx-snapshot`, `zx81-snapshot`), `retroclawd-amstrad` (`cpc-cartridge`, `cpc-snapshot`) and
   `retroclawd-commodore` (`d64`, `d71`, `d81`, `g64`, `cbm-dos`, `c64-tape`, `c64-cartridge`). (Original plan: a fifth submodule of the

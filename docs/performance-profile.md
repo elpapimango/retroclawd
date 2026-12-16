@@ -40,7 +40,7 @@ What the two changes after the release profile gave, same computer:
 | Amiga sprites skipped where there are none | A500 +38 %, A1200 +35 % (probe); with the next one, in `rcd`: A500 91 to 128, A1200 56 to 76 |
 | Crash flag atomic, cheaper instance lookup (pinned to one core) | ZX Spectrum +52 %, C64 +18 %, Atari ST +6 %, Mega Drive +4 % |
 
-The Atari ST gained much less than the shares below suggested (34 % "app glue"): the samples counted to `family_step_inner` were not all removable cost.
+The Atari ST gained much less than the shares below suggested (34 % "app glue"): the samples counted to `adapter_step_inner` were not all removable cost.
 
 ## Shares of CPU time
 
@@ -57,14 +57,14 @@ The Atari ST gained much less than the shares below suggested (34 % "app glue"):
   The `amiga` crate share includes the audio mixer (about 1 %), and `agnus` is counted as video although it also times DMA.
 * The Amiga runs show the Kickstart screen, the ST the EmuTOS desktop, the Mega Drive Sonic 2. Games will weigh differently.
 * Standard library time (hash maps, locks, `memcpy`, 128-bit division) is counted for the crate that called it.
-* `genesis`' glue is `sega_family_impl` and `family_api`; the ST's is `atari_st_family_impl`, `family_api` and `retroclawd`.
+* `genesis`' glue is `sega_adapter_impl` and `adapter_api`; the ST's is `atari_st_adapter_impl`, `adapter_api` and `retroclawd`.
 
 ## What to optimise, in order
 
 1. **Work done around every instruction by the app** (ST 34 %, Mega Drive 11 %, A1200 7 %, A500 3 %; every machine). Each step calls
-   `family_api::guard::has_crashed()`, which locks a global mutex and clones an `Option<String>`, then locks the family's
+   `adapter_api::guard::has_crashed()`, which locks a global mutex and clones an `Option<String>`, then locks the adapter's
    state mutex and looks the instance up in a `HashMap` with the default (SipHash) hasher. An atomic flag for the crash and
-   a cheaper way to the one instance would remove most of it; the same pattern is in all the family crates.
+   a cheaper way to the one instance would remove most of it; the same pattern is in all the adapter crates.
 2. **Compile setting** (done, see above; the first measurement is below).
 3. **Amiga sprites** (`denise::sprite`: `sample`, `value`, `collide`; 29 % on the A500, 22 % on the A1200). All eight are
    examined twice every colour clock, also when none is armed. Collision rules between playfields must keep working.
@@ -107,6 +107,6 @@ second (including start-up). "All 3" is `CARGO_PROFILE_RELEASE_OPT_LEVEL=3`.
 | `genesis`, Sonic 2, 2000 frames | 206 | 244 | +18 % |
 
 `rcd.exe` grows from 63.3 MB to 81.4 MB when everything is built at 3. Adding only the hot crates would cost less: from
-the table above `denise`, `agnus`, `paula`, `rc-m68k`, `cia-8520`, `vdp`, `ym2612` and the family crates.
+the table above `denise`, `agnus`, `paula`, `rc-m68k`, `cia-8520`, `vdp`, `ym2612` and the adapter crates.
 
 The A1200 as shipped ran below the 50 frames a second it needs on this PC under that load.

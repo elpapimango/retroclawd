@@ -1,10 +1,10 @@
 //! `--firmware auto`: fill the file options a machine still lacks (its ROMs)
 //! from the firmware the RomM server holds, matched by SHA-1.
 //!
-//! Which dump satisfies which option is data, not code: every machine family
+//! Which dump satisfies which option is data, not code: every machine adapter
 //! ships a `firmware.toml` (staged next to its libraries as
-//! `<family>.firmware.toml`) listing, per machine option, the accepted SHA-1s,
-//! preferred first. This module reads those files from the machine family
+//! `<adapter>.firmware.toml`) listing, per machine option, the accepted SHA-1s,
+//! preferred first. This module reads those files from the machine adapter
 //! folders, asks RomM for its firmware list (`GET /api/firmware`, which carries
 //! each file's `sha1_hash`), downloads the winners through the normal RomM
 //! cache and checks the downloaded bytes against the hash before they reach a
@@ -23,7 +23,7 @@ use std::fs;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 
-use family_api::{BinaryBlob, DebugValue, MachineOptionInfo, MachineOptionKind};
+use adapter_api::{BinaryBlob, DebugValue, MachineOptionInfo, MachineOptionKind};
 use serde::Deserialize;
 use sha1::{Digest, Sha1};
 
@@ -220,7 +220,7 @@ pub(crate) fn extra_search_dirs() -> Vec<PathBuf> {
 /// folder, entries in file-name order. Unreadable or invalid files are returned as warnings, not failures.
 pub(crate) fn discover() -> (Vec<Entry>, Vec<String>, Vec<String>) {
     let (mut entries, mut warnings, mut searched) = (Vec::new(), Vec::new(), Vec::new());
-    for (origin, text) in crate::families::firmware_manifests() {
+    for (origin, text) in crate::adapters::firmware_manifests() {
         match parse(text, origin) {
             Ok(found) => entries.extend(found),
             Err(e) => warnings.push(e),
@@ -381,7 +381,7 @@ fn realize(files: &[(&RemoteFirmware, String)]) -> Result<Vec<u8>, String> {
 }
 
 /// Whether `entry` names a file option the machine does not declare -- the
-/// toml and the family disagree on a key, so the entry could never apply.
+/// toml and the adapter disagree on a key, so the entry could never apply.
 fn names_undeclared_option(entry: &Entry, declared: &[MachineOptionInfo]) -> bool {
     !declared
         .iter()
@@ -647,7 +647,7 @@ pub(crate) fn print_matches(machine: Option<&str>, out: &mut impl Write) -> Resu
         ));
     }
     let remote = romm::firmware_index()?;
-    let profiles = crate::family_bridge::startup_report()
+    let profiles = crate::adapter_bridge::startup_report()
         .map(|r| r.profiles)
         .unwrap_or_default();
     let mut rows = Vec::new();
@@ -669,7 +669,7 @@ pub(crate) fn print_matches(machine: Option<&str>, out: &mut impl Write) -> Resu
                 .map(|p| p.options.as_slice());
             let status = match find(&entry.wants, &remote) {
                 _ if declared.is_some_and(|d| names_undeclared_option(entry, d)) => format!(
-                    "OPTION NOT DECLARED by the family (file options: {})",
+                    "OPTION NOT DECLARED by the adapter (file options: {})",
                     declared_file_keys(declared.unwrap_or_default())
                 ),
                 Some(files) => files
@@ -740,7 +740,7 @@ mod tests {
 
     #[test]
     fn an_entry_must_name_a_declared_file_option() {
-        // The commodore families declare `kernal`; a manifest saying `rom_kernal`
+        // The commodore adapters declare `kernal`; a manifest saying `rom_kernal`
         // never matched anything.
         let declared = [file_option("kernal", true), file_option("rom_1541", false)];
         assert!(!names_undeclared_option(&entry_for("kernal"), &declared));

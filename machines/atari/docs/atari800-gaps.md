@@ -19,7 +19,7 @@ The exact SHA-1/SHA-256 values and sources are in `atari-800.intake.toml`.
 No original Atari ROM was available from the configured RomM. No ROM bytes,
 reference binaries, diagnostic binaries, goldens or private captures are committed.
 
-The real release Host loads `atari_8bit_family.dll`, executes the OS
+The real release Host loads `atari_8bit_adapter.dll`, executes the OS
 without PC or RAM injection and reaches BASIC. The ROM-gated test
 `replacement_rom_reaches_basic_and_types_through_pokey` boots all four
 PAL/NTSC x fast/accurate combinations, types `PRINT 12*34` through POKEY,

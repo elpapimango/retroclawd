@@ -347,8 +347,8 @@ the ONE combination that turns it off is bit 5 driven *high* as output.
 `C64Bus::new` seeds `cia1.set_flag(true)` (idle-high) at construction,
 the same "host must seed the chip's assumed initial wiring state"
 lesson `c1541`'s own VIA1/`ATN` seed already taught. `.tap`/`.t64`
-dispatch lives in `c64-family`'s `AttachMedia` handler (mirrors
-`zx-spectrum-family`'s own extension-sniff pattern exactly);
+dispatch lives in `c64-adapter`'s `AttachMedia` handler (mirrors
+`zx-spectrum-adapter`'s own extension-sniff pattern exactly);
 `retroclawd`'s `apply_media` extension table gained `"t64"` alongside
 the tape family. Verified live through the real binary, not just unit
 tests: attaching a synthetic `.t64` and `--dump-memory`-ing its stored
@@ -397,7 +397,7 @@ carry set + `A = 4` FILE NOT FOUND on a miss). VERIFY (`A == 1` on
 entry) is an explicit, documented scope cut, not silently mishandled --
 falls through to real (already-non-functional, no simulated 1541 exists
 either way) KERNAL execution. `--disk` now accepts `.d64` for
-`--machine c64` (`c64-family`'s `MediaKind::Disk` arm, previously
+`--machine c64` (`c64-adapter`'s `MediaKind::Disk` arm, previously
 a bare "isn't supported yet" stub).
 
 `.prg`/`.t64`/`.d64` auto-run scaffolding (`--run`, mirroring CPC's own
@@ -410,7 +410,7 @@ for a raw `.prg`/`.t64` poke (no real KERNAL LOAD involved at all), just
 bare `RUN`. A raw poke needs one more thing a real `LOAD"...",8,1`
 statement gets for free (BASIC's own command handler always relinks a
 just-loaded program's line-pointer chain before returning to READY) --
-`c64-family`'s new `finish_basic_program_load`/
+`c64-adapter`'s new `finish_basic_program_load`/
 `relink_basic_program` walks the loaded program's own real line-link
 format (`[link][line#][tokens...][$00]`, terminated by a real `$0000`
 link) and synthesizes VARTAB/ARYTAB/STREND (`$2D`-`$32`), gated strictly
@@ -495,7 +495,7 @@ just at a different real geometry, so the trap's only change was replacing its i
 `directory_entries`/`find_program`/`read_file` sequence with one `AttachedDisk::find_program_
 bytes` call (behavior-identical, verified by every pre-existing `.d64` trap test still passing
 unchanged). `C64::load_disk`'s own existing signature/behavior is untouched; `load_disk_d71`/
-`load_disk_d81` are new, parallel entry points. `c64-family`'s `MediaKind::Disk` handler
+`load_disk_d81` are new, parallel entry points. `c64-adapter`'s `MediaKind::Disk` handler
 now extension-sniffs (`.d64`/`.d71`/`.d81`, defaulting to `.d64` when no filename is given,
 preserving this handler's pre-existing name-agnostic behavior) instead of unconditionally parsing
 as `.d64`; `retroclawd`'s `apply_media`/`--run`'s `resolve_auto_run_profile` both gained the two new
@@ -503,7 +503,7 @@ extensions, the latter mapping either to the existing `C64Load` auto-run profile
 `LOAD"*",8,1` autotype sequence, since the fast-loader trap already made disk format irrelevant
 past "a disk is attached"). New regression tests at every layer (`d71`: 10, `d81`: 9, `c64::bus`:
 2 new fast-loader-trap tests using data sectors on tracks past `.d64`'s own 35-track range to prove
-the wider geometry is genuinely reachable, `c64-family`: 3 new attach/reject tests) --
+the wider geometry is genuinely reachable, `c64-adapter`: 3 new attach/reject tests) --
 `cargo test --workspace`/`cargo clippy --workspace --all-targets -- -D warnings` both clean.
 
 2. **DONE (2026-10-11)** `.g64` (new `g64` crate: GCR-1541 container, circular-bitstream sync/header/data

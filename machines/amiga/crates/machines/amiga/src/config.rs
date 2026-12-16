@@ -4,7 +4,7 @@ use sha1::{Digest, Sha1};
 
 pub use agnus::Region;
 
-/// The Kickstart images the family accepts (SHA-1, version label).
+/// The Kickstart images the adapter accepts (SHA-1, version label).
 pub const KICKSTARTS: [(&str, &str); 4] = [
     (
         "891e9a547772fe0c6c19b610baf8bc4ea7fcb785",

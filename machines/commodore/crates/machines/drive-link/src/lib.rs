@@ -229,7 +229,7 @@ impl DriveLink {
         let Unit::Gcr(drive) = &mut self.drive else {
             return Err("complete GCR checkpoints do not support the 1581".to_string());
         };
-        if matches!(&state.pending, Some((Medium::D71(_), _))) && !drive.model().is_1571_family() {
+        if matches!(&state.pending, Some((Medium::D71(_), _))) && !drive.model().is_1571_adapter() {
             return Err("a 1541 checkpoint cannot contain a pending D71".to_string());
         }
         drive.load_complete_state(&state.drive)?;
@@ -309,7 +309,7 @@ impl DriveLink {
     pub fn attach_disk(&mut self, disk: Disk) -> Result<(), String> {
         // Refuse a disk the drive cannot read before touching the one inside.
         match (&self.drive, &disk) {
-            (Unit::Gcr(d), Disk::Gcr(Medium::D71(_))) if !d.model().is_1571_family() => {
+            (Unit::Gcr(d), Disk::Gcr(Medium::D71(_))) if !d.model().is_1571_adapter() => {
                 return Err(
                     "a 1541 cannot read .d71 images (use --drive-type 1570 or 1571)".to_string(),
                 );

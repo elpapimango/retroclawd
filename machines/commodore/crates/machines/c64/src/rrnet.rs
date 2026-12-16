@@ -1,4 +1,4 @@
-//! RR-Net (and the TFE/64NIC family) ethernet cartridge: a CS8900A behind the
+//! RR-Net (and the TFE/64NIC adapter) ethernet cartridge: a CS8900A behind the
 //! `$DE00`/`$DF00` I/O window. In RR-Net mode ports 0-1 are not decoded and the
 //! rest are wired with address bit 3 inverted (VICE's `ethernetcart.c`).
 //!

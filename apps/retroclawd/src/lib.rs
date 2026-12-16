@@ -1,3 +1,5 @@
+mod adapter_bridge;
+mod adapters;
 mod builtin_keymaps;
 #[cfg(feature = "debug")]
 mod debug_source;
@@ -16,8 +18,6 @@ mod debuggers;
 mod debuggers;
 mod dialogs;
 mod emu_thread;
-mod families;
-mod family_bridge;
 mod firmware;
 mod firmware_list;
 mod gui;
@@ -40,12 +40,12 @@ use std::io::BufWriter;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use app_config::AppConfig;
-use clap::{Command, CommandFactory, FromArgMatches, Parser, ValueEnum};
-use family_api::{
+use adapter_api::{
     BinaryBlob, CpuFamily, DebugValue, MachineCreateRequest, MachineOptionInfo, MachineOptionKind,
     MachineProfile, MediaKind, NamedValue,
 };
+use app_config::AppConfig;
+use clap::{Command, CommandFactory, FromArgMatches, Parser, ValueEnum};
 use game_config::GameConfig;
 use machine::Region;
 
@@ -122,7 +122,7 @@ fn parse_dump_range(s: &str) -> Result<(u32, u32), String> {
 /// already worked before `.prg` support existed. Fully machine-agnostic --
 /// this is the *only* change `.prg` support needed: the caller still
 /// drives the exact same generic `Machine::load`/`set_pc` calls every
-/// other `--program` file already goes through, no new family command or
+/// other `--program` file already goes through, no new adapter command or
 /// per-machine handling required (same "own format, own authoritative
 /// bytes, no override" precedent every other extension-sniffed media path
 /// here already follows, e.g. `.d64`'s own track/sector geometry).
@@ -168,10 +168,10 @@ fn resolve_program_load(path: &str, bytes: Vec<u8>, org: u16) -> Result<(u16, Ve
     Ok((real_org, bytes[2..].to_vec()))
 }
 
-/// Whether `--program name` goes to the machine family as `MediaKind::Program`: the machine declares it, runs a 68000 (a
+/// Whether `--program name` goes to the machine adapter as `MediaKind::Program`: the machine declares it, runs a 68000 (a
 /// GEMDOS executable is one; a 6502 machine's `.prg` is a load address and bytes) and the file is a GEMDOS program by its
 /// extension.
-fn program_goes_to_family(name: &str, media_kinds: &[MediaKind], cpu: &CpuFamily) -> bool {
+fn program_goes_to_adapter(name: &str, media_kinds: &[MediaKind], cpu: &CpuFamily) -> bool {
     let extension = Path::new(name)
         .extension()
         .and_then(|s| s.to_str())
@@ -192,7 +192,7 @@ fn normalize_cli_args() -> Vec<OsString> {
                 "-nb" => OsString::from("--no-border"),
                 "-so" => OsString::from("--show-overlay"),
                 "-lm" => OsString::from("--list-machine"),
-                "-lf" => OsString::from("--list-families"),
+                "-la" | "-lf" => OsString::from("--list-adapters"),
                 _ => arg,
             }
         })
@@ -215,7 +215,7 @@ fn render_help_with_single_dash_aliases(cmd: &mut Command) -> String {
         ("      --no-border", "  -nb, --no-border"),
         ("      --show-overlay", "  -so, --show-overlay"),
         ("      --list-machine", "  -lm, --list-machine"),
-        ("      --list-families", "  -lf, --list-families"),
+        ("      --list-adapters", "  -la, --list-adapters"),
     ];
     for (needle, replacement) in ALIASES {
         text = text.replace(needle, replacement);
@@ -237,7 +237,7 @@ const SHORT_FORMS: &[(&str, &str)] = &[
     ("no-border", "-nb"),
     ("show-overlay", "-so"),
     ("list-machine", "-lm"),
-    ("list-families", "-lf"),
+    ("list-adapters", "-la"),
     ("version", "-V"),
     ("help", "-h"),
 ];
@@ -343,14 +343,14 @@ fn render_compact_help(
 /// (as opposed to one supplied only via `--game-config`) must be that
 /// exact first token -- the same convention `git`/`cargo`/`docker` all use
 /// for their own leading subcommand-like positional. Needed before the
-/// real parse: which machine was selected decides which family-declared
+/// real parse: which machine was selected decides which adapter-declared
 /// options get merged into the `Command` that then does the real parse.
 fn prescan_machine_arg(args: &[OsString]) -> Option<String> {
     let first = args.get(1)?;
     let text = first.to_string_lossy();
     if text.starts_with('-') {
         // No positional machine: a `--game-config` may name it, and its
-        // family-declared options (and flags) then belong in the command too.
+        // adapter-declared options (and flags) then belong in the command too.
         prescan_game_config_machine(args)
     } else {
         Some(app_config::canonical_machine_id(&text))
@@ -384,9 +384,9 @@ fn prescan_game_config_machine(args: &[OsString]) -> Option<String> {
 /// Extracts every `--debugger VALUE` / `--debugger=VALUE` occurrence from raw
 /// argv without a full clap parse -- needed for the same reason as
 /// `prescan_machine_arg`: `--debugger machine=<path>` may itself select a
-/// dynamically-loaded machine family whose declared option schema the
+/// dynamically-loaded machine adapter whose declared option schema the
 /// real `Command` needs to already have merged in before parsing.
-fn prescan_family_values(args: &[OsString]) -> Vec<String> {
+fn prescan_adapter_values(args: &[OsString]) -> Vec<String> {
     let mut values = Vec::new();
     let mut iter = args.iter().skip(1);
     while let Some(arg) = iter.next() {
@@ -408,7 +408,7 @@ fn prescan_family_values(args: &[OsString]) -> Vec<String> {
 #[derive(Parser)]
 #[command(next_help_heading = "Global options", disable_help_flag = true)]
 struct CommonArgs {
-    /// Machine id to run (discovered from loaded families at startup). Must
+    /// Machine id to run (discovered from loaded adapters at startup). Must
     /// be the first argument when given directly, e.g. `{prog}
     /// cpc6128 --rom cpc6128.rom`. Required for emulation, either here or
     /// as `machine` in --game-config.
@@ -419,15 +419,15 @@ struct CommonArgs {
     #[arg(long = "list-machine")]
     list_machine: bool,
 
-    /// Print the version, build number and git commit of retroclawd and of every machine family found, and exit.
+    /// Print the version, build number and git commit of retroclawd and of every machine adapter found, and exit.
     #[arg(short = 'V', long = "version")]
     show_version: bool,
 
-    /// Print discovered machine family libraries and the debuggers built into this
+    /// Print the machine adapters and the debuggers built into this
     /// executable, and exit. For debuggers, includes selector names and options;
-    /// for machine families, includes each machine's own declared options.
-    #[arg(long = "list-families")]
-    list_families: bool,
+    /// for machine adapters, includes each machine's own declared options.
+    #[arg(long = "list-adapters", alias = "list-families")]
+    list_adapters: bool,
 
     /// Print the emulator hotkeys (action, key, what it does) and exit. With
     /// a machine id, shows that machine's table after `retroclawd.toml`'s
@@ -482,7 +482,7 @@ struct CommonArgs {
     source_base: Option<u32>,
 
     #[cfg(feature = "debug")]
-    /// Extra family selectors. Repeatable. Accepted forms:
+    /// Extra adapter selectors. Repeatable. Accepted forms:
     /// `debug-ui[:OPT[:OPT...]]`, `debug-log[:OPT[:OPT...]]`,
     /// `debug-zrcp[:OPT[:OPT...]]` (or legacy `debug-tcp[:OPT[:OPT...]]`), `debug-gdb[:port=N]`,
     /// `debugger[:OPT[:OPT...]]` (legacy alias for `debug-ui`),
@@ -492,7 +492,7 @@ struct CommonArgs {
     /// `--debugger debug-log:./output.log:level=trace`
     /// `--debugger debug-ui:port=9090`
     #[arg(long = "debugger", alias = "family")]
-    family: Vec<String>,
+    adapter: Vec<String>,
 
     /// Load a program instead of booting.
     ///
@@ -500,7 +500,7 @@ struct CommonArgs {
     /// `.prg` path (case-insensitive) is auto-detected: its own real
     /// leading 2-byte little-endian load address is used instead of
     /// --org, and only the bytes after that header are loaded. Atari `.xex`
-    /// uses the Family's segmented INITAD/RUNAD loader, ignoring --org.
+    /// uses the Adapter's segmented INITAD/RUNAD loader, ignoring --org.
     /// Other extensions are loaded verbatim at --org.
     #[arg(long, conflicts_with_all = ["snapshot", "tape", "load_state"])]
     program: Option<String>,
@@ -519,7 +519,7 @@ struct CommonArgs {
     firmware: Option<FirmwareMode>,
 
     /// Per-game .toml config file supplying machine/region/media/
-    /// tape-speed, plus a `[options]` table for family-declared options
+    /// tape-speed, plus a `[options]` table for adapter-declared options
     /// (ROM paths, tape mode, etc.). Any of those also given directly on
     /// the command line overrides the same setting from this file, rather
     /// than conflicting with it.
@@ -527,7 +527,7 @@ struct CommonArgs {
     game_config: Option<PathBuf>,
 
     /// Persistent settings .toml file (shader/window/fullscreen/vsync/max-fps
-    /// choices, plus family-declared options flat in `[machines.<id>]`),
+    /// choices, plus adapter-declared options flat in `[machines.<id>]`),
     /// unlike --game-config's per-game scope. Auto-loaded as
     /// `retroclawd.toml` from the current directory if present -- this flag
     /// only overrides *which* file to load, so it's optional even when a
@@ -723,7 +723,7 @@ struct CommonArgs {
     /// `--machine c64` (normal 8K/16K and Ultimax, Simons' BASIC, Ocean,
     /// Fun Play, Super Games, Epyx Fastload, System 3, Dinamic, Zaxxon,
     /// Magic Desk and EasyFlash -- anything else is a clear error), or a
-    /// `.cpr` for the CPC Plus family, or a VIC-20 generic ROM
+    /// `.cpr` for the CPC Plus adapter, or a VIC-20 generic ROM
     /// (.20/.40/.60/.a0/.b0, or load-address-prefixed .prg/.bin/.rom).
     /// The selected Machine validates the format. The machine resets so the cartridge
     /// starts, as when switching a real one on.
@@ -892,27 +892,27 @@ struct CommonArgs {
 }
 
 #[derive(Debug, Clone)]
-struct FamilyRuntime {
+struct AdapterRuntime {
     debugger_list: Vec<debuggers::LaunchSelection>,
 }
 
 #[cfg(feature = "debug")]
-fn parse_family_value(raw: &str) -> family_api::DebugValue {
+fn parse_adapter_value(raw: &str) -> adapter_api::DebugValue {
     let trimmed = raw.trim();
     if trimmed.eq_ignore_ascii_case("true") {
-        return family_api::DebugValue::Bool(true);
+        return adapter_api::DebugValue::Bool(true);
     }
     if trimmed.eq_ignore_ascii_case("false") {
-        return family_api::DebugValue::Bool(false);
+        return adapter_api::DebugValue::Bool(false);
     }
     if let Ok(value) = trimmed.parse::<i64>() {
         return if value < 0 {
-            family_api::DebugValue::I64(value)
+            adapter_api::DebugValue::I64(value)
         } else {
-            family_api::DebugValue::U64(value as u64)
+            adapter_api::DebugValue::U64(value as u64)
         };
     }
-    family_api::DebugValue::Text(trimmed.to_string())
+    adapter_api::DebugValue::Text(trimmed.to_string())
 }
 
 #[cfg(feature = "debug")]
@@ -948,7 +948,7 @@ fn push_debugger_option(
         if key.is_empty() {
             return Err(format!("empty option key in --debugger token {token:?}"));
         }
-        (key.to_string(), parse_family_value(value.trim()))
+        (key.to_string(), parse_adapter_value(value.trim()))
     } else {
         // Bare (KEY=VALUE-less) shorthand tokens are positional, counted
         // only among themselves (an explicit KEY=VALUE token elsewhere in
@@ -973,12 +973,12 @@ fn push_debugger_option(
             }
         };
         *bare_position += 1;
-        (implied_key.to_string(), parse_family_value(token))
+        (implied_key.to_string(), parse_adapter_value(token))
     };
 
     selection
         .options
-        .push(family_api::NamedValue { key, value });
+        .push(adapter_api::NamedValue { key, value });
     Ok(())
 }
 
@@ -987,7 +987,7 @@ fn push_debugger_option(
 /// drive prefix stays attached to its path: `C:\logs\out.log:debug` is two
 /// tokens (`C:\logs\out.log`, `debug`), not three (a single ASCII letter
 /// followed by a token starting with `\` or `/` is a drive letter).
-fn split_family_tokens(tail: &str) -> Vec<String> {
+fn split_adapter_tokens(tail: &str) -> Vec<String> {
     let mut parts = tail.split(':').peekable();
     let mut tokens = Vec::new();
     while let Some(part) = parts.next() {
@@ -1007,12 +1007,12 @@ fn split_family_tokens(tail: &str) -> Vec<String> {
 }
 
 #[cfg(feature = "debug")]
-fn apply_family_runtime(family_values: &[String]) -> Result<FamilyRuntime, String> {
-    let mut runtime = FamilyRuntime {
+fn apply_adapter_runtime(adapter_values: &[String]) -> Result<AdapterRuntime, String> {
+    let mut runtime = AdapterRuntime {
         debugger_list: Vec::new(),
     };
 
-    for raw_selector in family_values {
+    for raw_selector in adapter_values {
         let selector = raw_selector.trim();
         if selector.is_empty() {
             continue;
@@ -1023,7 +1023,7 @@ fn apply_family_runtime(family_values: &[String]) -> Result<FamilyRuntime, Strin
         {
             let index = debugger_selection_index(&mut runtime.debugger_list, debug_selector);
             let mut bare_position = 0usize;
-            for token in split_family_tokens(tail) {
+            for token in split_adapter_tokens(tail) {
                 push_debugger_option(
                     &mut runtime.debugger_list[index],
                     debug_selector,
@@ -1071,8 +1071,8 @@ fn apply_family_runtime(family_values: &[String]) -> Result<FamilyRuntime, Strin
 
 /// Without the `debug` feature there are no `--debugger` selectors (the option does not exist).
 #[cfg(not(feature = "debug"))]
-fn apply_family_runtime(_family_values: &[String]) -> Result<FamilyRuntime, String> {
-    Ok(FamilyRuntime {
+fn apply_adapter_runtime(_adapter_values: &[String]) -> Result<AdapterRuntime, String> {
+    Ok(AdapterRuntime {
         debugger_list: Vec::new(),
     })
 }
@@ -1089,9 +1089,9 @@ fn build_machine_from_rom_blobs(
     machine_id: &str,
     region: Region,
     roms: Vec<BinaryBlob>,
-    options: Vec<family_api::NamedValue>,
-) -> Result<family_bridge::HostedMachine, String> {
-    family_bridge::create_hosted_machine(MachineCreateRequest {
+    options: Vec<adapter_api::NamedValue>,
+) -> Result<adapter_bridge::HostedMachine, String> {
+    adapter_bridge::create_hosted_machine(MachineCreateRequest {
         machine_id: machine_id.to_string(),
         region: Some(region_name(region).to_string()),
         roms,
@@ -1114,7 +1114,7 @@ pub(crate) fn write_png(path: &str, width: u32, height: u32, rgb: &[u8]) -> Resu
 /// directly on the command line overrides the same setting from the
 /// toml, rather than conflicting with it. Kept pure (no file IO, no clap)
 /// so the merge logic is unit-testable on its own. ROM paths are no
-/// longer resolved here -- they're family-declared `File`/`FileSet`
+/// longer resolved here -- they're adapter-declared `File`/`FileSet`
 /// options now, resolved by `resolve_machine_options` alongside every
 /// other machine-specific option.
 struct Resolved {
@@ -1206,8 +1206,8 @@ fn media_extension(path: &str) -> String {
 /// `resolved_options` gating on whether the "run" key is present at all
 /// (rather than a hardcoded machine-id list) is what makes this
 /// automatically CPC/C64-only: only profiles that actually declare a
-/// `run` option (`cpc_family::cpc_options`,
-/// `c64_family::machine_profile`) make `--run` exist as a
+/// `run` option (`cpc_adapter::cpc_options`,
+/// `c64_adapter::machine_profile`) make `--run` exist as a
 /// parseable flag at all -- clap itself rejects it with its own
 /// "unexpected argument" error for any other machine before this
 /// function ever runs.
@@ -1300,10 +1300,10 @@ fn resolve_auto_run_profile(
     }
 }
 
-/// Builds a `clap::Arg` for one family-declared machine option. No
+/// Builds a `clap::Arg` for one adapter-declared machine option. No
 /// `.required()`/`.default_value()` at the clap level for any kind --
 /// "was this explicitly given on the CLI" must stay distinguishable from
-/// "fall through to --game-config/retroclawd.toml/the family's own
+/// "fall through to --game-config/retroclawd.toml/the adapter's own
 /// default", which a clap-applied default would erase. `required`-ness
 /// and defaulting are both enforced afterward, in `resolve_one_machine_option`.
 fn machine_option_arg(info: &MachineOptionInfo) -> clap::Arg {
@@ -1433,7 +1433,7 @@ const HELP_SECTIONS: &[(&str, &[&str])] = &[
         "Debugging",
         &[
             "debugger_list",
-            "family",
+            "adapter",
             "symbols",
             "source_info",
             "source_base",
@@ -1442,7 +1442,7 @@ const HELP_SECTIONS: &[(&str, &[&str])] = &[
     ),
     (
         "Information",
-        &["list_machine", "show_version", "list_families"],
+        &["list_machine", "show_version", "list_adapters"],
     ),
 ];
 
@@ -1469,7 +1469,7 @@ fn has_arg(cmd: &Command, id: &str) -> bool {
     cmd.get_arguments().any(|arg| arg.get_id() == id)
 }
 
-/// Hides the options that exist for one family's machines only (the serial-bus printer, the EasyFlash cartridge file, the ACSI hard
+/// Hides the options that exist for one adapter's machines only (the serial-bus printer, the EasyFlash cartridge file, the ACSI hard
 /// disks), for every other machine.
 fn hide_options_of_other_machines(mut cmd: Command, machine_id: &str) -> Command {
     let commodore = machine_id.starts_with("c64")
@@ -1634,7 +1634,7 @@ fn debug_value_from_i64(value: i64) -> DebugValue {
     }
 }
 
-/// One fully-resolved machine-family-declared option value: either a
+/// One fully-resolved machine-adapter-declared option value: either a
 /// scalar bound for `MachineCreateRequest::options`, or a path (or
 /// numbered set of paths) bound for `MachineCreateRequest::roms` once
 /// read from disk.
@@ -1647,7 +1647,7 @@ enum ResolvedOption {
 
 /// Resolves one declared option's value through the documented precedence
 /// chain: CLI flag > --game-config's `[options]` > retroclawd.toml's
-/// `[machines.<id>]` > the family's own declared default.
+/// `[machines.<id>]` > the adapter's own declared default.
 fn resolve_one_machine_option(
     info: &MachineOptionInfo,
     matches: &clap::ArgMatches,
@@ -1797,7 +1797,7 @@ fn validate_declared_option_keys(
     Ok(())
 }
 
-/// Every resolved family-declared option for the selected machine, split
+/// Every resolved adapter-declared option for the selected machine, split
 /// by destination: `values` bind `MachineCreateRequest::options`,
 /// `rom_paths` are `(blob_key, fs_path)` pairs still needing to be read
 /// from disk into `MachineCreateRequest::roms`.
@@ -2290,7 +2290,7 @@ fn render_machine_listing(profiles: &[MachineProfile]) -> String {
     }
     let mut out = String::from("available machines:\n");
     let ids = profiles.iter().map(|profile| profile.machine_id.as_str());
-    for (heading, machines) in families::group_by_kind(ids) {
+    for (heading, machines) in adapters::group_by_kind(ids) {
         out.push_str(&format!("{heading}:\n"));
         for id in machines {
             out.push_str(&format!("- {id}\n"));
@@ -2358,16 +2358,16 @@ pub fn run() -> ExitCode {
     }
 
     // Both prescans work off raw argv, without a full clap parse: which
-    // machine (if any) was selected decides which family-declared options
+    // machine (if any) was selected decides which adapter-declared options
     // the real `Command` below needs merged in, and `--debugger
     // machine=<path>` may itself be what makes that machine discoverable
-    // at all -- both must run before `family_bridge::startup_report`.
+    // at all -- both must run before `adapter_bridge::startup_report`.
     let machine_hint = prescan_machine_arg(&normalized_args);
     #[cfg(feature = "debug")]
-    let family_values = prescan_family_values(&normalized_args);
+    let adapter_values = prescan_adapter_values(&normalized_args);
     #[cfg(not(feature = "debug"))]
-    let family_values: Vec<String> = Vec::new();
-    let family_runtime = match apply_family_runtime(&family_values) {
+    let adapter_values: Vec<String> = Vec::new();
+    let adapter_runtime = match apply_adapter_runtime(&adapter_values) {
         Ok(runtime) => runtime,
         Err(e) => {
             eprintln!("{e}");
@@ -2375,7 +2375,7 @@ pub fn run() -> ExitCode {
         }
     };
 
-    let machine_report = family_bridge::startup_report();
+    let machine_report = adapter_bridge::startup_report();
     let hinted_options: &[MachineOptionInfo] = match (machine_hint.as_deref(), &machine_report) {
         (Some(id), Ok(report)) => report
             .profiles
@@ -2385,14 +2385,14 @@ pub fn run() -> ExitCode {
             .unwrap_or(&[]),
         _ => &[],
     };
-    // A named machine whose family cannot be found would otherwise surface as
+    // A named machine whose adapter cannot be found would otherwise surface as
     // clap rejecting that machine's options ("unexpected argument --rom").
     if let Some(id) = machine_hint.as_deref()
         && !help_requested(&normalized_args)
     {
         match &machine_report {
             Err(e) => {
-                eprintln!("machine family discovery failed: {e}");
+                eprintln!("machine adapter discovery failed: {e}");
                 return ExitCode::FAILURE;
             }
             Ok(report) if !report.profiles.iter().any(|p| p.machine_id == id) => {
@@ -2502,12 +2502,12 @@ pub fn run() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    if args.list_families {
+    if args.list_adapters {
         let debuggers = debuggers::built_in();
         let report = machine_report.as_ref().map_err(String::as_str);
         print!(
             "{}",
-            listing::families(report, &debuggers, listing::text_width())
+            listing::adapters(report, &debuggers, listing::text_width())
         );
         return ExitCode::SUCCESS;
     }
@@ -2553,7 +2553,7 @@ pub fn run() -> ExitCode {
 
         print!("{}", render_machine_listing(&report.profiles));
         for warning in &report.warnings {
-            eprintln!("machine family scan warning: {warning}");
+            eprintln!("machine adapter scan warning: {warning}");
         }
         return ExitCode::SUCCESS;
     }
@@ -2603,16 +2603,16 @@ pub fn run() -> ExitCode {
         }
     };
     for warning in &startup.warnings {
-        tracing::warn!(target: "retroclawd.startup", "family scan warning: {warning}");
+        tracing::warn!(target: "retroclawd.startup", "adapter scan warning: {warning}");
     }
-    for family in &startup.families {
+    for adapter in &startup.adapters {
         tracing::info!(
             target: "retroclawd.startup",
-            "machine family {}@{} [{}] -> {}",
-            family.family_id,
-            family.family_version,
-            family.source,
-            family.machine_ids.join(", ")
+            "machine adapter {}@{} [{}] -> {}",
+            adapter.adapter_id,
+            adapter.adapter_version,
+            adapter.source,
+            adapter.machine_ids.join(", ")
         );
     }
 
@@ -2890,7 +2890,7 @@ pub fn run() -> ExitCode {
     let program = match &args.program {
         Some(path) => match inputs::load(path) {
             Ok(loaded)
-                if program_goes_to_family(
+                if program_goes_to_adapter(
                     &loaded.name,
                     &selected_media_kinds,
                     &selected_profile.cpu_family,
@@ -3025,7 +3025,7 @@ pub fn run() -> ExitCode {
             );
             return ExitCode::FAILURE;
         }
-        machine.set_disk_exit_policy(family_bridge::DiskExitPolicy {
+        machine.set_disk_exit_policy(adapter_bridge::DiskExitPolicy {
             save_to: disk_save_target(&args, path),
         });
     }
@@ -3056,7 +3056,7 @@ pub fn run() -> ExitCode {
         }
         machine.set_disk_exit_policy_for(
             1,
-            family_bridge::DiskExitPolicy {
+            adapter_bridge::DiskExitPolicy {
                 save_to: match (&args.disk_b_save, args.disk_writeback) {
                     (Some(save), _) => Some(std::path::PathBuf::from(save)),
                     (None, true) => Some(std::path::PathBuf::from(path)),
@@ -3097,7 +3097,7 @@ pub fn run() -> ExitCode {
             eprintln!("{e}");
             return ExitCode::FAILURE;
         }
-        machine.set_cartridge_exit_policy(family_bridge::CartridgeExitPolicy {
+        machine.set_cartridge_exit_policy(adapter_bridge::CartridgeExitPolicy {
             save_to: args.cartridge_save.as_ref().map(std::path::PathBuf::from),
         });
     }
@@ -3185,8 +3185,8 @@ pub fn run() -> ExitCode {
     // (PC = 0x0000, the Z80 power-on default) -- e.g. into ZX81/Spectrum BASIC.
 
     if args.headless {
-        if !family_runtime.debugger_list.is_empty() {
-            // Debugger families (including the `debug-log` sink) attach to the
+        if !adapter_runtime.debugger_list.is_empty() {
+            // Debuggers (including the `debug-log` sink) attach to the
             // GUI's emulation thread; a batch run has none, so say so rather
             // than silently producing no log.
             eprintln!(
@@ -3314,7 +3314,7 @@ pub fn run() -> ExitCode {
             max_fps,
             args.run_ahead,
             auto_run_profile,
-            family_runtime.debugger_list.clone(),
+            adapter_runtime.debugger_list.clone(),
             app_settings,
         );
         ExitCode::SUCCESS
@@ -3399,7 +3399,7 @@ fn disk_save_target(args: &CommonArgs, disk_path: &str) -> Option<std::path::Pat
 
 /// `--tape-save`'s target and format (from the extension), or an error for an
 /// extension that isn't a tape format the recorder can write.
-fn tape_save_policy(args: &CommonArgs) -> Result<Option<family_bridge::TapeExitPolicy>, String> {
+fn tape_save_policy(args: &CommonArgs) -> Result<Option<adapter_bridge::TapeExitPolicy>, String> {
     let Some(path) = &args.tape_save else {
         return Ok(None);
     };
@@ -3416,7 +3416,7 @@ fn tape_save_policy(args: &CommonArgs) -> Result<Option<family_bridge::TapeExitP
             "--tape-save {path}: the extension must be .cdt, .tzx or .voc (CPC), .tap (C64) or .p, .81 or .p81 (ZX81)"
         ));
     }
-    Ok(Some(family_bridge::TapeExitPolicy {
+    Ok(Some(adapter_bridge::TapeExitPolicy {
         save_to: std::path::PathBuf::from(path),
         format,
     }))
@@ -3528,7 +3528,7 @@ fn register_byte(regs: &[(&'static str, u64)], reg: &str) -> Option<u8> {
 }
 
 fn run_headless(
-    mut machine: family_bridge::HostedMachine,
+    mut machine: adapter_bridge::HostedMachine,
     args: &CommonArgs,
     machine_id: &str,
     mut typing: Option<Typing>,
@@ -3761,7 +3761,7 @@ fn run_headless(
 
 #[cfg(test)]
 mod tests {
-    /// What each machine declares it takes. `--help` lists the media options by this, so a family that starts taking another kind of
+    /// What each machine declares it takes. `--help` lists the media options by this, so an adapter that starts taking another kind of
     /// media (or stops) must change its declaration and this table together, or its option vanishes from (or lingers in) the help.
     #[test]
     fn every_machine_declares_the_media_it_takes() {
@@ -3794,7 +3794,7 @@ mod tests {
             ("zx-spectrum", vec![Snapshot, Tape, Program, Disk]),
             ("zx81", vec![Snapshot, Tape]),
         ];
-        let Ok(report) = family_bridge::startup_report() else {
+        let Ok(report) = adapter_bridge::startup_report() else {
             return;
         };
         for (id, expected) in table {
@@ -3811,7 +3811,7 @@ mod tests {
     }
 
     #[test]
-    fn options_of_one_family_are_hidden_for_the_others() {
+    fn options_of_one_adapter_are_hidden_for_the_others() {
         let text = |id: &str| {
             let cmd = hide_options_of_other_machines(build_command(None, &[]), id);
             render_compact_help(&cmd, Some(id), &[])
@@ -4013,7 +4013,7 @@ mod tests {
     #[test]
     fn key_bindings_resolve_against_the_machines_key_names() {
         let names =
-            gui::keys::KeyNames::only(&family_api::key_infos(["KeyA", "SymShift", "Colon"]));
+            gui::keys::KeyNames::only(&adapter_api::key_infos(["KeyA", "SymShift", "Colon"]));
         let toml_text =
             "[keys]\nsemicolon = \"colon\"\n[machines.c64.keys]\ncaps_lock = \"symbol_shift\"";
         let config = app_config::parse(toml_text).unwrap();
@@ -4196,10 +4196,11 @@ mod tests {
     #[cfg(feature = "debug")]
     fn debug_log_shorthand_maps_output_then_level() {
         // The exact selector shape from a real bug report (relative Windows path).
-        let runtime = apply_family_runtime(&[r"debug-log:.\output.log:debug".to_string()]).unwrap();
+        let runtime =
+            apply_adapter_runtime(&[r"debug-log:.\output.log:debug".to_string()]).unwrap();
         let log = &runtime.debugger_list[0];
         assert_eq!(log.selector, "debug-log");
-        let pairs: Vec<(&str, &family_api::DebugValue)> = log
+        let pairs: Vec<(&str, &adapter_api::DebugValue)> = log
             .options
             .iter()
             .map(|o| (o.key.as_str(), &o.value))
@@ -4209,9 +4210,9 @@ mod tests {
             vec![
                 (
                     "output",
-                    &family_api::DebugValue::Text(r".\output.log".into())
+                    &adapter_api::DebugValue::Text(r".\output.log".into())
                 ),
-                ("level", &family_api::DebugValue::Text("debug".into())),
+                ("level", &adapter_api::DebugValue::Text("debug".into())),
             ]
         );
     }
@@ -4219,26 +4220,26 @@ mod tests {
     #[cfg(feature = "debug")]
     fn windows_drive_letters_stay_attached_to_their_path() {
         assert_eq!(
-            split_family_tokens(r"C:\logs\out.log:debug"),
+            split_adapter_tokens(r"C:\logs\out.log:debug"),
             vec![r"C:\logs\out.log".to_string(), "debug".to_string()]
         );
         assert_eq!(
-            split_family_tokens("d:/x/out.log"),
+            split_adapter_tokens("d:/x/out.log"),
             vec!["d:/x/out.log".to_string()]
         );
         // A one-letter token that isn't followed by a path separator is just
         // a token (e.g. a one-letter level/value).
         assert_eq!(
-            split_family_tokens("a:b"),
+            split_adapter_tokens("a:b"),
             vec!["a".to_string(), "b".to_string()]
         );
         let runtime =
-            apply_family_runtime(&[r"debug-log:C:\logs\out.log:debug".to_string()]).unwrap();
+            apply_adapter_runtime(&[r"debug-log:C:\logs\out.log:debug".to_string()]).unwrap();
         let log = &runtime.debugger_list[0];
         assert_eq!(log.options[0].key, "output");
         assert_eq!(
             log.options[0].value,
-            family_api::DebugValue::Text(r"C:\logs\out.log".into())
+            adapter_api::DebugValue::Text(r"C:\logs\out.log".into())
         );
         assert_eq!(log.options[1].key, "level");
     }
@@ -4807,7 +4808,7 @@ mod tests {
         let info = enum_option("tape_mode", "tape-mode", &["caprice", "zesarux"], "caprice");
         let declared = [info.clone()];
 
-        // Nothing given anywhere: falls through to the family's own default.
+        // Nothing given anywhere: falls through to the adapter's own default.
         let matches = matches_for(&declared, &["retroclawd"]);
         let empty = HashMap::new();
         let resolved = resolve_one_machine_option(&info, &matches, &empty, &empty).unwrap();
@@ -5011,30 +5012,30 @@ mod tests {
     }
 
     #[test]
-    fn prg_goes_to_the_family_when_the_profile_declares_program() {
+    fn prg_goes_to_the_adapter_when_the_profile_declares_program() {
         let kinds = [MediaKind::Disk, MediaKind::Program];
         let st = &CpuFamily::M68k;
-        assert!(program_goes_to_family("hello.prg", &kinds, st));
-        assert!(program_goes_to_family("HELLO.PRG", &kinds, st));
-        assert!(program_goes_to_family("a/b/tool.ttp", &kinds, st));
-        assert!(program_goes_to_family("x.tos", &kinds, st));
+        assert!(program_goes_to_adapter("hello.prg", &kinds, st));
+        assert!(program_goes_to_adapter("HELLO.PRG", &kinds, st));
+        assert!(program_goes_to_adapter("a/b/tool.ttp", &kinds, st));
+        assert!(program_goes_to_adapter("x.tos", &kinds, st));
         assert!(
-            !program_goes_to_family("blob.bin", &kinds, st),
+            !program_goes_to_adapter("blob.bin", &kinds, st),
             "only GEMDOS programs"
         );
-        assert!(!program_goes_to_family("noextension", &kinds, st));
+        assert!(!program_goes_to_adapter("noextension", &kinds, st));
     }
 
     #[test]
     fn a_6502_machines_prg_stays_a_load_address_and_bytes_even_when_it_declares_program() {
         // The VIC-20 declares `Program` and wants the host to read the load address from the header.
         let kinds = [MediaKind::Program, MediaKind::Tape];
-        assert!(!program_goes_to_family(
+        assert!(!program_goes_to_adapter(
             "pattern.prg",
             &kinds,
             &CpuFamily::Mos6502
         ));
-        assert!(!program_goes_to_family(
+        assert!(!program_goes_to_adapter(
             "pattern.prg",
             &kinds,
             &CpuFamily::Z80
@@ -5044,12 +5045,12 @@ mod tests {
     #[test]
     fn prg_keeps_the_c64_path_when_it_does_not() {
         let kinds = [MediaKind::Disk, MediaKind::Tape];
-        assert!(!program_goes_to_family(
+        assert!(!program_goes_to_adapter(
             "hello.prg",
             &kinds,
             &CpuFamily::M68k
         ));
-        assert!(!program_goes_to_family("hello.prg", &[], &CpuFamily::M68k));
+        assert!(!program_goes_to_adapter("hello.prg", &[], &CpuFamily::M68k));
         // And the C64 path still reads the load address from the header.
         let (org, loaded) =
             resolve_program_load("game.prg", vec![0x01, 0x08, 0xAA], 0x4000).unwrap();

@@ -5,7 +5,7 @@ Guidance for Claude Code working in this repository.
 ## What this is
 
 The Sega family of [retroclawd](https://github.com/elpapimango/retroclawd), a submodule of the application at
-`machines/sega`: the Mega Drive / Genesis (`sega-genesis`, was `genesis`; the Mega-CD is `sega-cd`, was `segacd`) as the machine family `sega_family` (ids `genesis` and `segacd`). The design is
+`machines/sega`: the Mega Drive / Genesis (`sega-genesis`, was `genesis`; the Mega-CD is `sega-cd`, was `segacd`) as the machine family `sega_adapter` (ids `genesis` and `segacd`). The design is
 `docs/superpowers/specs/2026-10-24-sega-genesis-design.md` and the plan `docs/superpowers/plans/2026-10-24-sega-genesis.md`,
 both in the application repository: read them first.
 
@@ -32,8 +32,8 @@ crates/machines/genesis/            the machine (Machine impl, bus, scheduler)
 crates/machines/segacd/             the Mega-CD as an Expansion on the Genesis bus: sub-CPU, PRG/word/backup RAM
 crates/chips/mcd-gate-array/        Mega-CD gate array registers, mailboxes, timers, interrupts
 (shared/crates/formats/disc/        cue/BIN/ISO/CHD discs, sectors, TOC, test-disc builder; moved to shared/ 2026-11-28)
-crates/families/sega-family/ profile, options, commands (lib `sega_family_impl`)
-crates/plugin-dlls/genesis/         the cdylib (`sega_family`), only `export_family!`
+crates/adapters/sega-adapter/ profile, options, commands (lib `sega_adapter_impl`)
+crates/plugin-dlls/genesis/         the cdylib (`sega_adapter`), only `export_adapter!`
 docs/                               hardware-facts.md, sources.md
 scenarios/                          probe ROM sources and the ROM builder
 ```

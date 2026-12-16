@@ -1,6 +1,6 @@
 //! The four FM channels of the YM2610: four sine operators each, with envelopes, joined by the eight algorithms (fact Y6).
-//! The sine is computed (not read from the chip's tables). The envelope generator is the OPN family's integer one (fact Y13:
-//! a 10-bit attenuation stepped by a 12-bit counter every three samples, with SSG-EG), as the family's YM2612 crate models it.
+//! The sine is computed (not read from the chip's tables). The envelope generator is the OPN adapter's integer one (fact Y13:
+//! a 10-bit attenuation stepped by a 12-bit counter every three samples, with SSG-EG), as the adapter's YM2612 crate models it.
 //! The third channel's separate frequencies are not done.
 
 use std::f32::consts::TAU;
@@ -446,7 +446,7 @@ struct Lfo {
     am_db: f32,
 }
 
-/// Channel 3 of the OPN family is pair A's code 2, the YM2610's second channel here.
+/// Channel 3 of the OPN adapter is pair A's code 2, the YM2610's second channel here.
 const CH3: usize = 1;
 
 /// The four channels and the writes that reach them.
@@ -535,7 +535,7 @@ impl Fm {
         match reg & 3 {
             1 => Some(pair * 2),
             2 => Some(pair * 2 + 1),
-            _ => None, // code 0 is channel 1 of the OPN family, which the YM2610 does not have
+            _ => None, // code 0 is channel 1 of the OPN adapter, which the YM2610 does not have
         }
     }
 

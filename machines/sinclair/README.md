@@ -2,7 +2,7 @@
 
 Sinclair (ZX81, ZX Spectrum 48K/128K/+2/+2A/+3) emulation for [retroclawd](https://github.com/elpapimango/retroclawd), split out of the main repository.
 The machine logic lives here; the retroclawd application links none of it. It loads the
-shared libraries this workspace builds (`zx81_family`, `zx_spectrum_family`) at run time.
+shared libraries this workspace builds (`zx81_adapter`, `zx_spectrum_adapter`) at run time.
 
 ## Machines
 
@@ -21,13 +21,13 @@ cargo build --release --workspace
 ```
 
 produces, in `target/release/`, one library per machine
-(`lib<id>_family.so`, `<id>_family.dll`, `lib<id>_family.dylib`).
+(`lib<id>_adapter.so`, `<id>_adapter.dll`, `lib<id>_adapter.dylib`).
 Put them in the `families/` folder next to the `retroclawd` executable (or point
 `RETROCLAWD_MACHINE_PLUGIN_DIRS` at the folder) and run `retroclawd <machine> ...`.
 
 ## Shared code
 
-Everything that is not specific to this family -- `machine`, `family-api`, the `z80`/`mos6502` cores and the
+Everything that is not specific to this family -- `machine`, `adapter-api`, the `z80`/`mos6502` cores and the
 chips/formats several families use -- comes from
 [`retroclawd-crates`](https://github.com/elpapimango/retroclawd-crates) as a git dependency pinned to the commit
 `4291f5dbe8` (the `git = ..., rev = ...` entries in each crate's `Cargo.toml`). To move to a newer commit, run
@@ -46,8 +46,8 @@ software relative to `CARGO_MANIFEST_DIR/../../../`.
 
 - `crates/machines/zx81`
 - `crates/machines/zx-spectrum`
-- `crates/families/zx81-family`
-- `crates/families/zx-spectrum-family`
+- `crates/adapters/zx81-adapter`
+- `crates/adapters/zx-spectrum-adapter`
 - `crates/plugin-dlls/zx81`
 - `crates/plugin-dlls/zx-spectrum`
 - `crates/formats/zx81-snapshot`

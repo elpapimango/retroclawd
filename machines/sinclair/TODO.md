@@ -16,7 +16,7 @@ Kempston mouse, tape and +3 disk loading, snapshots, save states, run-ahead, and
 Execute the newly-added ZX parity items in this strict order:
 
 1. Model and clone coverage parity (the section immediately below).
-2. Storage/interface parity (start with the WD1793-family and related disk interfaces in the
+2. Storage/interface parity (start with the WD1793-adapter and related disk interfaces in the
    storage/expansion section).
 3. Media/replay parity (RZX replay + rewind + libspectrum/Fuse tape/snapshot interop items in the
    media section).
@@ -26,7 +26,7 @@ Execute the newly-added ZX parity items in this strict order:
 
 Execute in this order:
 
-1. Extend supported Spectrum-family models beyond 48/128/+2/+2A/+3 in hardware-risk order: +3e/SE,
+1. Extend supported Spectrum-adapter models beyond 48/128/+2/+2A/+3 in hardware-risk order: +3e/SE,
    Timex TC2048/TC2068/TS2068, Pentagon variants, then Scorpion.
 2. Add machine-specific timing/I/O tests for every new model; do not route clone behavior through
    ad-hoc flags on existing models.
@@ -63,7 +63,7 @@ Do not bolt nominally stereo controls onto the current mono `Vec<f32>` pipeline.
 
 Each item requires hardware modeling, not just another parser. Execute in this order:
 
-1. TR-DOS/Betadisk and related disk interfaces: WD1793-family controller plus +D, Didaktik 80/40,
+1. TR-DOS/Betadisk and related disk interfaces: WD1793-adapter controller plus +D, Didaktik 80/40,
    DISCiPLE, and Opus Discovery behavior, then `.trd`/`.scl`; consider `.fdi`, `.mgt`, and
    `.hobeta` afterward.
 2. ZX Interface 1 and Microdrive: expansion hardware plus `.mdr`; RS232 and ZX Net may reuse that

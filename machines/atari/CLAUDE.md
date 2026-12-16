@@ -46,13 +46,13 @@ crates/machines/atari-st/            the machine: config, bus, I/O decode (io.rs
                                      (psg.rs), ACIAs + serial peers (acia.rs), DMA + FDC (dma.rs), drives (drive.rs),
                                      I/O log (Hatari format), diagnostics, Machine impl, state.rs (RCST save states), serial.rs
                                      (file/echo peers for RS-232 and MIDI), acsi.rs (hard disks behind the DMA chip)
-crates/families/atari-st-family/  profile, options, commands (lib `atari_st_family_impl`)
-crates/plugin-dlls/atari-st/         the cdylib (`atari_st_family`), only `export_family!`
+crates/adapters/atari-st-adapter/  profile, options, commands (lib `atari_st_adapter_impl`)
+crates/plugin-dlls/atari-st/         the cdylib (`atari_st_adapter`), only `export_adapter!`
 timing/                              the probes (68000 programs run in Hatari and here), build.sh, README.md
 firmware.toml                        EmuTOS by URL and hash
 crates/chips/{antic,gtia,pokey}/     initial Atari 8-bit Chips, no Host or Core dependency
 crates/machines/atari-8bit/          800/800XL/65XE/130XE, MMU, shared NMOS 6502 and pia-6520
-crates/families/atari-8bit-family/  four profiles, input, Media, debug contract, guarded ABI
+crates/adapters/atari-8bit-adapter/  four profiles, input, Media, debug contract, guarded ABI
 crates/plugin-dlls/atari-8bit/       thin export only
 ```
 

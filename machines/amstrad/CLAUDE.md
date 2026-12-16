@@ -4,7 +4,7 @@ Guidance for Claude Code (claude.ai/code) working in this repo.
 
 ## What this repository is
 
-The Amstrad CPC machine family of retroclawd, split out of the main repository (`elpapimango/retroclawd`, the application, referred to as "the host"). Everything here builds into `*_family` shared libraries that the host application loads at run time. Shared crates (`machine`, `family-api`, `z80`, `mos6502`, `ay-3-8910`, `nec765`, `dsk`, `zx-tape`) come from `elpapimango/retroclawd-crates` as a git dependency pinned to a commit (`rev`); changing that rev means checking `docs/plugin-abi.md` in that repository. Directory layout is the same as in the host (tests find ROMs/software at `CARGO_MANIFEST_DIR/../../../roms|software`).
+The Amstrad CPC machine family of retroclawd, split out of the main repository (`elpapimango/retroclawd`, the application, referred to as "the host"). Everything here builds into `*_adapter` shared libraries that the host application loads at run time. Shared crates (`machine`, `adapter-api`, `z80`, `mos6502`, `ay-3-8910`, `nec765`, `dsk`, `zx-tape`) come from `elpapimango/retroclawd-crates` as a git dependency pinned to a commit (`rev`); changing that rev means checking `docs/plugin-abi.md` in that repository. Directory layout is the same as in the host (tests find ROMs/software at `CARGO_MANIFEST_DIR/../../../roms|software`).
 
 ## Commands
 
@@ -768,7 +768,7 @@ leader, not emulation timing). Self-saved tapes written at the
   counted nothing. No real AMX-aware CPC software was run (none available). Printer, phazer/
   lightgun, Dandanator/Multiface, and Net4CPC remain deferred.
 
-  `debug-zrcp-family` implements real `assemble` (single-instruction
+  `debug-zrcp-adapter` implements real `assemble` (single-instruction
   assemble-and-poke reusing the existing `z80::disassemble::assemble_one`
   assembler, now wired end-to-end through a new `DebuggerCommand::
   Assemble` host round trip that previously didn't exist -- the original
@@ -872,11 +872,11 @@ leader, not emulation timing). Self-saved tapes written at the
   there (a real, live bug, not hypothetical -- `zx-spectrum-machine-
   family` never emitted a `"cpc.overlay"`-chip_id snapshot at all).
   Fixed by merging CPC's richer fields directly into its own `"overlay"`
-  chip (`cpc-family::overlay_chip_snapshot`, one chip now, not
-  two) and replacing every host-side consumer (`family_bridge.rs`'s
+  chip (`cpc-adapter::overlay_chip_snapshot`, one chip now, not
+  two) and replacing every host-side consumer (`adapter_bridge.rs`'s
   `overlay_chip_snapshot`/`HostedMachine::overlay_diagnostic_snapshot`,
-  `emu_thread.rs`'s diagnostic log, `debugger_family_bridge.rs`'s
-  `GetOverlaySnapshot` handler, `debug-zrcp-family`'s `get-paging-state`/
+  `emu_thread.rs`'s diagnostic log, `debugger_adapter_bridge.rs`'s
+  `GetOverlaySnapshot` handler, `debug-zrcp-adapter`'s `get-paging-state`/
   `get-io-ports`/`get-cpc-io`) with a generic reader that formats
   whatever `NamedValue` fields are actually present (`key=value` pairs)
   instead of requiring specific field names -- `get-paging-state` now
@@ -885,8 +885,8 @@ leader, not emulation timing). Self-saved tapes written at the
   changes to have them show up in both the diagnostic log and ZRCP.
   Second: the debugger's `PokeBank` command (banked/paged memory poke --
   the `.POK` trainer importer's own primary use, see
-  `debug-ui-family`'s `/api/pok/apply`) was pre-rejected in
-  `debugger_family_bridge.rs` for any `machine_id` not starting with
+  `debug-ui-adapter`'s `/api/pok/apply`) was pre-rejected in
+  `debugger_adapter_bridge.rs` for any `machine_id` not starting with
   `"zx-spectrum"`, *before* ever asking the machine family -- meaning a
   future machine that implemented real banked-write support (e.g. CPC's
   own 128K/expansion RAM) would still have been refused at the host
@@ -896,9 +896,9 @@ leader, not emulation timing). Self-saved tapes written at the
   `space` and writing flat memory anyway -- removing the host gate alone
   would have made a banked poke on C64/ZX81/CPC *silently write to the
   wrong place* instead of erroring. Fixed both ends together: `c64`/
-  `zx81`/`cpc`-family's `WriteMemory` handlers now explicitly
+  `zx81`/`cpc`-adapter's `WriteMemory` handlers now explicitly
   reject a `Some(space)` request with a clear error instead of silently
-  ignoring it, and `debugger_family_bridge.rs`'s `PokeBank` handler lost
+  ignoring it, and `debugger_adapter_bridge.rs`'s `PokeBank` handler lost
   its `machine_id` pre-check entirely -- the machine family's own answer
   is now the sole authority. This also needed `PokeBank` to become a
   real request/reply (a new `Sender<Result<(), String>>` reply channel on

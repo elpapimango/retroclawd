@@ -2,7 +2,7 @@
 //!
 //! Sources: Commodore's VIC-20 Programmer's Reference Guide, pp. 174-177,
 //! 212-216; VICE 3.10.0 `vic-mem.c`, `vic20.h`, and `vic20sound.c`.
-//! See the Family CREDITS.md for pinned revisions.
+//! See the Adapter CREDITS.md for pinned revisions.
 //!
 //! One tick is one CPU clock, or four video dots. The display fetch model
 //! handles character addressing, color, and raster-visible writes, but not

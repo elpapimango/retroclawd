@@ -1,4 +1,4 @@
-//! Save states: the `RCST` envelope (the shape the Atari and Sega families use) around a bincode payload of what changes
+//! Save states: the `RCST` envelope (the shape the Atari and Sega adapters use) around a bincode payload of what changes
 //! while the machine runs: both CPUs, the bus (RAM, video RAM, palette, backup RAM, registers, the program ROM, which some
 //! boards write), the sound side and the YM2610. The BIOS, the sprite, fix and sample ROMs are not saved: a state carries a
 //! CRC of the BIOS and of the cartridge's fix and sound programs and loads only into the same machine. The input is untrusted:

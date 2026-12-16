@@ -78,7 +78,7 @@ The real uPD765 datasheet's command-phase and result-phase byte tables
 -- every command's parameter-byte order/count and result-byte order/
 meaning (Read Data, Recalibrate, Seek, Sense Interrupt Status, Specify,
 Read ID) comes from this document, fetched directly rather than
-recalled. Port addresses `0x2ffd`/`0x3ffd` and their `0xF002`-family
+recalled. Port addresses `0x2ffd`/`0x3ffd` and their `0xF002`-adapter
 decode mask are this project's own assumption by analogy with `0x1ffd`'s
 already-manual-verified mask (see the +2A/+3 paging entry above) -- NOT
 independently verified against the official +3 manual or a hardware test
