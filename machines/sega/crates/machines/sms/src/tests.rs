@@ -56,6 +56,9 @@ fn frame_counter() -> Vec<u8> {
 #[test]
 fn one_frame_interrupt_a_frame() {
     let mut m = machine(frame_counter());
+    // the first frame is the short one after power-on
+    m.run_frame();
+    m.sys.ram[0] = 0;
     for _ in 0..3 {
         m.run_frame();
     }
@@ -69,6 +72,7 @@ fn one_frame_interrupt_a_frame() {
 #[test]
 fn a_frame_is_262_lines_of_228_clocks_on_ntsc_and_313_on_pal() {
     let mut m = machine(frame_counter());
+    m.run_frame();
     let start = m.sys.cycles;
     m.run_frame();
     m.run_frame();
@@ -182,6 +186,8 @@ fn the_psg_makes_sound_and_the_sound_is_a_frame_long() {
             0x3E, 0x81, 0xD3, 0x7F, 0x3E, 0x04, 0xD3, 0x7F, 0x3E, 0x90, 0xD3, 0x7F, 0x18, 0xFE,
         ],
     )]));
+    m.run_frame(); // the short first frame after power-on
+    m.take_audio();
     m.run_frame();
     let a = m.take_audio();
     assert!((1590..=1610).contains(&a.len()), "{} samples", a.len());
@@ -284,4 +290,38 @@ fn without_a_bios_the_stack_starts_where_the_bios_leaves_it() {
     assert_eq!(with.cpu.sp, 0, "the BIOS sets its own");
     with.reset();
     assert_eq!(with.cpu.sp, 0);
+}
+
+/// `ld a` from the V counter into `$C000`, the status into `$C001`, then a halt loop.
+fn phase_probe() -> Vec<u8> {
+    rom(&[(
+        0,
+        &[
+            0xF3, 0xDB, 0x7E, 0x32, 0x00, 0xC0, 0xDB, 0xBF, 0x32, 0x01, 0xC0, 0x18, 0xFE,
+        ],
+    )])
+}
+
+#[test]
+fn without_a_bios_the_processor_starts_inside_a_frame_with_the_frame_flag_set() {
+    for (tv, line) in [(Tv::Ntsc, 159u8), (Tv::Pal, 132u8)] {
+        let mut m = Sms::new(Config {
+            model: Model::MasterSystem,
+            region: Region::Export,
+            tv,
+            rom: phase_probe(),
+            bios: None,
+        })
+        .unwrap();
+        let start = m.sys.cycles;
+        m.run_frame();
+        assert_eq!(m.sys.ram[0], line, "V counter at the first instructions");
+        assert_eq!(m.sys.ram[1] & 0x80, 0x80, "the frame flag is pending");
+        let first = m.sys.cycles - start;
+        let lines = u64::from(tv.lines() - u16::from(line));
+        assert!(
+            first.abs_diff(lines * u64::from(LINE_CYCLES)) < 32,
+            "{first}"
+        );
+    }
 }

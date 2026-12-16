@@ -386,7 +386,15 @@ impl Sms {
             nmi: false,
             frame_done: false,
         };
-        sys.vdp.start_line(0);
+        if sys.bios.is_none() {
+            // the cartridge takes over inside a frame: late in the picture, with the frame flag already up (fact V12)
+            sys.line = match config.tv {
+                Tv::Ntsc => 159,
+                Tv::Pal => 132,
+            };
+            sys.vdp.frame_event();
+        }
+        sys.vdp.start_line(sys.line);
         let mut cpu = Cpu::new();
         if sys.bios.is_none() {
             // the BIOS keeps a copy of the memory control value in the first byte of RAM, and games read it back (fact B1)
