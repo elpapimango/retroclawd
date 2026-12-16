@@ -435,7 +435,7 @@ mod tests {
     fn opt(flag: &str, desc: &str) -> OptLine {
         OptLine {
             flag: flag.into(),
-            hint: "file path".into(),
+            hint: "FILE".into(),
             desc: desc.into(),
         }
     }
@@ -453,9 +453,9 @@ mod tests {
             .collect();
         let c = collapse(&opts);
         assert_eq!(c.len(), 2);
-        assert_eq!(c[0].0, "--acsi0 .. --acsi7 <file path>");
+        assert_eq!(c[0].0, "--acsi0 .. --acsi7 <FILE>");
         assert_eq!(c[0].1, "disk behind target N: 512 MiB (N = 0-7)");
-        assert_eq!(c[1].0, "--rom <file path>");
+        assert_eq!(c[1].0, "--rom <FILE>");
     }
 
     #[test]
