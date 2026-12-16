@@ -1,4 +1,4 @@
-machine = "zx-spectrum"
+machine = "sinclair-zx-spectrum"
 # Goldens are the 256x192 picture only (capture_zesarux_screen.py --crop 48,56,256,192; the border is not compared),
 # compared with retroclawd's picture without its border (--no-border), so both have the same geometry.
 # S4 (the beeper) and S7 (hardware test ROMs: z80test and the acid suites run in the hand-written suite) are not here yet.

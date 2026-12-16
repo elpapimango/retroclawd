@@ -15,7 +15,7 @@ use adapter_api::{
 };
 use nes::{CPU_HZ, Nes, SAMPLE_RATE};
 
-const MACHINE_ID: &str = "nes";
+const MACHINE_ID: &str = "nintendo-nes";
 const ADAPTER_ID: &str = "retroclawd.nes.machine";
 const ADAPTER_VERSION: &str = build_info::version_tag!();
 
@@ -548,7 +548,7 @@ mod tests {
     #[test]
     fn the_profile_names_the_machine() {
         let p = machine_profile();
-        assert_eq!(p.machine_id, "nes");
+        assert_eq!(p.machine_id, "nintendo-nes");
         assert!(p.options.iter().any(|o| o.key == "rom" && o.required));
     }
 

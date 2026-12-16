@@ -10,11 +10,11 @@
 # "+", ":", "@", "*", "^", pound and left-arrow keys in other places, and its Shift
 # row differs (Shift+2 is `"` there, `@` on a US keyboard; Shift+9 is `)`, `(` on US).
 #
-# Loaded by retroclawd.toml: [machines.c64.input] keymap = "keyboard/us_c64.toml"
+# Loaded by retroclawd.toml: [machines.commodore-c64.input] keymap = "keyboard/us_c64.toml"
 
 layout = "positional"
 
-[machines.c64.keys]
+[machines.commodore-c64.keys]
 # Unshifted punctuation.
 KC_MINS = "Minus"
 KC_EQL = "Equals"

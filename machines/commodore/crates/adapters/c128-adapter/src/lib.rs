@@ -188,7 +188,7 @@ fn file_option(key: &str, flag: &str, description: &str, required: bool) -> Mach
 
 fn machine_profile() -> MachineProfile {
     MachineProfile {
-        machine_id: "c128".to_string(),
+        machine_id: "commodore-c128".to_string(),
         display_name: "Commodore 128".to_string(),
         cpu_family: CpuFamily::Mos6502,
         default_region: Some("pal".to_string()),
@@ -449,7 +449,7 @@ fn finish_basic_program_load(machine: &mut C128, org: u16) -> Result<(), String>
 }
 
 fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, String> {
-    if !req.machine_id.eq_ignore_ascii_case("c128") {
+    if !req.machine_id.eq_ignore_ascii_case("commodore-c128") {
         return Err(format!(
             "unsupported machine id \"{}\" (adapter supports only c128)",
             req.machine_id
@@ -556,7 +556,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     Ok(MachineCreateResponse {
         instance,
         metadata: MachineMetadata {
-            machine_id: "c128".to_string(),
+            machine_id: "commodore-c128".to_string(),
             model: Some("c128".to_string()),
             region: Some(region_string),
             notes: vec!["external machine adapter v1".to_string()],
@@ -1223,7 +1223,7 @@ fn handle_debug_command(
             }
         }
         DebugCommand::GetMachineMetadata => Ok(DebugResponse::MachineMetadata(MachineMetadata {
-            machine_id: "c128".to_string(),
+            machine_id: "commodore-c128".to_string(),
             model: Some("c128".to_string()),
             region: Some(record.region.clone()),
             notes: vec!["external machine adapter v1".to_string()],
@@ -1389,7 +1389,7 @@ mod tests {
             bytes: vec![0xEA; len],
         };
         MachineCreateRequest {
-            machine_id: "c128".to_string(),
+            machine_id: "commodore-c128".to_string(),
             region: Some("pal".to_string()),
             roms: vec![
                 blob("basic", c128::BASIC_ROM_SIZE),
@@ -1463,7 +1463,7 @@ mod tests {
 
     fn the_profile_declares_the_five_roms_and_the_drive_options() {
         let profile = machine_profile();
-        assert_eq!(profile.machine_id, "c128");
+        assert_eq!(profile.machine_id, "commodore-c128");
         let keys: Vec<&str> = profile.options.iter().map(|o| o.key.as_str()).collect();
         for expected in [
             "basic",

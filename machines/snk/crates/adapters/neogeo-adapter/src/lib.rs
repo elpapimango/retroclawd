@@ -16,7 +16,7 @@ use adapter_api::{
 };
 use neogeo::system::{FRAME_CLOCKS, NeoGeo};
 
-const MACHINE_ID: &str = "neogeo";
+const MACHINE_ID: &str = "snk-neo-geo";
 const ADAPTER_ID: &str = "retroclawd.neogeo.machine";
 const ADAPTER_VERSION: &str = build_info::version_tag!();
 /// The master clock in Hz (fact N4).
@@ -701,7 +701,7 @@ mod tests {
     #[test]
     fn the_profile_names_the_machine_and_two_cpus() {
         let p = machine_profile();
-        assert_eq!(p.machine_id, "neogeo");
+        assert_eq!(p.machine_id, "snk-neo-geo");
         assert_eq!(p.cpus.len(), 2);
         assert!(p.options.iter().any(|o| o.key == "rom_bios" && o.required));
     }

@@ -812,7 +812,9 @@ pub(crate) fn run_verb(args: &[String], out: &mut impl Write) -> Result<(), Stri
             list_games(&Client::new()?, platform, search, out)
         }
         (Some("romm"), ["match"]) => crate::firmware::print_matches(None, out),
-        (Some("romm"), ["match", machine]) => crate::firmware::print_matches(Some(machine), out),
+        (Some("romm"), ["match", machine]) => {
+            crate::firmware::print_matches(Some(&app_config::canonical_machine_id(machine)), out)
+        }
         (Some("romm"), ["firmware"]) => list_firmware(&Client::new()?, None, out),
         (Some("romm"), ["firmware", platform]) => {
             list_firmware(&Client::new()?, Some(platform), out)

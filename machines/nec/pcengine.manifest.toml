@@ -1,4 +1,4 @@
-machine = "pcengine"
+machine = "nec-pc-engine"
 # every run starts with a newly formatted backup RAM and keeps no file (the default file would carry saves from run to run)
 args = ["--backup-ram", "none"]
 # The games come from the owner's RomM server (platform 130) by scenarios/capture_pce_goldens.py into software/roms/; the test cards come from

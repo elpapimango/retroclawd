@@ -18,6 +18,24 @@ pub(crate) fn state_path(dir: &Path, machine_id: &str, slot: u8) -> PathBuf {
     dir.join(format!("{}-slot{slot}.state", file_safe(machine_id)))
 }
 
+/// Where the state of a slot is read from: `state_path`, or the file the same machine wrote under its id from before the rename
+/// (`c64-slot1.state` for `commodore-c64`), when only that one is there. Saving always uses the new name.
+pub(crate) fn saved_state_path(dir: &Path, tag: &str, slot: u8) -> PathBuf {
+    let path = state_path(dir, tag, slot);
+    if path.exists() {
+        return path;
+    }
+    app_config::RENAMED_MACHINES
+        .iter()
+        .filter_map(|(old, new)| {
+            let rest = tag.strip_prefix(new)?;
+            (rest.is_empty() || rest.starts_with('-'))
+                .then(|| state_path(dir, &format!("{old}{rest}"), slot))
+        })
+        .find(|old| old.exists())
+        .unwrap_or(path)
+}
+
 /// `<dir>/<machine>-<YYYYMMDD>-<HHMMSS>.png` (UTC), with `-2`, `-3`... added
 /// by `unique_path` if two screenshots land in the same second.
 pub(crate) fn screenshot_path(dir: &Path, machine_id: &str, unix_secs: u64) -> PathBuf {
@@ -122,6 +140,23 @@ pub(crate) fn utc_from_unix(secs: u64) -> (i64, u32, u32, u32, u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_slot_saved_under_the_old_machine_id_is_still_found() {
+        let dir = std::env::temp_dir().join(format!("rc-oldslot-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let old = dir.join("c64-Elite-slot2.state");
+        std::fs::write(&old, b"x").unwrap();
+        assert_eq!(saved_state_path(&dir, "commodore-c64-Elite", 2), old);
+        let new = dir.join("commodore-c64-Elite-slot2.state");
+        std::fs::write(&new, b"y").unwrap();
+        assert_eq!(saved_state_path(&dir, "commodore-c64-Elite", 2), new);
+        assert_eq!(
+            saved_state_path(&dir, "atari-st", 2),
+            dir.join("atari-st-slot2.state")
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn unix_time_converts_to_utc_calendar_time() {

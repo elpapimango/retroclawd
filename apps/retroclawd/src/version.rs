@@ -83,7 +83,7 @@ mod tests {
                 adapter(
                     "retroclawd.cpc.machine",
                     "0.1.0+98.b7c8d9e0f1.2026-10-17",
-                    &["cpc464", "cpc6128"],
+                    &["amstrad-cpc464", "amstrad-cpc6128"],
                 ),
                 adapter("retroclawd.old.machine", "0.1.0", &["old"]),
             ],
@@ -125,8 +125,11 @@ mod tests {
     #[test]
     fn the_overlay_names_the_adapter_that_serves_the_machine() {
         let report = report();
-        let text = overlay_text("cpc6128", Some(&report));
+        let text = overlay_text("amstrad-cpc6128", Some(&report));
         assert!(text.contains("adapter cpc 0.1.0 build 98"), "{text}");
-        assert!(overlay_text("zx81", Some(&report)).contains("adapter for zx81: unknown"));
+        assert!(
+            overlay_text("sinclair-zx81", Some(&report))
+                .contains("adapter for sinclair-zx81: unknown")
+        );
     }
 }

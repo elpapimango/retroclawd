@@ -12,7 +12,28 @@ use serde::Deserialize;
 
 /// Machine ids that were renamed (old, new): saved settings, game configs and scripts that still use an old id keep
 /// working. The new id wins when a file names both.
-pub const RENAMED_MACHINES: &[(&str, &str)] = &[("genesis", "sega-genesis"), ("segacd", "sega-cd")];
+pub const RENAMED_MACHINES: &[(&str, &str)] = &[
+    ("genesis", "sega-genesis"),
+    ("segacd", "sega-cd"),
+    ("zx81", "sinclair-zx81"),
+    ("zx-spectrum", "sinclair-zx-spectrum"),
+    ("zx-spectrum-128", "sinclair-zx-spectrum-128"),
+    ("zx-spectrum-2a3", "sinclair-zx-spectrum-2a3"),
+    ("cpc464", "amstrad-cpc464"),
+    ("cpc664", "amstrad-cpc664"),
+    ("cpc6128", "amstrad-cpc6128"),
+    ("cpc464plus", "amstrad-cpc464plus"),
+    ("cpc6128plus", "amstrad-cpc6128plus"),
+    ("gx4000", "amstrad-gx4000"),
+    ("c64", "commodore-c64"),
+    ("c128", "commodore-c128"),
+    ("vic20", "commodore-vic20"),
+    ("pcengine", "nec-pc-engine"),
+    ("pcengine-cd", "nec-pc-engine-cd"),
+    ("neogeo", "snk-neo-geo"),
+    ("nes", "nintendo-nes"),
+    ("snes", "nintendo-snes"),
+];
 
 /// The current id of a machine id (any letter case), or the id as given when it was never renamed.
 pub fn canonical_machine_id(id: &str) -> String {
@@ -223,7 +244,9 @@ mod tests {
         assert_eq!(canonical_machine_id("genesis"), "sega-genesis");
         assert_eq!(canonical_machine_id("SegaCD"), "sega-cd");
         assert_eq!(canonical_machine_id("sega-cd"), "sega-cd");
-        assert_eq!(canonical_machine_id("c64"), "c64");
+        assert_eq!(canonical_machine_id("c64"), "commodore-c64");
+        assert_eq!(canonical_machine_id("PCEngine-CD"), "nec-pc-engine-cd");
+        assert_eq!(canonical_machine_id("atari-st"), "atari-st");
     }
 
     #[test]
@@ -233,7 +256,7 @@ mod tests {
                 .unwrap();
         assert!(config.machines.contains_key("sega-genesis"));
         assert!(!config.machines.contains_key("genesis"));
-        assert!(config.machines.contains_key("c64"));
+        assert!(config.machines.contains_key("commodore-c64"));
         // a file that names both keeps the new section
         let both =
             parse("[machines.segacd]\nregion = \"pal\"\n[machines.sega-cd]\nregion = \"ntsc\"\n")
@@ -287,10 +310,10 @@ mod tests {
             [default]
             shader = "crt"
 
-            [machines.zx-spectrum]
+            [machines.sinclair-zx-spectrum]
             shader = "scanlines"
 
-            [machines.c64]
+            [machines.commodore-c64]
             shader_intensity = 0.8
             "#,
         )
@@ -298,11 +321,15 @@ mod tests {
 
         assert_eq!(config.default.shader, Some("crt".to_string()));
         assert_eq!(
-            config.machines.get("zx-spectrum").unwrap().shader,
+            config.machines.get("sinclair-zx-spectrum").unwrap().shader,
             Some("scanlines".to_string())
         );
         assert_eq!(
-            config.machines.get("c64").unwrap().shader_intensity,
+            config
+                .machines
+                .get("commodore-c64")
+                .unwrap()
+                .shader_intensity,
             Some(0.8)
         );
     }
@@ -331,7 +358,7 @@ mod tests {
             window_size = "1280x960"
             bezel = "default"
 
-            [machines.c64]
+            [machines.commodore-c64]
             window_size = "800x600"
             bezel = "bezels/c64.png"
             "#,
@@ -339,7 +366,7 @@ mod tests {
         .unwrap();
         assert_eq!(config.default.window_size.as_deref(), Some("1280x960"));
         assert_eq!(config.default.bezel.as_deref(), Some("default"));
-        let c64 = config.machines.get("c64").unwrap();
+        let c64 = config.machines.get("commodore-c64").unwrap();
         assert_eq!(c64.window_size.as_deref(), Some("800x600"));
         assert_eq!(c64.bezel.as_deref(), Some("bezels/c64.png"));
         assert!(!c64.options.contains_key("window_size"));
@@ -356,7 +383,7 @@ mod tests {
     fn machine_options_live_flat_beside_host_settings() {
         let config = parse(
             r#"
-            [machines.cpc6128]
+            [machines.amstrad-cpc6128]
             shader = "crt"
             ram_banks = 3
             tape_mode = "caprice"
@@ -365,7 +392,7 @@ mod tests {
         )
         .unwrap();
 
-        let machine = config.machines.get("cpc6128").unwrap();
+        let machine = config.machines.get("amstrad-cpc6128").unwrap();
         assert_eq!(machine.shader, Some("crt".to_string()));
         let options = &machine.options;
         assert!(!options.contains_key("shader"));
@@ -389,7 +416,7 @@ mod tests {
             mute = ["f9", "ctrl+m"]
             quit = "none"
 
-            [machines.c64.hotkeys]
+            [machines.commodore-c64.hotkeys]
             reset = "ctrl+f12"
             "#,
         )
@@ -398,7 +425,7 @@ mod tests {
         assert_eq!(config.hotkeys.bindings["reset"].as_slice(), ["f12"]);
         assert_eq!(config.hotkeys.bindings["mute"].as_slice(), ["f9", "ctrl+m"]);
         assert!(!config.hotkeys.bindings.contains_key("modifier"));
-        let c64 = &config.machines["c64"];
+        let c64 = &config.machines["commodore-c64"];
         assert_eq!(c64.hotkeys.bindings["reset"].as_slice(), ["ctrl+f12"]);
         // `hotkeys` is a typed field, not swallowed into the options map.
         assert!(!c64.options.contains_key("hotkeys"));
@@ -416,7 +443,7 @@ mod tests {
             "shift+2" = ["caps_shift", "2"]
             backquote = "none"
 
-            [machines.c64.keys]
+            [machines.commodore-c64.keys]
             f2 = "f2"
             "#,
         )
@@ -424,7 +451,7 @@ mod tests {
         assert_eq!(config.keys["semicolon"].as_slice(), ["colon"]);
         assert_eq!(config.keys["shift+2"].as_slice(), ["caps_shift", "2"]);
         assert_eq!(config.keys["backquote"].as_slice(), ["none"]);
-        let c64 = &config.machines["c64"];
+        let c64 = &config.machines["commodore-c64"];
         assert_eq!(c64.keys["f2"].as_slice(), ["f2"]);
         // `keys` is a typed field, not swallowed into the options map.
         assert!(!c64.options.contains_key("keys"));
@@ -445,13 +472,13 @@ mod tests {
     fn a_nested_file_set_table_is_kept_as_an_option() {
         let config = parse(
             r#"
-            [machines.cpc6128.rom_slot]
+            [machines.amstrad-cpc6128.rom_slot]
             7 = "amsdos.rom"
             "#,
         )
         .unwrap();
         assert!(matches!(
-            config.machines["cpc6128"].options.get("rom_slot"),
+            config.machines["amstrad-cpc6128"].options.get("rom_slot"),
             Some(toml::Value::Table(_))
         ));
     }
@@ -473,7 +500,7 @@ mod tests {
             [pads.1]
             south = "Joy1Fire1"
             west = ["Joy1Fire1", "Joy1Up"]
-            [machines.c64.pads.2]
+            [machines.commodore-c64.pads.2]
             start = "none"
             "#,
         )
@@ -485,7 +512,7 @@ mod tests {
             ["Joy1Fire1", "Joy1Up"]
         );
         assert!(!config.pads.slots.contains_key("deadzone"));
-        let c64 = &config.machines["c64"];
+        let c64 = &config.machines["commodore-c64"];
         assert_eq!(c64.pads.slots["2"]["start"].as_slice(), ["none"]);
         // `pads` is a typed field, not swallowed into the options map.
         assert!(!c64.options.contains_key("pads"));
@@ -509,7 +536,7 @@ mod tests {
             [input]
             layout = "symbolic"
             keymap = ["a.toml", "b.toml"]
-            [machines.c64.input]
+            [machines.commodore-c64.input]
             keymap = "c64.toml"
             "#,
         )
@@ -519,7 +546,7 @@ mod tests {
             config.input.keymap.unwrap().as_slice(),
             ["a.toml", "b.toml"]
         );
-        let c64 = &config.machines["c64"];
+        let c64 = &config.machines["commodore-c64"];
         assert_eq!(c64.input.keymap.as_ref().unwrap().as_slice(), ["c64.toml"]);
         assert!(!c64.options.contains_key("input"));
         assert!(parse("[input]\nlayoutt = \"x\"").is_err());
@@ -529,7 +556,7 @@ mod tests {
             layout = "symbolic"
             [keys]
             semicolon = "colon"
-            [machines.zx-spectrum.keys]
+            [machines.sinclair-zx-spectrum.keys]
             "shift+2" = "at"
             "#,
         )
@@ -537,11 +564,11 @@ mod tests {
         assert_eq!(map.layout.as_deref(), Some("symbolic"));
         assert_eq!(map.keys["semicolon"].as_slice(), ["colon"]);
         assert_eq!(
-            map.machines["zx-spectrum"].keys["shift+2"].as_slice(),
+            map.machines["sinclair-zx-spectrum"].keys["shift+2"].as_slice(),
             ["at"]
         );
         assert!(parse_keymap("[hotkeys]\nreset = \"f1\"").is_err());
-        assert!(parse_keymap("[machines.c64]\nrom = \"x\"").is_err());
+        assert!(parse_keymap("[machines.commodore-c64]\nrom = \"x\"").is_err());
     }
     /// Merged (every check kept): `parses_global_and_machine_hotkeys`, `parses_global_and_machine_key_bindings`, `parses_global_and_machine_pads`, `parses_input_sections_and_keymap_files`.
     #[test]

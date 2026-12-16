@@ -92,17 +92,17 @@ impl CpcKind {
     }
 
     fn from_machine_id(machine_id: &str) -> Option<Self> {
-        if machine_id.eq_ignore_ascii_case("cpc464") {
+        if machine_id.eq_ignore_ascii_case("amstrad-cpc464") {
             Some(Self::Cpc464)
-        } else if machine_id.eq_ignore_ascii_case("cpc664") {
+        } else if machine_id.eq_ignore_ascii_case("amstrad-cpc664") {
             Some(Self::Cpc664)
-        } else if machine_id.eq_ignore_ascii_case("cpc6128") {
+        } else if machine_id.eq_ignore_ascii_case("amstrad-cpc6128") {
             Some(Self::Cpc6128)
-        } else if machine_id.eq_ignore_ascii_case("cpc464plus") {
+        } else if machine_id.eq_ignore_ascii_case("amstrad-cpc464plus") {
             Some(Self::Cpc464Plus)
-        } else if machine_id.eq_ignore_ascii_case("cpc6128plus") {
+        } else if machine_id.eq_ignore_ascii_case("amstrad-cpc6128plus") {
             Some(Self::Cpc6128Plus)
-        } else if machine_id.eq_ignore_ascii_case("gx4000") {
+        } else if machine_id.eq_ignore_ascii_case("amstrad-gx4000") {
             Some(Self::Gx4000)
         } else {
             None
@@ -111,12 +111,12 @@ impl CpcKind {
 
     fn machine_id(self) -> &'static str {
         match self {
-            Self::Cpc464 => "cpc464",
-            Self::Cpc664 => "cpc664",
-            Self::Cpc6128 => "cpc6128",
-            Self::Cpc464Plus => "cpc464plus",
-            Self::Cpc6128Plus => "cpc6128plus",
-            Self::Gx4000 => "gx4000",
+            Self::Cpc464 => "amstrad-cpc464",
+            Self::Cpc664 => "amstrad-cpc664",
+            Self::Cpc6128 => "amstrad-cpc6128",
+            Self::Cpc464Plus => "amstrad-cpc464plus",
+            Self::Cpc6128Plus => "amstrad-cpc6128plus",
+            Self::Gx4000 => "amstrad-gx4000",
         }
     }
 
@@ -1866,7 +1866,7 @@ mod tests {
     }
 
     fn arrows_drive_joystick_1_alongside_the_cursor_keys_but_space_does_not_press_fire() {
-        let created = create_machine(create_request("cpc464")).unwrap();
+        let created = create_machine(create_request("amstrad-cpc464")).unwrap();
         let instance = created.instance;
         // ArrowLeft: cursor-left (line 1 bit 0) AND joystick 1 left (line 9 bit 2).
         press(instance, "ArrowLeft", true);
@@ -1885,7 +1885,7 @@ mod tests {
     }
 
     fn explicit_joystick_key_names_press_only_their_own_wires() {
-        let created = create_machine(create_request("cpc6128")).unwrap();
+        let created = create_machine(create_request("amstrad-cpc6128")).unwrap();
         let instance = created.instance;
         press(instance, "Joy2Fire1", true);
         assert_eq!(keyboard_line(instance, 6), !0x10);
@@ -1924,7 +1924,9 @@ mod tests {
 
     fn host_mouse_events_drive_line_9_only_when_the_amx_mouse_is_enabled() {
         // Not enabled: motion and buttons change nothing.
-        let off = create_machine(create_request("cpc6128")).unwrap().instance;
+        let off = create_machine(create_request("amstrad-cpc6128"))
+            .unwrap()
+            .instance;
         send(off, MachineCommand::MouseMotion { dx: 5, dy: 0 });
         send(
             off,
@@ -1937,7 +1939,7 @@ mod tests {
         state().lock().unwrap().instances.remove(&off);
 
         // Enabled through the creation option.
-        let mut request = create_request("cpc6128");
+        let mut request = create_request("amstrad-cpc6128");
         request.options.push(NamedValue {
             key: "amx_mouse".to_string(),
             value: DebugValue::Bool(true),
@@ -1995,15 +1997,15 @@ mod tests {
     }
 
     fn crtc_type_defaults_per_model_and_can_be_overridden() {
-        assert_eq!(crtc_type_of("cpc464", None), Ok(0));
-        assert_eq!(crtc_type_of("cpc664", None), Ok(0));
-        assert_eq!(crtc_type_of("cpc6128", None), Ok(1));
-        assert_eq!(crtc_type_of("cpc464plus", None), Ok(3));
-        assert_eq!(crtc_type_of("gx4000", None), Ok(3));
-        assert_eq!(crtc_type_of("cpc464", Some(2)), Ok(2));
-        assert_eq!(crtc_type_of("cpc6128", Some(4)), Ok(4));
+        assert_eq!(crtc_type_of("amstrad-cpc464", None), Ok(0));
+        assert_eq!(crtc_type_of("amstrad-cpc664", None), Ok(0));
+        assert_eq!(crtc_type_of("amstrad-cpc6128", None), Ok(1));
+        assert_eq!(crtc_type_of("amstrad-cpc464plus", None), Ok(3));
+        assert_eq!(crtc_type_of("amstrad-gx4000", None), Ok(3));
+        assert_eq!(crtc_type_of("amstrad-cpc464", Some(2)), Ok(2));
+        assert_eq!(crtc_type_of("amstrad-cpc6128", Some(4)), Ok(4));
         assert!(
-            crtc_type_of("cpc464", Some(5))
+            crtc_type_of("amstrad-cpc464", Some(5))
                 .unwrap_err()
                 .contains("out of range")
         );
@@ -2034,12 +2036,12 @@ mod tests {
         assert_eq!(
             ids,
             vec![
-                "cpc464",
-                "cpc664",
-                "cpc6128",
-                "cpc464plus",
-                "cpc6128plus",
-                "gx4000"
+                "amstrad-cpc464",
+                "amstrad-cpc664",
+                "amstrad-cpc6128",
+                "amstrad-cpc464plus",
+                "amstrad-cpc6128plus",
+                "amstrad-gx4000"
             ]
         );
     }
@@ -2050,8 +2052,8 @@ mod tests {
     }
 
     fn create_instance_and_get_pc_round_trip() {
-        let create_req =
-            adapter_api::encode_message(&create_request("cpc464")).expect("encode create req");
+        let create_req = adapter_api::encode_message(&create_request("amstrad-cpc464"))
+            .expect("encode create req");
         // SAFETY: test shim over `adapter_api::testkit`; the request bytes outlive the call.
         let create_result = { adapter_create_instance_v1(RcSlice::from_bytes(&create_req)) };
         let create_payload = payload(create_result);
@@ -2077,8 +2079,8 @@ mod tests {
     }
 
     fn attach_program_and_read_memory_round_trip() {
-        let create_req =
-            adapter_api::encode_message(&create_request("cpc464")).expect("encode create req");
+        let create_req = adapter_api::encode_message(&create_request("amstrad-cpc464"))
+            .expect("encode create req");
         // SAFETY: test shim over `adapter_api::testkit`; the request bytes outlive the call.
         let create_result = { adapter_create_instance_v1(RcSlice::from_bytes(&create_req)) };
         let create_payload = payload(create_result);
@@ -2145,8 +2147,8 @@ mod tests {
     /// were merged.
     #[test]
     fn debug_chip_snapshots_expose_overlay_telemetry() {
-        let create_req =
-            adapter_api::encode_message(&create_request("cpc464")).expect("encode create req");
+        let create_req = adapter_api::encode_message(&create_request("amstrad-cpc464"))
+            .expect("encode create req");
         // SAFETY: test shim over `adapter_api::testkit`; the request bytes outlive the call.
         let create_result = { adapter_create_instance_v1(RcSlice::from_bytes(&create_req)) };
         let create_payload = payload(create_result);
@@ -2225,7 +2227,9 @@ mod tests {
     /// doesn't have, must be a clear error -- never a silent flat access that
     /// would poke the wrong memory.
     fn unknown_or_out_of_range_spaces_are_clear_errors() {
-        let instance = create_machine(create_request("cpc464")).unwrap().instance;
+        let instance = create_machine(create_request("amstrad-cpc464"))
+            .unwrap()
+            .instance;
         for space in [
             "video",
             "ram-bank:",
@@ -2270,7 +2274,7 @@ mod tests {
     /// `ram-bank:N` reaches physical RAM blocks on the 6128, including the
     /// ones the CPU doesn't currently have paged in, and expansion blocks.
     fn ram_bank_space_reads_and_writes_physical_blocks() {
-        let mut request = create_request("cpc6128");
+        let mut request = create_request("amstrad-cpc6128");
         request.options.push(NamedValue {
             key: "ram_banks".to_string(),
             value: DebugValue::U64(1),
@@ -2333,8 +2337,8 @@ mod tests {
     }
 
     fn gx4000_instance_creates_and_renders_a_frame() {
-        let create_req =
-            adapter_api::encode_message(&create_request("gx4000")).expect("encode create req");
+        let create_req = adapter_api::encode_message(&create_request("amstrad-gx4000"))
+            .expect("encode create req");
         // SAFETY: test shim over `adapter_api::testkit`; the request bytes outlive the call.
         let create_result = { adapter_create_instance_v1(RcSlice::from_bytes(&create_req)) };
         let create_payload = payload(create_result);
@@ -2367,8 +2371,8 @@ mod tests {
     }
 
     fn gx4000_rejects_tape_media() {
-        let create_req =
-            adapter_api::encode_message(&create_request("gx4000")).expect("encode create req");
+        let create_req = adapter_api::encode_message(&create_request("amstrad-gx4000"))
+            .expect("encode create req");
         // SAFETY: test shim over `adapter_api::testkit`; the request bytes outlive the call.
         let create_result = { adapter_create_instance_v1(RcSlice::from_bytes(&create_req)) };
         let create: MachineCreateResponse =
@@ -2394,8 +2398,8 @@ mod tests {
 
     #[test]
     fn analog_joystick_key_event_reaches_the_asic() {
-        let create_req =
-            adapter_api::encode_message(&create_request("cpc6128plus")).expect("encode create req");
+        let create_req = adapter_api::encode_message(&create_request("amstrad-cpc6128plus"))
+            .expect("encode create req");
         // SAFETY: test shim over `adapter_api::testkit`; the request bytes outlive the call.
         let create_result = { adapter_create_instance_v1(RcSlice::from_bytes(&create_req)) };
         let create: MachineCreateResponse =
@@ -2425,7 +2429,7 @@ mod tests {
             }],
         };
         let request = MachineCreateRequest {
-            machine_id: "gx4000".to_string(),
+            machine_id: "amstrad-gx4000".to_string(),
             region: Some("pal".to_string()),
             roms: vec![BinaryBlob {
                 key: "rom".to_string(),
@@ -2436,7 +2440,7 @@ mod tests {
         let bytes = adapter_api::encode_message(&request).unwrap();
         let result = { adapter_create_instance_v1(RcSlice::from_bytes(&bytes)) };
         let create: MachineCreateResponse = adapter_api::decode_message(&payload(result)).unwrap();
-        assert_eq!(create.metadata.machine_id, "gx4000");
+        assert_eq!(create.metadata.machine_id, "amstrad-gx4000");
         let status = { adapter_destroy_instance_v1(create.instance) };
         assert!(status.is_ok());
     }
@@ -2450,7 +2454,7 @@ mod tests {
 
     #[test]
     fn cpc_sna_snapshot_save_and_attach_round_trip_through_adapter() {
-        let create_req = adapter_api::encode_message(&create_request("cpc464")).unwrap();
+        let create_req = adapter_api::encode_message(&create_request("amstrad-cpc464")).unwrap();
         let create_result = { adapter_create_instance_v1(RcSlice::from_bytes(&create_req)) };
         let source: MachineCreateResponse =
             adapter_api::decode_message(&payload(create_result)).unwrap();
@@ -2469,7 +2473,7 @@ mod tests {
             panic!("expected CPC SNA snapshot blob");
         };
 
-        let target_req = adapter_api::encode_message(&create_request("cpc464")).unwrap();
+        let target_req = adapter_api::encode_message(&create_request("amstrad-cpc464")).unwrap();
         let target_result = { adapter_create_instance_v1(RcSlice::from_bytes(&target_req)) };
         let target: MachineCreateResponse =
             adapter_api::decode_message(&payload(target_result)).unwrap();
@@ -2494,7 +2498,7 @@ mod tests {
 
     #[test]
     fn detach_media_ejects_the_disk_and_the_tape_and_refuses_other_slots() {
-        let created = create_machine(create_request("cpc664")).unwrap();
+        let created = create_machine(create_request("amstrad-cpc664")).unwrap();
         let mut record = state()
             .lock()
             .unwrap()
@@ -2707,7 +2711,7 @@ mod tests {
 
     #[test]
     fn a_shifted_symbol_presses_shift_and_its_key_together() {
-        let created = create_machine(create_request("cpc464")).unwrap();
+        let created = create_machine(create_request("amstrad-cpc464")).unwrap();
         let instance = created.instance;
         // The double quote is Shift (line 2, bit 5) with `2` (line 8, bit 1).
         press(instance, "DoubleQuote", true);

@@ -1,4 +1,4 @@
-machine = "c128"
+machine = "commodore-c128"
 # Goldens are VICE 3.10 (x128, VIC-II 40 column screen: -exitscreenshotvicii) exit screenshots on retroclawd's 384x264 canvas
 # (capture_vice_screen.py --vicii --crop 0,3,384,264), taken after a fixed number of emulated cycles (-limitcycles). The
 # palettes differ (normalize), the shapes agree. Not covered: S3 (media; rcld has no C128 target, and the C64 .d64 holds

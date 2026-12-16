@@ -418,14 +418,20 @@ mod tests {
                 adapter_id: "retroclawd.cpc.machine".into(),
                 adapter_version: "0.1.0+98.b7c8d9e0f1.2026-10-17".into(),
                 source: "adapters/cpc_adapter.dll".into(),
-                machine_ids: vec!["cpc464".into(), "cpc664".into(), "cpc6128".into()],
+                machine_ids: vec![
+                    "amstrad-cpc464".into(),
+                    "amstrad-cpc664".into(),
+                    "amstrad-cpc6128".into(),
+                ],
             }],
             profiles: Vec::new(),
             warnings: vec!["a warning ".repeat(12)],
         };
         let out = adapters(Ok(&report), &[], 60);
         assert!(out.contains("  cpc 0.1.0 build 98 (b7c8d9e0f1, 2026-10-17)\n"));
-        assert!(out.contains("    machines: cpc464, cpc664, cpc6128\n"));
+        for id in ["amstrad-cpc464", "amstrad-cpc664", "amstrad-cpc6128"] {
+            assert!(out.contains(id), "{id}: {out}");
+        }
         assert!(out.contains("Debuggers"));
         for l in out.lines() {
             assert!(l.chars().count() <= 60, "{l:?}");

@@ -15,9 +15,9 @@ use adapter_api::{
 };
 use pcengine::{CANVAS_W, Console, FRAME_CLOCKS, MASTER_HZ, PcEngine, SAMPLE_RATE, SystemCard};
 
-const MACHINE_ID: &str = "pcengine";
+const MACHINE_ID: &str = "nec-pc-engine";
 /// The console with the CD-ROM² unit and a System Card (facts D1-D9).
-const CD_MACHINE_ID: &str = "pcengine-cd";
+const CD_MACHINE_ID: &str = "nec-pc-engine-cd";
 /// A System Card dump: 256 KB.
 const SYSCARD_SIZE: usize = 0x4_0000;
 /// The System Cards `--firmware auto` knows (`machines/nec/firmware.toml`), by SHA-1.
@@ -792,7 +792,7 @@ mod tests {
     #[test]
     fn the_profile_names_the_machine() {
         let p = machine_profile();
-        assert_eq!(p.machine_id, "pcengine");
+        assert_eq!(p.machine_id, "nec-pc-engine");
         assert!(p.options.iter().any(|o| o.key == "rom" && o.required));
     }
 
@@ -884,7 +884,7 @@ mod tests {
     #[test]
     fn the_cd_profile_names_its_options() {
         let p = cd_profile();
-        assert_eq!(p.machine_id, "pcengine-cd");
+        assert_eq!(p.machine_id, "nec-pc-engine-cd");
         let keys: Vec<&str> = p.options.iter().map(|o| o.key.as_str()).collect();
         assert_eq!(
             keys,

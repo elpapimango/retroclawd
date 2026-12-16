@@ -22,27 +22,27 @@ CASES = {
     **{m: [] for m in (
         "amiga-500", "amiga-1200",
         "atari-st", "atari-ste", "atari-mega-st",
-        "zx81", "zx-spectrum", "zx-spectrum-128", "zx-spectrum-2a3",
-        "cpc464", "cpc6128", "cpc464plus", "cpc6128plus",
-        "vic20", "c64", "c128", "sega-cd",
+        "sinclair-zx81", "sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3",
+        "amstrad-cpc464", "amstrad-cpc6128", "amstrad-cpc464plus", "amstrad-cpc6128plus",
+        "commodore-vic20", "commodore-c64", "commodore-c128", "sega-cd",
     )},
     "amiga-500plus": ["--rom-kickstart", "romm:fw/281"],
     "atari-800": ["--rom-os", f"{ATARI8}/atari800/altirraos_800.rom", "--rom-basic", f"{ATARI8}/atari800/altirra_basic.rom"],
     **{m: ["--rom-os", f"{ATARI8}/atarixl/altirraos_xl.rom", "--rom-basic", f"{ATARI8}/atarixl/altirra_basic.rom"]
        for m in ("atari-800xl", "atari-65xe", "atari-130xe")},
-    "cpc664": ["--rom", "machines/amstrad/roms/cpc/cpc664.rom"],
-    "gx4000": ["--rom", "machines/amstrad/software/diagnostics/AmstradDiag.cpr"],
+    "amstrad-cpc664": ["--rom", "machines/amstrad/roms/cpc/cpc664.rom"],
+    "amstrad-gx4000": ["--rom", "machines/amstrad/software/diagnostics/AmstradDiag.cpr"],
     "sega-genesis": ["--rom", "romm:6759"],
-    "nes": ["--rom", "software/roms/nes/Super Mario Bros. (World).nes"],
-    "snes": ["--rom", "software/roms/snes/Super Mario World (USA).sfc"],
+    "nintendo-nes": ["--rom", "software/roms/nes/Super Mario Bros. (World).nes"],
+    "nintendo-snes": ["--rom", "software/roms/snes/Super Mario World (USA).sfc"],
     "sega-master-system": ["--rom", "romm:9371"],
     "sega-game-gear": ["--rom", "romm:9656"],
-    "neogeo": ["--rom", "romm:7017", "--backup-ram", "none"],
-    "pcengine": ["--rom", "romm:7161"],
-    "pcengine-cd": ["--disc", "romm:8782"],
+    "snk-neo-geo": ["--rom", "romm:7017", "--backup-ram", "none"],
+    "nec-pc-engine": ["--rom", "romm:7161"],
+    "nec-pc-engine-cd": ["--disc", "romm:8782"],
 }
 # machines no firmware.toml lists: `--firmware auto` refuses them
-NO_FIRMWARE = {"amiga-500plus", "gx4000", "pcengine", "sega-master-system", "sega-game-gear", "nes", "snes"}
+NO_FIRMWARE = {"amiga-500plus", "amstrad-gx4000", "nec-pc-engine", "sega-master-system", "sega-game-gear", "nintendo-nes", "nintendo-snes"}
 
 
 def machine_ids(list_text):

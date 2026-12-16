@@ -88,7 +88,7 @@ fn state() -> &'static Mutex<AdapterState> {
 
 fn machine_profile() -> MachineProfile {
     MachineProfile {
-        machine_id: "zx81".to_string(),
+        machine_id: "sinclair-zx81".to_string(),
         display_name: "Sinclair ZX81 (adapter)".to_string(),
         cpu_family: CpuFamily::Z80,
         default_region: Some("pal".to_string()),
@@ -161,7 +161,7 @@ fn blob<'a>(roms: &'a [BinaryBlob], key: &str) -> Option<&'a [u8]> {
 }
 
 fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, String> {
-    if !req.machine_id.eq_ignore_ascii_case("zx81") {
+    if !req.machine_id.eq_ignore_ascii_case("sinclair-zx81") {
         return Err(format!(
             "unsupported machine id \"{}\" (adapter supports only zx81)",
             req.machine_id
@@ -217,7 +217,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     Ok(MachineCreateResponse {
         instance,
         metadata: MachineMetadata {
-            machine_id: "zx81".to_string(),
+            machine_id: "sinclair-zx81".to_string(),
             model: Some("zx81".to_string()),
             region: Some(region_name(region).to_string()),
             notes: vec!["external machine adapter v1".to_string()],
@@ -814,7 +814,7 @@ fn handle_debug_command(
             }
         }
         DebugCommand::GetMachineMetadata => Ok(DebugResponse::MachineMetadata(MachineMetadata {
-            machine_id: "zx81".to_string(),
+            machine_id: "sinclair-zx81".to_string(),
             model: Some("zx81".to_string()),
             region: Some(record.region.clone()),
             notes: vec!["external machine adapter v1".to_string()],
@@ -1045,7 +1045,7 @@ mod tests {
 
     fn zx81_request() -> MachineCreateRequest {
         MachineCreateRequest {
-            machine_id: "zx81".to_string(),
+            machine_id: "sinclair-zx81".to_string(),
             region: Some("pal".to_string()),
             roms: vec![BinaryBlob {
                 key: "rom".to_string(),
@@ -1067,7 +1067,7 @@ mod tests {
         let response: adapter_api::ListProfilesResponse =
             adapter_api::decode_message(&bytes).expect("decode response");
         assert_eq!(response.profiles.len(), 1);
-        assert_eq!(response.profiles[0].machine_id, "zx81");
+        assert_eq!(response.profiles[0].machine_id, "sinclair-zx81");
     }
 
     #[test]

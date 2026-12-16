@@ -6,7 +6,7 @@
 # set are known: the one RomM serves and the one a RetroArch / FinalBurn Neo install holds.
 
 [[rom]]
-machines = ["neogeo"]
+machines = ["snk-neo-geo"]
 option = "rom_bios"
 label = "Neo Geo system ROM set (neogeo.zip)"
 sha1 = [

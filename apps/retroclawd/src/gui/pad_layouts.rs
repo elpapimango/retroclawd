@@ -127,7 +127,7 @@ mod tests {
             "Joy1Start",
             "Joy2A",
         ]);
-        let map = bindings("nes", &n);
+        let map = bindings("nintendo-nes", &n);
         assert_eq!(map[&(1, PadButton::South)], one("Joy1B"));
         assert_eq!(map[&(1, PadButton::East)], one("Joy1A"));
         assert_eq!(map[&(1, PadButton::Select)], one("Joy1Select"));
@@ -141,7 +141,7 @@ mod tests {
             "Joy1R",
             "Joy1Start",
         ]);
-        let map = bindings("snes", &n);
+        let map = bindings("nintendo-snes", &n);
         assert_eq!(map[&(1, PadButton::South)], one("Joy1B"));
         assert_eq!(map[&(1, PadButton::East)], one("Joy1A"));
         assert_eq!(map[&(1, PadButton::West)], one("Joy1Y"));
@@ -191,7 +191,7 @@ mod tests {
     #[test]
     fn a_machine_without_its_own_layout_gets_one_fire_button_on_every_face_and_shoulder_button() {
         let n = names(&["Joy1Up", "Joy1Fire1"]);
-        let map = bindings("c64", &n);
+        let map = bindings("commodore-c64", &n);
         for b in [
             PadButton::South,
             PadButton::East,
@@ -202,7 +202,7 @@ mod tests {
         ] {
             assert_eq!(map[&(1, b)], vec!["Joy1Fire1".to_string()], "{b:?}");
         }
-        assert!(bindings("c64", &KeyNames::default()).is_empty());
+        assert!(bindings("commodore-c64", &KeyNames::default()).is_empty());
     }
 
     #[test]
@@ -224,7 +224,7 @@ mod tests {
             ["Joy1Fire1"]
         );
         let cpc = names(&["Joy1Fire1", "Joy1Fire2", "Joy1Fire3"]);
-        let map = bindings("cpc6128", &cpc);
+        let map = bindings("amstrad-cpc6128", &cpc);
         assert_eq!(
             (
                 map[&(1, PadButton::South)][0].as_str(),

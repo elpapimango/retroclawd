@@ -601,7 +601,7 @@ impl HostControl {
             }
             EmuCommand::StateSlot(delta) => {
                 self.slot = crate::host_files::step_slot(self.slot, delta);
-                let path = crate::host_files::state_path(
+                let path = crate::host_files::saved_state_path(
                     &self.base_dir.join("states"),
                     &self.machine_id,
                     self.slot,
@@ -642,7 +642,7 @@ impl HostControl {
                 false
             }
             EmuCommand::QuickLoad => {
-                let path = crate::host_files::state_path(
+                let path = crate::host_files::saved_state_path(
                     &self.base_dir.join("states"),
                     &self.machine_id,
                     self.slot,
@@ -1520,7 +1520,7 @@ pub(crate) fn spawn(
                     };
 
                     if let Some(ref snap) = tape_snapshot {
-                        let cpc_machine = snap.machine.starts_with("cpc");
+                        let cpc_machine = snap.machine.starts_with("amstrad-cpc");
                         let motor_fell =
                             matches!(last_tape_motor_on, Some(true)) && snap.motor_on == Some(false);
                         let reboot_pc = pc_now.is_some_and(is_cpc_firmware_boot_pc)

@@ -729,7 +729,7 @@ mod tests {
 
     fn entry_for(option: &str) -> Entry {
         Entry {
-            machines: vec!["c64".into()],
+            machines: vec!["commodore-c64".into()],
             option: option.into(),
             label: "C64 KERNAL".into(),
             wants: Wants::Any(vec![H1.into()]),
@@ -754,13 +754,13 @@ mod tests {
 
     const TOML: &str = r#"
 [[rom]]
-machines = ["zx-spectrum"]
+machines = ["sinclair-zx-spectrum"]
 option = "rom"
 label = "48K ROM"
 sha1 = ["5EA7C2B824672E914525D1D5C419D71B84A426A2", "16375d42ea109b47edded7a16028de7fdb3013a1"]
 
 [[rom]]
-machines = ["c64", "c128"]
+machines = ["commodore-c64", "commodore-c128"]
 option = "rom_1541"
 label = "1581 DOS"
 when = { true_drive = "true", drive_type = "1581" }
@@ -802,7 +802,7 @@ sha1 = ["01228eae6f066bd9b7b2b6a7fa3f667e41dad393"]
         let declared = [file_option("rom", true)];
         let planned = plan(
             &entries,
-            "zx-spectrum",
+            "sinclair-zx-spectrum",
             &declared,
             &HashMap::new(),
             &HashSet::new(),
@@ -822,7 +822,7 @@ sha1 = ["01228eae6f066bd9b7b2b6a7fa3f667e41dad393"]
         assert!(
             plan(
                 &entries,
-                "zx-spectrum",
+                "sinclair-zx-spectrum",
                 &declared,
                 &HashMap::new(),
                 &have,
@@ -834,7 +834,7 @@ sha1 = ["01228eae6f066bd9b7b2b6a7fa3f667e41dad393"]
         assert!(
             plan(
                 &entries,
-                "cpc464",
+                "amstrad-cpc464",
                 &declared,
                 &HashMap::new(),
                 &HashSet::new(),
@@ -854,7 +854,7 @@ sha1 = ["01228eae6f066bd9b7b2b6a7fa3f667e41dad393"]
         values.insert("drive_type".to_string(), DebugValue::Text("1571".into()));
         let none = plan(
             &entries,
-            "c64",
+            "commodore-c64",
             &declared,
             &values,
             &HashSet::new(),
@@ -864,7 +864,7 @@ sha1 = ["01228eae6f066bd9b7b2b6a7fa3f667e41dad393"]
         values.insert("drive_type".to_string(), DebugValue::Text("1581".into()));
         let some = plan(
             &entries,
-            "c64",
+            "commodore-c64",
             &declared,
             &values,
             &HashSet::new(),
@@ -911,7 +911,7 @@ sha1 = ["01228eae6f066bd9b7b2b6a7fa3f667e41dad393"]
             values.insert("console".to_string(), DebugValue::Text(console.into()));
             plan(
                 &entries,
-                "pcengine-cd",
+                "nec-pc-engine-cd",
                 &declared,
                 &values,
                 &HashSet::new(),
@@ -952,7 +952,7 @@ sha1 = ["01228eae6f066bd9b7b2b6a7fa3f667e41dad393"]
         let declared = [file_option("rom", true)];
         let planned = plan(
             &entries,
-            "zx-spectrum",
+            "sinclair-zx-spectrum",
             &declared,
             &HashMap::new(),
             &HashSet::new(),

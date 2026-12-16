@@ -1,4 +1,4 @@
-machine = "neogeo"
+machine = "snk-neo-geo"
 # The system ROM set (neogeo.zip) goes in machines/snk/roms/ and the game sets in machines/snk/software/sets/ (none of them committed;
 # RomM has both: firmware 259 and the Neo Geo AES games). The goldens are FinalBurn Neo's pictures (scenarios/capture_neogeo_goldens.py
 # prints their hashes), never committed.

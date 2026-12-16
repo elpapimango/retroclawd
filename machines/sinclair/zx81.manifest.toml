@@ -1,4 +1,4 @@
-machine = "zx81"
+machine = "sinclair-zx81"
 # Goldens are the 256x192 picture only (capture_zesarux_screen.py --crop 50,41,256,192), compared with retroclawd's
 # picture without its border (--no-border), so both have the same geometry.
 args = ["--no-border"]

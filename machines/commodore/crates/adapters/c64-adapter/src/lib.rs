@@ -183,8 +183,8 @@ fn state() -> &'static Mutex<AdapterState> {
 
 fn machine_profile() -> MachineProfile {
     MachineProfile {
-        machine_id: "c64".to_string(),
-        display_name: "c64".to_string(),
+        machine_id: "commodore-c64".to_string(),
+        display_name: "commodore-c64".to_string(),
         cpu_family: CpuFamily::Mos6502,
         default_region: Some("pal".to_string()),
         contract_version: MACHINE_PROFILE_CONTRACT_VERSION,
@@ -635,7 +635,7 @@ fn finish_basic_program_load(machine: &mut C64, org: u16) -> Result<(), String> 
 }
 
 fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, String> {
-    if !req.machine_id.eq_ignore_ascii_case("c64") {
+    if !req.machine_id.eq_ignore_ascii_case("commodore-c64") {
         return Err(format!(
             "unsupported machine id \"{}\" (adapter supports only c64)",
             req.machine_id
@@ -835,7 +835,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     Ok(MachineCreateResponse {
         instance,
         metadata: MachineMetadata {
-            machine_id: "c64".to_string(),
+            machine_id: "commodore-c64".to_string(),
             model: Some("c64".to_string()),
             region: Some(region_string),
             notes: vec!["external machine adapter v1".to_string()],
@@ -1645,7 +1645,7 @@ fn handle_debug_command(
             }
         }
         DebugCommand::GetMachineMetadata => Ok(DebugResponse::MachineMetadata(MachineMetadata {
-            machine_id: "c64".to_string(),
+            machine_id: "commodore-c64".to_string(),
             model: Some("c64".to_string()),
             region: Some(record.region.clone()),
             notes: vec!["external machine adapter v1".to_string()],
@@ -1818,7 +1818,7 @@ mod tests {
         for line in text.lines() {
             let line = line.split('#').next().unwrap_or("").trim();
             if line.starts_with('[') {
-                in_c64 = line == "[machines.c64.keys]";
+                in_c64 = line == "[machines.commodore-c64.keys]";
             } else if in_c64 && let Some((_, target)) = line.split_once('=') {
                 let name = target.trim().trim_matches('"');
                 assert!(
@@ -1957,7 +1957,7 @@ mod tests {
 
     fn c64_request() -> MachineCreateRequest {
         MachineCreateRequest {
-            machine_id: "c64".to_string(),
+            machine_id: "commodore-c64".to_string(),
             region: Some("pal".to_string()),
             roms: vec![
                 BinaryBlob {
@@ -2003,7 +2003,7 @@ mod tests {
             adapter_api::decode_message(&bytes).expect("decode response");
 
         assert_eq!(response.profiles.len(), 1);
-        assert_eq!(response.profiles[0].machine_id, "c64");
+        assert_eq!(response.profiles[0].machine_id, "commodore-c64");
     }
     /// Merged (every check kept): `descriptor_is_adapter_v1`, `list_profiles_returns_c64_profile`.
     #[test]

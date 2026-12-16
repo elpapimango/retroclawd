@@ -53,7 +53,7 @@ fn host_instances(host: &HostBridge) -> Result<Vec<DebuggerInstanceInfo>, String
 }
 
 fn is_supported_machine_id(machine_id: &str) -> bool {
-    machine_id.starts_with("zx-spectrum") || machine_id.starts_with("cpc")
+    machine_id.starts_with("sinclair-zx-spectrum") || machine_id.starts_with("amstrad-cpc")
 }
 
 fn instance_machine_id(host: &HostBridge, instance_id: &str) -> Result<String, String> {
@@ -528,9 +528,9 @@ fn evaluate_condition_expression(
 }
 
 fn machine_cpu_name(machine_id: &str) -> &'static str {
-    if machine_id.starts_with("zx-spectrum") || machine_id.starts_with("cpc") {
+    if machine_id.starts_with("sinclair-zx-spectrum") || machine_id.starts_with("amstrad-cpc") {
         "z80"
-    } else if machine_id.starts_with("c64") {
+    } else if machine_id.starts_with("commodore-c64") {
         "mos6502"
     } else {
         "unknown"
@@ -538,14 +538,14 @@ fn machine_cpu_name(machine_id: &str) -> &'static str {
 }
 
 fn machine_clock_hz(machine_id: &str) -> Option<u64> {
-    if machine_id == "zx-spectrum" {
+    if machine_id == "sinclair-zx-spectrum" {
         // The 48K's real crystal-derived CPU clock (the machine runs an effective 3.4944 MHz so that a frame is exactly 69888 T).
         Some(3_500_000)
-    } else if machine_id.starts_with("zx-spectrum") {
+    } else if machine_id.starts_with("sinclair-zx-spectrum") {
         Some(3_546_900)
-    } else if machine_id.starts_with("cpc") {
+    } else if machine_id.starts_with("amstrad-cpc") {
         Some(4_000_000)
-    } else if machine_id.starts_with("c64") {
+    } else if machine_id.starts_with("commodore-c64") {
         Some(985_248)
     } else {
         None
@@ -783,7 +783,7 @@ fn util_key_code_to_key_name(key_code: u64) -> Option<&'static str> {
 }
 
 fn ascii_key_binding(ch: char, machine_id: Option<&str>) -> Option<(&'static str, bool)> {
-    if ch == '"' && machine_id.is_some_and(|id| id.starts_with("cpc")) {
+    if ch == '"' && machine_id.is_some_and(|id| id.starts_with("amstrad-cpc")) {
         // CPC host-key mapping currently doesn't expose a dedicated Quote key;
         // on real CPC layouts `"` is typed as Shift+2.
         return Some(("Digit2", true));
@@ -2925,7 +2925,7 @@ mod tests {
                 DebuggerHostRequest::ListInstances => Ok(DebuggerHostResponse::Instances(vec![
                     DebuggerInstanceInfo {
                         instance_id: "primary".to_string(),
-                        machine_id: "zx-spectrum".to_string(),
+                        machine_id: "sinclair-zx-spectrum".to_string(),
                     },
                 ])),
                 DebuggerHostRequest::Command { command, .. } => {
@@ -3470,7 +3470,7 @@ mod tests {
 
         // No `machine_id` gate any more -- this now takes the "OK" branch
         // purely because the fake host's overlay snapshot text is
-        // non-empty, not because "zx-spectrum" is on some hardcoded prefix
+        // non-empty, not because "sinclair-zx-spectrum" is on some hardcoded prefix
         // list (see `get-paging-state`'s own doc comment on the match arm).
         let reply = match handle_command(&host, "primary", &mut session, &stop, "get-paging-state")
         {
@@ -3614,7 +3614,7 @@ mod tests {
             Ok(CommandOutcome::Reply(reply)) => reply,
             other => panic!("unexpected response: {other:?}"),
         };
-        assert!(pages_verbose.contains("machine=zx-spectrum"));
+        assert!(pages_verbose.contains("machine=sinclair-zx-spectrum"));
 
         let _ =
             handle_command(&host, "primary", &mut session, &stop, "enable-breakpoints").unwrap();
@@ -3847,15 +3847,15 @@ mod tests {
     #[test]
     fn ascii_quote_maps_to_shift_digit2_for_cpc() {
         assert_eq!(
-            ascii_key_binding('"', Some("cpc464")),
+            ascii_key_binding('"', Some("amstrad-cpc464")),
             Some(("Digit2", true))
         );
         assert_eq!(
-            ascii_key_binding('"', Some("cpc6128")),
+            ascii_key_binding('"', Some("amstrad-cpc6128")),
             Some(("Digit2", true))
         );
         assert_eq!(
-            ascii_key_binding('"', Some("zx-spectrum")),
+            ascii_key_binding('"', Some("sinclair-zx-spectrum")),
             Some(("Quote", true))
         );
     }
