@@ -502,7 +502,7 @@ struct CommonArgs {
     /// --org, and only the bytes after that header are loaded. Atari `.xex`
     /// uses the Adapter's segmented INITAD/RUNAD loader, ignoring --org.
     /// Other extensions are loaded verbatim at --org.
-    #[arg(long, conflicts_with_all = ["snapshot", "tape", "load_state"])]
+    #[arg(value_name = "FILE", long, conflicts_with_all = ["snapshot", "tape", "load_state"])]
     program: Option<String>,
 
     /// Region variant (affects clock speed and frame rate). Defaults to
@@ -523,7 +523,7 @@ struct CommonArgs {
     /// (ROM paths, tape mode, etc.). Any of those also given directly on
     /// the command line overrides the same setting from this file, rather
     /// than conflicting with it.
-    #[arg(long)]
+    #[arg(value_name = "FILE", long)]
     game_config: Option<PathBuf>,
 
     /// Persistent settings .toml file (shader/window/fullscreen/vsync/max-fps
@@ -533,28 +533,33 @@ struct CommonArgs {
     /// only overrides *which* file to load, so it's optional even when a
     /// settings file exists. See `app_config::AppConfig`'s own doc comment
     /// for its `[default]`/`[machines.<name>]` section shape.
-    #[arg(long)]
+    #[arg(value_name = "FILE", long)]
     config: Option<PathBuf>,
 
     /// Program load address, hex (e.g. 0x4000). Ignored for `.prg` and `.xex`
     /// --program files, which supply their own addresses.
-    #[arg(long, default_value = "0x4000", value_parser = parse_hex_u16)]
+    #[arg(value_name = "ADDR", long, default_value = "0x4000", value_parser = parse_hex_u16)]
     org: u16,
 
     /// Hex-dump memory after halt: START:LEN (e.g. 0x4000:16)
-    #[arg(long, value_parser = parse_dump_range, requires = "headless")]
+    #[arg(value_name = "START:LEN", long, value_parser = parse_dump_range, requires = "headless")]
     dump_memory: Option<(u32, u32)>,
 
     /// Stop after this many instructions even if never halted (safety valve
     /// for booting a real ROM with no video/keyboard, which spins forever)
-    #[arg(long, requires = "headless")]
+    #[arg(value_name = "N", long, requires = "headless")]
     max_cycles: Option<u64>,
     /// Run this many emulated frames the way the window does -- a frame
     /// interrupt every frame, the full cycle budget each, no stop at HALT --
     /// then dump. A ROM that HALTs while it waits for the next frame (the
     /// ZX81's display routine, an EI/HALT game loop) only gets past that
     /// this way; `--max-cycles` ends the run at the first HALT.
-    #[arg(long, requires = "headless", conflicts_with = "max_cycles")]
+    #[arg(
+        value_name = "N",
+        long,
+        requires = "headless",
+        conflicts_with = "max_cycles"
+    )]
     frames: Option<u32>,
     /// With `--frames`: type this text on the emulated keyboard, the way the
     /// paste hotkey does (the same key names, shifts and pacing), starting
@@ -614,13 +619,13 @@ struct CommonArgs {
     capture_at: Option<CaptureAt>,
     /// Write the current video frame as a PNG to this path after the run
     /// stops (halt or --max-cycles cutoff)
-    #[arg(long, requires = "headless")]
+    #[arg(value_name = "FILE", long, requires = "headless")]
     dump_screen: Option<String>,
 
     /// Save the machine's state to this path after the run stops (halt or
     /// --max-cycles cutoff), in the snapshot format its extension names
     /// (.z80, .sna, or .szx) -- the save-side counterpart to --snapshot.
-    #[arg(long, requires = "headless")]
+    #[arg(value_name = "FILE", long, requires = "headless")]
     dump_snapshot: Option<String>,
 
     /// Save the machine's full live state (registers, memory, peripheral
@@ -629,7 +634,7 @@ struct CommonArgs {
     /// format -- the save-side counterpart to --load-state. Unlike
     /// --dump-snapshot, this never interoperates with other emulators; it
     /// exists purely to resume later via --load-state.
-    #[arg(long, requires = "headless")]
+    #[arg(value_name = "FILE", long, requires = "headless")]
     dump_state: Option<String>,
 
     /// Run to completion in the terminal (today's batch behavior) instead
@@ -646,7 +651,7 @@ struct CommonArgs {
     /// for zx-spectrum, `.p`/`.p81`/`.81` for zx81. Mutually exclusive with
     /// a standalone program (a snapshot fully replaces machine state; a
     /// program is poked into a running boot).
-    #[arg(long, conflicts_with = "load_state")]
+    #[arg(value_name = "FILE", long, conflicts_with = "load_state")]
     snapshot: Option<String>,
 
     /// Resume from a state file saved with --dump-state.
@@ -658,7 +663,7 @@ struct CommonArgs {
     /// ROM/tape/disk contents themselves. Mutually exclusive with
     /// --snapshot and a standalone program, same reasoning as --snapshot's
     /// own conflicts.
-    #[arg(long)]
+    #[arg(value_name = "FILE", long)]
     load_state: Option<String>,
 
     /// Load a tape file, playing it back in real time. Format is picked by
@@ -672,7 +677,7 @@ struct CommonArgs {
     /// back over real time. Mutually exclusive with --snapshot (a snapshot
     /// replaces machine state instantly; a tape plays back over real time
     /// -- different enough semantics to not overload one flag).
-    #[arg(long, conflicts_with = "snapshot")]
+    #[arg(value_name = "FILE", long, conflicts_with = "snapshot")]
     tape: Option<String>,
 
     /// Tape speed multiplier (default 1, real time).
@@ -682,7 +687,7 @@ struct CommonArgs {
     /// exact same real pulse protocol, just faster -- not a different
     /// loading mechanism. Only meaningful when a tape is loaded, via
     /// --tape or --game-config's `media`.
-    #[arg(long)]
+    #[arg(value_name = "N", long)]
     tape_speed: Option<u32>,
 
     /// Load a floppy disk image into the first drive.
@@ -697,7 +702,7 @@ struct CommonArgs {
     /// see `TODO.md`'s "drives and baseline media" section). Independent
     /// of snapshot/tape state. Atari 800 accepts a read-only `.atr` on D1:
     /// through the Machine's PIA/POKEY SIO lines, without a ROM loader trap.
-    #[arg(long)]
+    #[arg(value_name = "FILE", long)]
     disk: Option<String>,
 
     /// Load a floppy disk image into drive B.
@@ -705,13 +710,13 @@ struct CommonArgs {
     /// A disk for the second drive, drive B (the external drive of a CPC664/6128 or Spectrum +3; the machine refuses it when it has no second
     /// drive). Same formats as `--disk`. Guest writes to it are handled like `--disk`'s: discarded with a warning unless
     /// `--disk-b-save` or `--disk-writeback` (which applies to both drives, each to its own file) is given.
-    #[arg(long, value_name = "PATH")]
+    #[arg(long, value_name = "FILE")]
     disk_b: Option<String>,
 
     /// Where to write drive B's disk image, with the guest's writes, when the session ends.
     #[arg(
         long,
-        value_name = "PATH",
+        value_name = "FILE",
         requires = "disk_b",
         conflicts_with = "disk_writeback"
     )]
@@ -727,7 +732,7 @@ struct CommonArgs {
     /// (.20/.40/.60/.a0/.b0, or load-address-prefixed .prg/.bin/.rom).
     /// The selected Machine validates the format. The machine resets so the cartridge
     /// starts, as when switching a real one on.
-    #[arg(long)]
+    #[arg(value_name = "FILE", long)]
     cartridge: Option<String>,
 
     /// Write the EasyFlash cartridge, with its flash changes, to this `.crt` file at exit.
@@ -736,7 +741,7 @@ struct CommonArgs {
     /// into its flash, to this `.crt` path when the session ends (EasyFlash
     /// only). The original `--cartridge` file is left untouched; without this
     /// flag programmed flash is discarded, with a warning.
-    #[arg(long, value_name = "PATH", requires = "cartridge")]
+    #[arg(long, value_name = "FILE", requires = "cartridge")]
     cartridge_save: Option<String>,
 
     /// Write the C64's printer output to this text file at exit.
@@ -744,7 +749,7 @@ struct CommonArgs {
     /// Write what the C64 prints to its serial-bus printer (device 4/5, needs
     /// `--printer`) to this text file when the session ends, PETSCII converted
     /// to ASCII.
-    #[arg(long, value_name = "PATH")]
+    #[arg(long, value_name = "FILE")]
     printer_out: Option<String>,
 
     /// Write the disk, with the guest's changes, to this file at exit.
@@ -755,7 +760,7 @@ struct CommonArgs {
     /// disk.
     #[arg(
         long,
-        value_name = "PATH",
+        value_name = "FILE",
         requires = "disk",
         conflicts_with = "disk_writeback"
     )]
@@ -783,7 +788,7 @@ struct CommonArgs {
     /// PCM at 44.1 kHz) for the CPC, `.tap` for the C64, `.p`/`.81`/`.p81`
     /// (the file a ZX81 `SAVE` made, read back from the pulses) for the ZX81.
     /// A run that never wrote to the cassette reports so and writes nothing.
-    #[arg(long, value_name = "PATH")]
+    #[arg(long, value_name = "FILE")]
     tape_save: Option<String>,
 
     /// Print progress on stderr while a URL is downloaded or a zip is
@@ -833,7 +838,7 @@ struct CommonArgs {
 
     /// Cap GUI render/update rate to this FPS value (e.g. 60 or 120).
     /// When omitted, `--no-vsync` defaults this to 60 FPS.
-    #[arg(long, conflicts_with = "headless", value_parser = clap::value_parser!(u32).range(1..))]
+    #[arg(value_name = "N", long, conflicts_with = "headless", value_parser = clap::value_parser!(u32).range(1..))]
     max_fps: Option<u32>,
 
     /// CRT-style post-processing shader applied to the emulated picture:
@@ -848,7 +853,7 @@ struct CommonArgs {
     /// nearest-neighbor look) if given neither here nor as `shader` in
     /// --config. `crt-royale` and `mame_hlsl` are not bundled (the passes
     /// would have to be ported).
-    #[arg(long, conflicts_with = "headless")]
+    #[arg(value_name = "NAME", long, conflicts_with = "headless")]
     shader: Option<String>,
 
     /// Window size at start-up, WIDTHxHEIGHT (for example 1440x1080). Without it the window opens at the first of 1440x1080,
@@ -861,7 +866,7 @@ struct CommonArgs {
     /// A frame drawn over the window's edges, like a RetroArch overlay: `off` (default), `default` (a television frame) or the
     /// path of a PNG whose screen area is transparent. Makes the window 16:9; the picture stays 4:3 inside it, also in
     /// fullscreen. Same as `bezel` in --config or a game config.
-    #[arg(long, conflicts_with = "headless")]
+    #[arg(value_name = "NAME", long, conflicts_with = "headless")]
     bezel: Option<String>,
 
     /// Overall strength of active --shader's effect (curvature/mask/bloom
@@ -1336,7 +1341,7 @@ fn machine_option_arg(info: &MachineOptionInfo) -> clap::Arg {
             arg = arg
                 .value_parser(clap::value_parser!(String))
                 .action(clap::ArgAction::Append)
-                .value_name("N=PATH")
+                .value_name("N=FILE")
                 .num_args(1);
         }
     }
@@ -2264,22 +2269,56 @@ fn resolve_app_settings(
 
 fn machine_option_value_hint(kind: &MachineOptionKind) -> String {
     match kind {
-        MachineOptionKind::Bool => "bool".to_string(),
+        MachineOptionKind::Bool => "true|false".to_string(),
         MachineOptionKind::Int { min, max } => match (min, max) {
-            (Some(lo), Some(hi)) => format!("int {lo}-{hi}"),
-            (Some(lo), None) => format!("int >= {lo}"),
-            (None, Some(hi)) => format!("int <= {hi}"),
-            (None, None) => "int".to_string(),
+            (Some(lo), Some(hi)) => format!("{lo}-{hi}"),
+            (Some(lo), None) => format!("N >= {lo}"),
+            (None, Some(hi)) => format!("N <= {hi}"),
+            (None, None) => "N".to_string(),
         },
-        MachineOptionKind::Text => "text".to_string(),
-        MachineOptionKind::Enum { choices } => format!("one of: {}", choices.join(", ")),
-        MachineOptionKind::File => "file path".to_string(),
+        MachineOptionKind::Text => "TEXT".to_string(),
+        MachineOptionKind::Enum { choices } => choices.join("|"),
+        MachineOptionKind::File => "FILE".to_string(),
         MachineOptionKind::FileSet {
             min_index,
             max_index,
         } => {
-            format!("repeatable N=path, N={min_index}-{max_index}")
+            format!("N=FILE, N={min_index}-{max_index}, repeatable")
         }
+    }
+}
+
+#[cfg(test)]
+mod value_name_tests {
+    use super::*;
+
+    #[test]
+    fn every_option_names_its_value() {
+        let cmd = <CommonArgs as clap::CommandFactory>::command();
+        for arg in cmd
+            .get_arguments()
+            .filter(|a| a.get_action().takes_values())
+        {
+            let named = arg.get_value_names().is_some() || !arg.get_possible_values().is_empty();
+            assert!(named, "--{} has no value name", arg.get_id());
+        }
+    }
+
+    #[test]
+    fn machine_option_hints_use_the_same_words_as_the_global_options() {
+        assert_eq!(machine_option_value_hint(&MachineOptionKind::File), "FILE");
+        assert_eq!(
+            machine_option_value_hint(&MachineOptionKind::Bool),
+            "true|false"
+        );
+        let set = MachineOptionKind::FileSet {
+            min_index: 1,
+            max_index: 15,
+        };
+        assert_eq!(
+            machine_option_value_hint(&set),
+            "N=FILE, N=1-15, repeatable"
+        );
     }
 }
 
