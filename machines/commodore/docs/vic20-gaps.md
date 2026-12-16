@@ -71,12 +71,12 @@ Validation executed:
   states; 60+120-frame continuation equals direct 180 frames. Reset retains the
   cartridge and restarts through the real KERNAL.
 - Disk increment: `cargo test --release -p c1541 -p drive-link -p vic20
-  -p vic20-family -p c64 -p c128` passed 169 tests, with 25 explicit
+  -p vic20-adapter -p c64 -p c128` passed 169 tests, with 25 explicit
   real-firmware ignores. Focused release Clippy with `-D warnings`, formatting,
   the dynamic Family build and all 38 real-firmware manifest cases passed.
   Additional real 1541 LOAD, dirty-media writeback and mid-transfer continuation
   checks cover both Regions and execution modes; details appear below.
-- Cassette increment: `cargo test --release -p c64-tape -p vic20 -p vic20-family -p c64`
+- Cassette increment: `cargo test --release -p c64-tape -p vic20 -p vic20-adapter -p c64`
   passed 129 tests, with 10 explicit real-drive ignores. The unchanged C64
   real-KERNAL cassette-load/save cases passed. Targeted release Clippy with
   `-D warnings`, format check and dynamic Family build passed.
@@ -85,7 +85,7 @@ Validation executed:
   Its existing Spectrum firmware-dependent bodies remained fixture-gated;
   those runner passes are not new Spectrum execution proof.
   That cassette-stage real-ROM VIC-20 manifest reported 30 passes and 3 known gaps.
-- `cargo test --release -p vic-i -p vic20 -p vic20-family`: 21 tests
+- `cargo test --release -p vic-i -p vic20 -p vic20-adapter`: 21 tests
   passed (8 Chip, 7 Machine, 6 Family), including the new reference-RMS
   regression, state continuation, malformed-state
   rejection, memory decode, timer visibility, interrupt routing, key combos,
@@ -105,7 +105,7 @@ Validation executed:
   software files. After making the existing ignored software folder available,
   `cargo test --release -p c64 --test real_1541 -- --ignored` passed all 10.
   Missing-file failures were not hidden or fixed with emulator changes.
-- The release Host loaded `vic20_family.dll` and discovered its
+- The release Host loaded `vic20_adapter.dll` and discovered its
   Options. Synthetic firmware programmed VIC video/audio and polled VIA2.
   All four PAL/NTSC x fast/accurate combinations executed successfully.
   Five PAL frames produced a 284x312 image and 4407 audio samples; five NTSC

@@ -1,5 +1,5 @@
 //! The gamepad layouts that ship with the program (`assets/controllers/layouts.toml`): which machine key each pad button
-//! presses, per machine family. They are the bottom layer of `PadBindings::resolve`; `[pads]` and `[machines.<id>.pads]`
+//! presses, per machine adapter. They are the bottom layer of `PadBindings::resolve`; `[pads]` and `[machines.<id>.pads]`
 //! in `retroclawd.toml` replace them button by button.
 
 use std::collections::{BTreeMap, HashMap};
@@ -91,7 +91,7 @@ mod tests {
 
     fn names(list: &[&str]) -> KeyNames {
         KeyNames {
-            machine: family_api::key_infos(list.iter().copied()),
+            machine: adapter_api::key_infos(list.iter().copied()),
             ..KeyNames::default()
         }
     }

@@ -794,7 +794,7 @@ impl Snes {
     pub fn set_pad(&mut self, port: usize, mask: u16) {
         self.sys.joy[port & 1] = mask;
     }
-    /// A host key by the family's name (`Joy1A`, `Joy2Start`...): false if unknown.
+    /// A host key by the adapter's name (`Joy1A`, `Joy2Start`...): false if unknown.
     pub fn set_key(&mut self, name: &str, pressed: bool) -> bool {
         let Some(rest) = name.strip_prefix("Joy") else {
             return false;

@@ -77,7 +77,7 @@ The repository is one cargo workspace:
 | Path | Holds |
 |---|---|
 | `apps/retroclawd` | the application (`rcd`, `rcdd`) |
-| `shared/` | the shared crates: `machine`, `family-api` (the typed machine protocol), the Z80, 6502 and 68000 cores, AY-3-8910, uPD765A, WD1770, `.dsk`, tape formats |
+| `shared/` | the shared crates: `machine`, `adapter-api` (the typed machine protocol), the Z80, 6502 and 68000 cores, AY-3-8910, uPD765A, WD1770, `.dsk`, tape formats |
 | `machines/<family>/` | `sinclair`, `amstrad`, `commodore`, `atari`, `amiga`, `sega`, `snk`, `nec`: machines, chips, formats, ROM tables (`firmware.toml`), documentation, scenario manifests; `roms/` and `software/` hold your own, git-ignored dumps |
 | `crates/` | app-only crates (configuration files, file loading, POK cheats) |
 | `rctools/` | the scenario runner and integration suites that drive `rcdd` (the command-line tools are their own project, see Tools) |
@@ -258,13 +258,13 @@ batch mode means it spins forever) -- `--max-cycles` caps it, or Ctrl+C.
   (`action = "chord"`, a list or `"none"`, plus `modifier`; `--hotkey` still wins) and `[pads]`/`[pads.1]`
   (`button = "machine key"`, plus `deadzone`). Each replaces only the actions / buttons it names
 - `--version` (`-V`) -- print the version, build number and git commit of retroclawd and of every machine family found, and exit; the
-  same lines head `--help`, and `--list-families` shows them per family. A line reads `retroclawd 0.1.0 build 39 (6bdc7515ff, 2026-10-17)`:
+  same lines head `--help`, and `--list-adapters` shows them per family. A line reads `retroclawd 0.1.0 build 39 (6bdc7515ff, 2026-10-17)`:
   the **build number** is the number of commits in the repository up to the one built from, the hash and date are that **commit**'s (the
   one that was pushed, once it has been), and `dirty` is added when tracked files differ from it. The host reports the retroclawd
   repository (every machine is linked into the same executable, so there is one build to report; `rcd -lm` lists the
   machines). Built without git, set `RC_BUILD_NUMBER`, `RC_GIT_COMMIT`, `RC_GIT_DATE` (and `RC_GIT_DIRTY=1`).
 - `--list-machine` (alias `-lm`) -- print discovered machine ids, grouped as home computers, consoles and (in `rcda`) arcade, and exit
-- `--list-families` (alias `-lf`) -- print discovered machine/debugger
+- `--list-adapters` (alias `-lf`) -- print discovered machine/debugger
   family libraries and exit (debugger entries include selector names and
   available options; machine entries include each machine's own declared
   options)
@@ -801,7 +801,7 @@ rcd cpc6128 --rom machines/amstrad/roms/cpc/cpc6128.rom --ram-banks 3 --rom-slot
 
 **Atari 8-bit (`atari-800`, `atari-800xl`, `atari-65xe`, `atari-130xe`)**
 
-The Atari Family's 8-bit machines (`atari_8bit_family`, linked in beside the ST family's). Required `--rom-os` is 10240 bytes on 800, 16384 on XL/XE;
+The Atari Family's 8-bit machines (`atari_8bit_adapter`, linked in beside the ST family's). Required `--rom-os` is 10240 bytes on 800, 16384 on XL/XE;
 optional `--rom-basic` is 8192 bytes.
 `--region pal|ntsc` and `--execution-mode fast|accurate` select real raster and
 instruction-batched/per-bus-cycle Chip clocks. The Machine reuses the shared NMOS
@@ -834,7 +834,7 @@ overlaps remain unverified. See `machines/atari/docs/atari800-gaps.md`.
 
 **Commodore VIC-20 (`vic20`)**
 
-The Commodore Family's VIC-20 (`vic20_family`, linked in like every machine) provides an NMOS 6502,
+The Commodore Family's VIC-20 (`vic20_adapter`, linked in like every machine) provides an NMOS 6502,
 VIC-I video/sound, two VIAs, keyboard/joystick, PAL/NTSC, expansion RAM, raw/PRG
 programs, debugger integration and save states. Required firmware flags are
 `--rom-basic`, `--rom-kernal` and `--rom-char`. `--ram-expansion` selects
@@ -895,7 +895,7 @@ See the Commodore Family README for fidelity limits and real-time media settings
 Debugger UI now supports reverse stepping, watches, conditional breakpoints, step-over, typed
 register editing, `.POK` trainer import, machine-provided Bitmap Explorer palettes/defaults, and
 ZRCP transport. Disassembly and the single-instruction assembler follow the CPU that runs (Z80 or
-6502, the C128 switches with its running CPU), with symbol names (see **Debugger symbols**). Machines run through `family-api`'s typed protocol and are linked into the program (no
+6502, the C128 switches with its running CPU), with symbol names (see **Debugger symbols**). Machines run through `adapter-api`'s typed protocol and are linked into the program (no
 libraries are loaded). See `TODO.md` for what is open and what is parked.
 
 ## Development
@@ -906,7 +906,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all
 ```
 
-The app's own tests use `crates/families/test-family`, a do-nothing machine; each machine has its own unit
+The app's own tests use `crates/adapters/test-adapter`, a do-nothing machine; each machine has its own unit
 tests. `cargo clippy` is not yet clean workspace-wide: about 135 lints from newer toolchains remain, nearly all
 `unsafe` blocks in old family-glue test modules (see `TODO.md`).
 

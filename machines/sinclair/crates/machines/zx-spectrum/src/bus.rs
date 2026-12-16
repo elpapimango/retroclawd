@@ -1444,7 +1444,7 @@ impl Bus for ZxSpectrumBus {
         }
         // FDC ports (0x2ffd/0x3ffd), Model::Spectrum2A3 only. Decode
         // assumed `port & 0xF002 == 0x2000`/`0x3000` by analogy with
-        // 0x1ffd's already-verified 0xF002 family -- NOT independently
+        // 0x1ffd's already-verified 0xF002 adapter -- NOT independently
         // verified against the +3 manual or a hardware test suite the
         // way 0x1ffd/0x7ffd were (see CREDITS.md).
         if let Some(fdc) = &mut self.fdc {

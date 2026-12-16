@@ -1,5 +1,5 @@
 //! `debug-gdb`: a GDB remote serial protocol stub on a localhost TCP port. It talks to the machine through the same
-//! `HostBridge` the other debuggers use, so it works for every machine: the register layout GDB sees is whatever the family
+//! `HostBridge` the other debuggers use, so it works for every machine: the register layout GDB sees is whatever the adapter
 //! reports (sent as a target description), memory is the machine's primary address space, and `s`, `c`, breakpoints (`Z0`/`Z1`),
 //! `g`/`G`/`p`/`P`, `m`/`M` and the break byte (0x03) are supported. Watchpoints and multiple threads are not.
 //!
@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use family_api::{DebugValue, NamedValue};
+use adapter_api::{DebugValue, NamedValue};
 
 use super::api::{
     DebuggerHostCommand, DebuggerHostRequest, DebuggerHostResponse, DebuggerInfo,

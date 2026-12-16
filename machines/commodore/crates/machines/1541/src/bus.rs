@@ -76,8 +76,8 @@ impl DriveModel {
         }
     }
 
-    /// Whether this is a 1570/1571 (the 32K-ROM, CIA-bearing family).
-    pub const fn is_1571_family(self) -> bool {
+    /// Whether this is a 1570/1571 (the 32K-ROM, CIA-bearing adapter).
+    pub const fn is_1571_adapter(self) -> bool {
         !matches!(self, DriveModel::C1541)
     }
 
@@ -373,7 +373,7 @@ impl C1541Bus {
     /// 1570/1571 VIA1 Port A inputs: the byte-ready level and the track-0
     /// sensor (the other pins read 0, as VICE's `read_pra`).
     pub(crate) fn refresh_via1_port_a(&mut self) {
-        if !self.model.is_1571_family() {
+        if !self.model.is_1571_adapter() {
             self.via1.set_external_port_a(0xFF);
             return;
         }
@@ -390,7 +390,7 @@ impl C1541Bus {
     /// Applies VIA1 Port A's output bits to the 1570/1571 hardware: head
     /// select, 2 MHz clock, fast serial direction.
     fn sync_via1_port_a_outputs(&mut self) {
-        if !self.model.is_1571_family() {
+        if !self.model.is_1571_adapter() {
             return;
         }
         let pa = self.via1.effective_port_a();
@@ -408,13 +408,13 @@ impl C1541Bus {
     }
 
     fn peek(&self, addr: u16) -> u8 {
-        let family = self.model.is_1571_family();
+        let adapter = self.model.is_1571_adapter();
         match addr {
             0x0000..=0x07FF => self.ram[addr as usize],
-            0x0800..=0x0FFF if family => self.ram[(addr & 0x07FF) as usize],
+            0x0800..=0x0FFF if adapter => self.ram[(addr & 0x07FF) as usize],
             VIA1_BASE..=VIA1_END => self.via1.peek((addr & 0x0F) as u8),
             VIA2_BASE..=VIA2_END => self.via2.peek((addr & 0x0F) as u8),
-            CIA_BASE..=CIA_END if family => self.cia.peek((addr & 0x0F) as u8),
+            CIA_BASE..=CIA_END if adapter => self.cia.peek((addr & 0x0F) as u8),
             _ if addr >= self.model.rom_base() => self.rom[(addr - self.model.rom_base()) as usize],
             // Real hardware's own address decode in this unmapped gap
             // isn't modeled (see this module's own doc comment) --
@@ -431,10 +431,10 @@ impl Bus for C1541Bus {
     // same real hardware fact `c64::bus::C64Bus` already established.
 
     fn read(&mut self, addr: u16) -> u8 {
-        let family = self.model.is_1571_family();
+        let adapter = self.model.is_1571_adapter();
         match addr {
             0x0000..=0x07FF => self.ram[addr as usize],
-            0x0800..=0x0FFF if family => self.ram[(addr & 0x07FF) as usize],
+            0x0800..=0x0FFF if adapter => self.ram[(addr & 0x07FF) as usize],
             VIA1_BASE..=VIA1_END => {
                 self.refresh_via1_port_a();
                 self.via1.read((addr & 0x0F) as u8)
@@ -448,17 +448,17 @@ impl Bus for C1541Bus {
                 }
                 value
             }
-            CIA_BASE..=CIA_END if family => self.cia.read((addr & 0x0F) as u8),
+            CIA_BASE..=CIA_END if adapter => self.cia.read((addr & 0x0F) as u8),
             _ if addr >= self.model.rom_base() => self.rom[(addr - self.model.rom_base()) as usize],
             _ => 0xFF,
         }
     }
 
     fn write(&mut self, addr: u16, val: u8) {
-        let family = self.model.is_1571_family();
+        let adapter = self.model.is_1571_adapter();
         match addr {
             0x0000..=0x07FF => self.ram[addr as usize] = val,
-            0x0800..=0x0FFF if family => self.ram[(addr & 0x07FF) as usize] = val,
+            0x0800..=0x0FFF if adapter => self.ram[(addr & 0x07FF) as usize] = val,
             VIA1_BASE..=VIA1_END => {
                 self.via1.write((addr & 0x0F) as u8, val);
                 if matches!(addr & 0x0F, 0x01 | 0x03 | 0x0F) {
@@ -473,7 +473,7 @@ impl Bus for C1541Bus {
                 }
                 self.sync_disk_control();
             }
-            CIA_BASE..=CIA_END if family => self.cia.write((addr & 0x0F) as u8, val),
+            CIA_BASE..=CIA_END if adapter => self.cia.write((addr & 0x0F) as u8, val),
             // ROM writes and the unmapped gap both silently drop, same
             // convention every other machine's own ROM-window write
             // already follows.
@@ -592,7 +592,7 @@ impl C1541 {
     /// Mounts a double-sided `.d71` (a 1571 reads both sides; a 1570 only
     /// the first, and a 1541 cannot read the format at all).
     pub fn attach_d71(&mut self, disk: d71::D71) -> Result<(), String> {
-        if !self.bus.model.is_1571_family() {
+        if !self.bus.model.is_1571_adapter() {
             return Err("a 1541 cannot read .d71 images (use a 1570 or 1571)".to_string());
         }
         self.bus.attach_disk(crate::disk::Medium::D71(disk));
@@ -634,7 +634,7 @@ impl Machine for C1541 {
         // before VIA2's own timer tick below, so a same-step-enabled CA1
         // interrupt is visible to that same call's own IFR/IER check --
         // see `C1541Bus::tick_disk`'s own doc comment.
-        if self.bus.model.is_1571_family() && self.bus.cia.tick(cycles as u8) {
+        if self.bus.model.is_1571_adapter() && self.bus.cia.tick(cycles as u8) {
             self.cpu.request_irq();
         }
         if self.bus.tick_disk(cycles) {

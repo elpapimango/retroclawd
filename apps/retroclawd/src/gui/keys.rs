@@ -5,10 +5,10 @@
 //! binding): `host key or chord = "machine key"`, a list of machine keys
 //! (pressed together), or `"none"` (the key does nothing). Host chords are
 //! the same syntax as hotkeys (`semicolon`, `shift+2`, `ctrl+f1`); machine key
-//! names are checked at startup against the names the machine family reports
+//! names are checked at startup against the names the machine adapter reports
 //! (`MachineProfile::key_names`), so a typo is an error listing the valid
 //! names. A host key with no binding sends its own name (`KeyA`,
-//! `ArrowLeft`, ...), which is what every family understands natively.
+//! `ArrowLeft`, ...), which is what every adapter understands natively.
 //!
 //! `KeyRouter` is the Bevy-free part: given the keyboard state once per
 //! frame it returns the machine key events to send. It remembers what each key
@@ -23,11 +23,11 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
+use adapter_api::MachineKeyInfo;
 use app_config::{AppConfig, OneOrMany};
 use bevy::input::ButtonInput;
 use bevy::input::keyboard::KeyCode;
 use bevy::prelude::Resource;
-use family_api::MachineKeyInfo;
 
 use super::hotkeys::{
     ALT_KEYS, CTRL_KEYS, Chord, HotkeyState, Hotkeys, META_KEYS, SHIFT_KEYS, key_display_name,
@@ -35,7 +35,7 @@ use super::hotkeys::{
 };
 
 /// The arrow keys also hold the machine's Shift: the ZX81/Spectrum cursor
-/// keys are Shift+5..8 and every machine family's key handler implements the
+/// keys are Shift+5..8 and every machine adapter's key handler implements the
 /// machine-specific half (unchanged from before bindings existed).
 const SHIFT_SOURCE_ARROWS: [KeyCode; 4] = [
     KeyCode::ArrowLeft,
@@ -207,7 +207,7 @@ enum CharKind {
 }
 
 /// Which machine key each typed ASCII character is, built from the key list
-/// the family reports: `KeyA`..`KeyZ` for letters, `Digit0`..`Digit9` for
+/// the adapter reports: `KeyA`..`KeyZ` for letters, `Digit0`..`Digit9` for
 /// digits, and the `chars` each other key declares.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct SymbolMap {
@@ -320,7 +320,7 @@ pub(crate) struct KeyBindings {
 
 impl KeyBindings {
     /// Builds the table from `[keys]` then `[machines.<machine>.keys]`.
-    /// `names` is the machine's reported key list; empty means the family
+    /// `names` is the machine's reported key list; empty means the adapter
     /// does not report names, and values pass through unchecked. A binding on
     /// a chord that is also a (ungated) hotkey is an error -- the hotkey would
     /// swallow the key before the binding ever saw it.
@@ -825,7 +825,7 @@ mod tests {
     use super::*;
 
     fn info(names: &[&str]) -> Vec<MachineKeyInfo> {
-        family_api::key_infos(names.iter().copied())
+        adapter_api::key_infos(names.iter().copied())
     }
 
     fn cfg(text: &str) -> AppConfig {
@@ -921,7 +921,7 @@ mod tests {
     }
 
     #[test]
-    fn aliases_in_the_config_resolve_to_the_families_own_names() {
+    fn aliases_in_the_config_resolve_to_the_adapters_own_names() {
         let names = vec![
             MachineKeyInfo::with_aliases("SymShift", &["symbol_shift"]),
             MachineKeyInfo::new("KeyA"),
@@ -1195,7 +1195,7 @@ mod tests {
     }
 
     #[test]
-    fn a_family_without_key_names_passes_values_through() {
+    fn an_adapter_without_key_names_passes_values_through() {
         let bindings = KeyBindings::resolve(
             &cfg("[keys]\nq = \"Anything\""),
             "m",
@@ -1213,7 +1213,7 @@ mod tests {
     // ---- symbolic layout -------------------------------------------------
 
     fn spectrum_like() -> Vec<MachineKeyInfo> {
-        let mut infos = family_api::key_infos([
+        let mut infos = adapter_api::key_infos([
             "KeyA",
             "KeyZ",
             "KeyY",
@@ -1227,7 +1227,7 @@ mod tests {
             "Semicolon",
             "Space",
         ]);
-        family_api::set_key_chars(
+        adapter_api::set_key_chars(
             &mut infos,
             &[
                 ("Exclamation", "!"),
@@ -1285,7 +1285,7 @@ mod tests {
             ]
             .map(String::from),
         );
-        family_api::key_infos(names.iter().map(String::as_str))
+        adapter_api::key_infos(names.iter().map(String::as_str))
     }
 
     fn shipped_router(language: &str) -> KeyRouter {
@@ -1334,8 +1334,8 @@ mod tests {
         // The 8-bit Ataris declare a key for every ASCII punctuation mark, so the symbolic layout types whatever
         // character the OS layout produced, AltGr or the ISO key included.
         let mut names =
-            family_api::key_infos(["KeyQ", "Minus", "At", "Backslash", "Pipe", "ShiftLeft"]);
-        family_api::set_key_chars(
+            adapter_api::key_infos(["KeyQ", "Minus", "At", "Backslash", "Pipe", "ShiftLeft"]);
+        adapter_api::set_key_chars(
             &mut names,
             &[
                 ("At", "@"),
@@ -1583,7 +1583,7 @@ mod tests {
     }
 
     fn letters_router() -> KeyRouter {
-        let names = family_api::key_infos(["KeyA", "KeyE", "KeyS"]);
+        let names = adapter_api::key_infos(["KeyA", "KeyE", "KeyS"]);
         let bindings =
             KeyBindings::resolve(&cfg(""), "m", &KeyNames::only(&names), &defaults(), &[]).unwrap();
         KeyRouter::new(bindings).with_layout(Layout::Symbolic, SymbolMap::from_names(&names))
@@ -1626,7 +1626,7 @@ mod tests {
     #[test]
     fn a_several_letter_character_the_machine_cannot_spell_stays_positional() {
         // `ß` needs an S key; a machine without one falls back to the physical key's own name.
-        let names: Vec<MachineKeyInfo> = family_api::key_infos(["KeyA"]);
+        let names: Vec<MachineKeyInfo> = adapter_api::key_infos(["KeyA"]);
         let bindings =
             KeyBindings::resolve(&cfg(""), "m", &KeyNames::only(&names), &defaults(), &[]).unwrap();
         let mut r =
@@ -1668,8 +1668,8 @@ mod tests {
     fn the_iso_key_left_of_z_types_its_character_and_can_be_bound() {
         // A German keyboard: the extra key types `<`, which is the machine's LessThan (declared below).
         let names = {
-            let mut infos = family_api::key_infos(["LessThan", "Semicolon"]);
-            family_api::set_key_chars(&mut infos, &[("LessThan", "<"), ("Semicolon", ";")]);
+            let mut infos = adapter_api::key_infos(["LessThan", "Semicolon"]);
+            adapter_api::set_key_chars(&mut infos, &[("LessThan", "<"), ("Semicolon", ";")]);
             infos
         };
         let build = |text: &str| {

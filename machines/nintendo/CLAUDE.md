@@ -1,8 +1,8 @@
 # Nintendo family (NES and SNES)
 
 `machines/nintendo` holds two machines, each with a machine crate and a family crate linked into the program by the `nintendo`
-cargo feature (part of `console`): `nes` (`crates/machines/nes`, `crates/families/nes-family`) and `snes`
-(`crates/machines/snes`, `crates/families/snes-family`). Decisions and their reasons: `docs/decisions/nes-snes.md`. Current
+cargo feature (part of `console`): `nes` (`crates/machines/nes`, `crates/adapters/nes-adapter`) and `snes`
+(`crates/machines/snes`, `crates/adapters/snes-adapter`). Decisions and their reasons: `docs/decisions/nes-snes.md`. Current
 results, open items and bench: `STATUS.md`, `docs/bench/nes-snes.md`. Hashes of the media the tests use: `media.toml`.
 
 Clean room: written from public documentation (nesdev, Fullsnes, SNES dev wiki, datasheets) and test ROMs. Mesen (NES) and

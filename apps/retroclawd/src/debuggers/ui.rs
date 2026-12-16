@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use family_api::{DebugValue, NamedValue};
+use adapter_api::{DebugValue, NamedValue};
 use tiny_http::{Header, Method, Response, Server};
 
 use super::api::{
@@ -138,10 +138,10 @@ struct StateResponse {
     last_event: Option<String>,
     disassembly: Vec<DisasmLineResponse>,
     following_pc: bool,
-    bitmap_palette: Vec<family_api::BitmapPaletteColor>,
-    bitmap_defaults: Option<family_api::BitmapExplorerDefaults>,
-    port_breakpoints: Vec<family_api::PortWatchSpec>,
-    last_port_hit: Option<family_api::PortHitInfo>,
+    bitmap_palette: Vec<adapter_api::BitmapPaletteColor>,
+    bitmap_defaults: Option<adapter_api::BitmapExplorerDefaults>,
+    port_breakpoints: Vec<adapter_api::PortWatchSpec>,
+    last_port_hit: Option<adapter_api::PortHitInfo>,
     source_line: Option<String>,
 }
 
@@ -309,7 +309,7 @@ fn spawn_server(
     let stop_thread = stop.clone();
 
     let join = thread::Builder::new()
-        .name("debug-ui-family".into())
+        .name("debug-ui-adapter".into())
         .spawn(move || {
             while !stop_thread.load(Ordering::Relaxed) {
                 match server.recv_timeout(Duration::from_millis(200)) {

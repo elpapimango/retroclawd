@@ -2,7 +2,7 @@
 
 Commodore (VIC-20, C64, C128 and the 1541/1570/1571/1581 drives) emulation for [retroclawd](https://github.com/elpapimango/retroclawd), split out of the main repository.
 The machine logic lives here; the retroclawd application links none of it. It loads the
-shared libraries this workspace builds (`vic20_family`, `c64_family`, `c128_family`) at run time.
+shared libraries this workspace builds (`vic20_adapter`, `c64_adapter`, `c128_adapter`) at run time.
 
 ## Machines
 
@@ -85,13 +85,13 @@ cargo build --release --workspace
 ```
 
 produces, in `target/release/`, one library per machine
-(`lib<id>_family.so`, `<id>_family.dll`, `lib<id>_family.dylib`).
+(`lib<id>_adapter.so`, `<id>_adapter.dll`, `lib<id>_adapter.dylib`).
 Put them in the `families/` folder next to the `retroclawd` executable (or point
 `RETROCLAWD_MACHINE_PLUGIN_DIRS` at the folder) and run `retroclawd <machine> ...`.
 
 ## Shared code
 
-Everything that is not specific to this family -- `machine`, `family-api`, the `z80`/`mos6502` cores and the
+Everything that is not specific to this family -- `machine`, `adapter-api`, the `z80`/`mos6502` cores and the
 chips/formats several families use -- comes from
 [`retroclawd-crates`](https://github.com/elpapimango/retroclawd-crates) as a git dependency pinned to the commit
 `30bbca84f53177148c6ed4ae2b37597747dec654` (the `git = ..., rev = ...` entries in each crate's `Cargo.toml`). To move to a newer commit, run
@@ -131,9 +131,9 @@ software relative to `CARGO_MANIFEST_DIR/../../../`.
 - `crates/machines/c128`
 - `crates/machines/1541`
 - `crates/machines/drive-link`
-- `crates/families/c64-family`
-- `crates/families/vic20-family`
-- `crates/families/c128-family`
+- `crates/adapters/c64-adapter`
+- `crates/adapters/vic20-adapter`
+- `crates/adapters/c128-adapter`
 - `crates/plugin-dlls/c64`
 - `crates/plugin-dlls/vic20`
 - `crates/plugin-dlls/c128`

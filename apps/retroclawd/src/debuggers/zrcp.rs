@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use family_api::{DebugValue, NamedValue};
+use adapter_api::{DebugValue, NamedValue};
 
 use super::api::{
     DebuggerHostCommand, DebuggerHostRequest, DebuggerHostResponse, DebuggerInfo,
@@ -1199,7 +1199,7 @@ fn run_until_event(
 }
 
 /// `OUT (0x7F00),0x8D` / `IN (0xF400) -> 0xFF`.
-fn host_format_port_hit(hit: &family_api::PortHitInfo) -> String {
+fn host_format_port_hit(hit: &adapter_api::PortHitInfo) -> String {
     if hit.write {
         format!("OUT ({:04X}H),{:02X}H", hit.port, hit.value)
     } else {
@@ -1386,7 +1386,7 @@ fn spawn_server(
     let stop_thread = stop.clone();
 
     let join = thread::Builder::new()
-        .name("debug-zrcp-family".into())
+        .name("debug-zrcp-adapter".into())
         .spawn(move || {
             while !stop_thread.load(Ordering::Relaxed) {
                 match listener.accept() {
@@ -2390,10 +2390,10 @@ fn handle_command(
             }
         }
         "get-paging-state" => {
-            // No `machine_id` gate -- any machine family whose `"overlay"`
+            // No `machine_id` gate -- any machine adapter whose `"overlay"`
             // chip has fields answers with real paging text (ZX Spectrum's
             // `memory_summary`/CPC's richer telemetry among them, see each
-            // family's own `generic_overlay_chip_snapshot`/
+            // adapter's own `generic_overlay_chip_snapshot`/
             // `overlay_chip_snapshot`); one with nothing to report (ZX81,
             // C64) gets the same "not available" reply as before, decided
             // by whether the host actually found any fields rather than by
@@ -2815,7 +2815,7 @@ pub(super) fn start(
 mod tests {
     use super::super::api::DebuggerHistoryEntry;
     use super::*;
-    use family_api::RegisterField;
+    use adapter_api::RegisterField;
 
     fn parse_hex_bytes_accepts_compact_and_spaced_forms() {
         assert_eq!(parse_hex_bytes("A0FF").unwrap(), vec![0xA0, 0xFF]);
@@ -3013,12 +3013,14 @@ mod tests {
                                 .port_breakpoints
                                 .retain(|w| !(w.port == port && w.mask == mask));
                             if on_read || on_write {
-                                host.state.port_breakpoints.push(family_api::PortWatchSpec {
-                                    port,
-                                    mask,
-                                    on_read,
-                                    on_write,
-                                });
+                                host.state
+                                    .port_breakpoints
+                                    .push(adapter_api::PortWatchSpec {
+                                        port,
+                                        mask,
+                                        on_read,
+                                        on_write,
+                                    });
                             }
                             DebuggerHostResponse::Ack
                         }
@@ -3331,7 +3333,7 @@ mod tests {
     fn run_ignores_the_stale_paused_snapshot_until_the_resume_lands() {
         let paused_at_hit = {
             let mut state = fake_state(true, 0x400B);
-            state.last_port_hit = Some(family_api::PortHitInfo {
+            state.last_port_hit = Some(adapter_api::PortHitInfo {
                 port: 0xBC00,
                 value: 0,
                 write: true,
@@ -3356,7 +3358,7 @@ mod tests {
             soon
         ));
         let mut other_hit = paused_at_hit.clone();
-        other_hit.last_port_hit = Some(family_api::PortHitInfo {
+        other_hit.last_port_hit = Some(adapter_api::PortHitInfo {
             port: 0x7F10,
             value: 0x10,
             write: true,
@@ -4170,7 +4172,7 @@ mod tests {
             },
         ];
         fake.state.reverse_depth = 16;
-        fake.state.registers = vec![family_api::RegisterField {
+        fake.state.registers = vec![adapter_api::RegisterField {
             bank: "main".to_string(),
             name: "SP".to_string(),
             value: 0x0100,

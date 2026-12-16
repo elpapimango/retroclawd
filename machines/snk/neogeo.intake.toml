@@ -17,7 +17,7 @@ note = "Both Cores exist in shared/ (the Atari ST and the Mega Drive use them). 
 [chips]
 new = ["LSPC2-A2 video processor (sprites, fix layer, auto-animation, timer interrupts)", "YM2610 (FM + SSG + ADPCM-A + ADPCM-B)", "NEO-ZMC2 Z80 bank controller", "NEO-GRC/NEO-BUF memory and palette logic as needed", "uPD4990A real-time clock", "memory card and backup RAM"]
 reuse_candidates = ["ym2612 (same FM operator pipeline family; the YM2610 has four operators on four channels, different register map)", "ay-3-8910 SSG part of the YM2610", "sn76489 not used"]
-placement = "All of them stay in this Family (retroclawd-snk); the YM2610 may borrow the operator pipeline from the Sega Family's ym2612 only through a shared crate, never by a cross-Family path dependency."
+placement = "All of them stay in this Family (retroclawd-snk); the YM2610 may borrow the operator pipeline from the Sega Family's ym2612 only through a shared crate, never by a cross-Adapter path dependency."
 verified_absent = "No LSPC, YM2610, uPD4990 or ADPCM implementation exists in shared/ or the families."
 
 [reference]

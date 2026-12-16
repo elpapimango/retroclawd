@@ -1,4 +1,4 @@
-//! Save states: the `RCST` envelope (the shape the other families use) around a bincode payload of what changes while the
+//! Save states: the `RCST` envelope (the shape the other adapters use) around a bincode payload of what changes while the
 //! machine runs: both processors, the work RAM, battery RAM, the picture unit, the sound unit with its 64 KB and the DSP, the
 //! DMA channels and the bus registers. The cartridge ROM is not saved: a state carries a CRC of it (and of the mapping) and
 //! loads only into the same cartridge. The controllers' buttons are the host's and stay as they are. The input is untrusted:

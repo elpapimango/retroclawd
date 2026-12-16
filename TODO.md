@@ -117,9 +117,9 @@ machines where it was measured, except on the smallest ones (item 11).
 - **HELD (owner, 2026-12-12): the JIT and the emulation-thread redesign.** "Much later; so many other smaller things to close first."
 - **NEEDS OWNER: submit the 17 firmware files RetroBIOS lacks** (`docs/firmware.md`, end of the file) to `bios/Manufacturer/Console/`; rerun
   `rctools/scripts/firmware_registry.py` when a machine gets new firmware.
-- **NEEDS OWNER: what "family" means.** The code calls the unit that links machines together a "family" (`MachineFamily`, `*-family` crates), so the ZX81 or
-  the NES is a family of one; the owner thinks Sinclair is the family and the ZX81 a machine in it. Settle the words before any rename (archive,
-  "Brainstorm: what family means").
+- **DONE 2026-12-15: what "family" means.** Family is the maker or product line (`machines/<family>/`; Amiga its own, a single-machine maker such as SNK or NEC is a family too);
+  the crate unit that answers the host is an Adapter (`MachineAdapter`, `crates/adapters/<machine>-adapter`, `adapters.rs`, `--list-adapters`; `--list-families` and `-lf` still work). `GLOSSARY.md` has both. The
+  per-machine `CLAUDE.md`/`README.md`/`TODO.md` files still say "family" in places; where they mean the maker that is now right, where they meant the crate unit it is to be fixed as the files are touched.
 - **BLOCKED: 68k stage 4** (the 68010-040 inside the exact 68000 engine) needs a 68020 timing oracle (PUAE probes cover the A1200 only; SingleStepTests has
   the 68000 only). `retroclawd-core/docs/decisions/rc-68k.md`.
 - **PARKED, each with its reason in the archive ("Parked, and why"):** Atari 8-bit fast-mode Acid800 (batching by design); Atari STE P29/P34 (Hatari counts

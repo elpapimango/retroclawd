@@ -4,8 +4,8 @@ use bevy::audio::AddAudioSource;
 use bevy::prelude::*;
 use bevy::window::{MonitorSelection, Window, WindowMode, WindowPlugin};
 
+use crate::adapter_bridge::HostedMachine;
 use crate::emu_thread;
-use crate::family_bridge::HostedMachine;
 
 mod audio;
 pub(crate) mod bezel;
@@ -137,7 +137,7 @@ fn log_window_close_requests(
 /// mode (at the current monitor's own resolution) instead of windowed.
 /// Either way, F11 toggles fullscreen live (see `window::toggle_fullscreen`),
 /// and F12 resets the emulated machine (see `input::reset_hotkey`) -- F1/F3/
-/// F5/F7 are real C64 function keys (`c64-family`), but F11/F12
+/// F5/F7 are real C64 function keys (`c64-adapter`), but F11/F12
 /// are free on every machine this app supports, so neither collides with
 /// an emulated key the way a toggle on, say, a letter key would.
 ///
@@ -160,9 +160,9 @@ fn log_window_close_requests(
 /// boot helper + delayed follow-up "any key" pulse, or `RUN"DISC"` for
 /// disk), after a short firmware-boot delay.
 ///
-/// `debugger_list` lists debugger family selectors/options requested by
+/// `debugger_list` lists debugger selectors/options requested by
 /// `--debugger` CLI arguments. When non-empty, `run_gui` asks the host bridge
-/// to load/start every selected debugger family concurrently.
+/// to load/start every selected debugger concurrently.
 /// `app_settings` carries the already-resolved `--shader`/`--config`
 /// settings (see `crate::AppSettings`'s own doc comment) -- shader source
 /// text is resolved before this function is ever called, so a bad custom
@@ -230,13 +230,13 @@ pub fn run_gui(
 
     // Any debugger selector in `--debugger` enables emu-thread diagnostics, and
     // every selector -- `debug-log` included -- is launched through the
-    // family bridge. (An earlier version filtered `debug-log` out on the
+    // adapter bridge. (An earlier version filtered `debug-log` out on the
     // assumption `main.rs` installed a host-side tracing sink for it; that
-    // sink was removed, so the family never started and `--debugger
+    // sink was removed, so the adapter never started and `--debugger
     // debug-log:...` produced neither a file nor stdout output.)
     let debugger_enabled = !debugger_list.is_empty();
     #[cfg(feature = "debug")]
-    let debugger_family_launches = debugger_list;
+    let debugger_adapter_launches = debugger_list;
 
     // Moves `machine` onto its own thread -- see `emu_thread`'s own doc
     // comment. `handle` is a plain local, not an ECS resource: `app.run()`
@@ -249,7 +249,7 @@ pub fn run_gui(
     );
     overlay_state.version_text = crate::version::overlay_text(
         machine_id,
-        crate::family_bridge::startup_report().ok().as_ref(),
+        crate::adapter_bridge::startup_report().ok().as_ref(),
     );
     let handle = emu_thread::spawn(
         machine,
@@ -284,38 +284,38 @@ pub fn run_gui(
     // underscore since nothing reads it again -- it's held purely for this
     // drop-order side effect.
     #[cfg(feature = "debug")]
-    let _debugger_family_handles = if debugger_family_launches.is_empty() {
+    let _debugger_adapter_handles = if debugger_adapter_launches.is_empty() {
         Vec::new()
     } else {
         match crate::debuggers::start_debuggers(
             crate::debuggers::LaunchOptions {
-                selections: debugger_family_launches,
+                selections: debugger_adapter_launches,
             },
             handle
                 .debugger_commands
                 .clone()
-                .expect("debugger_commands set when debugger families are enabled"),
+                .expect("debugger_commands set when debuggers are enabled"),
             handle
                 .debugger_state
                 .clone()
-                .expect("debugger_state set when debugger families are enabled"),
+                .expect("debugger_state set when debuggers are enabled"),
             machine_id.to_string(),
         ) {
-            Ok(families) => {
-                for family in &families {
+            Ok(adapters) => {
+                for adapter in &adapters {
                     tracing::info!(
                         target: "retroclawd.debugger",
                         "debugger started: selector={}",
-                        family.selector
+                        adapter.selector
                     );
-                    if let Some(url) = &family.web_url {
+                    if let Some(url) = &adapter.web_url {
                         tracing::info!(target: "retroclawd.debugger", "debugger UI: {url}");
                     }
-                    if let Some(addr) = &family.dezog_addr {
+                    if let Some(addr) = &adapter.dezog_addr {
                         tracing::info!(target: "retroclawd.debugger", "debugger TCP: {addr}");
                     }
                 }
-                families
+                adapters
             }
             Err(e) => {
                 eprintln!("failed to start debugger: {e}");

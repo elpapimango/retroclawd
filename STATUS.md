@@ -86,7 +86,7 @@ and no pull request is opened.
 # STATUS: Sega Master System and Game Gear (branch `master-system`, 2026-12-11)
 
 Decisions with their reasons: `docs/decisions/master-system.md`. Facts: `machines/sega/docs/sms-facts.md`. Bench: `docs/bench/master-system.md`.
-Scripts: `machines/sega/scenarios/sms/`. Ids: `sega-master-system`, `sega-game-gear` (`sms-family`, `sms`, `sms-vdp`).
+Scripts: `machines/sega/scenarios/sms/`. Ids: `sega-master-system`, `sega-game-gear` (`sms-adapter`, `sms`, `sms-vdp`).
 
 ## Reference (black box, libretro through `tests/refharness`; never read, decompiled or copied)
 
@@ -96,7 +96,7 @@ Scripts: `machines/sega/scenarios/sms/`. Ids: `sega-master-system`, `sega-game-g
 
 ## What passes
 
-- Crates: `sms-vdp` 14 tests, `sn76489` 11, `sms` 20, `sms-family` 5. fmt, clippy `-D warnings` (with and without `--features debug`) and `cargo test --workspace --features debug` (2527 tests) pass.
+- Crates: `sms-vdp` 14 tests, `sn76489` 11, `sms` 20, `sms-adapter` 5. fmt, clippy `-D warnings` (with and without `--features debug`) and `cargo test --workspace --features debug` (2527 tests) pass.
 - Pictures against the reference at frames 120, 400 and 900 with no BIOS: Master System 160 of 259 games identical, Game Gear 185 of 246.
 - Smoke cases `sms-alexkidd` and `gg-axbattler` (recorded hashes, pictures looked at).
 - Bench: about 31x real time on both machines, worst frame 1.4 ms (target: 60 fps, worst frame under 16 ms).

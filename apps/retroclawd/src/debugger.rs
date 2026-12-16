@@ -1,5 +1,5 @@
 //! Shared vocabulary the emu thread (`emu_thread.rs`) and the debugger
-//! family runtime threads speak -- owned by neither, same reasoning as
+//! runtime threads speak -- owned by neither, same reasoning as
 //! `any_machine.rs` being a shared type both `main.rs` and `gui/mod.rs` import.
 //! `gui/mod.rs` import. Mirrors two patterns `emu_thread.rs` already
 //! established: `AudioQueue`/`FrameBuffer`/`DebugSnapshotHandle`'s
@@ -11,13 +11,13 @@ use std::collections::{BTreeMap, VecDeque};
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
-use bevy::input::keyboard::KeyCode;
-use family_api::{
+use adapter_api::{
     BitmapExplorerDefaults, BitmapPaletteColor, ChipSnapshot, CpuFamily, PortHitInfo, PortWatchSpec,
 };
+use bevy::input::keyboard::KeyCode;
 
-use crate::family_bridge::HostedMachine;
-/// One-way commands from debugger family runtime threads into the emu thread,
+use crate::adapter_bridge::HostedMachine;
+/// One-way commands from debugger runtime threads into the emu thread,
 /// drained with `try_recv()` at the top of every `emu_thread::tick` call
 /// before stepping -- mirrors `EmuThreadHandle::input_tx`'s existing shape
 /// exactly. Every variant is small and owned (no borrows) so it can cross
@@ -86,7 +86,7 @@ pub(crate) enum DebuggerCommand {
     },
     /// Reply channel carries the real success/failure of the write (unlike
     /// `Poke`, which is fire-and-forget) -- `write_memory_space` delegates
-    /// entirely to the machine family's own `MachineCommand::WriteMemory`
+    /// entirely to the machine adapter's own `MachineCommand::WriteMemory`
     /// handler to decide whether the requested bank/space is supported, so
     /// this needs a way to report a genuine rejection back to the caller
     /// rather than silently ack-ing a write that never actually landed.
@@ -129,15 +129,15 @@ pub(crate) enum DebuggerCommand {
     SetDisassemblyLineCount(u16),
     ResetTimingPartial,
     GetTimingCounters(Sender<DebuggerTimingCounters>),
-    /// Whatever the machine family's generic `chip_id: "overlay"` snapshot
+    /// Whatever the machine adapter's generic `chip_id: "overlay"` snapshot
     /// currently carries, verbatim -- no fixed field-name expectations, see
     /// `HostedMachine::overlay_diagnostic_snapshot`'s own doc comment. Not
     /// CPC-specific despite feeding ZRCP's `get-paging-state` command and
     /// `--debug`'s diagnostic log -- any machine's `"overlay"` chip answers
-    /// it (mirrors `family_api::DebuggerHostCommand::GetOverlaySnapshot`,
+    /// it (mirrors `adapter_api::DebuggerHostCommand::GetOverlaySnapshot`,
     /// renamed from `GetCpcIoSnapshot` alongside this).
     GetOverlaySnapshot(Sender<Option<ChipSnapshot>>),
-    /// One-shot reply channel: the family's HTTP route handler waits briefly
+    /// One-shot reply channel: the debugger's HTTP route handler waits briefly
     /// (bounded by a timeout on its own side) for `Machine::save_state`'s
     /// bytes back. The only genuine request/response pair in this module.
     SaveState(Sender<Vec<u8>>),
@@ -252,7 +252,7 @@ pub(crate) struct DebuggerState {
     pub(crate) reverse_depth: usize,
     pub(crate) last_event: Option<String>,
     /// Disassembly of a fixed number of instructions starting at `pc` --
-    /// computed here (not in family web routes) since only the emu thread has
+    /// computed here (not in debugger web routes) since only the emu thread has
     /// `Machine::read_memory` access.
     /// (addr, raw bytes, mnemonic text) per line.
     pub(crate) disassembly: Vec<(Addr, Vec<u8>, String)>,
@@ -305,7 +305,7 @@ pub(crate) type DebuggerStateHandle = Arc<Mutex<DebuggerState>>;
 const DEFAULT_DISASSEMBLY_LINES: u16 = 24;
 
 /// Upper bound on `SetDisassemblyLineCount` -- each line costs a few memory
-/// reads plus a disassemble call inside the machine family, so an
+/// reads plus a disassemble call inside the machine adapter, so an
 /// unbounded value from a misbehaving/malicious client could turn every
 /// tick's publish into unbounded work; no real window needs more than this
 /// many disassembly rows at once.
@@ -324,7 +324,7 @@ const STEP_LINE_MAX_STEPS: usize = 100_000;
 
 /// Everything `emu_thread::tick` needs to support the debugger, bundled as
 /// one `Option` (in `emu_thread.rs`) so the entire feature collapses to a
-/// single `None` branch when no debugger family was requested -- no separate
+/// single `None` branch when no debugger was requested -- no separate
 /// "is enabled" flag to keep in sync with whether the channel/state exist.
 pub(crate) struct DebuggerLink {
     commands: Receiver<DebuggerCommand>,
@@ -892,8 +892,8 @@ impl DebuggerLink {
 
     /// Refreshes the shared `DebuggerState` from `machine`'s current
     /// values -- called every tick regardless of run mode. The disassembly
-    /// comes from the machine family (`HostedMachine::disassemble`), so any
-    /// CPU a family can decode shows up correctly.
+    /// comes from the machine adapter (`HostedMachine::disassemble`), so any
+    /// CPU an adapter can decode shows up correctly.
     pub(crate) fn publish(&mut self, machine: &HostedMachine) {
         if self.addr_bits == 0 {
             self.addr_bits = machine.address_bits();
@@ -1069,8 +1069,8 @@ struct StepOutcome {
     text: String,
 }
 
-/// `lines` disassembled instructions from `start`, decoded by the machine family (it knows which CPU
-/// is running). If the family cannot answer, each byte shows as a `DB` line instead of leaving the
+/// `lines` disassembled instructions from `start`, decoded by the machine adapter (it knows which CPU
+/// is running). If the adapter cannot answer, each byte shows as a `DB` line instead of leaving the
 /// view empty.
 fn disassembly_window(
     machine: &HostedMachine,
@@ -1102,7 +1102,7 @@ fn disassembly_window(
     }
 }
 
-/// The family's text, with a Z80 `JR`/`DJNZ` shown as its absolute target (the 6502 disassembler
+/// The adapter's text, with a Z80 `JR`/`DJNZ` shown as its absolute target (the 6502 disassembler
 /// already does this for branches) so every CPU reads alike and a target can be named by a symbol.
 fn present_text(family: &CpuFamily, address: Addr, bytes: &[u8], text: String) -> String {
     match family {
@@ -1412,11 +1412,11 @@ mod tests {
         assemble_for, assemble_with_symbols, disassemble_one, disassembly_window,
         is_step_over_candidate, parse_debugger_keycode, present_text,
     };
+    use adapter_api::{CpuFamily, MachineCreateRequest};
     use bevy::input::keyboard::KeyCode;
-    use family_api::{CpuFamily, MachineCreateRequest};
 
-    fn stub_machine() -> crate::family_bridge::HostedMachine {
-        crate::family_bridge::create_hosted_machine(MachineCreateRequest {
+    fn stub_machine() -> crate::adapter_bridge::HostedMachine {
+        crate::adapter_bridge::create_hosted_machine(MachineCreateRequest {
             machine_id: "stub-machine".to_string(),
             region: Some("pal".to_string()),
             roms: Vec::new(),
@@ -1452,9 +1452,9 @@ mod tests {
         );
     }
 
-    /// The view shows what the machine family decodes, not a host-side `DB` placeholder.
+    /// The view shows what the machine adapter decodes, not a host-side `DB` placeholder.
     #[test]
-    fn the_disassembly_window_comes_from_the_family() {
+    fn the_disassembly_window_comes_from_the_adapter() {
         let machine = stub_machine();
         let window = disassembly_window(&machine, 0x4000, 3);
         let shown: Vec<(u64, &str)> = window.iter().map(|(a, _, t)| (*a, t.as_str())).collect();

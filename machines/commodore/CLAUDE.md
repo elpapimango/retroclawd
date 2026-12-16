@@ -4,7 +4,7 @@ Guidance for Claude Code (claude.ai/code) working in this repo.
 
 ## What this repository is
 
-The Commodore (VIC-20, C64, C128, drives) machine family of retroclawd, split out of the main repository (`elpapimango/retroclawd`, the application, referred to as "the host"). Everything here builds into `*_family` shared libraries that the host application loads at run time. Shared crates (`machine`, `family-api`, `z80`, `mos6502`, `ay-3-8910`, `nec765`, `dsk`, `zx-tape`) come from `elpapimango/retroclawd-crates` as a git dependency pinned to a commit (`rev`); changing that rev means checking `docs/plugin-abi.md` in that repository. Directory layout is the same as in the host (tests find ROMs/software at `CARGO_MANIFEST_DIR/../../../roms|software`).
+The Commodore (VIC-20, C64, C128, drives) machine family of retroclawd, split out of the main repository (`elpapimango/retroclawd`, the application, referred to as "the host"). Everything here builds into `*_adapter` shared libraries that the host application loads at run time. Shared crates (`machine`, `adapter-api`, `z80`, `mos6502`, `ay-3-8910`, `nec765`, `dsk`, `zx-tape`) come from `elpapimango/retroclawd-crates` as a git dependency pinned to a commit (`rev`); changing that rev means checking `docs/plugin-abi.md` in that repository. Directory layout is the same as in the host (tests find ROMs/software at `CARGO_MANIFEST_DIR/../../../roms|software`).
 
 ## Commands
 
@@ -31,7 +31,7 @@ Tests cover exact-duration round trips, malformed headers/escapes, truncation,
 limits and C64-parser rejection. No C16/Plus4 firmware/reference run is claimed.
 
 `vic-i` and `vic20` implement a MOS 6560/6561 Machine with the
-existing NMOS `mos6502` Core and two `via6522` Chips. `vic20-family`
+existing NMOS `mos6502` Core and two `via6522` Chips. `vic20-adapter`
 owns its Options, matrix-derived keys, shifted combos, debug contract and C ABI;
 `plugin-dlls/vic20` only exports its entry. Fast clocks Chips after an instruction,
 accurate on every CPU bus cycle, including dummy accesses. See `docs/vic20-gaps.md`
@@ -348,7 +348,7 @@ The notes below were written in the host repository before the split and refer t
   pins, bits 6 and 7 do not exist and read 0, so `PEEK(1)` is 55 (`$37`) in the standard configuration (c64-wiki "Memory
   Map"), not 247 as it was while those bits floated high. Found by the `rc-suite` C64 cases (BASIC `PRINT PEEK(1)`);
   unit test `the_cpu_port_reads_back_only_its_six_pins`. `firmware.toml` is checked against each family's declared file options by
-  `firmware_toml_names_only_file_options_the_family_declares` in the `c64` and `c128` family crates.
+  `firmware_toml_names_only_file_options_the_adapter_declares` in the `c64` and `c128` family crates.
 - **`c64`** (`crates/machines/c64`) — thin, same shape as `zx81`/
   `zx-spectrum`: `mos6502::Cpu` + `C64Bus` (private to the crate, same
   "Bus impl stays internal, only the `Machine` impl is exported"
@@ -584,7 +584,7 @@ The notes below were written in the host repository before the split and refer t
   program, hang-up drops the carrier). Not verified: real SwiftLink terminal software, real
   RR-Net drivers (e.g. contiki) -- none available here.
   **True 1541 (`--true-drive --rom-1541 <16K>`, 2026-10-12)**: opt-in; the default stays the
-  instant fast-loader traps. `c64-family/src/drive.rs::DriveLink` owns a `c1541::C1541`
+  instant fast-loader traps. `c64-adapter/src/drive.rs::DriveLink` owns a `c1541::C1541`
   and a `c1541::IecBus`; `InstanceRecord::step` runs the C64, then publishes its ATN/CLOCK/DATA
   outputs, catches the drive up by a fractional cycle account (drive 1 MHz vs C64 985 248 Hz)
   and propagates the wired-AND levels after every drive instruction -- the loop
@@ -647,7 +647,7 @@ The notes below were written in the host repository before the split and refer t
   **Family errors now reach the user (2026-10-12)**: every family error used to collapse to a
   status code on the host ("machine family call failed: 1 (unknown)"), hiding explanations such
   as the `.nib` refusal. `RcCallResult::error_with_message` puts the text in the error payload
-  (all four machine families use it) and `family_bridge::decode_call_payload` shows and frees it;
+  (all four machine families use it) and `adapter_bridge::decode_call_payload` shows and frees it;
   a family that attaches nothing keeps the old message, so older families still work (an old host
   would only leak the small buffer).
   **REU** (`--reu off|128|256|512`, `crate::reu::Reu`, `C64::attach_reu`):
@@ -837,7 +837,7 @@ The notes below were written in the host repository before the split and refer t
   error, not a guess). `.t64` is not a real bitstream at all (a directory
   container invented by an emulator) -- treated like `.prg`: its first
   `NORMAL`-type entry is poked straight into memory at its own stored
-  load address (`c64-family`'s `AttachMedia` handler, no
+  load address (`c64-adapter`'s `AttachMedia` handler, no
   `TapePlayer` involved), never bit-banged, since inventing timing that
   was never real would be the lazy choice, not the honest one. Verified
   live through the real binary: a synthetic `.tap` boots a real KERNAL to
@@ -891,7 +891,7 @@ The notes below were written in the host repository before the split and refer t
   executes any of `$F49E`'s own instructions, same "never runs the real
   routine, only its real effect" principle the tape trap already
   established. `--disk` now accepts `.d64` for `--machine c64`
-  (`c64-family`'s own `MediaKind::Disk` arm -- previously a bare
+  (`c64-adapter`'s own `MediaKind::Disk` arm -- previously a bare
   "isn't supported yet" stub).
   **`--run` auto-run scaffolding** (a new `run` `MachineOptionInfo`,
   mirroring CPC's own `--run`/autotype precedent in `apps/retroclawd/src/
@@ -904,7 +904,7 @@ The notes below were written in the host repository before the split and refer t
   handler does the line-pointer relink a subsequent `RUN` needs
   automatically, for free, since this goes through a real, autotyped
   BASIC command, not a raw poke. A raw `.prg`/`.t64` poke has no such
-  handler in the loop at all, so `c64-family`'s new
+  handler in the loop at all, so `c64-adapter`'s new
   `finish_basic_program_load`/`relink_basic_program` synthesizes
   VARTAB/ARYTAB/STREND (`$2D`-`$32`) by hand first, mirroring real
   BASIC's own LINKPRG: walks the loaded program's real line-link format
@@ -1082,7 +1082,7 @@ The notes below were written in the host repository before the split and refer t
   one physical sector = two DOS sectors at `(cyl*2+half)*20 + 2*(R-1)`) and decodes written tracks
   back into the image (ID + data CRCs checked), so a **format (Write Track) works too**. `c1541::IecDrive`
   is the trait the serial-bus wiring needs from any drive. Family: `drive_type` now also `1581`
-  (`c64-family/src/drive.rs`: `DriveKind`, `Disk::{Gcr, D81}`, a `.d81` into a GCR drive or a
+  (`c64-adapter/src/drive.rs`: `DriveKind`, `Disk::{Gcr, D81}`, a `.d81` into a GCR drive or a
   `.d64`/`.d71` into the 1581 is a clear error). Proof (`real_1541.rs`, `--ignored`, release): the real
   1581 DOS lists a `.d81` and loads a 3000-byte file over IEC, SAVEs a file through the WD1770 (read back
   with the `d81` crate) and **formats a blank all-zero image with `N:FRESH,81`** (160 Write Track
@@ -1183,14 +1183,14 @@ The notes below were written in the host repository before the split and refer t
   disks), the external-function ROM slots (read as open bus),
   REU/cartridges/printer/datasette (the C64's expansion devices are not wired to the C128), and an
   automatic `LOAD` trap -- a disk needs `--true-drive` (see `drive-link` below), unlike the C64.
-- **`drive-link`** (`crates/machines/drive-link`, extracted 2026-10-12 from `c64-family`) -- the
+- **`drive-link`** (`crates/machines/drive-link`, extracted 2026-10-12 from `c64-adapter`) -- the
   opt-in "true drive" as a library: `DriveLink` owns a `c1541::C1541` (1541/1570/1571) or `C1581`, an
   `IecBus` and the swap-gap/pending-disk logic, and steps the drive alongside any computer that implements
   `IecHost` (`iec_output`, `set_iec_input`, `clock_hz` -- each family wraps its own machine in a small
   adapter, since the trait cannot be implemented for a foreign type). `after_host_step(host, cycles)`
   replaces the old `after_c64_step`; `pack_drive_state`/`unpack_drive_state` are the `TDRV` save-state
   container. The C64 and C128 families share it, so a drive fix (see `c1541`'s notes) applies to both.
-  `c128-family` (`crates/families`) is modelled on the C64 family: five File options (`rom-basic`
+  `c128-adapter` (`crates/adapters`) is modelled on the C64 family: five File options (`rom-basic`
   32K, `rom-kernal` 16K, `rom-char` 8K, `rom-c64-basic`/`rom-c64-kernal` 8K), `display = 40|80`, `true_drive`/
   `drive_type` (default 1571)/`rom_1541`, key names from `c128_key_table` (the C64 names plus `Tab`, `Esc`,
   `Help`, `LineFeed`, `Alt`, `NoScroll`, `CapsLock`, `Display4080`, `Numpad*`, `ArrowUp/Down/Left/Right` on the
@@ -1312,7 +1312,7 @@ The notes below were written in the host repository before the split and refer t
   kernal_load_trap` (see `c64`'s own bullet above) needed zero format-
   specific branching to support them, since `.d71`/`.d81` share the exact
   same real CBM DOS directory/file chain format `.d64` uses, just at a
-  different geometry. `c64-family`'s `MediaKind::Disk` handler now
+  different geometry. `c64-adapter`'s `MediaKind::Disk` handler now
   extension-sniffs (`.d64`/`.d71`/`.d81`, defaulting to `.d64` when no
   filename is given) instead of unconditionally parsing as `.d64`;
   `--run`'s `C64Load` auto-run profile now also matches `.d71`/`.d81`

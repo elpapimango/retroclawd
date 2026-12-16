@@ -96,6 +96,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "adapter-api"
+version = "0.1.0"
+dependencies = [
+ "bincode",
+ "serde",
+]
+
+[[package]]
 name = "adler2"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -175,12 +183,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "amiga-family"
+name = "amiga-adapter"
 version = "0.1.0"
 dependencies = [
+ "adapter-api",
  "amiga",
  "build-info",
- "family-api",
  "rc-machine",
  "serde",
  "sha1",
@@ -475,13 +483,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "atari-8bit-family"
+name = "atari-8bit-adapter"
 version = "0.1.0"
 dependencies = [
+ "adapter-api",
  "atari-8bit",
  "bincode",
  "build-info",
- "family-api",
  "gtia",
  "rc-machine",
  "rc-mos6502",
@@ -509,12 +517,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "atari-st-family"
+name = "atari-st-adapter"
 version = "0.1.0"
 dependencies = [
+ "adapter-api",
  "atari-st",
  "build-info",
- "family-api",
  "rc-m68k",
  "rc-machine",
  "serde",
@@ -2153,14 +2161,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "c128-family"
+name = "c128-adapter"
 version = "0.1.0"
 dependencies = [
+ "adapter-api",
  "build-info",
  "c128",
  "c1541",
  "drive-link",
- "family-api",
  "rc-d64",
  "rc-d71",
  "rc-d81",
@@ -2211,14 +2219,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "c64-family"
+name = "c64-adapter"
 version = "0.1.0"
 dependencies = [
+ "adapter-api",
  "build-info",
  "c1541",
  "c64",
  "drive-link",
- "family-api",
  "rc-c64-cartridge",
  "rc-c64-tape",
  "rc-d64",
@@ -2598,12 +2606,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "cpc-family"
+name = "cpc-adapter"
 version = "0.1.0"
 dependencies = [
+ "adapter-api",
  "build-info",
  "cpc",
- "family-api",
  "rc-cpc-cartridge",
  "rc-cpc-snapshot",
  "rc-dsk",
@@ -2970,14 +2978,6 @@ checksum = "8be9f3dfaaffdae2972880079a491a1a8bb7cbed0b8dd7a347f668b4150a3b93"
 dependencies = [
  "event-listener",
  "pin-project-lite",
-]
-
-[[package]]
-name = "family-api"
-version = "0.1.0"
-dependencies = [
- "bincode",
- "serde",
 ]
 
 [[package]]
@@ -4346,11 +4346,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "neogeo-family"
+name = "neogeo-adapter"
 version = "0.1.0"
 dependencies = [
+ "adapter-api",
  "build-info",
- "family-api",
  "neogeo",
  "serde",
  "ym2610",
@@ -4369,11 +4369,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "nes-family"
+name = "nes-adapter"
 version = "0.1.0"
 dependencies = [
+ "adapter-api",
  "build-info",
- "family-api",
  "nes",
  "rc-mos6502",
 ]
@@ -5027,12 +5027,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "pcengine-family"
+name = "pcengine-adapter"
 version = "0.1.0"
 dependencies = [
+ "adapter-api",
  "build-info",
  "disc",
- "family-api",
  "pcengine",
  "rc-huc6280",
  "serde",
@@ -5891,25 +5891,25 @@ dependencies = [
 name = "retroclawd"
 version = "0.1.0"
 dependencies = [
- "amiga-family",
+ "adapter-api",
+ "amiga-adapter",
  "app-config",
  "arboard",
- "atari-8bit-family",
- "atari-st-family",
+ "atari-8bit-adapter",
+ "atari-st-adapter",
  "bevy",
  "build-info",
- "c128-family",
- "c64-family",
+ "c128-adapter",
+ "c64-adapter",
  "clap",
  "cpal",
- "cpc-family",
- "family-api",
+ "cpc-adapter",
  "file-loader",
  "game-config",
  "jpeg-encoder",
- "neogeo-family",
- "nes-family",
- "pcengine-family",
+ "neogeo-adapter",
+ "nes-adapter",
+ "pcengine-adapter",
  "png",
  "pok",
  "rc-dsk",
@@ -5918,26 +5918,26 @@ dependencies = [
  "rc-z80",
  "reqwest",
  "rfd",
- "sega-family",
+ "sega-adapter",
  "serde",
  "serde_json",
  "sha1",
  "sha2",
- "sms-family",
- "snes-family",
+ "sms-adapter",
+ "snes-adapter",
  "tempfile",
  "terminal_size",
- "test-family",
+ "test-adapter",
  "tiny_http",
  "toml 0.8.23",
  "tracing",
  "tracing-subscriber",
- "vic20-family",
+ "vic20-adapter",
  "winit",
  "winresource",
  "zip",
- "zx-spectrum-family",
- "zx81-family",
+ "zx-spectrum-adapter",
+ "zx81-adapter",
 ]
 
 [[package]]
@@ -6202,12 +6202,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "sega-family"
+name = "sega-adapter"
 version = "0.1.0"
 dependencies = [
+ "adapter-api",
  "build-info",
  "disc",
- "family-api",
  "genesis",
  "md-cart",
  "rc-machine",
@@ -6478,11 +6478,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "sms-family"
+name = "sms-adapter"
 version = "0.1.0"
 dependencies = [
+ "adapter-api",
  "build-info",
- "family-api",
  "rc-z80",
  "sms",
 ]
@@ -6515,11 +6515,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "snes-family"
+name = "snes-adapter"
 version = "0.1.0"
 dependencies = [
+ "adapter-api",
  "build-info",
- "family-api",
  "rc-sfc",
  "rc-spc700",
  "rc-w65c816",
@@ -6736,10 +6736,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "test-family"
+name = "test-adapter"
 version = "0.1.0"
 dependencies = [
- "family-api",
+ "adapter-api",
  "rc-dsk",
  "rc-machine",
  "serde",
@@ -7373,22 +7373,22 @@ dependencies = [
 ]
 
 [[package]]
-name = "vic20-cartridge"
-version = "0.1.0"
-
-[[package]]
-name = "vic20-family"
+name = "vic20-adapter"
 version = "0.1.0"
 dependencies = [
+ "adapter-api",
  "bincode",
  "build-info",
- "family-api",
  "rc-machine",
  "rc-mos6502",
  "serde",
  "vic-i",
  "vic20",
 ]
+
+[[package]]
+name = "vic20-cartridge"
+version = "0.1.0"
 
 [[package]]
 name = "virtue"
@@ -8537,11 +8537,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "zx-spectrum-family"
+name = "zx-spectrum-adapter"
 version = "0.1.0"
 dependencies = [
+ "adapter-api",
  "build-info",
- "family-api",
  "rc-dsk",
  "rc-machine",
  "rc-sna-snapshot",
@@ -8568,11 +8568,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "zx81-family"
+name = "zx81-adapter"
 version = "0.1.0"
 dependencies = [
+ "adapter-api",
  "build-info",
- "family-api",
  "rc-machine",
  "rc-z80",
  "rc-zx-tape",

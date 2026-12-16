@@ -198,7 +198,7 @@ scope reduction, not a claim of equivalent precision.
 layout at <https://wiki.multimedia.cx/index.php/Creative_Voice>. The 128-level
 decode threshold matches Caprice32's own `VOC_THRESHOLD` constant (`src/cap32.h`).
 
-`assemble`/`extended-stack`/`get-paging-state` in `debug-zrcp-family` are this
+`assemble`/`extended-stack`/`get-paging-state` in `debug-zrcp-adapter` are this
 project's own implementations of real ZEsarUX Remote Command Protocol command
 names (syntax cross-checked against ZEsarUX's own `src/zrcp/remote.c` command
 table read in an earlier session); `assemble` reuses this project's own existing

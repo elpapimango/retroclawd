@@ -13,7 +13,7 @@
 //! to ep128emu's real Z80 core driven with its own CPC bus-timing formulas,
 //! an access-level model that shares nothing with Caprice32's tables: it
 //! agreed with both on every comparable case. CPCEC's source (`cpcec-z8.h`)
-//! shows the same structure for the one family this test originally caught
+//! shows the same structure for the one adapter this test originally caught
 //! (`PUSH`/`RST`/`RET cc`/`DJNZ`: an internal T-state *before* the bus
 //! accesses that follow it). `IN`/`OUT` are covered too, with the effective
 //! totals Caprice32's `z80_wait_states` macro produces (it consumes the table

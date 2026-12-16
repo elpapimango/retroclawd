@@ -1,9 +1,9 @@
 //! The vocabulary the debugger modules share with the application: the
 //! commands they may issue, the state snapshot they read and the descriptions
-//! `--list-families` prints. Plain Rust types, passed in-process; nothing here
+//! `--list-adapters` prints. Plain Rust types, passed in-process; nothing here
 //! crosses a library boundary.
 
-use family_api::{
+use adapter_api::{
     BitmapExplorerDefaults, BitmapPaletteColor, DisassemblyLine, PortHitInfo, PortWatchSpec,
     RegisterField,
 };
@@ -173,7 +173,7 @@ pub enum DebuggerHostCommand {
     /// Whatever the machine's generic `chip_id: "overlay"` `ChipSnapshot`
     /// currently carries, formatted as host-chosen text (`key=value` pairs)
     /// -- not CPC-specific despite the historical name this replaced
-    /// (`GetCpcIoSnapshot`); any machine family that populates its
+    /// (`GetCpcIoSnapshot`); any machine adapter that populates its
     /// `"overlay"` chip answers it, ZX81 included (empty text back).
     GetOverlaySnapshot,
     /// Debugger-initiated `OUT (port),value` (ZRCP `write-port`); see

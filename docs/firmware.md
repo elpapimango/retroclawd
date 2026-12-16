@@ -8,7 +8,7 @@ The last column is the file's path in the [RetroBIOS](https://github.com/Abdess/
 
 ## Start here: 32 files that run everything we have tested
 
-One file per machine and option, the preferred and tested one. Variants and regions follow in the per-family tables.
+One file per machine and option, the preferred and tested one. Variants and regions follow in the per-adapter tables.
 
 | machines | option | file | size | SHA-1 |
 |---|---|---|---|---|

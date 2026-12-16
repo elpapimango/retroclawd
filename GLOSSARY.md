@@ -1,6 +1,6 @@
 # retroclawd
 
-A multi-machine retro-computer emulator. A Host application loads emulated Machines from Family libraries and provides the window, sound, input, media handling and debugging around them.
+A multi-machine retro-computer emulator. A Host application loads emulated Machines through Adapters and provides the window, sound, input, media handling and debugging around them.
 
 ## Language
 
@@ -11,12 +11,12 @@ One emulated model the user selects, such as `cpc6128`, declared by a machine pr
 _Avoid_: System, computer, emulator, platform, model
 
 **Family**:
-A shared library that provides one or more Machines to the Host.
-_Avoid_: Driver, module, DLL, core
-
-**Family**:
-A repository holding a related set of Families and Machines (Sinclair, Amstrad, Commodore).
+The maker or product line a group of Machines belongs to (Sinclair, Commodore, Amiga, Atari, Nintendo, Sega, SNK, NEC). It is a folder `machines/<family>/` and a cargo feature, and it stays a Family while it holds one Machine, because more Machines of the same maker may follow. The Amiga is its own Family, not part of Commodore. A CPU's instruction-set family (`CpuFamily`: Z80, 6502, 68000) is a different thing.
 _Avoid_: Vendor, brand, platform
+
+**Adapter**:
+The crate `crates/adapters/<machine>-adapter` that connects one or more Machines to the Host: it answers the Host's typed requests (`MachineAdapter`) and declares the profiles, Options, media and key names. One Adapter can serve several Machines (`sega-adapter`: Genesis and Mega-CD). The Adapters are linked into the program by `apps/retroclawd/src/adapters.rs`; until 2026-12-15 the code called this a Family.
+_Avoid_: Driver, module, DLL, core, plugin, family
 
 **Machine instance**:
 A running Machine inside the Host.
@@ -27,12 +27,12 @@ The video standard and timing variant of a Machine (PAL, NTSC, Japan).
 _Avoid_: Variant, standard, locale
 
 **Host**:
-The `retroclawd` application, which loads Families and owns the window, audio, input, media, configuration and Debuggers.
+The `retroclawd` application, which loads Adapters and owns the window, audio, input, media, configuration and Debuggers.
 _Avoid_: App, frontend, emulator
 
 **Debugger**:
-A Host module (browser UI, ZRCP, log) that inspects and controls a Machine instance. Not a Family.
-_Avoid_: Debug family
+A Host module (browser UI, ZRCP, log) that inspects and controls a Machine instance. Not an Adapter.
+_Avoid_: Debug family, debug adapter
 
 **Symbol table**:
 An address-to-name map the Debugger uses to annotate disassembly and accept names when assembling.
@@ -80,7 +80,7 @@ _Avoid_: ROM (as a synonym)
 ### Configuration
 
 **Option**:
-A value a Family declares for its Machine, such as `rom`, `ram_banks` or `turbosound`.
+A value an Adapter declares for its Machine, such as `rom`, `ram_banks` or `turbosound`.
 _Avoid_: Config value, parameter, flag
 
 **Setting**:
@@ -100,7 +100,7 @@ A standalone file of Key bindings, loaded on top of the App config.
 _Avoid_: Layout file
 
 **Firmware list**:
-A `firmware.toml` shipped by a Family, matching ROMs by hash for Firmware sourcing.
+A `firmware.toml` shipped by an Adapter, matching ROMs by hash for Firmware sourcing.
 _Avoid_: ROM database
 
 ### Input
@@ -110,7 +110,7 @@ A key on the user's keyboard, physical or typed, written as a QMK keycode.
 _Avoid_: Real key, PC key
 
 **Machine key**:
-A key name a Family reports for its Machine, such as `SymShift` or `Joy1Fire1`.
+A key name an Adapter reports for its Machine, such as `SymShift` or `Joy1Fire1`.
 _Avoid_: Emulated key, target key
 
 **Key binding**:

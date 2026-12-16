@@ -220,7 +220,7 @@ const TOTAL_RASTER_LINES: u32 = 312;
 const NTSC_CYCLES_PER_LINE: u32 = 65;
 const NTSC_TOTAL_RASTER_LINES: u32 = 263;
 
-/// How faithfully the VIC-II is modelled (the `vic_accuracy` family option of the machines that use it).
+/// How faithfully the VIC-II is modelled (the `vic_accuracy` adapter option of the machines that use it).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum VicAccuracy {
     /// The raster and the bad-line steal advance once per CPU instruction
@@ -827,7 +827,7 @@ impl Vic {
     /// `$D018` bits 3-1 (CB13-CB11): the character generator's base
     /// address in text/ECM modes, in 2KB steps -- used only to decide
     /// which of the *host-supplied* `char_rom`'s own 2KB banks a text-
-    /// family render call should treat as "the" character generator.
+    /// adapter render call should treat as "the" character generator.
     /// This crate still doesn't model the real hardware's character-ROM-
     /// shadow behavior (real silicon substitutes its internal character
     /// ROM for RAM specifically when this base lands at bank-relative

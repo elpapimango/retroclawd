@@ -135,7 +135,7 @@ impl Model {
 
     /// The CRTC type this model is built with by default: the CPC464/664
     /// with a type 0 chip, the 6128 with a UM6845R (type 1), and the Plus
-    /// family with the AMS40489 ASIC (type 3) -- konCePCja's model-to-type
+    /// adapter with the AMS40489 ASIC (type 3) -- konCePCja's model-to-type
     /// table. Real machines varied by production batch (a 464 may carry a
     /// type 1, a 6128 a type 2 or, late, a type 4), so this is a
     /// convention, overridable with `Cpc::set_crtc_type`/`--crtc-type`.

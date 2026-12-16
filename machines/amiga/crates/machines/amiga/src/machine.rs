@@ -298,7 +298,7 @@ impl Amiga {
         self.bus.mixer.drain()
     }
 
-    /// What is held on a joystick port: the family resumes its own record from this after a state load.
+    /// What is held on a joystick port: the adapter resumes its own record from this after a state load.
     #[must_use]
     pub fn joystick_bits(&self, port: usize) -> crate::JoyBits {
         self.bus.ports[port & 1].joy

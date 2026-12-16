@@ -3,7 +3,7 @@
 
 use genesis::Region;
 use genesis::m68k::Model;
-use genesis::m68k::disassemble::disassemble as family_disassemble;
+use genesis::m68k::disassemble::disassemble as adapter_disassemble;
 use machine::Machine;
 use segacd::{SegaCdConfig, SegaCdExp, new_machine};
 use std::collections::BTreeMap;
@@ -924,5 +924,5 @@ fn apply_ports(config: &mut SegaCdConfig) {
 
 /// The 68000's text.
 fn disassemble(bytes: &[u8], pc: u32) -> (String, usize) {
-    family_disassemble(bytes, pc, Model::M68000)
+    adapter_disassemble(bytes, pc, Model::M68000)
 }

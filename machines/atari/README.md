@@ -1,7 +1,7 @@
 # retroclawd-atari
 
 Atari family emulation for [retroclawd](https://github.com/elpapimango/retroclawd): the machine logic and the
-`atari_st_family` and `atari_8bit_family` shared libraries the application loads at run time. The application links none of it;
+`atari_st_adapter` and `atari_8bit_adapter` shared libraries the application loads at run time. The application links none of it;
 removing the library removes the machine.
 
 State: Phase 1 done, slices 1-6 of the plans in the application repository
@@ -54,11 +54,11 @@ See [acceptance and limits](docs/atari800-gaps.md) and
 cargo build --release --workspace
 ```
 
-Put `target/release/atari_st_family.{dll,so,dylib}` in a `families/` folder next to `retroclawd`, or point
+Put `target/release/atari_st_adapter.{dll,so,dylib}` in a `families/` folder next to `retroclawd`, or point
 `RETROCLAWD_MACHINE_PLUGIN_DIRS` at it. Firmware: `retroclawd atari-st --firmware auto` fetches EmuTOS (see
 `firmware.toml`); your own TOS dump goes in with `--rom`.
 
-For Atari 800, stage `atari_8bit_family` alongside the ST Family:
+For Atari 800, stage `atari_8bit_adapter` alongside the ST Family:
 
 ```text
 retroclawd atari-800 --rom-os OS.rom --rom-basic BASIC.rom
