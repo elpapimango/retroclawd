@@ -351,3 +351,23 @@ fn a_game_gear_in_master_system_mode_keeps_its_cartridge_on_a_game_gear_port_wri
     machine::Bus::write_io(&mut m.sys, 0x02, 0xFF);
     assert_eq!(m.sys.peek(0x0100), 0xFF);
 }
+
+#[test]
+fn the_game_gear_window_stays_in_the_middle_of_a_224_line_picture() {
+    // the Codemasters games use 224 lines on the Game Gear; the screen shows the middle 144 of them
+    let mut m = Sms::new(Config {
+        model: Model::GameGear,
+        region: Region::Export,
+        tv: Tv::Ntsc,
+        rom: vec![0x18; 0x8000],
+        bios: None,
+    })
+    .unwrap();
+    for (value, register) in [(0x06u8, 0u8), (0x50, 1)] {
+        m.sys.vdp.write_control(value);
+        m.sys.vdp.write_control(0x80 | register);
+    }
+    assert_eq!(m.sys.vdp.height(), 224);
+    assert_eq!(super::window_top(224), 40);
+    assert_eq!(super::window_top(192), 24);
+}
