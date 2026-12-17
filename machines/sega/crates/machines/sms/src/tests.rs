@@ -325,3 +325,29 @@ fn without_a_bios_the_processor_starts_inside_a_frame_with_the_frame_flag_set() 
         );
     }
 }
+
+#[test]
+fn the_listed_game_gear_cartridges_are_known_as_master_system_mode() {
+    // Prince of Persia (fact V11); a checksum that is not on the list
+    assert!(crate::cart::sms_mode_crc(0x311D_2863));
+    assert!(!crate::cart::sms_mode_crc(0x1234_5678));
+}
+
+#[test]
+fn a_game_gear_in_master_system_mode_keeps_its_cartridge_on_a_game_gear_port_write() {
+    // R.C. Grand Prix does `out ($02),$FF`; on a console port $02 is memory control and switches the cartridge off
+    let mut m = Sms::new(Config {
+        model: Model::MasterSystem,
+        region: Region::Export,
+        tv: Tv::Ntsc,
+        rom: vec![0x11; 0x8000],
+        bios: None,
+    })
+    .unwrap();
+    m.sys.gg_in_sms_mode = true;
+    machine::Bus::write_io(&mut m.sys, 0x02, 0xFF);
+    assert_eq!(m.sys.peek(0x0100), 0x11);
+    m.sys.gg_in_sms_mode = false;
+    machine::Bus::write_io(&mut m.sys, 0x02, 0xFF);
+    assert_eq!(m.sys.peek(0x0100), 0xFF);
+}

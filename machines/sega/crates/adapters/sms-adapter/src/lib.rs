@@ -28,6 +28,8 @@ struct AdapterState {
 }
 
 struct InstanceRecord {
+    /// The id the host asked for: a Game Gear in Master System mode runs as a Master System inside.
+    id: &'static str,
     machine: Sms,
     breakpoints: Vec<u64>,
     /// The cartridge RAM's file and the contents read from it (written back at exit when they changed).
@@ -109,7 +111,7 @@ fn machine_profile(id: &str) -> MachineProfile {
             MachineCapability::Debug,
         ],
         media_kinds: vec![MediaKind::Cartridge],
-        options: vec![
+        options: [vec![
             MachineOptionInfo {
                 key: "rom".to_string(),
                 flag: "rom".to_string(),
@@ -160,7 +162,19 @@ fn machine_profile(id: &str) -> MachineProfile {
                 required: false,
                 description: "The cartridge RAM's file for a game that saves (default saves/<machine>-<hash>.sav; a missing file is empty RAM), read at start and written at exit when it changed; none: keep it in memory only".to_string(),
             },
-        ],
+        ], if gg {
+            vec![
+                enum_option(
+                    "gg_mode",
+                    &["auto", "gg", "sms"],
+                    "auto",
+                    "Game Gear only: the mode the cartridge puts the console in. auto runs the cartridges known to be Master System games as such; sms shows the whole 256-wide picture (the console's shrinking to its screen is not modelled)",
+                ),
+            ]
+        } else {
+            Vec::new()
+        }]
+        .concat(),
         key_names: key_names(gg),
         cpus: vec![CpuInfo {
             id: "main".to_string(),
@@ -254,6 +268,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     };
     let (mut sram_option, mut bios_option, mut region_option, mut tv) =
         (None, "auto".to_string(), "auto".to_string(), Tv::Ntsc);
+    let mut gg_mode = "auto".to_string();
     for option in &req.options {
         match (option.key.as_str(), &option.value) {
             ("sram", DebugValue::Text(v)) => sram_option = Some(v.clone()),
@@ -264,6 +279,11 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
                 if matches!(v.as_str(), "auto" | "export" | "japan") =>
             {
                 region_option = v.clone();
+            }
+            ("gg_mode", DebugValue::Text(v))
+                if id == GAME_GEAR && matches!(v.as_str(), "auto" | "gg" | "sms") =>
+            {
+                gg_mode = v.clone();
             }
             ("tv", DebugValue::Text(v)) if v == "ntsc" => tv = Tv::Ntsc,
             ("tv", DebugValue::Text(v)) if v == "pal" => tv = Tv::Pal,
@@ -278,7 +298,12 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     let rom = blob(&req.roms, "rom")
         .ok_or_else(|| "missing required binary blob: rom".to_string())?
         .to_vec();
-    let model = if id == GAME_GEAR {
+    let sms_mode = match gg_mode.as_str() {
+        "sms" => true,
+        "auto" => id == GAME_GEAR && sms::cart::gg_cart_runs_in_sms_mode(&rom),
+        _ => false,
+    };
+    let model = if id == GAME_GEAR && !sms_mode {
         Model::GameGear
     } else {
         Model::MasterSystem
@@ -295,7 +320,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
             return Err("option \"bios\": on needs the BIOS file (rom_bios)".to_string());
         }
         (_, Some(b)) => {
-            let want = if model == Model::GameGear { 1024 } else { 8192 };
+            let want = if id == GAME_GEAR { 1024 } else { 8192 };
             if b.len() != want {
                 return Err(format!(
                     "option \"rom_bios\": the BIOS is {want} bytes, this file has {}",
@@ -314,6 +339,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         bios,
     })
     .map_err(|e| format!("option \"rom\": {e}"))?;
+    machine.sys.gg_in_sms_mode = sms_mode;
     let sram = save_path(sram_option.as_deref(), id, &rom).and_then(|path| {
         let bytes = std::fs::read(&path).ok()?;
         machine.set_battery_ram(&bytes);
@@ -330,6 +356,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     state.instances.insert(
         instance,
         InstanceRecord {
+            id,
             machine,
             breakpoints: Vec::new(),
             sram,
@@ -461,11 +488,7 @@ fn handle_debug_command(
             )))
         }
         DebugCommand::GetMachineMetadata => Ok(DebugResponse::MachineMetadata(metadata(
-            if record.machine.sys.model == Model::GameGear {
-                GAME_GEAR
-            } else {
-                MASTER_SYSTEM
-            },
+            record.id,
             record.machine.sys.tv,
         ))),
         DebugCommand::OnCpu { command, .. } => handle_debug_command(record, *command),
@@ -651,6 +674,7 @@ fn adapter_clone_instance(
     let mut state = state().lock().ok()?;
     let record = state.instances.get(&instance)?;
     let copy = InstanceRecord {
+        id: record.id,
         machine: record.machine.clone(),
         breakpoints: record.breakpoints.clone(),
         sram: None,
@@ -725,6 +749,59 @@ mod tests {
             };
             assert_eq!((width, height), want);
             assert_eq!(rgb.len(), (width * height * 3) as usize);
+        }
+    }
+
+    #[test]
+    fn gg_mode_picks_the_hardware_a_game_gear_cartridge_runs_on() {
+        let size_and_id = |options: Vec<NamedValue>| {
+            let created = create_machine(request(GAME_GEAR, options)).unwrap();
+            let mut state = state().lock().unwrap();
+            let record = state.record_mut(created.instance).unwrap();
+            let Ok(MachineResponse::Frame { width, height, .. }) =
+                handle_machine_command(record, MachineCommand::RenderFrame)
+            else {
+                panic!("no frame");
+            };
+            let Ok(DebugResponse::MachineMetadata(meta)) =
+                handle_debug_command(record, DebugCommand::GetMachineMetadata)
+            else {
+                panic!("no metadata");
+            };
+            ((width, height), meta.machine_id)
+        };
+        let mode = |v: &str| {
+            vec![NamedValue {
+                key: "gg_mode".to_string(),
+                value: DebugValue::Text(v.to_string()),
+            }]
+        };
+        // the test cartridge is not one of the listed ones
+        assert_eq!(size_and_id(Vec::new()), ((160, 144), GAME_GEAR.to_string()));
+        assert_eq!(size_and_id(mode("gg")), ((160, 144), GAME_GEAR.to_string()));
+        assert_eq!(
+            size_and_id(mode("sms")),
+            ((256, 192), GAME_GEAR.to_string())
+        );
+        assert!(create_machine(request(MASTER_SYSTEM, mode("sms"))).is_err());
+        assert!(create_machine(request(GAME_GEAR, mode("maybe"))).is_err());
+    }
+
+    #[test]
+    fn every_machine_starts_with_the_defaults_of_its_own_options() {
+        // the host sends every option that has a default
+        for id in [MASTER_SYSTEM, GAME_GEAR] {
+            let options = machine_profile(id)
+                .options
+                .into_iter()
+                .filter_map(|o| {
+                    Some(NamedValue {
+                        key: o.key,
+                        value: o.default?,
+                    })
+                })
+                .collect();
+            create_machine(request(id, options)).unwrap_or_else(|e| panic!("{id}: {e}"));
         }
     }
 
