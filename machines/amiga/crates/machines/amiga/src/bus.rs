@@ -11,6 +11,7 @@ use paula::Interrupts;
 const CHIP_WINDOW: u32 = 0x20_0000;
 
 /// The machine's memory and devices as the 68000 sees them.
+#[derive(Clone)]
 pub struct Bus {
     pub(crate) model: Model,
     /// `Execution::Fast` (fact Z1).

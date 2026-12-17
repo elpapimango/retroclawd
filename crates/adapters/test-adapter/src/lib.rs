@@ -640,6 +640,7 @@ static ADAPTER: FnAdapter = FnAdapter {
     halted: adapter_halted,
     pc: adapter_pc,
     step_frame: Some(adapter_step_frame),
+    clone_instance: None,
 };
 
 /// The stub machine, for the host's unit tests to link in.

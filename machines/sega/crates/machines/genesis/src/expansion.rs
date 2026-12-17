@@ -42,6 +42,11 @@ pub trait Expansion: Send {
     /// The report of a stop inside the expansion (its own CPU met an unknown address), once it happened.
     fn stop_report(&self) -> Option<String>;
 
+    /// A copy of the expansion and its running state, for run-ahead. `None`: it cannot be copied.
+    fn clone_box(&self) -> Option<Box<dyn Expansion>> {
+        None
+    }
+
     fn as_any(&self) -> &dyn Any;
     fn as_any_mut(&mut self) -> &mut dyn Any;
 }

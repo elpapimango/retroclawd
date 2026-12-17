@@ -21,6 +21,19 @@ pub struct Genesis {
 }
 
 impl Genesis {
+    /// A copy of the whole machine, for run-ahead. `None` when its expansion cannot be copied.
+    pub fn try_clone(&self) -> Option<Genesis> {
+        Some(Genesis {
+            cpu: self.cpu.clone(),
+            bus: self.bus.try_clone()?,
+            region: self.region,
+            stop_reported: self.stop_reported,
+            rom_crc: self.rom_crc,
+            poked_frame: self.poked_frame,
+            weave: self.weave,
+        })
+    }
+
     pub fn new(config: Config) -> Result<Self, String> {
         Self::with_expansion(config, None)
     }

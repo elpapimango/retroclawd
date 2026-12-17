@@ -34,7 +34,7 @@ struct AdapterState {
 struct InstanceRecord {
     machine: NeoGeo,
     /// The BIOS set and the cartridge set the machine was built from, to build it again on a reset.
-    sets: (Vec<u8>, Vec<u8>),
+    sets: std::sync::Arc<(Vec<u8>, Vec<u8>)>,
     breakpoints: Vec<u64>,
     diag_file: Option<std::path::PathBuf>,
     reported: bool,
@@ -409,7 +409,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         instance,
         InstanceRecord {
             machine,
-            sets,
+            sets: sets.into(),
             breakpoints: Vec::new(),
             diag_file,
             reported: false,
@@ -675,6 +675,26 @@ fn adapter_halted(instance: MachineInstanceHandle) -> bool {
     adapter_halted_v1(instance) != 0
 }
 
+/// A copy for run-ahead. It owns no file: the backup RAM, the memory card and the report stay with the original.
+fn adapter_clone_instance(
+    instance: MachineInstanceHandle,
+) -> Option<Result<MachineInstanceHandle, String>> {
+    let mut state = state().lock().ok()?;
+    let record = state.instances.get(&instance)?;
+    let copy = InstanceRecord {
+        machine: record.machine.clone(),
+        sets: record.sets.clone(),
+        breakpoints: record.breakpoints.clone(),
+        diag_file: None,
+        reported: record.reported,
+        backup: None,
+        card: None,
+    };
+    let handle = state.allocate_instance();
+    state.instances.insert(handle, copy);
+    Some(Ok(handle))
+}
+
 static ADAPTER: FnAdapter = FnAdapter {
     id: ADAPTER_ID,
     version: ADAPTER_VERSION,
@@ -686,6 +706,7 @@ static ADAPTER: FnAdapter = FnAdapter {
     halted: adapter_halted,
     pc: adapter_pc_wide_v1,
     step_frame: None,
+    clone_instance: Some(adapter_clone_instance),
 };
 
 /// The machines of this adapter, for the host to link in.
@@ -732,6 +753,80 @@ mod tests {
                 .map(|i| i.name.as_str());
             assert_eq!(found, Some(key), "{host}");
         }
+    }
+
+    /// A machine with a made-up BIOS that counts in work RAM.
+    fn record() -> InstanceRecord {
+        use neogeo::Bus;
+        let mut bios = vec![0u8; neogeo::BIOS_SIZE];
+        bios[0..8].copy_from_slice(&[0x00, 0x10, 0xF3, 0x00, 0x00, 0xC0, 0x04, 0x02]);
+        let prog = [0x52, 0x79, 0x00, 0x10, 0x00, 0x00, 0x60, 0xF8];
+        bios[0x402..0x402 + prog.len()].copy_from_slice(&prog);
+        for w in bios.as_chunks_mut::<2>().0 {
+            w.swap(0, 1);
+        }
+        let bus = Bus::new(
+            bios,
+            vec![0; 0x10_0000],
+            vec![0; 0x2_0000],
+            vec![0; 0x2_0000],
+        );
+        let graphics = neogeo::system::Graphics {
+            sfix: vec![0; 0x2_0000].into(),
+            lo: vec![0; 0x1_0000].into(),
+            s: vec![0; 0x2_0000].into(),
+            c: Default::default(),
+        };
+        InstanceRecord {
+            machine: NeoGeo::new(bus, graphics),
+            sets: Default::default(),
+            breakpoints: Vec::new(),
+            diag_file: None,
+            reported: false,
+            backup: Some((std::path::PathBuf::from("unused"), Vec::new())),
+            card: None,
+        }
+    }
+
+    #[test]
+    fn a_copy_runs_as_the_original_does_and_owns_no_file() {
+        let handle = {
+            let mut state = state().lock().unwrap();
+            let handle = state.allocate_instance();
+            state.instances.insert(handle, record());
+            handle
+        };
+        let run = |h| {
+            for _ in 0..3_000 {
+                adapter_step_v1(h);
+            }
+        };
+        let state_of = |h| {
+            let state = state().lock().unwrap();
+            neogeo::state::save(&state.instances.get(&h).unwrap().machine)
+        };
+        run(handle);
+        let copy = ADAPTER
+            .clone_instance(handle)
+            .expect("the adapter copies")
+            .expect("copy");
+        {
+            let state = state().lock().unwrap();
+            let record = state.instances.get(&copy).unwrap();
+            assert!(record.backup.is_none() && record.card.is_none());
+        }
+        run(handle);
+        run(copy);
+        assert_eq!(state_of(copy), state_of(handle));
+        state()
+            .lock()
+            .unwrap()
+            .instances
+            .get_mut(&handle)
+            .unwrap()
+            .backup = None;
+        adapter_destroy_instance(copy).unwrap();
+        adapter_destroy_instance(handle).unwrap();
     }
 
     #[test]

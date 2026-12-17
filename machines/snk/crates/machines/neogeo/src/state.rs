@@ -196,10 +196,10 @@ mod tests {
             vec![0; 0x2_0000],
         );
         let graphics = Graphics {
-            sfix: vec![0; 0x2_0000],
-            lo: vec![0; 0x1_0000],
-            s: vec![1, 2, 3],
-            c: Vec::new(),
+            sfix: vec![0; 0x2_0000].into(),
+            lo: vec![0; 0x1_0000].into(),
+            s: vec![1, 2, 3].into(),
+            c: Default::default(),
         };
         NeoGeo::new(bus, graphics)
     }

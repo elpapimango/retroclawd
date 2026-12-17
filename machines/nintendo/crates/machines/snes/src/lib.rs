@@ -19,7 +19,7 @@ pub const LINE_CLOCKS: u64 = 1364;
 pub const LINES: u16 = 262;
 pub const SAMPLE_RATE: u32 = 32_000;
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct DmaChannel {
     ctrl: u8,
     dest: u8,
@@ -51,7 +51,7 @@ impl DmaChannel {
     }
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct System {
     /// The cartridge is not part of a state (a state carries a checksum of it).
     #[serde(skip)]
@@ -685,6 +685,7 @@ impl System {
     }
 }
 
+#[derive(Clone)]
 pub struct Snes {
     pub cpu: Cpu,
     pub spc: spc700::Cpu,

@@ -88,6 +88,7 @@ pub mod button {
 }
 
 /// Everything on the Z80's buses.
+#[derive(Clone)]
 pub struct System {
     pub vdp: Vdp,
     pub psg: Psg,
@@ -340,6 +341,7 @@ impl System {
     }
 }
 
+#[derive(Clone)]
 pub struct Sms {
     pub cpu: Cpu,
     pub sys: System,

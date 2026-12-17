@@ -47,10 +47,10 @@ fn first_fetches() {
         set_c = [b, a].concat();
     }
     let graphics = neogeo::system::Graphics {
-        sfix: sfix.clone(),
-        lo: lo.clone(),
-        s: set.s.clone(),
-        c: set.c.clone(),
+        sfix: sfix.clone().into(),
+        lo: lo.clone().into(),
+        s: set.s.clone().into(),
+        c: set.c.clone().into(),
     };
     let spr_from: Option<u64> = std::env::var("RC_SPRTRACE")
         .ok()

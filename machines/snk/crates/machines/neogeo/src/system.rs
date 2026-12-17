@@ -9,12 +9,13 @@ use std::io::Read;
 const Z80_DIVIDER: u64 = 6;
 
 /// The graphics data that is not in the bus: the board's fix tiles and the cartridge's S and C ROMs.
+#[derive(Clone)]
 pub struct Graphics {
-    pub sfix: Vec<u8>,
+    pub sfix: std::sync::Arc<Vec<u8>>,
     /// The vertical shrink table, `000-lo.lo` of the system set.
-    pub lo: Vec<u8>,
-    pub s: Vec<u8>,
-    pub c: Vec<u8>,
+    pub lo: std::sync::Arc<Vec<u8>>,
+    pub s: std::sync::Arc<Vec<u8>>,
+    pub c: std::sync::Arc<Vec<u8>>,
 }
 
 /// The 68000 BIOS files tried in order when none is asked for (fact N2): first the one FinalBurn Neo runs.
@@ -30,6 +31,7 @@ const BIOS_CHOICES: [&str; 6] = [
 /// Master clocks in a frame (fact N20).
 pub const FRAME_CLOCKS: u64 = crate::LINE_CLOCKS * crate::FRAME_LINES;
 
+#[derive(Clone)]
 pub struct NeoGeo {
     pub graphics: Graphics,
     pub cpu: Cpu,
@@ -83,15 +85,15 @@ impl NeoGeo {
         let lo = file("000-lo.lo").ok_or("rom_bios has no 000-lo.lo (the shrink table)")?;
         let set = neo_set::load(game_zip).map_err(|e| format!("the game set: {e}"))?;
         let graphics = Graphics {
-            sfix,
-            lo,
-            s: set.s,
-            c: set.c,
+            sfix: sfix.into(),
+            lo: lo.into(),
+            s: set.s.into(),
+            c: set.c.into(),
         };
         let mut bus = Bus::new(bios, set.p, sm1, set.m);
         bus.board = set.board;
-        bus.sound.v_a = set.v_a;
-        bus.sound.v_b = set.v_b;
+        bus.sound.v_a = set.v_a.into();
+        bus.sound.v_b = set.v_b.into();
         Ok(NeoGeo::new(bus, graphics))
     }
 

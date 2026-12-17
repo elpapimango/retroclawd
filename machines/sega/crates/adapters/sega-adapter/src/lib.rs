@@ -1139,6 +1139,28 @@ fn adapter_halted(instance: MachineInstanceHandle) -> bool {
     adapter_halted_v1(instance) != 0
 }
 
+/// A copy for run-ahead. It owns no file: battery RAM, backup RAM and the diagnostic report stay with the original.
+fn adapter_clone_instance(
+    instance: MachineInstanceHandle,
+) -> Option<Result<MachineInstanceHandle, String>> {
+    let mut state = state().lock().ok()?;
+    let record = state.instances.get(&instance)?;
+    let mut machine = record.machine.try_clone()?;
+    // without a file of its own the copy's battery RAM must not look unsaved to `drop`
+    machine.mark_sram_saved();
+    let copy = InstanceRecord {
+        machine,
+        machine_id: record.machine_id,
+        breakpoints: record.breakpoints.clone(),
+        diag_file: None,
+        sram_path: None,
+        backup: None,
+    };
+    let handle = state.allocate_instance();
+    state.instances.insert(handle, copy);
+    Some(Ok(handle))
+}
+
 static ADAPTER: FnAdapter = FnAdapter {
     id: ADAPTER_ID,
     version: ADAPTER_VERSION,
@@ -1150,6 +1172,7 @@ static ADAPTER: FnAdapter = FnAdapter {
     halted: adapter_halted,
     pc: adapter_pc_wide_v1,
     step_frame: None,
+    clone_instance: Some(adapter_clone_instance),
 };
 
 /// The machines of this adapter, for the host to link in.
@@ -1208,6 +1231,38 @@ mod tests {
         assert_eq!(adapter_halted_v1(created.instance), 0);
         adapter_destroy_instance(created.instance).unwrap();
         assert_eq!(adapter_step_inner(created.instance), 0);
+    }
+
+    #[test]
+    fn a_copied_instance_runs_as_the_original_does() {
+        let created = create_machine(request(Vec::new())).unwrap();
+        let run = |i| {
+            for _ in 0..2_000 {
+                adapter_step_inner(i);
+            }
+        };
+        let state = |i| match adapter_instance_call(
+            i,
+            MachineInstanceCallRequest {
+                command: MachineCommand::SaveState,
+            },
+        ) {
+            Ok(r) => match r.response {
+                MachineResponse::StateBlob(blob) => blob,
+                other => panic!("{other:?}"),
+            },
+            Err(e) => panic!("{e}"),
+        };
+        run(created.instance);
+        let copy = ADAPTER
+            .clone_instance(created.instance)
+            .expect("the adapter copies")
+            .expect("copy");
+        run(created.instance);
+        run(copy);
+        assert_eq!(state(copy), state(created.instance));
+        adapter_destroy_instance(copy).unwrap();
+        adapter_destroy_instance(created.instance).unwrap();
     }
 
     #[test]

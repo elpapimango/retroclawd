@@ -65,7 +65,7 @@ struct AdpcmB {
 }
 
 /// The chip's state is saved whole (save states) except the samples not yet drained and the tables made at start-up.
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Ym2610 {
     #[serde(with = "pairs")]
     regs: [[u8; 256]; 2],

@@ -60,11 +60,11 @@ fn swap_words(data: &mut [u8]) {
 
 /// What the 68000 sees. The cartridge's P ROM is `p`. A save state holds all of it except the BIOS, the board kind and the
 /// debugging logs (the program ROM is kept: Metal Slug 4 writes into it).
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Bus {
     #[serde(skip)]
-    pub bios: Vec<u8>,
-    pub p: Vec<u8>,
+    pub bios: std::sync::Arc<Vec<u8>>,
+    pub p: std::sync::Arc<Vec<u8>>,
     pub work: Vec<u8>,
     /// Two banks of `PALETTE_RAM` bytes; the window at `$400000` shows the one the latch selects (fact N14).
     pub palette: Vec<u8>,
@@ -151,8 +151,8 @@ impl Bus {
         swap_words(&mut bios);
         swap_words(&mut p);
         Bus {
-            bios,
-            p,
+            bios: bios.into(),
+            p: p.into(),
             work: vec![0; WORK_RAM],
             palette: vec![0; 2 * PALETTE_RAM],
             latch: 0x80,

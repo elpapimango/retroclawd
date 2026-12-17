@@ -796,6 +796,25 @@ fn adapter_pc(i: MachineInstanceHandle) -> u64 {
     })
 }
 
+/// A copy for run-ahead. It owns no file: `serial_out` stays with the original.
+fn adapter_clone_instance(
+    instance: MachineInstanceHandle,
+) -> Option<Result<MachineInstanceHandle, String>> {
+    let mut state = state().lock().ok()?;
+    let record = state.instances.get(&instance)?;
+    let copy = InstanceRecord {
+        machine: record.machine.clone(),
+        joy: record.joy,
+        serial_out: None,
+        paused: record.paused,
+        breakpoints: record.breakpoints.clone(),
+    };
+    let handle = state.next_instance;
+    state.next_instance += 1;
+    state.instances.insert(handle, copy);
+    Some(Ok(handle))
+}
+
 static ADAPTER: FnAdapter = FnAdapter {
     id: ADAPTER_ID,
     version: ADAPTER_VERSION,
@@ -807,6 +826,7 @@ static ADAPTER: FnAdapter = FnAdapter {
     halted: adapter_halted,
     pc: adapter_pc,
     step_frame: None,
+    clone_instance: Some(adapter_clone_instance),
 };
 
 /// The machines of this adapter, for the host to link in.
@@ -1042,6 +1062,32 @@ mod tests {
             panic!("a short image was accepted");
         };
         assert!(err.contains("819200") && err.contains("901120"), "{err}");
+    }
+
+    #[test]
+    fn a_copied_instance_runs_as_the_original_does() {
+        let r = create_machine(request(vec![]), false).expect("create");
+        let run = |i| {
+            for _ in 0..20_000 {
+                adapter_step(i);
+            }
+        };
+        let state = |i| match call(i, MachineCommand::SaveState) {
+            MachineResponse::StateBlob(blob) => blob,
+            other => panic!("{other:?}"),
+        };
+        run(r.instance);
+        let copy = ADAPTER
+            .clone_instance(r.instance)
+            .expect("the adapter copies")
+            .expect("copy");
+        assert_ne!(copy, r.instance);
+        assert_eq!(state(copy), state(r.instance), "at the copy");
+        run(r.instance);
+        run(copy);
+        assert_eq!(state(copy), state(r.instance), "after running both");
+        adapter_destroy_instance(copy).expect("destroy the copy");
+        adapter_destroy_instance(r.instance).expect("destroy");
     }
 
     #[test]

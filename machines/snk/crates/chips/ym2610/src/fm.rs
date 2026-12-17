@@ -450,7 +450,7 @@ struct Lfo {
 const CH3: usize = 1;
 
 /// The four channels and the writes that reach them.
-#[derive(Default, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct Fm {
     pub channels: [Channel; 4],
     /// The frequency high bits wait for the low byte (fact Y6).

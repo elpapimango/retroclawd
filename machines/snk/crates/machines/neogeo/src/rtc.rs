@@ -110,7 +110,7 @@ pub fn parse_time(s: &str) -> Result<(Calendar, u32), String> {
 }
 
 /// The chip's serial side.
-#[derive(Default, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct Rtc {
     command: u8,
     bits_in: u8,

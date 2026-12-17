@@ -54,6 +54,7 @@ fn step_cpu(cpu: &mut Cpu, bus: &mut Bus, half: &mut i32) -> u32 {
     }
 }
 
+#[derive(Clone)]
 pub struct Amiga {
     pub(crate) cpu: Cpu,
     half: i32,

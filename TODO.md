@@ -28,11 +28,14 @@ items in `STATUS.md` refreshed.
    Next for this item: trace the port reads of Cosmic Spacehead on both sides. New: **NEXT M: Game Gear cartridges in Master System mode** (fact V11, nine games): find a source for which
    carts run in that mode (and what the real screen shows), then add it (a header-independent rule or a hash list, an option to force it).
 
-Emu-thread items from the review the owner pasted on 2026-12-11 are **NEXT, only if a profile shows them** (checked 2026-12-12: `registers()`, the recording
-frame copy and the run-ahead clone each run once a frame, not once an instruction, so they cost microseconds of a 16 ms frame; the Master System takes 0.5 ms
-a frame in the machine alone and 0.54 ms through `rcd`, so the host path adds under 10 %): gate `registers()` (`apps/retroclawd/src/emu_thread.rs`, about line
-1145; four readers: overlay, diagnostics, PC/SP for the tape, the debugger); reuse the recording frame buffer (about line 1192); a spare machine for run-ahead
-instead of `machine.clone()` (about line 1176); batch the per-instruction break and frame-end checks in `advance_one_frame` (about line 250; must not
+**DONE 2026-12-16: run-ahead.** It cloned a machine by saving a state and loading it into a new one, up to 37 ms a frame (Neo Geo;
+Amiga 17 ms, Sega CD 8.5 ms). `MachineAdapter::clone_instance` now copies the structs for Amiga, Sega (Genesis, Mega-CD), SNES, NES, SMS/GG,
+PC Engine (and CD) and Neo Geo; the copy owns no file (before, dropping it wrote the battery RAM file every frame). A whole tick with run-ahead is
+now 5 to 8.5 ms on the machines timed. The computers still use the state path (Atari ST 10.8 ms a tick, the 8-bit ones about 2 ms).
+
+Emu-thread items from the review the owner pasted on 2026-12-11 are **NEXT, only if a profile shows them** (timed in the window on 2026-12-16:
+`registers()` takes 2 to 120 us a tick, copying the rendered frame under 0.5 ms, AVI recording 1.2 to 2.9 ms on the emulation thread): gate `registers()` (`apps/retroclawd/src/emu_thread.rs`, about line
+1145; four readers: overlay, diagnostics, PC/SP for the tape, the debugger); reuse the recording frame buffer (about line 1192); batch the per-instruction break and frame-end checks in `advance_one_frame` (about line 250; must not
 change emulated timing). The audio queue as a `Mutex<VecDeque<f32>>` is on purpose; the review's plugin-ABI note is stale since 2026-11-22. The JIT in that
 review is **HELD** (section 5).
 
