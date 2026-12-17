@@ -26,8 +26,8 @@ items in `STATUS.md` refreshed.
    `RC_ROMS=software/roms`, goldens in `../goldens/sms`).
 2. **DONE 2026-12-17: the 3 SMS and 9 Game Gear games that fail to compare.** Fantastic Dizzy was our 224/240 mapping; Cosmic Spacehead and Micro Machines
    are right as they are (Genesis Plus GX shows 192 lines, Gearsystem 224 like us, see `sms-facts.md`); the nine GG games are Master System mode (fact V11).
-   New: **NEXT M: Game Gear cartridges in Master System mode** (fact V11, nine games): find a source for which
-   carts run in that mode (and what the real screen shows), then add it (a header-independent rule or a hash list, an option to force it).
+   **DONE 2026-12-17: Game Gear cartridges in Master System mode** (facts V11, V13): the nine checked cartridges run so by default, option `gg_mode`.
+   Left: SMS Power lists nine more (not in the ROM set), and the shrinking of the picture to the handheld's screen is not modelled.
 
 **DONE 2026-12-16: run-ahead.** It cloned a machine by saving a state and loading it into a new one, up to 37 ms a frame (Neo Geo;
 Amiga 17 ms, Sega CD 8.5 ms). `MachineAdapter::clone_instance` now copies the structs for Amiga, Sega (Genesis, Mega-CD), SNES, NES, SMS/GG,

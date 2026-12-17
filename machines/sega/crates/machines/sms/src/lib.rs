@@ -98,6 +98,8 @@ pub struct System {
     pub bios: Option<Vec<u8>>,
     pub pads: [u8; 2],
     pub model: Model,
+    /// A Game Gear running a cartridge in Master System mode (`model` is then the Master System): see `write_io`.
+    pub gg_in_sms_mode: bool,
     pub region: Region,
     pub tv: Tv,
     /// `$3E` (which memories are enabled) and `$3F` (the controller ports' pin directions and output levels).
@@ -303,6 +305,10 @@ impl Bus for System {
             }
             return;
         }
+        // on a Game Gear these stay its own registers even in Master System mode (fact V13)
+        if self.gg_in_sms_mode && p <= 6 {
+            return;
+        }
         match p & 0xC1 {
             0x00 => self.mem_ctrl = value,
             0x01 => {
@@ -374,6 +380,7 @@ impl Sms {
             bios,
             pads: [0; 2],
             model: config.model,
+            gg_in_sms_mode: false,
             region: config.region,
             tv: config.tv,
             gg_start: false,

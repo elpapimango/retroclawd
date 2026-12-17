@@ -8,6 +8,30 @@ use serde::{Deserialize, Serialize};
 
 pub const PAGE: usize = 0x4000;
 
+/// Game Gear cartridges that put the console into Master System mode (fact V11), by the CRC-32 of the ROM without a copier
+/// header. Nothing in the header tells. Only dumps that were checked are listed.
+const GG_SMS_MODE: [u32; 9] = [
+    0x8813_514B, // Excellent Dizzy Collection
+    0xC888_222B, // Fantastic Dizzy
+    0x5984_0FD6, // Mickey Mouse - Castle of Illusion
+    0xA2F9_C7AF, // Olympic Gold - Barcelona '92
+    0xF037_EC00, // Out Run Europa
+    0xE5F7_89B9, // Predator 2
+    0x311D_2863, // Prince of Persia
+    0x5620_1996, // R.C. Grand Prix
+    0xDA8E_95A9, // WWF - Steel Cage Challenge
+];
+
+pub fn sms_mode_crc(crc: u32) -> bool {
+    GG_SMS_MODE.contains(&crc)
+}
+
+/// Whether this Game Gear cartridge is known to run in Master System mode.
+pub fn gg_cart_runs_in_sms_mode(rom: &[u8]) -> bool {
+    let start = if rom.len() % PAGE == 512 { 512 } else { 0 };
+    sms_mode_crc(crc32fast::hash(&rom[start..]))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Mapper {
     Sega,
