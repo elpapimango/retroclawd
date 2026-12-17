@@ -10,6 +10,8 @@ of the archive.
 Status words: **NOW** being done, **EASY** do first, **NEXT** after the easy ones, **NEEDS OWNER**, **HELD** (do not start without the owner's word),
 **BLOCKED** (needs something outside our control), **PARKED** (reopen only for the reason given).
 
+The same items listed per machine: `docs/open-items.md`.
+
 ## 1. Now
 
 - **DONE 2026-12-12: profile every machine** (`docs/profile-2026-12-12.md`). To profile again: `cargo build --profile profiling -p retroclawd`, then from an
