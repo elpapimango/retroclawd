@@ -419,3 +419,54 @@ fn the_interrupt_probe_measures_what_the_references_measure() {
     // the H counter just after the V counter was seen to change
     assert_eq!(m.sys.ram[0x300..0x340].iter().min(), Some(&26));
 }
+
+/// Runs the Light Phaser probe (`scenarios/sms/gun_probe.asm`) with a phaser in port A aimed `(dx, dy)` from the middle of
+/// the screen, and gives the (V, H) pairs of the last frame.
+fn gun_probe(dx: i32, dy: i32, port: usize) -> Vec<(u8, u8)> {
+    let mut image = include_bytes!("../../../../scenarios/sms/gun_probe.sms").to_vec();
+    image.resize(32 * 1024, 0);
+    let mut m = machine(image);
+    m.plug_phaser(port);
+    m.phaser_move(dx, dy);
+    for _ in 0..10 {
+        m.run_frame();
+    }
+    let n = usize::from(m.sys.ram[0]);
+    (0..n)
+        .map(|i| (m.sys.ram[0x100 + 2 * i], m.sys.ram[0x101 + 2 * i]))
+        .collect()
+}
+
+#[test]
+fn the_phaser_sees_the_lines_around_the_aim_point_and_latches_the_h_counter() {
+    // what Genesis Plus GX gives (facts L1-L3): five lines above and below, H = x / 2 + 20
+    let at = |y: std::ops::RangeInclusive<u8>, h: u8| y.map(|v| (v, h)).collect::<Vec<_>>();
+    assert_eq!(gun_probe(0, 0, 0), at(91..=101, 84));
+    assert_eq!(gun_probe(-112, 0, 0), at(91..=101, 28));
+    assert_eq!(gun_probe(127, 0, 0), at(91..=101, 147));
+    // the picture's edges cut the circle
+    assert_eq!(gun_probe(0, -96, 0), at(0..=5, 84));
+    assert_eq!(gun_probe(0, 500, 0), at(186..=191, 84));
+}
+
+#[test]
+fn a_phaser_in_port_b_leaves_port_a_dark() {
+    assert_eq!(gun_probe(0, 0, 1), []);
+}
+
+#[test]
+fn the_phaser_trigger_is_button_one_and_an_output_th_pin_sees_nothing() {
+    let mut m = machine(rom(&[(0, &[0x18, 0xFE])]));
+    m.plug_phaser(1);
+    m.phaser_trigger(true);
+    // port B's button 1 is bit 2 of $DD
+    assert_eq!(m.sys.read_io(0xDD) & 0x04, 0);
+    m.phaser_trigger(false);
+    assert_eq!(m.sys.read_io(0xDD) & 0x04, 0x04);
+    // $3F: port B's TH is an output, high: the level written is read, whatever the beam does
+    m.sys.write_io(0x3F, 0xF7);
+    for _ in 0..3000 {
+        m.step();
+        assert_eq!(m.sys.read_io(0xDD) & 0x80, 0x80);
+    }
+}

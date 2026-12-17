@@ -99,7 +99,7 @@ machines where it was measured, except on the smallest ones (item 11).
   after the measured interrupt timing; was 61 and 29) (`machines/sega/docs/sms-facts.md`, `scenarios/sms/summarize.py`). Next suspects: when in a line
   the picture is taken (probe it like the interrupts), then boot-timing drift at frame 120 (Sonic 2, Great Golf, the Japanese games).
 - **NEXT M: Master System and Game Gear, the rest.** YM2413 (Japan);
-  SG-1000 / SC-3000; exotic mappers; light phaser and paddle.
+  SG-1000 / SC-3000; exotic mappers; paddle. **DONE 2026-12-17: the Light Phaser** (`--port1 phaser`, facts L1-L5).
 - **DONE 2026-12-17: Master System follow-ups in retroclawd-tools** (PR #18). Nothing published; `rcrom` publishing is HELD.
 - **DONE 2026-12-16: machine ids named by maker for every machine** (`sinclair-zx81`, `amstrad-cpc6128`, `commodore-c64`, `nec-pc-engine`, `snk-neo-geo`,
   `nintendo-snes`; Atari and Amiga ids already did). Old ids stay accepted (`app_config::RENAMED_MACHINES`), and quick-save slots written under them are
@@ -112,6 +112,10 @@ machines where it was measured, except on the smallest ones (item 11).
   RetroArch folder: add them to RomM first; `docs/firmware-wanted.md`).
 - **NEXT L: X68000** (68000 and 68030), through `docs/new-machine-playbook.md`.
 - **NEXT L: C16 / Plus4** (parked in the Commodore family; the TAP-v2 crate exists, no machine).
+- **BACKLOG (owner, 2026-12-17): short machine names, or another way to group them.** Nobody should have to type `sega-genesis` or `nintendo-nes`. The
+  old ids still work (`app_config::RENAMED_MACHINES`: `genesis`, `segacd`, `nes`, `snes`, `c64`, `c128`, `vic20`, `zx81`, `zx-spectrum`, the CPC ids,
+  `gx4000`, `pcengine`, `pcengine-cd`, `neogeo`), but `--list-machine` and `--help` do not show them, and the other machines (Master System, Game Gear,
+  Amiga, Atari) have no short name. Decide: documented aliases for all, or grouping by maker.
 - **Ideas, research first:** Xbox Game Bar widget or Game Mode registration (needs a packaged app; decide if it is worth it).
 
 ## 5. Held, blocked, parked

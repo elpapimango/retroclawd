@@ -78,6 +78,24 @@ pub struct Config {
     pub bios: Option<Vec<u8>>,
 }
 
+/// How far from the aim point, in lines, the Light Phaser still sees the beam (fact L1).
+const PHASER_RADIUS: i32 = 5;
+/// How long the sensor holds TH low on a line, in Z80 clocks (fact L2).
+const PHASER_PULSE: u64 = 64;
+/// The clock within a line at which TH falls. The references latch the same H counter value on every line wherever the
+/// beam is when TH is read, and never carry the pulse into the next line (fact L2), so one early clock serves every aim.
+const PHASER_CLOCK: u32 = 100;
+
+/// A Light Phaser: the port it is in (0 or 1) and where it points, in picture pixels.
+#[derive(Clone, Copy, Debug)]
+pub struct Phaser {
+    pub port: usize,
+    pub x: i32,
+    pub y: i32,
+    /// The clock at which the sensor last pulled TH low.
+    lit_at: Option<u64>,
+}
+
 /// Controller buttons, as bits of a pad byte.
 pub mod button {
     pub const UP: u8 = 1;
@@ -98,6 +116,8 @@ pub struct System {
     pub cart: Cart,
     pub bios: Option<Vec<u8>>,
     pub pads: [u8; 2],
+    /// Where a plugged Light Phaser points. The host's business, so it is not part of a save state.
+    pub phaser: Option<Phaser>,
     pub model: Model,
     /// A Game Gear running a cartridge in Master System mode (`model` is then the Master System): see `write_io`.
     pub gg_in_sms_mode: bool,
@@ -152,7 +172,30 @@ impl System {
         if h > 0x93 { (h + 0x55) as u8 } else { h as u8 }
     }
 
+    /// The sensor sees the beam pass within this instruction: TH falls and the H counter is latched (facts L1-L3).
+    fn sense(&mut self, cycles: u32) {
+        let Some(p) = self.phaser else {
+            return;
+        };
+        let line = i32::from(self.line);
+        if line >= self.vdp.height() as i32
+            || (line - p.y).abs() > PHASER_RADIUS
+            || !(self.line_cycle..self.line_cycle + cycles).contains(&PHASER_CLOCK)
+        {
+            return;
+        }
+        // an output pin is not driven by the sensor
+        if self.io_ctrl & (0x02 << (2 * p.port)) == 0 {
+            return;
+        }
+        self.h_latch = (p.x / 2 + 20) as u8;
+        if let Some(p) = &mut self.phaser {
+            p.lit_at = Some(self.cycles + u64::from(PHASER_CLOCK - self.line_cycle));
+        }
+    }
+
     fn advance(&mut self, cycles: u32) {
+        self.sense(cycles);
         self.line_cycle += cycles;
         self.cycles += u64::from(cycles);
         self.psg_acc += cycles;
@@ -227,8 +270,15 @@ impl System {
         } else {
             (0x08, 0x80)
         };
-        // an input pin is pulled high
-        self.io_ctrl & dir != 0 || self.io_ctrl & level != 0
+        if self.io_ctrl & dir == 0 {
+            return self.io_ctrl & level != 0;
+        }
+        // an input pin is pulled high unless the Light Phaser's sensor pulls it low
+        !self.phaser.is_some_and(|p| {
+            p.port == port
+                && p.lit_at
+                    .is_some_and(|at| self.cycles.wrapping_sub(at) < PHASER_PULSE)
+        })
     }
 
     fn port_dc(&self) -> u8 {
@@ -385,6 +435,7 @@ impl Sms {
             io_ctrl: 0xFF,
             bios,
             pads: [0; 2],
+            phaser: None,
             model: config.model,
             gg_in_sms_mode: false,
             region: config.region,
@@ -519,6 +570,36 @@ impl Sms {
     }
 
     /// The picture: the whole 256-wide frame on the Master System, the 160 x 144 window of it on the Game Gear.
+    /// Plugs a Light Phaser into controller port 0 or 1, aimed at the middle of the picture.
+    pub fn plug_phaser(&mut self, port: usize) {
+        self.sys.phaser = Some(Phaser {
+            port: port.min(1),
+            x: 128,
+            y: 96,
+            lit_at: None,
+        });
+    }
+
+    /// Moves the aim (right and down positive); it stays on the picture.
+    pub fn phaser_move(&mut self, dx: i32, dy: i32) {
+        let bottom = self.sys.vdp.height() as i32 - 1;
+        if let Some(p) = &mut self.sys.phaser {
+            p.x = (p.x + dx).clamp(0, 255);
+            p.y = (p.y + dy).clamp(0, bottom);
+        }
+    }
+
+    /// The trigger is the port's button 1 (fact L4).
+    pub fn phaser_trigger(&mut self, pressed: bool) {
+        if let Some(p) = self.sys.phaser {
+            if pressed {
+                self.sys.pads[p.port] |= button::ONE;
+            } else {
+                self.sys.pads[p.port] &= !button::ONE;
+            }
+        }
+    }
+
     pub fn render_rgb(&self) -> (u32, u32, Vec<u8>) {
         let (w, h, rgb) = self.sys.vdp.frame();
         if self.sys.model == Model::GameGear {
@@ -530,7 +611,19 @@ impl Sms {
             }
             return (cw as u32, ch as u32, out);
         }
-        (w as u32, h as u32, rgb.to_vec())
+        let mut out = rgb.to_vec();
+        if let Some(p) = self.sys.phaser {
+            // a red cross shows where the gun points: the host sends the mouse's movement, not its position
+            for d in -4i32..=4 {
+                for (x, y) in [(p.x + d, p.y), (p.x, p.y + d)] {
+                    if d.abs() > 1 && (0..w as i32).contains(&x) && (0..h as i32).contains(&y) {
+                        let at = (y as usize * w + x as usize) * 3;
+                        out[at..at + 3].copy_from_slice(&[0xFF, 0, 0]);
+                    }
+                }
+            }
+        }
+        (w as u32, h as u32, out)
     }
 
     pub fn take_audio(&mut self) -> Vec<f32> {
