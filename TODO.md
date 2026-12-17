@@ -96,7 +96,7 @@ machines where it was measured, except on the smallest ones (item 11).
 - **NEXT M: Master System and Game Gear, the pictures.** 53 SMS and 23 GG games differ from Genesis Plus GX at one of frames 120/400/900 (2026-12-17,
   after the measured interrupt timing; was 61 and 29) (`machines/sega/docs/sms-facts.md`, `scenarios/sms/summarize.py`). Next suspects: when in a line
   the picture is taken (probe it like the interrupts), then boot-timing drift at frame 120 (Sonic 2, Great Golf, the Japanese games).
-- **NEXT M: Master System and Game Gear, the rest.** Audio level and pitch against the reference (mixer `GAIN`); BIOS-boot comparison; YM2413 (Japan);
+- **NEXT M: Master System and Game Gear, the rest.** YM2413 (Japan);
   SG-1000 / SC-3000; exotic mappers; light phaser and paddle.
 - **DONE 2026-12-17: Master System follow-ups in retroclawd-tools** (PR #18). Nothing published; `rcrom` publishing is HELD.
 - **DONE 2026-12-16: machine ids named by maker for every machine** (`sinclair-zx81`, `amstrad-cpc6128`, `commodore-c64`, `nec-pc-engine`, `snk-neo-geo`,

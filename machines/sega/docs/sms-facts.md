@@ -60,8 +60,12 @@ Command: `machines/sega/scenarios/sms/sweep.sh software/roms/sms 120 400 900` (G
 
 2026-12-17, after the interrupt timing was measured (V5, V6, V8): Master System 204 of 259 identical (was 196, none lost), Game Gear 223 of 246 (was 217; Dr. Robotnik's Mean Bean Machine now differs at frame 900).
 
+## Sound and BIOS boot (2026-12-17)
+
+- **A1 [O]** Pitch: `scenarios/sms/tone_probe.asm` (channel 0, period `$0FE`) gives 440.40 Hz here and in Genesis Plus GX 1.7.4, 440.62 Hz in Gearsystem 3.9.23.
+- **A2 [O]** Level: the same tone peaks at 4165 of 32767 here (mixer `GAIN = 0.25`), 2231 in Genesis Plus GX and 7233 in Gearsystem, both with default options. The references disagree and ours lies between, so the gain stays. The noise channel was not compared.
+- **B2 [O]** With the US BIOS (`--bios on --rom-bios bios_U.sms`) Sonic the Hedgehog gives the same pictures as both references at frames 30, 100, 200, 300, 400, 600 and 900. The references need their BIOS option turned on (`genesis_plus_gx_bios=enabled`, `gearsystem_bios_sms=Enabled`).
+
 ## Open
 
 - `[?]` Japan versus export TH readback; when in a line the picture is taken; wait states on mapper access; TMS9918 legacy modes (SG-1000); YM2413 FM unit; Codemasters cartridge RAM; Korean mappers; H counter latched only on `$3F` writes.
-- `[?]` Audio level and pitch against the reference: the mixer gain (`GAIN = 0.25`) has not been calibrated.
-- `[?]` BIOS-boot comparison (`--bios on --rom-bios software/firmware/sms/bios_U.sms`): a first try showed a different picture from the reference at frame 120.
