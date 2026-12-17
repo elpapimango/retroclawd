@@ -20,6 +20,7 @@ mod pad_layouts;
 pub(crate) mod pads;
 pub(crate) mod paste;
 mod prompt;
+mod rec_mark;
 pub(crate) mod shader;
 mod toast;
 mod video;
@@ -353,6 +354,7 @@ pub fn run_gui(
     .insert_resource(AudioControlRes::default())
     .insert_resource(overlay_state)
     .insert_resource(toast::ToastRes::new(handle.messages.clone()))
+    .insert_resource(rec_mark::RecordingRes(handle.recording.clone()))
     .insert_resource(app_settings.hotkeys.clone())
     .insert_resource(HotkeyState::default())
     .insert_resource(hotkeys::PadTriggers::default())
@@ -397,6 +399,7 @@ pub fn run_gui(
                 video::setup,
                 audio::setup_audio,
                 toast::setup_toast,
+                rec_mark::setup_rec_mark,
                 debug_overlay::setup_debug_overlay,
             ),
         )
@@ -415,6 +418,7 @@ pub fn run_gui(
                 input::mouse_input,
                 paste::paste_typing,
                 toast::update_toast,
+                rec_mark::update_rec_mark,
                 debug_overlay::update_debug_overlay,
                 input::auto_run_startup_sequence,
                 (

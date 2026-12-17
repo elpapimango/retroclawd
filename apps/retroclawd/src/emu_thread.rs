@@ -449,6 +449,8 @@ pub(crate) struct MediaSettings {
     pub(crate) disk_b_save: Option<std::path::PathBuf>,
     /// The `--disk-b` file (or the last disk put in drive B).
     pub(crate) disk_b_path: Option<std::path::PathBuf>,
+    /// `--record-format mp4`: window recordings are MP4 files instead of AVI.
+    pub(crate) record_mp4: bool,
     /// What was loaded, as a file-name friendly stem (`host_files::game_stem`): screenshots and quick-save states are named
     /// `<machine>-<game>-...` so two games on one machine keep separate slots. `None` when nothing was loaded.
     pub(crate) game: Option<String>,
@@ -484,9 +486,13 @@ pub(crate) struct HostControl {
     crashed: bool,
     /// The recording in progress (`EmuCommand::ToggleRecording`) and the sound heard since its last frame.
     recording: Option<Recording>,
+    /// Set while `recording` runs (the window shows its "REC" mark from this).
+    pub(crate) recording_flag: Arc<AtomicBool>,
+    /// Finished recordings `ffmpeg` is still encoding; waited for when the machine is closed.
+    encoding: Vec<JoinHandle<()>>,
 }
 
-/// A window recording: an AVI written as the frames are shown.
+/// A window recording: an AVI written as the frames are shown (`ffmpeg` makes an MP4 of it at the end).
 struct Recording {
     writer: crate::video_out::VideoWriter,
     path: std::path::PathBuf,
@@ -511,6 +517,9 @@ impl Drop for HostControl {
     /// Quitting while recording still closes the file properly.
     fn drop(&mut self) {
         self.stop_recording();
+        for encoder in self.encoding.drain(..) {
+            let _ = encoder.join();
+        }
     }
 }
 
@@ -526,6 +535,8 @@ impl HostControl {
             dialog_open: false,
             crashed: false,
             recording: None,
+            recording_flag: Arc::new(AtomicBool::new(false)),
+            encoding: Vec::new(),
             media,
             run_ahead_frames,
             machine_id: file_tag,
@@ -837,7 +848,8 @@ impl HostControl {
         let secs = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
-        let name = crate::host_files::timestamped_name(&self.machine_id, secs, "avi");
+        let extension = if self.media.record_mp4 { "mp4" } else { "avi" };
+        let name = crate::host_files::timestamped_name(&self.machine_id, secs, extension);
         let path = crate::host_files::unique_path(dir.join(name));
         let rate = machine.frame_rate();
         let format = machine.audio_format();
@@ -858,6 +870,7 @@ impl HostControl {
         match writer {
             Ok(writer) => {
                 self.say(format!("Recording: {}", path.display()));
+                self.recording_flag.store(true, Ordering::Relaxed);
                 self.recording = Some(Recording {
                     writer,
                     path,
@@ -874,13 +887,26 @@ impl HostControl {
         let Some(rec) = self.recording.take() else {
             return;
         };
-        match rec.writer.finish() {
-            Ok(()) => self.say(format!(
-                "Recording saved: {} ({} frames)",
-                rec.path.display(),
-                rec.frames
-            )),
-            Err(e) => self.say(format!("Recording failed: {e}")),
+        self.recording_flag.store(false, Ordering::Relaxed);
+        let messages = self.messages.clone();
+        let mp4 = self.media.record_mp4;
+        let finish = move || {
+            let outcome = match rec.writer.finish() {
+                Ok(()) => format!(
+                    "Recording saved: {} ({} frames)",
+                    rec.path.display(),
+                    rec.frames
+                ),
+                Err(e) => format!("Recording failed: {e}"),
+            };
+            post_message(&messages, outcome);
+        };
+        if mp4 {
+            // `ffmpeg` takes a while: the machine goes on meanwhile
+            self.say("Recording stopped; making the MP4");
+            self.encoding.push(std::thread::spawn(finish));
+        } else {
+            finish();
         }
     }
 
@@ -1231,6 +1257,8 @@ pub(crate) struct EmuThreadHandle {
     /// Player-facing messages from those actions; drained by the GUI's toast.
     pub(crate) messages: Messages,
     pub(crate) mouse_tx: Sender<MouseEvent>,
+    /// Whether the window is being recorded now.
+    pub(crate) recording: Arc<AtomicBool>,
     /// `Some` only when `spawn` was called with `debugger_enabled: true` --
     /// `gui::run_gui` only starts debugger hosting when both are
     /// `Some`, so debugger-off runs never construct these at all.
@@ -1285,6 +1313,7 @@ pub(crate) fn spawn(
     let (command_tx, command_rx) = mpsc::channel::<EmuCommand>();
     let messages: Messages = Arc::new(Mutex::new(VecDeque::new()));
     let mut control = HostControl::new(run_ahead_frames, machine_id, messages.clone(), media);
+    let recording = control.recording_flag.clone();
     let (mouse_tx, mouse_rx) = mpsc::channel::<MouseEvent>();
     let stop = Arc::new(AtomicBool::new(false));
     let underrun_count: UnderrunCount = Arc::new(AtomicU64::new(0));
@@ -1730,6 +1759,7 @@ pub(crate) fn spawn(
         command_tx,
         messages,
         mouse_tx,
+        recording,
         #[cfg(feature = "debug")]
         debugger_commands,
         #[cfg(feature = "debug")]
@@ -2106,6 +2136,43 @@ mod tests {
                 "{file} was not written"
             );
         }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_window_recording_can_be_an_mp4_and_says_when_it_is_running() {
+        if !crate::video_out::ffmpeg_available() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("rc-emu-mp4-{}", std::process::id()));
+        let mut rig = Rig::new(MediaSettings {
+            record_mp4: true,
+            ..MediaSettings::default()
+        });
+        rig.control.base_dir = dir.clone();
+        let flag = rig.control.recording_flag.clone();
+        assert!(!flag.load(Ordering::Relaxed));
+        rig.apply(EmuCommand::ToggleRecording);
+        assert!(flag.load(Ordering::Relaxed));
+        for _ in 0..5 {
+            rig.control
+                .record_frame(&(16u32, 16u32, vec![90u8; 16 * 16 * 3]));
+        }
+        rig.apply(EmuCommand::ToggleRecording);
+        assert!(!flag.load(Ordering::Relaxed));
+        let messages = rig.messages.clone();
+        drop(rig); // waits for ffmpeg
+        let said: Vec<String> = messages.lock().unwrap().drain(..).collect();
+        assert!(
+            said.iter().any(|m| m.starts_with("Recording saved: ")),
+            "{said:?}"
+        );
+        let files: Vec<_> = std::fs::read_dir(dir.join("videos"))
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
+        assert_eq!(files.len(), 1, "no temporary file is left: {files:?}");
+        assert_eq!(files[0].extension().unwrap(), "mp4");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

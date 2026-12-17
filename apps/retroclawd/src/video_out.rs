@@ -41,7 +41,7 @@ fn format_of(path: &str) -> Result<Format, String> {
 }
 
 /// Whether `ffmpeg` can be run (it is needed for `.mp4`).
-fn ffmpeg_available() -> bool {
+pub(crate) fn ffmpeg_available() -> bool {
     Command::new("ffmpeg")
         .arg("-version")
         .stdout(Stdio::null())
@@ -225,14 +225,21 @@ fn encode_mp4(path: &str, tmp: &Path, has_audio: bool) -> Result<(), String> {
         cmd.arg("-an");
     }
     let out = cmd.arg(path).stdin(Stdio::null()).output();
-    let _ = std::fs::remove_file(tmp);
+    // the AVI stays when the encoding fails: it is the only copy of the recording
     match out {
-        Ok(o) if o.status.success() => Ok(()),
+        Ok(o) if o.status.success() => {
+            let _ = std::fs::remove_file(tmp);
+            Ok(())
+        }
         Ok(o) => Err(format!(
-            "ffmpeg failed: {}",
-            String::from_utf8_lossy(&o.stderr).trim()
+            "ffmpeg failed: {} (the recording is in {})",
+            String::from_utf8_lossy(&o.stderr).trim(),
+            tmp.display()
         )),
-        Err(e) => Err(format!("could not run ffmpeg: {e}")),
+        Err(e) => Err(format!(
+            "could not run ffmpeg: {e} (the recording is in {})",
+            tmp.display()
+        )),
     }
 }
 
@@ -316,7 +323,8 @@ fn list(kind: &[u8; 4], parts: &[Vec<u8>]) -> Vec<u8> {
 /// Where a recording is written first: the file itself, or for an `.mp4` a temporary AVI.
 fn avi_path_for(path: &str, format: Format) -> PathBuf {
     if format == Format::Mp4 {
-        std::env::temp_dir().join(format!("rcd-video-{}.avi", std::process::id()))
+        // next to the target: each recording has its own, also while an earlier one is still being encoded
+        PathBuf::from(format!("{path}.tmp.avi"))
     } else {
         PathBuf::from(path)
     }
@@ -682,6 +690,14 @@ mod tests {
         let avih = b.windows(4).position(|w| w == b"avih").unwrap() + 8;
         assert_eq!(u32_at(&b, avih + 24), 2, "the sound stream is there, empty");
         assert!(b.windows(4).all(|w| w != b"01wb"), "no sound chunk");
+    }
+
+    #[test]
+    fn two_mp4_recordings_have_their_own_temporary_files() {
+        assert_ne!(
+            avi_path_for("dir/a.mp4", Format::Mp4),
+            avi_path_for("dir/b.mp4", Format::Mp4)
+        );
     }
 
     #[test]
