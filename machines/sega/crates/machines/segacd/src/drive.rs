@@ -5,7 +5,8 @@
 
 use disc::{Disc, RAW_SECTOR, Track};
 use mcd_gate_array::cdc::Cdc;
-use mcd_gate_array::cdd::{Drive, NoDisc, command, status};
+use mcd_gate_array::cdd::{Drive, command, status};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// Sectors the lead-in takes before the first sector of the program area: absolute time is LBA + 150 (fact D1).
 const LEAD_IN: u32 = 150;
@@ -36,8 +37,10 @@ enum After {
     Play,
 }
 
+#[derive(Clone)]
 pub struct DiscDrive {
-    disc: Disc,
+    /// Shared with the copies made for run-ahead: the files are open once, and every read names its sector.
+    disc: Arc<Mutex<Disc>>,
     tracks: Vec<Track>,
     lead_out: u32,
     mode: Mode,
@@ -81,7 +84,7 @@ impl DiscDrive {
             .collect();
         let lead_out = disc.lead_out();
         Self {
-            disc,
+            disc: Arc::new(Mutex::new(disc)),
             tracks,
             lead_out,
             mode: Mode::Stopped,
@@ -91,6 +94,11 @@ impl DiscDrive {
             last: [0; 9],
             audio: Vec::new(),
         }
+    }
+
+    fn disc(&self) -> MutexGuard<'_, Disc> {
+        // a panic while reading leaves nothing half-changed: every read names its sector
+        self.disc.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn status_nibble(&self) -> u8 {
@@ -329,7 +337,7 @@ impl Drive for DiscDrive {
                 let mut raw = [0u8; RAW_SECTOR];
                 // the sectors before the program area (the lead-in) are not on the image: the drive still passes them under the
                 // head, so the controller sees their headers (software seeks a few sectors early and waits for the time it wants)
-                if self.lba < 0 || self.disc.read_raw(self.lba as u32, &mut raw).is_err() {
+                if self.lba < 0 || self.disc().read_raw(self.lba as u32, &mut raw).is_err() {
                     raw = [0; RAW_SECTOR];
                     raw[1..11].fill(0xFF);
                     raw[15] = 1;
@@ -349,7 +357,7 @@ impl Drive for DiscDrive {
             Mode::Playing | Mode::Scanning => {
                 if self.mode == Mode::Playing && self.lba >= 0 && self.on_audio_track() {
                     let mut raw = [0u8; RAW_SECTOR];
-                    if self.disc.read_raw(self.lba as u32, &mut raw).is_ok() {
+                    if self.disc().read_raw(self.lba as u32, &mut raw).is_ok() {
                         self.audio.extend(
                             raw.as_chunks::<2>()
                                 .0
@@ -453,8 +461,7 @@ impl Drive for DiscDrive {
     }
 
     fn box_clone(&self) -> Box<dyn Drive> {
-        // a disc cannot be duplicated (it holds open files): a copy of the machine's state has an empty drive
-        Box::new(NoDisc::new())
+        Box::new(self.clone())
     }
 }
 
@@ -488,6 +495,16 @@ mod tests {
         )
         .unwrap();
         (DiscDrive::new(Disc::open(&cue).unwrap()), dir)
+    }
+
+    #[test]
+    fn a_copied_drive_keeps_its_disc_and_its_position() {
+        let (mut drive, dir) = drive();
+        let mut copy = drive.box_clone();
+        assert_eq!(copy.state(), drive.state(), "at the copy");
+        let tc = cmd(0, &[]);
+        assert_eq!(copy.command(&tc), drive.command(&tc), "after a command");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     /// A command packet: the command value TC0 and the values at the given positions.

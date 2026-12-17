@@ -199,7 +199,8 @@ fn intern_register_label(label: &str) -> &'static str {
 /// One machine adapter, linked into the program.
 struct AdapterBackend {
     adapter: &'static dyn MachineAdapter,
-    templates: Mutex<HashMap<MachineInstanceHandle, MachineCreateRequest>>,
+    /// What each instance was created from (shared by its copies: the request holds the media).
+    templates: Mutex<HashMap<MachineInstanceHandle, Arc<MachineCreateRequest>>>,
     adapter_id: String,
     adapter_version: String,
     source: String,
@@ -223,7 +224,7 @@ impl AdapterBackend {
     fn create_instance(&self, req: MachineCreateRequest) -> Result<MachineCreateResponse, String> {
         let response = self.adapter.create_instance(req.clone())?;
         let mut templates = self.templates.lock().unwrap();
-        templates.insert(response.instance, req);
+        templates.insert(response.instance, Arc::new(req));
         Ok(response)
     }
 
@@ -257,11 +258,19 @@ impl AdapterBackend {
         &self,
         instance: MachineInstanceHandle,
     ) -> Result<MachineInstanceHandle, String> {
+        if let Some(copy) = self.adapter.clone_instance(instance) {
+            let copy = copy?;
+            let mut templates = self.templates.lock().unwrap();
+            if let Some(request) = templates.get(&instance).cloned() {
+                templates.insert(copy, request);
+            }
+            return Ok(copy);
+        }
         let request = {
             let templates = self.templates.lock().unwrap();
             templates
                 .get(&instance)
-                .cloned()
+                .map(|r| (**r).clone())
                 .ok_or_else(|| format!("cannot clone unknown adapter instance handle {instance}"))?
         };
 

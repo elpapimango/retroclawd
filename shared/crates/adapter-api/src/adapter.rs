@@ -38,7 +38,18 @@ pub trait MachineAdapter: Sync + Send {
     fn step_frame(&self, instance: MachineInstanceHandle) -> (u32, bool) {
         (self.step(instance), false)
     }
+    /// A second instance with the same state, made by copying the machine in memory (run-ahead makes one every frame).
+    /// The copy owns no files: dropping it writes nothing. `None` when the adapter has no such copy; the host then saves
+    /// and loads a state.
+    fn clone_instance(
+        &self,
+        _instance: MachineInstanceHandle,
+    ) -> Option<Result<MachineInstanceHandle, String>> {
+        None
+    }
 }
+
+type CloneFn = fn(MachineInstanceHandle) -> Option<Result<MachineInstanceHandle, String>>;
 
 type InstanceCallFn = fn(
     MachineInstanceHandle,
@@ -58,6 +69,8 @@ pub struct FnAdapter {
     pub pc: fn(MachineInstanceHandle) -> u64,
     /// `MachineAdapter::step_frame`, for a machine that says where its frames end; `None` for the others.
     pub step_frame: Option<fn(MachineInstanceHandle) -> (u32, bool)>,
+    /// `MachineAdapter::clone_instance`; `None` for the adapters that have no direct copy.
+    pub clone_instance: Option<CloneFn>,
 }
 
 impl MachineAdapter for FnAdapter {
@@ -97,5 +110,11 @@ impl MachineAdapter for FnAdapter {
             Some(f) => f(instance),
             None => ((self.step)(instance), false),
         }
+    }
+    fn clone_instance(
+        &self,
+        instance: MachineInstanceHandle,
+    ) -> Option<Result<MachineInstanceHandle, String>> {
+        self.clone_instance.and_then(|f| f(instance))
     }
 }

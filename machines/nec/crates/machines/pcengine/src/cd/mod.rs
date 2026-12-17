@@ -6,6 +6,8 @@
 //! 4, 6 and 8 are clear, the ID locations wherever bits 6 and 7 are set, and the rest reads 0 (`$FF` in the ID rows of
 //! `$1A00-$1BFF`). `stop` stays for an access a later fact may leave uncovered; none is left now.
 
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
 use serde::{Deserialize, Serialize};
 
 pub mod adpcm;
@@ -66,7 +68,7 @@ impl SystemCard {
     }
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct CdUnit {
     card: SystemCard,
     ram: Vec<u8>,
@@ -97,7 +99,7 @@ pub struct CdUnit {
     drive: Drive,
     /// The disc in the drive (not saved; a state is loaded onto a machine that already has its disc).
     #[serde(skip)]
-    disc: Option<disc::Disc>,
+    disc: Option<SharedDisc>,
     /// The disc's identity for save states (`identity`), kept with the disc.
     #[serde(skip)]
     disc_id: Option<u64>,
@@ -132,7 +134,7 @@ impl CdUnit {
             audio_sector: None,
             audio_out: Vec::new(),
             drive: Drive::new(),
-            disc: Some(disc),
+            disc: Some(Arc::new(Mutex::new(disc))),
             disc_id,
             stop: None,
             log: None,
@@ -171,7 +173,7 @@ impl CdUnit {
 
     /// Brings the unit up to date by `master` clocks.
     pub fn run(&mut self, master: u32) {
-        self.drive.run(master, self.disc.as_mut());
+        self.drive.run(master, lock(&self.disc).as_deref_mut());
         let samples = self.drive.take_samples();
         let samples_len = samples.len();
         let n = samples.len().max(1) as u64;
@@ -210,7 +212,7 @@ impl CdUnit {
         if self.adpcm_dma & 0x03 != 0 {
             while self.drive.phase() == drive::Phase::DataIn && self.drive.requesting() {
                 let v = self.drive.data();
-                self.drive.ack(0, self.disc.as_mut());
+                self.drive.ack(0, lock(&self.disc).as_deref_mut());
                 self.drive.release();
                 self.adpcm.dma_byte(v);
             }
@@ -221,10 +223,7 @@ impl CdUnit {
     fn cd_sample(&mut self, lba: u32, i: u32) -> (f32, f32) {
         if self.audio_sector.as_ref().is_none_or(|(n, _)| *n != lba) {
             let mut raw = [0u8; disc::RAW_SECTOR];
-            let ok = self
-                .disc
-                .as_mut()
-                .is_some_and(|d| d.read_raw(lba, &mut raw).is_ok());
+            let ok = lock(&self.disc).is_some_and(|mut d| d.read_raw(lba, &mut raw).is_ok());
             self.audio_sector = Some((
                 lba,
                 if ok {
@@ -270,7 +269,8 @@ impl CdUnit {
     fn set_ack(&mut self, on: bool) {
         let was = self.irq_mask & 0x80 != 0;
         if on && !was {
-            self.drive.ack(self.data_out, self.disc.as_mut());
+            self.drive
+                .ack(self.data_out, lock(&self.disc).as_deref_mut());
         } else if !on && was {
             self.drive.release();
         }
@@ -355,7 +355,7 @@ impl CdUnit {
             0x008 => {
                 let v = self.drive.data();
                 if self.drive.phase() == drive::Phase::DataIn {
-                    self.drive.ack(0, self.disc.as_mut());
+                    self.drive.ack(0, lock(&self.disc).as_deref_mut());
                     self.drive.release();
                 }
                 v
@@ -478,12 +478,12 @@ impl CdUnit {
         }
     }
 
-    pub fn take_disc(&mut self) -> Option<disc::Disc> {
+    pub(crate) fn take_disc(&mut self) -> Option<SharedDisc> {
         self.disc.take()
     }
 
-    pub fn put_disc(&mut self, mut disc: disc::Disc) {
-        self.disc_id = Some(identity(&mut disc));
+    pub(crate) fn put_disc(&mut self, disc: SharedDisc) {
+        self.disc_id = Some(identity(&mut lock_one(&disc)));
         self.disc = Some(disc);
     }
 
@@ -495,9 +495,22 @@ impl CdUnit {
 
     /// The disc in the drive.
     #[must_use]
-    pub fn disc(&self) -> Option<&disc::Disc> {
-        self.disc.as_ref()
+    pub fn has_disc(&self) -> bool {
+        self.disc.is_some()
     }
+}
+
+/// The open disc, shared with the copies of the unit made for run-ahead: the files are open once, and every read names
+/// its sector.
+pub(crate) type SharedDisc = Arc<Mutex<disc::Disc>>;
+
+fn lock_one(disc: &SharedDisc) -> MutexGuard<'_, disc::Disc> {
+    // a panic while reading leaves nothing half-changed: every read names its sector
+    disc.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn lock(disc: &Option<SharedDisc>) -> Option<MutexGuard<'_, disc::Disc>> {
+    disc.as_ref().map(lock_one)
 }
 
 /// Records of the first data track hashed into a disc's identity: the IPL records (0 and 1) and a little more.
@@ -642,7 +655,7 @@ mod tests {
         let mut cd = CdUnit::new(a_disc(), SystemCard::Three);
         cd.drive.select();
         for _ in 0..6 {
-            cd.drive.ack(0, cd.disc.as_mut());
+            cd.drive.ack(0, lock(&cd.disc).as_deref_mut());
             cd.drive.release();
         }
         assert_eq!(cd.drive.phase(), drive::Phase::Status);

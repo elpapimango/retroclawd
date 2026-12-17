@@ -61,6 +61,7 @@ pub fn new_machine(config: SegaCdConfig) -> Result<Genesis, String> {
 }
 
 /// What the sub-CPU's bus reaches: everything but the CPU itself, so the CPU can borrow it while it runs.
+#[derive(Clone)]
 struct SubSide {
     bios: Vec<u8>,
     prg: Box<[u8]>,
@@ -425,6 +426,7 @@ impl M68kBus for SubSide {
 }
 
 /// The Mega-CD as the Genesis bus sees it.
+#[derive(Clone)]
 pub struct SegaCdExp {
     side: SubSide,
     sub: Cpu,
@@ -455,6 +457,7 @@ pub struct SegaCdExp {
 /// One traced sub-CPU instruction: address, data registers, address registers, status register.
 pub type TraceEntry = (u32, [u32; 8], [u32; 7], u16);
 
+#[derive(Clone)]
 struct SubTrace {
     ring: std::collections::VecDeque<TraceEntry>,
     stop_at: Vec<u32>,
@@ -815,6 +818,10 @@ fn alias(addr: u32) -> u32 {
 }
 
 impl Expansion for SegaCdExp {
+    fn clone_box(&self) -> Option<Box<dyn Expansion>> {
+        Some(Box::new(self.clone()))
+    }
+
     fn claims(&self, addr: u32) -> bool {
         addr < 0x80_0000 || (0xA1_2000..=0xA1_20FF).contains(&addr)
     }
@@ -1050,6 +1057,17 @@ mod tests {
 
     fn exp() -> SegaCdExp {
         SegaCdExp::new(vec![0; BIOS_SIZE], NTSC).unwrap()
+    }
+
+    #[test]
+    fn the_expansion_can_be_copied_for_run_ahead() {
+        let mut e = exp();
+        start_sub(&mut e, &[0x60FE]);
+        run_master(&mut e, 100_000);
+        let mut copy = e.clone_box().expect("the Mega-CD copies");
+        run_master(&mut e, 100_000);
+        copy.advance(e.last_master);
+        assert_eq!(copy.save_state(), e.save_state());
     }
 
     fn write_words(e: &mut SegaCdExp, base: u32, words: &[u16]) {

@@ -781,6 +781,7 @@ static ADAPTER: FnAdapter = FnAdapter {
     halted,
     pc: pc_wide,
     step_frame: None,
+    clone_instance: None,
 };
 
 /// The machines of this adapter, for the host to link in.

@@ -67,7 +67,7 @@ pub enum Console {
     TurboGrafx16,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct Hw {
     ram: Vec<u8>,
     vdc: Vdc,
@@ -511,6 +511,7 @@ fn fnv(bytes: impl IntoIterator<Item = u8>) -> u64 {
     })
 }
 
+#[derive(Clone)]
 pub struct PcEngine {
     pub cpu: Cpu,
     card: Card,
@@ -1543,10 +1544,7 @@ mod tests {
         e.load_state(&s).unwrap();
         assert_eq!(e.cpu.pc, pc);
         assert_eq!(e.hw.cd.as_mut().unwrap().ram(0x80).unwrap()[7], 0x42);
-        assert!(
-            e.cd().unwrap().disc().is_some(),
-            "the machine keeps its disc"
-        );
+        assert!(e.cd().unwrap().has_disc(), "the machine keeps its disc");
     }
 
     #[test]

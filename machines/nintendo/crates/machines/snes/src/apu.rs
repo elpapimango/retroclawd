@@ -12,7 +12,7 @@ pub const IPL: [u8; 64] = [
     0xF6, 0xDA, 0x00, 0xBA, 0xF4, 0xC4, 0xF4, 0xDD, 0x5D, 0xD0, 0xDB, 0x1F, 0x00, 0x00, 0xC0, 0xFF,
 ];
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Apu {
     #[serde(with = "crate::state::boxed")]
     pub ram: Box<[u8; 65536]>,

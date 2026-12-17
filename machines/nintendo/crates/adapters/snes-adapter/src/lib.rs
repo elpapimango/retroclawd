@@ -632,6 +632,22 @@ fn adapter_pc(instance: MachineInstanceHandle) -> u64 {
     })
 }
 
+/// A copy for run-ahead. It owns no file: the battery RAM's file stays with the original.
+fn adapter_clone_instance(
+    instance: MachineInstanceHandle,
+) -> Option<Result<MachineInstanceHandle, String>> {
+    let mut state = state().lock().ok()?;
+    let record = state.instances.get(&instance)?;
+    let copy = InstanceRecord {
+        machine: record.machine.clone(),
+        breakpoints: record.breakpoints.clone(),
+        sram: None,
+    };
+    let handle = state.allocate_instance();
+    state.instances.insert(handle, copy);
+    Some(Ok(handle))
+}
+
 static ADAPTER: FnAdapter = FnAdapter {
     id: ADAPTER_ID,
     version: ADAPTER_VERSION,
@@ -643,6 +659,7 @@ static ADAPTER: FnAdapter = FnAdapter {
     halted: adapter_halted,
     pc: adapter_pc,
     step_frame: Some(adapter_step_frame),
+    clone_instance: Some(adapter_clone_instance),
 };
 
 /// The machines of this adapter, for the host to link in.
@@ -700,6 +717,58 @@ mod tests {
             },
         );
         assert!(bad.is_err());
+    }
+
+    #[test]
+    fn a_copy_has_the_same_state_and_writes_no_battery_file() {
+        let mut rom = vec![0u8; 0x8000];
+        rom[0x7FFC..0x7FFE].copy_from_slice(&0x8000u16.to_le_bytes());
+        let options = sfc::BuildOptions {
+            ram_size: 1,
+            ..Default::default()
+        };
+        let mut sfc = sfc::Sfc::build(rom, &options).unwrap();
+        sfc.fix_checksum();
+        let file = std::env::temp_dir().join(format!("rc-snes-copy-{}.srm", std::process::id()));
+        let _ = std::fs::remove_file(&file);
+        let machine = Snes::from_sfc(&sfc);
+        // contents unlike the machine's: a drop that owns the file writes it
+        let loaded = vec![0xA5u8; machine.battery_ram().len()];
+        assert!(!loaded.is_empty(), "the cartridge has battery RAM");
+        let lock = || state().lock().unwrap();
+        let handle = {
+            let mut state = lock();
+            let handle = state.allocate_instance();
+            let record = InstanceRecord {
+                machine,
+                breakpoints: Vec::new(),
+                sram: Some((file.clone(), loaded)),
+            };
+            state.instances.insert(handle, record);
+            handle
+        };
+        {
+            let mut state = lock();
+            state.record_mut(handle).unwrap().machine.run_frame();
+        }
+        let copy = ADAPTER
+            .clone_instance(handle)
+            .expect("the adapter copies")
+            .expect("copy");
+        let state_of = |h| {
+            let mut state = lock();
+            let record = state.record_mut(h).unwrap();
+            match handle_machine_command(record, MachineCommand::SaveState) {
+                Ok(MachineResponse::StateBlob(blob)) => blob,
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(state_of(copy), state_of(handle));
+        adapter_destroy_instance(copy).unwrap();
+        assert!(!file.exists(), "the copy wrote the battery file");
+        adapter_destroy_instance(handle).unwrap();
+        assert!(file.exists(), "the original saves as before");
+        let _ = std::fs::remove_file(&file);
     }
 
     #[test]

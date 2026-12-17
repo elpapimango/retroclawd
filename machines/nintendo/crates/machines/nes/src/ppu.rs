@@ -18,7 +18,7 @@ struct Sprite {
     zero: bool,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Ppu {
     // registers
     ctrl: u8,

@@ -1723,6 +1723,7 @@ static ADAPTER: FnAdapter = FnAdapter {
     halted: adapter_halted,
     pc: adapter_pc_wide_v1,
     step_frame: None,
+    clone_instance: None,
 };
 
 /// The machines of this adapter, for the host to link in.

@@ -81,6 +81,36 @@ pub struct Bus {
     expansion: Option<Box<dyn Expansion>>,
 }
 
+impl Bus {
+    /// A copy of the bus and everything on it. `None` when the expansion on the cartridge port cannot be copied.
+    pub(crate) fn try_clone(&self) -> Option<Bus> {
+        let expansion = match &self.expansion {
+            None => None,
+            Some(e) => Some(e.clone_box()?),
+        };
+        Some(Bus {
+            now: self.now,
+            region: self.region,
+            cart: self.cart.clone(),
+            tmss: self.tmss.clone(),
+            sram_flush: self.sram_flush,
+            ram: self.ram.clone(),
+            vdp: self.vdp.clone(),
+            io: self.io.clone(),
+            z80: self.z80.clone(),
+            sound: self.sound.clone(),
+            stop: self.stop.clone(),
+            pc: self.pc,
+            refresh_at: self.refresh_at,
+            exact: self.exact,
+            pokes: self.pokes.clone(),
+            z80_delay: self.z80_delay,
+            dma_hold_until: self.dma_hold_until,
+            expansion,
+        })
+    }
+}
+
 /// What a VDP DMA transfer can read: the cartridge and work RAM (fact V14). Anything else stops the machine.
 struct DmaMemory<'a> {
     cart: &'a Cart,

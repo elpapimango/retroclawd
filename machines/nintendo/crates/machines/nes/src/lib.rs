@@ -39,6 +39,7 @@ fn pre() -> u32 {
     PRE
 }
 
+#[derive(Clone)]
 pub struct System {
     pub ppu: ppu::Ppu,
     pub apu: apu::Apu,
@@ -198,6 +199,7 @@ impl Bus for System {
     }
 }
 
+#[derive(Clone)]
 pub struct Nes {
     pub cpu: Cpu,
     pub sys: System,

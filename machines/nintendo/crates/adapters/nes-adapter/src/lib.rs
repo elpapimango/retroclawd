@@ -522,6 +522,22 @@ fn adapter_pc(instance: MachineInstanceHandle) -> u64 {
     })
 }
 
+/// A copy for run-ahead. It owns no file: what the original saves at exit stays with the original.
+fn adapter_clone_instance(
+    instance: MachineInstanceHandle,
+) -> Option<Result<MachineInstanceHandle, String>> {
+    let mut state = state().lock().ok()?;
+    let record = state.instances.get(&instance)?;
+    let copy = InstanceRecord {
+        machine: record.machine.clone(),
+        breakpoints: record.breakpoints.clone(),
+        sram: None,
+    };
+    let handle = state.allocate_instance();
+    state.instances.insert(handle, copy);
+    Some(Ok(handle))
+}
+
 static ADAPTER: FnAdapter = FnAdapter {
     id: ADAPTER_ID,
     version: ADAPTER_VERSION,
@@ -533,6 +549,7 @@ static ADAPTER: FnAdapter = FnAdapter {
     halted: adapter_halted,
     pc: adapter_pc,
     step_frame: Some(adapter_step_frame),
+    clone_instance: Some(adapter_clone_instance),
 };
 
 /// The machines of this adapter, for the host to link in.
@@ -609,5 +626,59 @@ mod tests {
                 "{host}"
             );
         }
+    }
+
+    #[test]
+    fn a_copy_has_the_same_state_and_owns_no_file() {
+        let mut rom = vec![b'N', b'E', b'S', 0x1A, 1, 0, 0x02, 0];
+        rom.resize(16, 0);
+        let mut prg = vec![0xEAu8; 16384];
+        prg[0x3FFC..0x3FFE].copy_from_slice(&0x8000u16.to_le_bytes());
+        rom.extend_from_slice(&prg);
+        let machine = Nes::from_ines(&rom).unwrap();
+        let handle = {
+            let mut state = state().lock().unwrap();
+            let handle = state.allocate_instance();
+            let record = InstanceRecord {
+                machine,
+                breakpoints: Vec::new(),
+                sram: Some((std::path::PathBuf::from("unused"), Vec::new())),
+            };
+            state.instances.insert(handle, record);
+            handle
+        };
+        let run = |h| {
+            for _ in 0..2_000 {
+                adapter_step(h);
+            }
+        };
+        let state_of = |h| {
+            let mut state = state().lock().unwrap();
+            let record = state.record_mut(h).unwrap();
+            match handle_machine_command(record, MachineCommand::SaveState) {
+                Ok(MachineResponse::StateBlob(blob)) => blob,
+                other => panic!("{other:?}"),
+            }
+        };
+        run(handle);
+        let copy = ADAPTER
+            .clone_instance(handle)
+            .expect("the adapter copies")
+            .expect("copy");
+        assert!(
+            state()
+                .lock()
+                .unwrap()
+                .record_mut(copy)
+                .unwrap()
+                .sram
+                .is_none()
+        );
+        run(handle);
+        run(copy);
+        assert_eq!(state_of(copy), state_of(handle));
+        state().lock().unwrap().record_mut(handle).unwrap().sram = None;
+        adapter_destroy_instance(copy).unwrap();
+        adapter_destroy_instance(handle).unwrap();
     }
 }
