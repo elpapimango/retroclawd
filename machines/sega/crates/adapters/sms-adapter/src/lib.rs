@@ -111,7 +111,7 @@ fn machine_profile(id: &str) -> MachineProfile {
             MachineCapability::Debug,
         ],
         media_kinds: vec![MediaKind::Cartridge],
-        options: vec![
+        options: [vec![
             MachineOptionInfo {
                 key: "rom".to_string(),
                 flag: "rom".to_string(),
@@ -153,12 +153,6 @@ fn machine_profile(id: &str) -> MachineProfile {
                 "ntsc",
                 "The TV system: NTSC is 262 lines at 59.92 Hz, PAL 313 lines at 49.70 Hz",
             ),
-            enum_option(
-                "gg_mode",
-                &["auto", "gg", "sms"],
-                "auto",
-                "Game Gear only: the mode the cartridge puts the console in. auto runs the cartridges known to be Master System games as such; sms shows the whole 256-wide picture (the console's shrinking to its screen is not modelled)",
-            ),
             MachineOptionInfo {
                 key: "sram".to_string(),
                 flag: "sram".to_string(),
@@ -168,7 +162,19 @@ fn machine_profile(id: &str) -> MachineProfile {
                 required: false,
                 description: "The cartridge RAM's file for a game that saves (default saves/<machine>-<hash>.sav; a missing file is empty RAM), read at start and written at exit when it changed; none: keep it in memory only".to_string(),
             },
-        ],
+        ], if gg {
+            vec![
+                enum_option(
+                    "gg_mode",
+                    &["auto", "gg", "sms"],
+                    "auto",
+                    "Game Gear only: the mode the cartridge puts the console in. auto runs the cartridges known to be Master System games as such; sms shows the whole 256-wide picture (the console's shrinking to its screen is not modelled)",
+                ),
+            ]
+        } else {
+            Vec::new()
+        }]
+        .concat(),
         key_names: key_names(gg),
         cpus: vec![CpuInfo {
             id: "main".to_string(),
@@ -779,6 +785,24 @@ mod tests {
         );
         assert!(create_machine(request(MASTER_SYSTEM, mode("sms"))).is_err());
         assert!(create_machine(request(GAME_GEAR, mode("maybe"))).is_err());
+    }
+
+    #[test]
+    fn every_machine_starts_with_the_defaults_of_its_own_options() {
+        // the host sends every option that has a default
+        for id in [MASTER_SYSTEM, GAME_GEAR] {
+            let options = machine_profile(id)
+                .options
+                .into_iter()
+                .filter_map(|o| {
+                    Some(NamedValue {
+                        key: o.key,
+                        value: o.default?,
+                    })
+                })
+                .collect();
+            create_machine(request(id, options)).unwrap_or_else(|e| panic!("{id}: {e}"));
+        }
     }
 
     #[test]
