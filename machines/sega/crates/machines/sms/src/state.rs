@@ -1,9 +1,9 @@
 //! Save states: the `RCST` envelope around a bincode payload of what changes while the machine runs. The ROM and BIOS are
 //! not saved: a state carries the cartridge's CRC and loads only into the same cartridge. The host's buttons stay as they
 //! are. The input is untrusted: the envelope is checked completely and the payload decoded and checked before anything is
-//! applied, so a bad state leaves the machine as it was.
+//! applied, so a bad state leaves the machine as it was. A cartridge with an EEPROM has the chip after the payload.
 
-use crate::{Sms, cart::CartState, sound::Sound};
+use crate::{Sms, cart::CartState, eeprom::Eeprom, sound::Sound};
 use serde::{Deserialize, Serialize};
 use sms_vdp::Vdp;
 use sn76489::Psg;
@@ -74,8 +74,14 @@ pub fn save(m: &Sms) -> Vec<u8> {
             cycles: s.cycles,
         },
     };
-    let body = bincode::serde::encode_to_vec(&payload, bincode::config::standard())
+    let mut body = bincode::serde::encode_to_vec(&payload, bincode::config::standard())
         .expect("a state always encodes");
+    if let Some(e) = s.cart.eeprom() {
+        body.extend(
+            bincode::serde::encode_to_vec(e, bincode::config::standard())
+                .expect("a state always encodes"),
+        );
+    }
     let mut out = Vec::with_capacity(body.len() + 32);
     out.extend_from_slice(MAGIC);
     out.push(MACHINE_ID.len() as u8);
@@ -127,10 +133,20 @@ pub fn load(m: &mut Sms, bytes: &[u8]) -> Result<(), String> {
     let limit = bincode::config::standard().with_limit::<{ MAX_STATE_BYTES }>();
     let (p, used): (Payload, usize) = bincode::serde::decode_from_slice(body, limit)
         .map_err(|e| format!("the state file is damaged: {e}"))?;
+    let damaged = |e: String| format!("the state file is damaged: {e}");
+    let mut used = used;
+    let eeprom = if m.sys.cart.eeprom().is_some() {
+        let (e, n): (Eeprom, usize) = bincode::serde::decode_from_slice(&body[used..], limit)
+            .map_err(|e| format!("the state file is damaged: {e}"))?;
+        e.check_state().map_err(damaged)?;
+        used += n;
+        Some(e)
+    } else {
+        None
+    };
     if used != body.len() {
         return Err("the state file is damaged: bytes after the payload".to_string());
     }
-    let damaged = |e: String| format!("the state file is damaged: {e}");
     m.sys.cart.check_state(&p.cart)?;
     p.vdp.check_state().map_err(|e| damaged(e.0.to_string()))?;
     p.psg.validate().map_err(damaged)?;
@@ -147,6 +163,9 @@ pub fn load(m: &mut Sms, bytes: &[u8]) -> Result<(), String> {
     }
     let s = &mut m.sys;
     s.cart.load_state(p.cart);
+    if let Some(e) = eeprom {
+        s.cart.set_eeprom(e);
+    }
     s.vdp = p.vdp;
     s.psg = p.psg;
     s.sound = p.sound;
