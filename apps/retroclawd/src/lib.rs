@@ -60,6 +60,16 @@ enum FirmwareMode {
     Off,
 }
 
+/// `--record-format`: the file a recording made in the window is.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, ValueEnum)]
+enum RecordFormat {
+    /// Motion JPEG with sound, written as it goes.
+    #[default]
+    Avi,
+    /// H.264 with AAC sound, made by `ffmpeg` when the recording stops.
+    Mp4,
+}
+
 #[derive(Copy, Clone, ValueEnum)]
 enum RegionArg {
     #[value(name = "pal")]
@@ -894,6 +904,11 @@ struct CommonArgs {
     /// rather than one silently no-op'ing the other.
     #[arg(long, default_value_t = 0, conflicts_with = "headless")]
     run_ahead: u32,
+
+    /// The file format of a recording made in the window (the record hotkey): `avi` (default) or `mp4`,
+    /// which needs `ffmpeg` on PATH and is smaller.
+    #[arg(long, value_enum, default_value_t, conflicts_with = "headless")]
+    record_format: RecordFormat,
 }
 
 #[derive(Debug, Clone)]
@@ -1405,6 +1420,7 @@ const HELP_SECTIONS: &[(&str, &[&str])] = &[
             "bezel",
             "no_border",
             "run_ahead",
+            "record_format",
         ],
     ),
     (
@@ -3292,6 +3308,7 @@ pub fn run() -> ExitCode {
                     .or(args.program.as_deref())
                     .or(args.cartridge.as_deref())
                     .and_then(host_files::game_stem),
+                record_mp4: false,
             },
             args.at.clone(),
         );
@@ -3330,6 +3347,7 @@ pub fn run() -> ExitCode {
                 .or(args.program.as_deref())
                 .or(args.cartridge.as_deref())
                 .and_then(host_files::game_stem),
+            record_mp4: args.record_format == RecordFormat::Mp4,
         };
         app_settings.dialogs = dialogs::DialogSettings {
             machine_id: resolved.machine_id.clone(),
