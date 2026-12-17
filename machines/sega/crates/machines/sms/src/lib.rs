@@ -347,6 +347,11 @@ impl System {
     }
 }
 
+/// The first line of the picture that the Game Gear's screen shows: it shows the middle 144 lines.
+fn window_top(height: usize) -> usize {
+    (height - 144) / 2
+}
+
 #[derive(Clone)]
 pub struct Sms {
     pub cpu: Cpu,
@@ -516,7 +521,7 @@ impl Sms {
     pub fn render_rgb(&self) -> (u32, u32, Vec<u8>) {
         let (w, h, rgb) = self.sys.vdp.frame();
         if self.sys.model == Model::GameGear {
-            let (x0, y0, cw, ch) = (48usize, 24usize, 160usize, 144usize);
+            let (x0, y0, cw, ch) = (48usize, window_top(h), 160usize, 144usize);
             let mut out = Vec::with_capacity(cw * ch * 3);
             for y in y0..y0 + ch {
                 let row = if y < h { y } else { h - 1 };
