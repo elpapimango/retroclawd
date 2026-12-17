@@ -390,3 +390,32 @@ fn the_game_gear_window_stays_in_the_middle_of_a_224_line_picture() {
     assert_eq!(super::window_top(224), 40);
     assert_eq!(super::window_top(192), 24);
 }
+
+/// The interrupt probe (`scenarios/sms/irq_probe.asm`): both reference emulators give these values (facts V5, V6, V8).
+#[test]
+fn the_interrupt_probe_measures_what_the_references_measure() {
+    let mut image = include_bytes!("../../../../scenarios/sms/irq_probe.sms").to_vec();
+    image.resize(32 * 1024, 0);
+    let mut m = machine(image);
+    for _ in 0..400 {
+        m.run_frame();
+    }
+    assert_eq!(m.sys.ram[0], 0xA5, "the probe has finished");
+    // (H counter, V counter) at each of the 64 frame interrupts and the 64 line interrupts
+    for i in 0..64 {
+        let (frame, line) = (0x100 + 3 * i, 0x200 + 3 * i);
+        assert!(
+            matches!(m.sys.ram[frame], 26 | 27),
+            "frame H {}",
+            m.sys.ram[frame]
+        );
+        assert_eq!(m.sys.ram[frame + 1], 193);
+        assert!(
+            matches!(m.sys.ram[line], 26 | 27),
+            "line H {}",
+            m.sys.ram[line]
+        );
+    }
+    // the H counter just after the V counter was seen to change
+    assert_eq!(m.sys.ram[0x300..0x340].iter().min(), Some(&26));
+}

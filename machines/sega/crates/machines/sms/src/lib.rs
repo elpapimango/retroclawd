@@ -27,12 +27,12 @@ pub const RAM_SIZE: usize = 0x2000;
 pub const LINE_CYCLES: u32 = 228;
 pub const NTSC_CLOCK_HZ: u64 = 3_579_545;
 pub const PAL_CLOCK_HZ: u64 = 3_546_893;
-/// Where in a line the line counter steps (just after the 256 active pixels, fact V5) and where in the first line after the
-/// picture the frame flag rises (fact V6), in Z80 clocks from the start of the line.
-/// Where in a line the counter steps and the line interrupt rises. Altered Beast's split title needs it at cycle 50 or earlier and
-/// Spider-Man's play screen at 36 or later (both match Genesis Plus GX there), so the middle of 36-50 is used (fact V5).
-const LINE_EVENT_CYCLE: u32 = 43;
-const FRAME_EVENT_CYCLE: u32 = 8;
+/// Where in a line, counted from the V counter's step, the line counter's interrupt rises (fact V5).
+const LINE_EVENT_CYCLE: u32 = 11;
+/// The same for the frame flag, on the line after the picture (fact V6).
+const FRAME_EVENT_CYCLE: u32 = 11;
+/// Where in a line, counted from the V counter's step, the H counter reads 0 (fact V8).
+const H_ZERO_CYCLE: u32 = 15;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Model {
@@ -147,8 +147,8 @@ impl System {
 
     /// The H counter now (fact V8): the dot number halved, with the jump from `$93` to `$E9` at the end of the line.
     pub fn h_counter(&self) -> u8 {
-        let dot = self.line_cycle * 3 / 2;
-        let h = dot >> 1;
+        let dot = (self.line_cycle + LINE_CYCLES - H_ZERO_CYCLE) % LINE_CYCLES * 3 / 2;
+        let h = dot.div_ceil(2);
         if h > 0x93 { (h + 0x55) as u8 } else { h as u8 }
     }
 
@@ -186,7 +186,7 @@ impl System {
                 self.line_event_done = true;
             }
             if !self.frame_event_done
-                && self.line == self.vdp.height()
+                && self.line == self.vdp.height() + 1
                 && self.line_cycle >= FRAME_EVENT_CYCLE
             {
                 self.vdp.frame_event();
