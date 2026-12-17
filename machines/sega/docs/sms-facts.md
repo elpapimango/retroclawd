@@ -6,9 +6,9 @@ Tags: `[H]` hardware documentation as recalled (not re-checked against a page he
 ## Timing
 
 - **T1 [H]** Z80 at 3 579 545 Hz (NTSC) / 3 546 893 Hz (PAL); a line is 228 Z80 clocks (342 dots); 262 (NTSC) or 313 (PAL) lines. Frame = 59 736 / 71 364 clocks = 59.9227 Hz NTSC. [O] equal to the reference's reported rate.
-- **V5 [O]** The line counter steps and the line interrupt rises early in the line. Altered Beast's split title matches the reference for any cycle 0-50, Spider-Man's play screen for any cycle 36 or later; **43** is used. The real chip is not exactly a fixed cycle (see open items).
-- **V6 [O]** The frame flag (status bit 7) rises at cycle 8 of line 192 (224, 240 on the taller modes). 24 fixes ten games and breaks four, so 8 stays. `[?]` Ys (frame 120), Golden Axe Warrior (frame 900), Golf Mania, Phantasy Star differ from the reference by small timing offsets that neither value changes.
-- **V7/V8 [H]** V counter jumps: NTSC 192-line `$DA` -> `$D5`, 224-line `$EA` -> `$E5`; PAL 192-line `$F2` -> `$BA`, 224-line `$102` -> `$CA`, 240-line `$10A` -> `$D2`. The H counter is latched by a TH transition on port `$3F`.
+- **V5 [O]** The line counter steps and the line interrupt rises 11 clocks after the V counter's step. Measured 2026-12-17 with `scenarios/sms/irq_probe.asm` (V counter change, H counter latched in the handler), in which Genesis Plus GX 1.7.4 and Gearsystem 3.9.23 give the same values; 10 fits them too. Before, the V counter change was not the fixed point and 43 was chosen between two games.
+- **V6 [O]** The frame flag (status bit 7) rises 11 clocks after the V counter steps to the line after the first one below the picture (`$C1` with 192 lines). Same probe, same two references.
+- **V7/V8 [H]** V counter jumps: NTSC 192-line `$DA` -> `$D5`, 224-line `$EA` -> `$E5`; PAL 192-line `$F2` -> `$BA`, 224-line `$102` -> `$CA`, 240-line `$10A` -> `$D2`. The H counter is latched by a TH transition on port `$3F`; **[O]** it reads 0 about 15 clocks after the V counter's step (the probe above).
 
 ## VDP (mode 4)
 
@@ -58,8 +58,10 @@ Triage of the differing games against a second reference (Gearsystem 3.9.23, bla
 
 Command: `machines/sega/scenarios/sms/sweep.sh software/roms/sms 120 400 900` (Game Gear: `MODEL_ARGS="--model sega-game-gear" ... sweep.sh software/roms/gg ...`), summary `summarize.py`. Of 771 frames compared on the Master System, 611 were identical and 46 differed by more than 10 % of the picture (mostly boot-timing drift at frame 120: Sonic 2, Great Golf and the other Japanese games show a Mark III logo in the reference at frame 120, which we do not). The three not comparable (Cosmic Spacehead, Fantastic Dizzy, Micro Machines) failed on a later frame because the picture height differed. Fantastic Dizzy was our 224/240 mapping the wrong way round (fact V2, fixed 2026-12-14; at frame 400 the sweep of 259 games now has 216 identical pictures and only the two below differ in size). Cosmic Spacehead and Micro Machines (closed 2026-12-17, no code change): both set R0 `$26`, R1 `$70` and our picture is 224 lines high, Genesis Plus GX's stays 192. That is Genesis Plus GX's own choice, not the software taking another path: the system RAM of both follows the same sequence (a few frames apart); probe ROMs that set the 224-line mode by themselves also come out 192 lines there (and 224 in its Game Gear mode); and Fantastic Dizzy, 224 lines there, drops to 192 when one byte of the ROM is changed. Gearsystem 3.9.23-1-g8819211 (libretro core, black box, SHA-256 `75454a4e225cf7d4d550a5420b9d86dfbb5631aee134baabd4fccfe3102a4197`) shows 224 lines for the probe and for all three games, 192 for the probe without M1, and its pictures of Cosmic Spacehead equal ours at frames 300, 600 and 900 (Micro Machines at 300 and 900; 11 % differ at 600). Genesis Plus GX is therefore no reference for the tall modes.
 
+2026-12-17, after the interrupt timing was measured (V5, V6, V8): Master System 204 of 259 identical (was 196, none lost), Game Gear 223 of 246 (was 217; Dr. Robotnik's Mean Bean Machine now differs at frame 900).
+
 ## Open
 
-- `[?]` Japan versus export TH readback; exact interrupt cycle positions (V5/V6); wait states on mapper access; TMS9918 legacy modes (SG-1000); YM2413 FM unit; Codemasters cartridge RAM; Korean mappers; H counter latched only on `$3F` writes.
+- `[?]` Japan versus export TH readback; when in a line the picture is taken; wait states on mapper access; TMS9918 legacy modes (SG-1000); YM2413 FM unit; Codemasters cartridge RAM; Korean mappers; H counter latched only on `$3F` writes.
 - `[?]` Audio level and pitch against the reference: the mixer gain (`GAIN = 0.25`) has not been calibrated.
 - `[?]` BIOS-boot comparison (`--bios on --rom-bios software/firmware/sms/bios_U.sms`): a first try showed a different picture from the reference at frame 120.
