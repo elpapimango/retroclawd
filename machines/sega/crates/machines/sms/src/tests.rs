@@ -327,6 +327,25 @@ fn without_a_bios_the_processor_starts_inside_a_frame_with_the_frame_flag_set() 
 }
 
 #[test]
+fn a_state_keeps_the_eeprom_and_the_transfer_under_way() {
+    let mut m = machine(rom(&[(0, &[0x18, 0xFE])]));
+    m.sys.cart.fit_eeprom();
+    m.sys.cart.write_register(0xFFFC, 0x08);
+    // a start condition and nothing more: the chip is now waiting for an address
+    for v in [3, 2] {
+        m.sys.cart.write(0x8000, v);
+    }
+    let state = crate::state::save(&m);
+    let before = format!("{:?}", m.sys.cart.eeprom());
+    for v in [0, 2, 3] {
+        m.sys.cart.write(0x8000, v);
+    }
+    assert_ne!(format!("{:?}", m.sys.cart.eeprom()), before);
+    crate::state::load(&mut m, &state).unwrap();
+    assert_eq!(format!("{:?}", m.sys.cart.eeprom()), before);
+}
+
+#[test]
 fn the_listed_game_gear_cartridges_are_known_as_master_system_mode() {
     // Prince of Persia (fact V11); a checksum that is not on the list
     assert!(crate::cart::sms_mode_crc(0x311D_2863));

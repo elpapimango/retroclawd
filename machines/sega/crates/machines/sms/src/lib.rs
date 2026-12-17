@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 
 pub mod cart;
+pub mod eeprom;
 pub mod sound;
 pub mod state;
 

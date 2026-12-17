@@ -4,6 +4,7 @@
 //! `$FFFC` that puts cartridge RAM in slot 2. The first 1 KB of ROM is never banked. The Codemasters mapper takes the bank
 //! numbers from writes to `$0000`, `$4000` and `$8000` and banks all of slot 0.
 
+use crate::eeprom::Eeprom;
 use serde::{Deserialize, Serialize};
 
 pub const PAGE: usize = 0x4000;
@@ -20,6 +21,13 @@ const GG_SMS_MODE: [u32; 9] = [
     0x311D_2863, // Prince of Persia
     0x5620_1996, // R.C. Grand Prix
     0xDA8E_95A9, // WWF - Steel Cage Challenge
+];
+
+/// Game Gear cartridges with a serial EEPROM instead of battery RAM (fact E5), by CRC-32. Only dumps that were checked.
+const EEPROM: [u32; 3] = [
+    0x3D8D_0DD6, // World Series Baseball
+    0x578A_8A38, // World Series Baseball '95
+    0x36EB_CD6D, // Majors Pro Baseball
 ];
 
 pub fn sms_mode_crc(crc: u32) -> bool {
@@ -45,6 +53,7 @@ pub struct Cart {
     mapper: Mapper,
     crc: u32,
     pub ram: Vec<u8>,
+    eeprom: Option<Eeprom>,
     banks: [u8; 3],
     control: u8,
     /// The game has switched cartridge RAM into slot 2 at least once: only then does it get a save file.
@@ -85,10 +94,25 @@ impl Cart {
             mapper,
             crc,
             ram: vec![0; 2 * PAGE],
+            eeprom: EEPROM.contains(&crc).then(Eeprom::new),
             banks: [0, 1, 2],
             control: 0,
             ram_used: false,
         })
+    }
+
+    pub fn eeprom(&self) -> Option<&Eeprom> {
+        self.eeprom.as_ref()
+    }
+
+    /// Restores a saved chip; the cartridge must have one.
+    pub(crate) fn set_eeprom(&mut self, chip: Eeprom) {
+        self.eeprom = Some(chip);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn fit_eeprom(&mut self) {
+        self.eeprom = Some(Eeprom::new());
     }
 
     pub fn mapper(&self) -> Mapper {
@@ -105,11 +129,18 @@ impl Cart {
 
     /// Cartridge RAM, when the game has used it (the file worth saving).
     pub fn battery_ram(&self) -> Option<&[u8]> {
+        if let Some(e) = &self.eeprom {
+            return e.written().then_some(e.data());
+        }
         self.ram_used.then_some(self.ram.as_slice())
     }
 
     /// Restores RAM saved earlier (a shorter or longer file fills what fits).
     pub fn set_battery_ram(&mut self, data: &[u8]) {
+        if let Some(e) = &mut self.eeprom {
+            e.set_data(data);
+            return;
+        }
         let n = self.ram.len().min(data.len());
         self.ram[..n].copy_from_slice(&data[..n]);
         self.ram_used = true;
@@ -123,6 +154,12 @@ impl Cart {
 
     pub fn read(&self, addr: u16) -> u8 {
         let a = usize::from(addr);
+        if addr == 0x8000
+            && self.control & 8 != 0
+            && let Some(e) = &self.eeprom
+        {
+            return u8::from(e.sda());
+        }
         match addr {
             0..=0x03FF if self.mapper == Mapper::Sega => self.rom[a],
             0..=0x3FFF => self.rom[self.page(self.banks[0]) * PAGE + a],
@@ -139,6 +176,15 @@ impl Cart {
 
     /// A write into `$0000-$BFFF`.
     pub fn write(&mut self, addr: u16, value: u8) {
+        if let Some(e) = &mut self.eeprom {
+            // bit 0 is the data line, bit 1 the clock (fact E5)
+            if addr == 0x8000 && self.control & 8 != 0 {
+                e.set_lines(value & 2 != 0, value & 1 != 0);
+            }
+            if self.mapper == Mapper::Sega {
+                return;
+            }
+        }
         match self.mapper {
             Mapper::Codemasters => match addr {
                 0x0000 => self.banks[0] = value,
@@ -283,6 +329,46 @@ mod tests {
     fn a_rom_that_never_used_ram_has_nothing_to_save() {
         let c = Cart::new(rom(2)).unwrap();
         assert!(c.battery_ram().is_none());
+    }
+
+    /// Start, a write of `value` to word address 5, stop: bit 0 is the data line, bit 1 the clock.
+    fn store(c: &mut Cart, value: u8) {
+        for v in [3, 2, 0] {
+            c.write(0x8000, v);
+        }
+        for byte in [5 << 1, value] {
+            for i in (0..9).rev() {
+                let bit = if i == 0 { 1 } else { byte >> (i - 1) & 1 };
+                for v in [bit, bit | 2, bit] {
+                    c.write(0x8000, v);
+                }
+            }
+        }
+        for v in [0, 2, 3] {
+            c.write(0x8000, v);
+        }
+    }
+
+    #[test]
+    fn an_eeprom_sits_at_8000_while_cartridge_ram_is_switched_in() {
+        let mut c = Cart::new(rom(4)).unwrap();
+        c.fit_eeprom();
+        store(&mut c, 0x42);
+        assert!(
+            c.battery_ram().is_none(),
+            "not switched in: the ROM is there"
+        );
+        c.write_register(0xFFFC, 0x08);
+        store(&mut c, 0x42);
+        assert_eq!(c.battery_ram().map(|d| (d.len(), d[5])), Some((128, 0x42)));
+        c.write(0x8000, 3);
+        assert_eq!(c.read(0x8000), 1, "bit 0 is the data line");
+        c.write(0x8000, 2);
+        assert_eq!(c.read(0x8000), 0);
+        let mut d = Cart::new(rom(4)).unwrap();
+        d.fit_eeprom();
+        d.set_battery_ram(c.battery_ram().unwrap());
+        assert_eq!(d.eeprom().unwrap().data()[5], 0x42);
     }
 
     #[test]

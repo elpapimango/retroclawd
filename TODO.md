@@ -93,17 +93,13 @@ machines where it was measured, except on the smallest ones (item 11).
   media slots. No one says "cartridge" for a console's game file. (3) Drop `--load-state` from the media list (it is not media; put it with save states)
   and do not repeat the same sentence ("instead of booting the ROM") on every line. (4) Texts cut mid-sentence ("none: keep it in ...") and long
   paragraphs: one short line each, detail in `--help-long`. (5) Rule for every new machine: see the add-machine skill, step 10a.
-- **NEXT M: Game Gear cartridges with a serial EEPROM** (93C46: World Series Baseball, World Series Baseball '95, Majors Pro Baseball; black screen or
-  wrong today). The chip has a datasheet; which bits of `$8000` and `$FFFC` drive it has no source yet, so read it off the game's own write sequence.
-  Needs the chip, the save file and the save state.
-- **NEXT M: Master System and Game Gear, the pictures.** 61 SMS and 30 GG games differ from Genesis Plus GX at one of frames 120/400/900 (2026-12-17; 26 of the 93 equal the second reference, Gearsystem; was 97 and 54)
+- **NEXT M: Master System and Game Gear, the pictures.** 61 SMS and 29 GG games differ from Genesis Plus GX at one of frames 120/400/900 (2026-12-17; 26 of the 93 equal the second reference, Gearsystem; was 97 and 54)
   (`machines/sega/docs/sms-facts.md`, `scenarios/sms/summarize.py`). Interrupt placement is the main suspect (no single fixed cycle fits all games:
   Altered Beast needs the line event at 50 or earlier, Spider-Man 36 or later; 43 is used), then boot-timing drift at frame 120 (Sonic 2, Great Golf,
   the Japanese games).
 - **NEXT M: Master System and Game Gear, the rest.** Audio level and pitch against the reference (mixer `GAIN`); BIOS-boot comparison; YM2413 (Japan);
   SG-1000 / SC-3000; exotic mappers; light phaser and paddle.
-- **NEXT M: Master System follow-ups in retroclawd-tools:** `rcld` layout target, `rcrom` `TMR SEGA` header, `rcasset` (tile conversion), the `rcb`
-  template, the coverage row in `docs/coverage.md`. (`rcrom` publishing is HELD.)
+- **DONE 2026-12-17: Master System follow-ups in retroclawd-tools** (PR #18). Nothing published; `rcrom` publishing is HELD.
 - **DONE 2026-12-16: machine ids named by maker for every machine** (`sinclair-zx81`, `amstrad-cpc6128`, `commodore-c64`, `nec-pc-engine`, `snk-neo-geo`,
   `nintendo-snes`; Atari and Amiga ids already did). Old ids stay accepted (`app_config::RENAMED_MACHINES`), and quick-save slots written under them are
   still loaded. Left as they were: save-state id bytes, default battery-file names, golden and ROM folder names. Still open: a real `mvs` arcade id;
