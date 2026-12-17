@@ -24,8 +24,9 @@ items in `STATUS.md` refreshed.
 
 1. **DONE 2026-12-13: `machines/sega/sms.manifest.toml` through `rc-scenarios`**: 8 passed, 0 failed, 0 known gaps (release `rcdd`,
    `RC_ROMS=software/roms`, goldens in `../goldens/sms`).
-2. **PARTLY DONE 2026-12-14, EASY M: the 3 SMS and 9 Game Gear games that fail to compare** (Fantastic Dizzy fixed: 224/240 mapping; Cosmic Spacehead and Micro Machines: the game picks 224 lines here and 192 in the reference, see `sms-facts.md`, still open; the nine GG games found: the reference shows them as 256x192 Master System pictures, fact V11).
-   Next for this item: trace the port reads of Cosmic Spacehead on both sides. New: **NEXT M: Game Gear cartridges in Master System mode** (fact V11, nine games): find a source for which
+2. **DONE 2026-12-17: the 3 SMS and 9 Game Gear games that fail to compare.** Fantastic Dizzy was our 224/240 mapping; Cosmic Spacehead and Micro Machines
+   are right as they are (Genesis Plus GX shows 192 lines, Gearsystem 224 like us, see `sms-facts.md`); the nine GG games are Master System mode (fact V11).
+   New: **NEXT M: Game Gear cartridges in Master System mode** (fact V11, nine games): find a source for which
    carts run in that mode (and what the real screen shows), then add it (a header-independent rule or a hash list, an option to force it).
 
 **DONE 2026-12-16: run-ahead.** It cloned a machine by saving a state and loading it into a new one, up to 37 ms a frame (Neo Geo;
