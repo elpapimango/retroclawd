@@ -8,7 +8,7 @@ home computers:
 - atari-130xe
 - atari-65xe
 console:
-- sega-genesis
+- sega-genesis (genesis, megadrive, md)
 - zx81
 """
 

@@ -35,16 +35,54 @@ pub const RENAMED_MACHINES: &[(&str, &str)] = &[
     ("snes", "nintendo-snes"),
 ];
 
-/// The current id of a machine id (any letter case), or the id as given when it was never renamed.
+/// Short names (alias, id) that were never ids: what a person types instead of `sega-master-system`. They work wherever an id does.
+pub const MACHINE_ALIASES: &[(&str, &str)] = &[
+    ("megadrive", "sega-genesis"),
+    ("md", "sega-genesis"),
+    ("megacd", "sega-cd"),
+    ("mega-cd", "sega-cd"),
+    ("sms", "sega-master-system"),
+    ("mastersystem", "sega-master-system"),
+    ("gg", "sega-game-gear"),
+    ("gamegear", "sega-game-gear"),
+    ("spectrum", "sinclair-zx-spectrum"),
+    ("spectrum128", "sinclair-zx-spectrum-128"),
+    ("spectrum-2a3", "sinclair-zx-spectrum-2a3"),
+    ("pce", "nec-pc-engine"),
+    ("pce-cd", "nec-pc-engine-cd"),
+    ("a500", "amiga-500"),
+    ("a500plus", "amiga-500plus"),
+    ("a1200", "amiga-1200"),
+    ("st", "atari-st"),
+    ("ste", "atari-ste"),
+    ("megast", "atari-mega-st"),
+    ("atari800", "atari-800"),
+    ("atari800xl", "atari-800xl"),
+    ("atari65xe", "atari-65xe"),
+    ("atari130xe", "atari-130xe"),
+];
+
+/// The id a name stands for (any letter case): an old id, a short name, or the id itself when it is neither.
 pub fn canonical_machine_id(id: &str) -> String {
     RENAMED_MACHINES
         .iter()
-        .find(|(old, _)| old.eq_ignore_ascii_case(id))
+        .chain(MACHINE_ALIASES)
+        .find(|(name, _)| name.eq_ignore_ascii_case(id))
         .map_or_else(|| id.to_string(), |(_, new)| (*new).to_string())
 }
 
+/// The other names of a machine id: its old ids, then its short names, in table order.
+pub fn names_of(id: &str) -> Vec<&'static str> {
+    RENAMED_MACHINES
+        .iter()
+        .chain(MACHINE_ALIASES)
+        .filter(|(_, new)| *new == id)
+        .map(|(name, _)| *name)
+        .collect()
+}
+
 fn rename_machine_sections<T>(machines: &mut HashMap<String, T>) {
-    for (old, new) in RENAMED_MACHINES {
+    for (old, new) in RENAMED_MACHINES.iter().chain(MACHINE_ALIASES) {
         if let Some(section) = machines.remove(*old) {
             machines.entry((*new).to_string()).or_insert(section);
         }
@@ -247,6 +285,48 @@ mod tests {
         assert_eq!(canonical_machine_id("c64"), "commodore-c64");
         assert_eq!(canonical_machine_id("PCEngine-CD"), "nec-pc-engine-cd");
         assert_eq!(canonical_machine_id("atari-st"), "atari-st");
+    }
+
+    #[test]
+    fn short_names_stand_for_the_ids() {
+        assert_eq!(canonical_machine_id("sms"), "sega-master-system");
+        assert_eq!(canonical_machine_id("GG"), "sega-game-gear");
+        assert_eq!(canonical_machine_id("MegaDrive"), "sega-genesis");
+        assert_eq!(canonical_machine_id("a1200"), "amiga-1200");
+        assert_eq!(canonical_machine_id("sega-genesis"), "sega-genesis");
+    }
+
+    #[test]
+    fn a_machine_lists_its_old_ids_then_its_short_names() {
+        assert_eq!(names_of("sega-genesis"), ["genesis", "megadrive", "md"]);
+        assert_eq!(names_of("snk-neo-geo"), ["neogeo"]);
+        assert!(names_of("amstrad-cpc6128plus").contains(&"cpc6128plus"));
+        assert!(names_of("no-such-machine").is_empty());
+    }
+
+    #[test]
+    fn a_name_stands_for_one_machine_and_is_not_an_id() {
+        let mut names: Vec<&str> = RENAMED_MACHINES
+            .iter()
+            .chain(MACHINE_ALIASES)
+            .map(|(name, _)| *name)
+            .collect();
+        let count = names.len();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), count, "a name is given twice");
+        for (_, id) in RENAMED_MACHINES.iter().chain(MACHINE_ALIASES) {
+            assert!(!names.contains(id), "{id} is both an id and a name");
+        }
+    }
+
+    #[test]
+    fn settings_written_under_a_short_name_are_read_as_the_machine() {
+        let mut sections: HashMap<String, u32> = HashMap::new();
+        sections.insert("sms".to_string(), 1);
+        rename_machine_sections(&mut sections);
+        assert_eq!(sections.get("sega-master-system"), Some(&1));
+        assert!(!sections.contains_key("sms"));
     }
 
     #[test]

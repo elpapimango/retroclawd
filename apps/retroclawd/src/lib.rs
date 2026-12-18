@@ -2338,6 +2338,14 @@ mod value_name_tests {
     }
 }
 
+/// One line of the machine list: the id and, when it has any, the other names it answers to.
+fn listing_line(id: &str) -> String {
+    match app_config::names_of(id).as_slice() {
+        [] => format!("- {id}\n"),
+        names => format!("- {id} ({})\n", names.join(", ")),
+    }
+}
+
 /// The machines by kind, one `- id` a line: what `--list-machine` prints and `--help` shows after the options.
 fn render_machine_listing(profiles: &[MachineProfile]) -> String {
     if profiles.is_empty() {
@@ -2348,7 +2356,7 @@ fn render_machine_listing(profiles: &[MachineProfile]) -> String {
     for (heading, machines) in adapters::group_by_kind(ids) {
         out.push_str(&format!("{heading}:\n"));
         for id in machines {
-            out.push_str(&format!("- {id}\n"));
+            out.push_str(&listing_line(id));
         }
     }
     out
@@ -3867,6 +3875,40 @@ mod tests {
             declared.sort_by_key(|k| format!("{k:?}"));
             expected.sort_by_key(|k| format!("{k:?}"));
             assert_eq!(declared, expected, "{id}");
+        }
+    }
+
+    #[test]
+    fn the_machine_list_shows_the_short_names() {
+        assert_eq!(
+            listing_line("sega-genesis"),
+            "- sega-genesis (genesis, megadrive, md)\n"
+        );
+        assert_eq!(listing_line("snk-neo-geo"), "- snk-neo-geo (neogeo)\n");
+        assert_eq!(listing_line("no-such-machine"), "- no-such-machine\n");
+    }
+
+    /// Every old id and short name must lead to a machine that exists: a typo in the table would send a person nowhere.
+    #[test]
+    fn every_name_leads_to_a_machine() {
+        if cfg!(any(
+            feature = "variant-home",
+            feature = "variant-console",
+            feature = "variant-arcade"
+        )) {
+            return; // a build of one kind has only some of the machines
+        }
+        let Ok(report) = adapter_bridge::startup_report() else {
+            return;
+        };
+        for (name, id) in app_config::RENAMED_MACHINES
+            .iter()
+            .chain(app_config::MACHINE_ALIASES)
+        {
+            assert!(
+                report.profiles.iter().any(|p| p.machine_id == *id),
+                "{name} leads to {id}, which is not a machine"
+            );
         }
     }
 
