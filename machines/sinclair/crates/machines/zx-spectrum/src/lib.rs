@@ -1,5 +1,6 @@
 mod bus;
 mod keyboard;
+mod rzx;
 mod save_state;
 mod ulaplus;
 mod video;
@@ -178,6 +179,8 @@ pub struct ZxSpectrum {
     /// How the AY's three channels are placed (see `AyStereo`): `Mono` is the single-channel pipeline every
     /// machine had before; the other layouts make `drain_audio` return interleaved left/right pairs.
     ay_stereo: AyStereo,
+    /// Why the last RZX replay stopped early.
+    rzx_error: Option<String>,
     /// The right side's own low-pass state, used only when `ay_stereo` is not `Mono`.
     speaker_filter_state_r: f32,
     /// See `JoystickType`'s own doc comment.
@@ -212,6 +215,7 @@ impl ZxSpectrum {
             speaker_type: SpeakerType::default(),
             speaker_filter_state: 0.0,
             ay_stereo: AyStereo::Mono,
+            rzx_error: None,
             speaker_filter_state_r: 0.0,
             joystick_type: JoystickType::default(),
         }
@@ -255,6 +259,81 @@ impl ZxSpectrum {
     /// See `JoystickType`'s own doc comment.
     pub fn set_joystick_type(&mut self, joystick_type: JoystickType) {
         self.joystick_type = joystick_type;
+    }
+
+    /// Starts replaying an RZX input recording (see `rzx.rs`): loads its first snapshot and then feeds the
+    /// recorded port reads to the machine, raising each frame's interrupt after the recorded number of instruction
+    /// fetches. Fast tape loading is off while it runs. The replay ends by itself (the machine then runs on
+    /// normally), or stops at once if the recording and the machine disagree: `rzx_error` says why. A saved state
+    /// does not carry the replay: loading one ends it.
+    pub fn start_rzx(&mut self, bytes: &[u8]) -> Result<(), String> {
+        let blocks = rzx::parse(bytes)?;
+        self.rzx_error = None;
+        self.bus.set_replay(Some(rzx::Replay::new(blocks)));
+        self.replay_boundary();
+        match self.rzx_error.take() {
+            Some(error) => Err(error),
+            None => Ok(()),
+        }
+    }
+
+    /// Whether an RZX recording is being replayed now.
+    pub fn replaying(&self) -> bool {
+        self.bus.replaying()
+    }
+
+    /// Why the last replay stopped early, if it did.
+    pub fn rzx_error(&self) -> Option<&str> {
+        self.rzx_error.as_deref()
+    }
+
+    /// The frame interrupt and the per-frame counters it drives (the host's `request_interrupt`, or a replay's frame end).
+    fn frame_interrupt(&mut self) {
+        self.cpu.request_interrupt();
+        self.bus.reset_frame_tstate();
+
+        self.flash_counter += 1;
+        if self.flash_counter >= video::FLASH_TOGGLE_FRAMES {
+            self.flash_counter = 0;
+            self.flash_phase = !self.flash_phase;
+        }
+    }
+
+    /// Asks the replay what the next instruction needs: nothing, the frame interrupt, or the next snapshot.
+    fn replay_boundary(&mut self) {
+        loop {
+            let Some(replay) = self.bus.replay_mut() else {
+                return;
+            };
+            match replay.next() {
+                rzx::Next::Running => return,
+                rzx::Next::Interrupt => {
+                    self.frame_interrupt();
+                    return;
+                }
+                rzx::Next::Load { extension, data } => {
+                    if let Err(error) = self.load_rzx_snapshot(&extension, &data) {
+                        self.rzx_error = Some(format!("the recording's snapshot: {error}"));
+                        self.bus.set_replay(None);
+                        return;
+                    }
+                }
+                rzx::Next::Finished => {
+                    self.rzx_error = self.bus.replay_mut().and_then(|r| r.error.take());
+                    self.bus.set_replay(None);
+                    return;
+                }
+            }
+        }
+    }
+
+    fn load_rzx_snapshot(&mut self, extension: &str, data: &[u8]) -> Result<(), String> {
+        match extension {
+            "z80" => self.load_snapshot(z80_snapshot::parse(data).map_err(|e| e.to_string())?),
+            "sna" => self.load_sna_snapshot(sna_snapshot::parse(data).map_err(|e| e.to_string())?),
+            "szx" => self.load_szx_snapshot(szx_snapshot::parse(data).map_err(|e| e.to_string())?),
+            other => Err(format!("unsupported snapshot type .{other}")),
+        }
     }
 
     /// Enables/disables the Turbosound mod's second AY-3-8910 -- a no-op
@@ -1220,6 +1299,7 @@ impl ZxSpectrum {
         self.speaker_filter_state_r = state.speaker_filter_state_r;
         self.joystick_type = state.joystick_type;
         self.bus.set_ulaplus_state(state.ulaplus);
+        self.bus.set_replay(None);
         Ok(())
     }
 }
@@ -1260,7 +1340,11 @@ impl Machine for ZxSpectrum {
     /// `ay_cycle_debt` fields' doc comments for why each needs its own
     /// accumulator rather than a per-step division.
     fn step(&mut self) -> u32 {
-        let trapped = self.try_fast_tape_load_trap();
+        if self.bus.replaying() {
+            self.replay_boundary();
+        }
+        // The fast tape load skips the port reads a recording holds, so it stays off during a replay.
+        let trapped = !self.bus.replaying() && self.try_fast_tape_load_trap();
         if !trapped
             && self.cpu.pc == Self::LD_BYTES_ADDR
             && self.bus.peek(Self::LD_BYTES_ADDR) == Self::LD_BYTES_FIRST_OPCODE
@@ -1268,6 +1352,8 @@ impl Machine for ZxSpectrum {
             // The ROM is asking for the tape: press Play (a no-op if it already runs).
             self.bus.start_tape();
         }
+        let r_before = self.cpu.r;
+        let acks_before = self.bus.interrupt_acks();
         let cycles = if trapped {
             // Near-zero: the entire point is collapsing what would be
             // thousands of real T-states of bit-banging into effectively
@@ -1277,6 +1363,12 @@ impl Machine for ZxSpectrum {
         } else {
             self.cpu.step(&mut self.bus) as u32
         };
+
+        let acknowledged = self.bus.interrupt_acks() != acks_before;
+        let r_after = self.cpu.r;
+        if let Some(replay) = self.bus.replay_mut() {
+            replay.count_fetches(r_before, r_after, acknowledged);
+        }
 
         self.ay_cycle_debt += cycles;
         let ay_cycles = self.ay_cycle_debt / 2;
@@ -1321,14 +1413,11 @@ impl Machine for ZxSpectrum {
     /// same piggyback reasoning -- the ULA/gate array's own contention
     /// pattern restarts at the same point every real frame too.
     fn request_interrupt(&mut self) {
-        self.cpu.request_interrupt();
-        self.bus.reset_frame_tstate();
-
-        self.flash_counter += 1;
-        if self.flash_counter >= video::FLASH_TOGGLE_FRAMES {
-            self.flash_counter = 0;
-            self.flash_phase = !self.flash_phase;
+        // A replayed RZX recording sets the frame boundaries itself (after the recorded instruction counts).
+        if self.bus.replaying() {
+            return;
         }
+        self.frame_interrupt();
     }
 
     fn registers(&self) -> Vec<(&'static str, u64)> {
@@ -2498,5 +2587,97 @@ mod tests {
         spectrum.set_ay_stereo(AyStereo::Mono);
         spectrum.load_state(state).unwrap();
         assert_eq!(spectrum.audio_channels(), 2);
+    }
+
+    /// An RZX file: a 48K `.sna` snapshot that reads port 0xFE twice, storing the bytes at 0x9000 and 0x9001, then
+    /// loops; and the given frames as one plain input block.
+    fn rzx_of_two_reads(frames: &[(u16, &[u8])]) -> Vec<u8> {
+        fn block(id: u8, body: &[u8]) -> Vec<u8> {
+            let mut b = vec![id];
+            b.extend(((body.len() + 5) as u32).to_le_bytes());
+            b.extend(body);
+            b
+        }
+        let mut sna = vec![0u8; 27 + 49152];
+        sna[23..25].copy_from_slice(&0xFFF0u16.to_le_bytes()); // SP
+        sna[25] = 1; // IM 1
+        let ram = 27;
+        let program = [
+            0xDB, 0xFE, 0x32, 0x00, 0x90, // IN A,(0xFE) ; LD (0x9000),A
+            0xDB, 0xFE, 0x32, 0x01, 0x90, // IN A,(0xFE) ; LD (0x9001),A
+            0x18, 0xFE, // JR $
+        ];
+        sna[ram + 0x8000 - 0x4000..][..program.len()].copy_from_slice(&program);
+        sna[ram + 0xFFF0 - 0x4000..][..2].copy_from_slice(&0x8000u16.to_le_bytes()); // the PC the load pops
+        let mut snap = 0u32.to_le_bytes().to_vec();
+        snap.extend(b"SNA\0");
+        snap.extend((sna.len() as u32).to_le_bytes());
+        snap.extend(&sna);
+        let mut data = Vec::new();
+        for (fetches, ins) in frames {
+            data.extend(fetches.to_le_bytes());
+            data.extend((ins.len() as u16).to_le_bytes());
+            data.extend(*ins);
+        }
+        let mut input = (frames.len() as u32).to_le_bytes().to_vec();
+        input.push(0);
+        input.extend(0u32.to_le_bytes());
+        input.extend(0u32.to_le_bytes());
+        input.extend(data);
+        let mut file = b"RZX!".to_vec();
+        file.extend([0, 13]);
+        file.extend(0u32.to_le_bytes());
+        file.extend(block(0x30, &snap));
+        file.extend(block(0x80, &input));
+        file
+    }
+
+    #[test]
+    fn a_replay_feeds_the_recorded_bytes_to_in_and_ends_after_its_last_frame() {
+        let mut spectrum = ZxSpectrum::new(vec![0; ROM_SIZE], Region::Pal, Model::Spectrum48);
+        spectrum
+            .start_rzx(&rzx_of_two_reads(&[(4, &[0x55, 0xAA]), (3, &[])]))
+            .unwrap();
+        assert!(spectrum.replaying());
+        for _ in 0..100 {
+            if !spectrum.replaying() {
+                break;
+            }
+            spectrum.step();
+        }
+        assert!(!spectrum.replaying(), "the recording is used up");
+        assert_eq!(spectrum.rzx_error(), None);
+        // A real read of an idle keyboard gives 0xBF: the recorded bytes got through instead.
+        assert_eq!(spectrum.read_memory(0x9000), 0x55);
+        assert_eq!(spectrum.read_memory(0x9001), 0xAA);
+    }
+
+    #[test]
+    fn a_replay_with_too_few_recorded_reads_stops_and_says_so() {
+        let mut spectrum = ZxSpectrum::new(vec![0; ROM_SIZE], Region::Pal, Model::Spectrum48);
+        spectrum
+            .start_rzx(&rzx_of_two_reads(&[(4, &[0x55])]))
+            .unwrap();
+        for _ in 0..20 {
+            spectrum.step();
+        }
+        assert!(!spectrum.replaying());
+        assert!(spectrum.rzx_error().unwrap().contains("fewer port reads"));
+    }
+
+    #[test]
+    fn the_host_interrupt_is_ignored_while_replaying_and_a_bad_file_is_refused() {
+        let mut spectrum = ZxSpectrum::new(vec![0; ROM_SIZE], Region::Pal, Model::Spectrum48);
+        assert!(spectrum.start_rzx(b"not an rzx file").is_err());
+        assert!(!spectrum.replaying());
+        spectrum
+            .start_rzx(&rzx_of_two_reads(&[(1000, &[1, 2])]))
+            .unwrap();
+        let flash = spectrum.flash_counter;
+        spectrum.request_interrupt();
+        assert_eq!(
+            spectrum.flash_counter, flash,
+            "the recording owns the frame interrupt"
+        );
     }
 }

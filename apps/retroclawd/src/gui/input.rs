@@ -688,6 +688,8 @@ pub(crate) fn hotkey_input(
             Trigger::Pressed(Action::StateSlotPrev) => send(EmuCommand::StateSlot(-1)),
             Trigger::Pressed(Action::FastForward) => send(EmuCommand::FastForward(true)),
             Trigger::Released(Action::FastForward) => send(EmuCommand::FastForward(false)),
+            Trigger::Pressed(Action::Rewind) => send(EmuCommand::Rewind(true)),
+            Trigger::Released(Action::Rewind) => send(EmuCommand::Rewind(false)),
             Trigger::Pressed(Action::Fullscreen) => {
                 if let Ok(mut window) = windows.single_mut() {
                     super::window::toggle_fullscreen(&mut window);

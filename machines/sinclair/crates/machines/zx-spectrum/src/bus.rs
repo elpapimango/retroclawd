@@ -300,6 +300,10 @@ pub(crate) struct ZxSpectrumBus {
     mouse_buttons: u8,
     /// ULAplus, when the machine has it (the `ulaplus` option): the palette and its two ports.
     ulaplus: Option<crate::ulaplus::UlaPlus>,
+    /// An RZX recording being replayed (`ZxSpectrum::start_rzx`): every IN returns the recorded byte.
+    replay: Option<crate::rzx::Replay>,
+    /// Interrupt acknowledges so far: the replay's fetch counter leaves them out.
+    interrupt_acks: u32,
     /// Scroll wheel ticks accumulated since the button port was last
     /// read -- the real port reports "wheel-delta value (0..15) since
     /// previous read" in its top nibble and implicitly resets on read,
@@ -447,6 +451,8 @@ impl ZxSpectrumBus {
             mouse_y: 0,
             mouse_buttons: 0,
             ulaplus: None,
+            replay: None,
+            interrupt_acks: 0,
             mouse_wheel: 0,
             tape_waveform: [0; TAPE_WAVEFORM_SAMPLES],
             tape_waveform_cursor: 0,
@@ -1213,6 +1219,22 @@ impl ZxSpectrumBus {
         self.ulaplus = enabled.then(crate::ulaplus::UlaPlus::default);
     }
 
+    pub(crate) fn replay_mut(&mut self) -> Option<&mut crate::rzx::Replay> {
+        self.replay.as_mut()
+    }
+
+    pub(crate) fn replaying(&self) -> bool {
+        self.replay.is_some()
+    }
+
+    pub(crate) fn set_replay(&mut self, replay: Option<crate::rzx::Replay>) {
+        self.replay = replay;
+    }
+
+    pub(crate) fn interrupt_acks(&self) -> u32 {
+        self.interrupt_acks
+    }
+
     pub(crate) fn ulaplus(&self) -> Option<&crate::ulaplus::UlaPlus> {
         self.ulaplus.as_ref()
     }
@@ -1353,6 +1375,10 @@ fn banked2a3_write(ram: &mut [Vec<u8>; 8], paging: &Paging2A3, addr: u16, val: u
 }
 
 impl Bus for ZxSpectrumBus {
+    fn interrupt_acknowledged(&mut self) {
+        self.interrupt_acks = self.interrupt_acks.wrapping_add(1);
+    }
+
     fn io_accessed(&mut self, port: u16, value: u8, write: bool) {
         self.port_watch.note(port, value, write);
     }
@@ -1447,121 +1473,14 @@ impl Bus for ZxSpectrumBus {
     }
 
     fn read_io(&mut self, port: u16) -> u8 {
-        // ULAplus data port: the whole 16-bit address is decoded, the specification names only 0xFF3B.
-        if port == crate::ulaplus::DATA_PORT
-            && let Some(u) = &self.ulaplus
+        let value = self.device_read_io(port);
+        // A replayed recording supplies what every IN returned; the real read above still ran, so devices see it.
+        if let Some(replay) = &mut self.replay
+            && let Some(recorded) = replay.take_in()
         {
-            return u.read_data();
+            return recorded;
         }
-        // AY register-select/read port (0xfffd and mirrors): "IN (0xfffd)
-        // reads the value of the selected register" -- World of Spectrum's
-        // 128K reference. `0xfffd`'s own low bits (bit0=1) never collide
-        // with the keyboard's even-port decode below. Reads whichever chip
-        // `active_ay_chip` currently points at -- see `write_io`'s own
-        // Turbosound chip-select comment for how that's picked.
-        if let Some(ay) = self.active_ay()
-            && port & 0xC002 == 0xC000
-        {
-            return ay.read();
-        }
-        // FDC ports (0x2ffd/0x3ffd), Model::Spectrum2A3 only. Decode
-        // assumed `port & 0xF002 == 0x2000`/`0x3000` by analogy with
-        // 0x1ffd's already-verified 0xF002 adapter -- NOT independently
-        // verified against the +3 manual or a hardware test suite the
-        // way 0x1ffd/0x7ffd were (see CREDITS.md).
-        if let Some(fdc) = &mut self.fdc {
-            if port & 0xF002 == 0x2000 {
-                return fdc.read_msr();
-            }
-            if port & 0xF002 == 0x3000 {
-                return fdc.read_data();
-            }
-        }
-        // Kempston joystick (port 0x1F and mirrors): real hardware "usually
-        // only decodes A5" (bit 5 of the port address), ignoring every
-        // other address bit -- see `CREDITS.md`. Checked after AY/FDC so
-        // those keep priority on the one real (and practically never hit --
-        // no software actually reads that address for anything else)
-        // overlap, `0xC000`, which also has bit 5 clear.
-        //
-        // Kempston mouse (ports 0xfbdf/0xffdf/0xfadf) also has bit 5 clear
-        // on every one of its three ports, so it's checked here, BEFORE
-        // the joystick's own looser bit-5-only match below -- otherwise
-        // the joystick decode would incorrectly swallow every mouse read
-        // too. Real decode (`sinclair.wiki.zxnet.co.uk`'s own port table,
-        // see `CREDITS.md`, cross-checked against all three literal
-        // addresses): bit 5 clear (`0x0020`, real, genuinely part of the
-        // cited table's own low byte -- not assumed by analogy with
-        // Kempston's joystick decode above) AND bits 10:8 of the port
-        // select which of the three -- `0b011` = X, `0b111` = Y, `0bx10`
-        // = buttons (bit 10 a genuine don't-care there, not just an
-        // address this project never verified -- the cited table itself
-        // marks it `x`). A real bug caught live: an earlier version of
-        // this check omitted the bit-5 requirement, which meant it
-        // incorrectly matched real keyboard-scan ports too whenever the
-        // row-select byte's own low 3 bits happened to equal `0b011`
-        // (e.g. `0xFB`) -- caught by this crate's own existing keyboard
-        // tests failing, not by a mouse test.
-        if port & 0x0720 == 0x0300 {
-            return self.mouse_x;
-        }
-        if port & 0x0720 == 0x0700 {
-            return self.mouse_y;
-        }
-        if port & 0x0320 == 0x0200 {
-            // Real port: "contains wheel-delta value (0..15) since
-            // previous read" in the top nibble -- reading it is what
-            // resets that delta back to 0, same "read has a side effect"
-            // shape `tape`'s own EAR-bit read already has elsewhere in
-            // this file. Buttons are wired active-low on real hardware
-            // (see `CREDITS.md`); `mouse_buttons` stores the opposite,
-            // active-high "is it currently held" convention every other
-            // button-shaped state in this file uses, inverted here on the
-            // way out.
-            let value = (self.mouse_wheel << 4) | (!self.mouse_buttons & 0x0F);
-            self.mouse_wheel = 0;
-            return value;
-        }
-        if port & 0x0020 == 0 {
-            return self.kempston;
-        }
-        // Fuller joystick (port 0x7f): see `FullerButton`'s own doc
-        // comment for why this only matches the literal low byte, not a
-        // wider mirrored decode -- no source found pinning down real
-        // hardware's actual address-decode precision the way Kempston's
-        // "usually only A5" is documented.
-        if port & 0x00FF == 0x7F {
-            return self.fuller;
-        }
-        if port & 0x0001 == 0 {
-            let mut value = self.keyboard.read(port);
-            // Real port 0xFE bit 6 = EAR input (World of Spectrum 48K
-            // reference, see CREDITS.md). With nothing playing the input
-            // reads low, so an idle read with no keys is 0xBF (confirmed by
-            // Patrik Rak's z80test, whose IN tests expect it on a real
-            // 48K); `keyboard.read` leaves the bit set, so it is cleared
-            // here unless a tape is playing and its current pulse is high.
-            // With `tape_start_on_any_read`, reading this bit at all also
-            // starts playback (see TapePlayer::play's own doc comment for
-            // why that's a safe no-op once already playing or finished).
-            let start = self.tape_start_on_any_read;
-            let mut ear = false;
-            if let Some(tape) = &mut self.tape {
-                if start {
-                    tape.play();
-                }
-                let state = tape.playback_state();
-                ear = state.playing && !state.finished && tape.ear_bit();
-            }
-            if !ear {
-                value &= 0b1011_1111;
-            }
-            value
-        } else {
-            // Genuinely unmapped (odd port, no AY/FDC decode above): real
-            // hardware's floating/"unattached" bus, not a fixed value.
-            self.floating_bus_byte()
-        }
+        value
     }
 
     fn write_io(&mut self, port: u16, val: u8) {
@@ -1676,6 +1595,126 @@ impl Bus for ZxSpectrumBus {
                 b.paging.rom_bit_lo = val & 0b0001_0000 != 0;
                 b.paging.locked = val & 0b0010_0000 != 0;
             }
+        }
+    }
+}
+
+impl ZxSpectrumBus {
+    fn device_read_io(&mut self, port: u16) -> u8 {
+        // ULAplus data port: the whole 16-bit address is decoded, the specification names only 0xFF3B.
+        if port == crate::ulaplus::DATA_PORT
+            && let Some(u) = &self.ulaplus
+        {
+            return u.read_data();
+        }
+        // AY register-select/read port (0xfffd and mirrors): "IN (0xfffd)
+        // reads the value of the selected register" -- World of Spectrum's
+        // 128K reference. `0xfffd`'s own low bits (bit0=1) never collide
+        // with the keyboard's even-port decode below. Reads whichever chip
+        // `active_ay_chip` currently points at -- see `write_io`'s own
+        // Turbosound chip-select comment for how that's picked.
+        if let Some(ay) = self.active_ay()
+            && port & 0xC002 == 0xC000
+        {
+            return ay.read();
+        }
+        // FDC ports (0x2ffd/0x3ffd), Model::Spectrum2A3 only. Decode
+        // assumed `port & 0xF002 == 0x2000`/`0x3000` by analogy with
+        // 0x1ffd's already-verified 0xF002 adapter -- NOT independently
+        // verified against the +3 manual or a hardware test suite the
+        // way 0x1ffd/0x7ffd were (see CREDITS.md).
+        if let Some(fdc) = &mut self.fdc {
+            if port & 0xF002 == 0x2000 {
+                return fdc.read_msr();
+            }
+            if port & 0xF002 == 0x3000 {
+                return fdc.read_data();
+            }
+        }
+        // Kempston joystick (port 0x1F and mirrors): real hardware "usually
+        // only decodes A5" (bit 5 of the port address), ignoring every
+        // other address bit -- see `CREDITS.md`. Checked after AY/FDC so
+        // those keep priority on the one real (and practically never hit --
+        // no software actually reads that address for anything else)
+        // overlap, `0xC000`, which also has bit 5 clear.
+        //
+        // Kempston mouse (ports 0xfbdf/0xffdf/0xfadf) also has bit 5 clear
+        // on every one of its three ports, so it's checked here, BEFORE
+        // the joystick's own looser bit-5-only match below -- otherwise
+        // the joystick decode would incorrectly swallow every mouse read
+        // too. Real decode (`sinclair.wiki.zxnet.co.uk`'s own port table,
+        // see `CREDITS.md`, cross-checked against all three literal
+        // addresses): bit 5 clear (`0x0020`, real, genuinely part of the
+        // cited table's own low byte -- not assumed by analogy with
+        // Kempston's joystick decode above) AND bits 10:8 of the port
+        // select which of the three -- `0b011` = X, `0b111` = Y, `0bx10`
+        // = buttons (bit 10 a genuine don't-care there, not just an
+        // address this project never verified -- the cited table itself
+        // marks it `x`). A real bug caught live: an earlier version of
+        // this check omitted the bit-5 requirement, which meant it
+        // incorrectly matched real keyboard-scan ports too whenever the
+        // row-select byte's own low 3 bits happened to equal `0b011`
+        // (e.g. `0xFB`) -- caught by this crate's own existing keyboard
+        // tests failing, not by a mouse test.
+        if port & 0x0720 == 0x0300 {
+            return self.mouse_x;
+        }
+        if port & 0x0720 == 0x0700 {
+            return self.mouse_y;
+        }
+        if port & 0x0320 == 0x0200 {
+            // Real port: "contains wheel-delta value (0..15) since
+            // previous read" in the top nibble -- reading it is what
+            // resets that delta back to 0, same "read has a side effect"
+            // shape `tape`'s own EAR-bit read already has elsewhere in
+            // this file. Buttons are wired active-low on real hardware
+            // (see `CREDITS.md`); `mouse_buttons` stores the opposite,
+            // active-high "is it currently held" convention every other
+            // button-shaped state in this file uses, inverted here on the
+            // way out.
+            let value = (self.mouse_wheel << 4) | (!self.mouse_buttons & 0x0F);
+            self.mouse_wheel = 0;
+            return value;
+        }
+        if port & 0x0020 == 0 {
+            return self.kempston;
+        }
+        // Fuller joystick (port 0x7f): see `FullerButton`'s own doc
+        // comment for why this only matches the literal low byte, not a
+        // wider mirrored decode -- no source found pinning down real
+        // hardware's actual address-decode precision the way Kempston's
+        // "usually only A5" is documented.
+        if port & 0x00FF == 0x7F {
+            return self.fuller;
+        }
+        if port & 0x0001 == 0 {
+            let mut value = self.keyboard.read(port);
+            // Real port 0xFE bit 6 = EAR input (World of Spectrum 48K
+            // reference, see CREDITS.md). With nothing playing the input
+            // reads low, so an idle read with no keys is 0xBF (confirmed by
+            // Patrik Rak's z80test, whose IN tests expect it on a real
+            // 48K); `keyboard.read` leaves the bit set, so it is cleared
+            // here unless a tape is playing and its current pulse is high.
+            // With `tape_start_on_any_read`, reading this bit at all also
+            // starts playback (see TapePlayer::play's own doc comment for
+            // why that's a safe no-op once already playing or finished).
+            let start = self.tape_start_on_any_read;
+            let mut ear = false;
+            if let Some(tape) = &mut self.tape {
+                if start {
+                    tape.play();
+                }
+                let state = tape.playback_state();
+                ear = state.playing && !state.finished && tape.ear_bit();
+            }
+            if !ear {
+                value &= 0b1011_1111;
+            }
+            value
+        } else {
+            // Genuinely unmapped (odd port, no AY/FDC decode above): real
+            // hardware's floating/"unattached" bus, not a fixed value.
+            self.floating_bus_byte()
         }
     }
 }

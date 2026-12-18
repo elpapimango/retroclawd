@@ -15,6 +15,7 @@ ay-3-8910 = { path = "../../../../../shared/crates/chips/ay-3-8910" }
 zx-tape = { package = "rc-zx-tape", version = "0.1" }
 nec765 = { path = "../../../../../shared/crates/chips/nec765", features = ["dsk"] }
 dsk = { package = "rc-dsk", version = "0.1" }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 serde = { version = "1", features = ["derive"] }
 bincode = { version = "2", features = ["serde"] }
 
