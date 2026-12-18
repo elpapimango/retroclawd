@@ -46,7 +46,19 @@ pub enum Model {
     Spectrum2A3,
 }
 
-/// Cosmetic audio-shaping preference for `mix_audio_sample`'s output --
+/// Where the AY's three channels sit in the stereo picture. The layout names say which channel is left, centre
+/// and right: `Abc` is A left, B centre, C right; `Acb` is A left, C centre, B right. `Mono` (the default)
+/// mixes them into one channel, the single-channel audio every model had before this option. The beeper always
+/// sits in the centre.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub enum AyStereo {
+    #[default]
+    Mono,
+    Abc,
+    Acb,
+}
+
+/// Cosmetic audio-shaping preference for `mix_audio_frame`'s output --
 /// Fuse's libretro core exposes an equivalent "Speaker Type" option (see
 /// `TODO.md`'s gap-analysis section, `CREDITS.md`). `Unfiltered` (the
 /// default, and this codebase's only behavior before this option existed)
@@ -161,8 +173,13 @@ pub struct ZxSpectrum {
     /// See `SpeakerType`'s own doc comment.
     speaker_type: SpeakerType,
     /// Running low-pass filter state (previous output sample) for
-    /// `mix_audio_sample`, used only when `speaker_type != Unfiltered`.
+    /// `mix_audio_frame`, used only when `speaker_type != Unfiltered`.
     speaker_filter_state: f32,
+    /// How the AY's three channels are placed (see `AyStereo`): `Mono` is the single-channel pipeline every
+    /// machine had before; the other layouts make `drain_audio` return interleaved left/right pairs.
+    ay_stereo: AyStereo,
+    /// The right side's own low-pass state, used only when `ay_stereo` is not `Mono`.
+    speaker_filter_state_r: f32,
     /// See `JoystickType`'s own doc comment.
     joystick_type: JoystickType,
 }
@@ -194,6 +211,8 @@ impl ZxSpectrum {
             fast_tape_load: false,
             speaker_type: SpeakerType::default(),
             speaker_filter_state: 0.0,
+            ay_stereo: AyStereo::Mono,
+            speaker_filter_state_r: 0.0,
             joystick_type: JoystickType::default(),
         }
     }
@@ -207,6 +226,25 @@ impl ZxSpectrum {
     /// 8-bit aliases). Names are case-insensitive.
     pub fn set_register(&mut self, name: &str, value: u64) -> Result<(), String> {
         self.cpu.set_register(name, value)
+    }
+
+    /// Chooses where the AY's channels sit (see `AyStereo`). Only a machine with an AY can use a stereo layout;
+    /// on the 48K it stays `Mono`.
+    pub fn set_ay_stereo(&mut self, layout: AyStereo) {
+        self.ay_stereo = if self.bus.ay().is_some() {
+            layout
+        } else {
+            AyStereo::Mono
+        };
+    }
+
+    /// 1 for `Mono`, 2 otherwise: the number of interleaved channels `drain_audio` returns.
+    pub fn audio_channels(&self) -> u8 {
+        if self.ay_stereo == AyStereo::Mono {
+            1
+        } else {
+            2
+        }
     }
 
     /// See `SpeakerType`'s own doc comment.
@@ -595,7 +633,43 @@ impl ZxSpectrum {
     /// doesn't model -- these weights just keep the combined signal
     /// comfortably within `-1.0..=1.0` without either source drowning out
     /// the other.
-    fn mix_audio_sample(&mut self) -> f32 {
+    /// One audio frame as (left, right). With `Mono` both are the single mixed sample; the stereo layouts place
+    /// each AY channel by its side: the side channel on its own ear at full weight, the centre channel on both
+    /// ears at half weight, all scaled by 1/1.5 so three equal channels sound as loud as in mono (the weights are
+    /// a decision, see machines/sinclair/docs/ay-stereo.md).
+    fn mix_audio_frame(&mut self) -> (f32, f32) {
+        if self.ay_stereo == AyStereo::Mono {
+            let l = self.mix_mono();
+            return (l, l);
+        }
+        let beeper = if self.bus.speaker_level() { 0.3 } else { 0.0 };
+        let (mut left, mut right) = (0.0f32, 0.0f32);
+        let layout = self.ay_stereo;
+        for ay in [self.bus.ay(), self.bus.ay2()].into_iter().flatten() {
+            let [a, b, c] = ay.channel_levels();
+            let (l, centre, r) = match layout {
+                AyStereo::Acb => (a, c, b),
+                _ => (a, b, c),
+            };
+            left += 0.5 * (l + 0.5 * centre) / 1.5;
+            right += 0.5 * (r + 0.5 * centre) / 1.5;
+        }
+        let (left, right) = (
+            (beeper + left).clamp(-1.0, 1.0),
+            (beeper + right).clamp(-1.0, 1.0),
+        );
+        let Some(cutoff_hz) = self.speaker_type.cutoff_hz() else {
+            return (left, right);
+        };
+        let dt = 1.0 / machine::AUDIO_SAMPLE_RATE as f32;
+        let rc = 1.0 / (2.0 * std::f32::consts::PI * cutoff_hz);
+        let alpha = dt / (rc + dt);
+        self.speaker_filter_state += alpha * (left - self.speaker_filter_state);
+        self.speaker_filter_state_r += alpha * (right - self.speaker_filter_state_r);
+        (self.speaker_filter_state, self.speaker_filter_state_r)
+    }
+
+    fn mix_mono(&mut self) -> f32 {
         let beeper = if self.bus.speaker_level() { 0.3 } else { 0.0 };
         let ay = self.bus.ay().map(|ay| ay.output() * 0.5).unwrap_or(0.0);
         // Turbosound's second chip, if enabled -- same weight as the
@@ -1087,6 +1161,8 @@ impl ZxSpectrum {
             fast_tape_load: self.fast_tape_load,
             speaker_type: self.speaker_type,
             speaker_filter_state: self.speaker_filter_state,
+            ay_stereo: self.ay_stereo,
+            speaker_filter_state_r: self.speaker_filter_state_r,
             joystick_type: self.joystick_type,
             ulaplus: self.bus.ulaplus().cloned(),
         }
@@ -1140,6 +1216,8 @@ impl ZxSpectrum {
         self.fast_tape_load = state.fast_tape_load;
         self.speaker_type = state.speaker_type;
         self.speaker_filter_state = state.speaker_filter_state;
+        self.ay_stereo = state.ay_stereo;
+        self.speaker_filter_state_r = state.speaker_filter_state_r;
         self.joystick_type = state.joystick_type;
         self.bus.set_ulaplus_state(state.ulaplus);
         Ok(())
@@ -1216,8 +1294,11 @@ impl Machine for ZxSpectrum {
         let cycles_per_sample = self.clock_hz() as f64 / machine::AUDIO_SAMPLE_RATE as f64;
         while self.audio_cycle_accumulator >= cycles_per_sample {
             self.audio_cycle_accumulator -= cycles_per_sample;
-            let sample = self.mix_audio_sample();
-            self.audio_buffer.push(sample);
+            let (left, right) = self.mix_audio_frame();
+            self.audio_buffer.push(left);
+            if self.ay_stereo != AyStereo::Mono {
+                self.audio_buffer.push(right);
+            }
         }
 
         cycles
@@ -2328,5 +2409,94 @@ mod tests {
                 "expected pilot-tone pulse width (~2168T), got {width} in {widths:?}"
             );
         }
+    }
+
+    /// Runs NOPs so that several audio samples are produced, with the AY holding a constant level on the
+    /// channels whose volume register is non-zero (mixer 0xFF opens every gate).
+    fn ay_audio(layout: AyStereo, volumes: [u8; 3]) -> (Vec<f32>, u8) {
+        let mut spectrum = ZxSpectrum::new(vec![0; ROM_SIZE], Region::Pal, Model::Spectrum128);
+        spectrum.set_ay_stereo(layout);
+        for (reg, value) in [
+            (7u8, 0xFFu8),
+            (8, volumes[0]),
+            (9, volumes[1]),
+            (10, volumes[2]),
+        ] {
+            spectrum.bus.write_io(0xFFFD, reg);
+            spectrum.bus.write_io(0xBFFD, value);
+        }
+        spectrum.load(RAM_BASE.into(), &[0x00u8; 400]);
+        spectrum.set_pc(RAM_BASE.into());
+        for _ in 0..400 {
+            spectrum.step();
+        }
+        (spectrum.drain_audio(), spectrum.audio_channels())
+    }
+
+    fn pairs(samples: &[f32]) -> Vec<(f32, f32)> {
+        samples.chunks(2).map(|c| (c[0], c[1])).collect()
+    }
+
+    #[test]
+    fn a_stereo_layout_returns_interleaved_pairs_and_mono_stays_single() {
+        let (mono, mono_channels) = ay_audio(AyStereo::Mono, [15, 15, 15]);
+        let (abc, abc_channels) = ay_audio(AyStereo::Abc, [15, 15, 15]);
+        assert_eq!((mono_channels, abc_channels), (1, 2));
+        assert!(!mono.is_empty());
+        assert_eq!(abc.len(), mono.len() * 2);
+    }
+
+    #[test]
+    fn abc_puts_a_on_the_left_b_in_the_middle_and_c_on_the_right() {
+        let (a, _) = ay_audio(AyStereo::Abc, [15, 0, 0]);
+        let (b, _) = ay_audio(AyStereo::Abc, [0, 15, 0]);
+        let (c, _) = ay_audio(AyStereo::Abc, [0, 0, 15]);
+        let last = |v: &[f32]| *pairs(v).last().unwrap();
+        let (al, ar) = last(&a);
+        let (bl, br) = last(&b);
+        let (cl, cr) = last(&c);
+        assert!(al > 0.0 && ar == 0.0, "A: {al} {ar}");
+        assert!(bl > 0.0 && bl == br, "B: {bl} {br}");
+        assert!(cl == 0.0 && cr > 0.0, "C: {cl} {cr}");
+        assert!(
+            al > bl,
+            "a side channel is louder on its ear than the centre is"
+        );
+    }
+
+    #[test]
+    fn acb_swaps_b_and_c() {
+        let (b, _) = ay_audio(AyStereo::Acb, [0, 15, 0]);
+        let (c, _) = ay_audio(AyStereo::Acb, [0, 0, 15]);
+        let (bl, br) = *pairs(&b).last().unwrap();
+        let (cl, cr) = *pairs(&c).last().unwrap();
+        assert!(bl == 0.0 && br > 0.0, "B on the right: {bl} {br}");
+        assert!(cl > 0.0 && cl == cr, "C in the middle: {cl} {cr}");
+    }
+
+    #[test]
+    fn three_equal_channels_are_as_loud_in_stereo_as_in_mono() {
+        let (mono, _) = ay_audio(AyStereo::Mono, [15, 15, 15]);
+        let (abc, _) = ay_audio(AyStereo::Abc, [15, 15, 15]);
+        let (l, r) = *pairs(&abc).last().unwrap();
+        let m = *mono.last().unwrap();
+        assert!((l - m).abs() < 1e-5 && (r - m).abs() < 1e-5, "{l} {r} {m}");
+    }
+
+    #[test]
+    fn the_48k_has_no_ay_so_a_stereo_layout_stays_mono() {
+        let mut spectrum = ZxSpectrum::new(vec![0; ROM_SIZE], Region::Pal, Model::Spectrum48);
+        spectrum.set_ay_stereo(AyStereo::Abc);
+        assert_eq!(spectrum.audio_channels(), 1);
+    }
+
+    #[test]
+    fn a_save_state_keeps_the_stereo_layout() {
+        let mut spectrum = ZxSpectrum::new(vec![0; ROM_SIZE], Region::Pal, Model::Spectrum128);
+        spectrum.set_ay_stereo(AyStereo::Acb);
+        let state = spectrum.save_state();
+        spectrum.set_ay_stereo(AyStereo::Mono);
+        spectrum.load_state(state).unwrap();
+        assert_eq!(spectrum.audio_channels(), 2);
     }
 }
