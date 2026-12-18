@@ -178,11 +178,11 @@ fn machine_profile(id: &str) -> MachineProfile {
                 .map(|(i, key)| {
                     enum_option(
                         key,
-                        &["pad", "phaser"],
+                        &["pad", "phaser", "paddle"],
                         "pad",
                         [
-                            "What is plugged into controller port 1: a pad, or the Light Phaser (aim with the host mouse, the left button is the trigger)",
-                            "What is plugged into controller port 2 (see port1; one Light Phaser only)",
+                            "What is plugged into controller port 1: a pad, the Light Phaser (aim with the host mouse, the left button is the trigger) or the Paddle Control (the host mouse turns the knob, the left button fires)",
+                            "What is plugged into controller port 2 (see port1; one Light Phaser or Paddle Control only)",
                         ][i],
                     )
                 })
@@ -284,6 +284,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         (None, "auto".to_string(), "auto".to_string(), Tv::Ntsc);
     let mut gg_mode = "auto".to_string();
     let mut phaser = None;
+    let mut paddle = None;
     for option in &req.options {
         match (option.key.as_str(), &option.value) {
             ("sram", DebugValue::Text(v)) => sram_option = Some(v.clone()),
@@ -301,10 +302,14 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
                 gg_mode = v.clone();
             }
             (key @ ("port1" | "port2"), DebugValue::Text(v))
-                if id == MASTER_SYSTEM && matches!(v.as_str(), "pad" | "phaser") =>
+                if id == MASTER_SYSTEM && matches!(v.as_str(), "pad" | "phaser" | "paddle") =>
             {
-                if v == "phaser" && phaser.replace(usize::from(key == "port2")).is_some() {
+                let port = usize::from(key == "port2");
+                if v == "phaser" && phaser.replace(port).is_some() {
                     return Err("only one Light Phaser can be plugged in".to_string());
+                }
+                if v == "paddle" && paddle.replace(port).is_some() {
+                    return Err("only one Paddle Control can be plugged in".to_string());
                 }
             }
             ("tv", DebugValue::Text(v)) if v == "ntsc" => tv = Tv::Ntsc,
@@ -364,6 +369,9 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     machine.sys.gg_in_sms_mode = sms_mode;
     if let Some(port) = phaser {
         machine.plug_phaser(port);
+    }
+    if let Some(port) = paddle {
+        machine.plug_paddle(port);
     }
     let sram = save_path(sram_option.as_deref(), id, &rom).and_then(|path| {
         let bytes = std::fs::read(&path).ok()?;
@@ -577,11 +585,14 @@ fn handle_machine_command(
         }
         MachineCommand::MouseMotion { dx, dy } => {
             record.machine.phaser_move(i32::from(dx), i32::from(dy));
+            // one mouse step turns the knob by two of its 256 positions
+            record.machine.paddle_move(2 * i32::from(dx));
             Ok(MachineResponse::Ack)
         }
         MachineCommand::MouseButton { button, pressed } => {
             if button == HostMouseButton::Left {
                 record.machine.phaser_trigger(pressed);
+                record.machine.paddle_button(pressed);
             }
             Ok(MachineResponse::Ack)
         }

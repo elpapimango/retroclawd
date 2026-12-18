@@ -470,3 +470,73 @@ fn the_phaser_trigger_is_button_one_and_an_output_th_pin_sees_nothing() {
         assert_eq!(m.sys.read_io(0xDD) & 0x80, 0x80);
     }
 }
+
+/// `$DC` and `$DD` as the program reads them with the clock at `cycles`.
+fn read_pads_at(m: &mut Sms, cycles: u64) -> (u8, u8) {
+    m.sys.cycles = cycles;
+    (m.sys.read_io(0xDC), m.sys.read_io(0xDD))
+}
+
+#[test]
+fn a_paddle_shows_the_low_nibble_while_tr_is_low_and_the_high_nibble_while_it_is_high() {
+    let mut m = power_on(rom(&[]));
+    m.sys.io_ctrl = 0xFF;
+    m.plug_paddle(0);
+    m.sys.paddle.as_mut().unwrap().pos = 0xA7;
+    let (low, _) = read_pads_at(&mut m, 0);
+    assert_eq!((low & 0x20, low & 0x0F), (0, 0x7), "TR low: the low nibble");
+    let (high, _) = read_pads_at(&mut m, PADDLE_HALF_PERIOD);
+    assert_eq!(
+        (high & 0x20, high & 0x0F),
+        (0x20, 0xA),
+        "TR high: the high nibble"
+    );
+    // the knob's ends
+    for (pos, lo, hi) in [(0u8, 0u8, 0u8), (255, 15, 15), (128, 0, 8)] {
+        m.sys.paddle.as_mut().unwrap().pos = pos;
+        assert_eq!(read_pads_at(&mut m, 0).0 & 0x0F, lo);
+        assert_eq!(read_pads_at(&mut m, PADDLE_HALF_PERIOD).0 & 0x0F, hi);
+    }
+}
+
+#[test]
+fn a_paddle_clock_has_a_fifty_percent_duty_cycle_as_the_detection_routines_expect() {
+    let mut m = power_on(rom(&[]));
+    m.sys.io_ctrl = 0xFF;
+    m.plug_paddle(0);
+    // the documented detection reads 256 times and wants between $60 and $9F reads with TR low
+    let low = (0..256u64)
+        .filter(|i| read_pads_at(&mut m, i * 21).0 & 0x20 == 0)
+        .count();
+    assert!((0x60..=0x9F).contains(&low), "{low} reads with TR low");
+}
+
+#[test]
+fn the_paddle_button_is_button_one_and_active_low() {
+    let mut m = power_on(rom(&[]));
+    m.sys.io_ctrl = 0xFF;
+    m.plug_paddle(0);
+    assert_ne!(read_pads_at(&mut m, 0).0 & 0x10, 0, "up");
+    m.paddle_button(true);
+    assert_eq!(read_pads_at(&mut m, 0).0 & 0x10, 0, "pressed");
+}
+
+#[test]
+fn a_paddle_in_port_b_uses_port_bs_pins_and_leaves_port_a_a_pad() {
+    let mut m = power_on(rom(&[]));
+    m.sys.io_ctrl = 0xFF;
+    m.plug_paddle(1);
+    m.sys.paddle.as_mut().unwrap().pos = 0x0B; // low nibble 1011
+    m.sys.pads[0] = button::LEFT;
+    let (dc, dd) = read_pads_at(&mut m, 0);
+    assert_eq!(dc & 0x3F, 0x3F & !button::LEFT, "port A is the pad");
+    assert_eq!(
+        (dc >> 6) & 3,
+        0b11,
+        "port B up and down: bits 0 and 1 of the nibble"
+    );
+    assert_eq!(dd & 3, 0b10, "port B left and right: bits 2 and 3");
+    assert_eq!(dd & 0x08, 0, "TR B low");
+    m.paddle_move(-300);
+    assert_eq!(m.sys.paddle.unwrap().pos, 0, "the knob stops at its end");
+}
