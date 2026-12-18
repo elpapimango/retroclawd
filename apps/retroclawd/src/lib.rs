@@ -429,7 +429,7 @@ struct CommonArgs {
     #[arg(long = "list-machine")]
     list_machine: bool,
 
-    /// Print the version, build number and git commit of retroclawd and of every machine adapter found, and exit.
+    /// Print the version and build of retroclawd and of every machine adapter, and exit.
     #[arg(short = 'V', long = "version")]
     show_version: bool,
 
@@ -486,12 +486,16 @@ struct CommonArgs {
     source_info: Option<String>,
 
     #[cfg(feature = "debug")]
+    /// The address of the program's text, for `--source-info`.
+    ///
     /// The address of the program's text, for `--source-info` of a program the system loads where it likes (an Atari ST
     /// `.PRG`): without it the debugger finds the program in memory by the debug information's anchor.
     #[arg(long = "source-base", value_name = "ADDR", value_parser = parse_source_base)]
     source_base: Option<u32>,
 
     #[cfg(feature = "debug")]
+    /// Add a debugger: `debug-ui`, `debug-log`, `debug-zrcp` or `debug-gdb`. Repeatable.
+    ///
     /// Extra adapter selectors. Repeatable. Accepted forms:
     /// `debug-ui[:OPT[:OPT...]]`, `debug-log[:OPT[:OPT...]]`,
     /// `debug-zrcp[:OPT[:OPT...]]` (or legacy `debug-tcp[:OPT[:OPT...]]`), `debug-gdb[:port=N]`,
@@ -520,6 +524,8 @@ struct CommonArgs {
     #[arg(long, value_enum)]
     region: Option<RegionArg>,
 
+    /// Fill ROM options from the RomM server's firmware (`auto`), or use only the files you name (`off`).
+    ///
     /// `auto`: ROM options not named by a flag or config are filled from the
     /// RomM server's firmware, matched by SHA-1 (see `{prog} romm match
     /// <machine>`); `off` (the default) uses only the files you name. A single
@@ -528,6 +534,8 @@ struct CommonArgs {
     #[arg(long, value_enum)]
     firmware: Option<FirmwareMode>,
 
+    /// A per-game .toml file: machine, region, media and adapter options.
+    ///
     /// Per-game .toml config file supplying machine/region/media/
     /// tape-speed, plus a `[options]` table for adapter-declared options
     /// (ROM paths, tape mode, etc.). Any of those also given directly on
@@ -536,6 +544,8 @@ struct CommonArgs {
     #[arg(value_name = "FILE", long)]
     game_config: Option<PathBuf>,
 
+    /// A persistent settings .toml file (default: `retroclawd.toml` in the current directory).
+    ///
     /// Persistent settings .toml file (shader/window/fullscreen/vsync/max-fps
     /// choices, plus adapter-declared options flat in `[machines.<id>]`),
     /// unlike --game-config's per-game scope. Auto-loaded as
@@ -555,10 +565,14 @@ struct CommonArgs {
     #[arg(value_name = "START:LEN", long, value_parser = parse_dump_range, requires = "headless")]
     dump_memory: Option<(u32, u32)>,
 
+    /// Stop after this many instructions even if never halted.
+    ///
     /// Stop after this many instructions even if never halted (safety valve
     /// for booting a real ROM with no video/keyboard, which spins forever)
     #[arg(value_name = "N", long, requires = "headless")]
     max_cycles: Option<u64>,
+    /// Run this many emulated frames, a frame interrupt every frame.
+    ///
     /// Run this many emulated frames the way the window does -- a frame
     /// interrupt every frame, the full cycle budget each, no stop at HALT --
     /// then dump. A ROM that HALTs while it waits for the next frame (the
@@ -571,6 +585,8 @@ struct CommonArgs {
         conflicts_with = "max_cycles"
     )]
     frames: Option<u32>,
+    /// With `--frames`: type this text on the emulated keyboard.
+    ///
     /// With `--frames`: type this text on the emulated keyboard, the way the
     /// paste hotkey does (the same key names, shifts and pacing), starting
     /// `--type-after` frames in. `\n` is Enter. Lets a batch run drive BASIC
@@ -586,12 +602,16 @@ struct CommonArgs {
         requires = "type_text"
     )]
     type_after: u32,
+    /// Milliseconds between two `--type` key events.
+    ///
     /// Milliseconds between two `--type` key events (a press, then a release,
     /// each one event); default: the paste delay of the configuration (60). A
     /// machine whose ROM scans the keyboard once a frame and debounces it,
     /// like the ZX81, loses keys typed that fast and wants about 160.
     #[arg(long, value_name = "MS", requires = "type_text")]
     type_delay: Option<u64>,
+    /// With `--frames`: run a hotkey or file-dialog action at a frame, `FRAME:ACTION[=FILE]`.
+    ///
     /// With `--frames`: run a hotkey / file-dialog action at the start of a frame, `FRAME:ACTION[=FILE]` (repeatable): `reset`,
     /// `freeze`, `screenshot[=FILE]`, `quick_save`, `quick_load`, `state_slot_next|prev`, `load_tape|load_disk|load_snapshot|
     /// load_state=FILE`, `eject_tape|eject_disk`, `save_snapshot|save_state|save_tape|save_disk=FILE`. The same code as the
@@ -627,6 +647,8 @@ struct CommonArgs {
     /// readable even when the text scrolls off the screen. `--capture-at 0xBB5A:A=out.txt`.
     #[arg(long, value_name = "ADDR:REG=FILE", requires = "frames", value_parser = parse_capture_at)]
     capture_at: Option<CaptureAt>,
+    /// Write the current video frame as a PNG after the run stops.
+    ///
     /// Write the current video frame as a PNG to this path after the run
     /// stops (halt or --max-cycles cutoff)
     #[arg(value_name = "FILE", long, requires = "headless")]
@@ -638,6 +660,8 @@ struct CommonArgs {
     #[arg(value_name = "FILE", long, requires = "headless")]
     dump_snapshot: Option<String>,
 
+    /// Save the machine's full live state after the run stops.
+    ///
     /// Save the machine's full live state (registers, memory, peripheral
     /// timing state) to this path after the run stops (halt or
     /// --max-cycles cutoff), in this project's own internal `.state`
@@ -801,6 +825,8 @@ struct CommonArgs {
     #[arg(long, value_name = "FILE")]
     tape_save: Option<String>,
 
+    /// Print progress on stderr while a URL is downloaded or a zip is unpacked.
+    ///
     /// Print progress on stderr while a URL is downloaded or a zip is
     /// unpacked (any input: ROMs, disks, tapes, snapshots, configs). These
     /// happen before the window opens, so a toast could not show them; later
@@ -891,6 +917,8 @@ struct CommonArgs {
     #[arg(long, conflicts_with = "headless")]
     scanline_intensity: Option<f32>,
 
+    /// Run the machine this many frames ahead on a copy and show that copy's frame (input latency).
+    ///
     /// Speculatively steps a cloned copy of the machine this many extra
     /// frames ahead each tick, using whatever input is currently held, and
     /// displays *that* clone's frame instead of the real machine's own --
