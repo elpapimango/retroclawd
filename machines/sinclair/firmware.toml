@@ -47,4 +47,8 @@ label = "ZX Spectrum +2A / +3 ROM (64K: editor, syntax checker, +3DOS, 48K BASIC
 sha1 = [
   "929bf1a5e5687ebd8d7245f9b513a596c0ec21a4", # plus3.rom
   "500c0945760abeefcbd08bc22c0d07b14b336cf0", # plus2a.rom
+  "a579f9c3571669294dad37b04dcb889a9c147d94", # plus3e_mmcen3eE.rom (+3e 1.38, English, ZXMMC)
+  "44e98a3dfc966f7c8725c252487a44a2c0b450d6", # plus3e_mmces3eE.rom (+3e 1.38, Spanish, ZXMMC)
+  "89b6227798a88a6ad0e3b9e58db979694912ee04", # plus3e_sm8en3eE.rom (+3e 1.38, English, 8-bit IDE)
+  "a5b62b647ccaec4af9989b8fd7857d5f6426ae5d", # plus3e_sm8es3eE.rom (+3e 1.38, Spanish, 8-bit IDE)
 ]
