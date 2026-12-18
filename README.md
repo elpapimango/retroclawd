@@ -112,7 +112,7 @@ for their own leading subcommand-like argument. Machine ids are the machines lin
 program (`rcd -lm` prints the list): `sinclair-zx81`, `sinclair-zx-spectrum`, `sinclair-zx-spectrum-128`, `sinclair-zx-spectrum-2a3`, `amstrad-cpc464`,
 `amstrad-cpc664`, `amstrad-cpc6128`, `amstrad-cpc464plus`, `amstrad-cpc6128plus`, `amstrad-gx4000`, `commodore-c64`, `commodore-c128`, `commodore-vic20`, `atari-800`, `atari-800xl`,
 `atari-65xe`, `atari-130xe`, `amiga-500`, `amiga-1200`, `atari-st`, `atari-mega-st`, `atari-ste`, `sega-genesis`, `sega-cd`, `snk-neo-geo`, `nec-pc-engine`,
-`nec-pc-engine-cd`, `nintendo-nes`, `nintendo-snes`. Ids start with the maker (the old short ids, `c64` or `nes`, are still accepted). The machine (and every other setting)
+`nec-pc-engine-cd`, `nintendo-nes`, `nintendo-snes`. Ids start with the maker, and every machine also answers to short names: `genesis`, `sms`, `gg`, `c64`, `nes`, `snes`, `pce`, `a1200`, `st` and so on (any letter case; `rcd -lm` shows them beside each id). The machine (and every other setting)
 can also come entirely from `--game-config`/`retroclawd.toml` -- see
 **Machine-specific options** below -- so `rcd amstrad-cpc6128 --disk
 game.dsk` works with no `--rom` flag at all once that machine's ROM path is
