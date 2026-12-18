@@ -3887,6 +3887,8 @@ mod tests {
             ("sega-cd", vec![other()]),
             ("sega-master-system", vec![Cartridge]),
             ("sega-game-gear", vec![Cartridge]),
+            ("sega-sg-1000", vec![Cartridge]),
+            ("sega-sc-3000", vec![Cartridge]),
             ("sinclair-zx-spectrum", vec![Snapshot, Tape, Program, Disk]),
             ("sinclair-zx81", vec![Snapshot, Tape]),
         ];
