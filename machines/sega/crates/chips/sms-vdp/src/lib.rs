@@ -6,6 +6,8 @@
 //! (`render_line`); registers written during the line therefore take effect from the next line.
 #![forbid(unsafe_code)]
 
+mod tms;
+
 use serde::{Deserialize, Serialize};
 
 pub const VRAM_SIZE: usize = 0x4000;
@@ -19,6 +21,8 @@ pub enum Model {
     Sms1,
     Sms2,
     GameGear,
+    /// The TMS9918A of the SG-1000 and SC-3000: eight registers, the four legacy modes and four sprites a line (`tms.rs`).
+    Tms9918,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -144,6 +148,11 @@ impl Vdp {
                 self.code = value >> 6;
                 self.addr = u16::from(value & 0x3F) << 8 | u16::from(first);
                 match self.code {
+                    2 if self.model == Model::Tms9918 => {
+                        if value & 0x38 == 0 {
+                            self.regs[usize::from(value & 7)] = first;
+                        }
+                    }
                     0 => {
                         self.read_buffer = self.vram[usize::from(self.addr)];
                         self.addr = (self.addr + 1) & 0x3FFF;
@@ -194,7 +203,16 @@ impl Vdp {
 
     /// The status register; reading clears the interrupt flags and the control port's first-byte latch.
     pub fn read_status(&mut self) -> u8 {
-        let v = self.status | 0x1F;
+        let v = if self.model == Model::Tms9918 {
+            // the low five bits are the number of the fifth sprite while that flag is up (fact T6)
+            if self.status & 0x40 != 0 {
+                self.status
+            } else {
+                self.status | 0x1F
+            }
+        } else {
+            self.status | 0x1F
+        };
         self.status = 0;
         self.line_irq = false;
         self.pending = None;
@@ -204,7 +222,7 @@ impl Vdp {
     /// The level of the interrupt line to the Z80.
     pub fn irq(&self) -> bool {
         (self.status & 0x80 != 0 && self.regs[1] & 0x20 != 0)
-            || (self.line_irq && self.regs[0] & 0x10 != 0)
+            || (self.line_irq && self.regs[0] & 0x10 != 0 && self.model != Model::Tms9918)
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -251,6 +269,10 @@ impl Vdp {
     }
 
     fn render_line(&mut self, y: usize) {
+        if self.model == Model::Tms9918 {
+            self.render_tms_line(y);
+            return;
+        }
         let r = self.regs;
         let backdrop = 16 + usize::from(r[7] & 15);
         let mut pixels = [backdrop as u8; 256];
@@ -595,6 +617,89 @@ mod tests {
         reg(&mut old, 0, 0x06);
         reg(&mut old, 1, 0x50);
         assert_eq!(old.height(), 192);
+    }
+
+    fn tms() -> Vdp {
+        let mut v = Vdp::new(Model::Tms9918);
+        for (n, value) in [
+            (0u8, 0u8),
+            (1, 0x40),
+            (2, 0x0E),
+            (3, 0xFF),
+            (4, 0x03),
+            (5, 0x76),
+            (6, 0x03),
+            (7, 0x04),
+        ] {
+            reg(&mut v, n, value);
+        }
+        v
+    }
+
+    fn rgb(v: &Vdp, x: usize, y: usize) -> [u8; 3] {
+        let (_, _, f) = v.frame();
+        f[(y * MAX_WIDTH + x) * 3..][..3].try_into().unwrap()
+    }
+
+    #[test]
+    fn graphics_1_draws_a_pattern_in_the_colours_of_its_group() {
+        let mut v = tms();
+        // name table 0x3800: cell 0 is character 8; colour table 0x3FC0 (R3 = 0xFF): group 1 is white on dark red
+        write_vram(&mut v, 0x3800, &[8]);
+        write_vram(&mut v, 0x1800 + 8 * 8, &[0b1000_0000]);
+        write_vram(&mut v, 0x3FC0 + 1, &[0xF6]);
+        v.start_line(0);
+        assert_eq!(rgb(&v, 0, 0), [0xFF, 0xFF, 0xFF]);
+        assert_eq!(rgb(&v, 1, 0), [0xD4, 0x52, 0x4D]);
+        assert_eq!(rgb(&v, 100, 0), [0x54, 0x55, 0xED], "backdrop 4");
+    }
+
+    #[test]
+    fn text_mode_has_forty_six_pixel_cells_between_borders() {
+        let mut v = tms();
+        reg(&mut v, 1, 0x50);
+        reg(&mut v, 7, 0xF1);
+        write_vram(&mut v, 0x3800, &[1]);
+        write_vram(&mut v, 0x1800 + 8, &[0b1111_1100]);
+        v.start_line(0);
+        assert_eq!(rgb(&v, 7, 0), [0, 0, 0], "border is the backdrop");
+        assert_eq!(rgb(&v, 8, 0), [0xFF, 0xFF, 0xFF]);
+        assert_eq!(rgb(&v, 13, 0), [0xFF, 0xFF, 0xFF]);
+        assert_eq!(rgb(&v, 14, 0), [0, 0, 0]);
+    }
+
+    #[test]
+    fn graphics_2_takes_each_third_of_the_screen_from_its_own_bank() {
+        let mut v = tms();
+        reg(&mut v, 0, 2);
+        reg(&mut v, 3, 0xFF);
+        reg(&mut v, 4, 0x03);
+        // pattern and colour tables at 0x0000 and 0x2000 are selected by R4 bit 2 and R3 bit 7: here 0 and 0x2000
+        reg(&mut v, 3, 0xFF);
+        write_vram(&mut v, 0x3800 + 8 * 32, &[1]); // row 8, column 0: the second bank's character 1
+        write_vram(&mut v, 0x0800 + 8, &[0xFF]);
+        write_vram(&mut v, 0x2000 + 0x0800 + 8, &[0x2A]);
+        v.start_line(64);
+        assert_eq!(rgb(&v, 0, 64), [0x21, 0xC8, 0x42]);
+    }
+
+    #[test]
+    fn a_fifth_sprite_on_a_line_raises_its_flag_with_its_number() {
+        let mut v = tms();
+        write_vram(&mut v, 0x1800, &[0xFF; 8]); // sprite pattern 0 (R6 = 3: 0x1800)
+        let mut sat = Vec::new();
+        for i in 0..5u8 {
+            sat.extend_from_slice(&[9, i * 16, 0, 0x0F]);
+        }
+        sat.push(0xD0);
+        write_vram(&mut v, 0x3B00, &sat);
+        v.start_line(10);
+        assert_eq!(v.read_status() & 0x7F, 0x40 | 4);
+        assert_eq!(
+            v.read_status() & 0x7F,
+            0x1F,
+            "the flags are clear after a read"
+        );
     }
 
     #[test]

@@ -38,7 +38,88 @@ const H_ZERO_CYCLE: u32 = 15;
 pub enum Model {
     MasterSystem,
     GameGear,
+    /// The SG-1000: a TMS9918A, the PSG, 1 KB of RAM and no BIOS, memory control or I/O control (facts T7, T8).
+    Sg1000,
+    /// The SC-3000: the SG-1000 with 2 KB of RAM and a keyboard on an 8255 at `$DC-$DF` (fact K1).
+    Sc3000,
 }
+
+impl Model {
+    /// The SG-1000 and the SC-3000: the machines with the TMS9918A.
+    pub fn is_sg(self) -> bool {
+        matches!(self, Model::Sg1000 | Model::Sc3000)
+    }
+}
+
+/// The SC-3000's keyboard: a key's name, its row and the column bit (0-7 are port A's bits, 8-11 port B's bits 0-3) (fact K1).
+pub const SC_KEYS: &[(&str, u8, u8)] = &[
+    ("Kbd1", 0, 0),
+    ("KbdQ", 0, 1),
+    ("KbdA", 0, 2),
+    ("KbdZ", 0, 3),
+    ("KbdEnglish", 0, 4),
+    ("KbdComma", 0, 5),
+    ("KbdK", 0, 6),
+    ("KbdI", 0, 7),
+    ("Kbd8", 0, 8),
+    ("Kbd2", 1, 0),
+    ("KbdW", 1, 1),
+    ("KbdS", 1, 2),
+    ("KbdX", 1, 3),
+    ("KbdSpace", 1, 4),
+    ("KbdPeriod", 1, 5),
+    ("KbdL", 1, 6),
+    ("KbdO", 1, 7),
+    ("Kbd9", 1, 8),
+    ("Kbd3", 2, 0),
+    ("KbdE", 2, 1),
+    ("KbdD", 2, 2),
+    ("KbdC", 2, 3),
+    ("KbdHome", 2, 4),
+    ("KbdSlash", 2, 5),
+    ("KbdSemicolon", 2, 6),
+    ("KbdP", 2, 7),
+    ("Kbd0", 2, 8),
+    ("Kbd4", 3, 0),
+    ("KbdR", 3, 1),
+    ("KbdF", 3, 2),
+    ("KbdV", 3, 3),
+    ("KbdInsert", 3, 4),
+    ("KbdPi", 3, 5),
+    ("KbdColon", 3, 6),
+    ("KbdAt", 3, 7),
+    ("KbdMinus", 3, 8),
+    ("Kbd5", 4, 0),
+    ("KbdT", 4, 1),
+    ("KbdG", 4, 2),
+    ("KbdB", 4, 3),
+    ("KbdDown", 4, 5),
+    ("KbdRBracket", 4, 6),
+    ("KbdLBracket", 4, 7),
+    ("KbdCaret", 4, 8),
+    ("Kbd6", 5, 0),
+    ("KbdY", 5, 1),
+    ("KbdH", 5, 2),
+    ("KbdN", 5, 3),
+    ("KbdLeft", 5, 5),
+    ("KbdEnter", 5, 6),
+    ("KbdYen", 5, 8),
+    ("KbdFunc", 5, 11),
+    ("Kbd7", 6, 0),
+    ("KbdU", 6, 1),
+    ("KbdJ", 6, 2),
+    ("KbdM", 6, 3),
+    ("KbdRight", 6, 5),
+    ("KbdUp", 6, 6),
+];
+
+/// The keys on the SC-3000's last matrix row, apart from the joypads (fact K1): break, graph, control and shift.
+pub const SC_KEYS_ROW6_B: &[(&str, u8, u8)] = &[
+    ("KbdBreak", 6, 8),
+    ("KbdGraph", 6, 9),
+    ("KbdCtrl", 6, 10),
+    ("KbdShift", 6, 11),
+];
 
 /// The region of the console: it decides what the software sees in the I/O ports that tell Japanese and export consoles apart.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,6 +197,8 @@ pub struct System {
     pub cart: Cart,
     pub bios: Option<Vec<u8>>,
     pub pads: [u8; 2],
+    /// The SC-3000's keyboard matrix: a bit a key, 12 columns a row, rows 0-6. The host's business, not in a save state.
+    pub keys: [u16; 7],
     /// Where a plugged Light Phaser points. The host's business, so it is not part of a save state.
     pub phaser: Option<Phaser>,
     pub model: Model,
@@ -251,15 +334,42 @@ impl System {
     }
 
     fn cart_visible(&self) -> bool {
-        self.mem_ctrl & 0x40 == 0
+        self.model.is_sg() || self.mem_ctrl & 0x40 == 0
     }
 
     fn bios_visible(&self) -> bool {
-        self.mem_ctrl & 0x08 == 0 && self.bios.is_some()
+        !self.model.is_sg() && self.mem_ctrl & 0x08 == 0 && self.bios.is_some()
     }
 
     fn ram_visible(&self) -> bool {
-        self.mem_ctrl & 0x10 == 0
+        self.model.is_sg() || self.mem_ctrl & 0x10 == 0
+    }
+
+    /// The RAM repeats through `$C000-$FFFF` every this many bytes less one: 1 KB on the SG-1000, 2 KB on the SC-3000 (fact T7).
+    fn ram_mask(&self) -> usize {
+        match self.model {
+            Model::Sg1000 => 0x3FF,
+            Model::Sc3000 => 0x7FF,
+            _ => RAM_SIZE - 1,
+        }
+    }
+
+    /// The SC-3000's 8255: port C's latch (which keyboard row is read) is kept in `mem_ctrl`, a register the SC-3000 does not have.
+    fn ppi_c(&self) -> u8 {
+        self.mem_ctrl
+    }
+
+    /// Port A and B of the SC-3000's 8255 as read: the keyboard row port C selects, or the joypads on row 7 (fact K1).
+    fn ppi_read(&self, reg: u8) -> u8 {
+        let row = usize::from(self.ppi_c() & 7);
+        match reg {
+            0 if row == 7 => self.port_dc(),
+            1 if row == 7 => self.port_dd(),
+            0 => !(self.keys[row] as u8),
+            1 => 0x70 | !((self.keys[row] >> 8) as u8) & 0x0F,
+            2 => self.ppi_c(),
+            _ => 0xFF,
+        }
     }
 
     /// The pins of controller port `n` (0 or 1) as the software reads them: TL, TR and TH come from the output level when
@@ -317,9 +427,10 @@ impl Bus for System {
     fn write(&mut self, addr: u16, value: u8) {
         if addr >= 0xC000 {
             if self.ram_visible() {
-                self.ram[usize::from(addr) & (RAM_SIZE - 1)] = value;
+                let mask = self.ram_mask();
+                self.ram[usize::from(addr) & mask] = value;
             }
-            if addr >= 0xFFFC {
+            if addr >= 0xFFFC && !self.model.is_sg() {
                 self.cart.write_register(addr, value);
             }
         } else if self.cart_visible() {
@@ -335,6 +446,18 @@ impl Bus for System {
                 1 => 0x7F,
                 2 | 4 | 6 => 0xFF,
                 _ => 0,
+            };
+        }
+        if self.model.is_sg() {
+            return match p & 0xC1 {
+                0x80 => self.vdp.read_data(),
+                0x81 => self.vdp.read_status(),
+                _ if self.model == Model::Sc3000 && (0xC0..0xE0).contains(&p) => {
+                    self.ppi_read(p & 3)
+                }
+                0xC0 => self.port_dc(),
+                0xC1 => self.port_dd(),
+                _ => 0xFF,
             };
         }
         match p & 0xC1 {
@@ -360,6 +483,18 @@ impl Bus for System {
         if self.gg_in_sms_mode && p <= 6 {
             return;
         }
+        if self.model.is_sg() {
+            match p & 0xC1 {
+                0x40 | 0x41 => self.psg.write(value),
+                0x80 => self.vdp.write_data(value),
+                0x81 => self.vdp.write_control(value),
+                _ if self.model == Model::Sc3000 && (0xC0..0xE0).contains(&p) && p & 3 == 2 => {
+                    self.mem_ctrl = value;
+                }
+                _ => {}
+            }
+            return;
+        }
         match p & 0xC1 {
             0x00 => self.mem_ctrl = value,
             0x01 => {
@@ -379,7 +514,7 @@ impl System {
     pub fn peek(&self, addr: u16) -> u8 {
         if addr >= 0xC000 {
             return if self.ram_visible() {
-                self.ram[usize::from(addr) & (RAM_SIZE - 1)]
+                self.ram[usize::from(addr) & self.ram_mask()]
             } else {
                 0xFF
             };
@@ -422,6 +557,7 @@ impl Sms {
         let vdp_model = match config.model {
             Model::MasterSystem => VdpModel::Sms2,
             Model::GameGear => VdpModel::GameGear,
+            Model::Sg1000 | Model::Sc3000 => VdpModel::Tms9918,
         };
         let bios = config.bios;
         let mut sys = System {
@@ -431,10 +567,15 @@ impl Sms {
             ram: vec![0; RAM_SIZE],
             cart,
             // the BIOS leaves the memory control with itself and the card slot off; with no BIOS the machine starts there
-            mem_ctrl: if bios.is_some() { 0 } else { 0xA8 },
+            mem_ctrl: if bios.is_some() || config.model.is_sg() {
+                0
+            } else {
+                0xA8
+            },
             io_ctrl: 0xFF,
             bios,
             pads: [0; 2],
+            keys: [0; 7],
             phaser: None,
             model: config.model,
             gg_in_sms_mode: false,
@@ -452,7 +593,7 @@ impl Sms {
             nmi: false,
             frame_done: false,
         };
-        if sys.bios.is_none() {
+        if sys.bios.is_none() && !sys.model.is_sg() {
             // the cartridge takes over inside a frame: late in the picture, with the frame flag already up (fact V12)
             sys.line = match config.tv {
                 Tv::Ntsc => 159,
@@ -462,7 +603,7 @@ impl Sms {
         }
         sys.vdp.start_line(sys.line);
         let mut cpu = Cpu::new();
-        if sys.bios.is_none() {
+        if sys.bios.is_none() && !sys.model.is_sg() {
             // the BIOS keeps a copy of the memory control value in the first byte of RAM, and games read it back (fact B1)
             sys.ram[0] = 0xA8;
             // the BIOS hands the cartridge a stack at the top of RAM, and games that never set their own rely on it (fact B1)
@@ -486,7 +627,7 @@ impl Sms {
     /// Resets the CPU (the console's RESET button on the Mark III; the VDP and RAM are untouched).
     pub fn reset(&mut self) {
         self.cpu = Cpu::new();
-        if self.sys.bios.is_none() {
+        if self.sys.bios.is_none() && !self.sys.model.is_sg() {
             self.cpu.sp = 0xDFF0;
         }
     }
@@ -533,6 +674,18 @@ impl Sms {
 
     /// Sets a button by the host's key name (`Joy1Up`, `Joy2B`, `Joy1Start`...); false when the name is not a key.
     pub fn set_key(&mut self, name: &str, pressed: bool) -> bool {
+        if let Some(&(_, row, col)) = SC_KEYS.iter().chain(SC_KEYS_ROW6_B).find(|k| k.0 == name) {
+            if self.sys.model != Model::Sc3000 {
+                return false;
+            }
+            let bit = 1u16 << col;
+            if pressed {
+                self.sys.keys[usize::from(row)] |= bit;
+            } else {
+                self.sys.keys[usize::from(row)] &= !bit;
+            }
+            return true;
+        }
         let Some(rest) = name.strip_prefix("Joy") else {
             return false;
         };

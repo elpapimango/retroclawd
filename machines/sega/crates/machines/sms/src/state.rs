@@ -153,7 +153,9 @@ pub fn load(m: &mut Sms, bytes: &[u8]) -> Result<(), String> {
         (true, 0) if m.sys.cart.ext_optional() => Some([0; 4]),
         (true, 4) => Some(<[u8; 4]>::try_from(&body[used..]).unwrap()),
         _ => {
-            return Err("the state file is damaged: the cartridge registers do not fit".to_string());
+            return Err(
+                "the state file is damaged: the cartridge registers do not fit".to_string(),
+            );
         }
     };
     m.sys.cart.check_state(&p.cart)?;
