@@ -236,9 +236,10 @@ fn machine_profile() -> MachineProfile {
     }
 }
 
-/// The names and default host keys of the machine's inputs (arrows, Z X C V, Enter, Right Shift, 5 and 9). The host sends a key's
+/// The names and default host keys of the machine's inputs: player 1 arrows, Z X C V, Enter (Start) and Right Shift (Select); player 2 W A S D, F G H J,
+/// 2 (Start) and 3 (Select); 5 and 6 are the coins and 9 the service key. The host sends a key's
 /// own name (`Digit5`, `KeyZ`, `ArrowUp`, `ShiftRight`) when nothing is bound, so those are aliases too.
-const KEYS: [(&str, &[&str]); 22] = [
+const KEYS: [(&str, &[&str]); 23] = [
     ("Joy1Up", &["up", "arrowup"]),
     ("Joy1Down", &["down", "arrowdown"]),
     ("Joy1Left", &["left", "arrowleft"]),
@@ -252,24 +253,22 @@ const KEYS: [(&str, &[&str]); 22] = [
     ("Coin1", &["5", "digit5"]),
     ("Coin2", &["6", "digit6"]),
     ("Service", &["9", "digit9"]),
-    ("Joy2Up", &[]),
-    ("Joy2Down", &[]),
-    ("Joy2Left", &[]),
-    ("Joy2Right", &[]),
-    ("Joy2A", &[]),
-    ("Joy2B", &[]),
-    ("Joy2C", &[]),
-    ("Joy2D", &[]),
-    ("Start2", &[]),
+    ("Joy2Up", &["w", "keyw"]),
+    ("Joy2Down", &["s", "keys"]),
+    ("Joy2Left", &["a", "keya"]),
+    ("Joy2Right", &["d", "keyd"]),
+    ("Joy2A", &["f", "keyf"]),
+    ("Joy2B", &["g", "keyg"]),
+    ("Joy2C", &["h", "keyh"]),
+    ("Joy2D", &["j", "keyj"]),
+    ("Start2", &["2", "digit2"]),
+    ("Select2", &["3", "digit3"]),
 ];
 
 fn key_names() -> Vec<MachineKeyInfo> {
-    let mut keys: Vec<MachineKeyInfo> = KEYS
-        .iter()
+    KEYS.iter()
         .map(|(name, aliases)| MachineKeyInfo::with_aliases(name, aliases))
-        .collect();
-    keys.push(MachineKeyInfo::new("Select2"));
-    keys
+        .collect()
 }
 
 fn metadata() -> MachineMetadata {
@@ -746,6 +745,10 @@ mod tests {
             ("ArrowRight", "Joy1Right"),
             ("Enter", "Start1"),
             ("ShiftRight", "Select1"),
+            ("KeyW", "Joy2Up"),
+            ("KeyJ", "Joy2D"),
+            ("Digit2", "Start2"),
+            ("Digit3", "Select2"),
         ] {
             let found = names
                 .iter()
