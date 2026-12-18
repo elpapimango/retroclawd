@@ -1210,7 +1210,7 @@ fn host_format_port_hit(hit: &adapter_api::PortHitInfo) -> String {
 fn help_text(command: Option<&str>) -> String {
     match command.map(|cmd| cmd.to_ascii_lowercase()) {
         None => {
-            "OK commands: help [command], ls, about, get-version, get-buildnumber, state, get-os, get-video-driver, pwd, cd <path>, get-current-machine, get-machines, enter-cpu-step, exit-cpu-step, cpu-step, cpu-step-over, step-line, next-line, run [verbose] [limit] [no-stop-on-data] [update-immediately], get-registers, get-register <name>, set-register <name=value>, disassemble [addr] [lines], list-breakpoints, get-breakpoints, get-breakpointsactions, get-breakpointspasscount, enable-breakpoint, disable-breakpoint, enable-breakpoints, disable-breakpoints, set-breakpoint <index> <PC=addr|file:line>, set-breakpointaction, set-breakpointpasscount, read-memory [addr] [len], set-memory-zone <zone>, get-memory-zones, get-current-memory-zone, get-io-ports, get-ui-io-ports, set-ui-io-ports <18-hex>, get-tstates, get-tstates-partial, reset-tstates-partial, poke <addr> <hex>, load-binary <file> <addr> <len>, save-binary <file> <addr> <len>, snapshot-load <file>, snapshot-save <file>, get-snapshot, load-state <file>, save-state <file>, get-stack-backtrace [items], cpu-history <action>, send-keys-event <keycode> <0|1>, send-keys-string <pause-ms> <text>, send-keys-ascii <pause-ms> <ascii...>, set-debug-settings <mask>, get-debug-settings, reset-cpu, quit"
+            "OK commands: help [command], ls, about, get-version, get-buildnumber, state, get-os, get-video-driver, pwd, cd <path>, get-current-machine, get-machines, enter-cpu-step, exit-cpu-step, cpu-step, cpu-step-over, backstep, reverse-continue, step-line, next-line, run [verbose] [limit] [no-stop-on-data] [update-immediately], get-registers, get-register <name>, set-register <name=value>, disassemble [addr] [lines], list-breakpoints, get-breakpoints, get-breakpointsactions, get-breakpointspasscount, enable-breakpoint, disable-breakpoint, enable-breakpoints, disable-breakpoints, set-breakpoint <index> <PC=addr|file:line>, set-breakpointaction, set-breakpointpasscount, read-memory [addr] [len], set-memory-zone <zone>, get-memory-zones, get-current-memory-zone, get-io-ports, get-ui-io-ports, set-ui-io-ports <18-hex>, get-tstates, get-tstates-partial, reset-tstates-partial, poke <addr> <hex>, load-binary <file> <addr> <len>, save-binary <file> <addr> <len>, snapshot-load <file>, snapshot-save <file>, get-snapshot, load-state <file>, save-state <file>, get-stack-backtrace [items], cpu-history <action>, send-keys-event <keycode> <0|1>, send-keys-string <pause-ms> <text>, send-keys-ascii <pause-ms> <ascii...>, set-debug-settings <mask>, get-debug-settings, reset-cpu, quit"
                 .to_string()
         }
         Some(cmd) if cmd == "run" || cmd == "r" => {
@@ -1820,6 +1820,14 @@ fn handle_command(
                 host,
                 instance_id,
                 DebuggerHostCommand::RunToAddress { address },
+            ))?;
+            Ok(CommandOutcome::Reply("OK".to_string()))
+        }
+        "reverse-continue" | "continue-back" | "rc" => {
+            expect_ack(host_command(
+                host,
+                instance_id,
+                DebuggerHostCommand::ReverseContinue,
             ))?;
             Ok(CommandOutcome::Reply("OK".to_string()))
         }
@@ -3049,6 +3057,7 @@ mod tests {
                         | DebuggerHostCommand::FrameStep
                         | DebuggerHostCommand::RunToAddress { .. }
                         | DebuggerHostCommand::BackstepInstruction
+                        | DebuggerHostCommand::ReverseContinue
                         | DebuggerHostCommand::ClearAllBreakpoints
                         | DebuggerHostCommand::SetBreakpointCondition { .. }
                         | DebuggerHostCommand::SetMemoryWindow { .. }

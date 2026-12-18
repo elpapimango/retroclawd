@@ -19,7 +19,7 @@ Two executables come out of the build:
 | | |
 |---|---|
 | `rcd` | **Play.** Every machine, no debugging code at all. |
-| `rcdd` | **Develop.** The same program built with the `debug` feature: the browser debugger, the ZRCP command interface, the log sink, `--show-overlay`, `--symbols`, port and memory watch points, instruction history and the diagnostic reports. |
+| `rcdd` | **Develop.** The same program built with the `debug` feature: the browser debugger, the ZRCP command interface, the log sink, `--show-overlay`, `--symbols`, port and memory watch points, instruction history, stepping backwards (`backstep`, `reverse-continue`: [docs/reverse-debugging.md](docs/reverse-debugging.md)) and the diagnostic reports. |
 
 Machines:
 
