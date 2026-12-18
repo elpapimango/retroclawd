@@ -421,15 +421,26 @@ fn disk_unit(drive: u8) -> Result<usize, String> {
     }
 }
 
-/// The bytes of an ADF: a `.adz` (gzip) is not read yet.
+/// The bytes of an ADF. An `.adz` is an ADF compressed with gzip: it is found by its name or by the gzip signature, and unpacked
+/// (never past one disk's size, so a hostile file cannot grow without end).
 fn adf_bytes(name: Option<&str>, bytes: Vec<u8>) -> Result<Vec<u8>, String> {
+    use std::io::Read;
     let adz = name.is_some_and(|n| n.to_ascii_lowercase().ends_with(".adz"));
-    if adz || bytes.starts_with(&[0x1F, 0x8B]) {
-        return Err(
-            "an .adz (gzip) disk image is not supported yet: unpack it to an .adf".to_string(),
-        );
+    if !adz && !bytes.starts_with(&[0x1F, 0x8B]) {
+        return Ok(bytes);
     }
-    Ok(bytes)
+    let mut out = Vec::with_capacity(amiga::adf::ADF_SIZE);
+    flate2::read::GzDecoder::new(bytes.as_slice())
+        .take(amiga::adf::ADF_SIZE as u64 + 1)
+        .read_to_end(&mut out)
+        .map_err(|e| format!("the .adz disk image does not unpack: {e}"))?;
+    if out.len() > amiga::adf::ADF_SIZE {
+        return Err(format!(
+            "the .adz disk image unpacks to more than one disk ({} bytes)",
+            amiga::adf::ADF_SIZE
+        ));
+    }
+    Ok(out)
 }
 
 fn unsupported(what: &str) -> String {
@@ -840,6 +851,34 @@ mod tests {
     use super::*;
     use adapter_api::BinaryBlob;
     use amiga::machine::{CANVAS_H, CANVAS_W};
+
+    fn gzip(bytes: &[u8]) -> Vec<u8> {
+        use std::io::Write;
+        let mut e = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+        e.write_all(bytes).unwrap();
+        e.finish().unwrap()
+    }
+
+    #[test]
+    fn an_adz_unpacks_to_the_adf_it_holds() {
+        let adf: Vec<u8> = (0..amiga::adf::ADF_SIZE).map(|i| (i % 251) as u8).collect();
+        let packed = gzip(&adf);
+        assert!(packed.len() < adf.len());
+        assert_eq!(adf_bytes(Some("game.adz"), packed.clone()).unwrap(), adf);
+        // the signature finds it too, whatever the name
+        assert_eq!(adf_bytes(Some("game.adf"), packed).unwrap(), adf);
+        // a plain ADF passes through untouched
+        assert_eq!(adf_bytes(Some("game.adf"), adf.clone()).unwrap(), adf);
+    }
+
+    #[test]
+    fn a_bad_or_oversized_adz_is_refused_in_words() {
+        let e = adf_bytes(Some("x.adz"), vec![0x1F, 0x8B, 8, 0, 1, 2, 3]).unwrap_err();
+        assert!(e.contains("does not unpack"), "{e}");
+        let big = gzip(&vec![0u8; amiga::adf::ADF_SIZE + 1]);
+        let e = adf_bytes(Some("x.adz"), big).unwrap_err();
+        assert!(e.contains("more than one disk"), "{e}");
+    }
 
     fn rom(len: usize) -> BinaryBlob {
         // A ROM whose reset vectors point at a loop: initial SSP $1000, initial PC $FC0008, `bra.s *` there.
