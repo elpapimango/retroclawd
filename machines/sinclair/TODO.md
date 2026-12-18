@@ -74,9 +74,8 @@ Execute in this order:
 1. Tape saving through MIC output (separate from snapshot saving).
 2. Additional TZX blocks only when real media requires them; unknown data-bearing blocks must remain
    errors rather than guessed skips.
-3. RZX deterministic input replay as its own recording/replay feature, not a snapshot format.
-4. Rewind using an in-memory state ring. Keep it separate from run-ahead and disk save-state
-   serialization.
+3. RZX replay: done 2026-12-18 (`docs/rzx.md`; recording is not).
+4. Rewind: done 2026-12-18, host-wide (`--rewind SECONDS`, README).
 5. Broaden tape/snapshot interop toward libspectrum/Fuse coverage (`.spc`, `.sta`, `.ltp`, `.zxs`,
    `.sp`, `.snp`, `.S`, +D snapshots) only when sample files and machine-level semantics are
    verified.
