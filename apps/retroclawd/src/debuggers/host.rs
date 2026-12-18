@@ -148,6 +148,10 @@ fn execute_host_command(
             send_command(&ctx.commands, DebuggerCommand::BackstepInstruction)?;
             Ok(DebuggerHostResponse::Ack)
         }
+        DebuggerHostCommand::ReverseContinue => {
+            send_command(&ctx.commands, DebuggerCommand::ReverseContinue)?;
+            Ok(DebuggerHostResponse::Ack)
+        }
         DebuggerHostCommand::SetPc { address } => {
             send_command(&ctx.commands, DebuggerCommand::SetPc(address))?;
             Ok(DebuggerHostResponse::Ack)

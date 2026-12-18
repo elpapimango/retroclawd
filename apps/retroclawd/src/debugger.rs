@@ -17,6 +17,7 @@ use adapter_api::{
 use bevy::input::keyboard::KeyCode;
 
 use crate::adapter_bridge::HostedMachine;
+use crate::debug_timeline::{Event, Timeline};
 /// One-way commands from debugger runtime threads into the emu thread,
 /// drained with `try_recv()` at the top of every `emu_thread::tick` call
 /// before stepping -- mirrors `EmuThreadHandle::input_tx`'s existing shape
@@ -56,6 +57,8 @@ pub(crate) enum DebuggerCommand {
     /// Restore the previous debugger-captured machine state (one instruction
     /// of reverse-stepping history).
     BackstepInstruction,
+    /// Go back to the latest earlier point where a breakpoint would have stopped the machine.
+    ReverseContinue,
     SetPc(Addr),
     SetRegister {
         name: String,
@@ -315,7 +318,6 @@ const MAX_WATCHES: usize = 32;
 const MAX_WATCH_EXPR_LEN: usize = 128;
 const MAX_HISTORY_ENTRIES: usize = 512;
 const MAX_PUBLISHED_HISTORY_ENTRIES: usize = 64;
-const MAX_REVERSE_STATES: usize = MAX_HISTORY_ENTRIES;
 const STEP_OVER_MAX_INSTRUCTIONS: usize = 200_000;
 /// Limits of the longer paused-mode runs: step out, frame step and run to cursor.
 const RUN_MAX_INSTRUCTIONS: usize = 5_000_000;
@@ -341,6 +343,7 @@ pub(crate) struct DebuggerLink {
     pending_step_over: bool,
     pending_step_line: Option<bool>,
     pending_backstep: bool,
+    pending_reverse_continue: bool,
     pending_step_out: bool,
     pending_frame_step: bool,
     pending_run_to: Option<Addr>,
@@ -350,9 +353,8 @@ pub(crate) struct DebuggerLink {
     disassembly_addr: Option<Addr>,
     /// How many lines `publish` disassembles -- see `SetDisassemblyLineCount`.
     disassembly_lines: u16,
-    /// Reverse-debug ring buffer of machine save states captured before each
-    /// debugger-driven instruction step.
-    reverse_states: VecDeque<Vec<u8>>,
+    /// Reverse debugging: checkpoints and the log of what reached the machine (see `debug_timeline`).
+    timeline: Timeline,
     /// Human-readable executed instruction log.
     history: VecDeque<InstructionHistoryEntry>,
     watches: Vec<String>,
@@ -382,12 +384,13 @@ impl DebuggerLink {
             pending_step_over: false,
             pending_step_line: None,
             pending_backstep: false,
+            pending_reverse_continue: false,
             pending_step_out: false,
             pending_frame_step: false,
             pending_run_to: None,
             disassembly_addr: None,
             disassembly_lines: DEFAULT_DISASSEMBLY_LINES,
-            reverse_states: VecDeque::new(),
+            timeline: Timeline::new(),
             history: VecDeque::new(),
             watches: Vec::new(),
             port_breakpoints: Vec::new(),
@@ -442,6 +445,10 @@ impl DebuggerLink {
         self.pending_run_to.take()
     }
 
+    pub(crate) fn take_pending_reverse_continue(&mut self) -> bool {
+        std::mem::take(&mut self.pending_reverse_continue)
+    }
+
     pub(crate) fn take_pending_backstep(&mut self) -> bool {
         let was_pending = self.pending_backstep;
         self.pending_backstep = false;
@@ -459,19 +466,26 @@ impl DebuggerLink {
                 }
                 DebuggerCommand::Resume => {
                     self.mode = RunMode::Running;
+                    self.history.clear();
                     self.last_break = None;
                     self.last_port_hit = None;
                     self.last_event = Some("running".to_string());
                 }
                 DebuggerCommand::ResetMachine => {
                     machine.reset();
-                    self.reverse_states.clear();
+                    self.timeline.clear();
                     self.history.clear();
                     self.last_break = None;
                     self.last_event = Some("reset".to_string());
                 }
                 DebuggerCommand::KeyEvent { key, pressed } => match parse_debugger_keycode(&key) {
-                    Some(code) => machine.key_event(code, pressed),
+                    Some(code) => {
+                        machine.key_event(code, pressed);
+                        self.timeline.log(Event::Key {
+                            name: format!("{code:?}"),
+                            pressed,
+                        });
+                    }
                     None => {
                         self.last_event =
                             Some(format!("unknown key for debugger key event: {key}"));
@@ -512,6 +526,11 @@ impl DebuggerLink {
                         self.pending_backstep = true;
                     }
                 }
+                DebuggerCommand::ReverseContinue => {
+                    if self.mode == RunMode::Paused {
+                        self.pending_reverse_continue = true;
+                    }
+                }
                 DebuggerCommand::SetBreakpoint { addr } => {
                     self.breakpoints.insert(addr, None);
                 }
@@ -544,17 +563,20 @@ impl DebuggerLink {
                 }
                 DebuggerCommand::SetPc(addr) => {
                     machine.set_pc(addr);
+                    self.timeline.log(Event::SetPc(addr));
                     self.last_break = None;
                 }
                 DebuggerCommand::SetRegister { name, value } => {
                     if let Err(err) = machine.set_register(&name, value) {
                         self.last_event = Some(format!("set-register failed for {name}: {err}"));
                     } else {
+                        self.timeline.log(Event::SetRegister { name, value });
                         self.last_break = None;
                     }
                 }
                 DebuggerCommand::Poke { addr, bytes } => {
                     machine.load(addr, &bytes);
+                    self.timeline.log(Event::Poke { addr, bytes });
                 }
                 DebuggerCommand::PokeBank {
                     bank,
@@ -562,6 +584,8 @@ impl DebuggerLink {
                     bytes,
                     reply,
                 } => {
+                    // Not a logged event: a replay could not repeat it.
+                    self.timeline.clear();
                     let result =
                         machine.write_memory_space(addr, &bytes, Some(format!("ram-bank:{bank}")));
                     if let Err(ref error) = result {
@@ -571,7 +595,7 @@ impl DebuggerLink {
                 }
                 DebuggerCommand::LoadState(bytes) => match machine.load_state(&bytes) {
                     Ok(()) => {
-                        self.reverse_states.clear();
+                        self.timeline.clear();
                         self.history.clear();
                         self.last_break = None;
                     }
@@ -582,7 +606,7 @@ impl DebuggerLink {
                 DebuggerCommand::LoadSnapshot { extension, bytes } => {
                     match machine.apply_snapshot(&extension, &bytes) {
                         Ok(()) => {
-                            self.reverse_states.clear();
+                            self.timeline.clear();
                             self.history.clear();
                             self.last_break = None;
                         }
@@ -628,6 +652,7 @@ impl DebuggerLink {
                     let _ = reply.send(machine.save_snapshot(&extension));
                 }
                 DebuggerCommand::WritePort { port, value, reply } => {
+                    self.timeline.clear();
                     let _ = reply.send(machine.write_port(port, value));
                 }
                 DebuggerCommand::SetPortBreakpoint {
@@ -661,6 +686,10 @@ impl DebuggerLink {
                     ) {
                         Ok(bytes) => {
                             machine.load(addr, &bytes);
+                            self.timeline.log(Event::Poke {
+                                addr,
+                                bytes: bytes.clone(),
+                            });
                             let _ = reply.send(Ok(bytes));
                         }
                         Err(e) => {
@@ -849,25 +878,76 @@ impl DebuggerLink {
         total
     }
 
-    /// Restores the most recently captured pre-step state.
+    /// Steps back one instruction: restores the newest checkpoint and replays to just before the last instruction.
     pub(crate) fn execute_backstep_instruction(&mut self, machine: &mut HostedMachine) -> u64 {
         if self.mode != RunMode::Paused {
             return 0;
         }
-        let Some(state) = self.reverse_states.pop_back() else {
-            self.last_event = Some("no reverse history available".to_string());
-            return 0;
-        };
-        match machine.load_state(&state) {
+        match self.timeline.back(machine, 1) {
             Ok(()) => {
                 let _ = self.history.pop_back();
                 self.last_break = None;
+                self.last_port_hit = None;
             }
             Err(e) => {
                 self.last_event = Some(format!("backstep failed: {e}"));
             }
         }
         0
+    }
+
+    /// Reverse-continue: back to the latest earlier instruction at which a breakpoint (with its condition) would stop.
+    pub(crate) fn execute_reverse_continue(&mut self, machine: &mut HostedMachine) -> u64 {
+        if self.mode != RunMode::Paused {
+            return 0;
+        }
+        if self.breakpoints.is_empty() {
+            self.last_event = Some("reverse-continue needs a breakpoint".to_string());
+            return 0;
+        }
+        let breakpoints = self.breakpoints.clone();
+        let mut hit = |m: &HostedMachine| match breakpoints.get(&m.pc()) {
+            None => false,
+            Some(None) => true,
+            Some(Some(condition)) => {
+                evaluate_condition(m, &m.registers(), condition).unwrap_or(false)
+            }
+        };
+        match self.timeline.back_until(machine, &mut hit) {
+            Ok(()) => {
+                self.history.clear();
+                self.last_port_hit = None;
+                let pc = machine.pc();
+                self.last_break = Some(pc);
+                self.last_event = Some(format!("went back to the breakpoint at 0x{pc:04X}"));
+            }
+            Err(e) => self.last_event = Some(format!("reverse-continue failed: {e}")),
+        }
+        0
+    }
+
+    /// What a frame run by the debugger starts with: the frame interrupt, logged so a replay repeats it.
+    pub(crate) fn begin_frame(&mut self, machine: &mut HostedMachine) {
+        machine::Machine::request_interrupt(machine);
+        self.timeline.log(Event::Interrupt);
+    }
+
+    /// Called before every instruction the debugger lets the machine run while it is running free.
+    pub(crate) fn before_running_step(&mut self, machine: &HostedMachine) {
+        self.timeline.before_step(machine);
+    }
+
+    /// A key event the window delivered to the machine, logged for replay.
+    pub(crate) fn note_key(&mut self, name: &str, pressed: bool) {
+        self.timeline.log(Event::Key {
+            name: name.to_string(),
+            pressed,
+        });
+    }
+
+    /// Something reached the machine that a replay cannot repeat (a mouse event, a hotkey command): the timeline ends.
+    pub(crate) fn note_untracked_input(&mut self) {
+        self.timeline.clear();
     }
 
     /// Running-mode post-instruction breakpoint check.
@@ -944,7 +1024,7 @@ impl DebuggerLink {
             last_break: self.last_break,
             watches,
             history,
-            reverse_depth: self.reverse_states.len(),
+            reverse_depth: usize::try_from(self.timeline.depth()).unwrap_or(usize::MAX),
             last_event: self.last_event.clone(),
             disassembly,
             following_pc: self.disassembly_addr.is_none(),
@@ -990,7 +1070,7 @@ impl DebuggerLink {
 
     fn step_once(&mut self, machine: &mut HostedMachine) -> StepOutcome {
         self.last_port_hit = None;
-        self.push_reverse_state(machine);
+        self.timeline.before_step(machine);
         let before_pc = machine.pc();
         let (text, consumed) = disassemble_one(machine, before_pc);
         let cycles = machine.step() as u64;
@@ -1011,13 +1091,6 @@ impl DebuggerLink {
             cycles,
             text,
         }
-    }
-
-    fn push_reverse_state(&mut self, machine: &HostedMachine) {
-        if self.reverse_states.len() == MAX_REVERSE_STATES {
-            let _ = self.reverse_states.pop_front();
-        }
-        self.reverse_states.push_back(machine.save_state());
     }
 
     fn push_history_entry(&mut self, entry: InstructionHistoryEntry) {
@@ -1423,6 +1496,72 @@ mod tests {
             options: Vec::new(),
         })
         .expect("the bundled stub machine")
+    }
+
+    /// After a free run (nothing was single-stepped) the debugger can still step back, one instruction at a time and
+    /// across a checkpoint boundary, and a pause-and-step forward then lands on the same state again.
+    #[test]
+    fn stepping_back_works_after_free_running() {
+        let mut machine = stub_machine();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mut dbg = super::DebuggerLink::new(rx, super::DebuggerLink::new_handle());
+        dbg.begin_frame(&mut machine);
+        for _ in 0..60_000 {
+            dbg.before_running_step(&machine);
+            machine.step();
+        }
+        let ran = machine.pc();
+        tx.send(super::DebuggerCommand::Pause).unwrap();
+        dbg.drain_commands(&mut machine);
+        dbg.execute_backstep_instruction(&mut machine);
+        assert_eq!(machine.pc(), ran - 1);
+        for i in 2..=20_000u64 {
+            tx.send(super::DebuggerCommand::BackstepInstruction)
+                .unwrap();
+            dbg.drain_commands(&mut machine);
+            assert!(dbg.take_pending_backstep());
+            dbg.execute_backstep_instruction(&mut machine);
+            assert_eq!(machine.pc(), ran - i, "{i} instructions back");
+        }
+        dbg.execute_step_instruction(&mut machine);
+        assert_eq!(machine.pc(), ran - 19_999);
+    }
+
+    /// Reverse-continue goes back to where a breakpoint would have stopped the machine, and says so when there is none.
+    #[test]
+    fn reverse_continue_goes_back_to_the_breakpoint() {
+        let mut machine = stub_machine();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mut dbg = super::DebuggerLink::new(rx, super::DebuggerLink::new_handle());
+        let start = machine.pc();
+        dbg.begin_frame(&mut machine);
+        for _ in 0..10_000 {
+            dbg.before_running_step(&machine);
+            machine.step();
+        }
+        tx.send(super::DebuggerCommand::Pause).unwrap();
+        tx.send(super::DebuggerCommand::ReverseContinue).unwrap();
+        dbg.drain_commands(&mut machine);
+        assert!(dbg.take_pending_reverse_continue());
+        dbg.execute_reverse_continue(&mut machine);
+        assert!(
+            dbg.last_event
+                .as_deref()
+                .unwrap()
+                .contains("needs a breakpoint")
+        );
+        tx.send(super::DebuggerCommand::SetBreakpoint {
+            addr: start + 4_000,
+        })
+        .unwrap();
+        dbg.drain_commands(&mut machine);
+        dbg.execute_reverse_continue(&mut machine);
+        assert_eq!(machine.pc(), start + 4_000);
+        assert_eq!(dbg.last_break, Some(start + 4_000));
+        // a second one finds nothing earlier and leaves the machine alone
+        dbg.execute_reverse_continue(&mut machine);
+        assert_eq!(machine.pc(), start + 4_000);
+        assert!(dbg.last_event.as_deref().unwrap().contains("failed"));
     }
 
     /// A Z80 relative jump is shown (and assembled) as its absolute target; other text is untouched.

@@ -20,7 +20,7 @@ Execute the newly-added ZX parity items in this strict order:
    storage/expansion section).
 3. Media/replay parity (RZX replay + rewind + libspectrum/Fuse tape/snapshot interop items in the
    media section).
-4. Debugger parity: reverse debugging and instruction-history backstep navigation.
+4. Debugger parity: reverse debugging: done 2026-12-18 for every machine (`docs/reverse-debugging.md`).
 
 ### BACKLOG: core parity track — model and clone coverage (gap vs Fuse/ZEsarUX)
 

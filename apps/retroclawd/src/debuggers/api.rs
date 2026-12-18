@@ -90,6 +90,8 @@ pub enum DebuggerHostCommand {
         over: bool,
     },
     BackstepInstruction,
+    /// Go back to the latest earlier point where a breakpoint would have stopped the machine.
+    ReverseContinue,
     /// Run until the current subroutine returns.
     StepOut,
     /// Run to the end of the current frame.
