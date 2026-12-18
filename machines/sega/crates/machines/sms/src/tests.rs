@@ -470,3 +470,25 @@ fn the_phaser_trigger_is_button_one_and_an_output_th_pin_sees_nothing() {
         assert_eq!(m.sys.read_io(0xDD) & 0x80, 0x80);
     }
 }
+
+#[test]
+fn a_state_keeps_the_registers_of_a_korean_mapper_and_refuses_one_without_them() {
+    let mut r = vec![0u8; 0x2000 * 16];
+    for (i, b) in r.chunks_mut(0x2000).enumerate() {
+        b.fill(i as u8);
+    }
+    let mut m = power_on(r.clone());
+    m.sys.cart.set_mapper(crate::cart::Mapper::Msx);
+    m.sys.cart.write(2, 9);
+    let state = m.save_state();
+    m.sys.cart.write(2, 5);
+    assert_eq!(m.sys.cart.read(0x4000), 5);
+    m.load_state(&state).unwrap();
+    assert_eq!(m.sys.cart.read(0x4000), 9, "the register came back");
+    // a machine that uses the Sega mapper cannot take a state with registers, nor one cut short
+    let mut plain = power_on(r);
+    assert!(plain.load_state(&state).is_err());
+    let mut cut = state.clone();
+    cut.truncate(cut.len() - 4);
+    assert!(m.load_state(&cut).is_err());
+}

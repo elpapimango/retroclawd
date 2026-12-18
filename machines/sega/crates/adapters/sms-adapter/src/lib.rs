@@ -148,6 +148,12 @@ fn machine_profile(id: &str) -> MachineProfile {
                 "The console's region (what software finds out through the I/O ports): auto takes it from the cartridge header, export when there is none",
             ),
             enum_option(
+                "mapper",
+                &["auto", "sega", "codemasters", "korean", "msx", "nemesis", "janggun"],
+                "auto",
+                "The cartridge's bank chip: auto tells the Sega and Codemasters ones by the ROM (the Codemasters one also has the RAM of Ernie Els Golf); the Korean ones (korean: one register at $A000; msx: four 8 KB registers at $0000-$0003; nemesis: msx with the last bank at $0000; janggun: 8 KB registers at $4000-$A000) cannot be told from the ROM and are named here",
+            ),
+            enum_option(
                 "tv",
                 &["ntsc", "pal"],
                 "ntsc",
@@ -284,6 +290,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         (None, "auto".to_string(), "auto".to_string(), Tv::Ntsc);
     let mut gg_mode = "auto".to_string();
     let mut phaser = None;
+    let mut mapper = None;
     for option in &req.options {
         match (option.key.as_str(), &option.value) {
             ("sram", DebugValue::Text(v)) => sram_option = Some(v.clone()),
@@ -306,6 +313,10 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
                 if v == "phaser" && phaser.replace(usize::from(key == "port2")).is_some() {
                     return Err("only one Light Phaser can be plugged in".to_string());
                 }
+            }
+            ("mapper", DebugValue::Text(v)) if v == "auto" => {}
+            ("mapper", DebugValue::Text(v)) if sms::cart::Mapper::named(v).is_some() => {
+                mapper = sms::cart::Mapper::named(v);
             }
             ("tv", DebugValue::Text(v)) if v == "ntsc" => tv = Tv::Ntsc,
             ("tv", DebugValue::Text(v)) if v == "pal" => tv = Tv::Pal,
@@ -362,6 +373,9 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     })
     .map_err(|e| format!("option \"rom\": {e}"))?;
     machine.sys.gg_in_sms_mode = sms_mode;
+    if let Some(mapper) = mapper {
+        machine.sys.cart.set_mapper(mapper);
+    }
     if let Some(port) = phaser {
         machine.plug_phaser(port);
     }

@@ -78,6 +78,17 @@ The pin assignment (TL trigger, TH sensor, both active low) is SMS Power's "Ligh
 - **L5 [O]** Both references light the sensor whatever the colour under it, even black. Real hardware needs a bright picture (no threshold is documented); we follow the references.
 - **Checked** in Shooting Gallery: a trigger pull starts the game and a shot hits the same bird as in Genesis Plus GX. Not checked with a real Light Phaser, and not in the window with a real mouse.
 
+## Other mappers (2026-12-18)
+
+Source for all of them: SMS Power, "Mappers" page (https://www.smspower.org/Development/Mappers, read 2026-12-18) `[H]`. **None of them was run with a game or compared with a reference**: no Korean cartridge and no Ernie Els Golf was on hand (RomM platform 118 and `software/roms/sms` hold none), so the unit tests (`cart.rs`) only check that the code does what the page says. The Korean ones cannot be told from the Sega mapper by the ROM, so they are named with `--mapper korean|msx|nemesis|janggun` (`auto`, the default, finds the Sega and Codemasters ones).
+
+- **M6 [H]** Codemasters cartridge RAM (Ernie Els Golf): a write to `$4000` with bit 7 set maps 8 KB of RAM over `$A000-$BFFF`; `$8000-$9FFF` stays ROM. `[?]` The page does not say whether the low bits of that write still bank slot 1 (they do here), how the RAM is switched off (bit 7 clear here, the RAM keeps its contents) or its state at power on (zero). No battery (nothing is saved).
+- **M7 [H]** "Korean" (Run! Dodgeball King): one register at `$A000` banks slot 2 (16 KB); slots 0 and 1 are fixed to banks 0 and 1, and the Sega registers do nothing. `[?]` No mask or power-on state given: bank 2 at power on here.
+- **M8 [H]** MSX-style (many Korean ports of MSX games): 8 KB registers at `$0000-$0003` bank `$8000`, `$A000`, `$4000` and `$6000` in that order; the first 16 KB are fixed. `[?]` Power-on banks are the ones the Sega mapper starts with (8 KB banks 4, 5, 2, 3).
+- **M9 [H]** Nemesis: as M8, with the last 8 KB of the ROM at `$0000-$1FFF` and a second fixed 8 KB bank at `$2000-$3FFF`. `[?]` The page does not say which bank that is: ROM bank 1 here.
+- **M10 [H]** Janggun-ui Adeul: `$0000-$3FFF` fixed; `$4000`, `$6000`, `$8000`, `$A000` each select an 8 KB bank (bits 0-5) of its own quarter; `$FFFE` and `$FFFF` select a 16 KB bank for `$4000-$7FFF` and `$8000-$BFFF` (two 8 KB banks each here); a flag in the register makes reads of that bank come with their bits reversed. `[?]` The page calls the flag both "1 bit value" and "the 6th bit": bit 6 here (bits 0-5 are the bank). No power-on state given (8 KB banks 2-5 here).
+- **M11 [?]** Not done: the 4 Pak All Action mapper (registers `$3FFE`, `$7FFF`, `$BFFF` are not on the SMS Power pages and nothing else was read), the Sega mapper's unused bits (`$FFFC` bit 7 ROM write enable, bit 4 RAM over `$C000`, bits 1-0 bank shift: no known software uses them) and the Sega mapper's power-on state for the 315-5208 chip (undefined).
+
 ## Open
 
-- `[?]` Japan versus export TH readback; when in a line the picture is taken; wait states on mapper access; TMS9918 legacy modes (SG-1000); YM2413 FM unit; Codemasters cartridge RAM; Korean mappers; H counter latched only on `$3F` writes.
+- `[?]` Japan versus export TH readback; when in a line the picture is taken; wait states on mapper access; TMS9918 legacy modes (SG-1000); YM2413 FM unit; the 4 Pak mapper; H counter latched only on `$3F` writes.
