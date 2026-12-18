@@ -6,7 +6,7 @@ use std::sync::{Mutex, OnceLock};
 
 use adapter_api::{
     AddressSpaceInfo, BinaryBlob, CpuFamily, CpuInfo, DebugCommand, DebugResponse, DebugValue,
-    DisassemblyLine, FnAdapter, ListProfilesRequest, ListProfilesResponse,
+    DisassemblyLine, FnAdapter, HostMouseButton, ListProfilesRequest, ListProfilesResponse,
     MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability, MachineCommand,
     MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
     MachineInstanceCallResponse, MachineInstanceHandle, MachineKeyInfo, MachineMetadata,
@@ -172,7 +172,21 @@ fn machine_profile(id: &str) -> MachineProfile {
                 ),
             ]
         } else {
-            Vec::new()
+            ["port1", "port2"]
+                .into_iter()
+                .enumerate()
+                .map(|(i, key)| {
+                    enum_option(
+                        key,
+                        &["pad", "phaser"],
+                        "pad",
+                        [
+                            "What is plugged into controller port 1: a pad, or the Light Phaser (aim with the host mouse, the left button is the trigger)",
+                            "What is plugged into controller port 2 (see port1; one Light Phaser only)",
+                        ][i],
+                    )
+                })
+                .collect()
         }]
         .concat(),
         key_names: key_names(gg),
@@ -269,6 +283,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     let (mut sram_option, mut bios_option, mut region_option, mut tv) =
         (None, "auto".to_string(), "auto".to_string(), Tv::Ntsc);
     let mut gg_mode = "auto".to_string();
+    let mut phaser = None;
     for option in &req.options {
         match (option.key.as_str(), &option.value) {
             ("sram", DebugValue::Text(v)) => sram_option = Some(v.clone()),
@@ -284,6 +299,13 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
                 if id == GAME_GEAR && matches!(v.as_str(), "auto" | "gg" | "sms") =>
             {
                 gg_mode = v.clone();
+            }
+            (key @ ("port1" | "port2"), DebugValue::Text(v))
+                if id == MASTER_SYSTEM && matches!(v.as_str(), "pad" | "phaser") =>
+            {
+                if v == "phaser" && phaser.replace(usize::from(key == "port2")).is_some() {
+                    return Err("only one Light Phaser can be plugged in".to_string());
+                }
             }
             ("tv", DebugValue::Text(v)) if v == "ntsc" => tv = Tv::Ntsc,
             ("tv", DebugValue::Text(v)) if v == "pal" => tv = Tv::Pal,
@@ -340,6 +362,9 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     })
     .map_err(|e| format!("option \"rom\": {e}"))?;
     machine.sys.gg_in_sms_mode = sms_mode;
+    if let Some(port) = phaser {
+        machine.plug_phaser(port);
+    }
     let sram = save_path(sram_option.as_deref(), id, &rom).and_then(|path| {
         let bytes = std::fs::read(&path).ok()?;
         machine.set_battery_ram(&bytes);
@@ -549,6 +574,16 @@ fn handle_machine_command(
             } else {
                 Err(format!("unknown key \"{key}\" (try --list-keys)"))
             }
+        }
+        MachineCommand::MouseMotion { dx, dy } => {
+            record.machine.phaser_move(i32::from(dx), i32::from(dy));
+            Ok(MachineResponse::Ack)
+        }
+        MachineCommand::MouseButton { button, pressed } => {
+            if button == HostMouseButton::Left {
+                record.machine.phaser_trigger(pressed);
+            }
+            Ok(MachineResponse::Ack)
         }
         MachineCommand::RenderFrame => {
             let (width, height, rgb) = record.machine.render_rgb();

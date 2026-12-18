@@ -407,6 +407,8 @@ def main():
                     help="PORT=ID: select the controller device of a port (libretro device id: 1 pad, 2 mouse, 4 lightgun ...)")
     ap.add_argument("--gun", help="X,Y[,WIDTH,HEIGHT[,buttons]]: aim the light gun of the port set to a lightgun device at screen "
                     "pixel X,Y of a WIDTH x HEIGHT picture (default 256x224); buttons are letters t a b for trigger, aux a, aux b")
+    ap.add_argument("--trigger", action="append", default=[],
+                    help="START:END: the gun's trigger is down from frame START until frame END (with --gun)")
     ap.add_argument("--mouse", action="append", default=[],
                     help="FRAME:DX,DY[:lrm]: the mouse moves by DX,DY during that frame; letters l r m hold buttons then")
     ap.add_argument("--no-game", action="store_true", help="start the core without content (a machine that boots on its own)")
@@ -457,6 +459,7 @@ def main():
         letters = g[4] if len(g) > 4 else ""
         fe.gun = (-((-gx * 0xFFFE) // gw) - 0x7FFF, -((-gy * 0xFFFE) // gh) - 0x7FFF,
                   ("t" in letters) | ("a" in letters) << 1 | ("b" in letters) << 2)
+    pulls = [tuple(int(v) for v in t.split(":")) for t in args.trigger]
     mouse_at = {}
     for m in args.mouse:
         parts = m.split(":")
@@ -485,6 +488,8 @@ def main():
         dx, dy, buttons = mouse_at.get(n, (0, 0, 0))
         fe.mouse_delta = [dx, dy]
         fe.mouse_buttons = buttons
+        if pulls:
+            fe.gun = fe.gun[:2] + (int(any(start <= n < end for start, end in pulls)),)
         fe.run()
         if n in frame_at and fe.frame:
             write(frame_at[n], png_bytes(*fe.frame[:2], fe.frame[2]))

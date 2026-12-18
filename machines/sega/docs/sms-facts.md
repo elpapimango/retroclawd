@@ -66,6 +66,18 @@ Command: `machines/sega/scenarios/sms/sweep.sh software/roms/sms 120 400 900` (G
 - **A2 [O]** Level: the same tone peaks at 4165 of 32767 here (mixer `GAIN = 0.25`), 2231 in Genesis Plus GX and 7233 in Gearsystem, both with default options. The references disagree and ours lies between, so the gain stays. The noise channel was not compared.
 - **B2 [O]** With the US BIOS (`--bios on --rom-bios bios_U.sms`) Sonic the Hedgehog gives the same pictures as both references at frames 30, 100, 200, 300, 400, 600 and 900. The references need their BIOS option turned on (`genesis_plus_gx_bios=enabled`, `gearsystem_bios_sms=Enabled`).
 
+## Light Phaser (2026-12-17)
+
+Probe `scenarios/sms/gun_probe.asm` (a white picture; records V and H each time TH reads 0), run with `libretro_run.py --device 0=260 --gun X,Y,256,192,t`.
+The pin assignment (TL trigger, TH sensor, both active low) is SMS Power's "Light Phaser" page `[H]`.
+
+- **L1 [O]** Genesis Plus GX 1.7.4 pulls TH low on the lines from 5 above to 5 below the aim point (cut at the picture's edges); Gearsystem 3.9.23 on about 3 above and below. We use 5.
+- **L2 [O]** One pulse a line, short enough that the probe catches it once, and never read on the next line. We hold TH low for 64 Z80 clocks from clock 100 of the line; neither number is measured.
+- **L3 [O]** The latched H counter is `x / 2 + 20` in Genesis Plus GX (x 16 gives 28, 128 gives 84, 255 gives 147); Gearsystem gives about `x / 2 + 16`, scattered by 4. We use `+ 20`.
+- **L4 [H]** The trigger is the port's button 1 (TL).
+- **L5 [O]** Both references light the sensor whatever the colour under it, even black. Real hardware needs a bright picture (no threshold is documented); we follow the references.
+- **Checked** in Shooting Gallery: a trigger pull starts the game and a shot hits the same bird as in Genesis Plus GX. Not checked with a real Light Phaser, and not in the window with a real mouse.
+
 ## Open
 
 - `[?]` Japan versus export TH readback; when in a line the picture is taken; wait states on mapper access; TMS9918 legacy modes (SG-1000); YM2413 FM unit; Codemasters cartridge RAM; Korean mappers; H counter latched only on `$3F` writes.

@@ -47,7 +47,7 @@ remove it here too.
 |---|---|
 | `sega-genesis` | 32X; real Game Genie / Action Replay cartridge ROMs |
 | `sega-cd` | Accurate mode, FMV speed, `[H?]` facts |
-| `sega-master-system`, `sega-game-gear` | YM2413, SG-1000 / SC-3000 modes, exotic mappers, light phaser, paddle; 53 SMS and 23 GG games differ from the reference (`machines/sega/docs/sms-facts.md`); noise level not compared |
+| `sega-master-system`, `sega-game-gear` | YM2413, SG-1000 / SC-3000 modes, exotic mappers, paddle; 53 SMS and 23 GG games differ from the reference (`machines/sega/docs/sms-facts.md`); noise level not compared |
 
 ## Nintendo (2)
 
