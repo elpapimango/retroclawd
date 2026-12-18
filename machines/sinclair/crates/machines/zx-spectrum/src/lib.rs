@@ -1,6 +1,7 @@
 mod bus;
 mod keyboard;
 mod save_state;
+mod ulaplus;
 mod video;
 
 use machine::{Bus, Clock, Machine, Region, RunStats};
@@ -225,6 +226,12 @@ impl ZxSpectrum {
     /// comment for the real chip-select protocol this enables.
     pub fn set_turbosound(&mut self, enabled: bool) {
         self.bus.set_turbosound(enabled);
+    }
+
+    /// Fits or removes ULAplus (ports 0xBF3B and 0xFF3B, a 64-entry palette): see `ulaplus.rs`. Works on every
+    /// model; the palette is off until the program writes the mode register.
+    pub fn set_ulaplus(&mut self, enabled: bool) {
+        self.bus.set_ulaplus(enabled);
     }
 
     /// See `JoystickType`'s own doc comment.
@@ -1081,6 +1088,7 @@ impl ZxSpectrum {
             speaker_type: self.speaker_type,
             speaker_filter_state: self.speaker_filter_state,
             joystick_type: self.joystick_type,
+            ulaplus: self.bus.ulaplus().cloned(),
         }
     }
 
@@ -1133,6 +1141,7 @@ impl ZxSpectrum {
         self.speaker_type = state.speaker_type;
         self.speaker_filter_state = state.speaker_filter_state;
         self.joystick_type = state.joystick_type;
+        self.bus.set_ulaplus_state(state.ulaplus);
         Ok(())
     }
 }

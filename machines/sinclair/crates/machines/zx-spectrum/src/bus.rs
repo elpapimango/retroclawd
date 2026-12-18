@@ -298,6 +298,8 @@ pub(crate) struct ZxSpectrumBus {
     /// `read_io`'s button port inverts it to the real hardware's actual
     /// active-low wire convention on the way out, see `CREDITS.md`).
     mouse_buttons: u8,
+    /// ULAplus, when the machine has it (the `ulaplus` option): the palette and its two ports.
+    ulaplus: Option<crate::ulaplus::UlaPlus>,
     /// Scroll wheel ticks accumulated since the button port was last
     /// read -- the real port reports "wheel-delta value (0..15) since
     /// previous read" in its top nibble and implicitly resets on read,
@@ -444,6 +446,7 @@ impl ZxSpectrumBus {
             mouse_x: 0,
             mouse_y: 0,
             mouse_buttons: 0,
+            ulaplus: None,
             mouse_wheel: 0,
             tape_waveform: [0; TAPE_WAVEFORM_SAMPLES],
             tape_waveform_cursor: 0,
@@ -1205,6 +1208,19 @@ impl ZxSpectrumBus {
         }
     }
 
+    /// Fit or remove ULAplus. Fitting it starts with the palette off: a program switches it on.
+    pub(crate) fn set_ulaplus(&mut self, enabled: bool) {
+        self.ulaplus = enabled.then(crate::ulaplus::UlaPlus::default);
+    }
+
+    pub(crate) fn ulaplus(&self) -> Option<&crate::ulaplus::UlaPlus> {
+        self.ulaplus.as_ref()
+    }
+
+    pub(crate) fn set_ulaplus_state(&mut self, state: Option<crate::ulaplus::UlaPlus>) {
+        self.ulaplus = state;
+    }
+
     // --- Save-state accessors: everything below is `keyboard`/`speaker_
     // level`/`kempston`/`frame_tstate`/`tape`/`fdc`'s own plain state, for
     // `ZxSpectrum::save_state`/`load_state`. `ay` already has `ay`/
@@ -1431,6 +1447,12 @@ impl Bus for ZxSpectrumBus {
     }
 
     fn read_io(&mut self, port: u16) -> u8 {
+        // ULAplus data port: the whole 16-bit address is decoded, the specification names only 0xFF3B.
+        if port == crate::ulaplus::DATA_PORT
+            && let Some(u) = &self.ulaplus
+        {
+            return u.read_data();
+        }
         // AY register-select/read port (0xfffd and mirrors): "IN (0xfffd)
         // reads the value of the selected register" -- World of Spectrum's
         // 128K reference. `0xfffd`'s own low bits (bit0=1) never collide
@@ -1543,6 +1565,13 @@ impl Bus for ZxSpectrumBus {
     }
 
     fn write_io(&mut self, port: u16, val: u8) {
+        if let Some(u) = &mut self.ulaplus {
+            if port == crate::ulaplus::REGISTER_PORT {
+                u.select(val);
+            } else if port == crate::ulaplus::DATA_PORT {
+                u.write_data(val);
+            }
+        }
         if port & 0x0001 == 0 {
             self.border_color = val & 0b111;
             self.speaker_level = val & 0b0001_0000 != 0;
