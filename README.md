@@ -313,6 +313,7 @@ used by a hotkey is not also sent to the emulated machine.
 | `quick_save` / `quick_load` | `shift+KC_F11` / `shift+KC_F12` | save / load `states/<machine>-slotN.state`, or `states/<machine>-<game>-slotN.state` when a game was loaded (the file stem of the media: `--tape`/`--disk`/`--snapshot`, a game config's `media`, `--program`, `--cartridge`), so games do not share slots; screenshots are named the same way |
 | `state_slot_next` / `state_slot_prev` | `shift+KC_F10` / unbound | pick the slot, 0-9 |
 | `fast_forward` | `KC_SCRL` (hold) | run 8x faster while held (also tape loading), audio off |
+| `rewind` | `shift+KC_SCRL` (hold) | run the machine backwards while held, about 6x; needs `--rewind SECONDS`; audio off |
 | `shader_next` / `shader_prev` | `ctrl+KC_F11` / unbound | cycle the bundled shaders |
 | `paste` | `shift+KC_INS` | type the clipboard's text into the machine (again to cancel; see **Paste**) |
 | `quit` | `ctrl+KC_F12` | quit |
@@ -722,6 +723,10 @@ still double as the Spectrum/CPC joystick as before.
   of the real machine's own, reducing perceived input latency (the real
   machine is never mutated by this). `0` (default) disables it entirely
   at zero extra cost (GUI only)
+- `--rewind <SECONDS>` -- keeps that many seconds of the machine's recent
+  past (a saved state ten times a second, at most 512 MB) for the `rewind`
+  hotkey. `0` (default) keeps nothing (GUI only); a machine that cannot save
+  states cannot rewind
 
 **Debugger families (GUI-only)**
 - `--debugger debug-ui[:port=<N>]` -- browser debugger HTTP interface

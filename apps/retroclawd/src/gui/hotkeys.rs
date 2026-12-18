@@ -39,6 +39,7 @@ pub(crate) enum Action {
     StateSlotNext,
     StateSlotPrev,
     FastForward,
+    Rewind,
     ShaderNext,
     ShaderPrev,
     Quit,
@@ -103,7 +104,7 @@ pub(crate) struct ActionInfo {
 /// and Scroll Lock (plus chords on those): none of them is a key any
 /// emulated machine uses (the C64's F1/F3/F5/F7 and the Spectrum/CPC/C64
 /// letter and modifier keys all stay with the machine).
-pub(crate) const ACTIONS: [ActionInfo; 36] = [
+pub(crate) const ACTIONS: [ActionInfo; 37] = [
     ActionInfo {
         action: Action::Reset,
         name: "reset",
@@ -214,6 +215,13 @@ pub(crate) const ACTIONS: [ActionInfo; 36] = [
         name: "fast_forward",
         default: Some("scroll_lock"),
         help: "run the machine faster while held (also speeds up tape loading); audio muted",
+        hold: true,
+    },
+    ActionInfo {
+        action: Action::Rewind,
+        name: "rewind",
+        default: Some("shift+scroll_lock"),
+        help: "run the machine backwards while held (needs --rewind SECONDS); audio muted",
         hold: true,
     },
     ActionInfo {
