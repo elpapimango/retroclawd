@@ -470,3 +470,114 @@ fn the_phaser_trigger_is_button_one_and_an_output_th_pin_sees_nothing() {
         assert_eq!(m.sys.read_io(0xDD) & 0x80, 0x80);
     }
 }
+
+fn sg(model: Model) -> Sms {
+    Sms::new(Config {
+        model,
+        region: Region::Export,
+        tv: Tv::Ntsc,
+        rom: vec![0x76; 0x4000],
+        bios: None,
+    })
+    .unwrap()
+}
+
+#[test]
+fn the_sg_1000_has_1_kb_of_ram_the_sc_3000_2_kb_and_both_see_the_cartridge_up_to_bfff() {
+    let mut m = sg(Model::Sg1000);
+    m.sys.write(0xC000, 0x12);
+    assert_eq!(m.sys.peek(0xC400), 0x12, "1 KB repeats");
+    assert_eq!(m.sys.peek(0xFC00), 0x12);
+    assert_eq!(
+        m.sys.peek(0x0000),
+        0x76,
+        "the ROM is there with no memory control"
+    );
+    m.sys.write_io(0x3E, 0xFF);
+    assert_eq!(m.sys.peek(0x0000), 0x76, "$3E does not exist here");
+    let mut m = sg(Model::Sc3000);
+    m.sys.write(0xC000, 0x34);
+    assert_eq!(m.sys.peek(0xC400), 0, "2 KB does not repeat at 1 KB");
+    assert_eq!(m.sys.peek(0xC800), 0x34);
+    m.sys.write(0xFFFF, 0x55);
+    assert_eq!(
+        m.sys.peek(0xC7FF),
+        0x55,
+        "$FFFF is RAM, not a mapper register"
+    );
+}
+
+#[test]
+fn the_sg_1000_starts_with_no_bios_state() {
+    let m = sg(Model::Sg1000);
+    assert_eq!(m.sys.ram[0], 0);
+    assert_ne!(m.cpu.sp, 0xDFF0);
+    assert_eq!(m.sys.vdp.model(), sms_vdp::Model::Tms9918);
+}
+
+#[test]
+fn the_sg_1000_reads_the_pads_at_dc_and_dd_with_the_unused_bits_high() {
+    let mut m = sg(Model::Sg1000);
+    assert_eq!((m.sys.read_io(0xDC), m.sys.read_io(0xDD)), (0xFF, 0xFF));
+    assert!(m.set_key("Joy1Up", true) && m.set_key("Joy2A", true));
+    assert_eq!(m.sys.read_io(0xDC), 0xFE);
+    assert_eq!(m.sys.read_io(0xDD), 0xFB, "port B's button 1 is bit 2");
+    assert!(!m.set_key("KbdA", true), "only the SC-3000 has a keyboard");
+}
+
+#[test]
+fn the_sc_3000_reads_a_keyboard_row_through_its_8255_and_the_pads_on_row_7() {
+    let mut m = sg(Model::Sc3000);
+    m.sys.write_io(0xDF, 0x92);
+    m.sys.write_io(0xDE, 0);
+    assert_eq!(
+        m.sys.read_io(0xDE),
+        0,
+        "port C reads back, which is how games tell an SC-3000"
+    );
+    assert!(m.set_key("KbdQ", true) && m.set_key("Kbd8", true) && m.set_key("KbdShift", true));
+    assert_eq!(
+        m.sys.read_io(0xDC),
+        0xFD,
+        "Q is row 0, port A bit 1, active low"
+    );
+    assert_eq!(m.sys.read_io(0xDD) & 0x0F, 0x0E, "8 is row 0, port B bit 0");
+    m.sys.write_io(0xDE, 1);
+    assert_eq!(m.sys.read_io(0xDC), 0xFF, "row 1 has no key down");
+    m.sys.write_io(0xDE, 6);
+    assert_eq!(
+        m.sys.read_io(0xDD) & 0x0F,
+        0x07,
+        "shift is row 6, port B bit 3"
+    );
+    m.sys.write_io(0xDE, 7);
+    m.set_key("Joy1Left", true);
+    assert_eq!(m.sys.read_io(0xDC), 0xFB, "row 7 is the joypads");
+    assert!(m.set_key("KbdQ", false));
+}
+
+#[test]
+fn the_sg_1000_vdp_draws_graphics_ii_from_vram_set_through_the_ports() {
+    let mut m = sg(Model::Sg1000);
+    let out = |m: &mut Sms, port: u8, v: u8| m.sys.write_io(u16::from(port), v);
+    for (r, v) in [
+        (0u8, 0x02u8),
+        (1, 0xC0),
+        (2, 0x0E),
+        (3, 0xFF),
+        (4, 0x03),
+        (7, 0x01),
+    ] {
+        out(&mut m, 0xBF, v);
+        out(&mut m, 0xBF, 0x80 | r);
+    }
+    // name table cell 0 is character 1; its pattern row 0 is all set, its colour row 0 is white on blue
+    for (addr, byte) in [(0x3800u16, 1u8), (0x0008, 0xFF), (0x2008, 0xF4)] {
+        out(&mut m, 0xBF, addr as u8);
+        out(&mut m, 0xBF, 0x40 | (addr >> 8) as u8);
+        out(&mut m, 0xBE, byte);
+    }
+    m.sys.vdp.start_line(0);
+    let (_, _, rgb) = m.render_rgb();
+    assert_eq!(&rgb[0..3], &[0xFF, 0xFF, 0xFF]);
+}
