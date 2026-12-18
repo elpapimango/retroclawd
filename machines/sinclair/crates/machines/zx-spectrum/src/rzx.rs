@@ -9,8 +9,9 @@
 
 use std::io::Read;
 
-/// A recording of at most this many bytes once decompressed is accepted: the file is untrusted.
-const MAX_DECOMPRESSED: u64 = 256 * 1024 * 1024;
+/// The whole file may hold at most this many bytes once decompressed, and its frames at most this many bytes of `IN`
+/// values counting repeats: the file is untrusted, and a few bytes of zlib or repeat markers can stand for far more.
+const MAX_DECOMPRESSED: u64 = 128 * 1024 * 1024;
 /// The `IN` count that marks "the same bytes as the frame before".
 const REPEAT_MARKER: u16 = 0xFFFF;
 
@@ -46,15 +47,16 @@ fn le32(b: &[u8], at: usize) -> Result<u32, String> {
         .ok_or_else(|| "the RZX file is cut short".to_string())
 }
 
-fn inflate(data: &[u8], expected: Option<usize>) -> Result<Vec<u8>, String> {
+fn inflate(data: &[u8], expected: Option<usize>, budget: &mut u64) -> Result<Vec<u8>, String> {
     let mut out = Vec::with_capacity(expected.unwrap_or(0).min(1 << 24));
     flate2::read::ZlibDecoder::new(data)
-        .take(MAX_DECOMPRESSED + 1)
+        .take(*budget + 1)
         .read_to_end(&mut out)
         .map_err(|e| format!("the RZX file's compressed data is damaged: {e}"))?;
-    if out.len() as u64 > MAX_DECOMPRESSED {
+    if out.len() as u64 > *budget {
         return Err("the RZX file's data is too large".to_string());
     }
+    *budget -= out.len() as u64;
     if let Some(expected) = expected
         && out.len() != expected
     {
@@ -64,7 +66,11 @@ fn inflate(data: &[u8], expected: Option<usize>) -> Result<Vec<u8>, String> {
 }
 
 /// Reads the frames of an input block's (already decompressed) data.
-fn parse_frames(data: &[u8], count: u32) -> Result<Vec<Frame>, String> {
+fn parse_frames(data: &[u8], count: u32, budget: &mut u64) -> Result<Vec<Frame>, String> {
+    // Every frame takes at least four bytes, so a larger count is a lie (and would be a huge allocation).
+    if count as usize > data.len() / 4 {
+        return Err("the RZX input block claims more frames than it holds".to_string());
+    }
     let mut frames: Vec<Frame> = Vec::new();
     let mut at = 0usize;
     for _ in 0..count {
@@ -72,7 +78,12 @@ fn parse_frames(data: &[u8], count: u32) -> Result<Vec<Frame>, String> {
         let n = le16(data, at + 2)?;
         at += 4;
         let ins = if n == REPEAT_MARKER {
-            frames.last().map(|f| f.ins.clone()).unwrap_or_default()
+            let copy = frames.last().map(|f| f.ins.clone()).unwrap_or_default();
+            // A repeat costs four bytes in the file and a whole frame of values in memory: counted in full.
+            *budget = budget
+                .checked_sub(copy.len() as u64)
+                .ok_or_else(|| "the RZX file's frames are too large".to_string())?;
+            copy
         } else {
             let end = at + usize::from(n);
             let bytes = data
@@ -82,6 +93,7 @@ fn parse_frames(data: &[u8], count: u32) -> Result<Vec<Frame>, String> {
             at = end;
             bytes
         };
+        // (bytes read plainly were already counted as part of the decompressed data)
         frames.push(Frame { fetches, ins });
     }
     Ok(frames)
@@ -99,6 +111,7 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Vec<Block>, String> {
         ));
     }
     let mut blocks = Vec::new();
+    let mut budget = MAX_DECOMPRESSED;
     let mut at = 10usize;
     while at < bytes.len() {
         let id = bytes[at];
@@ -125,7 +138,7 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Vec<Block>, String> {
                 }
                 let payload = body.get(17..).unwrap_or_default();
                 let data = if flags & 2 != 0 {
-                    inflate(payload, Some(length_after))?
+                    inflate(payload, Some(length_after), &mut budget)?
                 } else {
                     payload.to_vec()
                 };
@@ -142,12 +155,12 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Vec<Block>, String> {
                 }
                 let payload = body.get(18..).unwrap_or_default();
                 let data = if flags & 2 != 0 {
-                    inflate(payload, None)?
+                    inflate(payload, None, &mut budget)?
                 } else {
                     payload.to_vec()
                 };
                 blocks.push(Block::Input {
-                    frames: parse_frames(&data, count)?,
+                    frames: parse_frames(&data, count, &mut budget)?,
                 });
             }
             // Creator (0x10), security (0x20, 0x21) and anything the format adds later.
@@ -382,6 +395,36 @@ mod tests {
         let mut z = header();
         z.extend(block(0x80, &body));
         assert!(parse(&z).is_err());
+    }
+
+    #[test]
+    fn a_file_cannot_grow_in_memory_far_beyond_its_size() {
+        // One real frame of 60 000 bytes, then 4 000 repeat markers (four bytes each): 240 MB of values.
+        let mut data = Vec::new();
+        data.extend(1u16.to_le_bytes());
+        data.extend(60_000u16.to_le_bytes());
+        data.extend(vec![7u8; 60_000]);
+        for _ in 0..4_000 {
+            data.extend(1u16.to_le_bytes());
+            data.extend(REPEAT_MARKER.to_le_bytes());
+        }
+        let mut body = 4_001u32.to_le_bytes().to_vec();
+        body.push(0);
+        body.extend(0u32.to_le_bytes());
+        body.extend(0u32.to_le_bytes());
+        body.extend(data);
+        let mut file = header();
+        file.extend(block(0x80, &body));
+        assert!(parse(&file).unwrap_err().contains("too large"));
+        // A frame count the data cannot hold is refused before anything is allocated for it.
+        let mut body = u32::MAX.to_le_bytes().to_vec();
+        body.push(0);
+        body.extend(0u32.to_le_bytes());
+        body.extend(0u32.to_le_bytes());
+        body.extend([0u8; 8]);
+        let mut file = header();
+        file.extend(block(0x80, &body));
+        assert!(parse(&file).unwrap_err().contains("more frames"));
     }
 
     #[test]
