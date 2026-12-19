@@ -249,9 +249,15 @@ impl Replay {
                 Some(Block::Input { frames }) => {
                     self.frames = frames.into();
                     if let Some(frame) = self.frames.pop_front() {
-                        self.current = Some(frame);
+                        // A first frame of no instructions is the frame interrupt waiting at the snapshot.
+                        let waiting = frame.fetches == 0 && frame.ins.is_empty();
                         self.read = 0;
                         self.fetched = 0;
+                        if waiting {
+                            self.current = self.frames.pop_front();
+                            return Next::Interrupt;
+                        }
+                        self.current = Some(frame);
                         return Next::Running;
                     }
                 }
@@ -275,6 +281,160 @@ impl Replay {
             }
         }
     }
+}
+
+/// What a recording is made of: one snapshot and the frames run from it. A load or a reset in the middle starts
+/// the next segment (the file then holds several snapshot and input blocks, which the format allows).
+#[derive(Debug, Clone)]
+struct Segment {
+    extension: String,
+    data: Vec<u8>,
+    frames: Vec<Frame>,
+}
+
+/// An input recording being made: the other half of `Replay`. The machine hands it the instruction fetches, the
+/// values every `IN` returned and the frame ends, and `finish` writes the RZX file.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Recorder {
+    segments: Vec<Segment>,
+    /// Instruction fetches in the frame being recorded.
+    fetched: u32,
+    ins: Vec<u8>,
+    /// Bytes the frames hold so far (the replay refuses a file past `MAX_DECOMPRESSED`).
+    size: u64,
+    /// Set when the recording stopped growing: too many fetches or port reads in one frame, or too large a file.
+    pub(crate) error: Option<String>,
+}
+
+impl Recorder {
+    /// Starts a segment from this snapshot. A frame that was running is closed first (its interrupt did not happen,
+    /// but the replay of it then ends where the recording did).
+    pub(crate) fn begin_segment(&mut self, extension: &str, data: Vec<u8>) {
+        self.close_partial_frame();
+        self.segments.push(Segment {
+            extension: extension.to_string(),
+            data,
+            frames: Vec::new(),
+        });
+    }
+
+    /// Same counting as `Replay::count_fetches`: R's seven-bit change, minus the interrupt acknowledge.
+    pub(crate) fn count_fetches(&mut self, r_before: u8, r_after: u8, acknowledged: bool) {
+        let delta = u32::from(r_after.wrapping_sub(r_before) & 0x7F);
+        self.fetched += delta.saturating_sub(u32::from(acknowledged));
+    }
+
+    /// An `IN` returned `value`.
+    pub(crate) fn record_in(&mut self, value: u8) {
+        if self.error.is_none() {
+            self.ins.push(value);
+        }
+    }
+
+    /// The frame interrupt happens (or would, with interrupts disabled): the frame so far is complete.
+    pub(crate) fn end_frame(&mut self) {
+        let fetched = std::mem::take(&mut self.fetched);
+        let ins = std::mem::take(&mut self.ins);
+        let Some(segment) = self.segments.last_mut() else {
+            return;
+        };
+        if self.error.is_some() {
+            return;
+        }
+        let Ok(fetches) = u16::try_from(fetched) else {
+            self.error = Some(
+                "a frame ran more than 65535 instructions: the recording stopped here".to_string(),
+            );
+            return;
+        };
+        if ins.len() >= usize::from(REPEAT_MARKER) {
+            self.error =
+                Some("a frame read more than 65534 ports: the recording stopped here".to_string());
+            return;
+        }
+        self.size += 4 + ins.len() as u64;
+        if self.size > MAX_DECOMPRESSED {
+            self.error = Some("the recording grew past 128 MiB and stopped here".to_string());
+            return;
+        }
+        segment.frames.push(Frame { fetches, ins });
+    }
+
+    /// The recording stops or restarts mid-frame: what ran since the last interrupt is kept as a last frame, unless
+    /// nothing ran.
+    fn close_partial_frame(&mut self) {
+        if self.fetched > 0 || !self.ins.is_empty() {
+            self.end_frame();
+        }
+        self.fetched = 0;
+        self.ins.clear();
+    }
+
+    /// Closes the frame in progress and writes the RZX file.
+    pub(crate) fn finish(mut self) -> Result<Vec<u8>, String> {
+        self.close_partial_frame();
+        let mut file = b"RZX!".to_vec();
+        file.extend([0, 13]);
+        file.extend(0u32.to_le_bytes());
+        // Creator information block (0x10): name, version, no custom data.
+        let mut creator = [0u8; 24];
+        creator[..10].copy_from_slice(b"RetroClawd");
+        creator[20..22].copy_from_slice(&0u16.to_le_bytes());
+        creator[22..24].copy_from_slice(&1u16.to_le_bytes());
+        file.extend(block(0x10, &creator));
+        let mut frames_written = 0usize;
+        for segment in &self.segments {
+            if segment.frames.is_empty() {
+                continue;
+            }
+            frames_written += segment.frames.len();
+            let mut snap = 2u32.to_le_bytes().to_vec(); // flags: compressed
+            let mut ext = [0u8; 4];
+            for (slot, b) in ext.iter_mut().zip(segment.extension.bytes().take(3)) {
+                *slot = b.to_ascii_uppercase();
+            }
+            snap.extend(ext);
+            snap.extend((segment.data.len() as u32).to_le_bytes());
+            snap.extend(deflate(&segment.data)?);
+            file.extend(block(0x30, &snap));
+
+            let mut data = Vec::new();
+            for (i, frame) in segment.frames.iter().enumerate() {
+                data.extend(frame.fetches.to_le_bytes());
+                if i > 0 && !frame.ins.is_empty() && segment.frames[i - 1].ins == frame.ins {
+                    data.extend(REPEAT_MARKER.to_le_bytes());
+                } else {
+                    data.extend((frame.ins.len() as u16).to_le_bytes());
+                    data.extend(&frame.ins);
+                }
+            }
+            let mut input = (segment.frames.len() as u32).to_le_bytes().to_vec();
+            input.push(0); // reserved
+            input.extend(0u32.to_le_bytes()); // T-states at the start: not used
+            input.extend(2u32.to_le_bytes()); // flags: compressed
+            input.extend(deflate(&data)?);
+            file.extend(block(0x80, &input));
+        }
+        if frames_written == 0 {
+            return Err("nothing was recorded: no frame was completed".to_string());
+        }
+        Ok(file)
+    }
+}
+
+fn block(id: u8, body: &[u8]) -> Vec<u8> {
+    let mut b = vec![id];
+    b.extend(((body.len() + 5) as u32).to_le_bytes());
+    b.extend(body);
+    b
+}
+
+fn deflate(data: &[u8]) -> Result<Vec<u8>, String> {
+    use std::io::Write;
+    let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+    z.write_all(data)
+        .and_then(|()| z.finish())
+        .map_err(|e| format!("compressing the recording failed: {e}"))
 }
 
 #[cfg(test)]
@@ -521,5 +681,137 @@ mod tests {
         );
         r.count_fetches(0, 1, false);
         assert!(matches!(r.next(), Next::Finished));
+    }
+
+    #[test]
+    fn a_recording_is_written_so_that_the_parser_reads_back_the_same_frames() {
+        let mut r = Recorder::default();
+        r.begin_segment("szx", vec![1, 2, 3, 4]);
+        for (fetches, ins) in [
+            (10u32, vec![1u8, 2]),
+            (7, vec![1, 2]),
+            (7, vec![]),
+            (3, vec![9]),
+        ] {
+            r.count_fetches(0, fetches as u8, false);
+            for b in ins {
+                r.record_in(b);
+            }
+            r.end_frame();
+        }
+        let file = r.finish().unwrap();
+        let blocks = parse(&file).unwrap();
+        assert_eq!(
+            blocks[0],
+            Block::Snapshot {
+                extension: "szx".to_string(),
+                data: vec![1, 2, 3, 4]
+            }
+        );
+        let Block::Input { frames } = &blocks[1] else {
+            panic!("an input block follows")
+        };
+        assert_eq!(
+            frames,
+            &[
+                Frame {
+                    fetches: 10,
+                    ins: vec![1, 2]
+                },
+                Frame {
+                    fetches: 7,
+                    ins: vec![1, 2]
+                },
+                Frame {
+                    fetches: 7,
+                    ins: vec![]
+                },
+                Frame {
+                    fetches: 3,
+                    ins: vec![9]
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn the_second_of_two_equal_frames_is_written_as_the_repeat_marker() {
+        let mut r = Recorder::default();
+        r.begin_segment("z80", vec![0]);
+        for _ in 0..2 {
+            r.record_in(5);
+            r.end_frame();
+        }
+        let file = r.finish().unwrap();
+        // Find the input block and read its (inflated) data: frame 1 is 4 + 1 bytes, frame 2 the 4-byte marker.
+        let at = file.iter().position(|&b| b == 0x80).unwrap();
+        let mut data = Vec::new();
+        flate2::read::ZlibDecoder::new(&file[at + 18..])
+            .read_to_end(&mut data)
+            .unwrap();
+        assert_eq!(data.len(), 5 + 4);
+        assert_eq!(&data[7..9], &REPEAT_MARKER.to_le_bytes());
+    }
+
+    #[test]
+    fn a_load_in_the_middle_starts_a_second_snapshot_and_input_block() {
+        let mut r = Recorder::default();
+        r.begin_segment("szx", vec![1]);
+        r.end_frame();
+        r.begin_segment("szx", vec![2]);
+        r.end_frame();
+        let blocks = parse(&r.finish().unwrap()).unwrap();
+        assert_eq!(blocks.len(), 4);
+        assert!(matches!(&blocks[2], Block::Snapshot { data, .. } if data == &[2]));
+    }
+
+    #[test]
+    fn a_recording_with_no_completed_frame_is_refused() {
+        let mut r = Recorder::default();
+        r.begin_segment("szx", vec![1]);
+        assert!(r.finish().is_err());
+    }
+
+    #[test]
+    fn a_frame_past_the_16_bit_counters_stops_the_recording_with_a_message() {
+        let mut r = Recorder::default();
+        r.begin_segment("szx", vec![1]);
+        r.end_frame();
+        r.fetched = 70_000;
+        r.end_frame();
+        assert!(r.error.as_deref().unwrap().contains("65535"));
+        let mut r = Recorder::default();
+        r.begin_segment("szx", vec![1]);
+        r.ins = vec![0; 65_535];
+        r.end_frame();
+        assert!(r.error.as_deref().unwrap().contains("65534"));
+    }
+
+    #[test]
+    fn a_first_frame_of_no_instructions_raises_the_interrupt_before_the_first_instruction() {
+        let blocks = vec![
+            Block::Snapshot {
+                extension: "szx".to_string(),
+                data: vec![],
+            },
+            Block::Input {
+                frames: vec![
+                    Frame {
+                        fetches: 0,
+                        ins: vec![],
+                    },
+                    Frame {
+                        fetches: 2,
+                        ins: vec![],
+                    },
+                ],
+            },
+        ];
+        let mut replay = Replay::new(blocks);
+        assert!(matches!(replay.next(), Next::Load { .. }));
+        assert!(matches!(replay.next(), Next::Interrupt));
+        assert!(matches!(replay.next(), Next::Running));
+        replay.count_fetches(0, 2, false);
+        assert!(matches!(replay.next(), Next::Finished));
     }
 }
