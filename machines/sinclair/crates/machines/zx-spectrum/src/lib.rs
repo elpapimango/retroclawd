@@ -1,6 +1,9 @@
 mod bus;
+mod ide;
 mod keyboard;
+mod mmc;
 mod save_state;
+pub mod storage;
 mod ulaplus;
 mod video;
 
@@ -115,7 +118,6 @@ pub enum JoystickType {
 /// A ZX Spectrum: a Z80 core, ROM/RAM per `Model`, a keyboard matrix, and
 /// video output (`render_frame`, decoded from the bitmap+attribute screen
 /// memory). No tape/sound yet either model.
-#[derive(Clone)]
 pub struct ZxSpectrum {
     cpu: Cpu,
     bus: ZxSpectrumBus,
@@ -226,6 +228,18 @@ impl ZxSpectrum {
     /// comment for the real chip-select protocol this enables.
     pub fn set_turbosound(&mut self, enabled: bool) {
         self.bus.set_turbosound(enabled);
+    }
+
+    /// Attaches a hard disk image to the +3e 8-bit IDE interface (ports with A4 low, register from
+    /// A8/A12/A13). The +3e ROMs with IDE support (`plus3e_sm8*`) use it. See `docs/disk-interface-facts.md`.
+    pub fn attach_ide(&mut self, store: Box<dyn storage::BlockStore>) {
+        self.bus.attach_ide(store);
+    }
+
+    /// Attaches an SD/MMC card image to a ZXMMC interface (ports `$1F` select, `$3F` SPI data). The
+    /// +3e ROMs with MMC support (`plus3e_mmc*`) use it.
+    pub fn attach_mmc(&mut self, store: Box<dyn storage::BlockStore>) {
+        self.bus.attach_mmc(store);
     }
 
     /// Fits or removes ULAplus (ports 0xBF3B and 0xFF3B, a 64-entry palette): see `ulaplus.rs`. Works on every
@@ -1275,6 +1289,7 @@ impl Machine for ZxSpectrum {
 
     fn reset(&mut self) {
         self.cpu = Cpu::new();
+        self.bus.reset_storage();
     }
 
     fn render_frame(&self) -> Option<(u32, u32, Vec<u8>)> {
@@ -1299,15 +1314,32 @@ impl Machine for ZxSpectrum {
     }
 
     fn save_state(&self) -> Vec<u8> {
-        bincode::serde::encode_to_vec(self.save_state(), bincode::config::standard())
-            .expect("SaveState has no types bincode can fail to encode")
+        let config = bincode::config::standard();
+        let mut bytes = bincode::serde::encode_to_vec(self.save_state(), config)
+            .expect("SaveState has no types bincode can fail to encode");
+        bytes.extend(
+            bincode::serde::encode_to_vec(self.bus.storage_state(), config)
+                .expect("StorageState has no types bincode can fail to encode"),
+        );
+        bytes
     }
 
     fn load_state(&mut self, bytes: &[u8]) -> Result<(), String> {
-        let (state, _): (save_state::SaveState, usize) =
-            bincode::serde::decode_from_slice(bytes, bincode::config::standard())
+        let config = bincode::config::standard();
+        let (state, used): (save_state::SaveState, usize) =
+            bincode::serde::decode_from_slice(bytes, config)
                 .map_err(|e| format!("failed to decode save state: {e}"))?;
-        self.load_state(state)
+        // States from before the storage devices end here.
+        let rest = &bytes[used..];
+        let storage = if rest.is_empty() {
+            save_state::StorageState::default()
+        } else {
+            bincode::serde::decode_from_slice::<save_state::StorageState, _>(rest, config)
+                .map_err(|e| format!("failed to decode the storage state: {e}"))?
+                .0
+        };
+        self.load_state(state)?;
+        self.bus.restore_storage_state(storage)
     }
 }
 
@@ -2328,5 +2360,104 @@ mod tests {
                 "expected pilot-tone pulse width (~2168T), got {width} in {widths:?}"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod storage_state_tests {
+    use super::*;
+    use crate::storage::MemStore;
+
+    fn ide_port(reg: u16) -> u16 {
+        ((reg & 1) << 8) | (((reg >> 1) & 1) << 12) | (((reg >> 2) & 1) << 13) | 0x000B
+    }
+
+    fn image() -> Vec<u8> {
+        (0..64 * 512).map(|i| (i * 7 + i / 512) as u8).collect()
+    }
+
+    fn machine() -> ZxSpectrum {
+        ZxSpectrum::new(vec![0; ROM_SIZE_2A3], Region::Pal, Model::Spectrum2A3)
+    }
+
+    #[test]
+    fn an_ide_read_stopped_half_way_goes_on_after_a_state_is_loaded() {
+        let img = image();
+        let mut a = machine();
+        a.attach_ide(Box::new(MemStore::new(img.clone(), false)));
+        a.bus.write_io(ide_port(1), 0x01);
+        a.bus.write_io(ide_port(7), 0xEF); // 8-bit transfers
+        a.bus.write_io(ide_port(6), 0xE0);
+        a.bus.write_io(ide_port(5), 0);
+        a.bus.write_io(ide_port(4), 0);
+        a.bus.write_io(ide_port(3), 5);
+        a.bus.write_io(ide_port(2), 1);
+        a.bus.write_io(ide_port(7), 0x20); // READ SECTORS, LBA 5
+        let first: Vec<u8> = (0..100).map(|_| a.bus.read_io(ide_port(0))).collect();
+        assert_eq!(first, img[5 * 512..5 * 512 + 100]);
+        let bytes = Machine::save_state(&a);
+
+        let mut b = machine();
+        b.attach_ide(Box::new(MemStore::new(img.clone(), false)));
+        Machine::load_state(&mut b, &bytes).unwrap();
+        let rest: Vec<u8> = (0..412).map(|_| b.bus.read_io(ide_port(0))).collect();
+        assert_eq!(rest, img[5 * 512 + 100..6 * 512]);
+    }
+
+    #[test]
+    fn an_mmc_block_read_stopped_half_way_goes_on_after_a_state_is_loaded() {
+        let img = image();
+        let mut a = machine();
+        a.attach_mmc(Box::new(MemStore::new(img.clone(), false)));
+        a.bus.write_io(0x001F, 0xFE); // select card 0
+        for b in [0x40u8, 0, 0, 0, 0, 0x95] {
+            a.bus.write_io(0x003F, b); // CMD0
+        }
+        for _ in 0..8 {
+            a.bus.read_io(0x003F);
+        }
+        for b in [0x40 | 17, 0, 0, 0x0A, 0, 0xFF] {
+            a.bus.write_io(0x003F, b); // CMD17, byte address 0xA00 = block 5
+        }
+        for _ in 0..50 {
+            a.bus.read_io(0x003F); // the response, the token and the first data bytes
+        }
+        let bytes = Machine::save_state(&a);
+        let mut b = machine();
+        b.attach_mmc(Box::new(MemStore::new(img.clone(), false)));
+        Machine::load_state(&mut b, &bytes).unwrap();
+        let mut data = Vec::new();
+        for i in 0..50 {
+            let rx = b.bus.read_io(0x003F);
+            assert_eq!(rx, a.bus.read_io(0x003F), "byte {i} after the state");
+            data.push(rx);
+        }
+        assert!(data.iter().any(|&v| v != 0xFF), "the block goes on");
+    }
+
+    #[test]
+    fn a_state_from_before_the_storage_devices_still_loads() {
+        let mut a = machine();
+        a.attach_ide(Box::new(MemStore::new(image(), false)));
+        let mut bytes = Machine::save_state(&a);
+        let full = bytes.len();
+        let old =
+            bincode::serde::encode_to_vec(a.save_state(), bincode::config::standard()).unwrap();
+        assert!(full > old.len(), "the storage part follows the old state");
+        bytes.truncate(old.len());
+        let mut b = machine();
+        b.attach_ide(Box::new(MemStore::new(image(), false)));
+        Machine::load_state(&mut b, &bytes).unwrap();
+    }
+
+    #[test]
+    fn a_damaged_storage_part_is_refused() {
+        let mut a = machine();
+        a.attach_ide(Box::new(MemStore::new(image(), false)));
+        let mut bytes = Machine::save_state(&a);
+        bytes.truncate(bytes.len() - 3);
+        let mut b = machine();
+        b.attach_ide(Box::new(MemStore::new(image(), false)));
+        assert!(Machine::load_state(&mut b, &bytes).is_err());
     }
 }
