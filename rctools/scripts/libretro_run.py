@@ -301,6 +301,8 @@ class Frontend:
             if device == 4 and self.gun_port >= 0:  # RETRO_DEVICE_LIGHTGUN
                 x, y, trigger = self.gun
                 return {13: x, 14: y, 15: 0, 2: trigger & 1, 3: (trigger >> 1) & 1, 4: (trigger >> 2) & 1}.get(ident, 0)
+            if device == 5 and port == 0 and index == 0 and ident in (0, 1):  # RETRO_DEVICE_ANALOG, left stick: a paddle or sports pad
+                return self.axis[ident]
             if device == 3:  # RETRO_DEVICE_KEYBOARD: the key codes held now
                 return 1 if ident in self.keys_down else 0
             if device == 2 and port == self.mouse_port:  # RETRO_DEVICE_MOUSE
@@ -316,6 +318,7 @@ class Frontend:
         self.gun = (0, 0, 0)
         self.mouse_delta = [0, 0]
         self.mouse_buttons = 0
+        self.axis = [0, 0]
         self.callbacks = (env, video, audio, audio_batch, poll, state)
         self.core.retro_set_environment(env)
         self.core.retro_set_video_refresh(video)
@@ -411,6 +414,8 @@ def main():
                     help="START:END: the gun's trigger is down from frame START until frame END (with --gun)")
     ap.add_argument("--mouse", action="append", default=[],
                     help="FRAME:DX,DY[:lrm]: the mouse moves by DX,DY during that frame; letters l r m hold buttons then")
+    ap.add_argument("--axis", action="append", default=[],
+                    help="FRAME:X[,Y]: from that frame the analog stick of port 1 (a paddle or sports pad device) is at X,Y (-32768..32767)")
     ap.add_argument("--no-game", action="store_true", help="start the core without content (a machine that boots on its own)")
     ap.add_argument("--type", action="append", default=[], help="FRAME:TEXT: type TEXT on the keyboard from frame FRAME")
     ap.add_argument("--symbols", choices=["us", "raw"], default="us",
@@ -466,6 +471,11 @@ def main():
         dx, dy = (int(v) for v in parts[1].split(","))
         letters = parts[2] if len(parts) > 2 else ""
         mouse_at[int(parts[0])] = (dx, dy, ("l" in letters) | ("r" in letters) << 1 | ("m" in letters) << 2)
+    axis_at = []
+    for a in args.axis:
+        f, v = a.split(':')
+        xy = [int(c) for c in v.split(',')]
+        axis_at.append((int(f), xy + [0] * (2 - len(xy))))
     steps = parse_input(args.input)
     frame_at = {int(s.split(":", 1)[0]): s.split(":", 1)[1] for s in args.frame_at}
     ram_at = {int(s.split(":", 1)[0]): s.split(":", 1)[1] for s in args.ram_at}
@@ -485,6 +495,9 @@ def main():
         for frame, mask in steps:
             if frame <= n:
                 fe.pad = mask
+        for frame, xy in axis_at:
+            if frame <= n:
+                fe.axis = xy
         dx, dy, buttons = mouse_at.get(n, (0, 0, 0))
         fe.mouse_delta = [dx, dy]
         fe.mouse_buttons = buttons

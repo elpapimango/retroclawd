@@ -78,6 +78,19 @@ The pin assignment (TL trigger, TH sensor, both active low) is SMS Power's "Ligh
 - **L5 [O]** Both references light the sensor whatever the colour under it, even black. Real hardware needs a bright picture (no threshold is documented); we follow the references.
 - **Checked** in Shooting Gallery: a trigger pull starts the game and a shot hits the same bird as in Genesis Plus GX. Not checked with a real Light Phaser, and not in the window with a real mouse.
 
+## Paddle Control (2026-12-18)
+
+The Sega HPD-200, Japan only. Source for the protocol: SMS Power, "Paddle" page (https://www.smspower.org/Development/Paddle, read 2026-12-18) `[H]`;
+probes `scenarios/sms/paddle_probe.asm` and `paddle_read.asm` (the page's own read routine and its detection routine, written again) run in Genesis Plus GX
+1.7.4 as a black box (`libretro_run.py --device 0=261 --axis FRAME:X`).
+
+- **PD1 [H][O]** The position is 8 bits, 0 fully anti-clockwise, 255 fully clockwise, 128 the middle. It comes as two nibbles on the four direction lines (`$DC` bits 0-3 for port A). [O] The reference gives the low nibble first, the nibbles are the plain bits (not inverted), and the reference's position is `(axis + 32768) >> 8`.
+- **PD2 [H][O]** An internal clock in the paddle drives TR (`$DC` bit 5 for port A): TR low shows the low nibble, TR high the high nibble, with a 50 % duty cycle. A game finds the paddle by reading `$DC` 256 times and counting the reads with TR low (between `$60` and `$9F` means a paddle). [O] The reference gives 128 of 256, ours 131 with the read loop of `paddle_read.asm`.
+- **PD3 [H][O]** The fire button is the pad's button 1 (`$DC` bit 4), low when pressed. TH plays no part in the Japanese paddle: [O] the nibble in the reference changes with its own cadence whatever is written to `$3F`.
+- **PD4 [?]** The clock's rate is not documented. The reference toggles every third read of `$DC`, whatever the time between reads (probe `paddle_probe2.asm`); we toggle every 256 Z80 clocks, which a game's wait for TR sees at any speed and which keeps the detection count at about half.
+- **PD5 [?]** The export console's paddle (TH driven by the console to select the nibble) is not modelled; no export paddle game was available.
+- **Checked** with `paddle_read.asm` in both: the same detection, the same positions (00, 31, 80, CE, FF for axis -32768, -20000, 0, 20000, 32767 in the reference; ours 00, 38, 80, C8, FF for mouse steps of -70, -36, 0, 36, 70, which are the intended positions) and the same fire bit. Not checked with a game (none of the paddle games was on hand) or a real paddle. In the window the host mouse turns the knob (one step is two positions) and its left button fires; `--port1 paddle` or `--port2 paddle`, Master System only.
+
 ## Other mappers (2026-12-18)
 
 Source for all of them: SMS Power, "Mappers" page (https://www.smspower.org/Development/Mappers, read 2026-12-18) `[H]`. **None of them was run with a game or compared with a reference**: no Korean cartridge and no Ernie Els Golf was on hand (RomM platform 118 and `software/roms/sms` hold none), so the unit tests (`cart.rs`) only check that the code does what the page says. The Korean ones cannot be told from the Sega mapper by the ROM, so they are named with `--mapper korean|msx|nemesis|janggun` (`auto`, the default, finds the Sega and Codemasters ones).
@@ -106,4 +119,4 @@ Machine ids `sega-sg-1000` (short names `sg1000`, `sg`) and `sega-sc-3000` (`sc3
 
 ## Open
 
-- `[?]` Japan versus export TH readback; when in a line the picture is taken; wait states on mapper access; YM2413 FM unit; Codemasters cartridge RAM; Korean mappers; H counter latched only on `$3F` writes.
+- `[?]` Japan versus export TH readback; when in a line the picture is taken; wait states on mapper access; YM2413 FM unit; the Sports Pad (trackball); the export paddle; Codemasters cartridge RAM; Korean mappers; H counter latched only on `$3F` writes.
