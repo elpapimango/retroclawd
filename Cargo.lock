@@ -8525,6 +8525,7 @@ version = "0.1.0"
 dependencies = [
  "ay-3-8910",
  "bincode",
+ "flate2",
  "nec765",
  "rc-dsk",
  "rc-machine",

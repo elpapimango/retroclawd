@@ -352,6 +352,8 @@ pub(crate) enum EmuCommand {
     StateSlot(i8),
     /// Hold-to-run-faster on/off.
     FastForward(bool),
+    /// Hold-to-rewind on/off (`--rewind`): while held, the machine steps back through its recent past.
+    Rewind(bool),
     /// A file dialog (or its in-app prompt) is open (`true`) or done
     /// (`false`): the machine holds still and is silent meanwhile, like a
     /// pause the player did not ask for, and a real pause is not undone by it.
@@ -454,6 +456,8 @@ pub(crate) struct MediaSettings {
     /// What was loaded, as a file-name friendly stem (`host_files::game_stem`): screenshots and quick-save states are named
     /// `<machine>-<game>-...` so two games on one machine keep separate slots. `None` when nothing was loaded.
     pub(crate) game: Option<String>,
+    /// `--rewind SECONDS`: how far back the rewind hotkey can go (0 = off, nothing is recorded).
+    pub(crate) rewind_seconds: u32,
 }
 
 /// Short messages for the player ("State saved: slot 2", "Paused", errors),
@@ -490,6 +494,66 @@ pub(crate) struct HostControl {
     pub(crate) recording_flag: Arc<AtomicBool>,
     /// Finished recordings `ffmpeg` is still encoding; waited for when the machine is closed.
     encoding: Vec<JoinHandle<()>>,
+    /// The recent past kept for the rewind hotkey (off when `--rewind` is 0).
+    rewind: Rewind,
+}
+
+/// Ticks between two saved states while rewind is on: ten a second at 50-60 Hz.
+const REWIND_EVERY_TICKS: u32 = 6;
+/// The most memory the saved states may take, whatever `--rewind` asks for.
+const REWIND_MAX_BYTES: usize = 512 * 1024 * 1024;
+
+/// A ring of saved machine states. While the rewind key is held each tick restores the newest one and drops it, so
+/// the machine runs backwards six frames a tick; it is kept apart from run-ahead (which only clones) and from the
+/// states written to disk.
+#[derive(Debug, Default)]
+struct Rewind {
+    ring: VecDeque<Vec<u8>>,
+    /// How many states fit (seconds asked for x ten); 0 = rewind is off.
+    capacity: usize,
+    bytes: usize,
+    ticks: u32,
+    holding: bool,
+}
+
+impl Rewind {
+    fn new(seconds: u32) -> Self {
+        Rewind {
+            capacity: seconds as usize * 10,
+            ..Rewind::default()
+        }
+    }
+
+    /// Counts a tick and says whether this one should be saved.
+    fn due(&mut self) -> bool {
+        if self.capacity == 0 {
+            return false;
+        }
+        self.ticks += 1;
+        if self.ticks < REWIND_EVERY_TICKS {
+            return false;
+        }
+        self.ticks = 0;
+        true
+    }
+
+    fn push(&mut self, state: Vec<u8>) {
+        self.bytes += state.len();
+        self.ring.push_back(state);
+        while self.ring.len() > self.capacity
+            || (self.bytes > REWIND_MAX_BYTES && self.ring.len() > 1)
+        {
+            if let Some(old) = self.ring.pop_front() {
+                self.bytes -= old.len();
+            }
+        }
+    }
+
+    fn pop(&mut self) -> Option<Vec<u8>> {
+        let state = self.ring.pop_back()?;
+        self.bytes -= state.len();
+        Some(state)
+    }
 }
 
 /// A window recording: an AVI written as the frames are shown (`ffmpeg` makes an MP4 of it at the end).
@@ -537,6 +601,7 @@ impl HostControl {
             recording: None,
             recording_flag: Arc::new(AtomicBool::new(false)),
             encoding: Vec::new(),
+            rewind: Rewind::new(media.rewind_seconds),
             media,
             run_ahead_frames,
             machine_id: file_tag,
@@ -551,6 +616,33 @@ impl HostControl {
 
     fn say(&self, message: impl Into<String>) {
         post_message(&self.messages, message);
+    }
+
+    /// Saves the state for the rewind ring when one is due (called after each stepped tick).
+    fn rewind_capture(&mut self, machine: &HostedMachine) {
+        if self.rewind.due() {
+            let state = machine.save_state();
+            if !state.is_empty() {
+                self.rewind.push(state);
+            }
+        }
+    }
+
+    /// While the rewind key is held and a state is saved: restores the newest one instead of running the machine.
+    /// Returns whether it did, so the caller skips the normal step.
+    fn rewind_step(&mut self, machine: &mut HostedMachine) -> bool {
+        if !self.rewind.holding {
+            return false;
+        }
+        let Some(state) = self.rewind.pop() else {
+            return false;
+        };
+        if let Err(error) = machine.load_state(&state) {
+            self.say(format!("Rewind failed: {error}"));
+            self.rewind = Rewind::new(0);
+            return false;
+        }
+        true
     }
 
     /// Carries out one command. Returns `true` if the machine's picture or
@@ -603,6 +695,13 @@ impl HostControl {
             EmuCommand::TogglePause => {
                 self.paused = !self.paused;
                 self.say(if self.paused { "Paused" } else { "Resumed" });
+                false
+            }
+            EmuCommand::Rewind(on) => {
+                self.rewind.holding = on && self.rewind.capacity > 0;
+                if on && self.rewind.capacity == 0 {
+                    self.say("Rewind is off: start with --rewind SECONDS");
+                }
                 false
             }
             EmuCommand::FastForward(on) => {
@@ -1118,6 +1217,8 @@ fn tick(
                 dbg.execute_step_instruction(m);
             }
         }
+    } else if control.rewind_step(m) {
+        // An earlier state was restored; the machine does not run this tick.
     } else {
         // Scoped tightly around just the step loop -- this is the part
         // meant to be measured in Tracy, not the audio/frame/debug work
@@ -1132,12 +1233,17 @@ fn tick(
         }
         #[cfg(not(feature = "debug"))]
         advance_one_frame(m, |_| false);
+        control.rewind_capture(m);
     }
     let step_elapsed = step_start.elapsed();
 
     let audio_start = Instant::now();
     if !is_paused {
-        let samples = m.drain_audio();
+        let mut samples = m.drain_audio();
+        // The sound of a machine running backwards is noise: dropped while the rewind key is held.
+        if control.rewind.holding {
+            samples.clear();
+        }
         if !control.fast_forward
             && let Some(rec) = control.recording.as_mut()
         {
@@ -1946,6 +2052,63 @@ mod tests {
 
     fn blank_disk() -> Vec<u8> {
         dsk::Disk::new(1).to_bytes()
+    }
+
+    #[test]
+    fn the_rewind_ring_keeps_only_what_the_seconds_asked_for_and_gives_the_newest_back_first() {
+        let mut ring = Rewind::new(1); // ten states
+        for n in 0..15u8 {
+            ring.push(vec![n; 4]);
+        }
+        assert_eq!(ring.ring.len(), 10);
+        assert_eq!(ring.pop(), Some(vec![14; 4]));
+        assert_eq!(ring.pop(), Some(vec![13; 4]));
+        assert_eq!(ring.bytes, 8 * 4);
+        let mut off = Rewind::new(0);
+        assert!(!(0..100).any(|_| off.due()), "off: nothing is ever due");
+        let mut on = Rewind::new(1);
+        let due: Vec<bool> = (0..REWIND_EVERY_TICKS * 2).map(|_| on.due()).collect();
+        assert_eq!(due.iter().filter(|&&d| d).count(), 2);
+    }
+
+    #[test]
+    fn holding_rewind_puts_the_machine_back_in_an_earlier_state() {
+        let mut rig = Rig::new(MediaSettings {
+            rewind_seconds: 2,
+            ..MediaSettings::default()
+        });
+        let mut at = Vec::new();
+        for frame in 0..REWIND_EVERY_TICKS * 3 {
+            advance_one_frame(&mut rig.machine, |_| false);
+            rig.control.rewind_capture(&rig.machine);
+            if (frame + 1) % REWIND_EVERY_TICKS == 0 {
+                at.push(rig.machine.registers());
+            }
+        }
+        assert_eq!(at.len(), 3);
+        assert_ne!(at[0], at[2], "the stub machine moves");
+        // Not held: nothing is restored.
+        assert!(!rig.control.rewind_step(&mut rig.machine));
+        rig.apply(EmuCommand::Rewind(true));
+        // The newest saved state is the one at the last capture, then one earlier, then the first.
+        assert!(rig.control.rewind_step(&mut rig.machine));
+        assert_eq!(rig.machine.registers(), at[2]);
+        assert!(rig.control.rewind_step(&mut rig.machine));
+        assert_eq!(rig.machine.registers(), at[1]);
+        assert!(rig.control.rewind_step(&mut rig.machine));
+        assert_eq!(rig.machine.registers(), at[0]);
+        assert!(
+            !rig.control.rewind_step(&mut rig.machine),
+            "the past is used up"
+        );
+    }
+
+    #[test]
+    fn the_rewind_key_without_the_option_says_so_and_does_nothing() {
+        let mut rig = Rig::new(MediaSettings::default());
+        rig.apply(EmuCommand::Rewind(true));
+        assert_eq!(rig.said(), ["Rewind is off: start with --rewind SECONDS"]);
+        assert!(!rig.control.rewind_step(&mut rig.machine));
     }
 
     #[test]

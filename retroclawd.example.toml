@@ -159,6 +159,7 @@ quick_load = "shift+KC_F12"
 # state_slot_next = "shift+KC_F10"
 # state_slot_prev = "none"
 # fast_forward = "KC_SCRL"     # hold: run faster, also speeds up tape loading
+# rewind = "shift+KC_SCRL"     # hold: run backwards (start with --rewind SECONDS)
 shader_next = "ctrl+KC_F11"
 # shader_prev = "none"
 quit = "ctrl+KC_F12"

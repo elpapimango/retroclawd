@@ -600,6 +600,8 @@ fn load_snapshot_bytes(
             let snapshot = szx_snapshot::parse(bytes).map_err(|e| e.to_string())?;
             record.machine.load_szx_snapshot(snapshot)
         }
+        // An input recording to replay, not a snapshot: it loads its own snapshot first.
+        "rzx" => record.machine.start_rzx(bytes),
         other => Err(format!(
             "unsupported snapshot extension for zx-spectrum adapter: .{other} (expected .z80, .sna, or .szx)"
         )),

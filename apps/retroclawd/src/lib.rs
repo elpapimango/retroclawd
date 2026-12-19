@@ -933,6 +933,12 @@ struct CommonArgs {
     #[arg(long, default_value_t = 0, conflicts_with = "headless")]
     run_ahead: u32,
 
+    /// Keep this many seconds of the machine's recent past so the `rewind` hotkey (Shift+Scroll Lock, held) can run it
+    /// backwards. `0` (default) keeps nothing and costs nothing. It saves a machine state ten times a second, so it uses
+    /// memory (a few MB a second on the larger machines; capped at 512 MB). GUI-only.
+    #[arg(long, default_value_t = 0, conflicts_with = "headless")]
+    rewind: u32,
+
     /// The file format of a recording made in the window (the record hotkey): `avi` (default) or `mp4`,
     /// which needs `ffmpeg` on PATH and is smaller.
     #[arg(long, value_enum, default_value_t, conflicts_with = "headless")]
@@ -1448,6 +1454,7 @@ const HELP_SECTIONS: &[(&str, &[&str])] = &[
             "bezel",
             "no_border",
             "run_ahead",
+            "rewind",
             "record_format",
         ],
     ),
@@ -3345,6 +3352,7 @@ pub fn run() -> ExitCode {
                     .or(args.cartridge.as_deref())
                     .and_then(host_files::game_stem),
                 record_mp4: false,
+                rewind_seconds: 0,
             },
             args.at.clone(),
         );
@@ -3384,6 +3392,7 @@ pub fn run() -> ExitCode {
                 .or(args.cartridge.as_deref())
                 .and_then(host_files::game_stem),
             record_mp4: args.record_format == RecordFormat::Mp4,
+            rewind_seconds: args.rewind,
         };
         app_settings.dialogs = dialogs::DialogSettings {
             machine_id: resolved.machine_id.clone(),
