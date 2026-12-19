@@ -2,8 +2,8 @@
 //! (`sound`) and the gamepads (`pads`), turns the window's events into `host::input` types and runs the shared key, hotkey and
 //! pad routing (`gui::keys`, `gui::hotkeys`, `gui::pads`) once a frame, exactly as the Bevy systems do.
 //!
-//! The debug overlay (`--show-overlay`, the `overlay` and `version` hotkeys) is drawn as a bitmap-font sprite. Not in this front
-//! end yet: `--run`'s auto-typing (it says so when asked for).
+//! The debug overlay (`--show-overlay`, the `overlay` and `version` hotkeys) is drawn as a bitmap-font sprite, and `--run` types
+//! its start-up keys (`gui::autorun`).
 
 mod gfx;
 mod pads;
@@ -33,6 +33,7 @@ use super::prompt::PromptRes;
 use super::toast::ToastRes;
 use super::overlay_state::{self, OverlayStateRes};
 use super::present::{Mode, PresentChoice};
+use super::autorun::AutoRunState;
 use super::{AutoRunProfile, OverlayPanels, bezel, layout, shader};
 use crate::AppSettings;
 use crate::adapter_bridge::HostedMachine;
@@ -70,9 +71,6 @@ pub(crate) fn run_gui(
         machine.frame_hz(),
         machine.clock_hz()
     );
-    if auto_run_profile.is_some() {
-        eprintln!("--run: this front end does not type the start-up keys yet");
-    }
 
     let debugger_enabled = !debugger_list.is_empty();
     #[cfg(feature = "debug")]
@@ -168,6 +166,7 @@ pub(crate) fn run_gui(
         max_fps,
         dirty: true,
         last_redraw: Instant::now(),
+        auto_run: auto_run_profile.map(AutoRunState::new),
         overlay,
         debug_snapshot: handle.debug_snapshot.clone(),
         overlay_frames: 0,
@@ -237,6 +236,8 @@ struct Player {
     /// The window needs drawing for a reason other than a new frame (resized, focus).
     dirty: bool,
     last_redraw: Instant,
+    /// `--run`: the keys typed at start-up.
+    auto_run: Option<AutoRunState>,
     overlay: OverlayStateRes,
     debug_snapshot: crate::emu_thread::DebugSnapshotHandle,
     /// Pictures drawn and time spent since the overlay's text was last made (its FPS line), and the time since then.
@@ -445,6 +446,9 @@ impl Player {
             .route(&self.keyboard, &self.hotkey_state, &self.logical)
         {
             let _ = self.input_tx.send(event);
+        }
+        if let Some(auto_run) = self.auto_run.as_mut() {
+            auto_run.step(dt, Some(&self.debug_snapshot), &self.input_tx, &self.router);
         }
         self.send_mouse();
         paste::paste_typing_step(
