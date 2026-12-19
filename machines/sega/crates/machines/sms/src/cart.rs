@@ -2,7 +2,9 @@
 //!
 //! The Sega mapper has three bank registers at `$FFFD-$FFFF` (slot 0 from `$0400`, slot 1, slot 2) and a control register at
 //! `$FFFC` that puts cartridge RAM in slot 2. The first 1 KB of ROM is never banked. The Codemasters mapper takes the bank
-//! numbers from writes to `$0000`, `$4000` and `$8000` and banks all of slot 0.
+//! numbers from writes to `$0000`, `$4000` and `$8000` and banks all of slot 0; a write to `$4000` with bit 7 set also puts 8 KB
+//! of cartridge RAM at `$A000` (Ernie Els Golf, fact M6). Four Korean mappers (facts M7-M10) are chosen by the `mapper` option:
+//! nothing in a ROM tells them apart from the Sega mapper.
 
 use crate::eeprom::Eeprom;
 use serde::{Deserialize, Serialize};
@@ -44,6 +46,30 @@ pub fn gg_cart_runs_in_sms_mode(rom: &[u8]) -> bool {
 pub enum Mapper {
     Sega,
     Codemasters,
+    /// One register at `$A000` banks slot 2; slots 0 and 1 are fixed (Run! Dodgeball King).
+    Korean,
+    /// Four 8 KB bank registers at `$0000-$0003`; the first 16 KB are fixed (Korean ports of MSX games).
+    Msx,
+    /// As `Msx`, but the last 8 KB bank of the ROM sits at `$0000` (Nemesis).
+    Nemesis,
+    /// 8 KB bank registers at `$4000`, `$6000`, `$8000`, `$A000`, 16 KB ones at `$FFFE`/`$FFFF`, and a flag that reads a bank
+    /// with its bits reversed (Janggun-ui Adeul).
+    Janggun,
+}
+
+impl Mapper {
+    /// The mapper a `mapper` option names.
+    pub fn named(name: &str) -> Option<Self> {
+        Some(match name {
+            "sega" => Self::Sega,
+            "codemasters" => Self::Codemasters,
+            "korean" => Self::Korean,
+            "msx" => Self::Msx,
+            "nemesis" => Self::Nemesis,
+            "janggun" => Self::Janggun,
+            _ => return None,
+        })
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -56,6 +82,9 @@ pub struct Cart {
     eeprom: Option<Eeprom>,
     banks: [u8; 3],
     control: u8,
+    /// The registers of the other mappers: Codemasters RAM on (`ext[0]` bit 0), the Korean bank (`ext[0]`), the four 8 KB banks
+    /// of the MSX, Nemesis and Janggun mappers (`ext[0..4]`).
+    ext: [u8; 4],
     /// The game has switched cartridge RAM into slot 2 at least once: only then does it get a save file.
     ram_used: bool,
 }
@@ -97,8 +126,79 @@ impl Cart {
             eeprom: EEPROM.contains(&crc).then(Eeprom::new),
             banks: [0, 1, 2],
             control: 0,
+            ext: [0; 4],
             ram_used: false,
         })
+    }
+
+    /// Uses a mapper chosen by the user instead of the one found, with that mapper's registers as at power on.
+    pub fn set_mapper(&mut self, mapper: Mapper) {
+        self.mapper = mapper;
+        self.banks = [0, 1, 2];
+        self.control = 0;
+        // 8 KB banks: `$8000`, `$A000`, `$4000`, `$6000` for the MSX mappers; `$4000`, `$6000`, `$8000`, `$A000` for Janggun
+        self.ext = match mapper {
+            Mapper::Msx | Mapper::Nemesis => [4, 5, 2, 3],
+            Mapper::Janggun => [2, 3, 4, 5],
+            Mapper::Korean => [2, 0, 0, 0],
+            _ => [0; 4],
+        };
+    }
+
+    /// The registers a state needs besides the common ones: `None` for the Sega mapper (nothing more to keep).
+    pub fn ext_state(&self) -> Option<[u8; 4]> {
+        (self.mapper != Mapper::Sega).then_some(self.ext)
+    }
+
+    /// Whether a state without these registers can still be loaded (an old Codemasters state has none: RAM off).
+    pub fn ext_optional(&self) -> bool {
+        self.mapper == Mapper::Codemasters
+    }
+
+    pub fn load_ext(&mut self, ext: [u8; 4]) {
+        self.ext = ext;
+    }
+
+    /// A byte of the ROM in 8 KB banks (banks past the end wrap as the 16 KB ones do).
+    fn rom8(&self, bank: u8, offset: usize) -> u8 {
+        let banks = self.pages * 2;
+        let mask = banks.next_power_of_two() - 1;
+        self.rom[(usize::from(bank) & mask) % banks * 0x2000 + offset]
+    }
+
+    /// A read through one of the four Korean mappers.
+    fn read_korean(&self, addr: u16) -> u8 {
+        let a = usize::from(addr);
+        match self.mapper {
+            Mapper::Korean => match addr {
+                0..=0x3FFF => self.rom[a],
+                0x4000..=0x7FFF => self.rom[self.page(1) * PAGE + a - 0x4000],
+                _ => self.rom[self.page(self.ext[0]) * PAGE + a - 0x8000],
+            },
+            Mapper::Msx | Mapper::Nemesis => match addr {
+                0..=0x1FFF if self.mapper == Mapper::Nemesis => {
+                    self.rom8(u8::MAX, a) // the last bank
+                }
+                0..=0x3FFF => self.rom8((a >> 13) as u8, a & 0x1FFF),
+                0x4000..=0x5FFF => self.rom8(self.ext[2], a & 0x1FFF),
+                0x6000..=0x7FFF => self.rom8(self.ext[3], a & 0x1FFF),
+                0x8000..=0x9FFF => self.rom8(self.ext[0], a & 0x1FFF),
+                _ => self.rom8(self.ext[1], a & 0x1FFF),
+            },
+            _ => match addr {
+                0..=0x3FFF => self.rom[a],
+                _ => {
+                    // Janggun: bits 0-5 pick the bank, bit 6 reverses the bits of what is read
+                    let reg = self.ext[(a - 0x4000) >> 13];
+                    let byte = self.rom8(reg & 0x3F, a & 0x1FFF);
+                    if reg & 0x40 != 0 {
+                        byte.reverse_bits()
+                    } else {
+                        byte
+                    }
+                }
+            },
+        }
     }
 
     pub fn eeprom(&self) -> Option<&Eeprom> {
@@ -160,6 +260,18 @@ impl Cart {
         {
             return u8::from(e.sda());
         }
+        if matches!(
+            self.mapper,
+            Mapper::Korean | Mapper::Msx | Mapper::Nemesis | Mapper::Janggun
+        ) {
+            return self.read_korean(addr);
+        }
+        if self.mapper == Mapper::Codemasters
+            && self.ext[0] & 1 != 0
+            && (0xA000..0xC000).contains(&addr)
+        {
+            return self.ram[a - 0xA000];
+        }
         match addr {
             0..=0x03FF if self.mapper == Mapper::Sega => self.rom[a],
             0..=0x3FFF => self.rom[self.page(self.banks[0]) * PAGE + a],
@@ -186,12 +298,37 @@ impl Cart {
             }
         }
         match self.mapper {
-            Mapper::Codemasters => match addr {
-                0x0000 => self.banks[0] = value,
-                0x4000 => self.banks[1] = value,
-                0x8000 => self.banks[2] = value,
-                _ => {}
-            },
+            Mapper::Codemasters => {
+                if self.ext[0] & 1 != 0 && (0xA000..0xC000).contains(&addr) {
+                    self.ram[usize::from(addr) - 0xA000] = value;
+                    return;
+                }
+                match addr {
+                    0x0000 => self.banks[0] = value,
+                    0x4000 => {
+                        self.banks[1] = value;
+                        // bit 7 maps 8 KB of cartridge RAM over `$A000-$BFFF` (fact M6)
+                        self.ext[0] = value >> 7;
+                    }
+                    0x8000 => self.banks[2] = value,
+                    _ => {}
+                }
+            }
+            Mapper::Korean => {
+                if addr == 0xA000 {
+                    self.ext[0] = value;
+                }
+            }
+            Mapper::Msx | Mapper::Nemesis => {
+                if addr < 4 {
+                    self.ext[usize::from(addr)] = value;
+                }
+            }
+            Mapper::Janggun => {
+                if matches!(addr, 0x4000 | 0x6000 | 0x8000 | 0xA000) {
+                    self.ext[(usize::from(addr) - 0x4000) >> 13] = value;
+                }
+            }
             Mapper::Sega => {
                 if addr >= 0x8000 && self.control & 8 != 0 {
                     let i = usize::from(self.control & 4 != 0) * PAGE + usize::from(addr) - 0x8000;
@@ -204,6 +341,15 @@ impl Cart {
 
     /// A write into the mirror of work RAM at `$FFFC-$FFFF`, which the Sega mapper also sees.
     pub fn write_register(&mut self, addr: u16, value: u8) {
+        if self.mapper == Mapper::Janggun {
+            // 16 KB bank registers: the same banks as two 8 KB ones each (fact M10)
+            let pair = value.wrapping_mul(2) & 0x3E;
+            match addr {
+                0xFFFE => self.ext[..2].copy_from_slice(&[pair, pair + 1]),
+                0xFFFF => self.ext[2..].copy_from_slice(&[pair, pair + 1]),
+                _ => {}
+            }
+        }
         if self.mapper != Mapper::Sega {
             return;
         }
@@ -412,5 +558,115 @@ mod tests {
             Some((crate::Model::GameGear, crate::Region::Export))
         );
         assert_eq!(header_region(&rom(2)), None);
+    }
+
+    /// A ROM of `banks` 8 KB banks whose every byte is its bank number.
+    fn rom8k(banks: usize) -> Vec<u8> {
+        (0..banks).flat_map(|b| vec![b as u8; 0x2000]).collect()
+    }
+
+    fn codemasters(pages: usize) -> Cart {
+        let mut r = rom(pages);
+        r[0x7FE6] = 0x34;
+        r[0x7FE7] = 0x12;
+        r[0x7FE8] = 0xCC;
+        r[0x7FE9] = 0xED;
+        r[0x7FE3] = 0x07;
+        Cart::new(r).unwrap()
+    }
+
+    #[test]
+    fn a_write_to_4000_with_bit_7_puts_cartridge_ram_at_a000_on_the_codemasters_mapper() {
+        let mut c = codemasters(8);
+        assert_eq!(c.read(0xA000), 2, "ROM at power on");
+        c.write(0x4000, 0x80 | 3);
+        assert_eq!(c.read(0x4000), 3, "the low bits still bank slot 1");
+        assert_eq!(c.read(0x8000), 2, "$8000-$9FFF stays ROM");
+        c.write(0xA000, 0x5A);
+        c.write(0xBFFF, 0xA5);
+        assert_eq!((c.read(0xA000), c.read(0xBFFF)), (0x5A, 0xA5));
+        c.write(0x4000, 3);
+        assert_eq!(c.read(0xA000), 2, "bit 7 clear: the ROM is back");
+        c.write(0x4000, 0x83);
+        assert_eq!(c.read(0xA000), 0x5A, "and the RAM kept what it held");
+        assert!(c.battery_ram().is_none(), "the cartridge has no battery");
+    }
+
+    #[test]
+    fn the_korean_single_register_mapper_banks_slot_2_through_a000() {
+        let mut c = Cart::new(rom(8)).unwrap();
+        c.set_mapper(Mapper::Korean);
+        assert_eq!([c.read(0x0100), c.read(0x4000), c.read(0x8000)], [0, 1, 2]);
+        c.write(0xA000, 6);
+        assert_eq!(
+            [
+                c.read(0x0100),
+                c.read(0x4000),
+                c.read(0x8000),
+                c.read(0xBFFF)
+            ],
+            [0, 1, 6, 6]
+        );
+        c.write_register(0xFFFF, 3);
+        assert_eq!(c.read(0x8000), 6, "the Sega registers do nothing here");
+    }
+
+    #[test]
+    fn the_msx_mapper_has_four_8k_registers_at_0_to_3_and_a_fixed_first_16k() {
+        let mut c = Cart::new(rom8k(16)).unwrap();
+        c.set_mapper(Mapper::Msx);
+        assert_eq!([c.read(0x0000), c.read(0x2000), c.read(0x3FFF)], [0, 1, 1]);
+        for (reg, bank) in [(0u16, 9u8), (1, 10), (2, 11), (3, 12)] {
+            c.write(reg, bank);
+        }
+        // register 0 banks $8000, 1 banks $A000, 2 banks $4000, 3 banks $6000
+        assert_eq!(
+            [
+                c.read(0x8000),
+                c.read(0xA000),
+                c.read(0x4000),
+                c.read(0x6000)
+            ],
+            [9, 10, 11, 12]
+        );
+        assert_eq!([c.read(0x0000), c.read(0x2000)], [0, 1], "still fixed");
+    }
+
+    #[test]
+    fn nemesis_has_the_last_8k_bank_at_0000() {
+        let mut c = Cart::new(rom8k(16)).unwrap();
+        c.set_mapper(Mapper::Nemesis);
+        assert_eq!([c.read(0x0000), c.read(0x1FFF)], [15, 15]);
+        assert_eq!(c.read(0x2000), 1);
+        c.write(2, 7);
+        assert_eq!(c.read(0x4000), 7);
+    }
+
+    #[test]
+    fn janggun_banks_8k_at_a_time_and_reads_a_flagged_bank_bit_reversed() {
+        let mut r = rom8k(16);
+        r[3 * 0x2000] = 0b1100_0000;
+        let mut c = Cart::new(r).unwrap();
+        c.set_mapper(Mapper::Janggun);
+        assert_eq!(c.read(0x4000), 2, "bank 2 at $4000 at power on");
+        c.write(0x6000, 3);
+        assert_eq!(c.read(0x6000), 0b1100_0000);
+        c.write(0x6000, 3 | 0x40);
+        assert_eq!(c.read(0x6000), 0b0000_0011, "bit 6: the bits come reversed");
+        c.write(0xA000, 9);
+        assert_eq!(c.read(0xA000), 9);
+        // the 16 KB registers bank two 8 KB banks each
+        c.write_register(0xFFFE, 4);
+        assert_eq!([c.read(0x4000), c.read(0x6000)], [8, 9]);
+        c.write_register(0xFFFF, 5);
+        assert_eq!([c.read(0x8000), c.read(0xA000)], [10, 11]);
+    }
+
+    #[test]
+    fn a_mapper_is_named_by_its_option_value() {
+        for n in ["sega", "codemasters", "korean", "msx", "nemesis", "janggun"] {
+            assert!(Mapper::named(n).is_some(), "{n}");
+        }
+        assert_eq!(Mapper::named("auto"), None);
     }
 }
