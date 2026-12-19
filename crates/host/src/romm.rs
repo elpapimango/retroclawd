@@ -519,7 +519,7 @@ fn meta(client: &Client, item: Item) -> Result<Meta, String> {
         ));
     }
     let file_name = text(&value, name_key);
-    if file_name == "-" || file_name.contains(['/', '\\']) {
+    if !usable_file_name(&file_name) {
         return Err(format!(
             "{} has no usable file name on the server",
             item_label(item)
@@ -835,6 +835,24 @@ pub fn run_verb(args: &[String], out: &mut impl Write) -> Result<(), String> {
     }
 }
 
+/// A file name from the server is used as a name in the cache folder only if it is a plain single name: no separators, no
+/// drive or stream marker (`:`), no control characters, not `.` or `..`, no Windows device name, no trailing dot or space.
+pub fn usable_file_name(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or("").to_ascii_uppercase();
+    let device = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || ((stem.starts_with("COM") || stem.starts_with("LPT"))
+            && stem.len() == 4
+            && stem.as_bytes()[3].is_ascii_digit());
+    !name.is_empty()
+        && name != "-"
+        && name != "."
+        && name != ".."
+        && !name.contains(['/', '\\', ':'])
+        && !name.chars().any(char::is_control)
+        && !name.ends_with(['.', ' '])
+        && !device
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -872,5 +890,22 @@ mod tests {
         assert!(root.join("fw-2").exists());
         cache_remove(&["romm:fw/2".to_string()], &mut out).unwrap();
         assert!(!root.join("fw-2").exists());
+    }
+}
+
+#[cfg(test)]
+mod file_name_tests {
+    use super::usable_file_name;
+
+    #[test]
+    fn only_plain_single_names_are_used() {
+        for good in ["Aladdin (USA).md", "a.zip", "game 1.bin"] {
+            assert!(usable_file_name(good), "{good}");
+        }
+        for bad in [
+            "", "-", ".", "..", "a/b", "a\\b", "..\\x", "C:x", "a:stream", "nul", "NUL.txt", "com1", "lpt9.bin", "x.", "x ", "a\nb",
+        ] {
+            assert!(!usable_file_name(bad), "{bad:?}");
+        }
     }
 }

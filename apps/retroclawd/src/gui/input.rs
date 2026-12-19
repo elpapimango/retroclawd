@@ -6,7 +6,9 @@ use host::input::KeyCode;
 use bevy::input::mouse::{MouseMotion, MouseWheel};
 use bevy::prelude::*;
 
-use super::audio::{AudioControl, AudioControlRes};
+pub(crate) use super::autorun::AutoRunProfile;
+use super::audio::AudioControlRes;
+use super::audio_core::AudioControl;
 use super::debug_overlay::{DebugSnapshotRes, OverlayStateRes};
 use super::hotkeys::{Action, HotkeyState, Hotkeys, Trigger};
 use super::keys::{KeyRouter, LogicalKeys};
@@ -68,125 +70,11 @@ const CPC_TAPE_KEY_HOLD_REPEATS: usize = 4;
 /// measured minimum.
 const C64_LOAD_AUTORUN_FOLLOWUP_DELAY_MS: u64 = 2_000;
 
-pub(crate) fn stable_host_key_name(key: KeyCode) -> String {
-    let name = match key {
-        KeyCode::KeyA => "a",
-        KeyCode::KeyB => "b",
-        KeyCode::KeyC => "c",
-        KeyCode::KeyD => "d",
-        KeyCode::KeyE => "e",
-        KeyCode::KeyF => "f",
-        KeyCode::KeyG => "g",
-        KeyCode::KeyH => "h",
-        KeyCode::KeyI => "i",
-        KeyCode::KeyJ => "j",
-        KeyCode::KeyK => "k",
-        KeyCode::KeyL => "l",
-        KeyCode::KeyM => "m",
-        KeyCode::KeyN => "n",
-        KeyCode::KeyO => "o",
-        KeyCode::KeyP => "p",
-        KeyCode::KeyQ => "q",
-        KeyCode::KeyR => "r",
-        KeyCode::KeyS => "s",
-        KeyCode::KeyT => "t",
-        KeyCode::KeyU => "u",
-        KeyCode::KeyV => "v",
-        KeyCode::KeyW => "w",
-        KeyCode::KeyX => "x",
-        KeyCode::KeyY => "y",
-        KeyCode::KeyZ => "z",
-        KeyCode::Digit0 => "0",
-        KeyCode::Digit1 => "1",
-        KeyCode::Digit2 => "2",
-        KeyCode::Digit3 => "3",
-        KeyCode::Digit4 => "4",
-        KeyCode::Digit5 => "5",
-        KeyCode::Digit6 => "6",
-        KeyCode::Digit7 => "7",
-        KeyCode::Digit8 => "8",
-        KeyCode::Digit9 => "9",
-        KeyCode::ArrowLeft => "left",
-        KeyCode::ArrowRight => "right",
-        KeyCode::ArrowUp => "up",
-        KeyCode::ArrowDown => "down",
-        KeyCode::Space => "space",
-        KeyCode::Enter => "enter",
-        KeyCode::ShiftLeft => "shift_left",
-        KeyCode::ShiftRight => "shift_right",
-        KeyCode::Backspace => "backspace",
-        KeyCode::Escape => "escape",
-        KeyCode::Comma => "comma",
-        KeyCode::Period => "period",
-        KeyCode::Slash => "slash",
-        KeyCode::Semicolon => "semicolon",
-        KeyCode::CapsLock => "caps_lock",
-        KeyCode::Quote => "quote",
-        KeyCode::Minus => "minus",
-        KeyCode::Equal => "equal",
-        KeyCode::BracketLeft => "bracket_left",
-        KeyCode::BracketRight => "bracket_right",
-        KeyCode::Backslash => "backslash",
-        KeyCode::Backquote => "backquote",
-        KeyCode::F1 => "f1",
-        KeyCode::F2 => "f2",
-        KeyCode::F3 => "f3",
-        KeyCode::F4 => "f4",
-        KeyCode::F5 => "f5",
-        KeyCode::F6 => "f6",
-        KeyCode::F7 => "f7",
-        KeyCode::F8 => "f8",
-        KeyCode::F9 => "f9",
-        KeyCode::F10 => "f10",
-        KeyCode::F11 => "f11",
-        KeyCode::F12 => "f12",
-        _ => return format!("{key:?}").to_ascii_lowercase(),
-    };
-    name.to_string()
-}
-
 /// Channel the emu thread reads queued key events from -- see
 /// `emu_thread::tick`'s doc comment. `keyboard_input` below is the only
 /// system that sends into it.
 #[derive(Resource)]
 pub(crate) struct InputTxRes(pub(crate) Sender<(String, bool)>);
-
-/// Startup auto-run profiles, triggered by `--run` in GUI mode.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum AutoRunProfile {
-    /// Send Ctrl+small Enter, then small Enter
-    /// ("Press PLAY then any key").
-    CpcTape,
-    /// Type `RUN"DISC"` + Enter for a mounted disk.
-    CpcDisk,
-    /// Type `LOAD"*",8,1` + Enter for an attached `.d64`/`.d71`/`.d81`
-    /// (serviced near-instantly by `c64::C64`'s own IEC-level fast loader
-    /// trap regardless of which real disk geometry is attached -- see
-    /// `TODO.md`'s "drives and baseline media" section), then, after a
-    /// short follow-up delay, `RUN` + Enter.
-    C64Load,
-    /// Type `LOAD` + Enter for an attached `.tap` (serviced near-instantly by
-    /// `c64::C64`'s fast tape trap: a bare `LOAD` takes the next program on
-    /// the tape), then `RUN` + Enter like `C64Load`.
-    C64Tape,
-    /// Type bare `RUN` + Enter -- for a `.prg`/`.t64` program already
-    /// poked directly into memory (no LOAD statement needed at all, since
-    /// there's no real KERNAL LOAD/BASIC command involved for either
-    /// format -- see `c64-adapter`'s own `finish_basic_program_
-    /// load` doc comment for what already made this safe to `RUN`).
-    C64Run,
-    /// A VIC-20 `.prg`: the adapter loads it again at the prompt and links a BASIC program (option `run`); type `RUN` + Enter.
-    Vic20Run,
-    /// C128 mode with a `--true-drive` disk: type `RUN"*"` + Enter (BASIC 7
-    /// loads the first program and runs it).
-    C128Disk,
-    /// C128 mode, a `.prg` BASIC program already injected at `$1C01`: type
-    /// `RUN` + Enter.
-    C128Run,
-    /// C64 mode on the C128 with a `--true-drive` disk: `LOAD"*",8,1`, then
-    /// (once the slow real-drive load is over and the prompt is back) `RUN`.
-    C128C64Disk,
-}
 
 /// One key event in a scripted `AutoRunState` sequence -- either a real
 /// host key (resolved through the same keymap real keyboard input uses,
@@ -674,7 +562,7 @@ pub(crate) fn hotkey_input(
                 toast.push(super::paste::toggle(
                     &mut paste,
                     &router,
-                    &input_tx,
+                    &input_tx.0,
                     super::paste::clipboard_text,
                 ));
             }

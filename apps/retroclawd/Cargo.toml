@@ -12,7 +12,13 @@ winit = "0.30"
 cpal = "0.17"
 # Clipboard text for the paste hotkey (no image support needed).
 arboard = { version = "3.6", default-features = false, features = ["wayland-data-control"] }
-bevy = { version = "0.19", default-features = false, features = ["2d", "keyboard", "mouse", "bevy_ui", "bevy_text", "bevy_ui_render", "default_font", "bevy_audio"] }
+# Optional: the Bevy front end (feature `frontend-bevy`). Without it the program is the winit + wgpu front end only.
+bevy = { version = "0.19", default-features = false, features = ["2d", "keyboard", "mouse", "bevy_ui", "bevy_text", "bevy_ui_render", "default_font", "bevy_audio"], optional = true }
+glam = "0.32"
+gilrs = { version = "0.11", optional = true }
+pollster = { version = "0.4", optional = true }
+# The 8x8 bitmap font the wgpu front end draws its one-line messages with.
+font8x8 = { version = "0.3", default-features = false, features = ["std"], optional = true }
 tracing = "0.1"
 serde = { version = "1", features = ["derive"] }
 toml = "0.8"
@@ -22,10 +28,25 @@ game-config = { path = "../../crates/formats/game-config" }
 app-config = { path = "../../crates/formats/app-config" }
 host = { package = "retroclawd-host", path = "../../crates/host" }
 
+# The wgpu front end's `wgpu` 29, without default features: the graphics API is the platform's own (Direct3D 12 on Windows, Metal
+# on macOS, Vulkan on Linux and the BSDs), chosen per target. WGSL only.
+[target.'cfg(windows)'.dependencies]
+wgpu = { version = "29", default-features = false, features = ["std", "parking_lot", "wgsl", "dx12"], optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+wgpu = { version = "29", default-features = false, features = ["std", "parking_lot", "wgsl", "metal"], optional = true }
+
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+wgpu = { version = "29", default-features = false, features = ["std", "parking_lot", "wgsl", "vulkan"], optional = true }
+
 [features]
 # `rcd` is the player: every machine, no debugging code at all. `rcdd` is the same program with the `debug`
 # feature (debuggers, ZRCP, tracing, watch points, the diagnostic reports), see `[[bin]]` below.
-default = ["all-machines"]
+default = ["all-machines", "frontend-bevy"]
+# The front end, the part that draws the window and plays the sound. Exactly one is wanted: `frontend-bevy` (the original)
+# or `frontend-wgpu` (winit + wgpu, much smaller; build it with `--no-default-features --features all-machines,frontend-wgpu`).
+frontend-bevy = ["dep:bevy"]
+frontend-wgpu = ["dep:wgpu", "dep:gilrs", "dep:pollster", "dep:font8x8"]
 all-machines = ["home", "console", "arcade"]
 # The machines, by kind. A family feature links that family's machines into the program.
 home = ["sinclair", "amstrad", "commodore", "atari", "amiga"]
@@ -52,7 +73,7 @@ debug-ui = ["host/debug-ui"]
 debug-zrcp = ["host/debug-zrcp"]
 debug-gdb = ["host/debug-gdb"]
 debug-log = ["host/debug-log"]
-profiling = ["bevy/trace_tracy", "host/profiling"]
+profiling = ["frontend-bevy", "bevy/trace_tracy", "host/profiling"]
 
 [lib]
 name = "retroclawd"
@@ -87,6 +108,8 @@ winresource = "0.1"
 build-info = { path = "../../shared/crates/build-info" }
 
 [dev-dependencies]
+# Checks the bundled shaders compile for the wgpu front end without a GPU (the same compiler wgpu uses).
+naga = { version = "29", features = ["wgsl-in"] }
 # A do-nothing machine for the unit tests: no machine code lives in this repository.
 test-adapter = { path = "../../crates/adapters/test-adapter" }
 zip = { version = "2", default-features = false, features = ["deflate"] }

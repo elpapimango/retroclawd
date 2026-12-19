@@ -849,6 +849,12 @@ struct CommonArgs {
     #[arg(long, conflicts_with = "headless")]
     no_vsync: bool,
 
+    /// How frames reach the screen (wgpu front end): `auto` (mailbox / triple buffering, else fifo; immediate with
+    /// `--no-vsync`), `fifo` (classic vsync), `mailbox`, `immediate` (no vsync; with a variable-refresh screen every
+    /// emulated frame is shown the moment it is ready). A mode the driver lacks falls back; the one used is printed.
+    #[arg(long, value_enum, default_value_t, conflicts_with = "headless")]
+    present_mode: gui::present::PresentChoice,
+
     /// Cap GUI render/update rate to this FPS value (e.g. 60 or 120).
     /// When omitted, `--no-vsync` defaults this to 60 FPS.
     #[arg(value_name = "N", long, conflicts_with = "headless", value_parser = clap::value_parser!(u32).range(1..))]
@@ -1965,6 +1971,9 @@ pub(crate) struct AppSettings {
     pub(crate) hotkeys: gui::hotkeys::Hotkeys,
     /// Display VSync off (`--no-vsync` or `vsync = false`).
     pub(crate) no_vsync: bool,
+    /// `--present-mode`.
+    #[cfg_attr(not(feature = "frontend-wgpu"), allow(dead_code))]
+    pub(crate) present_mode: gui::present::PresentChoice,
     /// Render/update rate cap (`--max-fps`, else `max_fps`, else a 60 FPS
     /// preset when VSync is off).
     pub(crate) max_fps: Option<u32>,
@@ -2282,6 +2291,7 @@ fn resolve_app_settings(
         dialogs: dialogs::DialogSettings::default(),
         fullscreen,
         no_vsync,
+        present_mode: args.present_mode,
         max_fps,
     })
 }

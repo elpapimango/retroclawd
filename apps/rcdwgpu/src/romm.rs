@@ -115,7 +115,7 @@ pub fn fetch(id: u64) -> Result<PathBuf, String> {
         Err(e) => return cached.ok_or(e),
     };
     let name = meta.get("fs_name").and_then(Value::as_str).unwrap_or("-");
-    if name == "-" || name.contains(['/', '\\']) {
+    if !usable_file_name(name) {
         return Err(format!("romm:{id} has no usable file name on the server"));
     }
     let size = meta
@@ -154,4 +154,22 @@ pub fn fetch(id: u64) -> Result<PathBuf, String> {
     }
     fs::rename(&part, &target).map_err(|e| format!("cannot move the download into place: {e}"))?;
     Ok(target)
+}
+
+/// A file name from the server is used as a name in the cache folder only if it is a plain single name: no separators, no
+/// drive or stream marker (`:`), no control characters, not `.` or `..`, no Windows device name, no trailing dot or space.
+fn usable_file_name(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or("").to_ascii_uppercase();
+    let device = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || ((stem.starts_with("COM") || stem.starts_with("LPT"))
+            && stem.len() == 4
+            && stem.as_bytes()[3].is_ascii_digit());
+    !name.is_empty()
+        && name != "-"
+        && name != "."
+        && name != ".."
+        && !name.contains(['/', '\\', ':'])
+        && !name.chars().any(char::is_control)
+        && !name.ends_with(['.', ' '])
+        && !device
 }

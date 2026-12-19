@@ -22,11 +22,11 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
-use bevy::prelude::*;
 use host::input::KeyCode;
 
-use super::input::InputTxRes;
 use super::keys::{KeyRouter, SymbolMap};
+use std::sync::mpsc::Sender;
+
 use super::toast::ToastRes;
 
 /// How long each press and each release lasts unless `paste_delay_ms` says
@@ -145,12 +145,14 @@ pub(crate) fn plan(
 }
 
 /// The typing in progress, drained by `paste_typing`.
-#[derive(Resource)]
+#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
 pub(crate) struct PasteState {
     queue: VecDeque<(String, bool)>,
     /// Keys the paste has pressed and not yet released (released on cancel).
     down: Vec<String>,
-    timer: Timer,
+    /// Time since the last event was sent, and how long each press and release lasts.
+    elapsed: Duration,
+    delay: Duration,
     case: PasteCase,
 }
 
@@ -159,7 +161,8 @@ impl PasteState {
         PasteState {
             queue: VecDeque::new(),
             down: Vec::new(),
-            timer: Timer::new(Duration::from_millis(delay_ms.max(1)), TimerMode::Repeating),
+            elapsed: Duration::ZERO,
+            delay: Duration::from_millis(delay_ms.max(1)),
             case,
         }
     }
@@ -185,12 +188,12 @@ impl PasteState {
 pub(crate) fn toggle(
     state: &mut PasteState,
     router: &KeyRouter,
-    input_tx: &InputTxRes,
+    input_tx: &Sender<(String, bool)>,
     clipboard: impl FnOnce() -> Result<String, String>,
 ) -> String {
     if state.is_active() {
         for event in state.cancel() {
-            let _ = input_tx.0.send(event);
+            let _ = input_tx.send(event);
         }
         return "Paste cancelled".to_string();
     }
@@ -219,7 +222,7 @@ pub(crate) fn toggle(
         )
     };
     state.queue = plan.events;
-    state.timer.reset();
+    state.elapsed = Duration::ZERO;
     message
 }
 
@@ -239,33 +242,34 @@ fn modifier_held(keyboard: &host::input::ButtonInput<KeyCode>) -> bool {
     ])
 }
 
-/// Sends one planned key event per timer tick into the keyboard channel,
-/// waiting while a host modifier is held.
-pub(crate) fn paste_typing(
-    time: Res<Time>,
-    keyboard: Res<super::bevy_input::HostKeyboard>,
-    mut state: ResMut<PasteState>,
-    input_tx: Res<InputTxRes>,
-    mut toast: ResMut<ToastRes>,
+/// Sends one planned key event per `delay` into the keyboard channel, waiting while a host modifier is held. Called once a
+/// frame with the time since the last call.
+pub(crate) fn paste_typing_step(
+    dt: Duration,
+    keyboard: &host::input::ButtonInput<KeyCode>,
+    state: &mut PasteState,
+    input_tx: &Sender<(String, bool)>,
+    toast: &mut ToastRes,
 ) {
     if state.queue.is_empty() {
         return;
     }
-    if modifier_held(&keyboard.0) {
-        state.timer.reset();
+    if modifier_held(keyboard) {
+        state.elapsed = Duration::ZERO;
         return;
     }
-    state.timer.tick(time.delta());
-    if !state.timer.just_finished() {
+    state.elapsed += dt;
+    if state.elapsed < state.delay {
         return;
     }
+    state.elapsed -= state.delay;
     if let Some((name, pressed)) = state.queue.pop_front() {
         if pressed {
             state.down.push(name.clone());
         } else if let Some(i) = state.down.iter().rposition(|n| *n == name) {
             state.down.remove(i);
         }
-        if input_tx.0.send((name, pressed)).is_err() {
+        if input_tx.send((name, pressed)).is_err() {
             state.queue.clear();
             state.down.clear();
             return;
@@ -274,6 +278,18 @@ pub(crate) fn paste_typing(
     if state.queue.is_empty() {
         toast.push("Paste finished");
     }
+}
+
+/// The Bevy system around [`paste_typing_step`].
+#[cfg(feature = "frontend-bevy")]
+pub(crate) fn paste_typing(
+    time: bevy::prelude::Res<bevy::prelude::Time>,
+    keyboard: bevy::prelude::Res<super::bevy_input::HostKeyboard>,
+    mut state: bevy::prelude::ResMut<PasteState>,
+    input_tx: bevy::prelude::Res<super::input::InputTxRes>,
+    mut toast: bevy::prelude::ResMut<ToastRes>,
+) {
+    paste_typing_step(time.delta(), &keyboard.0, &mut state, &input_tx.0, &mut toast);
 }
 
 /// The clipboard's text.
@@ -453,8 +469,11 @@ mod tests {
         paste_case_parses_its_two_words();
     }
 
+    #[cfg(feature = "frontend-bevy")]
     mod system {
         use super::*;
+        use crate::gui::input::InputTxRes;
+        use bevy::prelude::{App, Time, Update};
         use crate::gui::keys::{KeyBindings, Layout};
         use std::sync::mpsc::{Receiver, channel};
 
@@ -483,7 +502,7 @@ mod tests {
 
         fn start(app: &mut App, router: &KeyRouter, tx: &InputTxRes, text: &str) -> String {
             let mut state = app.world_mut().resource_mut::<PasteState>();
-            toggle(&mut state, router, tx, || Ok(text.to_string()))
+            toggle(&mut state, router, &tx.0, || Ok(text.to_string()))
         }
 
         #[test]
@@ -560,11 +579,11 @@ mod tests {
         fn a_clipboard_error_or_empty_text_starts_nothing() {
             let (mut app, _rx, router, tx) = setup();
             let mut state = app.world_mut().resource_mut::<PasteState>();
-            let failed = toggle(&mut state, &router, &tx, || Err("no display".into()));
+            let failed = toggle(&mut state, &router, &tx.0, || Err("no display".into()));
             assert_eq!(failed, "Paste failed: no display");
-            let empty = toggle(&mut state, &router, &tx, || Ok(String::new()));
+            let empty = toggle(&mut state, &router, &tx.0, || Ok(String::new()));
             assert_eq!(empty, "Clipboard has no text");
-            let unmapped = toggle(&mut state, &router, &tx, || Ok("\u{4E2D}\u{6587}".into()));
+            let unmapped = toggle(&mut state, &router, &tx.0, || Ok("\u{4E2D}\u{6587}".into()));
             assert!(unmapped.starts_with("Nothing to paste"), "{unmapped}");
             assert!(!state.is_active());
         }

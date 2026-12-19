@@ -8,8 +8,6 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
-use bevy::prelude::*;
-
 use crate::emu_thread::Messages;
 
 /// How long a message stays up when nothing is waiting behind it.
@@ -75,7 +73,7 @@ impl ToastQueue {
     }
 }
 
-#[derive(Resource)]
+#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
 pub(crate) struct ToastRes {
     queue: ToastQueue,
     emu_messages: Messages,
@@ -102,52 +100,70 @@ impl ToastRes {
     }
 }
 
-#[derive(Component)]
-pub(crate) struct ToastText;
-
-pub(crate) fn setup_toast(mut commands: Commands) {
-    commands.spawn((
-        ToastText,
-        Visibility::Hidden,
-        Text::new(""),
-        TextFont {
-            font_size: FontSize::Px(16.0),
-            ..default()
-        },
-        TextColor(Color::srgba(1.0, 1.0, 1.0, 0.95)),
-        Node {
-            position_type: PositionType::Absolute,
-            bottom: Val::Px(10.0),
-            left: Val::Px(10.0),
-            padding: UiRect::axes(Val::Px(10.0), Val::Px(5.0)),
-            ..default()
-        },
-        BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.65)),
-    ));
+impl ToastRes {
+    /// Takes in what the emu thread posted, advances time by `dt` and returns the line to show now (`None` = nothing): a sticky
+    /// message (a question waiting for its key) first, else the queue's.
+    pub(crate) fn update(&mut self, dt: Duration) -> Option<String> {
+        let incoming: Vec<String> = self.emu_messages.lock().unwrap().drain(..).collect();
+        for message in incoming {
+            self.queue.push(message);
+        }
+        let shown = self.queue.tick(dt).map(str::to_string);
+        self.sticky.clone().or(shown)
+    }
 }
 
-pub(crate) fn update_toast(
-    time: Res<Time>,
-    mut toast: ResMut<ToastRes>,
-    mut text: Query<(&mut Text, &mut Visibility), With<ToastText>>,
-) {
-    let incoming: Vec<String> = toast.emu_messages.lock().unwrap().drain(..).collect();
-    for message in incoming {
-        toast.queue.push(message);
+#[cfg(feature = "frontend-bevy")]
+pub(crate) use bevy_toast::{setup_toast, update_toast};
+
+#[cfg(feature = "frontend-bevy")]
+mod bevy_toast {
+    use bevy::prelude::*;
+
+    use super::ToastRes;
+
+    #[derive(Component)]
+    pub(crate) struct ToastText;
+
+    pub(crate) fn setup_toast(mut commands: Commands) {
+        commands.spawn((
+            ToastText,
+            Visibility::Hidden,
+            Text::new(""),
+            TextFont {
+                font_size: FontSize::Px(16.0),
+                ..default()
+            },
+            TextColor(Color::srgba(1.0, 1.0, 1.0, 0.95)),
+            Node {
+                position_type: PositionType::Absolute,
+                bottom: Val::Px(10.0),
+                left: Val::Px(10.0),
+                padding: UiRect::axes(Val::Px(10.0), Val::Px(5.0)),
+                ..default()
+            },
+            BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.65)),
+        ));
     }
-    let Ok((mut text, mut visibility)) = text.single_mut() else {
-        return;
-    };
-    let sticky = toast.sticky.clone();
-    let shown = toast.queue.tick(time.delta()).map(str::to_string);
-    match sticky.or(shown) {
-        Some(message) => {
-            if text.0 != message {
-                text.0 = message;
+
+    pub(crate) fn update_toast(
+        time: Res<Time>,
+        mut toast: ResMut<ToastRes>,
+        mut text: Query<(&mut Text, &mut Visibility), With<ToastText>>,
+    ) {
+        let shown = toast.update(time.delta());
+        let Ok((mut text, mut visibility)) = text.single_mut() else {
+            return;
+        };
+        match shown {
+            Some(message) => {
+                if text.0 != message {
+                    text.0 = message;
+                }
+                *visibility = Visibility::Inherited;
             }
-            *visibility = Visibility::Inherited;
+            None => *visibility = Visibility::Hidden,
         }
-        None => *visibility = Visibility::Hidden,
     }
 }
 

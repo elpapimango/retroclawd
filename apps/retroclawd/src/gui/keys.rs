@@ -27,7 +27,6 @@ use adapter_api::MachineKeyInfo;
 use app_config::{AppConfig, OneOrMany};
 use host::input::ButtonInput;
 use host::input::KeyCode;
-use bevy::prelude::Resource;
 
 use super::hotkeys::{
     ALT_KEYS, CTRL_KEYS, Chord, HotkeyState, Hotkeys, META_KEYS, SHIFT_KEYS, key_display_name,
@@ -267,7 +266,8 @@ impl SymbolMap {
 /// The character each held host key typed when it went down, recorded from
 /// the keyboard events (`input::record_logical_keys`). Only keys that type a
 /// plain character are here (not Shift, F-keys, arrows, Enter, ...).
-#[derive(Resource, Debug, Default)]
+#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
+#[derive(Debug, Default)]
 pub(crate) struct LogicalKeys {
     typed: HashMap<KeyCode, char>,
     /// Keys that went down as a dead key (an accent waiting for its letter): they type nothing by themselves.
@@ -543,7 +543,8 @@ impl Held {
     }
 }
 
-#[derive(Resource, Debug)]
+#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
+#[derive(Debug)]
 pub(crate) struct KeyRouter {
     bindings: KeyBindings,
     layout: Layout,
