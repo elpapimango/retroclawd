@@ -559,7 +559,10 @@ The notes below were written in the host repository before the split and refer t
   READ/WRITE SECTORS, SET FEATURES 01/81 (8-bit data; without it only the low byte of each word is seen, fact I1), INITIALIZE DEVICE
   PARAMETERS, DIAGNOSTIC and the no-op power commands; every command completes at once (no BSY time). ZXMMC: `$1F` write = select (D0 low,
   card 0), `$3F` write = send a byte, `$3F` read = receive one (sends 0xFF); `$1F` reads stay the Kempston joystick. Checked on the real ROMs:
-  `plus3e_sm8en` shows "Physical drives: 2 floppy, 1 IDE" with an image and "0 IDE" without, `plus3e_mmcen` shows "1 MMC". Not checked: a
-  formatted partition read or written by IDEDOS (needs a prepared image). The bus is no longer `Clone` (a device holds an open file).
+  `plus3e_sm8en` shows "Physical drives: 2 floppy, 1 IDE" with an image and "0 IDE" without, `plus3e_mmcen` shows "1 MMC". Checked with IDEDOS itself (`scenarios/idedos_image.sh`,
+  2026-12-19): `FORMAT TO 0,7`, `NEW DATA`, `MOVE ... ASN`, `FORMAT "C:"`, `SAVE` and `CAT`/`LOAD` in a fresh boot all work on a 64 MiB image.
+  The 8-bit ROM never sends SET FEATURES: it moves 256 bytes (the low byte of each word) per ATA sector and uses two ATA sectors for one
+  IDEDOS sector, so an 8-bit disk holds half the data (the +3e pages say "half this for an 8-bit interface"); the image is not readable
+  on a PC. The bus is no longer `Clone` (a device holds an open file).
   The two devices are not in the save state: a state loaded mid-command leaves the drive or card idle.
 
