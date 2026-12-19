@@ -63,6 +63,32 @@ Open (nothing found yet for these; they must not be guessed):
   *Companion to the Sinclair ZX Microdrive and Interfaces* is on archive.org and describes the sector format; the `.mdr` image format is on the World of Spectrum FAQ).
 - RS232 and network bit timing: `BAUD = 3500000 / (26 * baud) - 2` is the ROM's own divisor (secondary, `https://worldofspectrum.org/faq/reference/peripherals.htm`), the wire protocol is not given in the manual's system description.
 - The Interface 1 ROM itself is the best remaining primary source: its code shows how it drives the ports (read it through `rcdis`, no emulator is involved). ROMs on this machine: `if1-v1.rom`, `if1-v2.rom` in the ZEsarUX folder (not copied).
+## Interface 1 ROM, read with `rcdis` (2026-12-18)
+
+Source: the Interface 1 ROM itself, 8192 bytes, disassembled with `rcdis --cpu z80 --org 0` (linear). Two versions agree on every
+item below: `if1-v1.rom` (SHA-1 `4ffd9ed9c00cdc6f92ce69fdd8b618ef1203f48e`) and `if1-v2.rom`
+(SHA-1 `5cfb6bca4177c45fefd571734576b55e3a127c08`), both from the ZEsarUX 13.0 folder. Tag `[R]` = read in the ROM's code (what the
+program does, so what the hardware must answer); it is evidence of behaviour, not a statement of the hardware's internals.
+Linear disassembly mixes data into code, so addresses are exact only where the surrounding code is clear.
+
+| # | Fact | Tag |
+|---|---|---|
+| R1 | The byte at ROM offset `$0700` is a bare `RET`, and the ROM reaches it by `JP $0700` (offset 0) and by pushing `$0700` as a return address (offset `$00B3`). The ROM leaves for the Spectrum ROM through that `RET`: this fits F2's missing half, "a fetch at `$0700` pages the Interface 1 ROM out". Not yet a hardware statement. | R |
+| R2 | The ROM starts at offset 8 with `LD HL,(CH_ADD)` (`$5C5D`), the error-restart entry, which fits F2's "paged in on a jump to address 8". Page-in at `$1708` stays `[H?]`. | R |
+| R3 | Status bits of an `IN A,($EF)`, as the code tests them: `AND 1` before writing (write protect: the ROM raises an error when it is clear), `AND 2` = SYNC (waited for after GAP), `AND 4` = GAP, `AND 8` = DTR (RS232 wait loop). This confirms the bit columns read from the manual's table in F4. | R |
+| R4 | Values the ROM writes to `$EF`: `$EE` (idle, used everywhere to end an operation), `$E6` and `$E2` (before and after writing a block: `$E2` while writing, `$E6` at the end), `$EF`, `$ED`, `$EE`, `$EC` (the drive-select clock, R5), `$FE` (RS232 receive wait) and `$CE` (network receive). Bit 2 = R/W (0 write), bit 1 = COMMS CLK as F4 says. | R |
+| R5 | Selecting a drive (offset `$1570`): eight clock pulses, each is a write of `$EF` or `$EE` (COMMS DATA, bit 0 of `$EF`, high for every drive but the chosen one, low for the chosen one) followed by `$ED` or `$EC` (CLK low), 135-cycle waits between (`LD BC,$0087` then a countdown). The count of pulses placed before the low bit selects the drive; the code writes `$F7` with 1 (RS232 mode) or 0 around it. | R |
+| R6 | Finding a block on tape (offset `$165A`): read `$EF` until GAP (bit 2) has been set 8 times in a row, then until it has been clear 6 times in a row; write `$EE`; then read `$EF` up to `$3C` times waiting for SYNC (bit 1) to go high. When SYNC is seen the ROM starts reading `$E7` at once with `INIR`. Every read of `$E7` is a byte: the gate array holds the Z80 until a byte is ready. | R |
+| R7 | Block sizes the ROM moves: a header read is 15 bytes (`$0F`, `INIR` from `$E7`); a header write is 27 bytes (`$1B`, `OTIR`) = 12-byte preamble + 15-byte header block; a data write is 30 bytes (`$001E`) for a header-sized block and 543 bytes (`$021F`: 31 + 256 + 256) for a full data block; the format routine writes the header, then `$FC` fill bytes: 256 + 256 + 102 = 614. The format verifier reads the 15-byte header and then expects 256 + 256 + 100 bytes of `$FC`. Before a write the ROM tests write protect (R3) and issues `$E2`; it ends with `$E6`. | R |
+| R8 | RS232 receive (offset `$0B95`): the ROM samples bit 7 of `$F7` with no hardware timing at all: a start bit is four consecutive low reads, then it counts the time of a bit with a countdown calibrated by the divisor in `$5CC3` (BAUD, as F8 says). So the wire timing lives in the ROM's loops, not in the hardware: the emulation has to deliver bits at the host's own pace and let the ROM's loops line up. | R |
+
+## Still open after the ROM
+
+- **Port decode mask** (which address lines the gate array ignores). The ROM only uses `$E7`, `$EF`, `$F7`; the mask is a hardware fact and the ROM cannot show it. Needs the gate-array pin description or a clone's schematic.
+- **Microdrive timing**: the number of bytes in the loop, bytes a second, the length of the gap in bytes, the length of the sync pulse. R6-R7 give byte counts per block but not the tape speed. Needs the *Companion to the Sinclair ZX Microdrive and Interfaces* or the `.mdr` description on the World of Spectrum FAQ.
+- **Page-in at `$1708`** and the exact moment the ROM leaves after `$0700`: needs the manual's wording or a primary description of the decoder IC3; the ROM only agrees with it.
+- **Network** (`$CE`, `$F7` bit 0): the receive loop is in the ROM; the cable and scout timing is not described by the manual's system section.
+
 
 ## Not covered here
 
