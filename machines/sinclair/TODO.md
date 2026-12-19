@@ -49,16 +49,11 @@ only with a citable hardware description or test.
 Option `ulaplus`; facts and decisions in `docs/ulaplus.md`. Open there: palette changes inside a frame, the Timex
 modes and grayscale.
 
-### BACKLOG: parity extensions — audio expansion
+### PARTLY DONE: audio expansion (issue 105, 2026-12-18)
 
-Stereo requires an end-to-end mono-to-stereo pipeline change before AY channel separation can be
-correct. Do that once, then add:
-
-- AY stereo layouts such as mono, ACB, and ABC.
-- Optional byte-wide DAC peripherals such as Covox, Fuller audio, Melodik, Currah µSpeech, and
-  SpecDrum only when their individual port protocols are verified.
-
-Do not bolt nominally stereo controls onto the current mono `Vec<f32>` pipeline.
+AY stereo layouts (`ay_stereo`: mono, abc, acb) are in; see `docs/ay-stereo.md`. Still open: the byte-wide DAC
+peripherals (Covox, SpecDrum, Currah uSpeech) have no verified port protocol; the Fuller Audio Box AY (ports
+`0x3F`/`0x5F`) and the Melodik (an AY on a 48K) have documented ports and are not built.
 
 ### BACKLOG: parity extensions — storage and expansion hardware
 

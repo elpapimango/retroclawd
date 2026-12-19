@@ -14,8 +14,8 @@ use adapter_api::{
 };
 use machine::{AUDIO_SAMPLE_RATE, Machine, Region};
 use zx_spectrum::{
-    FullerButton, JoystickType, KempstonButton, Model, MouseButton, SpeakerType, ZxSpectrum,
-    ZxSpectrumKey,
+    AyStereo, FullerButton, JoystickType, KempstonButton, Model, MouseButton, SpeakerType,
+    ZxSpectrum, ZxSpectrumKey,
 };
 
 const ADAPTER_ID: &str = "retroclawd.zx-spectrum.machine";
@@ -266,6 +266,20 @@ fn zx_spectrum_options(kind: SpectrumKind) -> Vec<MachineOptionInfo> {
         },
     ];
 
+    if matches!(kind, SpectrumKind::Spectrum128 | SpectrumKind::Spectrum2A3) {
+        options.push(MachineOptionInfo {
+            key: "ay_stereo".to_string(),
+            flag: "ay-stereo".to_string(),
+            short: None,
+            kind: MachineOptionKind::Enum {
+                choices: vec!["mono".to_string(), "abc".to_string(), "acb".to_string()],
+            },
+            default: Some(DebugValue::Text("mono".to_string())),
+            required: false,
+            description: "Where the AY channels sit: mono, abc (A left, B centre, C right) or acb (A left, C centre, B right)"
+                .to_string(),
+        });
+    }
     options.push(MachineOptionInfo {
         key: "ulaplus".to_string(),
         flag: "ulaplus".to_string(),
@@ -420,6 +434,15 @@ fn parse_speaker_type(value: &str) -> Result<SpeakerType, String> {
     }
 }
 
+fn parse_ay_stereo(value: &str) -> Result<AyStereo, String> {
+    match value {
+        "mono" => Ok(AyStereo::Mono),
+        "abc" => Ok(AyStereo::Abc),
+        "acb" => Ok(AyStereo::Acb),
+        other => Err(format!("unsupported ay_stereo layout \"{other}\"")),
+    }
+}
+
 fn parse_joystick_type(value: &str) -> Result<JoystickType, String> {
     match value {
         "kempston" => Ok(JoystickType::Kempston),
@@ -473,6 +496,9 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     if let Some(enabled) = option_bool(&req.options, "turbosound")? {
         machine.set_turbosound(enabled);
     }
+    if let Some(layout) = option_text(&req.options, "ay_stereo")? {
+        machine.set_ay_stereo(parse_ay_stereo(&layout)?);
+    }
     if let Some(enabled) = option_bool(&req.options, "ulaplus")? {
         machine.set_ulaplus(enabled);
     }
@@ -485,6 +511,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         machine.attach_mmc(open_image("mmc_image", &path, read_only)?);
     }
 
+    let audio_channels = machine.audio_channels();
     let mut state = state()
         .lock()
         .map_err(|_| "adapter state mutex poisoned".to_string())?;
@@ -514,6 +541,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
             notes: vec!["external machine adapter v1".to_string()],
             bitmap_palette: bitmap_palette(),
             bitmap_defaults: Some(bitmap_defaults()),
+            audio_channels,
             ..MachineMetadata::default()
         },
     })
@@ -1363,7 +1391,7 @@ fn handle_machine_command(
         }
         MachineCommand::AxisEvent { .. } => Err("this machine has no analogue axes".to_string()),
         MachineCommand::DrainAudio => Ok(MachineResponse::AudioPcm {
-            channels: 1,
+            channels: record.machine.audio_channels(),
             sample_rate: AUDIO_SAMPLE_RATE,
             samples: record.machine.drain_audio(),
         }),

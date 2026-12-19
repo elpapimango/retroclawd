@@ -549,10 +549,21 @@ impl Ay3_8910 {
     /// outputs; this sums them and leaves final loudness/normalization to
     /// the caller's own audio pipeline.
     pub fn output(&self) -> f32 {
+        let [a, b, c] = self.channel_levels();
+        let mut total = 0.0;
+        total += a;
+        total += b;
+        total += c;
+        (total / 3.0).min(1.0)
+    }
+
+    /// The three channels' levels (A, B, C), each `0.0..=1.0`, before they are summed: what a stereo
+    /// layout needs to place the channels apart. `output` is their sum divided by three.
+    pub fn channel_levels(&self) -> [f32; 3] {
         let ym = self.variant == Variant::Ym2149;
         let envelope_level = self.envelope_level();
-        let mut total = 0.0;
-        for ch in &self.channels {
+        let mut levels = [0.0f32; 3];
+        for (level, ch) in levels.iter_mut().zip(&self.channels) {
             // Real AY mixer logic: a channel's gate is
             // (tone disabled OR tone bit) AND (noise disabled OR noise bit)
             // -- "disabled" forces that half of the AND to a constant true
@@ -560,7 +571,7 @@ impl Ay3_8910 {
             let tone_gate = !ch.tone_enabled || ch.output;
             let noise_gate = !ch.noise_enabled || self.noise.output;
             if tone_gate && noise_gate {
-                total += match (ym, ch.use_envelope) {
+                *level = match (ym, ch.use_envelope) {
                     (false, true) => VOLUME_TABLE[envelope_level as usize],
                     (false, false) => VOLUME_TABLE[ch.volume as usize],
                     (true, true) => YM_LEVEL_TABLE[envelope_level as usize],
@@ -570,7 +581,7 @@ impl Ay3_8910 {
                 };
             }
         }
-        (total / 3.0).min(1.0)
+        levels
     }
 }
 
@@ -713,5 +724,18 @@ mod tests {
         }
         assert!(envelope.holding);
         assert_eq!(envelope.level(), 15); // holding at position 0, decaying-style read (attacking=false once held)
+    }
+
+    #[test]
+    fn channel_levels_are_the_three_parts_of_the_output() {
+        let mut ay = Ay3_8910::new();
+        // Mixer: tone and noise off everywhere (every gate open), volumes 15, 8 and 0.
+        write_reg(&mut ay, 7, 0xFF);
+        write_reg(&mut ay, 8, 15);
+        write_reg(&mut ay, 9, 8);
+        write_reg(&mut ay, 10, 0);
+        let [a, b, c] = ay.channel_levels();
+        assert!(a > b && b > c && c == 0.0, "{a} {b} {c}");
+        assert_eq!(ay.output(), ((0.0 + a + b + c) / 3.0).min(1.0));
     }
 }

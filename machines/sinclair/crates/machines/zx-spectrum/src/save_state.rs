@@ -70,6 +70,9 @@ pub(crate) struct SaveState {
     pub(crate) joystick_type: crate::JoystickType,
     /// ULAplus, when fitted (added last: a state saved before it existed does not load).
     pub(crate) ulaplus: Option<crate::ulaplus::UlaPlus>,
+    /// Stereo layout and the right side's filter state (added after `ulaplus`).
+    pub(crate) ay_stereo: crate::AyStereo,
+    pub(crate) speaker_filter_state_r: f32,
 }
 
 /// Dumps `bus`'s own live state into `Memory` -- one branch per `Model`,
