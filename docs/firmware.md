@@ -8,40 +8,40 @@ The last column is the file's path in the [RetroBIOS](https://github.com/Abdess/
 
 ## Start here: 32 files that run everything we have tested
 
-One file per machine and option, the preferred and tested one. Variants and regions follow in the per-adapter tables.
+One file per machine and option, the preferred and tested one. Variants and regions follow in the per-family tables.
 
 | machines | option | file | size | SHA-1 |
 |---|---|---|---|---|
-| zx81 | rom | zx81.edition3.rom | 8192 | `7b143ee964e9ada89d1f9e88f0bd48d919184cfc` |
-| zx-spectrum | rom | spectrum.rom | 16384 | `5ea7c2b824672e914525d1d5c419d71b84a426a2` |
-| zx-spectrum-128 | rom | zx128.rom | 32768 | `16375d42ea109b47edded7a16028de7fdb3013a1` |
-| zx-spectrum-2a3 | rom | plus3.rom | 65536 | `929bf1a5e5687ebd8d7245f9b513a596c0ec21a4` |
-| cpc464, cpc464plus | rom | cpc464.rom | 32768 | `56d39c463da60968d93e58b4ba0e675829412a20` |
-| cpc664 | rom | cpc664.rom | 49152 | `4a38f7f5bf7fd0a95cf882433c69e67251a46868` |
-| cpc6128, cpc6128plus | rom | cpc6128.rom | 49152 | `29dd0487dc5a96cd00966d074de8700ddd4ee18b` |
-| vic20 | basic | basic-901486-01.bin | 8192 | `587d1e90950675ab6b12d91248a3f0d640d02e8d` |
-| vic20 | kernal | kernal.901486-07.bin | 8192 | `ce0137ed69f003a299f43538fa9eee27898e621e` |
-| vic20 | kernal | kernal.901486-06.bin | 8192 | `06de7ec017a5e78bd6746d89c2ecebb646efeb19` |
-| vic20 | char | chargen-901460-03.bin | 4096 | `4fd85ab6647ee2ac7ba40f729323f2472d35b9b4` |
-| vic20 | rom_1541 | dos1541-325302-01+901229-05.bin | 16384 | `ab16f56989b27d89babe5f89c5a8cb3da71a82f0` |
-| c64 | kernal | kernal-901227-03.bin | 8192 | `1d503e56df85a62fee696e7618dc5b4e781df1bb` |
-| c64 | basic | basic-901226-01.bin | 8192 | `79015323128650c742a3694c9429aa91f355905e` |
-| c64 | char | chargen-901225-01.bin | 4096 | `adc7c31e18c7c7413d54802ef2f4193da14711aa` |
-| c128 | kernal | kernal-318020-05.bin | 16384 | `ceb6e1a1bf7e08eb9cbc651afa29e26adccf38ab` |
-| c128 | char | chargen-390059-01.bin | 8192 | `29ed066d513f2d5c09ff26d9166ba23c2afb2b3f` |
-| c64, c128 | rom_1541 | dos1570-315090-01.bin | 32768 | `5fc06dc82ff6840f183bd43a4d9b8a16956b2f56` |
-| c64, c128 | rom_1541 | dos1571-310654-05.bin | 32768 | `f1be619c106641a685f6609e4d43d6fc9eac1e70` |
-| c64, c128 | rom_1541 | dos1581-318045-02.bin | 32768 | `01228eae6f066bd9b7b2b6a7fa3f667e41dad393` |
-| atari-st, atari-mega-st | rom | etos192uk.img | 196608 | `904ea9dc09ff8286f6e0272c12255dfe85beb17a` |
+| sinclair-zx81 | rom | zx81.edition3.rom | 8192 | `7b143ee964e9ada89d1f9e88f0bd48d919184cfc` |
+| sinclair-zx-spectrum | rom | spectrum.rom | 16384 | `5ea7c2b824672e914525d1d5c419d71b84a426a2` |
+| sinclair-zx-spectrum-128 | rom | zx128.rom | 32768 | `16375d42ea109b47edded7a16028de7fdb3013a1` |
+| sinclair-zx-spectrum-2a3 | rom | plus3.rom | 65536 | `929bf1a5e5687ebd8d7245f9b513a596c0ec21a4` |
+| amstrad-cpc464, amstrad-cpc464plus | rom | cpc464.rom | 32768 | `56d39c463da60968d93e58b4ba0e675829412a20` |
+| amstrad-cpc664 | rom | cpc664.rom | 49152 | `4a38f7f5bf7fd0a95cf882433c69e67251a46868` |
+| amstrad-cpc6128, amstrad-cpc6128plus | rom | cpc6128.rom | 49152 | `29dd0487dc5a96cd00966d074de8700ddd4ee18b` |
+| commodore-vic20 | basic | basic-901486-01.bin | 8192 | `587d1e90950675ab6b12d91248a3f0d640d02e8d` |
+| commodore-vic20 | kernal | kernal.901486-07.bin | 8192 | `ce0137ed69f003a299f43538fa9eee27898e621e` |
+| commodore-vic20 | kernal | kernal.901486-06.bin | 8192 | `06de7ec017a5e78bd6746d89c2ecebb646efeb19` |
+| commodore-vic20 | char | chargen-901460-03.bin | 4096 | `4fd85ab6647ee2ac7ba40f729323f2472d35b9b4` |
+| commodore-vic20 | rom_1541 | dos1541-325302-01+901229-05.bin | 16384 | `ab16f56989b27d89babe5f89c5a8cb3da71a82f0` |
+| commodore-c64 | kernal | kernal-901227-03.bin | 8192 | `1d503e56df85a62fee696e7618dc5b4e781df1bb` |
+| commodore-c64 | basic | basic-901226-01.bin | 8192 | `79015323128650c742a3694c9429aa91f355905e` |
+| commodore-c64 | char | chargen-901225-01.bin | 4096 | `adc7c31e18c7c7413d54802ef2f4193da14711aa` |
+| commodore-c128 | kernal | kernal-318020-05.bin | 16384 | `ceb6e1a1bf7e08eb9cbc651afa29e26adccf38ab` |
+| commodore-c128 | char | chargen-390059-01.bin | 8192 | `29ed066d513f2d5c09ff26d9166ba23c2afb2b3f` |
+| commodore-c64, commodore-c128 | rom_1541 | dos1570-315090-01.bin | 32768 | `5fc06dc82ff6840f183bd43a4d9b8a16956b2f56` |
+| commodore-c64, commodore-c128 | rom_1541 | dos1571-310654-05.bin | 32768 | `f1be619c106641a685f6609e4d43d6fc9eac1e70` |
+| commodore-c64, commodore-c128 | rom_1541 | dos1581-318045-02.bin | 32768 | `01228eae6f066bd9b7b2b6a7fa3f667e41dad393` |
+| atari-st, atari-mega-st | rom | 904ea9dc09ff8286f6e0272c12255dfe85beb17a.bin | 196608 | `904ea9dc09ff8286f6e0272c12255dfe85beb17a` |
 | atari-800 | rom_os | altirraos_800.rom | 10240 | `24b16053b5a11ed2f35f208c9a061d973b8be3e7` |
 | atari-800, atari-800xl, atari-65xe, atari-130xe | rom_basic | altirra_basic.rom | 8192 | `95778af5688ec180baa9db364577d113bfc189ea` |
 | atari-800xl, atari-65xe, atari-130xe | rom_os | altirraos_xl.rom | 16384 | `738b9590a29f424ad2c9d3f9cb1d170de79241f7` |
-| atari-ste | rom | etos256uk.img | 262144 | `b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72` |
-| atari-ste | rom | etos256us.img | 262144 | `2e0a0160d14e5340913b330aa7fe817adcf62365` |
+| atari-ste | rom | b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72.bin | 262144 | `b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72` |
+| atari-ste | rom | 2e0a0160d14e5340913b330aa7fe817adcf62365.bin | 262144 | `2e0a0160d14e5340913b330aa7fe817adcf62365` |
 | sega-cd | rom_bios | us_scd2_9306.bin | 131072 | `5adb6c3af218c60868e6b723ec47e36bbdf5e6f0` |
-| neogeo | rom_bios | neogeo.zip | 2438734 | `420194cc1171adb1920d2ff05e3b7b9ae2b73942` |
-| pcengine-cd | rom_syscard | syscard3.pce | 262144 | `79f5ff55dd10187c7fd7b8daab0b3ffbd1f56a2c` |
-| pcengine-cd | rom_syscard | syscard3u.pce | 262144 | `d02611d99921986147c753df14c7349b31d71950` |
+| snk-neo-geo | rom_bios | neogeo.zip | 2438734 | `420194cc1171adb1920d2ff05e3b7b9ae2b73942` |
+| nec-pc-engine-cd | rom_syscard | syscard3.pce | 262144 | `79f5ff55dd10187c7fd7b8daab0b3ffbd1f56a2c` |
+| nec-pc-engine-cd | rom_syscard | syscard3u.pce | 262144 | `d02611d99921986147c753df14c7349b31d71950` |
 | amiga-500 | rom_kickstart | Kickstart-v1.3-rev34.5-1987-Commodore-A500-A1000-A2000-CDTV.rom | 262144 | `891e9a547772fe0c6c19b610baf8bc4ea7fcb785` |
 | amiga-1200 | rom_kickstart | amiga-os-310-a1200.rom | 524288 | `e21545723fe8374e91342617604f1b3d703094f1` |
 
@@ -51,68 +51,72 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 
 | machines | option | file | region | role | size | SHA-1 | SHA-256 | status | RetroBIOS |
 |---|---|---|---|---|---|---|---|---|---|
-| zx81 | rom | zx81.edition3.rom | any | preferred | 8192 | `7b143ee964e9ada89d1f9e88f0bd48d919184cfc` | `14ad84f4243efcd41587ff46ab932d11087043e8d455a1ed2a227b9657828dfa` | tested | Sinclair/ZX 81/zx81.edition3.rom |
-| zx81 | rom | zx81-550-original.rom | any | alternate | 8192 | `a0ade36540561cc1691bb6f0c42ceae12484a102` | `dae1906d2ef01acb3fffd0994b0cd5d551b5b354ae6bede0f16c6fb4ee2a2177` | tested | - |
-| zx81 | rom | zx81-622-improved.rom | any | alternate | 8192 | `c6d8e06cb936989f6e1cc7a56d1f092da854a515` | `eadcbff4479cd88013286ef3111312333112fcd8895c23138bc2d1ca495269f8` | tested | - |
-| zx81 | rom | zx81-550-kludge.rom | any | alternate | 8192 | `f6764a81578b0dd8552c079e610826b0ced211ab` | `360285d66adc7571752bb5d0247ee7bc6ed4a967502a6e741172fd50aae96696` | tested | - |
-| zx-spectrum | rom | spectrum.rom | any | preferred | 16384 | `5ea7c2b824672e914525d1d5c419d71b84a426a2` | `d55daa439b673b0e3f5897f99ac37ecb45f974d1862b4dadb85dec34af99cb42` | tested | Arcade/FBNeo/spectrum.rom |
-| zx-spectrum-128 | rom | zx128.rom | any | preferred | 32768 | `16375d42ea109b47edded7a16028de7fdb3013a1` | `c1ff621d7910105d4ee45c31e9fd8fd0d79a545c78b66c69a562ee1ffbae8d72` | tested | Enterprise/64-128/zx128.rom |
-| zx-spectrum-128 | rom | plus2.rom | any | alternate | 32768 | `8cafb292af58617907b9e6b9093d3588a75849b8` | `dae0690d8b433ea22b76b62520341f784071dbde0d02f50af0e3fd20fc6bca4a` | tested | Sinclair/ZX Spectrum/plus2.rom |
-| zx-spectrum-128 | rom | spec128uk_4.02.rom | any | alternate | 32768 | `d60d884a22ea9d607340710175981336dbdaa92e` | `cb6d5a9dda28cdfc40a3979a7e0a26e8269198854650ff2a2c8d5f8d0d0301e9` | tested | - |
-| zx-spectrum-128 | rom | spec128uk_derby1.4.rom | any | alternate | 32768 | `12a71560b431462cd877edcdec48a18874befc9a` | `74fd4192f6ddea8e67b256ae4f6b8ebd2e4d8bd250bc0961c2f33f32d6e91e10` | tested | - |
-| zx-spectrum-2a3 | rom | plus3.rom | any | preferred | 65536 | `929bf1a5e5687ebd8d7245f9b513a596c0ec21a4` | `ee8218fa43ecb672ed45370114294228213a82318c6d1b007ec86bee3293d1f2` | tested | Sinclair/ZX Spectrum/plus3.rom |
-| zx-spectrum-2a3 | rom | plus2a.rom | any | alternate | 65536 | `500c0945760abeefcbd08bc22c0d07b14b336cf0` | `5e7d9b3355ca76f4a99cbcc0bc1c90118ecda6a1549c2cb0f02e98af17694f3e` | accepted | - |
+| sinclair-zx81 | rom | zx81.edition3.rom | any | preferred | 8192 | `7b143ee964e9ada89d1f9e88f0bd48d919184cfc` | `14ad84f4243efcd41587ff46ab932d11087043e8d455a1ed2a227b9657828dfa` | tested | Sinclair/ZX 81/zx81.edition3.rom |
+| sinclair-zx81 | rom | zx81-550-original.rom | any | alternate | 8192 | `a0ade36540561cc1691bb6f0c42ceae12484a102` | `dae1906d2ef01acb3fffd0994b0cd5d551b5b354ae6bede0f16c6fb4ee2a2177` | tested | - |
+| sinclair-zx81 | rom | zx81b.rom | any | alternate | 8192 | `c6d8e06cb936989f6e1cc7a56d1f092da854a515` | `eadcbff4479cd88013286ef3111312333112fcd8895c23138bc2d1ca495269f8` | tested | - |
+| sinclair-zx81 | rom | zx81-550-kludge.rom | any | alternate | 8192 | `f6764a81578b0dd8552c079e610826b0ced211ab` | `360285d66adc7571752bb5d0247ee7bc6ed4a967502a6e741172fd50aae96696` | tested | - |
+| sinclair-zx-spectrum | rom | spectrum.rom | any | preferred | 16384 | `5ea7c2b824672e914525d1d5c419d71b84a426a2` | `d55daa439b673b0e3f5897f99ac37ecb45f974d1862b4dadb85dec34af99cb42` | tested | Arcade/FBNeo/spectrum.rom |
+| sinclair-zx-spectrum-128 | rom | zx128.rom | any | preferred | 32768 | `16375d42ea109b47edded7a16028de7fdb3013a1` | `c1ff621d7910105d4ee45c31e9fd8fd0d79a545c78b66c69a562ee1ffbae8d72` | tested | Enterprise/64-128/zx128.rom |
+| sinclair-zx-spectrum-128 | rom | plus2.rom | any | alternate | 32768 | `8cafb292af58617907b9e6b9093d3588a75849b8` | `dae0690d8b433ea22b76b62520341f784071dbde0d02f50af0e3fd20fc6bca4a` | tested | Sinclair/ZX Spectrum/plus2.rom |
+| sinclair-zx-spectrum-128 | rom | spec128uk_4.02.rom | any | alternate | 32768 | `d60d884a22ea9d607340710175981336dbdaa92e` | `cb6d5a9dda28cdfc40a3979a7e0a26e8269198854650ff2a2c8d5f8d0d0301e9` | tested | - |
+| sinclair-zx-spectrum-128 | rom | spec128uk_derby1.4.rom | any | alternate | 32768 | `12a71560b431462cd877edcdec48a18874befc9a` | `74fd4192f6ddea8e67b256ae4f6b8ebd2e4d8bd250bc0961c2f33f32d6e91e10` | tested | - |
+| sinclair-zx-spectrum-2a3 | rom | plus3.rom | any | preferred | 65536 | `929bf1a5e5687ebd8d7245f9b513a596c0ec21a4` | `ee8218fa43ecb672ed45370114294228213a82318c6d1b007ec86bee3293d1f2` | tested | Sinclair/ZX Spectrum/plus3.rom |
+| sinclair-zx-spectrum-2a3 | rom | plus2a.rom | any | alternate | 65536 | `500c0945760abeefcbd08bc22c0d07b14b336cf0` | `5e7d9b3355ca76f4a99cbcc0bc1c90118ecda6a1549c2cb0f02e98af17694f3e` | accepted | - |
+| sinclair-zx-spectrum-2a3 | rom | plus3e_mmcen3eE.rom | any | alternate | 65536 | `a579f9c3571669294dad37b04dcb889a9c147d94` | `2d779bac8d4f870b7c33b8f2eb06a66d257822b6811e116e11204cffc7eb159e` | tested | - |
+| sinclair-zx-spectrum-2a3 | rom | plus3e_mmces3eE.rom | any | alternate | 65536 | `44e98a3dfc966f7c8725c252487a44a2c0b450d6` | `d9be501bac8796b60deaf26cad558ef203539af18ffcbeb108a685ed46499349` | tested | - |
+| sinclair-zx-spectrum-2a3 | rom | plus3e_sm8en3eE.rom | any | alternate | 65536 | `89b6227798a88a6ad0e3b9e58db979694912ee04` | `8a4d0d01402beafa0f939c9eaf1044ff34f82d5cf3b43dd15464b2a139025da7` | tested | - |
+| sinclair-zx-spectrum-2a3 | rom | plus3e_sm8es3eE.rom | any | alternate | 65536 | `a5b62b647ccaec4af9989b8fd7857d5f6426ae5d` | `1788be5bdb3018ed24ae5613c7b1542d8e4f829d4e5789b6892b1feb0b48cdfb` | tested | - |
 
 ## amstrad
 
 | machines | option | file | region | role | size | SHA-1 | SHA-256 | status | RetroBIOS |
 |---|---|---|---|---|---|---|---|---|---|
-| cpc464, cpc464plus | rom | cpc464.rom | any | preferred | 32768 | `56d39c463da60968d93e58b4ba0e675829412a20` | `00960d9bf75b2b90856c970f1aa078e1e2aa028b2c104f1dded0262f5d37b15e` | tested | Amstrad/CPC/cpc464.rom |
-| cpc664 | rom | cpc664.rom | any | preferred | 49152 | `4a38f7f5bf7fd0a95cf882433c69e67251a46868` | `347c9458851329512e90bfd6524f758ed6ac4bdcdeb58546db2f35338b5e8f12` | tested | - |
-| cpc6128, cpc6128plus | rom | cpc6128.rom | any | preferred | 49152 | `29dd0487dc5a96cd00966d074de8700ddd4ee18b` | `1923b3779ea73519ff3c931c29917f72322b66bcfe37eba7ceeb9e49d095c8ea` | tested | - |
+| amstrad-cpc464, amstrad-cpc464plus | rom | cpc464.rom | any | preferred | 32768 | `56d39c463da60968d93e58b4ba0e675829412a20` | `00960d9bf75b2b90856c970f1aa078e1e2aa028b2c104f1dded0262f5d37b15e` | tested | Amstrad/CPC/cpc464.rom |
+| amstrad-cpc664 | rom | cpc664.rom | any | preferred | 49152 | `4a38f7f5bf7fd0a95cf882433c69e67251a46868` | `347c9458851329512e90bfd6524f758ed6ac4bdcdeb58546db2f35338b5e8f12` | tested | - |
+| amstrad-cpc6128, amstrad-cpc6128plus | rom | cpc6128.rom | any | preferred | 49152 | `29dd0487dc5a96cd00966d074de8700ddd4ee18b` | `1923b3779ea73519ff3c931c29917f72322b66bcfe37eba7ceeb9e49d095c8ea` | tested | - |
 
 ## commodore
 
 | machines | option | file | region | role | size | SHA-1 | SHA-256 | status | RetroBIOS |
 |---|---|---|---|---|---|---|---|---|---|
-| vic20 | basic | basic-901486-01.bin | any | preferred | 8192 | `587d1e90950675ab6b12d91248a3f0d640d02e8d` | `8be2d882e0eeb1c6923a43660236ea69d43ca8a3bd0613b1b6c910601584fbed` | tested | Commodore/C128/vice/VIC20/basic-901486-01.bin |
-| vic20 | kernal | kernal.901486-07.bin | region=pal | preferred | 8192 | `ce0137ed69f003a299f43538fa9eee27898e621e` | `ff6d1416b91a71f5240a5bb8adc9fdc1b955374c48322ca47b3e436334f168fb` | tested | Commodore/C128/vice/VIC20/kernal.901486-07.bin |
-| vic20 | kernal | kernal.901486-06.bin | region=ntsc | preferred | 8192 | `06de7ec017a5e78bd6746d89c2ecebb646efeb19` | `8fc94bd895f488ac0ae1a52abdc32988cd63c777770b89a9d415513098535cc2` | tested | Commodore/C128/vice/VIC20/kernal.901486-06.bin |
-| vic20 | char | chargen-901460-03.bin | any | preferred | 4096 | `4fd85ab6647ee2ac7ba40f729323f2472d35b9b4` | `bda280726cfe069ca70ef5e2f2d95a29f69d3950c859a12e6979464963fcf502` | tested | Commodore/C128/vice/VIC20/chargen-901460-03.bin |
-| vic20 | rom_1541 | dos1541-325302-01+901229-05.bin | true_drive=true | preferred | 16384 | `ab16f56989b27d89babe5f89c5a8cb3da71a82f0` | `d1d45afb46fd4e2b48d93ca367b889d75654a3b7acf73044e51f6d880c09369e` | tested | Commodore/C128/vice/DRIVES/dos1541-325302-01+901229-05.bin |
-| vic20 | rom_1541 | dos1541ii-251968-03.bin | true_drive=true | alternate | 16384 | `d3b78c3dbac55f5199f33f3fe0036439811f7fb3` | `326c289c38753323d7e8167897447cf61ef35189d82eb8d75210ece949adda7c` | accepted | Commodore/C128/vice/DRIVES/dos1541ii-251968-03.bin |
-| vic20 | rom_1541 | VC1541-C | true_drive=true | alternate | 16384 | `38a7a489c7bbc8661cf63476bf1eb07b38b1c704` | `7f7a1c0a617ee01ded09c01463f3aa56d0c1d4dca1c7140690430251b52efcd7` | accepted | - |
-| c64 | kernal | kernal-901227-03.bin | any | preferred | 8192 | `1d503e56df85a62fee696e7618dc5b4e781df1bb` | `83c60d47047d7beab8e5b7bf6f67f80daa088b7a6a27de0d7e016f6484042721` | tested | Commodore/C128/vice/C128/kernal-901227-03.bin |
-| c64 | kernal | kernal-901227-02.bin | any | alternate | 8192 | `0e2e4ee3f2d41f00bed72f9ab588b83e306fdb13` | `675cf19a3e04bf68e41cc7a9010b353e51845ed9069db65496c52b79f1e1385f` | accepted | Commodore/C128/vice/C64/kernal-901227-02.bin |
-| c64 | kernal | kernal-901227-01.bin | any | alternate | 8192 | `87cc04d61fc748b82df09856847bb5c2754a2033` | `f585600a2e47d0224459e878184d3f4cce2665bfcce65e61732530c6d89c4269` | accepted | Commodore/C128/vice/C64/kernal-901227-01.bin |
-| c64 | basic | basic-901226-01.bin | any | preferred | 8192 | `79015323128650c742a3694c9429aa91f355905e` | `89878cea0a268734696de11c4bae593eaaa506465d2029d619c0e0cbccdfa62d` | tested | Commodore/C128/vice/C128/basic-901226-01.bin |
-| c64 | char | chargen-901225-01.bin | any | preferred | 4096 | `adc7c31e18c7c7413d54802ef2f4193da14711aa` | `fd0d53b8480e86163ac98998976c72cc58d5dd8eb824ed7b829774e74213b420` | tested | Commodore/C128/vice/C64/chargen-901225-01.bin |
-| c128 | basic | C128 BASIC (318018-04 + 318019-04) | any | preferred | 32768 | `953dcdf5784a6b39ef84dd6fd968c7a03d8d6816` | `d970a5cbe45bcd42d4087981db4a3acce93f23fc733fbe25aaf7628bdeacef80` | accepted | - |
-| c128 | basic | basiclo-318018-04.bin | any | part | 16384 | `d53a7884404f7d18ebd60dd3080c8f8d71067441` | `ccb0d516219f12857fef3ae7409fff072e47b9480d7eafb5eea7e0b188c958f5` | tested | Commodore/C128/vice/C128/basiclo-318018-04.bin |
-| c128 | basic | basichi-318019-04.bin | any | part | 16384 | `c4fb4a714e48a7bf6c28659de0302183a0e0d6c0` | `121b7c7f15f9b72e83f293f8fb3c4686730ee02359cea71d18a72c6f489cd2d7` | tested | Commodore/C128/vice/C128/basichi-318019-04.bin |
-| c128 | kernal | kernal-318020-05.bin | any | preferred | 16384 | `ceb6e1a1bf7e08eb9cbc651afa29e26adccf38ab` | `64ed21ad31da2840aa90eab70c6ed4731f63268a1b3c5cf85273e28d6cfa6d4d` | tested | Commodore/C128/vice/C128/kernal-318020-05.bin |
-| c128 | kernal | kernal-315078-03.bin | any | alternate | 16384 | `3629b3fa28b6a30bcc027b647f26654929ed1b0f` | `a068438e6276a5a3d54cb3f0d0da74c0885b839ae501e09318885130bdbcee9f` | accepted | Commodore/C128/vice/C128/kernal-315078-03.bin |
-| c128 | char | chargen-390059-01.bin | any | preferred | 8192 | `29ed066d513f2d5c09ff26d9166ba23c2afb2b3f` | `f08d8f525b44f5cbb3f5776739fcdff737886e1813f1eb7a20aedb128db1d4a8` | tested | Commodore/C128/vice/C128/chargen-390059-01.bin |
-| c128 | c64_basic | basic-901226-01.bin | any | preferred | 8192 | `79015323128650c742a3694c9429aa91f355905e` | `89878cea0a268734696de11c4bae593eaaa506465d2029d619c0e0cbccdfa62d` | tested | Commodore/C128/vice/C128/basic-901226-01.bin |
-| c128 | c64_kernal | kernal-901227-03.bin | any | preferred | 8192 | `1d503e56df85a62fee696e7618dc5b4e781df1bb` | `83c60d47047d7beab8e5b7bf6f67f80daa088b7a6a27de0d7e016f6484042721` | tested | Commodore/C128/vice/C128/kernal-901227-03.bin |
-| c64, c128 | rom_1541 | dos1541-325302-01+901229-05.bin | true_drive=true, drive_type=1541 | preferred | 16384 | `ab16f56989b27d89babe5f89c5a8cb3da71a82f0` | `d1d45afb46fd4e2b48d93ca367b889d75654a3b7acf73044e51f6d880c09369e` | tested | Commodore/C128/vice/DRIVES/dos1541-325302-01+901229-05.bin |
-| c64, c128 | rom_1541 | dos1541ii-251968-03.bin | true_drive=true, drive_type=1541 | alternate | 16384 | `d3b78c3dbac55f5199f33f3fe0036439811f7fb3` | `326c289c38753323d7e8167897447cf61ef35189d82eb8d75210ece949adda7c` | accepted | Commodore/C128/vice/DRIVES/dos1541ii-251968-03.bin |
-| c64, c128 | rom_1541 | VC1541-C | true_drive=true, drive_type=1541 | alternate | 16384 | `38a7a489c7bbc8661cf63476bf1eb07b38b1c704` | `7f7a1c0a617ee01ded09c01463f3aa56d0c1d4dca1c7140690430251b52efcd7` | accepted | - |
-| c64, c128 | rom_1541 | dos1570-315090-01.bin | true_drive=true, drive_type=1570 | preferred | 32768 | `5fc06dc82ff6840f183bd43a4d9b8a16956b2f56` | `948e042a17578446124f8982857e9a77d9de86fd5f8d939ba5785e62faef6870` | tested | Commodore/C128/vice/DRIVES/dos1570-315090-01.bin |
-| c64, c128 | rom_1541 | dos1571-310654-05.bin | true_drive=true, drive_type=1571 | preferred | 32768 | `f1be619c106641a685f6609e4d43d6fc9eac1e70` | `1fd73459b54a72a737609a879c283645acc37835de2c121633153db9fac81d45` | tested | Commodore/C128/vice/DRIVES/dos1571-310654-05.bin |
-| c64, c128 | rom_1541 | dos1581-318045-02.bin | true_drive=true, drive_type=1581 | preferred | 32768 | `01228eae6f066bd9b7b2b6a7fa3f667e41dad393` | `8f689277f36be357f5f105e6e606c35c42e73c581cdeec14b58f31850dfbcfcb` | tested | Commodore/C128/vice/DRIVES/dos1581-318045-02.bin |
+| commodore-vic20 | basic | basic-901486-01.bin | any | preferred | 8192 | `587d1e90950675ab6b12d91248a3f0d640d02e8d` | `8be2d882e0eeb1c6923a43660236ea69d43ca8a3bd0613b1b6c910601584fbed` | tested | Commodore/C128/vice/VIC20/basic-901486-01.bin |
+| commodore-vic20 | kernal | kernal.901486-07.bin | region=pal | preferred | 8192 | `ce0137ed69f003a299f43538fa9eee27898e621e` | `ff6d1416b91a71f5240a5bb8adc9fdc1b955374c48322ca47b3e436334f168fb` | tested | Commodore/C128/vice/VIC20/kernal.901486-07.bin |
+| commodore-vic20 | kernal | kernal.901486-06.bin | region=ntsc | preferred | 8192 | `06de7ec017a5e78bd6746d89c2ecebb646efeb19` | `8fc94bd895f488ac0ae1a52abdc32988cd63c777770b89a9d415513098535cc2` | tested | Commodore/C128/vice/VIC20/kernal.901486-06.bin |
+| commodore-vic20 | char | chargen-901460-03.bin | any | preferred | 4096 | `4fd85ab6647ee2ac7ba40f729323f2472d35b9b4` | `bda280726cfe069ca70ef5e2f2d95a29f69d3950c859a12e6979464963fcf502` | tested | Commodore/C128/vice/VIC20/chargen-901460-03.bin |
+| commodore-vic20 | rom_1541 | dos1541-325302-01+901229-05.bin | true_drive=true | preferred | 16384 | `ab16f56989b27d89babe5f89c5a8cb3da71a82f0` | `d1d45afb46fd4e2b48d93ca367b889d75654a3b7acf73044e51f6d880c09369e` | tested | Commodore/C128/vice/DRIVES/dos1541-325302-01+901229-05.bin |
+| commodore-vic20 | rom_1541 | dos1541ii-251968-03.bin | true_drive=true | alternate | 16384 | `d3b78c3dbac55f5199f33f3fe0036439811f7fb3` | `326c289c38753323d7e8167897447cf61ef35189d82eb8d75210ece949adda7c` | accepted | Commodore/C128/vice/DRIVES/dos1541ii-251968-03.bin |
+| commodore-vic20 | rom_1541 | VC1541-C | true_drive=true | alternate | 16384 | `38a7a489c7bbc8661cf63476bf1eb07b38b1c704` | `7f7a1c0a617ee01ded09c01463f3aa56d0c1d4dca1c7140690430251b52efcd7` | accepted | - |
+| commodore-c64 | kernal | kernal-901227-03.bin | any | preferred | 8192 | `1d503e56df85a62fee696e7618dc5b4e781df1bb` | `83c60d47047d7beab8e5b7bf6f67f80daa088b7a6a27de0d7e016f6484042721` | tested | Commodore/C128/vice/C128/kernal-901227-03.bin |
+| commodore-c64 | kernal | kernal-901227-02.bin | any | alternate | 8192 | `0e2e4ee3f2d41f00bed72f9ab588b83e306fdb13` | `675cf19a3e04bf68e41cc7a9010b353e51845ed9069db65496c52b79f1e1385f` | accepted | Commodore/C128/vice/C64/kernal-901227-02.bin |
+| commodore-c64 | kernal | kernal-901227-01.bin | any | alternate | 8192 | `87cc04d61fc748b82df09856847bb5c2754a2033` | `f585600a2e47d0224459e878184d3f4cce2665bfcce65e61732530c6d89c4269` | accepted | Commodore/C128/vice/C64/kernal-901227-01.bin |
+| commodore-c64 | basic | basic-901226-01.bin | any | preferred | 8192 | `79015323128650c742a3694c9429aa91f355905e` | `89878cea0a268734696de11c4bae593eaaa506465d2029d619c0e0cbccdfa62d` | tested | Commodore/C128/vice/C128/basic-901226-01.bin |
+| commodore-c64 | char | chargen-901225-01.bin | any | preferred | 4096 | `adc7c31e18c7c7413d54802ef2f4193da14711aa` | `fd0d53b8480e86163ac98998976c72cc58d5dd8eb824ed7b829774e74213b420` | tested | Commodore/C128/vice/C64/chargen-901225-01.bin |
+| commodore-c128 | basic | C128 BASIC (318018-04 + 318019-04) | any | preferred | 32768 | `953dcdf5784a6b39ef84dd6fd968c7a03d8d6816` | `d970a5cbe45bcd42d4087981db4a3acce93f23fc733fbe25aaf7628bdeacef80` | accepted | - |
+| commodore-c128 | basic | basiclo-318018-04.bin | any | part | 16384 | `d53a7884404f7d18ebd60dd3080c8f8d71067441` | `ccb0d516219f12857fef3ae7409fff072e47b9480d7eafb5eea7e0b188c958f5` | tested | Commodore/C128/vice/C128/basiclo-318018-04.bin |
+| commodore-c128 | basic | basichi-318019-04.bin | any | part | 16384 | `c4fb4a714e48a7bf6c28659de0302183a0e0d6c0` | `121b7c7f15f9b72e83f293f8fb3c4686730ee02359cea71d18a72c6f489cd2d7` | tested | Commodore/C128/vice/C128/basichi-318019-04.bin |
+| commodore-c128 | kernal | kernal-318020-05.bin | any | preferred | 16384 | `ceb6e1a1bf7e08eb9cbc651afa29e26adccf38ab` | `64ed21ad31da2840aa90eab70c6ed4731f63268a1b3c5cf85273e28d6cfa6d4d` | tested | Commodore/C128/vice/C128/kernal-318020-05.bin |
+| commodore-c128 | kernal | kernal-315078-03.bin | any | alternate | 16384 | `3629b3fa28b6a30bcc027b647f26654929ed1b0f` | `a068438e6276a5a3d54cb3f0d0da74c0885b839ae501e09318885130bdbcee9f` | accepted | Commodore/C128/vice/C128/kernal-315078-03.bin |
+| commodore-c128 | char | chargen-390059-01.bin | any | preferred | 8192 | `29ed066d513f2d5c09ff26d9166ba23c2afb2b3f` | `f08d8f525b44f5cbb3f5776739fcdff737886e1813f1eb7a20aedb128db1d4a8` | tested | Commodore/C128/vice/C128/chargen-390059-01.bin |
+| commodore-c128 | c64_basic | basic-901226-01.bin | any | preferred | 8192 | `79015323128650c742a3694c9429aa91f355905e` | `89878cea0a268734696de11c4bae593eaaa506465d2029d619c0e0cbccdfa62d` | tested | Commodore/C128/vice/C128/basic-901226-01.bin |
+| commodore-c128 | c64_kernal | kernal-901227-03.bin | any | preferred | 8192 | `1d503e56df85a62fee696e7618dc5b4e781df1bb` | `83c60d47047d7beab8e5b7bf6f67f80daa088b7a6a27de0d7e016f6484042721` | tested | Commodore/C128/vice/C128/kernal-901227-03.bin |
+| commodore-c64, commodore-c128 | rom_1541 | dos1541-325302-01+901229-05.bin | true_drive=true, drive_type=1541 | preferred | 16384 | `ab16f56989b27d89babe5f89c5a8cb3da71a82f0` | `d1d45afb46fd4e2b48d93ca367b889d75654a3b7acf73044e51f6d880c09369e` | tested | Commodore/C128/vice/DRIVES/dos1541-325302-01+901229-05.bin |
+| commodore-c64, commodore-c128 | rom_1541 | dos1541ii-251968-03.bin | true_drive=true, drive_type=1541 | alternate | 16384 | `d3b78c3dbac55f5199f33f3fe0036439811f7fb3` | `326c289c38753323d7e8167897447cf61ef35189d82eb8d75210ece949adda7c` | accepted | Commodore/C128/vice/DRIVES/dos1541ii-251968-03.bin |
+| commodore-c64, commodore-c128 | rom_1541 | VC1541-C | true_drive=true, drive_type=1541 | alternate | 16384 | `38a7a489c7bbc8661cf63476bf1eb07b38b1c704` | `7f7a1c0a617ee01ded09c01463f3aa56d0c1d4dca1c7140690430251b52efcd7` | accepted | - |
+| commodore-c64, commodore-c128 | rom_1541 | dos1570-315090-01.bin | true_drive=true, drive_type=1570 | preferred | 32768 | `5fc06dc82ff6840f183bd43a4d9b8a16956b2f56` | `948e042a17578446124f8982857e9a77d9de86fd5f8d939ba5785e62faef6870` | tested | Commodore/C128/vice/DRIVES/dos1570-315090-01.bin |
+| commodore-c64, commodore-c128 | rom_1541 | dos1571-310654-05.bin | true_drive=true, drive_type=1571 | preferred | 32768 | `f1be619c106641a685f6609e4d43d6fc9eac1e70` | `1fd73459b54a72a737609a879c283645acc37835de2c121633153db9fac81d45` | tested | Commodore/C128/vice/DRIVES/dos1571-310654-05.bin |
+| commodore-c64, commodore-c128 | rom_1541 | dos1581-318045-02.bin | true_drive=true, drive_type=1581 | preferred | 32768 | `01228eae6f066bd9b7b2b6a7fa3f667e41dad393` | `8f689277f36be357f5f105e6e606c35c42e73c581cdeec14b58f31850dfbcfcb` | tested | Commodore/C128/vice/DRIVES/dos1581-318045-02.bin |
 
 ## atari
 
 | machines | option | file | region | role | size | SHA-1 | SHA-256 | status | RetroBIOS |
 |---|---|---|---|---|---|---|---|---|---|
-| atari-st, atari-mega-st | rom | etos192uk.img | region=pal | preferred | 196608 | `904ea9dc09ff8286f6e0272c12255dfe85beb17a` | `2d6f3f6f304c9ba340aff8d47ba72b274ae29b8fbe6214138846dada97edf0f3` | tested | - |
+| atari-st, atari-mega-st | rom | 904ea9dc09ff8286f6e0272c12255dfe85beb17a.bin | region=pal | preferred | 196608 | `904ea9dc09ff8286f6e0272c12255dfe85beb17a` | `2d6f3f6f304c9ba340aff8d47ba72b274ae29b8fbe6214138846dada97edf0f3` | tested | - |
 | atari-st, atari-mega-st | rom | etos192us.img | region=ntsc | preferred | 196608 | `c03ae6379c88b31303dd6ebe63087054f716cba0` | `8fbbf8b44fc3e34281eaf8cda5265510e9af9ccda0e3e409111648060d244cfc` | accepted | - |
 | atari-800 | rom_os | altirraos_800.rom | any | preferred | 10240 | `24b16053b5a11ed2f35f208c9a061d973b8be3e7` | `1bbb1d3f72017654725fc71ad6aa8ffd786637541fd49ddda3c32f7ada73db18` | tested | - |
 | atari-800, atari-800xl, atari-65xe, atari-130xe | rom_basic | altirra_basic.rom | any | preferred | 8192 | `95778af5688ec180baa9db364577d113bfc189ea` | `19fd64377895eb5d4414319855322dd3f860c21fdc1df9adc0e98ab72c540913` | tested | - |
 | atari-800xl, atari-65xe, atari-130xe | rom_os | altirraos_xl.rom | any | preferred | 16384 | `738b9590a29f424ad2c9d3f9cb1d170de79241f7` | `9de5a313fe3946f04fe236a8d3ceacb471fbed4ec5fc5db009732e1169946ccf` | tested | - |
-| atari-ste | rom | etos256uk.img | region=pal | preferred | 262144 | `b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72` | `3bfdc561eb193a8f65aa772169aa2aca241015a2bad9388a2fea3326b1b0aeb0` | tested | - |
-| atari-ste | rom | etos256us.img | region=ntsc | preferred | 262144 | `2e0a0160d14e5340913b330aa7fe817adcf62365` | `f1fe68360db345551231791edc6a7769e825edadf3632f59b10f3b2100ed75b3` | tested | - |
+| atari-ste | rom | b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72.bin | region=pal | preferred | 262144 | `b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72` | `3bfdc561eb193a8f65aa772169aa2aca241015a2bad9388a2fea3326b1b0aeb0` | tested | - |
+| atari-ste | rom | 2e0a0160d14e5340913b330aa7fe817adcf62365.bin | region=ntsc | preferred | 262144 | `2e0a0160d14e5340913b330aa7fe817adcf62365` | `f1fe68360db345551231791edc6a7769e825edadf3632f59b10f3b2100ed75b3` | tested | - |
 
 ## sega
 
@@ -140,18 +144,18 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 
 | machines | option | file | region | role | size | SHA-1 | SHA-256 | status | RetroBIOS |
 |---|---|---|---|---|---|---|---|---|---|
-| neogeo | rom_bios | neogeo.zip | any | preferred | 2438734 | `420194cc1171adb1920d2ff05e3b7b9ae2b73942` | `7eb6e948f095d669f4bcdd22dbb58f6e3da4f3cca5ffe92ea42ebca8396cadac` | tested | Arcade/Arcade/.variants/neogeo.zip.9d7bbba3 |
-| neogeo | rom_bios | neogeo.zip | any | alternate | 1859335 | `deb62b0074b8cae4f162c257662136733cfc76ad` | `bf05cc848e403f8ae457bfe26faa8135cf4725cfff956fa030f5c0a00a26adcc` | tested | Arcade/Arcade/neogeo.zip |
+| snk-neo-geo | rom_bios | neogeo.zip | any | preferred | 2438734 | `420194cc1171adb1920d2ff05e3b7b9ae2b73942` | `7eb6e948f095d669f4bcdd22dbb58f6e3da4f3cca5ffe92ea42ebca8396cadac` | tested | Arcade/Arcade/.variants/neogeo.zip.9d7bbba3 |
+| snk-neo-geo | rom_bios | neogeo.zip | any | alternate | 1859335 | `deb62b0074b8cae4f162c257662136733cfc76ad` | `bf05cc848e403f8ae457bfe26faa8135cf4725cfff956fa030f5c0a00a26adcc` | tested | Arcade/Arcade/neogeo.zip |
 
 ## nec
 
 | machines | option | file | region | role | size | SHA-1 | SHA-256 | status | RetroBIOS |
 |---|---|---|---|---|---|---|---|---|---|
-| pcengine-cd | rom_syscard | syscard1.pce | system_card=1 | preferred | 262144 | `a39a66da7de6ba94ab84d04eef7afeec7d4ee66a` | `afe9f27f91ac918348555b86298b4f984643eafa2773196f2c5441ea84f0c3bb` | accepted | NEC/PC Engine/syscard1.pce |
-| pcengine-cd | rom_syscard | syscard2.pce | system_card=2, console=pce | preferred | 262144 | `88da02e2503f7c32810f5d93a34849d470742b6d` | `0deb13845c7e44ea78a25bbbe324afd60a0ec29ea5a4cf5780349f1598d24cd3` | accepted | NEC/PC Engine/syscard2.pce |
-| pcengine-cd | rom_syscard | syscard2u.pce | system_card=2, console=tg16 | preferred | 262144 | `2bea3dac98f84b2f2f469fa77ea720b8770d598d` | `edba5be43803b180e1d64ca678c3f8bdbf07180c9e2a65a5db69ad635951e6cc` | accepted | NEC/PC Engine/syscard2u.pce |
-| pcengine-cd | rom_syscard | syscard3.pce | system_card=3, console=pce | preferred | 262144 | `79f5ff55dd10187c7fd7b8daab0b3ffbd1f56a2c` | `e11527b3b96ce112a037138988ca72fd117a6b0779c2480d9e03eaebece3d9ce` | tested | NEC/PC Engine/syscard3.pce |
-| pcengine-cd | rom_syscard | syscard3u.pce | system_card=3, console=tg16 | preferred | 262144 | `d02611d99921986147c753df14c7349b31d71950` | `cadac2725711b3c442bcf237b02f5a5210c96f17625c35fa58f009e0ed39e4db` | tested | NEC/PC Engine/syscard3u.pce |
+| nec-pc-engine-cd | rom_syscard | syscard1.pce | system_card=1 | preferred | 262144 | `a39a66da7de6ba94ab84d04eef7afeec7d4ee66a` | `afe9f27f91ac918348555b86298b4f984643eafa2773196f2c5441ea84f0c3bb` | accepted | NEC/PC Engine/syscard1.pce |
+| nec-pc-engine-cd | rom_syscard | syscard2.pce | system_card=2, console=pce | preferred | 262144 | `88da02e2503f7c32810f5d93a34849d470742b6d` | `0deb13845c7e44ea78a25bbbe324afd60a0ec29ea5a4cf5780349f1598d24cd3` | accepted | NEC/PC Engine/syscard2.pce |
+| nec-pc-engine-cd | rom_syscard | syscard2u.pce | system_card=2, console=tg16 | preferred | 262144 | `2bea3dac98f84b2f2f469fa77ea720b8770d598d` | `edba5be43803b180e1d64ca678c3f8bdbf07180c9e2a65a5db69ad635951e6cc` | accepted | NEC/PC Engine/syscard2u.pce |
+| nec-pc-engine-cd | rom_syscard | syscard3.pce | system_card=3, console=pce | preferred | 262144 | `79f5ff55dd10187c7fd7b8daab0b3ffbd1f56a2c` | `e11527b3b96ce112a037138988ca72fd117a6b0779c2480d9e03eaebece3d9ce` | tested | NEC/PC Engine/syscard3.pce |
+| nec-pc-engine-cd | rom_syscard | syscard3u.pce | system_card=3, console=tg16 | preferred | 262144 | `d02611d99921986147c753df14c7349b31d71950` | `cadac2725711b3c442bcf237b02f5a5210c96f17625c35fa58f009e0ed39e4db` | tested | NEC/PC Engine/syscard3u.pce |
 
 ## amiga
 
@@ -164,24 +168,28 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 
 ## Not yet in RetroBIOS
 
-17 of the 68 distinct files are not in the [RetroBIOS](https://github.com/Abdess/retrobios) collection by hash: candidates to submit (`bios/Manufacturer/Console/filename`, see its CONTRIBUTING.md). EmuTOS and the Altirra OS/BASIC replacements are free software.
+21 of the 72 distinct files are not in the [RetroBIOS](https://github.com/Abdess/retrobios) collection by hash: candidates to submit (`bios/Manufacturer/Console/filename`, see its CONTRIBUTING.md). EmuTOS and the Altirra OS/BASIC replacements are free software.
 
 | file | machines | status | size | SHA-1 |
 |---|---|---|---|---|
-| zx81-550-original.rom | zx81 | tested | 8192 | `a0ade36540561cc1691bb6f0c42ceae12484a102` |
-| zx81-622-improved.rom | zx81 | tested | 8192 | `c6d8e06cb936989f6e1cc7a56d1f092da854a515` |
-| zx81-550-kludge.rom | zx81 | tested | 8192 | `f6764a81578b0dd8552c079e610826b0ced211ab` |
-| spec128uk_4.02.rom | zx-spectrum-128 | tested | 32768 | `d60d884a22ea9d607340710175981336dbdaa92e` |
-| spec128uk_derby1.4.rom | zx-spectrum-128 | tested | 32768 | `12a71560b431462cd877edcdec48a18874befc9a` |
-| plus2a.rom | zx-spectrum-2a3 | accepted | 65536 | `500c0945760abeefcbd08bc22c0d07b14b336cf0` |
-| cpc664.rom | cpc664 | tested | 49152 | `4a38f7f5bf7fd0a95cf882433c69e67251a46868` |
-| cpc6128.rom | cpc6128, cpc6128plus | tested | 49152 | `29dd0487dc5a96cd00966d074de8700ddd4ee18b` |
-| VC1541-C | vic20 | accepted | 16384 | `38a7a489c7bbc8661cf63476bf1eb07b38b1c704` |
-| C128 BASIC (318018-04 + 318019-04) | c128 | accepted | 32768 | `953dcdf5784a6b39ef84dd6fd968c7a03d8d6816` |
-| etos192uk.img | atari-st, atari-mega-st | tested | 196608 | `904ea9dc09ff8286f6e0272c12255dfe85beb17a` |
+| zx81-550-original.rom | sinclair-zx81 | tested | 8192 | `a0ade36540561cc1691bb6f0c42ceae12484a102` |
+| zx81b.rom | sinclair-zx81 | tested | 8192 | `c6d8e06cb936989f6e1cc7a56d1f092da854a515` |
+| zx81-550-kludge.rom | sinclair-zx81 | tested | 8192 | `f6764a81578b0dd8552c079e610826b0ced211ab` |
+| spec128uk_4.02.rom | sinclair-zx-spectrum-128 | tested | 32768 | `d60d884a22ea9d607340710175981336dbdaa92e` |
+| spec128uk_derby1.4.rom | sinclair-zx-spectrum-128 | tested | 32768 | `12a71560b431462cd877edcdec48a18874befc9a` |
+| plus2a.rom | sinclair-zx-spectrum-2a3 | accepted | 65536 | `500c0945760abeefcbd08bc22c0d07b14b336cf0` |
+| plus3e_mmcen3eE.rom | sinclair-zx-spectrum-2a3 | tested | 65536 | `a579f9c3571669294dad37b04dcb889a9c147d94` |
+| plus3e_mmces3eE.rom | sinclair-zx-spectrum-2a3 | tested | 65536 | `44e98a3dfc966f7c8725c252487a44a2c0b450d6` |
+| plus3e_sm8en3eE.rom | sinclair-zx-spectrum-2a3 | tested | 65536 | `89b6227798a88a6ad0e3b9e58db979694912ee04` |
+| plus3e_sm8es3eE.rom | sinclair-zx-spectrum-2a3 | tested | 65536 | `a5b62b647ccaec4af9989b8fd7857d5f6426ae5d` |
+| cpc664.rom | amstrad-cpc664 | tested | 49152 | `4a38f7f5bf7fd0a95cf882433c69e67251a46868` |
+| cpc6128.rom | amstrad-cpc6128, amstrad-cpc6128plus | tested | 49152 | `29dd0487dc5a96cd00966d074de8700ddd4ee18b` |
+| VC1541-C | commodore-vic20 | accepted | 16384 | `38a7a489c7bbc8661cf63476bf1eb07b38b1c704` |
+| C128 BASIC (318018-04 + 318019-04) | commodore-c128 | accepted | 32768 | `953dcdf5784a6b39ef84dd6fd968c7a03d8d6816` |
+| 904ea9dc09ff8286f6e0272c12255dfe85beb17a.bin | atari-st, atari-mega-st | tested | 196608 | `904ea9dc09ff8286f6e0272c12255dfe85beb17a` |
 | etos192us.img | atari-st, atari-mega-st | accepted | 196608 | `c03ae6379c88b31303dd6ebe63087054f716cba0` |
 | altirraos_800.rom | atari-800 | tested | 10240 | `24b16053b5a11ed2f35f208c9a061d973b8be3e7` |
 | altirra_basic.rom | atari-800, atari-800xl, atari-65xe, atari-130xe | tested | 8192 | `95778af5688ec180baa9db364577d113bfc189ea` |
 | altirraos_xl.rom | atari-800xl, atari-65xe, atari-130xe | tested | 16384 | `738b9590a29f424ad2c9d3f9cb1d170de79241f7` |
-| etos256uk.img | atari-ste | tested | 262144 | `b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72` |
-| etos256us.img | atari-ste | tested | 262144 | `2e0a0160d14e5340913b330aa7fe817adcf62365` |
+| b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72.bin | atari-ste | tested | 262144 | `b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72` |
+| 2e0a0160d14e5340913b330aa7fe817adcf62365.bin | atari-ste | tested | 262144 | `2e0a0160d14e5340913b330aa7fe817adcf62365` |

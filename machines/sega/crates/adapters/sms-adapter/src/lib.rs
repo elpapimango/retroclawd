@@ -19,6 +19,8 @@ const ADAPTER_ID: &str = "retroclawd.sega.sms.machine";
 const ADAPTER_VERSION: &str = build_info::version_tag!();
 const MASTER_SYSTEM: &str = "sega-master-system";
 const GAME_GEAR: &str = "sega-game-gear";
+const SG_1000: &str = "sega-sg-1000";
+const SC_3000: &str = "sega-sc-3000";
 
 static STATE: OnceLock<Mutex<AdapterState>> = OnceLock::new();
 
@@ -97,9 +99,16 @@ fn enum_option(key: &str, choices: &[&str], default: &str, description: &str) ->
 
 fn machine_profile(id: &str) -> MachineProfile {
     let gg = id == GAME_GEAR;
+    let sg = id == SG_1000 || id == SC_3000;
     MachineProfile {
         machine_id: id.to_string(),
-        display_name: if gg { "Sega Game Gear" } else { "Sega Master System / Mark III" }.to_string(),
+        display_name: match id {
+            GAME_GEAR => "Sega Game Gear",
+            SG_1000 => "Sega SG-1000",
+            SC_3000 => "Sega SC-3000",
+            _ => "Sega Master System / Mark III",
+        }
+        .to_string(),
         cpu_family: CpuFamily::Z80,
         default_region: Some("ntsc".to_string()),
         contract_version: MACHINE_PROFILE_CONTRACT_VERSION,
@@ -111,7 +120,10 @@ fn machine_profile(id: &str) -> MachineProfile {
             MachineCapability::Debug,
         ],
         media_kinds: vec![MediaKind::Cartridge],
-        options: [vec![
+        options: if sg {
+            sg_options()
+        } else {
+            [vec![
             MachineOptionInfo {
                 key: "rom".to_string(),
                 flag: "rom".to_string(),
@@ -146,6 +158,12 @@ fn machine_profile(id: &str) -> MachineProfile {
                 &["auto", "export", "japan"],
                 "auto",
                 "The console's region (what software finds out through the I/O ports): auto takes it from the cartridge header, export when there is none",
+            ),
+            enum_option(
+                "mapper",
+                &["auto", "sega", "codemasters", "korean", "msx", "nemesis", "janggun"],
+                "auto",
+                "The cartridge's bank chip: auto tells the Sega and Codemasters ones by the ROM (the Codemasters one also has the RAM of Ernie Els Golf); the Korean ones (korean: one register at $A000; msx: four 8 KB registers at $0000-$0003; nemesis: msx with the last bank at $0000; janggun: 8 KB registers at $4000-$A000) cannot be told from the ROM and are named here",
             ),
             enum_option(
                 "tv",
@@ -188,8 +206,9 @@ fn machine_profile(id: &str) -> MachineProfile {
                 })
                 .collect()
         }]
-        .concat(),
-        key_names: key_names(gg),
+        .concat()
+        },
+        key_names: key_names(id),
         cpus: vec![CpuInfo {
             id: "main".to_string(),
             name: "Zilog Z80".to_string(),
@@ -220,11 +239,109 @@ const KEYS: [(&str, &[&str]); 12] = [
 /// Port B's second button, kept out of the const above so the array stays one fixed length.
 const KEY_2B: (&str, &[&str]) = ("Joy2B", &[]);
 
-fn key_names(_gg: bool) -> Vec<MachineKeyInfo> {
-    KEYS.iter()
+fn key_names(id: &str) -> Vec<MachineKeyInfo> {
+    let sc = id == SC_3000;
+    let mut keys: Vec<MachineKeyInfo> = KEYS
+        .iter()
         .chain(std::iter::once(&KEY_2B))
-        .map(|(name, aliases)| MachineKeyInfo::with_aliases(name, aliases))
-        .collect()
+        // the SC-3000's Enter key is the keyboard's, so the pause button has no default key there
+        .map(|(name, aliases)| {
+            MachineKeyInfo::with_aliases(
+                name,
+                if sc && *name == "Joy1Start" {
+                    &[]
+                } else {
+                    aliases
+                },
+            )
+        })
+        .collect();
+    if sc {
+        keys.extend(
+            sms::SC_KEYS
+                .iter()
+                .chain(sms::SC_KEYS_ROW6_B)
+                .map(|(name, ..)| MachineKeyInfo::with_aliases(name, &sc_aliases(name))),
+        );
+    }
+    keys
+}
+
+/// The host key names that press an SC-3000 key by default (letters and digits by their own name; the arrow keys stay on the
+/// joypad).
+fn sc_aliases(name: &str) -> Vec<&'static str> {
+    let rest = name.strip_prefix("Kbd").unwrap_or(name);
+    let table: &[(&str, &[&str])] = &[
+        ("Comma", &["comma"]),
+        ("Period", &["period"]),
+        ("Slash", &["slash"]),
+        ("Semicolon", &["semicolon"]),
+        ("Minus", &["minus"]),
+        ("Space", &["space"]),
+        ("Enter", &["enter", "return"]),
+        ("Shift", &["shift", "shiftleft", "shiftright"]),
+        ("Ctrl", &["control", "controlleft", "controlright"]),
+        ("Break", &["escape"]),
+        ("Home", &["home"]),
+        ("Insert", &["insert", "delete"]),
+    ];
+    if let Some((_, a)) = table.iter().find(|(n, _)| *n == rest) {
+        return a.to_vec();
+    }
+    // one letter or digit: its own name, and the key code `keyx` / `digit1`
+    if rest.len() == 1 {
+        let c = rest.as_bytes()[0].to_ascii_lowercase();
+        let (own, code): (&'static str, &'static str) = match c {
+            b'a'..=b'z' => (
+                LETTERS[usize::from(c - b'a')],
+                KEY_CODES[usize::from(c - b'a')],
+            ),
+            _ => (
+                DIGITS[usize::from(c - b'0')],
+                DIGIT_CODES[usize::from(c - b'0')],
+            ),
+        };
+        return vec![own, code];
+    }
+    Vec::new()
+}
+
+const LETTERS: [&str; 26] = [
+    "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s",
+    "t", "u", "v", "w", "x", "y", "z",
+];
+const KEY_CODES: [&str; 26] = [
+    "keya", "keyb", "keyc", "keyd", "keye", "keyf", "keyg", "keyh", "keyi", "keyj", "keyk", "keyl",
+    "keym", "keyn", "keyo", "keyp", "keyq", "keyr", "keys", "keyt", "keyu", "keyv", "keyw", "keyx",
+    "keyy", "keyz",
+];
+const DIGITS: [&str; 10] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+const DIGIT_CODES: [&str; 10] = [
+    "digit0", "digit1", "digit2", "digit3", "digit4", "digit5", "digit6", "digit7", "digit8",
+    "digit9",
+];
+
+/// The options of the SG-1000 and the SC-3000: the cartridge and the TV system (no BIOS, region, memory or I/O control).
+fn sg_options() -> Vec<MachineOptionInfo> {
+    vec![
+        MachineOptionInfo {
+            key: "rom".to_string(),
+            flag: "rom".to_string(),
+            short: None,
+            kind: MachineOptionKind::File,
+            default: None,
+            required: true,
+            description:
+                "ROM image (.sg, .sc, .bin), mapped from $0000; a 512-byte copier header is dropped"
+                    .to_string(),
+        },
+        enum_option(
+            "tv",
+            &["ntsc", "pal"],
+            "ntsc",
+            "The TV system: NTSC is 262 lines at 59.92 Hz, PAL 313 lines at 49.70 Hz",
+        ),
+    ]
 }
 
 fn metadata(id: &str, tv: Tv) -> MachineMetadata {
@@ -274,9 +391,11 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     let id = match req.machine_id.as_str() {
         MASTER_SYSTEM => MASTER_SYSTEM,
         GAME_GEAR => GAME_GEAR,
+        SG_1000 => SG_1000,
+        SC_3000 => SC_3000,
         other => {
             return Err(format!(
-                "unsupported machine id \"{other}\" (adapter supports {MASTER_SYSTEM}, {GAME_GEAR})"
+                "unsupported machine id \"{other}\" (adapter supports {MASTER_SYSTEM}, {GAME_GEAR}, {SG_1000}, {SC_3000})"
             ));
         }
     };
@@ -285,6 +404,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     let mut gg_mode = "auto".to_string();
     let mut phaser = None;
     let mut paddle = None;
+    let mut mapper = None;
     for option in &req.options {
         match (option.key.as_str(), &option.value) {
             ("sram", DebugValue::Text(v)) => sram_option = Some(v.clone()),
@@ -312,6 +432,10 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
                     return Err("only one Paddle Control can be plugged in".to_string());
                 }
             }
+            ("mapper", DebugValue::Text(v)) if v == "auto" => {}
+            ("mapper", DebugValue::Text(v)) if sms::cart::Mapper::named(v).is_some() => {
+                mapper = sms::cart::Mapper::named(v);
+            }
             ("tv", DebugValue::Text(v)) if v == "ntsc" => tv = Tv::Ntsc,
             ("tv", DebugValue::Text(v)) if v == "pal" => tv = Tv::Pal,
             ("execution_mode", _) => {}
@@ -330,10 +454,11 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         "auto" => id == GAME_GEAR && sms::cart::gg_cart_runs_in_sms_mode(&rom),
         _ => false,
     };
-    let model = if id == GAME_GEAR && !sms_mode {
-        Model::GameGear
-    } else {
-        Model::MasterSystem
+    let model = match id {
+        SG_1000 => Model::Sg1000,
+        SC_3000 => Model::Sc3000,
+        GAME_GEAR if !sms_mode => Model::GameGear,
+        _ => Model::MasterSystem,
     };
     let region = match region_option.as_str() {
         "export" => Region::Export,
@@ -367,6 +492,9 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     })
     .map_err(|e| format!("option \"rom\": {e}"))?;
     machine.sys.gg_in_sms_mode = sms_mode;
+    if let Some(mapper) = mapper {
+        machine.sys.cart.set_mapper(mapper);
+    }
     if let Some(port) = phaser {
         machine.plug_phaser(port);
     }
@@ -572,8 +700,7 @@ fn handle_machine_command(
                 .collect(),
         )),
         MachineCommand::KeyEvent { key, pressed } => {
-            let gg = record.machine.sys.model == Model::GameGear;
-            let canonical = key_names(gg)
+            let canonical = key_names(record.id)
                 .into_iter()
                 .find(|info| info.matches(&key))
                 .map_or(key.clone(), |info| info.name);
@@ -634,7 +761,9 @@ fn handle_instance_call(
 fn adapter_list_profiles(_request: ListProfilesRequest) -> Result<ListProfilesResponse, String> {
     adapter_api::guard::guarded_call("list_profiles", || {
         Ok(ListProfilesResponse {
-            profiles: vec![machine_profile(MASTER_SYSTEM), machine_profile(GAME_GEAR)],
+            profiles: [MASTER_SYSTEM, GAME_GEAR, SG_1000, SC_3000]
+                .map(machine_profile)
+                .to_vec(),
         })
     })
 }
@@ -779,7 +908,7 @@ mod tests {
         .into_iter()
         .map(|p| p.machine_id)
         .collect();
-        assert_eq!(ids, [MASTER_SYSTEM, GAME_GEAR]);
+        assert_eq!(ids, [MASTER_SYSTEM, GAME_GEAR, SG_1000, SC_3000]);
     }
 
     #[test]
@@ -836,7 +965,7 @@ mod tests {
     #[test]
     fn every_machine_starts_with_the_defaults_of_its_own_options() {
         // the host sends every option that has a default
-        for id in [MASTER_SYSTEM, GAME_GEAR] {
+        for id in [MASTER_SYSTEM, GAME_GEAR, SG_1000, SC_3000] {
             let options = machine_profile(id)
                 .options
                 .into_iter()
@@ -853,7 +982,7 @@ mod tests {
 
     #[test]
     fn host_key_names_resolve_to_machine_keys() {
-        let keys = key_names(false);
+        let keys = key_names(MASTER_SYSTEM);
         for (host, want) in [
             ("x", "Joy1A"),
             ("Enter", "Joy1Start"),
@@ -966,5 +1095,36 @@ mod tests {
         state().lock().unwrap().record_mut(handle).unwrap().sram = None;
         adapter_destroy_instance(copy).unwrap();
         adapter_destroy_instance(handle).unwrap();
+    }
+
+    #[test]
+    fn the_sg_1000_and_sc_3000_take_a_cartridge_and_the_sc_3000_has_a_keyboard() {
+        for id in [SG_1000, SC_3000] {
+            let created = create_machine(request(id, Vec::new())).unwrap();
+            assert_eq!(created.metadata.machine_id, id);
+            let profile = machine_profile(id);
+            assert!(profile.options.iter().all(|o| o.key != "rom_bios"));
+            assert_eq!(
+                profile.key_names.iter().any(|k| k.name == "KbdQ"),
+                id == SC_3000
+            );
+        }
+        // the Enter key is the keyboard's on the SC-3000: the pause button has no default key
+        let sc = machine_profile(SC_3000);
+        assert!(
+            sc.key_names
+                .iter()
+                .any(|k| k.name == "KbdEnter" && k.matches("enter"))
+        );
+        assert!(
+            !sc.key_names
+                .iter()
+                .any(|k| k.name == "Joy1Start" && k.matches("enter"))
+        );
+        let phaser = NamedValue {
+            key: "port1".to_string(),
+            value: DebugValue::Text("phaser".to_string()),
+        };
+        assert!(create_machine(request(SG_1000, vec![phaser])).is_err());
     }
 }
