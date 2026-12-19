@@ -26,8 +26,9 @@ Execute the newly-added ZX parity items in this strict order:
 
 Execute in this order:
 
-1. Extend supported Spectrum-adapter models beyond 48/128/+2/+2A/+3 in hardware-risk order: +3e/SE,
-   Timex TC2048/TC2068/TS2068, Pentagon variants, then Scorpion.
+1. DONE 2026-12-18 (scope settled with the owner): the +3e ROMs (v1.38, English and Spanish, ZXMMC and 8-bit IDE builds) boot on
+   `sinclair-zx-spectrum-2a3` through `--rom` and are on the firmware list. Timex, Pentagon and Scorpion are clones with their own
+   hardware and are out of scope; the IDE/MMC storage the +3e ROMs can drive is #102.
 2. Add machine-specific timing/I/O tests for every new model; do not route clone behavior through
    ad-hoc flags on existing models.
 
