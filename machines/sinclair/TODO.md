@@ -75,7 +75,7 @@ Each item requires hardware modeling, not just another parser. Execute in this o
 
 Execute in this order:
 
-1. Tape saving through MIC output (separate from snapshot saving).
+1. Tape saving through MIC output: done 2026-12-19 (`docs/tape-save.md`).
 2. Additional TZX blocks only when real media requires them; unknown data-bearing blocks must remain
    errors rather than guessed skips.
 3. RZX replay: done 2026-12-18; recording done 2026-12-19 (`--rzx-record`; `docs/rzx.md`).

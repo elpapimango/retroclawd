@@ -1364,8 +1364,21 @@ fn handle_machine_command(
             record.machine.mark_disk_saved_in(disk_drive(drive)?);
             Ok(MachineResponse::Ack)
         }
-        MachineCommand::ExportTape { .. } => {
-            Err("unsupported: the zx-spectrum adapter does not record tape output".to_string())
+        MachineCommand::ExportTape { format } => {
+            let Some(tape) = record.machine.recorded_tape() else {
+                return Ok(MachineResponse::TapeImage(None));
+            };
+            let image = match format.to_ascii_lowercase().as_str() {
+                "tzx" => zx_tape::write_tzx(&tape),
+                "voc" => zx_tape::write_voc(&tape, 44_100)
+                    .map_err(|e| format!("cannot write the recording as .voc: {e}"))?,
+                other => {
+                    return Err(format!(
+                        "unsupported tape format \"{other}\" (expected tzx or voc)"
+                    ));
+                }
+            };
+            Ok(MachineResponse::TapeImage(Some(image)))
         }
         MachineCommand::Freeze
         | MachineCommand::ExportCartridge
