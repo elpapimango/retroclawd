@@ -241,6 +241,97 @@ impl AutoRunState {
     }
 }
 
+impl AutoRunState {
+    /// For a CPC disk: type `RUN"NAME` for the file the disk's catalogue names (`cpc_run_file`) instead of the fixed `RUN"DISC"`,
+    /// which only fits disks that have a file called DISC. A name that cannot be typed leaves the default.
+    pub(crate) fn with_file(mut self, file: Option<&str>) -> Self {
+        if self.profile == AutoRunProfile::CpcDisk
+            && let Some(actions) = file.and_then(cpc_run_actions)
+        {
+            self.actions = actions;
+        }
+        self
+    }
+}
+
+/// The file a CPC disk should `RUN`, among `names` (the user-0 catalogue, `NAME.EXT`): DISC, else the first BASIC program, else the
+/// first binary, else a file without an extension, else the first file.
+pub(crate) fn cpc_run_file(names: &[String]) -> Option<String> {
+    let ext = |n: &str| {
+        n.rsplit_once('.')
+            .map_or("", |(_, e)| e)
+            .to_ascii_uppercase()
+    };
+    let stem = |n: &str| {
+        n.rsplit_once('.')
+            .map_or(n, |(s, _)| s)
+            .to_ascii_uppercase()
+    };
+    names
+        .iter()
+        .find(|n| stem(n) == "DISC" && matches!(ext(n).as_str(), "" | "BAS" | "BIN"))
+        .or_else(|| names.iter().find(|n| ext(n) == "BAS"))
+        .or_else(|| names.iter().find(|n| ext(n) == "BIN"))
+        .or_else(|| names.iter().find(|n| ext(n).is_empty()))
+        .or_else(|| names.first())
+        .cloned()
+}
+
+/// `RUN"NAME` + Enter as key events; `None` when the name has a character the sequence cannot type.
+fn cpc_run_actions(name: &str) -> Option<VecDeque<(AutoRunKey, bool)>> {
+    use KeyCode::*;
+    let mut actions = VecDeque::new();
+    push_key(&mut actions, KeyR);
+    push_key(&mut actions, KeyU);
+    push_key(&mut actions, KeyN);
+    push_quote(&mut actions);
+    for c in name.chars() {
+        let key = match c.to_ascii_uppercase() {
+            'A' => KeyA,
+            'B' => KeyB,
+            'C' => KeyC,
+            'D' => KeyD,
+            'E' => KeyE,
+            'F' => KeyF,
+            'G' => KeyG,
+            'H' => KeyH,
+            'I' => KeyI,
+            'J' => KeyJ,
+            'K' => KeyK,
+            'L' => KeyL,
+            'M' => KeyM,
+            'N' => KeyN,
+            'O' => KeyO,
+            'P' => KeyP,
+            'Q' => KeyQ,
+            'R' => KeyR,
+            'S' => KeyS,
+            'T' => KeyT,
+            'U' => KeyU,
+            'V' => KeyV,
+            'W' => KeyW,
+            'X' => KeyX,
+            'Y' => KeyY,
+            'Z' => KeyZ,
+            '0' => Digit0,
+            '1' => Digit1,
+            '2' => Digit2,
+            '3' => Digit3,
+            '4' => Digit4,
+            '5' => Digit5,
+            '6' => Digit6,
+            '7' => Digit7,
+            '8' => Digit8,
+            '9' => Digit9,
+            '.' => Period,
+            _ => return None,
+        };
+        push_key(&mut actions, key);
+    }
+    push_key(&mut actions, Enter);
+    Some(actions)
+}
+
 fn register_value(registers: &[(&'static str, u64)], name: &str) -> Option<u64> {
     registers
         .iter()
@@ -442,7 +533,11 @@ fn c64_run_followup_actions() -> VecDeque<(AutoRunKey, bool)> {
     actions
 }
 
-fn advance_auto_run(state: &mut AutoRunState, input_tx: &Sender<(String, bool)>, router: &KeyRouter) -> bool {
+fn advance_auto_run(
+    state: &mut AutoRunState,
+    input_tx: &Sender<(String, bool)>,
+    router: &KeyRouter,
+) -> bool {
     if let Some((key, pressed)) = state.actions.pop_front() {
         state.sent_events += 1;
         let names = match key {
@@ -584,6 +679,47 @@ impl AutoRunState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_cpc_disk_runs_the_file_its_catalogue_names() {
+        let names = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            cpc_run_file(&names(&["ACTIONF.1", "ACTIONF.2", "ACTIONF.BAS"])).as_deref(),
+            Some("ACTIONF.BAS")
+        );
+        assert_eq!(
+            cpc_run_file(&names(&["GAME.BIN", "DISC", "X.BAS"])).as_deref(),
+            Some("DISC")
+        );
+        assert_eq!(
+            cpc_run_file(&names(&["A.DAT", "LOADER", "B.BIN"])).as_deref(),
+            Some("B.BIN")
+        );
+        assert_eq!(
+            cpc_run_file(&names(&["A.DAT", "LOADER"])).as_deref(),
+            Some("LOADER")
+        );
+        assert_eq!(cpc_run_file(&names(&["A.DAT"])).as_deref(), Some("A.DAT"));
+        assert_eq!(cpc_run_file(&[]), None);
+    }
+
+    #[test]
+    fn typing_a_file_name_replaces_run_disc_and_an_untypable_name_keeps_it() {
+        let state = AutoRunState::new(AutoRunProfile::CpcDisk).with_file(Some("ACTIONF.BAS"));
+        // R U N " (4 events a key, the quote 4) + 11 characters + Enter
+        assert_eq!(state.actions.len(), 3 * 2 + 4 + 11 * 2 + 2);
+        let default = AutoRunState::new(AutoRunProfile::CpcDisk);
+        let odd = AutoRunState::new(AutoRunProfile::CpcDisk).with_file(Some("A B.BAS"));
+        assert_eq!(odd.actions, default.actions);
+        // only a CPC disk is changed
+        let tape = AutoRunState::new(AutoRunProfile::CpcTape);
+        assert_eq!(
+            AutoRunState::new(AutoRunProfile::CpcTape)
+                .with_file(Some("X"))
+                .actions,
+            tape.actions
+        );
+    }
 
     #[test]
     fn a_once_timer_finishes_once_and_a_repeating_one_keeps_going() {
@@ -816,5 +952,4 @@ mod tests {
         cpc_tape_followup_actions_keep_using_small_enter();
         cpc_tape_profile_enables_delayed_followup_phase();
     }
-
 }

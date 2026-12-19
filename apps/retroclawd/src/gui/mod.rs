@@ -8,7 +8,7 @@ mod fold;
 pub(crate) mod hotkeys;
 pub(crate) mod keys;
 mod audio_core;
-mod autorun;
+pub(crate) mod autorun;
 mod key_names;
 mod overlay_panels;
 mod overlay_state;

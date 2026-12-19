@@ -89,5 +89,5 @@ build-info = { path = "../../shared/crates/build-info" }
 
 [dev-dependencies]
 test-adapter = { path = "../adapters/test-adapter" }
-dsk = { package = "rc-dsk", version = "0.1" }
+dsk = { package = "rc-dsk", version = "0.1.1" }
 tempfile = "3"

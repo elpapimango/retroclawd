@@ -1231,6 +1231,20 @@ fn media_extension(path: &str) -> String {
     inputs::extension(path)
 }
 
+/// The file `--run` should type for a CPC disk: read from the disk's own catalogue (`gui::autorun::cpc_run_file` picks). `None` when
+/// the disk cannot be read or has no files, which leaves the fixed `RUN"DISC"`.
+fn cpc_disk_run_file(source: &str) -> Option<String> {
+    let loaded = inputs::load(source).ok()?;
+    let disk = dsk::parse(&loaded.bytes).ok()?;
+    let catalogue = dsk::cpm::Cpm::open(disk).ok()?.files().ok()?;
+    let names: Vec<String> = catalogue
+        .into_iter()
+        .filter(|f| f.user == 0)
+        .map(|f| f.name)
+        .collect();
+    gui::autorun::cpc_run_file(&names)
+}
+
 /// `resolved_options` gating on whether the "run" key is present at all
 /// (rather than a hardcoded machine-id list) is what makes this
 /// automatically CPC/C64-only: only profiles that actually declare a
@@ -1971,6 +1985,8 @@ pub(crate) struct AppSettings {
     pub(crate) hotkeys: gui::hotkeys::Hotkeys,
     /// Display VSync off (`--no-vsync` or `vsync = false`).
     pub(crate) no_vsync: bool,
+    /// `--run` on a CPC disk: the file its catalogue says to run (`RUN"NAME`), when it has one.
+    pub(crate) auto_run_file: Option<String>,
     /// `--present-mode`.
     #[cfg_attr(not(feature = "frontend-wgpu"), allow(dead_code))]
     pub(crate) present_mode: gui::present::PresentChoice,
@@ -2291,6 +2307,7 @@ fn resolve_app_settings(
         dialogs: dialogs::DialogSettings::default(),
         fullscreen,
         no_vsync,
+        auto_run_file: None,
         present_mode: args.present_mode,
         max_fps,
     })
@@ -3336,6 +3353,13 @@ pub fn run() -> ExitCode {
                 }
             },
         };
+        if auto_run_profile == Some(gui::AutoRunProfile::CpcDisk) {
+            app_settings.auto_run_file = args
+                .disk
+                .as_deref()
+                .or(resolved.media.as_deref())
+                .and_then(cpc_disk_run_file);
+        }
         app_settings.media = emu_thread::MediaSettings {
             tape_speed: resolved.tape_speed,
             disk_writeback: args.disk_writeback,

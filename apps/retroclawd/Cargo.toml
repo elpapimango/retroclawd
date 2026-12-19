@@ -5,6 +5,8 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 
 [dependencies]
+# `--run` on a CPC disk reads the catalogue to find the file to run.
+dsk = { package = "rc-dsk", version = "0.1.1" }
 build-info = { path = "../../shared/crates/build-info" }
 clap = { version = "4", features = ["derive", "wrap_help", "string"] }
 png = "0.18"
@@ -113,5 +115,4 @@ naga = { version = "29", features = ["wgsl-in"] }
 # A do-nothing machine for the unit tests: no machine code lives in this repository.
 test-adapter = { path = "../../crates/adapters/test-adapter" }
 zip = { version = "2", default-features = false, features = ["deflate"] }
-dsk = { package = "rc-dsk", version = "0.1" }
 tempfile = "3"

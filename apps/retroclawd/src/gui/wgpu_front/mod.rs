@@ -166,7 +166,8 @@ pub(crate) fn run_gui(
         max_fps,
         dirty: true,
         last_redraw: Instant::now(),
-        auto_run: auto_run_profile.map(AutoRunState::new),
+        auto_run: auto_run_profile
+            .map(|p| AutoRunState::new(p).with_file(app_settings.auto_run_file.as_deref())),
         overlay,
         debug_snapshot: handle.debug_snapshot.clone(),
         overlay_frames: 0,

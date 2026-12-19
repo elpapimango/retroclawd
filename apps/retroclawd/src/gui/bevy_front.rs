@@ -375,7 +375,7 @@ pub(crate) fn run_gui(
     .insert_resource(GuiFpsLimiter::new(max_fps));
 
     if let Some(profile) = auto_run_profile {
-        app.insert_resource(AutoRunState::new(profile));
+        app.insert_resource(AutoRunState::new(profile).with_file(app_settings.auto_run_file.as_deref()));
     }
 
     app.add_audio_source::<audio::EmulatorAudio>()
