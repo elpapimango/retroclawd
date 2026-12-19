@@ -29,6 +29,14 @@ pub(crate) enum Memory {
     },
 }
 
+/// The IDE drive and the MMC card (2026-12-19). It follows the `SaveState` bytes as a second bincode value, so a state
+/// saved before it existed (no bytes after `SaveState`) still loads. The images stay in their files.
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub(crate) struct StorageState {
+    pub(crate) ide: Option<crate::ide::IdeState>,
+    pub(crate) mmc: Option<crate::mmc::SdState>,
+}
+
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct SaveState {
     pub(crate) model: Model,

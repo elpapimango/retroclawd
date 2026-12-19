@@ -177,6 +177,20 @@ pub struct Phaser {
     lit_at: Option<u64>,
 }
 
+/// How long the Paddle Control's internal clock stays at one level, in Z80 clocks. The clock runs freely with a 50 % duty cycle
+/// (fact PD2); its rate is not documented (fact PD4), so this one keeps a game's detection loop (256 reads) well inside the
+/// documented tolerance and is slow enough for a read loop to see each level.
+const PADDLE_HALF_PERIOD: u64 = 256;
+
+/// A Paddle Control (Sega HPD-200, Japan only): the port it is in (0 or 1), the knob's position (0 fully anti-clockwise, 255
+/// fully clockwise) and its fire button.
+#[derive(Clone, Copy, Debug)]
+pub struct Paddle {
+    pub port: usize,
+    pub pos: u8,
+    pub button: bool,
+}
+
 /// Controller buttons, as bits of a pad byte.
 pub mod button {
     pub const UP: u8 = 1;
@@ -201,6 +215,8 @@ pub struct System {
     pub keys: [u16; 7],
     /// Where a plugged Light Phaser points. The host's business, so it is not part of a save state.
     pub phaser: Option<Phaser>,
+    /// A plugged Paddle Control and its knob. Also the host's business, so it is not part of a save state.
+    pub paddle: Option<Paddle>,
     pub model: Model,
     /// A Game Gear running a cartridge in Master System mode (`model` is then the Master System): see `write_io`.
     pub gg_in_sms_mode: bool,
@@ -391,6 +407,15 @@ impl System {
         })
     }
 
+    /// What a Paddle Control in `port` shows on its pins: the nibble of the position (low while its clock is low, high while it is
+    /// high), the clock itself (it sits on TR) and the fire button, active low (facts PD1-PD3). `None` for another port.
+    fn paddle_pins(&self, port: usize) -> Option<(u8, bool, bool)> {
+        let p = self.paddle.filter(|p| p.port == port)?;
+        let clock = (self.cycles / PADDLE_HALF_PERIOD) & 1 != 0;
+        let nibble = if clock { p.pos >> 4 } else { p.pos & 0x0F };
+        Some((nibble, clock, !p.button))
+    }
+
     fn port_dc(&self) -> u8 {
         let a = self.pads[0] & 0x3F;
         let b = self.pads[1] & 0x03;
@@ -398,6 +423,15 @@ impl System {
         // port A's TR (bit 5) is an output when `$3F` bit 0 is clear: it then reads the level written (bit 4)
         if self.io_ctrl & 1 == 0 {
             v = v & !0x20 | (self.io_ctrl & 0x10) << 1;
+        }
+        if let Some((nibble, clock, fire_up)) = self.paddle_pins(0) {
+            v = v & !0x1F | nibble | u8::from(fire_up) << 4;
+            if self.io_ctrl & 1 != 0 {
+                v = v & !0x20 | u8::from(clock) << 5;
+            }
+        }
+        if let Some((nibble, _, _)) = self.paddle_pins(1) {
+            v = v & !0xC0 | (nibble & 3) << 6;
         }
         v
     }
@@ -408,6 +442,12 @@ impl System {
         // port B's TR (bit 3) is an output when `$3F` bit 2 is clear
         if self.io_ctrl & 4 == 0 {
             v = v & !0x08 | (self.io_ctrl & 0x40) >> 3;
+        }
+        if let Some((nibble, clock, fire_up)) = self.paddle_pins(1) {
+            v = v & !0x07 | nibble >> 2 | u8::from(fire_up) << 2;
+            if self.io_ctrl & 4 != 0 {
+                v = v & !0x08 | u8::from(clock) << 3;
+            }
         }
         if self.th_level(0) {
             v |= 0x40;
@@ -577,6 +617,7 @@ impl Sms {
             pads: [0; 2],
             keys: [0; 7],
             phaser: None,
+            paddle: None,
             model: config.model,
             gg_in_sms_mode: false,
             region: config.region,
@@ -731,6 +772,28 @@ impl Sms {
             y: 96,
             lit_at: None,
         });
+    }
+
+    /// Plugs a Paddle Control into controller port 0 or 1, the knob in the middle.
+    pub fn plug_paddle(&mut self, port: usize) {
+        self.sys.paddle = Some(Paddle {
+            port: port.min(1),
+            pos: 128,
+            button: false,
+        });
+    }
+
+    /// Turns the knob (clockwise positive); it stops at its ends.
+    pub fn paddle_move(&mut self, dx: i32) {
+        if let Some(p) = &mut self.sys.paddle {
+            p.pos = (i32::from(p.pos) + dx).clamp(0, 255) as u8;
+        }
+    }
+
+    pub fn paddle_button(&mut self, pressed: bool) {
+        if let Some(p) = &mut self.sys.paddle {
+            p.button = pressed;
+        }
     }
 
     /// Moves the aim (right and down positive); it stays on the picture.

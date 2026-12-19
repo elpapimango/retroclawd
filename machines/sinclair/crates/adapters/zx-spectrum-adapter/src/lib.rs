@@ -305,6 +305,40 @@ fn zx_spectrum_options(kind: SpectrumKind) -> Vec<MachineOptionInfo> {
         });
     }
 
+    options.push(MachineOptionInfo {
+        key: "ide_image".to_string(),
+        flag: "ide-image".to_string(),
+        short: None,
+        kind: MachineOptionKind::Text,
+        default: None,
+        required: false,
+        description: "Hard disk image (raw 512-byte sectors) on the +3e 8-bit IDE interface; \
+            use with a +3e ROM that has IDE support (plus3e_sm8*). Written in place"
+            .to_string(),
+    });
+    options.push(MachineOptionInfo {
+        key: "mmc_image".to_string(),
+        flag: "mmc-image".to_string(),
+        short: None,
+        kind: MachineOptionKind::Text,
+        default: None,
+        required: false,
+        description: "SD/MMC card image (raw 512-byte blocks) on a ZXMMC interface; use with a \
+            +3e ROM that has MMC support (plus3e_mmc*). Written in place"
+            .to_string(),
+    });
+    options.push(MachineOptionInfo {
+        key: "storage_read_only".to_string(),
+        flag: "storage-read-only".to_string(),
+        short: None,
+        kind: MachineOptionKind::Bool,
+        default: Some(DebugValue::Bool(false)),
+        required: false,
+        description:
+            "Open the IDE and MMC images read-only: writes are refused, the file stays as it is"
+                .to_string(),
+    });
+
     options
 }
 
@@ -372,6 +406,23 @@ fn option_text(options: &[NamedValue], key: &str) -> Result<Option<String>, Stri
         DebugValue::Text(v) => Ok(Some(v.clone())),
         _ => Err(format!("option \"{key}\" must be text")),
     }
+}
+
+/// Opens a hard disk or card image in place. An image must be a whole number of 512-byte sectors.
+fn open_image(
+    option: &str,
+    path: &str,
+    read_only: bool,
+) -> Result<Box<dyn zx_spectrum::storage::BlockStore>, String> {
+    let store = zx_spectrum::storage::FileStore::open(std::path::Path::new(path), read_only)
+        .map_err(|e| format!("{option} \"{path}\": {e}"))?;
+    let len = zx_spectrum::storage::BlockStore::len(&store);
+    if len == 0 || len % zx_spectrum::storage::SECTOR as u64 != 0 {
+        return Err(format!(
+            "{option} \"{path}\": the size ({len} bytes) is not a whole number of 512-byte sectors"
+        ));
+    }
+    Ok(Box::new(store))
 }
 
 fn parse_speaker_type(value: &str) -> Result<SpeakerType, String> {
@@ -450,6 +501,14 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     }
     if let Some(enabled) = option_bool(&req.options, "ulaplus")? {
         machine.set_ulaplus(enabled);
+    }
+
+    let read_only = option_bool(&req.options, "storage_read_only")?.unwrap_or(false);
+    if let Some(path) = option_text(&req.options, "ide_image")?.filter(|p| !p.is_empty()) {
+        machine.attach_ide(open_image("ide_image", &path, read_only)?);
+    }
+    if let Some(path) = option_text(&req.options, "mmc_image")?.filter(|p| !p.is_empty()) {
+        machine.attach_mmc(open_image("mmc_image", &path, read_only)?);
     }
 
     let audio_channels = machine.audio_channels();
