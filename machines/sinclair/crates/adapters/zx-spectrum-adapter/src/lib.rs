@@ -266,6 +266,18 @@ fn zx_spectrum_options(kind: SpectrumKind) -> Vec<MachineOptionInfo> {
         },
     ];
 
+    options.push(MachineOptionInfo {
+        key: "ulaplus".to_string(),
+        flag: "ulaplus".to_string(),
+        short: None,
+        kind: MachineOptionKind::Bool,
+        default: Some(DebugValue::Bool(false)),
+        required: false,
+        description:
+            "Fit ULAplus: a 64-colour palette on ports 0xBF3B and 0xFF3B that a program switches on"
+                .to_string(),
+    });
+
     if matches!(kind, SpectrumKind::Spectrum128 | SpectrumKind::Spectrum2A3) {
         options.push(MachineOptionInfo {
             key: "turbosound".to_string(),
@@ -460,6 +472,9 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     }
     if let Some(enabled) = option_bool(&req.options, "turbosound")? {
         machine.set_turbosound(enabled);
+    }
+    if let Some(enabled) = option_bool(&req.options, "ulaplus")? {
+        machine.set_ulaplus(enabled);
     }
 
     let read_only = option_bool(&req.options, "storage_read_only")?.unwrap_or(false);

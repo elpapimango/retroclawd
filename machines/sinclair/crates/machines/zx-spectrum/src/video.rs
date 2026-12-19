@@ -1,4 +1,5 @@
 use crate::bus::ZxSpectrumBus;
+use crate::ulaplus::UlaPlus;
 
 /// Real ZX Spectrum resolution: 256x192 pixels (32x24 character cells of
 /// 8x8 pixels each).
@@ -77,6 +78,9 @@ fn color_rgb(color_index: u8, bright: bool) -> [u8; 3] {
 }
 
 fn draw_cell(rgb: &mut [u8], bus: &ZxSpectrumBus, char_row: u16, col: u16, flash_phase: bool) {
+    // ULAplus on: the attribute picks palette entries, FLASH is a table bit and does not swap (decision, see
+    // machines/sinclair/docs/ulaplus.md).
+    let plus = bus.ulaplus().filter(|u| u.is_on());
     // `peek_screen`, not `peek`: on 128K, the ULA reads whichever of RAM
     // bank 5/7 is currently selected for video directly, independent of
     // what's paged into the CPU's own 0xC000 slot (see its doc comment).
@@ -84,7 +88,7 @@ fn draw_cell(rgb: &mut [u8], bus: &ZxSpectrumBus, char_row: u16, col: u16, flash
     let attr = bus.peek_screen(attr_address(char_row, col));
     let bright = attr & 0x40 != 0;
     let flash = attr & 0x80 != 0;
-    let (paper, ink) = if flash && flash_phase {
+    let (paper, ink) = if flash && flash_phase && plus.is_none() {
         (attr & 0b111, (attr >> 3) & 0b111) // swapped
     } else {
         ((attr >> 3) & 0b111, attr & 0b111)
@@ -95,7 +99,14 @@ fn draw_cell(rgb: &mut [u8], bus: &ZxSpectrumBus, char_row: u16, col: u16, flash
         let byte = bus.peek_screen(pixel_address(row, col));
         for bit in 0..8u8 {
             let is_ink = (byte >> (7 - bit)) & 1 == 1;
-            let color = color_rgb(if is_ink { ink } else { paper }, bright);
+            let color = match plus {
+                Some(u) => u.rgb(if is_ink {
+                    UlaPlus::ink_entry(attr)
+                } else {
+                    UlaPlus::paper_entry(attr)
+                }),
+                None => color_rgb(if is_ink { ink } else { paper }, bright),
+            };
             let px = col as usize * 8 + bit as usize;
             let py = row as usize;
             let offset = (py * SCREEN_WIDTH as usize + px) * 3;
@@ -129,7 +140,10 @@ pub(crate) fn render_frame(
     }
 
     if border {
-        let border_rgb = color_rgb(bus.border_color(), false);
+        let border_rgb = match bus.ulaplus().filter(|u| u.is_on()) {
+            Some(u) => u.rgb(UlaPlus::border_entry(bus.border_color())),
+            None => color_rgb(bus.border_color(), false),
+        };
         machine::with_border(
             SCREEN_WIDTH,
             SCREEN_HEIGHT,
@@ -298,5 +312,48 @@ mod tests {
         border_false_returns_the_original_256x192_dimensions();
         border_true_pads_by_border_px_and_paints_the_current_border_color();
         border_color_only_uses_low_3_bits_of_the_written_value();
+    }
+
+    #[test]
+    fn ulaplus_colours_a_cell_from_the_palette_and_stops_flash_swapping() {
+        use machine::Bus;
+        let mut bus = test_bus();
+        bus.set_ulaplus(true);
+        // Table 2 (FLASH 1, BRIGHT 0): ink 3 is pure red, paper 5 (entry 2*16+5+8) pure green.
+        for (entry, value) in [(2 * 16 + 3, 0x1C_u8), (2 * 16 + 5 + 8, 0xE0)] {
+            bus.write_io(0xBF3B, entry as u8);
+            bus.write_io(0xFF3B, value);
+        }
+        bus.write_io(0xBF3B, 0x40);
+        bus.write_io(0xFF3B, 1);
+        bus.load(0x5800, &[0xAB]);
+        bus.load(0x4000, &[0b1000_0000]);
+        for flash_phase in [false, true] {
+            let (_, _, rgb) = render_frame(&bus, false, flash_phase);
+            assert_eq!(&rgb[0..3], &[255, 0, 0], "ink pixel");
+            assert_eq!(&rgb[3..6], &[0, 255, 0], "paper pixel");
+        }
+    }
+
+    #[test]
+    fn ulaplus_fitted_but_off_changes_nothing_and_the_border_uses_the_first_table() {
+        use machine::Bus;
+        let mut plain = test_bus();
+        let mut plus = test_bus();
+        plus.set_ulaplus(true);
+        plain.load(0x5800, &[0b0_111_010]);
+        plus.load(0x5800, &[0b0_111_010]);
+        assert_eq!(
+            render_frame(&plain, true, false),
+            render_frame(&plus, true, false)
+        );
+        // Switch on, border 3 -> entry 11.
+        plus.write_io(0xBF3B, 11);
+        plus.write_io(0xFF3B, 0x03);
+        plus.write_io(0xBF3B, 0x40);
+        plus.write_io(0xFF3B, 1);
+        plus.write_io(0x00FE, 3);
+        let (_, _, rgb) = render_frame(&plus, true, false);
+        assert_eq!(&rgb[0..3], &[0, 0, 255]);
     }
 }

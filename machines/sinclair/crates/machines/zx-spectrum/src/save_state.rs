@@ -68,6 +68,8 @@ pub(crate) struct SaveState {
     pub(crate) speaker_type: crate::SpeakerType,
     pub(crate) speaker_filter_state: f32,
     pub(crate) joystick_type: crate::JoystickType,
+    /// ULAplus, when fitted (added last: a state saved before it existed does not load).
+    pub(crate) ulaplus: Option<crate::ulaplus::UlaPlus>,
 }
 
 /// Dumps `bus`'s own live state into `Memory` -- one branch per `Model`,

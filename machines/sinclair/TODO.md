@@ -44,10 +44,10 @@ trigger is known.
 The exact unassigned-bit levels still lack a sufficiently authoritative source. Do not guess. Resume
 only with a citable hardware description or test.
 
-### BACKLOG: parity extensions — ULA+
+### DONE: ULAplus (issue 104, 2026-12-18)
 
-Add the real port-decoded palette RAM and extended-color decode path beside the normal
-ink/paper/bright/flash path. This is a hardware extension, not a cosmetic shader option.
+Option `ulaplus`; facts and decisions in `docs/ulaplus.md`. Open there: palette changes inside a frame, the Timex
+modes and grayscale.
 
 ### BACKLOG: parity extensions — audio expansion
 
