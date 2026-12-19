@@ -51,9 +51,9 @@ modes and grayscale.
 
 ### PARTLY DONE: audio expansion (issue 105, 2026-12-18)
 
-AY stereo layouts (`ay_stereo`: mono, abc, acb) are in; see `docs/ay-stereo.md`. Still open: the byte-wide DAC
-peripherals (Covox, SpecDrum, Currah uSpeech) have no verified port protocol; the Fuller Audio Box AY (ports
-`0x3F`/`0x5F`) and the Melodik (an AY on a 48K) have documented ports and are not built.
+AY stereo layouts (`ay_stereo`: mono, abc, acb) are in; see `docs/ay-stereo.md`. The Covox (`0xFB`) and SpecDrum (`0xDF`) DACs are in
+(`--dac`, 2026-12-19). Still open: the Currah uSpeech (an SP0256-AL2, no port source), the other DAC boards' ports (Soundrive, GS Covox,
+Profi Covox), the Fuller Audio Box AY (ports `0x3F`/`0x5F`) and the Melodik (an AY on a 48K), the last two with documented ports.
 
 ### BACKLOG: parity extensions — storage and expansion hardware
 
