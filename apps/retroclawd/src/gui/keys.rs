@@ -25,8 +25,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use adapter_api::MachineKeyInfo;
 use app_config::{AppConfig, OneOrMany};
-use bevy::input::ButtonInput;
-use bevy::input::keyboard::KeyCode;
+use host::input::ButtonInput;
+use host::input::KeyCode;
 use bevy::prelude::Resource;
 
 use super::hotkeys::{

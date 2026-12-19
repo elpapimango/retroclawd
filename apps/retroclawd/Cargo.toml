@@ -8,50 +8,19 @@ license = "GPL-3.0-or-later"
 build-info = { path = "../../shared/crates/build-info" }
 clap = { version = "4", features = ["derive", "wrap_help", "string"] }
 png = "0.18"
-jpeg-encoder = "0.7"
-terminal_size = "0.4"
 winit = "0.30"
 cpal = "0.17"
-rfd = "0.17"
 # Clipboard text for the paste hotkey (no image support needed).
 arboard = { version = "3.6", default-features = false, features = ["wayland-data-control"] }
 bevy = { version = "0.19", default-features = false, features = ["2d", "keyboard", "mouse", "bevy_ui", "bevy_text", "bevy_ui_render", "default_font", "bevy_audio"] }
 tracing = "0.1"
 serde = { version = "1", features = ["derive"] }
 toml = "0.8"
-sha1 = "0.10"
-sha2 = "0.10"
-serde_json = "1"
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls-native-roots"] }
-# --firmware auto takes a published firmware out of its release zip.
-zip = { version = "2", default-features = false, features = ["deflate"] }
 machine = { package = "rc-machine", version = "0.1" }
-z80 = { package = "rc-z80", version = "0.1" }
-mos6502 = { package = "rc-mos6502", version = "0.1" }
 adapter-api = { path = "../../shared/crates/adapter-api" }
 game-config = { path = "../../crates/formats/game-config" }
 app-config = { path = "../../crates/formats/app-config" }
-file-loader = { path = "../../crates/formats/file-loader" }
-pok = { path = "../../crates/formats/pok", optional = true }
-# The machines, linked into the program. One feature per family (and per kind of machine, for the
-# slimmer builds); a build with none has no machine to run.
-zx81-adapter = { path = "../../machines/sinclair/crates/adapters/zx81-adapter", optional = true }
-zx-spectrum-adapter = { path = "../../machines/sinclair/crates/adapters/zx-spectrum-adapter", optional = true }
-cpc-adapter = { path = "../../machines/amstrad/crates/adapters/cpc-adapter", optional = true }
-c64-adapter = { path = "../../machines/commodore/crates/adapters/c64-adapter", optional = true }
-c128-adapter = { path = "../../machines/commodore/crates/adapters/c128-adapter", optional = true }
-vic20-adapter = { path = "../../machines/commodore/crates/adapters/vic20-adapter", optional = true }
-atari-st-adapter = { path = "../../machines/atari/crates/adapters/atari-st-adapter", optional = true }
-atari-8bit-adapter = { path = "../../machines/atari/crates/adapters/atari-8bit-adapter", optional = true }
-neogeo-adapter = { path = "../../machines/snk/crates/adapters/neogeo-adapter", optional = true }
-sega-adapter = { path = "../../machines/sega/crates/adapters/sega-adapter", optional = true }
-sms-adapter = { path = "../../machines/sega/crates/adapters/sms-adapter", optional = true }
-amiga-adapter = { path = "../../machines/amiga/crates/adapters/amiga-adapter", optional = true }
-pcengine-adapter = { path = "../../machines/nec/crates/adapters/pcengine-adapter", optional = true }
-nes-adapter = { path = "../../machines/nintendo/crates/adapters/nes-adapter", optional = true }
-snes-adapter = { path = "../../machines/nintendo/crates/adapters/snes-adapter", optional = true }
-tiny_http = { version = "0.12", optional = true }
-tracing-subscriber = { version = "0.3", features = ["fmt", "time"], optional = true }
+host = { package = "retroclawd-host", path = "../../crates/host" }
 
 [features]
 # `rcd` is the player: every machine, no debugging code at all. `rcdd` is the same program with the `debug`
@@ -68,26 +37,22 @@ arcade = ["snk"]
 variant-arcade = ["arcade"]
 variant-console = ["console"]
 variant-home = ["home"]
-sinclair = ["dep:zx81-adapter", "dep:zx-spectrum-adapter"]
-amstrad = ["dep:cpc-adapter"]
-commodore = ["dep:c64-adapter", "dep:c128-adapter", "dep:vic20-adapter"]
-atari = ["dep:atari-st-adapter", "dep:atari-8bit-adapter"]
-snk = ["dep:neogeo-adapter"]
-sega = ["dep:sega-adapter", "dep:sms-adapter"]
-nec = ["dep:pcengine-adapter"]
-nintendo = ["dep:nes-adapter", "dep:snes-adapter"]
-amiga = ["dep:amiga-adapter"]
+sinclair = ["host/sinclair"]
+amstrad = ["host/amstrad"]
+commodore = ["host/commodore"]
+atari = ["host/atari"]
+snk = ["host/snk"]
+sega = ["host/sega"]
+nec = ["host/nec"]
+nintendo = ["host/nintendo"]
+amiga = ["host/amiga"]
 # Everything for developing: the debuggers and every trace/diagnostic hook in the program and the machines.
-debug = [
-    "debug-ui", "debug-zrcp", "debug-gdb", "debug-log", "machine/debug",
-    "zx81-adapter?/debug", "zx-spectrum-adapter?/debug", "cpc-adapter?/debug",
-    "atari-st-adapter?/debug", "sega-adapter?/debug", "sms-adapter?/debug", "neogeo-adapter?/debug", "pcengine-adapter?/debug", "amiga-adapter?/debug", "nes-adapter?/debug", "snes-adapter?/debug",
-]
-debug-ui = ["dep:tiny_http", "dep:pok"]
-debug-zrcp = []
-debug-gdb = []
-debug-log = ["dep:tracing-subscriber"]
-profiling = ["bevy/trace_tracy"]
+debug = ["host/debug"]
+debug-ui = ["host/debug-ui"]
+debug-zrcp = ["host/debug-zrcp"]
+debug-gdb = ["host/debug-gdb"]
+debug-log = ["host/debug-log"]
+profiling = ["bevy/trace_tracy", "host/profiling"]
 
 [lib]
 name = "retroclawd"

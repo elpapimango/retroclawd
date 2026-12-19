@@ -23,6 +23,7 @@ use std::collections::VecDeque;
 use std::time::Duration;
 
 use bevy::prelude::*;
+use host::input::KeyCode;
 
 use super::input::InputTxRes;
 use super::keys::{KeyRouter, SymbolMap};
@@ -225,7 +226,7 @@ pub(crate) fn toggle(
 /// Whether a host modifier is down. The paste hotkey is usually a chord
 /// (Shift+Insert), and a Shift still held when the first character is typed
 /// would reach the machine and turn `1` into `!`.
-fn modifier_held(keyboard: &ButtonInput<KeyCode>) -> bool {
+fn modifier_held(keyboard: &host::input::ButtonInput<KeyCode>) -> bool {
     keyboard.any_pressed([
         KeyCode::ShiftLeft,
         KeyCode::ShiftRight,
@@ -242,7 +243,7 @@ fn modifier_held(keyboard: &ButtonInput<KeyCode>) -> bool {
 /// waiting while a host modifier is held.
 pub(crate) fn paste_typing(
     time: Res<Time>,
-    keyboard: Res<ButtonInput<KeyCode>>,
+    keyboard: Res<super::bevy_input::HostKeyboard>,
     mut state: ResMut<PasteState>,
     input_tx: Res<InputTxRes>,
     mut toast: ResMut<ToastRes>,
@@ -250,7 +251,7 @@ pub(crate) fn paste_typing(
     if state.queue.is_empty() {
         return;
     }
-    if modifier_held(&keyboard) {
+    if modifier_held(&keyboard.0) {
         state.timer.reset();
         return;
     }
@@ -465,7 +466,7 @@ mod tests {
                 KeyRouter::new(KeyBindings::default()).with_layout(Layout::Positional, symbols());
             let mut app = App::new();
             app.init_resource::<Time>()
-                .init_resource::<ButtonInput<KeyCode>>()
+                .init_resource::<crate::gui::bevy_input::HostKeyboard>()
                 .insert_resource(InputTxRes(tx.clone()))
                 .insert_resource(ToastRes::new(Default::default()))
                 .insert_resource(PasteState::new(PasteCase::Exact, DELAY_MS))
@@ -514,14 +515,14 @@ mod tests {
             let (mut app, rx, router, tx) = setup();
             start(&mut app, &router, &tx, "1");
             app.world_mut()
-                .resource_mut::<ButtonInput<KeyCode>>()
+                .resource_mut::<crate::gui::bevy_input::HostKeyboard>()
                 .press(KeyCode::ShiftLeft);
             for _ in 0..6 {
                 tick(&mut app);
             }
             assert!(rx.try_recv().is_err(), "nothing typed while Shift is down");
             app.world_mut()
-                .resource_mut::<ButtonInput<KeyCode>>()
+                .resource_mut::<crate::gui::bevy_input::HostKeyboard>()
                 .release(KeyCode::ShiftLeft);
             for _ in 0..4 {
                 tick(&mut app);

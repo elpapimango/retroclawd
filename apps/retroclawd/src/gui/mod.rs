@@ -8,6 +8,7 @@ use crate::adapter_bridge::HostedMachine;
 use crate::emu_thread;
 
 mod audio;
+mod bevy_input;
 pub(crate) mod bezel;
 mod controllers;
 mod debug_overlay;
@@ -87,16 +88,16 @@ fn log_window_close_requests(
     mut close_requested: MessageReader<bevy::window::WindowCloseRequested>,
     mut closing: MessageReader<bevy::window::WindowClosing>,
     mut closed: MessageReader<bevy::window::WindowClosed>,
-    keys: Res<ButtonInput<KeyCode>>,
+    keys: Res<bevy_input::HostKeyboard>,
 ) {
     for ev in close_requested.read() {
         tracing::warn!(
             "window close requested: window={:?} esc={} f4={} alt_l={} alt_r={}",
             ev.window,
-            keys.pressed(KeyCode::Escape),
-            keys.pressed(KeyCode::F4),
-            keys.pressed(KeyCode::AltLeft),
-            keys.pressed(KeyCode::AltRight)
+            keys.pressed(host::input::KeyCode::Escape),
+            keys.pressed(host::input::KeyCode::F4),
+            keys.pressed(host::input::KeyCode::AltLeft),
+            keys.pressed(host::input::KeyCode::AltRight)
         );
     }
     for ev in closing.read() {
@@ -343,6 +344,7 @@ pub fn run_gui(
         bevy::sprite_render::Material2dPlugin::<video::PassMaterial>::default(),
     ))
     .insert_resource(ClearColor(Color::BLACK))
+    .init_resource::<bevy_input::HostKeyboard>()
     .insert_resource(base_resolution)
     .insert_resource(AudioQueueRes(audio_queue, audio_format))
     .insert_resource(UnderrunCountRes(underrun_count))
@@ -369,7 +371,7 @@ pub fn run_gui(
     ))
     .insert_resource(pads::PadRouter::new(app_settings.pad_bindings.clone()))
     .insert_resource(pads::PadSlots::default())
-    .insert_resource(file_dialogs)
+    .insert_resource(bevy_input::FileDialogsRes(file_dialogs))
     .insert_resource(prompt::PromptRes::new(prompt_rx))
     .insert_resource(MouseTxRes(mouse_tx))
     .insert_resource(PipelineRequest(Some(app_settings.preset)))
@@ -404,6 +406,7 @@ pub fn run_gui(
             ),
         )
         .add_systems(PreUpdate, limit_gui_fps)
+        .add_systems(PreUpdate, bevy_input::sync_keyboard.after(bevy::input::InputSystems))
         .add_systems(
             Update,
             (

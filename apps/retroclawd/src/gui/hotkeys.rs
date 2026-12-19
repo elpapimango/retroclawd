@@ -14,8 +14,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 use app_config::{AppConfig, HotkeysConfig};
-use bevy::input::ButtonInput;
-use bevy::input::keyboard::KeyCode;
+use host::input::ButtonInput;
+use host::input::KeyCode;
 use bevy::prelude::Resource;
 
 use super::input::stable_host_key_name;

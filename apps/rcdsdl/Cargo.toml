@@ -1,0 +1,18 @@
+[package]
+name = "rcdsdl"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Proof of concept: run a retroclawd machine in an SDL3 window instead of Bevy (Sega Mega Drive / Genesis only)"
+
+[dependencies]
+adapter-api = { path = "../../shared/crates/adapter-api" }
+sega-adapter = { path = "../../machines/sega/crates/adapters/sega-adapter" }
+app-config = { path = "../../crates/formats/app-config" }
+file-loader = { path = "../../crates/formats/file-loader" }
+clap = { version = "4", features = ["derive"] }
+png = "0.18"
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls-native-roots"] }
+# SDL3 is built from source and linked statically (needs CMake and a C compiler), so rcdsdl.exe needs no SDL3.dll.
+sdl3 = { version = "0.23", features = ["build-from-source-static"] }

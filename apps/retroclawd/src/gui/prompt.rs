@@ -11,8 +11,8 @@
 use std::sync::Mutex;
 use std::sync::mpsc::Receiver;
 
-use bevy::input::ButtonInput;
-use bevy::input::keyboard::KeyCode;
+use host::input::ButtonInput;
+use host::input::KeyCode;
 use bevy::prelude::*;
 
 use super::toast::ToastRes;
@@ -87,7 +87,7 @@ pub(crate) fn answer(
 }
 
 pub(crate) fn prompt_input(
-    keyboard: Res<ButtonInput<KeyCode>>,
+    keyboard: Res<super::bevy_input::HostKeyboard>,
     mut prompt: ResMut<PromptRes>,
     mut toast: ResMut<ToastRes>,
 ) {

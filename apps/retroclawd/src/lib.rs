@@ -1,44 +1,19 @@
-mod adapter_bridge;
-mod adapters;
-mod builtin_keymaps;
-#[cfg(feature = "debug")]
-mod debug_source;
-#[cfg(feature = "debug")]
-mod debug_symbols;
-#[cfg(feature = "debug")]
-mod debug_timeline;
-#[cfg_attr(
-    not(any(feature = "debug-ui", feature = "debug-zrcp")),
-    allow(dead_code)
-)]
-#[cfg(feature = "debug")]
-mod debugger;
-#[cfg(feature = "debug")]
-mod debuggers;
-#[cfg(not(feature = "debug"))]
-#[path = "debuggers_stub.rs"]
-mod debuggers;
-mod dialogs;
-mod emu_thread;
-mod firmware;
-mod firmware_list;
 mod gui;
-mod host_files;
-mod inputs;
-mod listing;
-mod media_set;
 mod overrides;
-mod playlist;
-mod program;
-mod romm;
-mod scripted;
-mod version;
-mod video_out;
+#[cfg(feature = "debug")]
+use host::{debug_source, debug_symbols};
+use host::{
+    adapter_bridge, adapters, builtin_keymaps, debuggers, dialogs, emu_thread, firmware,
+    firmware_list, host_files, inputs, listing, media_set, playlist, program, romm, scripted,
+    version, video_out,
+};
+use host::util::write_png;
+#[cfg(test)]
+use host::util::machine_option_value_hint;
 use std::collections::{HashMap, HashSet};
 use std::env;
 use std::ffi::OsString;
 use std::fs;
-use std::io::BufWriter;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -1155,15 +1130,6 @@ fn build_machine_from_rom_blobs(
     })
 }
 
-pub(crate) fn write_png(path: &str, width: u32, height: u32, rgb: &[u8]) -> Result<(), String> {
-    let file = fs::File::create(path).map_err(|e| e.to_string())?;
-    let writer = BufWriter::new(file);
-    let mut encoder = png::Encoder::new(writer, width, height);
-    encoder.set_color(png::ColorType::Rgb);
-    encoder.set_depth(png::BitDepth::Eight);
-    let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
-    writer.write_image_data(rgb).map_err(|e| e.to_string())
-}
 
 /// Everything needed to build and load a machine, after merging
 /// `CommonArgs` with an optional `--game-config` file: any flag given
@@ -2320,26 +2286,6 @@ fn resolve_app_settings(
     })
 }
 
-fn machine_option_value_hint(kind: &MachineOptionKind) -> String {
-    match kind {
-        MachineOptionKind::Bool => "true|false".to_string(),
-        MachineOptionKind::Int { min, max } => match (min, max) {
-            (Some(lo), Some(hi)) => format!("{lo}-{hi}"),
-            (Some(lo), None) => format!("N >= {lo}"),
-            (None, Some(hi)) => format!("N <= {hi}"),
-            (None, None) => "N".to_string(),
-        },
-        MachineOptionKind::Text => "TEXT".to_string(),
-        MachineOptionKind::Enum { choices } => choices.join("|"),
-        MachineOptionKind::File => "FILE".to_string(),
-        MachineOptionKind::FileSet {
-            min_index,
-            max_index,
-        } => {
-            format!("N=FILE, N={min_index}-{max_index}, repeatable")
-        }
-    }
-}
 
 #[cfg(test)]
 mod value_name_tests {
@@ -3300,8 +3246,8 @@ pub fn run() -> ExitCode {
                 let plan = gui::paste::plan(
                     &unescape_typed(text),
                     router.symbols(),
-                    &router.plain_names(bevy::input::keyboard::KeyCode::Enter),
-                    &router.plain_names(bevy::input::keyboard::KeyCode::ShiftLeft),
+                    &router.plain_names(host::input::KeyCode::Enter),
+                    &router.plain_names(host::input::KeyCode::ShiftLeft),
                     app_settings.paste_case,
                 );
                 if plan.typed == 0 {

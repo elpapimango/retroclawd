@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 
-use bevy::input::keyboard::KeyCode;
+use host::input::KeyCode;
 use bevy::input::mouse::{MouseMotion, MouseWheel};
 use bevy::prelude::*;
 
@@ -14,7 +14,6 @@ use super::pads::{PadAxes, PadAxis, PadButton, PadRouter, PadSlots, PadState};
 use super::shader;
 use super::toast::ToastRes;
 use super::video::{self, ShaderSettingsRes};
-use crate::dialogs::FileDialogs;
 use crate::emu_thread::{EmuCommand, MouseEvent};
 const AUTO_RUN_STARTUP_DELAY_MS: u64 = 1_000;
 const AUTO_RUN_KEY_EVENT_MS: u64 = 140;
@@ -632,7 +631,7 @@ pub(crate) struct CommandTxRes(pub(crate) Sender<EmuCommand>);
 // them into a `SystemParam` struct would only move the same list one level down.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn hotkey_input(
-    keyboard: Res<ButtonInput<KeyCode>>,
+    keyboard: Res<super::bevy_input::HostKeyboard>,
     hotkeys: Res<Hotkeys>,
     mut state: ResMut<HotkeyState>,
     command_tx: Res<CommandTxRes>,
@@ -643,7 +642,7 @@ pub(crate) fn hotkey_input(
     mut toast: ResMut<ToastRes>,
     mut pipeline_request: ResMut<video::PipelineRequest>,
     mut shader_settings: ResMut<ShaderSettingsRes>,
-    dialogs: Res<FileDialogs>,
+    dialogs: Res<crate::gui::bevy_input::FileDialogsRes>,
     router: Res<KeyRouter>,
     input_tx: Res<InputTxRes>,
     mut paste: ResMut<super::paste::PasteState>,
@@ -747,7 +746,7 @@ pub(crate) fn hotkey_input(
 /// `InputTxRes` rather than calling the machine directly -- the machine lives
 /// on the emu thread.
 pub(crate) fn keyboard_input(
-    keyboard: Res<ButtonInput<KeyCode>>,
+    keyboard: Res<super::bevy_input::HostKeyboard>,
     input_tx: Res<InputTxRes>,
     hotkey_state: Res<HotkeyState>,
     logical: Res<LogicalKeys>,
@@ -770,8 +769,11 @@ pub(crate) fn record_logical_keys(
 ) {
     use bevy::input::keyboard::Key;
     for event in events.read() {
+        let Some(key_code) = super::bevy_input::key(event.key_code) else {
+            continue;
+        };
         if !event.state.is_pressed() {
-            logical.released(event.key_code);
+            logical.released(key_code);
             continue;
         }
         if event.repeat {
@@ -783,7 +785,7 @@ pub(crate) fn record_logical_keys(
                 "key down: physical={:?} dead key",
                 event.key_code
             );
-            logical.pressed_dead(event.key_code);
+            logical.pressed_dead(key_code);
             continue;
         }
         let typed = match &event.logical_key {
@@ -802,7 +804,7 @@ pub(crate) fn record_logical_keys(
             event.key_code,
             typed
         );
-        logical.pressed(event.key_code, typed);
+        logical.pressed(key_code, typed);
     }
 }
 
@@ -985,13 +987,13 @@ pub(crate) fn mouse_input(
 
     for button in buttons.get_just_pressed() {
         let _ = mouse_tx.0.send(MouseEvent::Button {
-            button: *button,
+            button: super::bevy_input::mouse(*button),
             pressed: true,
         });
     }
     for button in buttons.get_just_released() {
         let _ = mouse_tx.0.send(MouseEvent::Button {
-            button: *button,
+            button: super::bevy_input::mouse(*button),
             pressed: false,
         });
     }
@@ -1004,7 +1006,7 @@ mod tests {
         auto_run_needs_readiness_wait, auto_run_ready, auto_run_ready_target_desc,
         c64_run_followup_actions, cpc_tape_followup_actions,
     };
-    use bevy::input::keyboard::KeyCode;
+    use host::input::KeyCode;
 
     fn host(key: KeyCode) -> AutoRunKey {
         AutoRunKey::Host(key)
