@@ -279,11 +279,12 @@ fn frame_budget(m: &HostedMachine) -> u64 {
 /// real instruction and pauses as soon as one matches.
 #[cfg(feature = "debug")]
 fn advance_one_frame_with_debugger(m: &mut HostedMachine, dbg: &mut DebuggerLink) -> u64 {
-    m.request_interrupt();
+    dbg.begin_frame(m);
 
     let budget = frame_budget(m);
     let mut spent = 0u64;
     loop {
+        dbg.before_running_step(m);
         let cycles = m.step() as u64;
         spent += cycles;
         dbg.record_cycles(cycles);
@@ -1126,6 +1127,11 @@ fn tick(
     // a debugger.
     let mut republish = false;
     while let Ok(command) = inputs.command_rx.try_recv() {
+        // A hotkey command (reset, state load, media...) is not something a debugger replay can repeat.
+        #[cfg(feature = "debug")]
+        if let Some(dbg) = debugger.as_mut() {
+            dbg.note_untracked_input();
+        }
         republish |= control.apply(command, machine);
     }
 
@@ -1141,6 +1147,10 @@ fn tick(
         drained_keys += 1;
         tracing::info!(target: "retroclawd::input", event = drained_keys, key, pressed, "key event consumed");
         machine.key_event_name(&key, pressed);
+        #[cfg(feature = "debug")]
+        if let Some(dbg) = debugger.as_mut() {
+            dbg.note_key(&key, pressed);
+        }
         if let Some(tape) = machine.tape_debug_snapshot() {
             tracing::info!(
                 target: "retroclawd::input",
@@ -1167,6 +1177,10 @@ fn tick(
     }
 
     while let Ok(event) = inputs.mouse_rx.try_recv() {
+        #[cfg(feature = "debug")]
+        if let Some(dbg) = debugger.as_mut() {
+            dbg.note_untracked_input();
+        }
         machine.mouse_event(event);
     }
 
@@ -1203,6 +1217,8 @@ fn tick(
         {
             if dbg.take_pending_backstep() {
                 dbg.execute_backstep_instruction(m);
+            } else if dbg.take_pending_reverse_continue() {
+                dbg.execute_reverse_continue(m);
             } else if dbg.take_pending_step_out() {
                 dbg.execute_step_out(m);
             } else if dbg.take_pending_frame_step() {

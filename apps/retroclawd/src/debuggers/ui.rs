@@ -519,6 +519,13 @@ fn handle_request(mut request: tiny_http::Request, host: &HostBridge, instance_i
             }
             Err(e) => respond_error(request, e),
         },
+        (Method::Post, "/api/reverse-continue") => {
+            let result = host_command(host, instance_id, DebuggerHostCommand::ReverseContinue);
+            match expect_ack(result) {
+                Ok(()) => respond_ok(request),
+                Err(e) => respond_error(request, e),
+            }
+        }
         (Method::Post, "/api/backstep") => {
             let result = host_command(host, instance_id, DebuggerHostCommand::BackstepInstruction);
             match expect_ack(result) {

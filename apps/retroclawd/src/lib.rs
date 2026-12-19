@@ -5,6 +5,8 @@ mod builtin_keymaps;
 mod debug_source;
 #[cfg(feature = "debug")]
 mod debug_symbols;
+#[cfg(feature = "debug")]
+mod debug_timeline;
 #[cfg_attr(
     not(any(feature = "debug-ui", feature = "debug-zrcp")),
     allow(dead_code)
