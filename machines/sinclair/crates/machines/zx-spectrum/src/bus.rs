@@ -307,6 +307,8 @@ pub(crate) struct ZxSpectrumBus {
     ulaplus: Option<crate::ulaplus::UlaPlus>,
     /// An RZX recording being replayed (`ZxSpectrum::start_rzx`): every IN returns the recorded byte.
     replay: Option<crate::rzx::Replay>,
+    /// An RZX recording being made (`ZxSpectrum::start_rzx_recording`): every IN's value is logged.
+    recorder: Option<crate::rzx::Recorder>,
     /// Interrupt acknowledges so far: the replay's fetch counter leaves them out.
     interrupt_acks: u32,
     /// Scroll wheel ticks accumulated since the button port was last
@@ -460,6 +462,7 @@ impl ZxSpectrumBus {
             mouse_buttons: 0,
             ulaplus: None,
             replay: None,
+            recorder: None,
             interrupt_acks: 0,
             mouse_wheel: 0,
             tape_waveform: [0; TAPE_WAVEFORM_SAMPLES],
@@ -1286,6 +1289,26 @@ impl ZxSpectrumBus {
         self.replay.as_mut()
     }
 
+    pub(crate) fn recorder_mut(&mut self) -> Option<&mut crate::rzx::Recorder> {
+        self.recorder.as_mut()
+    }
+
+    pub(crate) fn take_recorder(&mut self) -> Option<crate::rzx::Recorder> {
+        self.recorder.take()
+    }
+
+    pub(crate) fn recorder_error(&self) -> Option<String> {
+        self.recorder.as_ref().and_then(|r| r.error.clone())
+    }
+
+    pub(crate) fn recording(&self) -> bool {
+        self.recorder.is_some()
+    }
+
+    pub(crate) fn set_recorder(&mut self, recorder: Option<crate::rzx::Recorder>) {
+        self.recorder = recorder;
+    }
+
     pub(crate) fn replaying(&self) -> bool {
         self.replay.is_some()
     }
@@ -1542,6 +1565,9 @@ impl Bus for ZxSpectrumBus {
             && let Some(recorded) = replay.take_in()
         {
             return recorded;
+        }
+        if let Some(recorder) = &mut self.recorder {
+            recorder.record_in(value);
         }
         value
     }

@@ -293,6 +293,16 @@ fn zx_spectrum_options(kind: SpectrumKind) -> Vec<MachineOptionInfo> {
             .to_string(),
     });
     options.push(MachineOptionInfo {
+        key: "rzx_record".to_string(),
+        flag: "rzx-record".to_string(),
+        short: None,
+        kind: MachineOptionKind::Bool,
+        default: Some(DebugValue::Bool(false)),
+        required: false,
+        description: "Record an RZX input recording from the first instruction; save it with a snapshot save to a .rzx file"
+            .to_string(),
+    });
+    options.push(MachineOptionInfo {
         key: "ulaplus".to_string(),
         flag: "ulaplus".to_string(),
         short: None,
@@ -525,6 +535,9 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     }
     if let Some(kind) = option_text(&req.options, "dac")? {
         machine.set_dac(parse_dac(&kind)?);
+    }
+    if option_bool(&req.options, "rzx_record")?.unwrap_or(false) {
+        machine.arm_rzx_recording();
     }
     if let Some(enabled) = option_bool(&req.options, "ulaplus")? {
         machine.set_ulaplus(enabled);
@@ -1295,6 +1308,12 @@ fn handle_machine_command(
         MachineCommand::SaveState => Ok(MachineResponse::StateBlob(record.machine.save_state())),
         MachineCommand::SaveSnapshot { extension } => {
             let extension = extension.to_ascii_lowercase();
+            if extension == "rzx" {
+                // Ends the recording and returns the file.
+                return Ok(MachineResponse::SnapshotBlob(
+                    record.machine.finish_rzx_recording()?,
+                ));
+            }
             Ok(MachineResponse::SnapshotBlob(save_snapshot_bytes(
                 record, &extension,
             )?))

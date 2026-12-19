@@ -184,6 +184,11 @@ pub struct ZxSpectrum {
     ay_stereo: AyStereo,
     /// Why the last RZX replay stopped early.
     rzx_error: Option<String>,
+    /// `arm_rzx_recording` was called and the recording has not started yet.
+    rzx_armed: bool,
+    /// The frame interrupt was requested and the CPU has not accepted it yet (the Z80 core keeps the latch private).
+    /// A recording that starts a snapshot while it is set begins with a zero-length frame, which replays as the interrupt.
+    irq_latched: bool,
     /// The right side's own low-pass state, used only when `ay_stereo` is not `Mono`.
     speaker_filter_state_r: f32,
     /// See `JoystickType`'s own doc comment.
@@ -219,6 +224,8 @@ impl ZxSpectrum {
             speaker_filter_state: 0.0,
             ay_stereo: AyStereo::Mono,
             rzx_error: None,
+            rzx_armed: false,
+            irq_latched: false,
             speaker_filter_state_r: 0.0,
             joystick_type: JoystickType::default(),
         }
@@ -270,6 +277,9 @@ impl ZxSpectrum {
     /// normally), or stops at once if the recording and the machine disagree: `rzx_error` says why. A saved state
     /// does not carry the replay: loading one ends it.
     pub fn start_rzx(&mut self, bytes: &[u8]) -> Result<(), String> {
+        if self.rzx_recording() {
+            return Err("an RZX recording is being made: finish it first".to_string());
+        }
         let blocks = rzx::parse(bytes)?;
         self.rzx_error = None;
         self.bus.set_replay(Some(rzx::Replay::new(blocks)));
@@ -277,6 +287,79 @@ impl ZxSpectrum {
         match self.rzx_error.take() {
             Some(error) => Err(error),
             None => Ok(()),
+        }
+    }
+
+    /// Starts recording an RZX input recording from the machine as it is now (see `rzx.rs`, `docs/rzx.md`): a
+    /// snapshot, then at every frame interrupt the instruction fetches and the values the `IN`s returned.
+    /// A snapshot load, a state load or a reset while recording starts a new snapshot block from the new state.
+    /// Fast tape loading is off while recording (it skips the port reads). `finish_rzx_recording` returns the file.
+    pub fn start_rzx_recording(&mut self) -> Result<(), String> {
+        if self.bus.recording() || self.rzx_armed {
+            return Err("an RZX recording is already running".to_string());
+        }
+        if self.bus.replaying() {
+            return Err("an RZX recording is being replayed: stop it first".to_string());
+        }
+        self.bus.set_recorder(Some(rzx::Recorder::default()));
+        self.rzx_begin_segment();
+        Ok(())
+    }
+
+    /// Like `start_rzx_recording`, but the snapshot is taken at the first instruction or frame interrupt, so media and
+    /// snapshots loaded after this call (as a host does after creating the machine) are in it.
+    pub fn arm_rzx_recording(&mut self) {
+        self.rzx_armed = true;
+    }
+
+    /// Whether an RZX recording is running or armed.
+    pub fn rzx_recording(&self) -> bool {
+        self.bus.recording() || self.rzx_armed
+    }
+
+    /// Why the running recording stopped growing, if it did.
+    pub fn rzx_record_error(&self) -> Option<String> {
+        self.bus
+            .recording()
+            .then(|| self.bus.recorder_error())
+            .flatten()
+    }
+
+    /// Ends the recording and returns the RZX file. Errors when none ran or no frame was completed.
+    pub fn finish_rzx_recording(&mut self) -> Result<Vec<u8>, String> {
+        self.rzx_armed = false;
+        let recorder = self
+            .bus
+            .take_recorder()
+            .ok_or_else(|| "no RZX recording is running".to_string())?;
+        recorder.finish()
+    }
+
+    fn rzx_begin_segment(&mut self) {
+        let data = szx_snapshot::write(&self.save_szx_snapshot());
+        let latched = self.irq_latched;
+        if let Some(recorder) = self.bus.recorder_mut() {
+            recorder.begin_segment("szx", data);
+            if latched {
+                // The snapshot cannot hold the waiting interrupt: a frame of no instructions gives it back.
+                recorder.end_frame();
+            }
+        }
+    }
+
+    /// The machine was changed under the recording (a load, a reset): the frames so far stay, the next ones start from
+    /// the new state.
+    fn rzx_restart(&mut self) {
+        if self.bus.recording() {
+            self.rzx_begin_segment();
+        }
+    }
+
+    /// An armed recording starts here (before the first instruction or frame interrupt that follows `arm_rzx_recording`).
+    fn rzx_start_if_armed(&mut self) {
+        if self.rzx_armed {
+            self.rzx_armed = false;
+            let _ = self.start_rzx_recording();
         }
     }
 
@@ -293,6 +376,7 @@ impl ZxSpectrum {
     /// The frame interrupt and the per-frame counters it drives (the host's `request_interrupt`, or a replay's frame end).
     fn frame_interrupt(&mut self) {
         self.cpu.request_interrupt();
+        self.irq_latched = true;
         self.bus.reset_frame_tstate();
 
         self.flash_counter += 1;
@@ -808,6 +892,12 @@ impl ZxSpectrum {
     /// other model's bus at all, so there's no sensible partial behavior
     /// to fall back to.
     pub fn load_snapshot(&mut self, snapshot: z80_snapshot::Snapshot) -> Result<(), String> {
+        self.load_snapshot_unrecorded(snapshot)?;
+        self.rzx_restart();
+        Ok(())
+    }
+
+    fn load_snapshot_unrecorded(&mut self, snapshot: z80_snapshot::Snapshot) -> Result<(), String> {
         match (
             self.model,
             snapshot.paging.is_some(),
@@ -882,6 +972,15 @@ impl ZxSpectrum {
     /// (unlike `.z80`, which has a real +2A/+3-specific mode) -- `.sna` on
     /// `Model::Spectrum2A3` is always rejected outright.
     pub fn load_sna_snapshot(&mut self, snapshot: sna_snapshot::Snapshot) -> Result<(), String> {
+        self.load_sna_snapshot_unrecorded(snapshot)?;
+        self.rzx_restart();
+        Ok(())
+    }
+
+    fn load_sna_snapshot_unrecorded(
+        &mut self,
+        snapshot: sna_snapshot::Snapshot,
+    ) -> Result<(), String> {
         match (self.model, snapshot.paging.is_some()) {
             (Model::Spectrum48, false) => {}
             (Model::Spectrum128, true) => {}
@@ -1064,6 +1163,15 @@ impl ZxSpectrum {
     /// for that); silently ignored on a model with no AY chip modeled at
     /// all (48K).
     pub fn load_szx_snapshot(&mut self, snapshot: szx_snapshot::Snapshot) -> Result<(), String> {
+        self.load_szx_snapshot_unrecorded(snapshot)?;
+        self.rzx_restart();
+        Ok(())
+    }
+
+    fn load_szx_snapshot_unrecorded(
+        &mut self,
+        snapshot: szx_snapshot::Snapshot,
+    ) -> Result<(), String> {
         match (
             self.model,
             snapshot.paging.is_some(),
@@ -1361,11 +1469,13 @@ impl Machine for ZxSpectrum {
     /// `ay_cycle_debt` fields' doc comments for why each needs its own
     /// accumulator rather than a per-step division.
     fn step(&mut self) -> u32 {
+        self.rzx_start_if_armed();
         if self.bus.replaying() {
             self.replay_boundary();
         }
         // The fast tape load skips the port reads a recording holds, so it stays off during a replay.
-        let trapped = !self.bus.replaying() && self.try_fast_tape_load_trap();
+        let trapped =
+            !self.bus.replaying() && !self.bus.recording() && self.try_fast_tape_load_trap();
         if !trapped
             && self.cpu.pc == Self::LD_BYTES_ADDR
             && self.bus.peek(Self::LD_BYTES_ADDR) == Self::LD_BYTES_FIRST_OPCODE
@@ -1386,9 +1496,15 @@ impl Machine for ZxSpectrum {
         };
 
         let acknowledged = self.bus.interrupt_acks() != acks_before;
+        if acknowledged {
+            self.irq_latched = false;
+        }
         let r_after = self.cpu.r;
         if let Some(replay) = self.bus.replay_mut() {
             replay.count_fetches(r_before, r_after, acknowledged);
+        }
+        if let Some(recorder) = self.bus.recorder_mut() {
+            recorder.count_fetches(r_before, r_after, acknowledged);
         }
 
         self.ay_cycle_debt += cycles;
@@ -1434,6 +1550,10 @@ impl Machine for ZxSpectrum {
     /// same piggyback reasoning -- the ULA/gate array's own contention
     /// pattern restarts at the same point every real frame too.
     fn request_interrupt(&mut self) {
+        self.rzx_start_if_armed();
+        if let Some(recorder) = self.bus.recorder_mut() {
+            recorder.end_frame();
+        }
         // A replayed RZX recording sets the frame boundaries itself (after the recorded instruction counts).
         if self.bus.replaying() {
             return;
@@ -1467,6 +1587,7 @@ impl Machine for ZxSpectrum {
     fn reset(&mut self) {
         self.cpu = Cpu::new();
         self.bus.reset_storage();
+        self.rzx_restart();
     }
 
     fn render_frame(&self) -> Option<(u32, u32, Vec<u8>)> {
@@ -1533,7 +1654,9 @@ impl Machine for ZxSpectrum {
         if let Some(level) = dac_level {
             self.bus.set_dac_level(level);
         }
-        self.bus.restore_storage_state(storage)
+        self.bus.restore_storage_state(storage)?;
+        self.rzx_restart();
+        Ok(())
     }
 }
 
@@ -2904,5 +3027,136 @@ mod dac_tests {
         let mut c = machine(Model::Spectrum48, ROM_SIZE);
         c.set_dac(Some(DacKind::Covox));
         Machine::load_state(&mut c, &[old, storage].concat()).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod rzx_recording_tests {
+    use super::*;
+
+    /// `ld hl,9000h; ei; loop: halt; in a,(1fh); ld (hl),a; inc hl; in a,(0feh); ld (hl),a; inc hl; jr loop`
+    const PROGRAM: &[u8] = &[
+        0xED, 0x56, 0x21, 0x00, 0x90, 0xFB, 0x76, 0xDB, 0x1F, 0x77, 0x23, 0xDB, 0xFE, 0x77, 0x23,
+        0x18, 0xF5,
+    ];
+
+    fn machine() -> ZxSpectrum {
+        // A ROM that is all NOPs; the program lives in RAM.
+        let mut rom = vec![0; ROM_SIZE];
+        rom[0x38] = 0xFB; // EI
+        rom[0x39] = 0xC9; // RET
+        let mut m = ZxSpectrum::new(rom, Region::Pal, Model::Spectrum48);
+        m.load(0x8000, PROGRAM);
+        m.set_pc(0x8000);
+        m
+    }
+
+    /// One 48K frame of instructions, then the frame interrupt, as the host does.
+    fn run_frame(m: &mut ZxSpectrum) {
+        let mut cycles = 0u32;
+        while cycles < 69_888 {
+            cycles += m.step();
+        }
+        m.request_interrupt();
+    }
+
+    #[test]
+    fn what_a_machine_recorded_a_fresh_machine_replays_to_the_same_state() {
+        let mut a = machine();
+        a.start_rzx_recording().unwrap();
+        assert!(a.rzx_recording());
+        for frame in 0..12u8 {
+            a.bus.set_kempston_raw(frame.wrapping_mul(37));
+            run_frame(&mut a);
+        }
+        // Stop in the middle of a frame: the replay of that part ends with it.
+        for _ in 0..500 {
+            a.step();
+        }
+        let file = a.finish_rzx_recording().unwrap();
+        // The replay finds out it is over at the next instruction and runs that one before it ends.
+        a.step();
+        assert!(!a.rzx_recording());
+
+        let mut b = machine();
+        b.start_rzx(&file).unwrap();
+        let mut guard = 0;
+        while b.replaying() {
+            b.step();
+            guard += 1;
+            assert!(guard < 2_000_000, "the replay ends");
+        }
+        assert_eq!(b.rzx_error(), None);
+        assert_eq!(b.registers(), a.registers(), "the same registers");
+        for addr in 0x9000u16..0x9040 {
+            assert_eq!(
+                b.read_memory(addr.into()),
+                a.read_memory(addr.into()),
+                "byte {addr:04X}"
+            );
+        }
+        assert!(
+            (0x9000u16..0x9040)
+                .step_by(2)
+                .any(|addr| a.read_memory(addr.into()) != 0),
+            "the joystick values were read"
+        );
+    }
+
+    #[test]
+    fn recording_and_replaying_exclude_each_other_and_nothing_recorded_is_an_error() {
+        let mut m = machine();
+        assert!(
+            m.finish_rzx_recording().is_err(),
+            "no recording was started"
+        );
+        m.start_rzx_recording().unwrap();
+        assert!(m.start_rzx_recording().is_err(), "already recording");
+        assert!(m.finish_rzx_recording().is_err(), "no frame was completed");
+        assert!(!m.rzx_recording(), "a failed finish ends the recording");
+    }
+
+    #[test]
+    fn a_state_loaded_in_the_middle_starts_a_new_segment_that_replays_on() {
+        let mut a = machine();
+        a.start_rzx_recording().unwrap();
+        for frame in 0..4u8 {
+            a.bus.set_kempston_raw(frame + 1);
+            run_frame(&mut a);
+        }
+        let state = Machine::save_state(&a);
+        for frame in 4..8u8 {
+            a.bus.set_kempston_raw(frame + 1);
+            run_frame(&mut a);
+        }
+        // Go back to the saved state and run another way.
+        Machine::load_state(&mut a, &state).unwrap();
+        for frame in 0..4u8 {
+            a.bus.set_kempston_raw(0x80 + frame);
+            run_frame(&mut a);
+        }
+        for _ in 0..500 {
+            a.step();
+        }
+        let file = a.finish_rzx_recording().unwrap();
+        a.step();
+
+        let mut b = machine();
+        b.start_rzx(&file).unwrap();
+        let mut guard = 0;
+        while b.replaying() {
+            b.step();
+            guard += 1;
+            assert!(guard < 4_000_000);
+        }
+        assert_eq!(b.rzx_error(), None);
+        assert_eq!(b.registers(), a.registers());
+        for addr in 0x9000u16..0x9040 {
+            assert_eq!(
+                b.read_memory(addr.into()),
+                a.read_memory(addr.into()),
+                "byte {addr:04X}"
+            );
+        }
     }
 }
