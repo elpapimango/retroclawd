@@ -1,7 +1,12 @@
 mod bus;
+pub mod dac;
+mod ide;
 mod keyboard;
+mod mmc;
 mod rzx;
 mod save_state;
+pub mod storage;
+mod tape_recorder;
 mod ulaplus;
 mod video;
 
@@ -128,7 +133,6 @@ pub enum JoystickType {
 /// A ZX Spectrum: a Z80 core, ROM/RAM per `Model`, a keyboard matrix, and
 /// video output (`render_frame`, decoded from the bitmap+attribute screen
 /// memory). No tape/sound yet either model.
-#[derive(Clone)]
 pub struct ZxSpectrum {
     cpu: Cpu,
     bus: ZxSpectrumBus,
@@ -181,6 +185,13 @@ pub struct ZxSpectrum {
     ay_stereo: AyStereo,
     /// Why the last RZX replay stopped early.
     rzx_error: Option<String>,
+    /// `arm_rzx_recording` was called and the recording has not started yet.
+    rzx_armed: bool,
+    /// The frame interrupt was requested and the CPU has not accepted it yet (the Z80 core keeps the latch private).
+    /// A recording that starts a snapshot while it is set begins with a zero-length frame, which replays as the interrupt.
+    irq_latched: bool,
+    /// T-states executed since power-on: what `bus.tape_clock` is set to before each instruction.
+    total_tstates: u64,
     /// The right side's own low-pass state, used only when `ay_stereo` is not `Mono`.
     speaker_filter_state_r: f32,
     /// See `JoystickType`'s own doc comment.
@@ -216,6 +227,9 @@ impl ZxSpectrum {
             speaker_filter_state: 0.0,
             ay_stereo: AyStereo::Mono,
             rzx_error: None,
+            rzx_armed: false,
+            irq_latched: false,
+            total_tstates: 0,
             speaker_filter_state_r: 0.0,
             joystick_type: JoystickType::default(),
         }
@@ -267,6 +281,9 @@ impl ZxSpectrum {
     /// normally), or stops at once if the recording and the machine disagree: `rzx_error` says why. A saved state
     /// does not carry the replay: loading one ends it.
     pub fn start_rzx(&mut self, bytes: &[u8]) -> Result<(), String> {
+        if self.rzx_recording() {
+            return Err("an RZX recording is being made: finish it first".to_string());
+        }
         let blocks = rzx::parse(bytes)?;
         self.rzx_error = None;
         self.bus.set_replay(Some(rzx::Replay::new(blocks)));
@@ -275,6 +292,95 @@ impl ZxSpectrum {
             Some(error) => Err(error),
             None => Ok(()),
         }
+    }
+
+    /// Starts recording an RZX input recording from the machine as it is now (see `rzx.rs`, `docs/rzx.md`): a
+    /// snapshot, then at every frame interrupt the instruction fetches and the values the `IN`s returned.
+    /// A snapshot load, a state load or a reset while recording starts a new snapshot block from the new state.
+    /// Fast tape loading is off while recording (it skips the port reads). `finish_rzx_recording` returns the file.
+    pub fn start_rzx_recording(&mut self) -> Result<(), String> {
+        if self.bus.recording() || self.rzx_armed {
+            return Err("an RZX recording is already running".to_string());
+        }
+        if self.bus.replaying() {
+            return Err("an RZX recording is being replayed: stop it first".to_string());
+        }
+        self.bus.set_recorder(Some(rzx::Recorder::default()));
+        self.rzx_begin_segment();
+        Ok(())
+    }
+
+    /// Like `start_rzx_recording`, but the snapshot is taken at the first instruction or frame interrupt, so media and
+    /// snapshots loaded after this call (as a host does after creating the machine) are in it.
+    pub fn arm_rzx_recording(&mut self) {
+        self.rzx_armed = true;
+    }
+
+    /// Whether an RZX recording is running or armed.
+    pub fn rzx_recording(&self) -> bool {
+        self.bus.recording() || self.rzx_armed
+    }
+
+    /// Why the running recording stopped growing, if it did.
+    pub fn rzx_record_error(&self) -> Option<String> {
+        self.bus
+            .recording()
+            .then(|| self.bus.recorder_error())
+            .flatten()
+    }
+
+    /// Ends the recording and returns the RZX file. Errors when none ran or no frame was completed.
+    pub fn finish_rzx_recording(&mut self) -> Result<Vec<u8>, String> {
+        self.rzx_armed = false;
+        let recorder = self
+            .bus
+            .take_recorder()
+            .ok_or_else(|| "no RZX recording is running".to_string())?;
+        recorder.finish()
+    }
+
+    fn rzx_begin_segment(&mut self) {
+        let data = szx_snapshot::write(&self.save_szx_snapshot());
+        let latched = self.irq_latched;
+        if let Some(recorder) = self.bus.recorder_mut() {
+            recorder.begin_segment("szx", data);
+            if latched {
+                // The snapshot cannot hold the waiting interrupt: a frame of no instructions gives it back.
+                recorder.end_frame();
+            }
+        }
+    }
+
+    /// The machine was changed under the recording (a load, a reset): the frames so far stay, the next ones start from
+    /// the new state.
+    fn rzx_restart(&mut self) {
+        if self.bus.recording() {
+            self.rzx_begin_segment();
+        }
+    }
+
+    /// An armed recording starts here (before the first instruction or frame interrupt that follows `arm_rzx_recording`).
+    fn rzx_start_if_armed(&mut self) {
+        if self.rzx_armed {
+            self.rzx_armed = false;
+            let _ = self.start_rzx_recording();
+        }
+    }
+
+    /// Everything the program wrote to the cassette output line (MIC), as a tape; `None` when it wrote nothing.
+    /// Write it out with `zx_tape::write_tzx` or `write_voc`. See `tape_recorder.rs` for what is kept.
+    pub fn recorded_tape(&self) -> Option<zx_tape::Tape> {
+        self.bus.tape_recorder.to_tape(self.clock_hz())
+    }
+
+    /// How many cassette-output pulses have been recorded.
+    pub fn recorded_pulse_count(&self) -> usize {
+        self.bus.tape_recorder.pulse_count()
+    }
+
+    /// Forgets the recording (after it has been saved).
+    pub fn clear_recorded_tape(&mut self) {
+        self.bus.tape_recorder.clear();
     }
 
     /// Whether an RZX recording is being replayed now.
@@ -290,6 +396,7 @@ impl ZxSpectrum {
     /// The frame interrupt and the per-frame counters it drives (the host's `request_interrupt`, or a replay's frame end).
     fn frame_interrupt(&mut self) {
         self.cpu.request_interrupt();
+        self.irq_latched = true;
         self.bus.reset_frame_tstate();
 
         self.flash_counter += 1;
@@ -343,6 +450,24 @@ impl ZxSpectrum {
     /// comment for the real chip-select protocol this enables.
     pub fn set_turbosound(&mut self, enabled: bool) {
         self.bus.set_turbosound(enabled);
+    }
+
+    /// Fits a Covox (port `0xFB`) or a SpecDrum (port `0xDF`), or removes it: an 8-bit DAC mixed into the audio on
+    /// every model, on both ears in a stereo layout. See `dac.rs`.
+    pub fn set_dac(&mut self, kind: Option<dac::DacKind>) {
+        self.bus.set_dac(kind);
+    }
+
+    /// Attaches a hard disk image to the +3e 8-bit IDE interface (ports with A4 low, register from
+    /// A8/A12/A13). The +3e ROMs with IDE support (`plus3e_sm8*`) use it. See `docs/disk-interface-facts.md`.
+    pub fn attach_ide(&mut self, store: Box<dyn storage::BlockStore>) {
+        self.bus.attach_ide(store);
+    }
+
+    /// Attaches an SD/MMC card image to a ZXMMC interface (ports `$1F` select, `$3F` SPI data). The
+    /// +3e ROMs with MMC support (`plus3e_mmc*`) use it.
+    pub fn attach_mmc(&mut self, store: Box<dyn storage::BlockStore>) {
+        self.bus.attach_mmc(store);
     }
 
     /// Fits or removes ULAplus (ports 0xBF3B and 0xFF3B, a 64-entry palette): see `ulaplus.rs`. Works on every
@@ -721,7 +846,7 @@ impl ZxSpectrum {
             let l = self.mix_mono();
             return (l, l);
         }
-        let beeper = if self.bus.speaker_level() { 0.3 } else { 0.0 };
+        let beeper = if self.bus.speaker_level() { 0.3 } else { 0.0 } + self.bus.dac_output();
         let (mut left, mut right) = (0.0f32, 0.0f32);
         let layout = self.ay_stereo;
         for ay in [self.bus.ay(), self.bus.ay2()].into_iter().flatten() {
@@ -757,7 +882,7 @@ impl ZxSpectrum {
         // not a hardware fact" stance this function's own doc comment
         // already takes for the single-AY case.
         let ay2 = self.bus.ay2().map(|ay| ay.output() * 0.5).unwrap_or(0.0);
-        let raw = (beeper + ay + ay2).clamp(-1.0, 1.0);
+        let raw = (beeper + ay + ay2 + self.bus.dac_output()).clamp(-1.0, 1.0);
 
         let Some(cutoff_hz) = self.speaker_type.cutoff_hz() else {
             return raw;
@@ -787,6 +912,12 @@ impl ZxSpectrum {
     /// other model's bus at all, so there's no sensible partial behavior
     /// to fall back to.
     pub fn load_snapshot(&mut self, snapshot: z80_snapshot::Snapshot) -> Result<(), String> {
+        self.load_snapshot_unrecorded(snapshot)?;
+        self.rzx_restart();
+        Ok(())
+    }
+
+    fn load_snapshot_unrecorded(&mut self, snapshot: z80_snapshot::Snapshot) -> Result<(), String> {
         match (
             self.model,
             snapshot.paging.is_some(),
@@ -861,6 +992,15 @@ impl ZxSpectrum {
     /// (unlike `.z80`, which has a real +2A/+3-specific mode) -- `.sna` on
     /// `Model::Spectrum2A3` is always rejected outright.
     pub fn load_sna_snapshot(&mut self, snapshot: sna_snapshot::Snapshot) -> Result<(), String> {
+        self.load_sna_snapshot_unrecorded(snapshot)?;
+        self.rzx_restart();
+        Ok(())
+    }
+
+    fn load_sna_snapshot_unrecorded(
+        &mut self,
+        snapshot: sna_snapshot::Snapshot,
+    ) -> Result<(), String> {
         match (self.model, snapshot.paging.is_some()) {
             (Model::Spectrum48, false) => {}
             (Model::Spectrum128, true) => {}
@@ -1043,6 +1183,15 @@ impl ZxSpectrum {
     /// for that); silently ignored on a model with no AY chip modeled at
     /// all (48K).
     pub fn load_szx_snapshot(&mut self, snapshot: szx_snapshot::Snapshot) -> Result<(), String> {
+        self.load_szx_snapshot_unrecorded(snapshot)?;
+        self.rzx_restart();
+        Ok(())
+    }
+
+    fn load_szx_snapshot_unrecorded(
+        &mut self,
+        snapshot: szx_snapshot::Snapshot,
+    ) -> Result<(), String> {
         match (
             self.model,
             snapshot.paging.is_some(),
@@ -1340,11 +1489,13 @@ impl Machine for ZxSpectrum {
     /// `ay_cycle_debt` fields' doc comments for why each needs its own
     /// accumulator rather than a per-step division.
     fn step(&mut self) -> u32 {
+        self.rzx_start_if_armed();
         if self.bus.replaying() {
             self.replay_boundary();
         }
         // The fast tape load skips the port reads a recording holds, so it stays off during a replay.
-        let trapped = !self.bus.replaying() && self.try_fast_tape_load_trap();
+        let trapped =
+            !self.bus.replaying() && !self.bus.recording() && self.try_fast_tape_load_trap();
         if !trapped
             && self.cpu.pc == Self::LD_BYTES_ADDR
             && self.bus.peek(Self::LD_BYTES_ADDR) == Self::LD_BYTES_FIRST_OPCODE
@@ -1354,6 +1505,7 @@ impl Machine for ZxSpectrum {
         }
         let r_before = self.cpu.r;
         let acks_before = self.bus.interrupt_acks();
+        self.bus.tape_clock = self.total_tstates;
         let cycles = if trapped {
             // Near-zero: the entire point is collapsing what would be
             // thousands of real T-states of bit-banging into effectively
@@ -1364,10 +1516,17 @@ impl Machine for ZxSpectrum {
             self.cpu.step(&mut self.bus) as u32
         };
 
+        self.total_tstates += u64::from(cycles);
         let acknowledged = self.bus.interrupt_acks() != acks_before;
+        if acknowledged {
+            self.irq_latched = false;
+        }
         let r_after = self.cpu.r;
         if let Some(replay) = self.bus.replay_mut() {
             replay.count_fetches(r_before, r_after, acknowledged);
+        }
+        if let Some(recorder) = self.bus.recorder_mut() {
+            recorder.count_fetches(r_before, r_after, acknowledged);
         }
 
         self.ay_cycle_debt += cycles;
@@ -1413,6 +1572,10 @@ impl Machine for ZxSpectrum {
     /// same piggyback reasoning -- the ULA/gate array's own contention
     /// pattern restarts at the same point every real frame too.
     fn request_interrupt(&mut self) {
+        self.rzx_start_if_armed();
+        if let Some(recorder) = self.bus.recorder_mut() {
+            recorder.end_frame();
+        }
         // A replayed RZX recording sets the frame boundaries itself (after the recorded instruction counts).
         if self.bus.replaying() {
             return;
@@ -1445,6 +1608,9 @@ impl Machine for ZxSpectrum {
 
     fn reset(&mut self) {
         self.cpu = Cpu::new();
+        self.bus.reset_storage();
+        self.bus.tape_recorder.clear();
+        self.rzx_restart();
     }
 
     fn render_frame(&self) -> Option<(u32, u32, Vec<u8>)> {
@@ -1469,15 +1635,51 @@ impl Machine for ZxSpectrum {
     }
 
     fn save_state(&self) -> Vec<u8> {
-        bincode::serde::encode_to_vec(self.save_state(), bincode::config::standard())
-            .expect("SaveState has no types bincode can fail to encode")
+        let config = bincode::config::standard();
+        let mut bytes = bincode::serde::encode_to_vec(self.save_state(), config)
+            .expect("SaveState has no types bincode can fail to encode");
+        bytes.extend(
+            bincode::serde::encode_to_vec(self.bus.storage_state(), config)
+                .expect("StorageState has no types bincode can fail to encode"),
+        );
+        // The DAC's latch, last: a state from before it ends earlier.
+        bytes.extend(
+            bincode::serde::encode_to_vec(self.bus.dac_level(), config)
+                .expect("an Option<u8> encodes"),
+        );
+        bytes
     }
 
     fn load_state(&mut self, bytes: &[u8]) -> Result<(), String> {
-        let (state, _): (save_state::SaveState, usize) =
-            bincode::serde::decode_from_slice(bytes, bincode::config::standard())
+        let config = bincode::config::standard();
+        let (state, used): (save_state::SaveState, usize) =
+            bincode::serde::decode_from_slice(bytes, config)
                 .map_err(|e| format!("failed to decode save state: {e}"))?;
-        self.load_state(state)
+        // States from before the storage devices end here, those from before the DAC after the storage part.
+        let mut rest = &bytes[used..];
+        let storage = if rest.is_empty() {
+            save_state::StorageState::default()
+        } else {
+            let (storage, n) =
+                bincode::serde::decode_from_slice::<save_state::StorageState, _>(rest, config)
+                    .map_err(|e| format!("failed to decode the storage state: {e}"))?;
+            rest = &rest[n..];
+            storage
+        };
+        let dac_level = if rest.is_empty() {
+            None
+        } else {
+            bincode::serde::decode_from_slice::<Option<u8>, _>(rest, config)
+                .map_err(|e| format!("failed to decode the DAC state: {e}"))?
+                .0
+        };
+        self.load_state(state)?;
+        if let Some(level) = dac_level {
+            self.bus.set_dac_level(level);
+        }
+        self.bus.restore_storage_state(storage)?;
+        self.rzx_restart();
+        Ok(())
     }
 }
 
@@ -2679,5 +2881,362 @@ mod tests {
             spectrum.flash_counter, flash,
             "the recording owns the frame interrupt"
         );
+    }
+}
+
+#[cfg(test)]
+mod storage_state_tests {
+    use super::*;
+    use crate::storage::MemStore;
+
+    fn ide_port(reg: u16) -> u16 {
+        ((reg & 1) << 8) | (((reg >> 1) & 1) << 12) | (((reg >> 2) & 1) << 13) | 0x000B
+    }
+
+    fn image() -> Vec<u8> {
+        (0..64 * 512).map(|i| (i * 7 + i / 512) as u8).collect()
+    }
+
+    fn machine() -> ZxSpectrum {
+        ZxSpectrum::new(vec![0; ROM_SIZE_2A3], Region::Pal, Model::Spectrum2A3)
+    }
+
+    #[test]
+    fn an_ide_read_stopped_half_way_goes_on_after_a_state_is_loaded() {
+        let img = image();
+        let mut a = machine();
+        a.attach_ide(Box::new(MemStore::new(img.clone(), false)));
+        a.bus.write_io(ide_port(1), 0x01);
+        a.bus.write_io(ide_port(7), 0xEF); // 8-bit transfers
+        a.bus.write_io(ide_port(6), 0xE0);
+        a.bus.write_io(ide_port(5), 0);
+        a.bus.write_io(ide_port(4), 0);
+        a.bus.write_io(ide_port(3), 5);
+        a.bus.write_io(ide_port(2), 1);
+        a.bus.write_io(ide_port(7), 0x20); // READ SECTORS, LBA 5
+        let first: Vec<u8> = (0..100).map(|_| a.bus.read_io(ide_port(0))).collect();
+        assert_eq!(first, img[5 * 512..5 * 512 + 100]);
+        let bytes = Machine::save_state(&a);
+
+        let mut b = machine();
+        b.attach_ide(Box::new(MemStore::new(img.clone(), false)));
+        Machine::load_state(&mut b, &bytes).unwrap();
+        let rest: Vec<u8> = (0..412).map(|_| b.bus.read_io(ide_port(0))).collect();
+        assert_eq!(rest, img[5 * 512 + 100..6 * 512]);
+    }
+
+    #[test]
+    fn an_mmc_block_read_stopped_half_way_goes_on_after_a_state_is_loaded() {
+        let img = image();
+        let mut a = machine();
+        a.attach_mmc(Box::new(MemStore::new(img.clone(), false)));
+        a.bus.write_io(0x001F, 0xFE); // select card 0
+        for b in [0x40u8, 0, 0, 0, 0, 0x95] {
+            a.bus.write_io(0x003F, b); // CMD0
+        }
+        for _ in 0..8 {
+            a.bus.read_io(0x003F);
+        }
+        for b in [0x40 | 17, 0, 0, 0x0A, 0, 0xFF] {
+            a.bus.write_io(0x003F, b); // CMD17, byte address 0xA00 = block 5
+        }
+        for _ in 0..50 {
+            a.bus.read_io(0x003F); // the response, the token and the first data bytes
+        }
+        let bytes = Machine::save_state(&a);
+        let mut b = machine();
+        b.attach_mmc(Box::new(MemStore::new(img.clone(), false)));
+        Machine::load_state(&mut b, &bytes).unwrap();
+        let mut data = Vec::new();
+        for i in 0..50 {
+            let rx = b.bus.read_io(0x003F);
+            assert_eq!(rx, a.bus.read_io(0x003F), "byte {i} after the state");
+            data.push(rx);
+        }
+        assert!(data.iter().any(|&v| v != 0xFF), "the block goes on");
+    }
+
+    #[test]
+    fn a_state_from_before_the_storage_devices_still_loads() {
+        let mut a = machine();
+        a.attach_ide(Box::new(MemStore::new(image(), false)));
+        let mut bytes = Machine::save_state(&a);
+        let full = bytes.len();
+        let old =
+            bincode::serde::encode_to_vec(a.save_state(), bincode::config::standard()).unwrap();
+        assert!(full > old.len(), "the storage part follows the old state");
+        bytes.truncate(old.len());
+        let mut b = machine();
+        b.attach_ide(Box::new(MemStore::new(image(), false)));
+        Machine::load_state(&mut b, &bytes).unwrap();
+    }
+
+    #[test]
+    fn a_damaged_storage_part_is_refused() {
+        let mut a = machine();
+        a.attach_ide(Box::new(MemStore::new(image(), false)));
+        let mut bytes = Machine::save_state(&a);
+        bytes.truncate(bytes.len() - 3);
+        let mut b = machine();
+        b.attach_ide(Box::new(MemStore::new(image(), false)));
+        assert!(Machine::load_state(&mut b, &bytes).is_err());
+    }
+}
+
+#[cfg(test)]
+mod dac_tests {
+    use super::*;
+    use crate::dac::DacKind;
+
+    fn machine(model: Model, rom: usize) -> ZxSpectrum {
+        ZxSpectrum::new(vec![0; rom], Region::Pal, model)
+    }
+
+    #[test]
+    fn a_covox_write_moves_the_mono_output_and_a_machine_without_one_stays_silent() {
+        for (model, rom, ay) in [
+            (Model::Spectrum48, ROM_SIZE, false),
+            (Model::Spectrum2A3, ROM_SIZE_2A3, true),
+        ] {
+            let mut m = machine(model, rom);
+            m.set_dac(Some(DacKind::Covox));
+            assert_eq!(
+                m.mix_audio_frame().0,
+                0.0,
+                "fitted but not written: silence (ay {ay})"
+            );
+            m.bus.write_io(0x00FB, 0xFF);
+            assert!(m.mix_audio_frame().0 > 0.4, "full scale up (ay {ay})");
+            m.bus.write_io(0x00FB, 0x00);
+            assert!(m.mix_audio_frame().0 < -0.4, "full scale down (ay {ay})");
+
+            let mut none = machine(model, rom);
+            none.bus.write_io(0x00FB, 0xFF);
+            assert_eq!(
+                none.mix_audio_frame().0,
+                0.0,
+                "nothing fitted: the write goes nowhere (ay {ay})"
+            );
+        }
+    }
+
+    #[test]
+    fn the_dac_is_on_both_ears_in_a_stereo_layout() {
+        let mut m = machine(Model::Spectrum2A3, ROM_SIZE_2A3);
+        m.set_ay_stereo(AyStereo::Abc);
+        m.set_dac(Some(DacKind::SpecDrum));
+        m.bus.write_io(0x00DF, 0xFF);
+        let (l, r) = m.mix_audio_frame();
+        assert!(l > 0.4 && (l - r).abs() < 1e-6, "left {l} right {r}");
+    }
+
+    #[test]
+    fn a_state_keeps_the_dac_level_and_older_states_still_load() {
+        let mut a = machine(Model::Spectrum48, ROM_SIZE);
+        a.set_dac(Some(DacKind::Covox));
+        a.bus.write_io(0x00FB, 0xC0);
+        let bytes = Machine::save_state(&a);
+        let mut b = machine(Model::Spectrum48, ROM_SIZE);
+        b.set_dac(Some(DacKind::Covox));
+        Machine::load_state(&mut b, &bytes).unwrap();
+        assert_eq!(b.bus.dac_level(), Some(0xC0));
+
+        // A state from before the DAC ended after the storage part.
+        let old =
+            bincode::serde::encode_to_vec(a.save_state(), bincode::config::standard()).unwrap();
+        let storage =
+            bincode::serde::encode_to_vec(a.bus.storage_state(), bincode::config::standard())
+                .unwrap();
+        let mut c = machine(Model::Spectrum48, ROM_SIZE);
+        c.set_dac(Some(DacKind::Covox));
+        Machine::load_state(&mut c, &[old, storage].concat()).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod rzx_recording_tests {
+    use super::*;
+
+    /// `ld hl,9000h; ei; loop: halt; in a,(1fh); ld (hl),a; inc hl; in a,(0feh); ld (hl),a; inc hl; jr loop`
+    const PROGRAM: &[u8] = &[
+        0xED, 0x56, 0x21, 0x00, 0x90, 0xFB, 0x76, 0xDB, 0x1F, 0x77, 0x23, 0xDB, 0xFE, 0x77, 0x23,
+        0x18, 0xF5,
+    ];
+
+    fn machine() -> ZxSpectrum {
+        // A ROM that is all NOPs; the program lives in RAM.
+        let mut rom = vec![0; ROM_SIZE];
+        rom[0x38] = 0xFB; // EI
+        rom[0x39] = 0xC9; // RET
+        let mut m = ZxSpectrum::new(rom, Region::Pal, Model::Spectrum48);
+        m.load(0x8000, PROGRAM);
+        m.set_pc(0x8000);
+        m
+    }
+
+    /// One 48K frame of instructions, then the frame interrupt, as the host does.
+    fn run_frame(m: &mut ZxSpectrum) {
+        let mut cycles = 0u32;
+        while cycles < 69_888 {
+            cycles += m.step();
+        }
+        m.request_interrupt();
+    }
+
+    #[test]
+    fn what_a_machine_recorded_a_fresh_machine_replays_to_the_same_state() {
+        let mut a = machine();
+        a.start_rzx_recording().unwrap();
+        assert!(a.rzx_recording());
+        for frame in 0..12u8 {
+            a.bus.set_kempston_raw(frame.wrapping_mul(37));
+            run_frame(&mut a);
+        }
+        // Stop in the middle of a frame: the replay of that part ends with it.
+        for _ in 0..500 {
+            a.step();
+        }
+        let file = a.finish_rzx_recording().unwrap();
+        // The replay finds out it is over at the next instruction and runs that one before it ends.
+        a.step();
+        assert!(!a.rzx_recording());
+
+        let mut b = machine();
+        b.start_rzx(&file).unwrap();
+        let mut guard = 0;
+        while b.replaying() {
+            b.step();
+            guard += 1;
+            assert!(guard < 2_000_000, "the replay ends");
+        }
+        assert_eq!(b.rzx_error(), None);
+        assert_eq!(b.registers(), a.registers(), "the same registers");
+        for addr in 0x9000u16..0x9040 {
+            assert_eq!(
+                b.read_memory(addr.into()),
+                a.read_memory(addr.into()),
+                "byte {addr:04X}"
+            );
+        }
+        assert!(
+            (0x9000u16..0x9040)
+                .step_by(2)
+                .any(|addr| a.read_memory(addr.into()) != 0),
+            "the joystick values were read"
+        );
+    }
+
+    #[test]
+    fn recording_and_replaying_exclude_each_other_and_nothing_recorded_is_an_error() {
+        let mut m = machine();
+        assert!(
+            m.finish_rzx_recording().is_err(),
+            "no recording was started"
+        );
+        m.start_rzx_recording().unwrap();
+        assert!(m.start_rzx_recording().is_err(), "already recording");
+        assert!(m.finish_rzx_recording().is_err(), "no frame was completed");
+        assert!(!m.rzx_recording(), "a failed finish ends the recording");
+    }
+
+    #[test]
+    fn a_state_loaded_in_the_middle_starts_a_new_segment_that_replays_on() {
+        let mut a = machine();
+        a.start_rzx_recording().unwrap();
+        for frame in 0..4u8 {
+            a.bus.set_kempston_raw(frame + 1);
+            run_frame(&mut a);
+        }
+        let state = Machine::save_state(&a);
+        for frame in 4..8u8 {
+            a.bus.set_kempston_raw(frame + 1);
+            run_frame(&mut a);
+        }
+        // Go back to the saved state and run another way.
+        Machine::load_state(&mut a, &state).unwrap();
+        for frame in 0..4u8 {
+            a.bus.set_kempston_raw(0x80 + frame);
+            run_frame(&mut a);
+        }
+        for _ in 0..500 {
+            a.step();
+        }
+        let file = a.finish_rzx_recording().unwrap();
+        a.step();
+
+        let mut b = machine();
+        b.start_rzx(&file).unwrap();
+        let mut guard = 0;
+        while b.replaying() {
+            b.step();
+            guard += 1;
+            assert!(guard < 4_000_000);
+        }
+        assert_eq!(b.rzx_error(), None);
+        assert_eq!(b.registers(), a.registers());
+        for addr in 0x9000u16..0x9040 {
+            assert_eq!(
+                b.read_memory(addr.into()),
+                a.read_memory(addr.into()),
+                "byte {addr:04X}"
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tape_save_tests {
+    use super::*;
+
+    /// `loop: ld a,8; out (254),a; ld a,0; out (254),a; jr loop`: MIC high then low, forever.
+    const PROGRAM: &[u8] = &[0x3E, 0x08, 0xD3, 0xFE, 0x3E, 0x00, 0xD3, 0xFE, 0x18, 0xF6];
+
+    fn machine() -> ZxSpectrum {
+        let mut m = ZxSpectrum::new(vec![0; ROM_SIZE], Region::Pal, Model::Spectrum48);
+        m.load(0x8000, PROGRAM);
+        m.set_pc(0x8000);
+        m
+    }
+
+    #[test]
+    fn a_program_toggling_mic_is_recorded_as_pulses_of_the_loop_time() {
+        let mut m = machine();
+        assert!(m.recorded_tape().is_none(), "nothing written yet");
+        for _ in 0..400 {
+            m.step();
+        }
+        // 4 instructions a round; a round is 7+11+7+11+12 = 48 T-states, each level held for about half.
+        assert!(m.recorded_pulse_count() > 50);
+        let tape = m.recorded_tape().unwrap();
+        let mean = tape.total_cycles() / m.recorded_pulse_count() as u64;
+        // 24 T-states of the CPU clock (the JR's internal cycles included) in the tape's 3.5469 MHz clock.
+        assert!((23..=26).contains(&mean), "mean pulse {mean}");
+    }
+
+    #[test]
+    fn border_changes_that_leave_mic_alone_record_nothing_and_reset_forgets_the_recording() {
+        let mut m = machine();
+        m.bus.write_io(0xFE, 0x01);
+        m.bus.write_io(0xFE, 0x02);
+        assert_eq!(m.recorded_pulse_count(), 0);
+        for _ in 0..100 {
+            m.step();
+        }
+        assert!(m.recorded_pulse_count() > 0);
+        m.reset();
+        assert_eq!(m.recorded_pulse_count(), 0);
+    }
+
+    #[test]
+    fn a_recording_is_written_as_a_tzx_that_reads_back_to_the_same_length() {
+        let mut m = machine();
+        for _ in 0..400 {
+            m.step();
+        }
+        let tape = m.recorded_tape().unwrap();
+        let tzx = zx_tape::write_tzx(&tape);
+        let back = zx_tape::parse_tzx(&tzx).unwrap();
+        // The writer may add a 1 T-state pulse where a level has to be flipped.
+        assert!(back.total_cycles().abs_diff(tape.total_cycles()) <= tape.event_count() as u64);
     }
 }

@@ -221,7 +221,6 @@ enum Memory {
 /// the same port range for the ULA's border color (bits 0-2 of the written
 /// value) -- real hardware also uses bits 3/4 here for the MIC/speaker
 /// output, not modeled (no sound yet).
-#[derive(Clone)]
 pub(crate) struct ZxSpectrumBus {
     memory: Memory,
     /// Debugger port breakpoints (see `machine::PortWatcher`); not saved in states.
@@ -248,6 +247,12 @@ pub(crate) struct ZxSpectrumBus {
     /// state set once after construction, same pattern `speaker_type`/
     /// `joystick_type` already use elsewhere in this codebase.
     ay2: Option<ay_3_8910::Ay3_8910>,
+    /// The +3e's 8-bit IDE interface with its drive, when an image is attached.
+    ide: Option<crate::ide::Ide>,
+    /// A ZXMMC interface with one card, when an image is attached.
+    mmc: Option<crate::mmc::SdCard>,
+    /// A Covox or SpecDrum (`set_dac`): an 8-bit latch on one port, mixed into the audio.
+    dac: Option<crate::dac::Dac>,
     active_ay_chip: bool,
     /// The currently loaded tape, if any -- `None` until `load_tape` is
     /// called. See `read_io`/`tick_tape` for how it drives port `0xFE`
@@ -302,6 +307,14 @@ pub(crate) struct ZxSpectrumBus {
     ulaplus: Option<crate::ulaplus::UlaPlus>,
     /// An RZX recording being replayed (`ZxSpectrum::start_rzx`): every IN returns the recorded byte.
     replay: Option<crate::rzx::Replay>,
+    /// An RZX recording being made (`ZxSpectrum::start_rzx_recording`): every IN's value is logged.
+    recorder: Option<crate::rzx::Recorder>,
+    /// T-states since power-on at the start of the instruction in progress (set by `ZxSpectrum::step`), the time
+    /// base of the cassette output recording. `advance_tstates` leaves out an instruction's internal cycles, so it
+    /// cannot be the clock.
+    pub(crate) tape_clock: u64,
+    /// The MIC line, recorded as timed pulses (`ZxSpectrum::recorded_tape`).
+    pub(crate) tape_recorder: crate::tape_recorder::TapeRecorder,
     /// Interrupt acknowledges so far: the replay's fetch counter leaves them out.
     interrupt_acks: u32,
     /// Scroll wheel ticks accumulated since the button port was last
@@ -436,6 +449,9 @@ impl ZxSpectrumBus {
             ay: matches!(model, Model::Spectrum128 | Model::Spectrum2A3)
                 .then(ay_3_8910::Ay3_8910::new),
             ay2: None,
+            ide: None,
+            mmc: None,
+            dac: None,
             active_ay_chip: false,
             tape: None,
             fdc: matches!(model, Model::Spectrum2A3).then(|| {
@@ -452,6 +468,9 @@ impl ZxSpectrumBus {
             mouse_buttons: 0,
             ulaplus: None,
             replay: None,
+            recorder: None,
+            tape_clock: 0,
+            tape_recorder: crate::tape_recorder::TapeRecorder::default(),
             interrupt_acks: 0,
             mouse_wheel: 0,
             tape_waveform: [0; TAPE_WAVEFORM_SAMPLES],
@@ -710,6 +729,61 @@ impl ZxSpectrumBus {
     /// `speaker_type`/`joystick_type`. Resets `active_ay_chip` back to the
     /// primary chip either way, a safe default whether turning the second
     /// chip on or off.
+    pub(crate) fn attach_ide(&mut self, store: Box<dyn crate::storage::BlockStore>) {
+        self.ide = Some(crate::ide::Ide::new(store));
+    }
+
+    pub(crate) fn set_dac(&mut self, kind: Option<crate::dac::DacKind>) {
+        self.dac = kind.map(crate::dac::Dac::new);
+    }
+
+    pub(crate) fn dac_level(&self) -> Option<u8> {
+        self.dac.as_ref().map(|d| d.level())
+    }
+
+    pub(crate) fn set_dac_level(&mut self, level: u8) {
+        if let Some(d) = &mut self.dac {
+            d.set_level(level);
+        }
+    }
+
+    /// What the DAC adds to the mix, zero without one.
+    pub(crate) fn dac_output(&self) -> f32 {
+        self.dac.as_ref().map_or(0.0, |d| d.output())
+    }
+
+    pub(crate) fn attach_mmc(&mut self, store: Box<dyn crate::storage::BlockStore>) {
+        self.mmc = Some(crate::mmc::SdCard::new(store));
+    }
+
+    pub(crate) fn storage_state(&self) -> crate::save_state::StorageState {
+        crate::save_state::StorageState {
+            ide: self.ide.as_ref().map(|d| d.dump_state()),
+            mmc: self.mmc.as_ref().map(|c| c.dump_state()),
+        }
+    }
+
+    /// A device the state has but the machine lacks (or the reverse) is left alone, like the tape and the FDC.
+    pub(crate) fn restore_storage_state(
+        &mut self,
+        state: crate::save_state::StorageState,
+    ) -> Result<(), String> {
+        if let (Some(ide), Some(saved)) = (&mut self.ide, state.ide) {
+            ide.restore_state(saved)?;
+        }
+        if let (Some(mmc), Some(saved)) = (&mut self.mmc, state.mmc) {
+            mmc.restore_state(saved)?;
+        }
+        Ok(())
+    }
+
+    /// The Spectrum's /RESET reaches the IDE drive (fact I6); a card keeps its power.
+    pub(crate) fn reset_storage(&mut self) {
+        if let Some(ide) = &mut self.ide {
+            ide.reset();
+        }
+    }
+
     pub(crate) fn set_turbosound(&mut self, enabled: bool) {
         self.ay2 = (enabled && self.ay.is_some()).then(ay_3_8910::Ay3_8910::new);
         self.active_ay_chip = false;
@@ -1223,6 +1297,26 @@ impl ZxSpectrumBus {
         self.replay.as_mut()
     }
 
+    pub(crate) fn recorder_mut(&mut self) -> Option<&mut crate::rzx::Recorder> {
+        self.recorder.as_mut()
+    }
+
+    pub(crate) fn take_recorder(&mut self) -> Option<crate::rzx::Recorder> {
+        self.recorder.take()
+    }
+
+    pub(crate) fn recorder_error(&self) -> Option<String> {
+        self.recorder.as_ref().and_then(|r| r.error.clone())
+    }
+
+    pub(crate) fn recording(&self) -> bool {
+        self.recorder.is_some()
+    }
+
+    pub(crate) fn set_recorder(&mut self, recorder: Option<crate::rzx::Recorder>) {
+        self.recorder = recorder;
+    }
+
     pub(crate) fn replaying(&self) -> bool {
         self.replay.is_some()
     }
@@ -1480,10 +1574,32 @@ impl Bus for ZxSpectrumBus {
         {
             return recorded;
         }
+        if let Some(recorder) = &mut self.recorder {
+            recorder.record_in(value);
+        }
         value
     }
 
     fn write_io(&mut self, port: u16, val: u8) {
+        if let Some(dac) = &mut self.dac {
+            dac.write(port, val);
+        }
+        if let Some(ide) = &mut self.ide
+            && let Some(reg) = crate::ide::Ide::register_for(port)
+        {
+            ide.write(reg, val);
+        }
+        if let Some(card) = &mut self.mmc {
+            match port & 0x00FF {
+                // Card select, active low (fact M2): D0 is card 0.
+                0x1F => card.select(val & 1 == 0),
+                // SPI data (fact M3).
+                0x3F => {
+                    card.exchange(val);
+                }
+                _ => {}
+            }
+        }
         if let Some(u) = &mut self.ulaplus {
             if port == crate::ulaplus::REGISTER_PORT {
                 u.select(val);
@@ -1494,6 +1610,8 @@ impl Bus for ZxSpectrumBus {
         if port & 0x0001 == 0 {
             self.border_color = val & 0b111;
             self.speaker_level = val & 0b0001_0000 != 0;
+            self.tape_recorder
+                .mic(self.tape_clock, val & 0b0000_1000 != 0);
         }
         // AY-3-8910 ports, per World of Spectrum's 128K reference: "OUT
         // (0xfffd) selects a register 0-15", "OUT (0xbffd) writes to the
@@ -1631,6 +1749,22 @@ impl ZxSpectrumBus {
                 return fdc.read_data();
             }
         }
+        // +3e IDE interface: any port with A4 low, the register from A8/A12/A13
+        // (facts I2 and I5, `docs/disk-interface-facts.md`). Before the Kempston
+        // decode below, which would take every port with A5 low.
+        if let Some(ide) = &mut self.ide
+            && let Some(reg) = crate::ide::Ide::register_for(port)
+        {
+            return ide.read(reg);
+        }
+        // ZXMMC (fact M1: A7-A0 fully decoded): `$3F` is the SPI data register.
+        // A read clocks one byte in while sending 0xFF. (`$1F` reads stay the
+        // Kempston joystick, as on the full ZXMMC.)
+        if let Some(card) = &mut self.mmc
+            && port & 0x00FF == 0x3F
+        {
+            return card.exchange(0xFF);
+        }
         // Kempston joystick (port 0x1F and mirrors): real hardware "usually
         // only decodes A5" (bit 5 of the port address), ignoring every
         // other address bit -- see `CREDITS.md`. Checked after AY/FDC so
@@ -1721,6 +1855,117 @@ impl ZxSpectrumBus {
 
 #[cfg(test)]
 mod tests {
+    // ---- +3e IDE and ZXMMC (docs/disk-interface-facts.md) ----
+
+    use crate::storage::MemStore;
+
+    /// IDE port for register `reg`: A8, A12, A13 carry the register, A4 stays low, the low byte is free.
+    fn ide_port(reg: u16) -> u16 {
+        ((reg & 1) << 8) | (((reg >> 1) & 1) << 12) | (((reg >> 2) & 1) << 13) | 0x000B
+    }
+
+    fn bus_with_ide() -> ZxSpectrumBus {
+        let mut bus = ZxSpectrumBus::new(Model::Spectrum2A3, vec![0u8; crate::ROM_SIZE_2A3]);
+        let mut image = vec![0u8; 64 * 512];
+        for (n, sec) in image.chunks_mut(512).enumerate() {
+            sec.fill(n as u8 + 1);
+        }
+        bus.attach_ide(Box::new(MemStore::new(image, false)));
+        bus
+    }
+
+    #[test]
+    fn ide_reads_a_sector_through_the_cpu_ports() {
+        let mut bus = bus_with_ide();
+        // SET FEATURES 01: 8-bit transfers.
+        bus.write_io(ide_port(1), 0x01);
+        bus.write_io(ide_port(7), 0xEF);
+        // READ SECTORS, LBA 4, one sector.
+        bus.write_io(ide_port(6), 0xE0);
+        bus.write_io(ide_port(5), 0);
+        bus.write_io(ide_port(4), 0);
+        bus.write_io(ide_port(3), 4);
+        bus.write_io(ide_port(2), 1);
+        bus.write_io(ide_port(7), 0x20);
+        assert_eq!(bus.read_io(ide_port(7)) & 0x08, 0x08, "DRQ");
+        for _ in 0..512 {
+            assert_eq!(bus.read_io(ide_port(0)), 5);
+        }
+        assert_eq!(
+            bus.read_io(ide_port(7)) & 0x08,
+            0,
+            "DRQ drops after the sector"
+        );
+    }
+
+    #[test]
+    fn ide_does_not_take_ports_with_a4_high_and_leaves_the_ula_and_kempston_alone() {
+        let mut bus = bus_with_ide();
+        bus.press_kempston(KempstonButton::Fire);
+        assert_eq!(
+            bus.read_io(0x001F) & 0x10,
+            0x10,
+            "Kempston at 0x1F still answers"
+        );
+        // The keyboard port 0xFE has A4 high: not the IDE.
+        assert_eq!(bus.read_io(0x7FFE) & 0x1F, 0x1F);
+    }
+
+    #[test]
+    fn without_an_image_the_ide_ports_are_the_old_ones() {
+        let mut bus = ZxSpectrumBus::new(Model::Spectrum2A3, vec![0u8; crate::ROM_SIZE_2A3]);
+        bus.press_kempston(KempstonButton::Fire);
+        // Port 0x000B has A5 low: it was a Kempston read before and still is.
+        assert_eq!(bus.read_io(0x000B) & 0x10, 0x10);
+    }
+
+    fn bus_with_card() -> ZxSpectrumBus {
+        let mut bus = ZxSpectrumBus::new(Model::Spectrum2A3, vec![0u8; crate::ROM_SIZE_2A3]);
+        bus.attach_mmc(Box::new(MemStore::new(vec![0u8; 16 * 512], false)));
+        bus
+    }
+
+    /// One SPI byte as the ROM does it: OUT to 0x3F then nothing, or IN from 0x3F.
+    fn spi_command(bus: &mut ZxSpectrumBus, index: u8, arg: u32) -> u8 {
+        let mut frame = vec![0x40 | index];
+        frame.extend(arg.to_be_bytes());
+        frame.push(0x95);
+        for b in frame {
+            bus.write_io(0x003F, b);
+        }
+        for _ in 0..8 {
+            let r = bus.read_io(0x003F);
+            if r != 0xFF {
+                return r;
+            }
+        }
+        panic!("no response");
+    }
+
+    #[test]
+    fn zxmmc_selects_the_card_with_1f_and_talks_spi_on_3f() {
+        let mut bus = bus_with_card();
+        // Not selected: the card is silent.
+        bus.write_io(0x001F, 0xFF);
+        for _ in 0..8 {
+            bus.write_io(0x003F, 0xFF);
+        }
+        assert_eq!(bus.read_io(0x003F), 0xFF);
+        // Selected (D0 low): CMD0 answers idle.
+        bus.write_io(0x001F, 0xFE);
+        assert_eq!(spi_command(&mut bus, 0, 0), 0x01);
+        assert_eq!(spi_command(&mut bus, 1, 0), 0x00);
+    }
+
+    #[test]
+    fn zxmmc_decodes_only_the_low_byte() {
+        let mut bus = bus_with_card();
+        bus.write_io(0xAB1F, 0xFE);
+        bus.write_io(0x5A3F, 0x40);
+        // Same registers by their low byte only; the high byte is a free choice.
+        assert_eq!(bus.read_io(0x7F3F), 0xFF);
+    }
+
     use super::*;
 
     #[test]

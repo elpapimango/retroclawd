@@ -281,6 +281,28 @@ fn zx_spectrum_options(kind: SpectrumKind) -> Vec<MachineOptionInfo> {
         });
     }
     options.push(MachineOptionInfo {
+        key: "dac".to_string(),
+        flag: "dac".to_string(),
+        short: None,
+        kind: MachineOptionKind::Enum {
+            choices: vec!["none".to_string(), "covox".to_string(), "specdrum".to_string()],
+        },
+        default: Some(DebugValue::Text("none".to_string())),
+        required: false,
+        description: "An 8-bit DAC peripheral mixed into the sound: covox (port 0xFB) or specdrum (port 0xDF)"
+            .to_string(),
+    });
+    options.push(MachineOptionInfo {
+        key: "rzx_record".to_string(),
+        flag: "rzx-record".to_string(),
+        short: None,
+        kind: MachineOptionKind::Bool,
+        default: Some(DebugValue::Bool(false)),
+        required: false,
+        description: "Record an RZX input recording from the first instruction; save it with a snapshot save to a .rzx file"
+            .to_string(),
+    });
+    options.push(MachineOptionInfo {
         key: "ulaplus".to_string(),
         flag: "ulaplus".to_string(),
         short: None,
@@ -304,6 +326,40 @@ fn zx_spectrum_options(kind: SpectrumKind) -> Vec<MachineOptionInfo> {
                 .to_string(),
         });
     }
+
+    options.push(MachineOptionInfo {
+        key: "ide_image".to_string(),
+        flag: "ide-image".to_string(),
+        short: None,
+        kind: MachineOptionKind::Text,
+        default: None,
+        required: false,
+        description: "Hard disk image (raw 512-byte sectors) on the +3e 8-bit IDE interface; \
+            use with a +3e ROM that has IDE support (plus3e_sm8*). Written in place"
+            .to_string(),
+    });
+    options.push(MachineOptionInfo {
+        key: "mmc_image".to_string(),
+        flag: "mmc-image".to_string(),
+        short: None,
+        kind: MachineOptionKind::Text,
+        default: None,
+        required: false,
+        description: "SD/MMC card image (raw 512-byte blocks) on a ZXMMC interface; use with a \
+            +3e ROM that has MMC support (plus3e_mmc*). Written in place"
+            .to_string(),
+    });
+    options.push(MachineOptionInfo {
+        key: "storage_read_only".to_string(),
+        flag: "storage-read-only".to_string(),
+        short: None,
+        kind: MachineOptionKind::Bool,
+        default: Some(DebugValue::Bool(false)),
+        required: false,
+        description:
+            "Open the IDE and MMC images read-only: writes are refused, the file stays as it is"
+                .to_string(),
+    });
 
     options
 }
@@ -374,12 +430,41 @@ fn option_text(options: &[NamedValue], key: &str) -> Result<Option<String>, Stri
     }
 }
 
+/// Opens a hard disk or card image in place. An image must be a whole number of 512-byte sectors.
+fn open_image(
+    option: &str,
+    path: &str,
+    read_only: bool,
+) -> Result<Box<dyn zx_spectrum::storage::BlockStore>, String> {
+    let store = zx_spectrum::storage::FileStore::open(std::path::Path::new(path), read_only)
+        .map_err(|e| format!("{option} \"{path}\": {e}"))?;
+    let len = zx_spectrum::storage::BlockStore::len(&store);
+    if len == 0 || len % zx_spectrum::storage::SECTOR as u64 != 0 {
+        return Err(format!(
+            "{option} \"{path}\": the size ({len} bytes) is not a whole number of 512-byte sectors"
+        ));
+    }
+    Ok(Box::new(store))
+}
+
 fn parse_speaker_type(value: &str) -> Result<SpeakerType, String> {
     match value {
         "unfiltered" => Ok(SpeakerType::Unfiltered),
         "beeper" => Ok(SpeakerType::Beeper),
         "tv-speaker" => Ok(SpeakerType::TvSpeaker),
         other => Err(format!("unsupported speaker type \"{other}\"")),
+    }
+}
+
+fn parse_dac(value: &str) -> Result<Option<zx_spectrum::dac::DacKind>, String> {
+    use zx_spectrum::dac::DacKind;
+    match value {
+        "none" => Ok(None),
+        "covox" => Ok(Some(DacKind::Covox)),
+        "specdrum" => Ok(Some(DacKind::SpecDrum)),
+        other => Err(format!(
+            "unsupported dac \"{other}\" (none, covox or specdrum)"
+        )),
     }
 }
 
@@ -448,8 +533,22 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     if let Some(layout) = option_text(&req.options, "ay_stereo")? {
         machine.set_ay_stereo(parse_ay_stereo(&layout)?);
     }
+    if let Some(kind) = option_text(&req.options, "dac")? {
+        machine.set_dac(parse_dac(&kind)?);
+    }
+    if option_bool(&req.options, "rzx_record")?.unwrap_or(false) {
+        machine.arm_rzx_recording();
+    }
     if let Some(enabled) = option_bool(&req.options, "ulaplus")? {
         machine.set_ulaplus(enabled);
+    }
+
+    let read_only = option_bool(&req.options, "storage_read_only")?.unwrap_or(false);
+    if let Some(path) = option_text(&req.options, "ide_image")?.filter(|p| !p.is_empty()) {
+        machine.attach_ide(open_image("ide_image", &path, read_only)?);
+    }
+    if let Some(path) = option_text(&req.options, "mmc_image")?.filter(|p| !p.is_empty()) {
+        machine.attach_mmc(open_image("mmc_image", &path, read_only)?);
     }
 
     let audio_channels = machine.audio_channels();
@@ -1209,6 +1308,12 @@ fn handle_machine_command(
         MachineCommand::SaveState => Ok(MachineResponse::StateBlob(record.machine.save_state())),
         MachineCommand::SaveSnapshot { extension } => {
             let extension = extension.to_ascii_lowercase();
+            if extension == "rzx" {
+                // Ends the recording and returns the file.
+                return Ok(MachineResponse::SnapshotBlob(
+                    record.machine.finish_rzx_recording()?,
+                ));
+            }
             Ok(MachineResponse::SnapshotBlob(save_snapshot_bytes(
                 record, &extension,
             )?))
@@ -1259,8 +1364,21 @@ fn handle_machine_command(
             record.machine.mark_disk_saved_in(disk_drive(drive)?);
             Ok(MachineResponse::Ack)
         }
-        MachineCommand::ExportTape { .. } => {
-            Err("unsupported: the zx-spectrum adapter does not record tape output".to_string())
+        MachineCommand::ExportTape { format } => {
+            let Some(tape) = record.machine.recorded_tape() else {
+                return Ok(MachineResponse::TapeImage(None));
+            };
+            let image = match format.to_ascii_lowercase().as_str() {
+                "tzx" => zx_tape::write_tzx(&tape),
+                "voc" => zx_tape::write_voc(&tape, 44_100)
+                    .map_err(|e| format!("cannot write the recording as .voc: {e}"))?,
+                other => {
+                    return Err(format!(
+                        "unsupported tape format \"{other}\" (expected tzx or voc)"
+                    ));
+                }
+            };
+            Ok(MachineResponse::TapeImage(Some(image)))
         }
         MachineCommand::Freeze
         | MachineCommand::ExportCartridge
@@ -1576,6 +1694,14 @@ pub fn adapter() -> &'static dyn MachineAdapter {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_dac_option_names_the_two_peripherals_and_refuses_others() {
+        use zx_spectrum::dac::DacKind;
+        assert_eq!(super::parse_dac("none"), Ok(None));
+        assert_eq!(super::parse_dac("covox"), Ok(Some(DacKind::Covox)));
+        assert_eq!(super::parse_dac("specdrum"), Ok(Some(DacKind::SpecDrum)));
+        assert!(super::parse_dac("soundrive").is_err());
+    }
 
     // Byte-level shims over the typed functions, so these tests still check what a message looks like serialised.
     use adapter_api::testkit::{RcCallResult, RcSlice, RcStatus, StatusCode};

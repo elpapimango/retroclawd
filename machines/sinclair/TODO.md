@@ -26,8 +26,9 @@ Execute the newly-added ZX parity items in this strict order:
 
 Execute in this order:
 
-1. Extend supported Spectrum-adapter models beyond 48/128/+2/+2A/+3 in hardware-risk order: +3e/SE,
-   Timex TC2048/TC2068/TS2068, Pentagon variants, then Scorpion.
+1. DONE 2026-12-18 (scope settled with the owner): the +3e ROMs (v1.38, English and Spanish, ZXMMC and 8-bit IDE builds) boot on
+   `sinclair-zx-spectrum-2a3` through `--rom` and are on the firmware list. Timex, Pentagon and Scorpion are clones with their own
+   hardware and are out of scope; the IDE/MMC storage the +3e ROMs can drive is #102.
 2. Add machine-specific timing/I/O tests for every new model; do not route clone behavior through
    ad-hoc flags on existing models.
 
@@ -50,9 +51,9 @@ modes and grayscale.
 
 ### PARTLY DONE: audio expansion (issue 105, 2026-12-18)
 
-AY stereo layouts (`ay_stereo`: mono, abc, acb) are in; see `docs/ay-stereo.md`. Still open: the byte-wide DAC
-peripherals (Covox, SpecDrum, Currah uSpeech) have no verified port protocol; the Fuller Audio Box AY (ports
-`0x3F`/`0x5F`) and the Melodik (an AY on a 48K) have documented ports and are not built.
+AY stereo layouts (`ay_stereo`: mono, abc, acb) are in; see `docs/ay-stereo.md`. The Covox (`0xFB`) and SpecDrum (`0xDF`) DACs are in
+(`--dac`, 2026-12-19). Still open: the Currah uSpeech (an SP0256-AL2, no port source), the other DAC boards' ports (Soundrive, GS Covox,
+Profi Covox), the Fuller Audio Box AY (ports `0x3F`/`0x5F`) and the Melodik (an AY on a 48K), the last two with documented ports.
 
 ### BACKLOG: parity extensions — storage and expansion hardware
 
@@ -64,6 +65,9 @@ Each item requires hardware modeling, not just another parser. Execute in this o
 2. ZX Interface 1 and Microdrive: expansion hardware plus `.mdr`; RS232 and ZX Net may reuse that
    foundation.
 3. DivIDE/DivMMC/ZXMMC/ZXCF/ZXATASP: block storage plus the applicable ROM/esxDOS behavior.
+   Done 2026-12-18 (issue 102, first part): the +3e 8-bit IDE interface (`--ide-image`) and ZXMMC (`--mmc-image`),
+   see `CLAUDE.md` "+3e IDE and ZXMMC". Open: DivIDE/DivMMC (esxDOS), ZXCF, ZXATASP, a second MMC card, HDF/RS-IDE
+   image headers, 16-bit IDE interfaces. Save states of the two devices done 2026-12-19.
 4. Multiface One/128/3: NMI freeze path and mapped cartridge memory.
 5. ZX Printer: expansion-port protocol and an explicit host output format.
 
@@ -71,10 +75,10 @@ Each item requires hardware modeling, not just another parser. Execute in this o
 
 Execute in this order:
 
-1. Tape saving through MIC output (separate from snapshot saving).
+1. Tape saving through MIC output: done 2026-12-19 (`docs/tape-save.md`).
 2. Additional TZX blocks only when real media requires them; unknown data-bearing blocks must remain
    errors rather than guessed skips.
-3. RZX replay: done 2026-12-18 (`docs/rzx.md`; recording is not).
+3. RZX replay: done 2026-12-18; recording done 2026-12-19 (`--rzx-record`; `docs/rzx.md`).
 4. Rewind: done 2026-12-18, host-wide (`--rewind SECONDS`, README).
 5. Broaden tape/snapshot interop toward libspectrum/Fuse coverage (`.spc`, `.sta`, `.ltp`, `.zxs`,
    `.sp`, `.snp`, `.S`, +D snapshots) only when sample files and machine-level semantics are

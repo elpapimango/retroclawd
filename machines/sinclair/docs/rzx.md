@@ -24,9 +24,38 @@ tests; **no real `.rzx` file was run**.
   device read still happens (so devices see it); only its value is replaced.
 - **Z9** A saved state does not carry the replay: loading one ends it, and so does the rewind hotkey during a replay.
 
+## Recording (2026-12-19)
+
+`--rzx-record` (adapter option `rzx_record`) starts a recording at the machine's first instruction, so media and snapshots
+loaded at start-up are in it; a snapshot save to a `.rzx` file (`save_snapshot=FILE.rzx` in a script, or the host's snapshot
+save) ends it and writes the file. The library calls are `ZxSpectrum::start_rzx_recording` (now),
+`arm_rzx_recording` (at the first instruction), `rzx_recording`, `rzx_record_error` and `finish_rzx_recording`. Checked by
+recording on one machine and replaying on a fresh one to identical registers and memory (`rzx_recording_tests`).
+
+- **Z10** The file is: header (`RZX!`, 0, 13, flags 0), a creator block (`RetroClawd`, version 0.1), then per segment one
+  snapshot block (`SZX`, zlib) and one input block (zlib). The input block's T-state counter is 0 (Z3: not used).
+- **Z11** Per frame the recorder keeps the fetch count (Z5's method, shared with the replay) and the byte every `IN` returned,
+  read where the replay overrides it (after the real device read). A frame ends at each host frame interrupt, taken or not.
+  A frame whose bytes equal the previous frame's is written as the `0xFFFF` repeat marker; one with no `IN`s is written
+  with a count of 0 (`0xFFFF` is only for a non-empty repeat).
+- **Z12 [?]** Decision: loading a snapshot or a saved state, or resetting, while recording closes the segment and starts
+  a new snapshot and input block from the new state (the format allows several). Stopping mid-frame keeps the part
+  frame as the last frame.
+- **Z13 [?]** Decision: the Z80 core keeps the "interrupt requested, not yet accepted" latch private and a `.szx` snapshot
+  cannot hold it, so the machine tracks it itself; a segment that starts with it set begins with a frame of no
+  instructions and no `IN`s, which the replay turns into the interrupt before the first instruction. A saved state
+  loaded during a recording does not tell the machine whether it held the latch (it assumes not).
+- **Z14** While recording, the fast tape load is off (it skips the port reads, so a replay would not match). Replay and
+  recording exclude each other: each refuses to start while the other runs.
+- **Z15** A frame of more than 65535 instructions or 65534 port reads, or a recording past 128 MiB, stops the recording
+  growing (`rzx_record_error` says why); the file written so far is still valid.
+- The replay runs one instruction past the last frame before it reports it is over, and delivers each frame's interrupt at the start of the
+  next frame, so the last frame's own interrupt is never raised.
+
 ## Not done in issue 103
 
-- Recording an RZX; the security blocks; creator and comment blocks beyond skipping them.
+- The security blocks (signing, protected recordings) and comment blocks beyond skipping them; a hotkey to start and
+  stop a recording in the window.
 - Tape saving through MIC, and the extra snapshot and tape formats (`.spc`, `.sta`, `.ltp`, `.zxs`, `.sp`, `.snp`, `.S`, +D):
   the backlog says to do them only with sample files and verified machine semantics, and there are none here.
 

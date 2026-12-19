@@ -193,6 +193,7 @@ fn default_save_extension(action: FileAction, machine_id: &str) -> &'static str 
     match action {
         FileAction::SaveState => "state",
         FileAction::SaveTape if machine_id == "sinclair-zx81" => "p",
+        FileAction::SaveTape if machine_id.starts_with("sinclair-") => "tzx",
         FileAction::SaveTape => "cdt",
         FileAction::SaveDisk | FileAction::SaveDiskB => "dsk",
         FileAction::SaveHardDisk => "img",

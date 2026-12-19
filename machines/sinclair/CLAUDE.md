@@ -551,3 +551,22 @@ The notes below were written in the host repository before the split and refer t
   ZX80 `.o` (2026-10-16): `parse_o`/`write_o` -- memory from `0x4000` (the 40 bytes of ZX80 system variables) up to `E_LINE`, the word at
   offset `0x0A`, no name, no header; a file that disagrees with its own `E_LINE` is refused. The ZX81 family names a valid `.o` as a ZX80
   program and refuses it (no ZX80 is emulated); a ZX80 machine would need its own 4K ROM.
+- **Covox and SpecDrum DACs (2026-12-19, issue 105)**: option `dac` (`none`, `covox` = port `0xFB`, `specdrum` = port `0xDF`), `zx_spectrum::dac`, an 8-bit
+  latch mixed beside the beeper (both ears in a stereo layout), saved in the state. Facts D1-D4 in `docs/ay-stereo.md`; the ports come from the
+  ZX Spectrum Next's port table (secondary), decoding precision and power-on level are decisions. Not done: Currah uSpeech, other DAC boards.
+- **+3e IDE and ZXMMC (2026-12-18, issue 102)**: `zx_spectrum::ide`, `mmc` and `storage` (the backing: `BlockStore`, `FileStore` writes the image
+  in place, `MemStore` for tests). Options `ide_image`, `mmc_image` (paths, raw 512-byte sectors) and `storage_read_only`; on every Spectrum
+  model, meant for the `plus3e_*` ROMs (`--rom`). Facts and sources: `docs/disk-interface-facts.md` (I1-I6 for the IDE, M1-M5 for the ZXMMC);
+  the card follows the SD Simplified Specification 3.01, chapter 7 (SPI mode), as a legacy standard-capacity card (CMD8 is illegal, byte
+  addresses, CSD v1.0 capped at 1 GiB). IDE: any port with A4 low, register from A8/A12/A13, one drive (the second reads 0), commands IDENTIFY,
+  READ/WRITE SECTORS, SET FEATURES 01/81 (8-bit data; without it only the low byte of each word is seen, fact I1), INITIALIZE DEVICE
+  PARAMETERS, DIAGNOSTIC and the no-op power commands; every command completes at once (no BSY time). ZXMMC: `$1F` write = select (D0 low,
+  card 0), `$3F` write = send a byte, `$3F` read = receive one (sends 0xFF); `$1F` reads stay the Kempston joystick. Checked on the real ROMs:
+  `plus3e_sm8en` shows "Physical drives: 2 floppy, 1 IDE" with an image and "0 IDE" without, `plus3e_mmcen` shows "1 MMC". Checked with IDEDOS itself (`scenarios/idedos_image.sh`,
+  2026-12-19): `FORMAT TO 0,7`, `NEW DATA`, `MOVE ... ASN`, `FORMAT "C:"`, `SAVE` and `CAT`/`LOAD` in a fresh boot all work on a 64 MiB image.
+  The 8-bit ROM never sends SET FEATURES: it moves 256 bytes (the low byte of each word) per ATA sector and uses two ATA sectors for one
+  IDEDOS sector, so an 8-bit disk holds half the data (the +3e pages say "half this for an 8-bit interface"); the image is not readable
+  on a PC. The bus is no longer `Clone` (a device holds an open file).
+  Save states (2026-12-19): the drive's registers and sector buffer and the card's protocol state follow the `SaveState` bytes as a second
+  bincode value (`StorageState`), so older states still load; the images stay in their files, so a state needs the image as it was.
+
