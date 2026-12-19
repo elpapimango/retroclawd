@@ -6,6 +6,7 @@ mod mmc;
 mod rzx;
 mod save_state;
 pub mod storage;
+mod tape_recorder;
 mod ulaplus;
 mod video;
 
@@ -189,6 +190,8 @@ pub struct ZxSpectrum {
     /// The frame interrupt was requested and the CPU has not accepted it yet (the Z80 core keeps the latch private).
     /// A recording that starts a snapshot while it is set begins with a zero-length frame, which replays as the interrupt.
     irq_latched: bool,
+    /// T-states executed since power-on: what `bus.tape_clock` is set to before each instruction.
+    total_tstates: u64,
     /// The right side's own low-pass state, used only when `ay_stereo` is not `Mono`.
     speaker_filter_state_r: f32,
     /// See `JoystickType`'s own doc comment.
@@ -226,6 +229,7 @@ impl ZxSpectrum {
             rzx_error: None,
             rzx_armed: false,
             irq_latched: false,
+            total_tstates: 0,
             speaker_filter_state_r: 0.0,
             joystick_type: JoystickType::default(),
         }
@@ -361,6 +365,22 @@ impl ZxSpectrum {
             self.rzx_armed = false;
             let _ = self.start_rzx_recording();
         }
+    }
+
+    /// Everything the program wrote to the cassette output line (MIC), as a tape; `None` when it wrote nothing.
+    /// Write it out with `zx_tape::write_tzx` or `write_voc`. See `tape_recorder.rs` for what is kept.
+    pub fn recorded_tape(&self) -> Option<zx_tape::Tape> {
+        self.bus.tape_recorder.to_tape(self.clock_hz())
+    }
+
+    /// How many cassette-output pulses have been recorded.
+    pub fn recorded_pulse_count(&self) -> usize {
+        self.bus.tape_recorder.pulse_count()
+    }
+
+    /// Forgets the recording (after it has been saved).
+    pub fn clear_recorded_tape(&mut self) {
+        self.bus.tape_recorder.clear();
     }
 
     /// Whether an RZX recording is being replayed now.
@@ -1485,6 +1505,7 @@ impl Machine for ZxSpectrum {
         }
         let r_before = self.cpu.r;
         let acks_before = self.bus.interrupt_acks();
+        self.bus.tape_clock = self.total_tstates;
         let cycles = if trapped {
             // Near-zero: the entire point is collapsing what would be
             // thousands of real T-states of bit-banging into effectively
@@ -1495,6 +1516,7 @@ impl Machine for ZxSpectrum {
             self.cpu.step(&mut self.bus) as u32
         };
 
+        self.total_tstates += u64::from(cycles);
         let acknowledged = self.bus.interrupt_acks() != acks_before;
         if acknowledged {
             self.irq_latched = false;
@@ -1587,6 +1609,7 @@ impl Machine for ZxSpectrum {
     fn reset(&mut self) {
         self.cpu = Cpu::new();
         self.bus.reset_storage();
+        self.bus.tape_recorder.clear();
         self.rzx_restart();
     }
 
@@ -3158,5 +3181,62 @@ mod rzx_recording_tests {
                 "byte {addr:04X}"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tape_save_tests {
+    use super::*;
+
+    /// `loop: ld a,8; out (254),a; ld a,0; out (254),a; jr loop`: MIC high then low, forever.
+    const PROGRAM: &[u8] = &[0x3E, 0x08, 0xD3, 0xFE, 0x3E, 0x00, 0xD3, 0xFE, 0x18, 0xF6];
+
+    fn machine() -> ZxSpectrum {
+        let mut m = ZxSpectrum::new(vec![0; ROM_SIZE], Region::Pal, Model::Spectrum48);
+        m.load(0x8000, PROGRAM);
+        m.set_pc(0x8000);
+        m
+    }
+
+    #[test]
+    fn a_program_toggling_mic_is_recorded_as_pulses_of_the_loop_time() {
+        let mut m = machine();
+        assert!(m.recorded_tape().is_none(), "nothing written yet");
+        for _ in 0..400 {
+            m.step();
+        }
+        // 4 instructions a round; a round is 7+11+7+11+12 = 48 T-states, each level held for about half.
+        assert!(m.recorded_pulse_count() > 50);
+        let tape = m.recorded_tape().unwrap();
+        let mean = tape.total_cycles() / m.recorded_pulse_count() as u64;
+        // 24 T-states of the CPU clock (the JR's internal cycles included) in the tape's 3.5469 MHz clock.
+        assert!((23..=26).contains(&mean), "mean pulse {mean}");
+    }
+
+    #[test]
+    fn border_changes_that_leave_mic_alone_record_nothing_and_reset_forgets_the_recording() {
+        let mut m = machine();
+        m.bus.write_io(0xFE, 0x01);
+        m.bus.write_io(0xFE, 0x02);
+        assert_eq!(m.recorded_pulse_count(), 0);
+        for _ in 0..100 {
+            m.step();
+        }
+        assert!(m.recorded_pulse_count() > 0);
+        m.reset();
+        assert_eq!(m.recorded_pulse_count(), 0);
+    }
+
+    #[test]
+    fn a_recording_is_written_as_a_tzx_that_reads_back_to_the_same_length() {
+        let mut m = machine();
+        for _ in 0..400 {
+            m.step();
+        }
+        let tape = m.recorded_tape().unwrap();
+        let tzx = zx_tape::write_tzx(&tape);
+        let back = zx_tape::parse_tzx(&tzx).unwrap();
+        // The writer may add a 1 T-state pulse where a level has to be flipped.
+        assert!(back.total_cycles().abs_diff(tape.total_cycles()) <= tape.event_count() as u64);
     }
 }

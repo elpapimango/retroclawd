@@ -309,6 +309,12 @@ pub(crate) struct ZxSpectrumBus {
     replay: Option<crate::rzx::Replay>,
     /// An RZX recording being made (`ZxSpectrum::start_rzx_recording`): every IN's value is logged.
     recorder: Option<crate::rzx::Recorder>,
+    /// T-states since power-on at the start of the instruction in progress (set by `ZxSpectrum::step`), the time
+    /// base of the cassette output recording. `advance_tstates` leaves out an instruction's internal cycles, so it
+    /// cannot be the clock.
+    pub(crate) tape_clock: u64,
+    /// The MIC line, recorded as timed pulses (`ZxSpectrum::recorded_tape`).
+    pub(crate) tape_recorder: crate::tape_recorder::TapeRecorder,
     /// Interrupt acknowledges so far: the replay's fetch counter leaves them out.
     interrupt_acks: u32,
     /// Scroll wheel ticks accumulated since the button port was last
@@ -463,6 +469,8 @@ impl ZxSpectrumBus {
             ulaplus: None,
             replay: None,
             recorder: None,
+            tape_clock: 0,
+            tape_recorder: crate::tape_recorder::TapeRecorder::default(),
             interrupt_acks: 0,
             mouse_wheel: 0,
             tape_waveform: [0; TAPE_WAVEFORM_SAMPLES],
@@ -1602,6 +1610,8 @@ impl Bus for ZxSpectrumBus {
         if port & 0x0001 == 0 {
             self.border_color = val & 0b111;
             self.speaker_level = val & 0b0001_0000 != 0;
+            self.tape_recorder
+                .mic(self.tape_clock, val & 0b0000_1000 != 0);
         }
         // AY-3-8910 ports, per World of Spectrum's 128K reference: "OUT
         // (0xfffd) selects a register 0-15", "OUT (0xbffd) writes to the
