@@ -82,6 +82,9 @@ pub fn save(m: &Sms) -> Vec<u8> {
                 .expect("a state always encodes"),
         );
     }
+    if let Some(ext) = s.cart.ext_state() {
+        body.extend_from_slice(&ext);
+    }
     let mut out = Vec::with_capacity(body.len() + 32);
     out.extend_from_slice(MAGIC);
     out.push(MACHINE_ID.len() as u8);
@@ -144,9 +147,17 @@ pub fn load(m: &mut Sms, bytes: &[u8]) -> Result<(), String> {
     } else {
         None
     };
-    if used != body.len() {
-        return Err("the state file is damaged: bytes after the payload".to_string());
-    }
+    // the registers of a mapper other than the Sega one follow the chip (an old Codemasters state has none: RAM off)
+    let ext = match (m.sys.cart.ext_state().is_some(), body.len() - used) {
+        (false, 0) => None,
+        (true, 0) if m.sys.cart.ext_optional() => Some([0; 4]),
+        (true, 4) => Some(<[u8; 4]>::try_from(&body[used..]).unwrap()),
+        _ => {
+            return Err(
+                "the state file is damaged: the cartridge registers do not fit".to_string(),
+            );
+        }
+    };
     m.sys.cart.check_state(&p.cart)?;
     p.vdp.check_state().map_err(|e| damaged(e.0.to_string()))?;
     p.psg.validate().map_err(damaged)?;
@@ -165,6 +176,9 @@ pub fn load(m: &mut Sms, bytes: &[u8]) -> Result<(), String> {
     s.cart.load_state(p.cart);
     if let Some(e) = eeprom {
         s.cart.set_eeprom(e);
+    }
+    if let Some(ext) = ext {
+        s.cart.load_ext(ext);
     }
     s.vdp = p.vdp;
     s.psg = p.psg;
