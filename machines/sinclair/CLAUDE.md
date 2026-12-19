@@ -551,3 +551,15 @@ The notes below were written in the host repository before the split and refer t
   ZX80 `.o` (2026-10-16): `parse_o`/`write_o` -- memory from `0x4000` (the 40 bytes of ZX80 system variables) up to `E_LINE`, the word at
   offset `0x0A`, no name, no header; a file that disagrees with its own `E_LINE` is refused. The ZX81 family names a valid `.o` as a ZX80
   program and refuses it (no ZX80 is emulated); a ZX80 machine would need its own 4K ROM.
+- **+3e IDE and ZXMMC (2026-12-18, issue 102)**: `zx_spectrum::ide`, `mmc` and `storage` (the backing: `BlockStore`, `FileStore` writes the image
+  in place, `MemStore` for tests). Options `ide_image`, `mmc_image` (paths, raw 512-byte sectors) and `storage_read_only`; on every Spectrum
+  model, meant for the `plus3e_*` ROMs (`--rom`). Facts and sources: `docs/disk-interface-facts.md` (I1-I6 for the IDE, M1-M5 for the ZXMMC);
+  the card follows the SD Simplified Specification 3.01, chapter 7 (SPI mode), as a legacy standard-capacity card (CMD8 is illegal, byte
+  addresses, CSD v1.0 capped at 1 GiB). IDE: any port with A4 low, register from A8/A12/A13, one drive (the second reads 0), commands IDENTIFY,
+  READ/WRITE SECTORS, SET FEATURES 01/81 (8-bit data; without it only the low byte of each word is seen, fact I1), INITIALIZE DEVICE
+  PARAMETERS, DIAGNOSTIC and the no-op power commands; every command completes at once (no BSY time). ZXMMC: `$1F` write = select (D0 low,
+  card 0), `$3F` write = send a byte, `$3F` read = receive one (sends 0xFF); `$1F` reads stay the Kempston joystick. Checked on the real ROMs:
+  `plus3e_sm8en` shows "Physical drives: 2 floppy, 1 IDE" with an image and "0 IDE" without, `plus3e_mmcen` shows "1 MMC". Not checked: a
+  formatted partition read or written by IDEDOS (needs a prepared image). The bus is no longer `Clone` (a device holds an open file).
+  The two devices are not in the save state: a state loaded mid-command leaves the drive or card idle.
+

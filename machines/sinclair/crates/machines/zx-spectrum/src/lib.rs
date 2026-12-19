@@ -1,6 +1,9 @@
 mod bus;
+mod ide;
 mod keyboard;
+mod mmc;
 mod save_state;
+pub mod storage;
 mod video;
 
 use machine::{Bus, Clock, Machine, Region, RunStats};
@@ -114,7 +117,6 @@ pub enum JoystickType {
 /// A ZX Spectrum: a Z80 core, ROM/RAM per `Model`, a keyboard matrix, and
 /// video output (`render_frame`, decoded from the bitmap+attribute screen
 /// memory). No tape/sound yet either model.
-#[derive(Clone)]
 pub struct ZxSpectrum {
     cpu: Cpu,
     bus: ZxSpectrumBus,
@@ -225,6 +227,18 @@ impl ZxSpectrum {
     /// comment for the real chip-select protocol this enables.
     pub fn set_turbosound(&mut self, enabled: bool) {
         self.bus.set_turbosound(enabled);
+    }
+
+    /// Attaches a hard disk image to the +3e 8-bit IDE interface (ports with A4 low, register from
+    /// A8/A12/A13). The +3e ROMs with IDE support (`plus3e_sm8*`) use it. See `docs/disk-interface-facts.md`.
+    pub fn attach_ide(&mut self, store: Box<dyn storage::BlockStore>) {
+        self.bus.attach_ide(store);
+    }
+
+    /// Attaches an SD/MMC card image to a ZXMMC interface (ports `$1F` select, `$3F` SPI data). The
+    /// +3e ROMs with MMC support (`plus3e_mmc*`) use it.
+    pub fn attach_mmc(&mut self, store: Box<dyn storage::BlockStore>) {
+        self.bus.attach_mmc(store);
     }
 
     /// See `JoystickType`'s own doc comment.
@@ -1266,6 +1280,7 @@ impl Machine for ZxSpectrum {
 
     fn reset(&mut self) {
         self.cpu = Cpu::new();
+        self.bus.reset_storage();
     }
 
     fn render_frame(&self) -> Option<(u32, u32, Vec<u8>)> {
