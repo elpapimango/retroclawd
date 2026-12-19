@@ -11,6 +11,7 @@ mod audio_core;
 mod autorun;
 mod key_names;
 mod overlay_panels;
+mod overlay_state;
 mod toast;
 mod prompt;
 pub(crate) mod layout;

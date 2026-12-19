@@ -1,5 +1,5 @@
-//! One line of text as an RGBA picture, drawn with an 8x8 bitmap font: the player's messages ("Paused", "Volume 70%") and the
-//! recording mark. No font files, no text layout.
+//! Text as an RGBA picture, drawn with an 8x8 bitmap font: the player's messages ("Paused", "Volume 70%"), the
+//! recording mark and the debug overlay. No font files, no text layout.
 
 use font8x8::legacy::{BASIC_LEGACY, LATIN_LEGACY};
 
@@ -19,8 +19,8 @@ fn glyph(c: char) -> [u8; 8] {
     }
 }
 
-/// `text` in `foreground` over `background` (both RGBA), every font pixel `scale` pixels square, with `pad_x` and `pad_y` pixels
-/// of background around it.
+/// `text` (lines split at `\n`) in `foreground` over `background` (both RGBA), every font pixel `scale` pixels square, with
+/// `pad_x` and `pad_y` pixels of background around it.
 pub(crate) fn render(
     text: &str,
     scale: u32,
@@ -30,26 +30,32 @@ pub(crate) fn render(
     background: [u8; 4],
 ) -> Line {
     let scale = scale.max(1);
-    let chars: Vec<char> = text.chars().collect();
-    let width = chars.len() as u32 * 8 * scale + 2 * pad_x;
-    let height = 8 * scale + 2 * pad_y;
+    let lines: Vec<Vec<char>> = text.split('\n').map(|l| l.chars().collect()).collect();
+    let columns = lines.iter().map(Vec::len).max().unwrap_or(0) as u32;
+    let count = lines.len() as u32;
+    let width = columns * 8 * scale + 2 * pad_x;
+    // one pixel row of leading between lines
+    let height = count * 8 * scale + (count - 1) * scale + 2 * pad_y;
     let mut rgba = Vec::with_capacity((width * height * 4) as usize);
     for _ in 0..width * height {
         rgba.extend_from_slice(&background);
     }
-    for (index, c) in chars.iter().enumerate() {
-        let rows = glyph(*c);
-        for (row, bits) in rows.iter().enumerate() {
-            for col in 0..8u32 {
-                if bits >> col & 1 == 0 {
-                    continue;
-                }
-                for dy in 0..scale {
-                    for dx in 0..scale {
-                        let x = pad_x + (index as u32 * 8 + col) * scale + dx;
-                        let y = pad_y + row as u32 * scale + dy;
-                        let at = ((y * width + x) * 4) as usize;
-                        rgba[at..at + 4].copy_from_slice(&foreground);
+    for (line, chars) in lines.iter().enumerate() {
+        let top = pad_y + line as u32 * 9 * scale;
+        for (index, c) in chars.iter().enumerate() {
+            let rows = glyph(*c);
+            for (row, bits) in rows.iter().enumerate() {
+                for col in 0..8u32 {
+                    if bits >> col & 1 == 0 {
+                        continue;
+                    }
+                    for dy in 0..scale {
+                        for dx in 0..scale {
+                            let x = pad_x + (index as u32 * 8 + col) * scale + dx;
+                            let y = top + row as u32 * scale + dy;
+                            let at = ((y * width + x) * 4) as usize;
+                            rgba[at..at + 4].copy_from_slice(&foreground);
+                        }
                     }
                 }
             }
@@ -74,6 +80,12 @@ mod tests {
         // the corner is background, and some pixel inside is text
         assert_eq!(&line.rgba[..4], &[0, 0, 0, 160]);
         assert!(line.rgba.chunks(4).any(|p| p == [255; 4]));
+    }
+
+    #[test]
+    fn lines_stack_with_a_row_of_leading() {
+        let line = render("ab\nc", 1, 0, 0, [255; 4], [0, 0, 0, 0]);
+        assert_eq!((line.width, line.height), (16, 17));
     }
 
     #[test]

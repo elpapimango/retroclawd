@@ -178,6 +178,7 @@ pub(crate) struct Gfx {
     sprite_layout: wgpu::BindGroupLayout,
     bezel: Option<Sprite>,
     toast: Option<(String, Sprite)>,
+    overlay: Option<(String, Sprite)>,
     rec: Option<Sprite>,
     show_rec: bool,
     rgba: Vec<u8>,
@@ -379,6 +380,7 @@ impl Gfx {
             sprite_layout,
             bezel: None,
             toast: None,
+            overlay: None,
             rec: None,
             show_rec: false,
             rgba: Vec::new(),
@@ -744,7 +746,23 @@ impl Gfx {
         }
     }
 
-    /// The recording mark at the top left.
+    /// The debug overlay's text at the top left (`None` hides it).
+    pub(crate) fn set_overlay(&mut self, text: Option<&str>, scale: f32) {
+        match text {
+            None => self.overlay = None,
+            Some(text) => {
+                if self.overlay.as_ref().is_some_and(|(t, _)| t == text) {
+                    return;
+                }
+                let s = scale.round().max(1.0) as u32;
+                let line = text::render(text, s, 6 * s, 6 * s, [242, 242, 242, 235], [0, 0, 0, 128]);
+                let sprite = self.sprite(line.width, line.height, &line.rgba);
+                self.overlay = Some((text.to_string(), sprite));
+            }
+        }
+    }
+
+    /// The recording mark at the top right.
     pub(crate) fn set_recording(&mut self, recording: bool, scale: f32) {
         self.show_rec = recording;
         if recording && self.rec.is_none() {
@@ -807,6 +825,18 @@ impl Gfx {
             };
             self.place_sprite(sprite, rect);
         }
+        if let Some((_, sprite)) = &self.overlay {
+            let margin = 6.0 * scale;
+            self.place_sprite(
+                sprite,
+                Rect {
+                    x: margin,
+                    y: margin,
+                    w: sprite.size.x as f32,
+                    h: sprite.size.y as f32,
+                },
+            );
+        }
         if self.show_rec
             && let Some(sprite) = &self.rec
         {
@@ -814,7 +844,7 @@ impl Gfx {
             self.place_sprite(
                 sprite,
                 Rect {
-                    x: margin,
+                    x: self.config.width as f32 - margin - sprite.size.x as f32,
                     y: margin,
                     w: sprite.size.x as f32,
                     h: sprite.size.y as f32,
@@ -871,6 +901,10 @@ impl Gfx {
                 );
                 rp.set_pipeline(&self.sprite_pipeline);
                 if let (Some(sprite), Some(_)) = (&self.bezel, bezel) {
+                    rp.set_bind_group(0, &sprite.bind_group, &[]);
+                    rp.draw(0..6, 0..1);
+                }
+                if let Some((_, sprite)) = &self.overlay {
                     rp.set_bind_group(0, &sprite.bind_group, &[]);
                     rp.draw(0..6, 0..1);
                 }

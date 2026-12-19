@@ -7,7 +7,7 @@ use bevy::prelude::*;
 use bevy::window::{MonitorSelection, Window, WindowMode, WindowPlugin};
 
 use super::{
-    AutoRunProfile, OverlayPanels, audio, bevy_input, bezel, debug_overlay, hotkeys, input, keys, layout, pads, paste, prompt,
+    AutoRunProfile, OverlayPanels, audio, bevy_input, bezel, debug_overlay, hotkeys, input, keys, layout, overlay_state, pads, paste, prompt,
     rec_mark, toast, video, window,
 };
 use crate::adapter_bridge::HostedMachine;
@@ -229,7 +229,7 @@ pub(crate) fn run_gui(
     // below blocks until the window closes, and dropping `handle` at the
     // end of this function (after `app.run()` returns) is what stops and
     // joins the thread -- see `EmuThreadHandle`'s `Drop` impl.
-    let mut overlay_state = debug_overlay::OverlayStateRes::new(
+    let mut overlay_state = overlay_state::OverlayStateRes::new(
         overlay_panels,
         std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
     );

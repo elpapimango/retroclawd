@@ -2,7 +2,8 @@
 //! (`sound`) and the gamepads (`pads`), turns the window's events into `host::input` types and runs the shared key, hotkey and
 //! pad routing (`gui::keys`, `gui::hotkeys`, `gui::pads`) once a frame, exactly as the Bevy systems do.
 //!
-//! Not in this front end yet: the debug overlay (`--show-overlay`) and `--run`'s auto-typing (both say so when asked for).
+//! The debug overlay (`--show-overlay`, the `overlay` and `version` hotkeys) is drawn as a bitmap-font sprite. Not in this front
+//! end yet: `--run`'s auto-typing (it says so when asked for).
 
 mod gfx;
 mod pads;
@@ -30,6 +31,7 @@ use super::pads::{PadRouter, PadSlots};
 use super::paste::{self, PasteState};
 use super::prompt::PromptRes;
 use super::toast::ToastRes;
+use super::overlay_state::{self, OverlayStateRes};
 use super::present::{Mode, PresentChoice};
 use super::{AutoRunProfile, OverlayPanels, bezel, layout, shader};
 use crate::AppSettings;
@@ -68,9 +70,6 @@ pub(crate) fn run_gui(
         machine.frame_hz(),
         machine.clock_hz()
     );
-    if overlay_panels.is_some() {
-        eprintln!("--show-overlay: this front end has no overlay yet; use rcdd");
-    }
     if auto_run_profile.is_some() {
         eprintln!("--run: this front end does not type the start-up keys yet");
     }
@@ -81,13 +80,19 @@ pub(crate) fn run_gui(
     #[cfg(not(feature = "debug"))]
     let _ = debugger_list;
 
+    let mut overlay = OverlayStateRes::new(overlay_panels, Arc::new(AtomicBool::new(false)));
+    overlay.version_text = crate::version::overlay_text(
+        machine_id,
+        crate::adapter_bridge::startup_report().ok().as_ref(),
+    );
+
     // The emu thread stops when `handle` drops, which is after the window loop below returns.
     let handle = emu_thread::spawn(
         machine,
         machine_id,
         run_ahead_frames,
         debugger_enabled,
-        Arc::new(AtomicBool::new(false)),
+        overlay.data_wanted_flag(),
         app_settings.media.clone(),
     );
     crate::inputs::set_toast_target(handle.messages.clone());
@@ -163,6 +168,13 @@ pub(crate) fn run_gui(
         max_fps,
         dirty: true,
         last_redraw: Instant::now(),
+        overlay,
+        debug_snapshot: handle.debug_snapshot.clone(),
+        overlay_frames: 0,
+        overlay_time: Duration::ZERO,
+        overlay_since: Duration::ZERO,
+        overlay_was_visible: false,
+        overlay_last: None,
         stats: std::env::var_os("RETROCLAWD_FPS").map(|_| (Instant::now(), 0, 0)),
         last_frame: Instant::now(),
         frame_buffer: handle.frame_buffer.clone(),
@@ -225,6 +237,14 @@ struct Player {
     /// The window needs drawing for a reason other than a new frame (resized, focus).
     dirty: bool,
     last_redraw: Instant,
+    overlay: OverlayStateRes,
+    debug_snapshot: crate::emu_thread::DebugSnapshotHandle,
+    /// Pictures drawn and time spent since the overlay's text was last made (its FPS line), and the time since then.
+    overlay_frames: u32,
+    overlay_time: Duration,
+    overlay_since: Duration,
+    overlay_was_visible: bool,
+    overlay_last: Option<String>,
     /// `RETROCLAWD_FPS=1`: pictures drawn and new machine frames seen, printed every 5 s.
     stats: Option<(Instant, u32, u32)>,
     last_frame: Instant,
@@ -435,6 +455,7 @@ impl Player {
             &mut self.toast,
         );
 
+        let overlay_text = self.overlay_text(dt);
         let shown = self.toast.update(dt);
         let scale = self.scale_factor();
         let recording = self.recording.load(Ordering::Relaxed);
@@ -442,6 +463,7 @@ impl Player {
         let viewport = self.viewport();
         let (picture, bezel_rect) = self.picture_rects();
         let presented = if let Some(gfx) = self.gfx.as_mut() {
+            gfx.set_overlay(overlay_text.as_deref(), scale);
             gfx.set_toast(shown.as_deref(), scale);
             gfx.set_recording(recording, scale);
             gfx.sync(viewport);
@@ -480,6 +502,34 @@ impl Player {
                 std::thread::sleep(target - spent);
             }
         }
+    }
+
+    /// The overlay's text, made again every `overlay_state::INTERVAL` (at once when it has just been shown); `None` when hidden.
+    fn overlay_text(&mut self, dt: Duration) -> Option<String> {
+        if !self.overlay.visible {
+            self.overlay_was_visible = false;
+            return None;
+        }
+        let just_shown = !self.overlay_was_visible;
+        self.overlay_was_visible = true;
+        self.overlay_frames = self.overlay_frames.saturating_add(1);
+        self.overlay_time += dt;
+        self.overlay_since += dt;
+        if !just_shown && self.overlay_since < overlay_state::INTERVAL {
+            return self.overlay_last.clone();
+        }
+        let secs = self.overlay_time.as_secs_f64();
+        let fps = if secs > 0.0 {
+            f64::from(self.overlay_frames) / secs
+        } else {
+            0.0
+        };
+        self.overlay_frames = 0;
+        self.overlay_time = Duration::ZERO;
+        self.overlay_since = Duration::ZERO;
+        let text = overlay_state::overlay_text(&self.overlay, &self.debug_snapshot.lock().unwrap(), fps);
+        self.overlay_last = Some(text.clone());
+        Some(text)
     }
 
     fn poll_pads(&mut self) {
@@ -618,8 +668,11 @@ impl Player {
                 self.toast
                     .push(format!("Volume {}%", self.audio.adjust_volume(step)));
             }
-            Trigger::Pressed(Action::Overlay | Action::Version) => {
-                self.toast.push("No overlay in this front end (use rcdd)");
+            Trigger::Pressed(Action::Overlay) => {
+                self.overlay.toggle();
+            }
+            Trigger::Pressed(Action::Version) => {
+                self.overlay.toggle_version();
             }
             Trigger::Pressed(action @ (Action::ShaderNext | Action::ShaderPrev)) => {
                 let delta = if action == Action::ShaderNext { 1 } else { -1 };
