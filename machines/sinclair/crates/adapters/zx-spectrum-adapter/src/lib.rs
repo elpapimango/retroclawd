@@ -281,6 +281,18 @@ fn zx_spectrum_options(kind: SpectrumKind) -> Vec<MachineOptionInfo> {
         });
     }
     options.push(MachineOptionInfo {
+        key: "dac".to_string(),
+        flag: "dac".to_string(),
+        short: None,
+        kind: MachineOptionKind::Enum {
+            choices: vec!["none".to_string(), "covox".to_string(), "specdrum".to_string()],
+        },
+        default: Some(DebugValue::Text("none".to_string())),
+        required: false,
+        description: "An 8-bit DAC peripheral mixed into the sound: covox (port 0xFB) or specdrum (port 0xDF)"
+            .to_string(),
+    });
+    options.push(MachineOptionInfo {
         key: "ulaplus".to_string(),
         flag: "ulaplus".to_string(),
         short: None,
@@ -434,6 +446,18 @@ fn parse_speaker_type(value: &str) -> Result<SpeakerType, String> {
     }
 }
 
+fn parse_dac(value: &str) -> Result<Option<zx_spectrum::dac::DacKind>, String> {
+    use zx_spectrum::dac::DacKind;
+    match value {
+        "none" => Ok(None),
+        "covox" => Ok(Some(DacKind::Covox)),
+        "specdrum" => Ok(Some(DacKind::SpecDrum)),
+        other => Err(format!(
+            "unsupported dac \"{other}\" (none, covox or specdrum)"
+        )),
+    }
+}
+
 fn parse_ay_stereo(value: &str) -> Result<AyStereo, String> {
     match value {
         "mono" => Ok(AyStereo::Mono),
@@ -498,6 +522,9 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     }
     if let Some(layout) = option_text(&req.options, "ay_stereo")? {
         machine.set_ay_stereo(parse_ay_stereo(&layout)?);
+    }
+    if let Some(kind) = option_text(&req.options, "dac")? {
+        machine.set_dac(parse_dac(&kind)?);
     }
     if let Some(enabled) = option_bool(&req.options, "ulaplus")? {
         machine.set_ulaplus(enabled);
@@ -1635,6 +1662,14 @@ pub fn adapter() -> &'static dyn MachineAdapter {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_dac_option_names_the_two_peripherals_and_refuses_others() {
+        use zx_spectrum::dac::DacKind;
+        assert_eq!(super::parse_dac("none"), Ok(None));
+        assert_eq!(super::parse_dac("covox"), Ok(Some(DacKind::Covox)));
+        assert_eq!(super::parse_dac("specdrum"), Ok(Some(DacKind::SpecDrum)));
+        assert!(super::parse_dac("soundrive").is_err());
+    }
 
     // Byte-level shims over the typed functions, so these tests still check what a message looks like serialised.
     use adapter_api::testkit::{RcCallResult, RcSlice, RcStatus, StatusCode};

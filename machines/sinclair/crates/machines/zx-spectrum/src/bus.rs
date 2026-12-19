@@ -251,6 +251,8 @@ pub(crate) struct ZxSpectrumBus {
     ide: Option<crate::ide::Ide>,
     /// A ZXMMC interface with one card, when an image is attached.
     mmc: Option<crate::mmc::SdCard>,
+    /// A Covox or SpecDrum (`set_dac`): an 8-bit latch on one port, mixed into the audio.
+    dac: Option<crate::dac::Dac>,
     active_ay_chip: bool,
     /// The currently loaded tape, if any -- `None` until `load_tape` is
     /// called. See `read_io`/`tick_tape` for how it drives port `0xFE`
@@ -441,6 +443,7 @@ impl ZxSpectrumBus {
             ay2: None,
             ide: None,
             mmc: None,
+            dac: None,
             active_ay_chip: false,
             tape: None,
             fdc: matches!(model, Model::Spectrum2A3).then(|| {
@@ -717,6 +720,25 @@ impl ZxSpectrumBus {
     /// chip on or off.
     pub(crate) fn attach_ide(&mut self, store: Box<dyn crate::storage::BlockStore>) {
         self.ide = Some(crate::ide::Ide::new(store));
+    }
+
+    pub(crate) fn set_dac(&mut self, kind: Option<crate::dac::DacKind>) {
+        self.dac = kind.map(crate::dac::Dac::new);
+    }
+
+    pub(crate) fn dac_level(&self) -> Option<u8> {
+        self.dac.as_ref().map(|d| d.level())
+    }
+
+    pub(crate) fn set_dac_level(&mut self, level: u8) {
+        if let Some(d) = &mut self.dac {
+            d.set_level(level);
+        }
+    }
+
+    /// What the DAC adds to the mix, zero without one.
+    pub(crate) fn dac_output(&self) -> f32 {
+        self.dac.as_ref().map_or(0.0, |d| d.output())
     }
 
     pub(crate) fn attach_mmc(&mut self, store: Box<dyn crate::storage::BlockStore>) {
@@ -1525,6 +1547,9 @@ impl Bus for ZxSpectrumBus {
     }
 
     fn write_io(&mut self, port: u16, val: u8) {
+        if let Some(dac) = &mut self.dac {
+            dac.write(port, val);
+        }
         if let Some(ide) = &mut self.ide
             && let Some(reg) = crate::ide::Ide::register_for(port)
         {

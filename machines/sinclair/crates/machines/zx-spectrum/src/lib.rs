@@ -1,4 +1,5 @@
 mod bus;
+pub mod dac;
 mod ide;
 mod keyboard;
 mod mmc;
@@ -345,6 +346,12 @@ impl ZxSpectrum {
     /// comment for the real chip-select protocol this enables.
     pub fn set_turbosound(&mut self, enabled: bool) {
         self.bus.set_turbosound(enabled);
+    }
+
+    /// Fits a Covox (port `0xFB`) or a SpecDrum (port `0xDF`), or removes it: an 8-bit DAC mixed into the audio on
+    /// every model, on both ears in a stereo layout. See `dac.rs`.
+    pub fn set_dac(&mut self, kind: Option<dac::DacKind>) {
+        self.bus.set_dac(kind);
     }
 
     /// Attaches a hard disk image to the +3e 8-bit IDE interface (ports with A4 low, register from
@@ -735,7 +742,7 @@ impl ZxSpectrum {
             let l = self.mix_mono();
             return (l, l);
         }
-        let beeper = if self.bus.speaker_level() { 0.3 } else { 0.0 };
+        let beeper = if self.bus.speaker_level() { 0.3 } else { 0.0 } + self.bus.dac_output();
         let (mut left, mut right) = (0.0f32, 0.0f32);
         let layout = self.ay_stereo;
         for ay in [self.bus.ay(), self.bus.ay2()].into_iter().flatten() {
@@ -771,7 +778,7 @@ impl ZxSpectrum {
         // not a hardware fact" stance this function's own doc comment
         // already takes for the single-AY case.
         let ay2 = self.bus.ay2().map(|ay| ay.output() * 0.5).unwrap_or(0.0);
-        let raw = (beeper + ay + ay2).clamp(-1.0, 1.0);
+        let raw = (beeper + ay + ay2 + self.bus.dac_output()).clamp(-1.0, 1.0);
 
         let Some(cutoff_hz) = self.speaker_type.cutoff_hz() else {
             return raw;
@@ -1491,6 +1498,11 @@ impl Machine for ZxSpectrum {
             bincode::serde::encode_to_vec(self.bus.storage_state(), config)
                 .expect("StorageState has no types bincode can fail to encode"),
         );
+        // The DAC's latch, last: a state from before it ends earlier.
+        bytes.extend(
+            bincode::serde::encode_to_vec(self.bus.dac_level(), config)
+                .expect("an Option<u8> encodes"),
+        );
         bytes
     }
 
@@ -1499,16 +1511,28 @@ impl Machine for ZxSpectrum {
         let (state, used): (save_state::SaveState, usize) =
             bincode::serde::decode_from_slice(bytes, config)
                 .map_err(|e| format!("failed to decode save state: {e}"))?;
-        // States from before the storage devices end here.
-        let rest = &bytes[used..];
+        // States from before the storage devices end here, those from before the DAC after the storage part.
+        let mut rest = &bytes[used..];
         let storage = if rest.is_empty() {
             save_state::StorageState::default()
         } else {
-            bincode::serde::decode_from_slice::<save_state::StorageState, _>(rest, config)
-                .map_err(|e| format!("failed to decode the storage state: {e}"))?
+            let (storage, n) =
+                bincode::serde::decode_from_slice::<save_state::StorageState, _>(rest, config)
+                    .map_err(|e| format!("failed to decode the storage state: {e}"))?;
+            rest = &rest[n..];
+            storage
+        };
+        let dac_level = if rest.is_empty() {
+            None
+        } else {
+            bincode::serde::decode_from_slice::<Option<u8>, _>(rest, config)
+                .map_err(|e| format!("failed to decode the DAC state: {e}"))?
                 .0
         };
         self.load_state(state)?;
+        if let Some(level) = dac_level {
+            self.bus.set_dac_level(level);
+        }
         self.bus.restore_storage_state(storage)
     }
 }
@@ -2810,5 +2834,75 @@ mod storage_state_tests {
         let mut b = machine();
         b.attach_ide(Box::new(MemStore::new(image(), false)));
         assert!(Machine::load_state(&mut b, &bytes).is_err());
+    }
+}
+
+#[cfg(test)]
+mod dac_tests {
+    use super::*;
+    use crate::dac::DacKind;
+
+    fn machine(model: Model, rom: usize) -> ZxSpectrum {
+        ZxSpectrum::new(vec![0; rom], Region::Pal, model)
+    }
+
+    #[test]
+    fn a_covox_write_moves_the_mono_output_and_a_machine_without_one_stays_silent() {
+        for (model, rom, ay) in [
+            (Model::Spectrum48, ROM_SIZE, false),
+            (Model::Spectrum2A3, ROM_SIZE_2A3, true),
+        ] {
+            let mut m = machine(model, rom);
+            m.set_dac(Some(DacKind::Covox));
+            assert_eq!(
+                m.mix_audio_frame().0,
+                0.0,
+                "fitted but not written: silence (ay {ay})"
+            );
+            m.bus.write_io(0x00FB, 0xFF);
+            assert!(m.mix_audio_frame().0 > 0.4, "full scale up (ay {ay})");
+            m.bus.write_io(0x00FB, 0x00);
+            assert!(m.mix_audio_frame().0 < -0.4, "full scale down (ay {ay})");
+
+            let mut none = machine(model, rom);
+            none.bus.write_io(0x00FB, 0xFF);
+            assert_eq!(
+                none.mix_audio_frame().0,
+                0.0,
+                "nothing fitted: the write goes nowhere (ay {ay})"
+            );
+        }
+    }
+
+    #[test]
+    fn the_dac_is_on_both_ears_in_a_stereo_layout() {
+        let mut m = machine(Model::Spectrum2A3, ROM_SIZE_2A3);
+        m.set_ay_stereo(AyStereo::Abc);
+        m.set_dac(Some(DacKind::SpecDrum));
+        m.bus.write_io(0x00DF, 0xFF);
+        let (l, r) = m.mix_audio_frame();
+        assert!(l > 0.4 && (l - r).abs() < 1e-6, "left {l} right {r}");
+    }
+
+    #[test]
+    fn a_state_keeps_the_dac_level_and_older_states_still_load() {
+        let mut a = machine(Model::Spectrum48, ROM_SIZE);
+        a.set_dac(Some(DacKind::Covox));
+        a.bus.write_io(0x00FB, 0xC0);
+        let bytes = Machine::save_state(&a);
+        let mut b = machine(Model::Spectrum48, ROM_SIZE);
+        b.set_dac(Some(DacKind::Covox));
+        Machine::load_state(&mut b, &bytes).unwrap();
+        assert_eq!(b.bus.dac_level(), Some(0xC0));
+
+        // A state from before the DAC ended after the storage part.
+        let old =
+            bincode::serde::encode_to_vec(a.save_state(), bincode::config::standard()).unwrap();
+        let storage =
+            bincode::serde::encode_to_vec(a.bus.storage_state(), bincode::config::standard())
+                .unwrap();
+        let mut c = machine(Model::Spectrum48, ROM_SIZE);
+        c.set_dac(Some(DacKind::Covox));
+        Machine::load_state(&mut c, &[old, storage].concat()).unwrap();
     }
 }
