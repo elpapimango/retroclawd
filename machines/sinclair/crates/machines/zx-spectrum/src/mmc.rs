@@ -19,7 +19,7 @@ const DATA_WRITE_ERROR: u8 = 0x0D;
 /// The largest capacity the CSD reports: 4096 * 512 blocks of 512 bytes (1 GiB).
 const MAX_BLOCKS: u64 = 4096 * 512;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 enum Write {
     None,
     /// Waiting for a start token; `multi` for CMD25. `addr` is the byte address of the next block.
@@ -33,6 +33,20 @@ enum Write {
         addr: u64,
         got: usize,
     },
+}
+
+/// Everything of the card except its image (which stays in its file): saved with the machine's state.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct SdState {
+    selected: bool,
+    idle: bool,
+    app_cmd: bool,
+    cmd: [u8; 6],
+    cmd_len: usize,
+    out: Vec<u8>,
+    write: Write,
+    block: Vec<u8>,
+    multi_read: Option<u64>,
 }
 
 pub struct SdCard {
@@ -63,6 +77,42 @@ impl SdCard {
             block: [0; SECTOR + 2],
             multi_read: None,
         }
+    }
+
+    pub fn dump_state(&self) -> SdState {
+        SdState {
+            selected: self.selected,
+            idle: self.idle,
+            app_cmd: self.app_cmd,
+            cmd: self.cmd,
+            cmd_len: self.cmd_len,
+            out: self.out.iter().copied().collect(),
+            write: self.write,
+            block: self.block.to_vec(),
+            multi_read: self.multi_read,
+        }
+    }
+
+    /// Puts the card's protocol state back. A block buffer of the wrong size or a command length past six is refused.
+    pub fn restore_state(&mut self, s: SdState) -> Result<(), String> {
+        if s.block.len() != SECTOR + 2 || s.cmd_len > 6 {
+            return Err("MMC state: bad buffer".into());
+        }
+        if let Write::Data { got, .. } = s.write
+            && got > SECTOR + 1
+        {
+            return Err("MMC state: bad write position".into());
+        }
+        self.selected = s.selected;
+        self.idle = s.idle;
+        self.app_cmd = s.app_cmd;
+        self.cmd = s.cmd;
+        self.cmd_len = s.cmd_len;
+        self.out = s.out.into();
+        self.write = s.write;
+        self.block.copy_from_slice(&s.block);
+        self.multi_read = s.multi_read;
+        Ok(())
     }
 
     /// Chip select (ZXMMC port `$1F`, active low). Releasing the card drops what it was doing.

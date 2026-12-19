@@ -714,6 +714,27 @@ impl ZxSpectrumBus {
         self.mmc = Some(crate::mmc::SdCard::new(store));
     }
 
+    pub(crate) fn storage_state(&self) -> crate::save_state::StorageState {
+        crate::save_state::StorageState {
+            ide: self.ide.as_ref().map(|d| d.dump_state()),
+            mmc: self.mmc.as_ref().map(|c| c.dump_state()),
+        }
+    }
+
+    /// A device the state has but the machine lacks (or the reverse) is left alone, like the tape and the FDC.
+    pub(crate) fn restore_storage_state(
+        &mut self,
+        state: crate::save_state::StorageState,
+    ) -> Result<(), String> {
+        if let (Some(ide), Some(saved)) = (&mut self.ide, state.ide) {
+            ide.restore_state(saved)?;
+        }
+        if let (Some(mmc), Some(saved)) = (&mut self.mmc, state.mmc) {
+            mmc.restore_state(saved)?;
+        }
+        Ok(())
+    }
+
     /// The Spectrum's /RESET reaches the IDE drive (fact I6); a card keeps its power.
     pub(crate) fn reset_storage(&mut self) {
         if let Some(ide) = &mut self.ide {

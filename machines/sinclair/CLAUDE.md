@@ -564,5 +564,6 @@ The notes below were written in the host repository before the split and refer t
   The 8-bit ROM never sends SET FEATURES: it moves 256 bytes (the low byte of each word) per ATA sector and uses two ATA sectors for one
   IDEDOS sector, so an 8-bit disk holds half the data (the +3e pages say "half this for an 8-bit interface"); the image is not readable
   on a PC. The bus is no longer `Clone` (a device holds an open file).
-  The two devices are not in the save state: a state loaded mid-command leaves the drive or card idle.
+  Save states (2026-12-19): the drive's registers and sector buffer and the card's protocol state follow the `SaveState` bytes as a second
+  bincode value (`StorageState`), so older states still load; the images stay in their files, so a state needs the image as it was.
 

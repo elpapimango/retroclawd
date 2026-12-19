@@ -17,7 +17,7 @@ const HEADS: u32 = 16;
 const SPT: u32 = 63;
 
 /// What the data register is doing.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 enum Phase {
     Idle,
     /// The host reads `buf`; `more` sectors of a READ SECTORS still follow it. `sectors` is false for IDENTIFY.
@@ -29,6 +29,25 @@ enum Phase {
     WritingIn {
         more: u32,
     },
+}
+
+/// Everything of the drive except its image (which stays in its file): saved with the machine's state.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct IdeState {
+    features: u8,
+    count: u8,
+    sector: u8,
+    cyl_lo: u8,
+    cyl_hi: u8,
+    drive_head: u8,
+    status: u8,
+    error: u8,
+    phase: Phase,
+    buf: Vec<u8>,
+    pos: usize,
+    eight_bit: bool,
+    cur_heads: u32,
+    cur_spt: u32,
 }
 
 pub struct Ide {
@@ -72,6 +91,47 @@ impl Ide {
         };
         d.reset();
         d
+    }
+
+    pub fn dump_state(&self) -> IdeState {
+        IdeState {
+            features: self.features,
+            count: self.count,
+            sector: self.sector,
+            cyl_lo: self.cyl_lo,
+            cyl_hi: self.cyl_hi,
+            drive_head: self.drive_head,
+            status: self.status,
+            error: self.error,
+            phase: self.phase,
+            buf: self.buf.to_vec(),
+            pos: self.pos,
+            eight_bit: self.eight_bit,
+            cur_heads: self.cur_heads,
+            cur_spt: self.cur_spt,
+        }
+    }
+
+    /// Puts the registers and the sector buffer back. A buffer of the wrong size or a position past it is refused.
+    pub fn restore_state(&mut self, s: IdeState) -> Result<(), String> {
+        if s.buf.len() != SECTOR || s.pos > SECTOR {
+            return Err("IDE state: bad sector buffer".into());
+        }
+        self.features = s.features;
+        self.count = s.count;
+        self.sector = s.sector;
+        self.cyl_lo = s.cyl_lo;
+        self.cyl_hi = s.cyl_hi;
+        self.drive_head = s.drive_head;
+        self.status = s.status;
+        self.error = s.error;
+        self.phase = s.phase;
+        self.buf.copy_from_slice(&s.buf);
+        self.pos = s.pos;
+        self.eight_bit = s.eight_bit;
+        self.cur_heads = s.cur_heads;
+        self.cur_spt = s.cur_spt;
+        Ok(())
     }
 
     /// Hardware reset (the interface resets the drive from the Spectrum's /RESET, fact I6).
