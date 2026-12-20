@@ -40,6 +40,12 @@ const CONTROLLED_SHARPNESS: &str = include_str!("../../../../assets/shaders/cont
 const SHARP_BILINEAR_SCANLINES: &str = include_str!("../../../../assets/shaders/sharp-bilinear-scanlines.wgsl");
 const AA_SHADER_4: &str = include_str!("../../../../assets/shaders/aa-shader-4.wgsl");
 const ADVANCED_AA: &str = include_str!("../../../../assets/shaders/advanced-aa.wgsl");
+const SCALE2X: &str = include_str!("../../../../assets/shaders/scale2x.wgsl");
+const SCALE2XPLUS: &str = include_str!("../../../../assets/shaders/scale2xplus.wgsl");
+const EPX: &str = include_str!("../../../../assets/shaders/epx.wgsl");
+const SCALE3X: &str = include_str!("../../../../assets/shaders/scale3x.wgsl");
+const SABR: &str = include_str!("../../../../assets/shaders/sabr.wgsl");
+const XBR_LV2: &str = include_str!("../../../../assets/shaders/xbr-lv2.wgsl");
 const BLOOM_PREFILTER: &str = include_str!("../../../../assets/shaders/bloom-prefilter.wgsl");
 const BLUR_H: &str = include_str!("../../../../assets/shaders/blur-h.wgsl");
 const BLUR_V: &str = include_str!("../../../../assets/shaders/blur-v.wgsl");
@@ -47,7 +53,7 @@ const CRT_BLOOM: &str = include_str!("../../../../assets/shaders/crt-bloom.wgsl"
 const CRT_BLOOM_PRESET: &str = include_str!("../../../../assets/shaders/crt-bloom.toml");
 
 /// The bundled presets, in the order `shader_next`/`shader_prev` cycle through them.
-pub(crate) const BUNDLED: [&str; 24] = [
+pub(crate) const BUNDLED: [&str; 30] = [
     "passthrough",
     "crt",
     "scanlines",
@@ -71,6 +77,12 @@ pub(crate) const BUNDLED: [&str; 24] = [
     "sharp-bilinear-scanlines",
     "aa-shader-4",
     "advanced-aa",
+    "scale2x",
+    "scale2xplus",
+    "epx",
+    "scale3x",
+    "sabr",
+    "xbr-lv2",
     "crt-bloom",
 ];
 
@@ -100,6 +112,12 @@ fn bundled_shader(name: &str) -> Option<&'static str> {
         "sharp-bilinear-scanlines" => SHARP_BILINEAR_SCANLINES,
         "aa-shader-4" => AA_SHADER_4,
         "advanced-aa" => ADVANCED_AA,
+        "scale2x" => SCALE2X,
+        "scale2xplus" => SCALE2XPLUS,
+        "epx" => EPX,
+        "scale3x" => SCALE3X,
+        "sabr" => SABR,
+        "xbr-lv2" => XBR_LV2,
         "bloom-prefilter" => BLOOM_PREFILTER,
         "blur-h" => BLUR_H,
         "blur-v" => BLUR_V,

@@ -114,6 +114,11 @@ domain), `smootheststep` (after Inigo Quilez), `smuberstep`, `controlled-sharpne
 TheMaister, public domain), `aa-shader-4` and `advanced-aa` (guest(r), GPL v2 or later), from `handheld/shaders`,
 `pixel-art-scaling/shaders` and `anti-aliasing/shaders`.
 
+Third batch (2026-12-20): the edge-directed pixel-art scalers `scale2x`, `scale2xplus`, `epx`, `scale3x` (libretro
+`edge-smoothing/scalenx`, GPL), `sabr` (Joshua Street, `edge-smoothing/sabr/shaders/sabr-v3.0.slang`, GPL v2 or later) and `xbr-lv2`
+(Hyllian, `edge-smoothing/xbr/shaders/xbr-lv2-standalone.slang`, MIT licence: the copyright and permission notice is kept in the shader's header). They are the single-pass forms: a scaler that decides each output pixel from the
+source texel under it gives the same picture as the upstream chain's integer-scale pass followed by the display scaler.
+
 The GPL-derived ones are distributed under GPL-3.0-or-later with the rest of the project (see the crt-pi entry).
 
 ## Smooth-upscale shader (`assets/shaders/sharp-bilinear.wgsl`, 2026-09-20)
