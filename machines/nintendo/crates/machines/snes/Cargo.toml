@@ -14,3 +14,7 @@ crc32fast = "1"
 
 [dev-dependencies]
 refharness = { path = "../../../../../tests/refharness" }
+
+[[example]]
+name = "snes-probe"
+path = "examples/probe.rs"

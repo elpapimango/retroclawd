@@ -992,20 +992,21 @@ impl Vic {
         let width = TEXT_COLS * CHAR_PX;
         let height = TEXT_ROWS * CHAR_PX;
         let mut rgb = vec![0u8; (width * height * 3) as usize];
-        let bg24 =
-            u8x32::new(PALETTE24_TABLE[self.registers[REG_BACKGROUND_COLOR0] as usize & 0x0F]);
+        let bg24 = u8x32::from_array(
+            PALETTE24_TABLE[self.registers[REG_BACKGROUND_COLOR0] as usize & 0x0F],
+        );
         let mask_table = &*MASK24_TABLE;
 
         for row in 0..TEXT_ROWS {
             for col in 0..TEXT_COLS {
                 let cell = (row * TEXT_COLS + col) as usize;
                 let code = screen_ram[cell];
-                let ink24 = u8x32::new(PALETTE24_TABLE[(color_ram[cell] & 0x0F) as usize]);
+                let ink24 = u8x32::from_array(PALETTE24_TABLE[(color_ram[cell] & 0x0F) as usize]);
                 let glyph_base = code as usize * 8;
 
                 for line in 0..CHAR_PX {
                     let bits = char_rom[glyph_base + line as usize];
-                    let mask24 = u8x32::new(mask_table[bits as usize]);
+                    let mask24 = u8x32::from_array(mask_table[bits as usize]);
                     let blended = (ink24 & mask24) | (bg24 & !mask24);
 
                     let py = row * CHAR_PX + line;
@@ -1265,13 +1266,13 @@ impl Vic {
             for col in 0..TEXT_COLS {
                 let cell = (row * TEXT_COLS + col) as usize;
                 let nibbles = screen_ram[cell];
-                let fg24 = u8x32::new(PALETTE24_TABLE[(nibbles >> 4) as usize & 0x0F]);
-                let bg24 = u8x32::new(PALETTE24_TABLE[nibbles as usize & 0x0F]);
+                let fg24 = u8x32::from_array(PALETTE24_TABLE[(nibbles >> 4) as usize & 0x0F]);
+                let bg24 = u8x32::from_array(PALETTE24_TABLE[nibbles as usize & 0x0F]);
                 let cell_base = cell * CHAR_PX as usize;
 
                 for line in 0..CHAR_PX {
                     let bits = bitmap_data[cell_base + line as usize];
-                    let mask24 = u8x32::new(mask_table[bits as usize]);
+                    let mask24 = u8x32::from_array(mask_table[bits as usize]);
                     let blended = (fg24 & mask24) | (bg24 & !mask24);
 
                     let py = row * CHAR_PX + line;
@@ -1376,13 +1377,14 @@ impl Vic {
             for col in 0..TEXT_COLS {
                 let cell = (row * TEXT_COLS + col) as usize;
                 let code = screen_ram[cell];
-                let ink24 = u8x32::new(PALETTE24_TABLE[(color_ram[cell] & 0x0F) as usize]);
-                let bg24 = u8x32::new(PALETTE24_TABLE[bg_indices[(code >> 6) as usize] as usize]);
+                let ink24 = u8x32::from_array(PALETTE24_TABLE[(color_ram[cell] & 0x0F) as usize]);
+                let bg24 =
+                    u8x32::from_array(PALETTE24_TABLE[bg_indices[(code >> 6) as usize] as usize]);
                 let glyph_base = (code as usize & 0x3F) * 8;
 
                 for line in 0..CHAR_PX {
                     let bits = char_rom[glyph_base + line as usize];
-                    let mask24 = u8x32::new(mask_table[bits as usize]);
+                    let mask24 = u8x32::from_array(mask_table[bits as usize]);
                     let blended = (ink24 & mask24) | (bg24 & !mask24);
 
                     let py = row * CHAR_PX + line;

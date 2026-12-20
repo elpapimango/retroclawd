@@ -5,7 +5,7 @@ the first K disks (or --ids) in PUAE (`rctools/scripts/capture_amiga_puae.py`) a
 
     sweep.py [--frames 1500] [--limit 0] [--ids 9045,9021] [--reference K] [--out docs/sweep-a500.md] [--jobs 4]
 
-Needs the built probe (`cargo build --release -p amiga --example probe`), a built `rcd` with the Amiga linked (RCD_BIN, default
+Needs the built probe (`cargo build --release -p amiga --example amiga-probe`), a built `rcd` with the Amiga linked (RCD_BIN, default
 target/release/rcd.exe) and ROMM_URL/ROMM_TOKEN in the environment (the disks are platform `amiga`; they are fetched into retroclawd's cache by
 running `rcd` once on each), Pillow. The Kickstart 1.3 image is found by its SHA-1 in the firmware cache (KS to override). Games are never copied
 out of the cache and nothing is committed but the table of results."""
@@ -22,7 +22,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
-PROBE = os.environ.get("PROBE_BIN", os.path.join(REPO, "target", "release", "examples", "probe.exe"))
+PROBE = os.environ.get("PROBE_BIN", os.path.join(REPO, "target", "release", "examples", "amiga-probe.exe"))
 RCD = os.environ.get("RCD_BIN", os.path.join(REPO, "target", "release", "rcd.exe"))
 CACHE = os.path.join(os.environ.get("LOCALAPPDATA", ""), "retroclawd", "cache")
 KS13 = os.environ.get("KS") or os.path.join(CACHE, "firmware", "891e9a547772fe0c6c19b610baf8bc4ea7fcb785.bin")

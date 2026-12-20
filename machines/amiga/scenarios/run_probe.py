@@ -105,7 +105,7 @@ def main():
         env["JOY"] = a.joy
     if a.audio:
         env["AUDIOOUT"] = str(OUT / f"{name}.ours.wav")
-    run(["cargo", "run", "--release", "-q", "-p", "amiga", "--example", "probe"], cwd=REPO, env=env)
+    run(["cargo", "run", "--release", "-q", "-p", "amiga", "--example", "amiga-probe"], cwd=REPO, env=env)
     o = ours.read_bytes()[a.start:a.start + a.len]
     print(f"ours   {a.start:#x}: {o.hex()}")
     bad = 0

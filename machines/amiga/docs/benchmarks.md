@@ -1,6 +1,6 @@
 # Amiga 500 benchmarks (2026-12-06)
 
-`target/release/examples/probe` (release build, one thread, Windows 11), PAL, Kickstart 1.3, 3000 frames = 60 s of machine time, `EXECMODE=accurate|fast`.
+`target/release/examples/amiga-probe` (release build, one thread, Windows 11), PAL, Kickstart 1.3, 3000 frames = 60 s of machine time, `EXECMODE=accurate|fast`.
 "Idle" is the insert-disk screen; "Arkanoid" is RomM 9045 booted from DF0 (loader, title screen, attract mode).
 
 | Mode | Scene | Time | Real-time multiple | ms / frame |
