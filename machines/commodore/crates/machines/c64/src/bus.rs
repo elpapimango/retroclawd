@@ -1420,6 +1420,15 @@ impl C64 {
     /// bad-line steal (`steal` false during DMA, when the CPU is stalled
     /// anyway).
     fn advance_peripherals(&mut self, cycles: u32, steal: bool) -> u32 {
+        // The sprite pointers at the end of the video matrix, so the line
+        // model can remember which image each sprite showed on each line (a
+        // sprite multiplexer repoints them down the frame).
+        let pointers_at = self.bus.vic_bank_base() + self.bus.vic.video_matrix_base() + 0x3F8;
+        if let Some(pointers) = self.bus.ram.get(pointers_at..pointers_at + 8) {
+            let mut p = [0u8; 8];
+            p.copy_from_slice(pointers);
+            self.bus.vic.set_sprite_pointers(p);
+        }
         let vic_result = self.bus.vic.tick(cycles);
         if vic_result.raster_irq {
             self.cpu.request_irq();
