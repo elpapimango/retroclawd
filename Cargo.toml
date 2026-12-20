@@ -88,9 +88,6 @@ members = [
   "crates/formats/file-loader",
   "crates/formats/pok",
   "apps/retroclawd",
-  "apps/rcdsdl",
-  "apps/rcdwgpu",
-  "apps/rcdbevy",
   "crates/host",
 ]
 
