@@ -867,7 +867,7 @@ struct CommonArgs {
     /// phosphor mask), `scanlines` (scanlines only, no curvature),
     /// `sharp-bilinear` (smooth upscale, no CRT artifacts), `crt-easymode`,
     /// `crt-lottes`, `crt-caligari`, `crt-aperture` (more CRT looks), `lcd3x`
-    /// (handheld LCD grid), `bicubic` and `pixellate` (scalers), `crt-bloom` (a
+    /// (handheld LCD grid), `bicubic`, `pixellate`, `smootheststep` and more (scalers), `lcd1x`, `zfast-lcd`, `dot` (handheld), `aa-shader-4`, `advanced-aa` (anti-aliasing), `crt-bloom` (a
     /// four-pass CRT with glow), a path to a `.toml` multi-pass preset
     /// (`[[pass]]` tables, see assets/shaders/crt-bloom.toml), or a path to a
     /// custom `.wgsl` file. Defaults to plain passthrough (today's exact

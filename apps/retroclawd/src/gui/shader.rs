@@ -7,8 +7,9 @@
 //! the picture on screen. The bindings every pass shader can use are in `assets/shaders/README` (and in `gui::video`).
 //!
 //! `--shader` takes
-//! * a bundled name: `passthrough`, `crt`, `scanlines`, `sharp-bilinear`, `crt-geom`, `zfast-crt`, `crt-potato` (one pass each)
-//!   or `crt-bloom` (four passes);
+//! * a bundled name: `passthrough`, `crt`, `scanlines`, `sharp-bilinear`, `crt-geom`, `zfast-crt`, `crt-potato`, `crt-easymode`, `crt-lottes`, `crt-caligari`, `crt-aperture`, `lcd3x`, `bicubic`,
+//!   `pixellate`, `lcd1x`, `zfast-lcd`, `dot`, `smootheststep`, `smuberstep`, `controlled-sharpness`,
+//!   `sharp-bilinear-scanlines`, `aa-shader-4`, `advanced-aa` (one pass each) or `crt-bloom` (four passes);
 //! * a path to a `.toml` preset (`[[pass]]` and `[[texture]]` tables, see `PresetFile`);
 //! * a path to a `.wgsl` file: a one-pass preset.
 
@@ -23,6 +24,22 @@ const SHARP_BILINEAR: &str = include_str!("../../../../assets/shaders/sharp-bili
 const CRT_GEOM: &str = include_str!("../../../../assets/shaders/crt-geom.wgsl");
 const ZFAST_CRT: &str = include_str!("../../../../assets/shaders/zfast-crt.wgsl");
 const CRT_POTATO: &str = include_str!("../../../../assets/shaders/crt-potato.wgsl");
+const CRT_EASYMODE: &str = include_str!("../../../../assets/shaders/crt-easymode.wgsl");
+const CRT_LOTTES: &str = include_str!("../../../../assets/shaders/crt-lottes.wgsl");
+const CRT_CALIGARI: &str = include_str!("../../../../assets/shaders/crt-caligari.wgsl");
+const CRT_APERTURE: &str = include_str!("../../../../assets/shaders/crt-aperture.wgsl");
+const LCD3X: &str = include_str!("../../../../assets/shaders/lcd3x.wgsl");
+const BICUBIC: &str = include_str!("../../../../assets/shaders/bicubic.wgsl");
+const PIXELLATE: &str = include_str!("../../../../assets/shaders/pixellate.wgsl");
+const LCD1X: &str = include_str!("../../../../assets/shaders/lcd1x.wgsl");
+const ZFAST_LCD: &str = include_str!("../../../../assets/shaders/zfast-lcd.wgsl");
+const DOT: &str = include_str!("../../../../assets/shaders/dot.wgsl");
+const SMOOTHESTSTEP: &str = include_str!("../../../../assets/shaders/smootheststep.wgsl");
+const SMUBERSTEP: &str = include_str!("../../../../assets/shaders/smuberstep.wgsl");
+const CONTROLLED_SHARPNESS: &str = include_str!("../../../../assets/shaders/controlled-sharpness.wgsl");
+const SHARP_BILINEAR_SCANLINES: &str = include_str!("../../../../assets/shaders/sharp-bilinear-scanlines.wgsl");
+const AA_SHADER_4: &str = include_str!("../../../../assets/shaders/aa-shader-4.wgsl");
+const ADVANCED_AA: &str = include_str!("../../../../assets/shaders/advanced-aa.wgsl");
 const BLOOM_PREFILTER: &str = include_str!("../../../../assets/shaders/bloom-prefilter.wgsl");
 const BLUR_H: &str = include_str!("../../../../assets/shaders/blur-h.wgsl");
 const BLUR_V: &str = include_str!("../../../../assets/shaders/blur-v.wgsl");
@@ -30,7 +47,7 @@ const CRT_BLOOM: &str = include_str!("../../../../assets/shaders/crt-bloom.wgsl"
 const CRT_BLOOM_PRESET: &str = include_str!("../../../../assets/shaders/crt-bloom.toml");
 
 /// The bundled presets, in the order `shader_next`/`shader_prev` cycle through them.
-pub(crate) const BUNDLED: [&str; 8] = [
+pub(crate) const BUNDLED: [&str; 24] = [
     "passthrough",
     "crt",
     "scanlines",
@@ -38,6 +55,22 @@ pub(crate) const BUNDLED: [&str; 8] = [
     "crt-geom",
     "zfast-crt",
     "crt-potato",
+    "crt-easymode",
+    "crt-lottes",
+    "crt-caligari",
+    "crt-aperture",
+    "lcd3x",
+    "bicubic",
+    "pixellate",
+    "lcd1x",
+    "zfast-lcd",
+    "dot",
+    "smootheststep",
+    "smuberstep",
+    "controlled-sharpness",
+    "sharp-bilinear-scanlines",
+    "aa-shader-4",
+    "advanced-aa",
     "crt-bloom",
 ];
 
@@ -51,6 +84,22 @@ fn bundled_shader(name: &str) -> Option<&'static str> {
         "crt-geom" => CRT_GEOM,
         "zfast-crt" => ZFAST_CRT,
         "crt-potato" => CRT_POTATO,
+        "crt-easymode" => CRT_EASYMODE,
+        "crt-lottes" => CRT_LOTTES,
+        "crt-caligari" => CRT_CALIGARI,
+        "crt-aperture" => CRT_APERTURE,
+        "lcd3x" => LCD3X,
+        "bicubic" => BICUBIC,
+        "pixellate" => PIXELLATE,
+        "lcd1x" => LCD1X,
+        "zfast-lcd" => ZFAST_LCD,
+        "dot" => DOT,
+        "smootheststep" => SMOOTHESTSTEP,
+        "smuberstep" => SMUBERSTEP,
+        "controlled-sharpness" => CONTROLLED_SHARPNESS,
+        "sharp-bilinear-scanlines" => SHARP_BILINEAR_SCANLINES,
+        "aa-shader-4" => AA_SHADER_4,
+        "advanced-aa" => ADVANCED_AA,
         "bloom-prefilter" => BLOOM_PREFILTER,
         "blur-h" => BLUR_H,
         "blur-v" => BLUR_V,
@@ -334,7 +383,7 @@ mod tests {
 
     #[test]
     fn the_single_pass_shaders_are_one_pass() {
-        for name in &BUNDLED[..7] {
+        for name in &BUNDLED[..BUNDLED.len() - 1] {
             assert_eq!(resolve(Some(name)).unwrap().passes.len(), 1, "{name}");
         }
         assert_eq!(resolve(None).unwrap().name, "passthrough");

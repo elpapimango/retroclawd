@@ -2,7 +2,8 @@
 
 `--shader` takes a bundled name, a `.toml` preset or a `.wgsl` file (see `apps/retroclawd/src/gui/shader.rs`).
 
-Bundled: `passthrough` (default), `crt`, `scanlines`, `sharp-bilinear`, `crt-geom`, `zfast-crt`, `crt-potato` (one pass each) and
+Bundled: `passthrough` (default), `crt`, `scanlines`, `sharp-bilinear`, `crt-geom`, `zfast-crt`, `crt-potato`, `crt-easymode`, `crt-lottes`, `crt-caligari`, `crt-aperture`, `lcd3x`, `bicubic`,
+`pixellate`, `lcd1x`, `zfast-lcd`, `dot`, `smootheststep`, `smuberstep`, `controlled-sharpness`, `sharp-bilinear-scanlines`, `aa-shader-4`, `advanced-aa` (one pass each) and
 `crt-bloom` (four passes, `crt-bloom.toml`).
 
 ## A preset

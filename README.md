@@ -701,7 +701,7 @@ still double as the Spectrum/CPC joystick as before.
 - `--shader <name-or-path>` -- GUI post-processing shader. Bundled names:
   `crt`, `scanlines`, `sharp-bilinear`, `crt-geom`, `zfast-crt`, and
   `crt-potato`, `crt-easymode`, `crt-lottes`, `crt-caligari`, `crt-aperture`,
-  `lcd3x`, `bicubic`, and `pixellate`; `crt-bloom` is a four-pass preset; any other value is loaded as a custom WGSL file. `--shader`
+  `lcd3x`, `bicubic`, `pixellate`, `lcd1x`, `zfast-lcd`, `dot`, `smootheststep`, `smuberstep`, `controlled-sharpness`, `sharp-bilinear-scanlines`, `aa-shader-4`, `advanced-aa`; `crt-bloom` is a four-pass preset; any other value is loaded as a custom WGSL file. `--shader`
   is GUI-only. `crt-royale` and `mame_hlsl` are deferred because their
   upstream libretro presets require multi-pass render targets.
 - `--shader-intensity <0.0-1.0>` -- overall curvature/mask strength for

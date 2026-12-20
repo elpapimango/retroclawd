@@ -95,6 +95,27 @@ textures rather than one fragment shader.
 The license note from the crt-pi entry above applies here too: the GPL-derived shader work is
 distributed under GPL-3.0-or-later with the rest of the project.
 
+## More libretro shader ports (`crt-easymode`, `crt-lottes`, `crt-caligari`, `crt-aperture`, `lcd3x`, `bicubic`, `pixellate`, 2026-12-20)
+
+Fresh WGSL ports of single-pass shaders from **libretro/slang-shaders**, read as references, with the upstream defaults baked
+in and `shader_intensity` / `scanline_intensity` scaling the mask and scanlines:
+
+- `crt-easymode` (EasyMode, GPL): `crt/shaders/crt-easymode.slang`
+- `crt-lottes` (Timothy Lottes' CRTS, public domain, adapted by hunterk): `crt/shaders/crt-lottes-fast.slang`
+- `crt-caligari` (caligari, ported by Hyllian, GPL v2 or later): `crt/shaders/crt-caligari.slang`
+- `crt-aperture` (GPL): `crt/shaders/crt-aperture.slang`
+- `lcd3x` (Gigaherz, public domain): `handheld/shaders/lcd3x.slang`
+- `bicubic` (Mitchell-Netravali with B = C = 0.33): `interpolation/shaders/bicubic.slang`
+- `pixellate`: `pixel-art-scaling/shaders/pixellate.slang`
+
+Second batch (same day, same approach; the hardware-bilinear reads of upstream are done by hand because the input is sampled
+unfiltered): `lcd1x` (jdgleaver after Gigaherz, GPL v2 or later), `zfast-lcd` (Greg Hogan, GPL v2 or later), `dot` (Themaister, public
+domain), `smootheststep` (after Inigo Quilez), `smuberstep`, `controlled-sharpness`, `sharp-bilinear-scanlines` (rsn8887 after
+TheMaister, public domain), `aa-shader-4` and `advanced-aa` (guest(r), GPL v2 or later), from `handheld/shaders`,
+`pixel-art-scaling/shaders` and `anti-aliasing/shaders`.
+
+The GPL-derived ones are distributed under GPL-3.0-or-later with the rest of the project (see the crt-pi entry).
+
 ## Smooth-upscale shader (`assets/shaders/sharp-bilinear.wgsl`, 2026-09-20)
 
 Not a literal port -- `sharp-bilinear.wgsl` is a plain hand-rolled 4-tap
