@@ -52,6 +52,7 @@ window_scale_percent = 60
 # fullscreen = false           # borderless fullscreen at startup (F11 toggles live)
 vsync = false                 # false = no display VSync (defaults max_fps to 60)
 # max_fps = 60                 # cap render/update rate, >= 1
+# present_mode = "auto"         # auto | fifo | mailbox | immediate (same as --present-mode)
 
 # Each machine section may override shader, shader_intensity, scanline_intensity,
 # fullscreen, vsync and max_fps, and carries that machine's own options.

@@ -700,7 +700,8 @@ still double as the Spectrum/CPC joystick as before.
 
 - `--shader <name-or-path>` -- GUI post-processing shader. Bundled names:
   `crt`, `scanlines`, `sharp-bilinear`, `crt-geom`, `zfast-crt`, and
-  `crt-potato`; any other value is loaded as a custom WGSL file. `--shader`
+  `crt-potato`, `crt-easymode`, `crt-lottes`, `crt-caligari`, `crt-aperture`,
+  `lcd3x`, `bicubic`, and `pixellate`; `crt-bloom` is a four-pass preset; any other value is loaded as a custom WGSL file. `--shader`
   is GUI-only. `crt-royale` and `mame_hlsl` are deferred because their
   upstream libretro presets require multi-pass render targets.
 - `--shader-intensity <0.0-1.0>` -- overall curvature/mask strength for
@@ -710,8 +711,9 @@ still double as the Spectrum/CPC joystick as before.
   `scanlines`, `crt-geom`, `zfast-crt`, and `crt-potato` (default `0.3`).
   Ignored by `sharp-bilinear` and passthrough. Both parameters also work as
   `shader_intensity` and `scanline_intensity` in `retroclawd.toml`.
-  `fullscreen`, `vsync` (`false` = `--no-vsync`) and `max_fps` can be set there
-  too, under `[default]` or a machine's own section.
+  `fullscreen`, `vsync` (`false` = `--no-vsync`), `max_fps` and `present_mode` (`auto`, `fifo`,
+  `mailbox` or `immediate`, as `--present-mode`) can be set there too, under `[default]` or a machine's
+  own section; the command line wins.
 - New shader ports keep upstream calibration values internally; no additional
   TOML/CLI parameters exist yet. `crt-geom` uses fixed progressive geometry
   and classic aperture mask, `zfast-crt` uses fixed zfast scanline/mask values,
