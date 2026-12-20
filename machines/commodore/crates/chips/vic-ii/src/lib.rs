@@ -326,7 +326,42 @@ pub struct Vic {
     /// cycle mode, where the engine keeps the real counters.
     #[serde(default)]
     line_sprites: LineSprites,
+
+    /// The register file as it stood part-way into each raster line
+    /// (`REG_COUNT` bytes a line, one line after another), refreshed as the
+    /// line model scans: line mode draws the picture after the fact, so this
+    /// is how a raster split (a status panel with its own mode, colours or
+    /// memory pointers) is drawn with the registers of each line. A line the
+    /// raster has not reached yet in the current frame still holds the
+    /// previous frame's, which is what a split repeating every frame needs.
+    /// Not part of a saved state; empty until the first frame is scanned.
+    #[serde(skip)]
+    line_regs: Vec<u8>,
+    /// The next raster line whose registers `line_regs` will take.
+    #[serde(skip)]
+    snap_next: u32,
+    /// The eight sprite pointers (the bytes at the end of the video matrix)
+    /// as the host last reported them, and as they stood on each line: a
+    /// sprite multiplexer repoints sprites down the frame, and the pointers
+    /// live in RAM the chip does not own. Empty/zero until a host reports.
+    #[serde(skip)]
+    sprite_pointers: Option<[u8; SPRITE_COUNT]>,
+    #[serde(skip)]
+    line_pointers: Vec<u8>,
+    /// While drawing one band: the pointers to use instead of RAM's.
+    #[serde(skip)]
+    pointer_override: Option<[u8; SPRITE_COUNT]>,
 }
+
+/// The cycle of a raster line at which its registers are sampled for the
+/// picture: the start of the 40 c-accesses (cycle 15), so a write made in
+/// the border or the horizontal blank before it is in, and one made while
+/// the line is being drawn applies from the next line on.
+const SNAPSHOT_CYCLE: u32 = 14;
+
+/// One run of display rows drawn with the same registers and sprite pointers:
+/// first row, last row, registers, pointers (when the host reports them).
+type DisplayBand = (u32, u32, Vec<u8>, Option<[u8; SPRITE_COUNT]>);
 
 /// What the line-accurate model remembers per sprite to know which lines
 /// the VIC-II takes the bus for sprite data: the same DMA flag, MCBASE and
@@ -360,6 +395,11 @@ impl Default for Vic {
             chargen_shadow: true,
             engine: cycle::CycleEngine::default(),
             line_sprites: LineSprites::default(),
+            line_regs: Vec::new(),
+            snap_next: 0,
+            sprite_pointers: None,
+            line_pointers: Vec::new(),
+            pointer_override: None,
         }
     }
 }
@@ -454,9 +494,11 @@ impl Vic {
         let old_line = self.raster_line();
         let old_cycle = self.frame_cycle;
         self.frame_cycle = (self.frame_cycle + cycles) % self.cycles_per_frame();
-        if self.frame_cycle < old_cycle {
+        let wrapped = self.frame_cycle < old_cycle;
+        if wrapped {
             self.light_pen_latched = false;
         }
+        self.snapshot_lines(wrapped);
         let new_line = self.raster_line();
 
         let mut result = TickResult::default();
@@ -488,6 +530,55 @@ impl Vic {
         }
 
         result
+    }
+
+    /// Takes the register file for every raster line whose sample point
+    /// (`SNAPSHOT_CYCLE`) the raster has passed since the last call. When the
+    /// frame wrapped, the lines the old frame still owes are taken first
+    /// with the registers as they are now.
+    /// Reports the eight sprite pointers as they stand in the video matrix's
+    /// RAM now; call before `tick` so each line's sample sees them. A host
+    /// that never calls this draws every band with the pointers RAM holds at
+    /// render time.
+    pub fn set_sprite_pointers(&mut self, pointers: [u8; SPRITE_COUNT]) {
+        self.sprite_pointers = Some(pointers);
+    }
+
+    fn snapshot_lines(&mut self, wrapped: bool) {
+        let total_lines = self.cycles_per_frame() / self.cycles_per_line();
+        let wanted = total_lines as usize * REG_COUNT;
+        if self.line_regs.len() != wanted {
+            self.line_regs = self.registers.repeat(total_lines as usize);
+            self.line_pointers.clear();
+            self.snap_next = 0;
+        }
+        if wrapped {
+            while self.snap_next < total_lines {
+                self.store_line_regs(self.snap_next);
+                self.snap_next += 1;
+            }
+            self.snap_next = 0;
+        }
+        let per_line = self.cycles_per_line();
+        while self.snap_next < total_lines
+            && self.snap_next * per_line + SNAPSHOT_CYCLE <= self.frame_cycle
+        {
+            self.store_line_regs(self.snap_next);
+            self.snap_next += 1;
+        }
+    }
+
+    fn store_line_regs(&mut self, line: u32) {
+        let at = line as usize * REG_COUNT;
+        self.line_regs[at..at + REG_COUNT].copy_from_slice(&self.registers);
+        if let Some(pointers) = self.sprite_pointers {
+            let lines = self.line_regs.len() / REG_COUNT;
+            if self.line_pointers.len() != lines * SPRITE_COUNT {
+                self.line_pointers = pointers.repeat(lines);
+            }
+            let at = line as usize * SPRITE_COUNT;
+            self.line_pointers[at..at + SPRITE_COUNT].copy_from_slice(&pointers);
+        }
     }
 
     /// Advances the line-accurate model's sprite DMA state by raster line
@@ -942,6 +1033,104 @@ impl Vic {
     /// picture afterward (`render_sprites`'s own doc comment covers
     /// position/priority/expansion/color rules).
     pub fn render(&self, ram: &[u8], char_rom: &[u8], color_ram: &[u8]) -> (u32, u32, Vec<u8>) {
+        // The register file of each of the 200 display lines, as the line
+        // model sampled it, and the bands of equal lines.
+        let bands = self.display_bands();
+        if bands.len() <= 1 {
+            return self.render_registers(ram, char_rom, color_ram);
+        }
+        let (width, height, mut rgb) = (TEXT_COLS * CHAR_PX, TEXT_ROWS * CHAR_PX, Vec::new());
+        let row_bytes = (width * 3) as usize;
+        for (first, last, registers, pointers) in bands {
+            let band = self.with_registers(registers, pointers);
+            let (_, _, picture) = band.render_registers(ram, char_rom, color_ram);
+            if rgb.is_empty() {
+                rgb = vec![0; picture.len()];
+            }
+            let (from, to) = (first as usize * row_bytes, (last as usize + 1) * row_bytes);
+            rgb[from..to].copy_from_slice(&picture[from..to]);
+        }
+        (width, height, rgb)
+    }
+
+    /// The display lines grouped into runs that were drawn with the same
+    /// register file: `(first row, last row, registers)` over the 200 rows of
+    /// the canvas. Registers that never change a pixel (the raster compare,
+    /// the interrupt and collision latches, the light pen) do not split a
+    /// band. A chip that has not scanned a whole frame yet has one band, the
+    /// current registers.
+    fn display_bands(&self) -> Vec<DisplayBand> {
+        let rows = TEXT_ROWS * CHAR_PX;
+        let first_line = FIRST_DISPLAY_LINE as u32;
+        let lines = self.line_regs.len() / REG_COUNT;
+        if lines == 0 || (first_line + rows) as usize > lines {
+            return vec![(0, rows - 1, self.registers.clone(), None)];
+        }
+        let mut bands: Vec<DisplayBand> = Vec::new();
+        for row in 0..rows {
+            let at = (first_line + row) as usize * REG_COUNT;
+            let mut regs = self.line_regs[at..at + REG_COUNT].to_vec();
+            for reg in [
+                REG_RASTER,
+                REG_LIGHT_PEN_X,
+                REG_LIGHT_PEN_Y,
+                REG_IRQ_STATUS,
+                REG_IRQ_ENABLE,
+                REG_COLLISION_SPRITE_SPRITE,
+                REG_COLLISION_SPRITE_BACKGROUND,
+            ] {
+                regs[reg] = 0;
+            }
+            regs[REG_CONTROL1] &= 0x7F;
+            let pointers = (self.line_pointers.len() == lines * SPRITE_COUNT).then(|| {
+                let at = (first_line + row) as usize * SPRITE_COUNT;
+                let mut p = [0u8; SPRITE_COUNT];
+                p.copy_from_slice(&self.line_pointers[at..at + SPRITE_COUNT]);
+                p
+            });
+            match bands.last_mut() {
+                Some((_, last, previous, previous_pointers))
+                    if *previous == regs && *previous_pointers == pointers =>
+                {
+                    *last = row
+                }
+                _ => bands.push((row, row, regs, pointers)),
+            }
+        }
+        bands
+    }
+
+    /// A copy of the chip with another register file, for drawing one band.
+    /// Only what drawing reads is copied; the cycle engine and the line
+    /// history stay behind.
+    fn with_registers(&self, registers: Vec<u8>, pointers: Option<[u8; SPRITE_COUNT]>) -> Vic {
+        Vic {
+            registers,
+            frame_cycle: self.frame_cycle,
+            irq_status: self.irq_status,
+            light_pen_latched: self.light_pen_latched,
+            allow_bad_lines: self.allow_bad_lines,
+            collision_sprite_sprite: self.collision_sprite_sprite,
+            collision_sprite_background: self.collision_sprite_background,
+            ntsc: self.ntsc,
+            chargen_shadow: self.chargen_shadow,
+            engine: cycle::CycleEngine::default(),
+            line_sprites: self.line_sprites,
+            line_regs: Vec::new(),
+            snap_next: 0,
+            sprite_pointers: None,
+            line_pointers: Vec::new(),
+            pointer_override: pointers,
+        }
+    }
+
+    /// `render` with the registers as they are now, for the whole canvas.
+    fn render_registers(
+        &self,
+        ram: &[u8],
+        char_rom: &[u8],
+        color_ram: &[u8],
+    ) -> (u32, u32, Vec<u8>) {
         let vm = self.video_matrix_base();
         let screen_ram = &ram[vm..vm + SCREEN_CELLS];
         let glyphs = self.chargen(ram, char_rom);
@@ -1296,7 +1485,10 @@ impl Vic {
         let x_low = self.registers[index * 2] as i32;
         let x_msb = (self.registers[REG_SPRITE_X_MSB] as i32 >> index) & 1;
         let vm = self.video_matrix_base();
-        let pointer = ram[vm + SPRITE_POINTER_OFFSET + index];
+        let pointer = match self.pointer_override {
+            Some(pointers) => pointers[index],
+            None => ram[vm + SPRITE_POINTER_OFFSET + index],
+        };
 
         SpriteRenderInfo {
             x: (x_low | (x_msb << 8)) - SPRITE_X_OFFSET,
@@ -1619,6 +1811,72 @@ static MASK24_TABLE: std::sync::LazyLock<[[u8; 32]; 256]> = std::sync::LazyLock:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A sprite multiplexer repoints a sprite part-way down the frame; each
+    /// band is drawn with the image the sprite had on its lines, not the
+    /// final pointer for all of them.
+    #[test]
+    fn line_mode_draws_a_repointed_sprite_with_each_lines_image() {
+        let mut vic = Vic::new();
+        vic.write(0x21, 0x00);
+        vic.write(0x20, 0x00);
+        let mut ram = vec![0u8; 0x4000];
+        let chars = vec![0u8; 0x1000];
+        let color = vec![0u8; 1000];
+        // Sprite 0, white, at canvas row 10: pointer 1 is solid, pointer 2 is empty.
+        vic.write(0x00, 24);
+        vic.write(0x01, 50 + 10);
+        vic.write(0x15, 0x01);
+        vic.write(0x27, 0x01);
+        for byte in 0..63 {
+            ram[64 + byte] = 0xFF;
+        }
+        ram[0x3F8] = 1;
+        vic.set_sprite_pointers([1, 0, 0, 0, 0, 0, 0, 0]);
+        vic.tick(vic.cycles_per_frame() - 1);
+        vic.tick(1); // a whole frame scanned with pointer 1
+
+        // Pointer 2 from the middle of the display window on.
+        let split_line = FIRST_DISPLAY_LINE as u32 + 100;
+        vic.tick(split_line * CYCLES_PER_LINE);
+        ram[0x3F8] = 2;
+        vic.set_sprite_pointers([2, 0, 0, 0, 0, 0, 0, 0]);
+        vic.tick(vic.cycles_per_frame() - split_line * CYCLES_PER_LINE - 1);
+
+        let (w, _, rgb) = vic.render(&ram, &chars, &color);
+        let i = ((15 * w + 4) * 3) as usize;
+        assert_eq!(
+            (rgb[i], rgb[i + 1], rgb[i + 2]),
+            PALETTE[1],
+            "the sprite is still drawn above the split with pointer 1"
+        );
+    }
+
+    /// A frame that changes a register part-way down (a raster split, as
+    /// 1942's status panel does) is drawn with the register as it stood on
+    /// each line, not with the end-of-frame value for all of them.
+    #[test]
+    fn line_mode_draws_a_mid_frame_background_change_in_bands() {
+        let mut vic = Vic::new();
+        vic.write(0x21, 0x01); // white background
+        let ram = vec![0u8; 0x4000];
+        let chars = vec![0u8; 0x1000];
+        let color = vec![0u8; 1000];
+
+        // Run to the middle of the display window, switch to red, finish the frame.
+        let split_line = FIRST_DISPLAY_LINE as u32 + 100;
+        vic.tick(split_line * CYCLES_PER_LINE);
+        vic.write(0x21, 0x02);
+        vic.tick(vic.cycles_per_frame() - split_line * CYCLES_PER_LINE - 1);
+
+        let (w, _, rgb) = vic.render(&ram, &chars, &color);
+        let pixel = |y: u32| {
+            let i = ((y * w + 4) * 3) as usize;
+            (rgb[i], rgb[i + 1], rgb[i + 2])
+        };
+        assert_eq!(pixel(10), PALETTE[1], "above the split keeps white");
+        assert_eq!(pixel(190), PALETTE[2], "below the split is red");
+    }
 
     #[test]
     fn border_and_background_read_back_through_the_palette() {
