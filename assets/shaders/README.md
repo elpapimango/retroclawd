@@ -21,6 +21,7 @@ scale_type = "source"        # source (default): scale x the pass's input size; 
 scale = 0.5                  # absolute: width and height instead
 filter = "linear"            # how the NEXT pass samples this pass's output (linear default, nearest)
 aux = "pass0" or "mask"      # optional: an earlier pass's output or a [[texture]]
+aux2 = "lut"                 # optional: a second one, the same kind of value
 
 [[pass]]
 shader = "crt-bloom"         # the last pass draws on screen
@@ -47,6 +48,8 @@ struct PassParams {
 @group(#{MATERIAL_BIND_GROUP}) @binding(4) var original_sampler: sampler;
 @group(#{MATERIAL_BIND_GROUP}) @binding(5) var aux_texture: texture_2d<f32>;       // `aux`, or a black pixel
 @group(#{MATERIAL_BIND_GROUP}) @binding(6) var aux_sampler: sampler;
+@group(#{MATERIAL_BIND_GROUP}) @binding(7) var aux2_texture: texture_2d<f32>;      // `aux2`, or a black pixel
+@group(#{MATERIAL_BIND_GROUP}) @binding(8) var aux2_sampler: sampler;
 ```
 
 A shader declares only what it uses (the single-pass shaders declare the first four fields of `PassParams` and bindings 0-2).

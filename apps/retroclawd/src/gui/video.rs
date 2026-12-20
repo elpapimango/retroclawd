@@ -49,8 +49,8 @@ pub(crate) struct PassParams {
     pub(crate) pass_index: f32,
 }
 
-/// The material every pass is drawn with. Binding 1/2 is the pass's input, 3/4 the emulated picture, 5/6 the preset's extra
-/// texture for the pass (a fallback image when there is none). Each pass has its own fragment shader, picked in `specialize`
+/// The material every pass is drawn with. Binding 1/2 is the pass's input, 3/4 the emulated picture, 5/6 and 7/8 the preset's two extra
+/// textures for the pass (a fallback image when there is none). Each pass has its own fragment shader, picked in `specialize`
 /// from `slot`.
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
 #[bind_group_data(PassKey)]
@@ -66,6 +66,9 @@ pub(crate) struct PassMaterial {
     #[texture(5)]
     #[sampler(6)]
     pub(crate) aux: Option<Handle<Image>>,
+    #[texture(7)]
+    #[sampler(8)]
+    pub(crate) aux2: Option<Handle<Image>>,
     /// Index into `PASS_SHADERS`.
     pub(crate) slot: u32,
 }
@@ -347,11 +350,13 @@ pub(crate) fn rebuild_pipeline(
             image.sampler = nearest_or_linear(pass.filter);
             images.add(image)
         });
-        let aux = match pass.aux {
+        let pick = |wanted: Aux| match wanted {
             Aux::None => None,
             Aux::Pass(n) => passes.get(n).and_then(|p| p.target.clone()),
             Aux::Texture(n) => textures.get(n).cloned(),
         };
+        let aux = pick(pass.aux);
+        let aux2 = pick(pass.aux2);
         let shader = shaders.add(Shader::from_wgsl(
             pass.wgsl.clone(),
             format!("{}:pass{index}", preset.name),
@@ -369,6 +374,7 @@ pub(crate) fn rebuild_pipeline(
             input: input_handle,
             original: surface.source.clone(),
             aux: Some(aux.unwrap_or_else(|| surface.fallback.clone())),
+            aux2: Some(aux2.unwrap_or_else(|| surface.fallback.clone())),
             slot: register_shader(shader),
         });
         let quad = if let Some(target) = &target {

@@ -169,6 +169,8 @@ pub(crate) struct ResolvedPass {
     pub(crate) height: u32,
     pub(crate) filter: Filter,
     pub(crate) aux: Aux,
+    /// A second extra texture (bindings 7 and 8), for passes that read two (SMAA's blend weights read two lookup tables).
+    pub(crate) aux2: Aux,
 }
 
 /// A texture a preset loads (RGBA, 8 bits a channel).
@@ -200,6 +202,7 @@ impl ResolvedPreset {
                 height: 0,
                 filter: Filter::Linear,
                 aux: Aux::None,
+                aux2: Aux::None,
             }],
             textures: Vec::new(),
         }
@@ -219,8 +222,8 @@ struct PresetFile {
 
 /// `[[pass]]`: `shader` is a bundled shader name or a `.wgsl` path (relative to the preset); `scale_type` is `source` (default),
 /// `viewport` or `absolute` (with `width` and `height`); `scale` multiplies the source or viewport size (default 1);
-/// `filter` (`linear` default or `nearest`) is how the next pass samples this pass's output; `aux` is `pass<N>` (an earlier pass,
-/// counted from 0) or the `name` of a `[[texture]]`.
+/// `filter` (`linear` default or `nearest`) is how the next pass samples this pass's output; `aux` and `aux2` are `pass<N>` (an earlier
+/// pass, counted from 0) or the `name` of a `[[texture]]`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PassFile {
@@ -233,6 +236,8 @@ struct PassFile {
     #[serde(default)]
     filter: Filter,
     aux: Option<String>,
+    /// A second extra texture, named like `aux`.
+    aux2: Option<String>,
 }
 
 /// `[[texture]]`: a PNG (path relative to the preset) a pass can read as `aux`.
@@ -245,6 +250,36 @@ struct TextureFile {
 
 /// The largest side an intermediate image may have.
 const MAX_SIDE: u32 = 8192;
+
+/// `aux` / `aux2` of a pass: nothing, an earlier pass (`passN`) or a `[[texture]]` by name.
+fn parse_aux(
+    value: Option<&str>,
+    index: usize,
+    textures: &[ResolvedTexture],
+    at: &str,
+    key: &str,
+) -> Result<Aux, String> {
+    Ok(match value {
+        None | Some("") | Some("none") => Aux::None,
+        Some(text) => match text
+            .strip_prefix("pass")
+            .and_then(|n| n.parse::<usize>().ok())
+        {
+            Some(n) if n < index => Aux::Pass(n),
+            Some(n) => {
+                return Err(format!("{at}: {key} \"pass{n}\" is not an earlier pass"));
+            }
+            None => match textures.iter().position(|t| t.name == text) {
+                Some(i) => Aux::Texture(i),
+                None => {
+                    return Err(format!(
+                        "{at}: {key} \"{text}\" is neither passN nor a [[texture]] name"
+                    ));
+                }
+            },
+        },
+    })
+}
 
 fn resolve_preset(text: &str, dir: Option<&Path>, origin: &str) -> Result<ResolvedPreset, String> {
     let file: PresetFile = toml::from_str(text).map_err(|e| format!("{origin}: {e}"))?;
@@ -306,26 +341,8 @@ fn resolve_preset(text: &str, dir: Option<&Path>, origin: &str) -> Result<Resolv
             }
             _ => (0, 0),
         };
-        let aux = match p.aux.as_deref() {
-            None | Some("") | Some("none") => Aux::None,
-            Some(text) => match text
-                .strip_prefix("pass")
-                .and_then(|n| n.parse::<usize>().ok())
-            {
-                Some(n) if n < index => Aux::Pass(n),
-                Some(n) => {
-                    return Err(format!("{at}: aux \"pass{n}\" is not an earlier pass"));
-                }
-                None => match textures.iter().position(|t| t.name == text) {
-                    Some(i) => Aux::Texture(i),
-                    None => {
-                        return Err(format!(
-                            "{at}: aux \"{text}\" is neither passN nor a [[texture]] name"
-                        ));
-                    }
-                },
-            },
-        };
+        let aux = parse_aux(p.aux.as_deref(), index, &textures, &at, "aux")?;
+        let aux2 = parse_aux(p.aux2.as_deref(), index, &textures, &at, "aux2")?;
         passes.push(ResolvedPass {
             wgsl,
             scale_type: p.scale_type,
@@ -334,6 +351,7 @@ fn resolve_preset(text: &str, dir: Option<&Path>, origin: &str) -> Result<Resolv
             height,
             filter: p.filter,
             aux,
+            aux2,
         });
     }
     Ok(ResolvedPreset {
@@ -427,6 +445,28 @@ mod tests {
             CRT_BLOOM.contains("@binding(3)"),
             "the composite reads the original"
         );
+    }
+
+    #[test]
+    fn a_pass_can_read_two_extra_textures() {
+        let dir = temp_dir("aux2");
+        let mut png = Vec::new();
+        {
+            let mut enc = png::Encoder::new(&mut png, 1, 1);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            enc.write_header().unwrap().write_image_data(&[1, 2, 3, 255]).unwrap();
+        }
+        std::fs::write(dir.join("lut.png"), &png).unwrap();
+        let text = "[[texture]]\nname = \"lut\"\npath = \"lut.png\"\n[[pass]]\nshader = \"crt\"\n\
+                    [[pass]]\nshader = \"crt\"\naux = \"pass0\"\naux2 = \"lut\"\n";
+        let preset = resolve_preset(text, Some(&dir), "t").unwrap();
+        assert_eq!(preset.passes[1].aux, Aux::Pass(0));
+        assert_eq!(preset.passes[1].aux2, Aux::Texture(0));
+        assert_eq!(preset.passes[0].aux2, Aux::None);
+        let bad = resolve_preset("[[pass]]\nshader = \"crt\"\naux2 = \"pass3\"", None, "t").unwrap_err();
+        assert!(bad.contains("aux2"), "{bad}");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     fn temp_dir(tag: &str) -> std::path::PathBuf {

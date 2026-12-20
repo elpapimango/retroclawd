@@ -144,6 +144,7 @@ struct Pass {
     absolute: UVec2,
     filter: Filter,
     aux: Aux,
+    aux2: Aux,
 }
 
 struct Source {
@@ -297,6 +298,8 @@ impl Gfx {
                 sampler_entry(4),
                 texture_entry(5),
                 sampler_entry(6),
+                texture_entry(7),
+                sampler_entry(8),
             ],
         });
         let pass_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -525,6 +528,7 @@ impl Gfx {
                 absolute: UVec2::new(pass.width, pass.height),
                 filter: pass.filter,
                 aux: pass.aux,
+                aux2: pass.aux2,
             });
         }
         self.preset_textures = textures;
@@ -629,20 +633,8 @@ impl Gfx {
                 self.sampler_for(before.filter),
             )
         };
-        let (aux_view, aux_sampler) = match pass.aux {
-            Aux::None => (&self.fallback, &self.nearest),
-            Aux::Pass(n) => match self.passes.get(n) {
-                Some(p) => (
-                    p.target.as_ref().map_or(&self.fallback, |t| &t.view),
-                    self.sampler_for(p.filter),
-                ),
-                None => (&self.fallback, &self.nearest),
-            },
-            Aux::Texture(n) => (
-                self.preset_textures.get(n).unwrap_or(&self.fallback),
-                &self.linear,
-            ),
-        };
+        let (aux_view, aux_sampler) = self.aux_binding(pass.aux);
+        let (aux2_view, aux2_sampler) = self.aux_binding(pass.aux2);
         self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("pass"),
             layout: &self.pass_layout,
@@ -675,8 +667,34 @@ impl Gfx {
                     binding: 6,
                     resource: wgpu::BindingResource::Sampler(aux_sampler),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 7,
+                    resource: wgpu::BindingResource::TextureView(aux2_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 8,
+                    resource: wgpu::BindingResource::Sampler(aux2_sampler),
+                },
             ],
         })
+    }
+
+    /// The view and sampler an `aux` / `aux2` setting names (a black pixel when there is none).
+    fn aux_binding(&self, aux: Aux) -> (&wgpu::TextureView, &wgpu::Sampler) {
+        match aux {
+            Aux::None => (&self.fallback, &self.nearest),
+            Aux::Pass(n) => match self.passes.get(n) {
+                Some(p) => (
+                    p.target.as_ref().map_or(&self.fallback, |t| &t.view),
+                    self.sampler_for(p.filter),
+                ),
+                None => (&self.fallback, &self.nearest),
+            },
+            Aux::Texture(n) => (
+                self.preset_textures.get(n).unwrap_or(&self.fallback),
+                &self.linear,
+            ),
+        }
     }
 
     /// The shader intensities can be changed while running.
