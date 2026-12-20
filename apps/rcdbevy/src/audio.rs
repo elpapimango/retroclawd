@@ -46,7 +46,11 @@ impl Decoder {
             return [0.0; 2]; // underrun: silence
         }
         let l = queue.pop_front().unwrap_or(0.0);
-        let r = if channels > 1 { queue.pop_front().unwrap_or(0.0) } else { l };
+        let r = if channels > 1 {
+            queue.pop_front().unwrap_or(0.0)
+        } else {
+            l
+        };
         if channels > 2 {
             queue.drain(..channels - 2);
         }

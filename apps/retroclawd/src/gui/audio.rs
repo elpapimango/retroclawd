@@ -3,9 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use bevy::asset::Asset;
-use bevy::audio::{
-    AudioPlayer, ChannelCount, Decodable, PlaybackSettings, SampleRate, Source,
-};
+use bevy::audio::{AudioPlayer, ChannelCount, Decodable, PlaybackSettings, SampleRate, Source};
 use bevy::prelude::*;
 use bevy::reflect::TypePath;
 

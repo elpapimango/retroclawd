@@ -14,7 +14,10 @@ pub fn parse_press(text: &str) -> Result<ScriptedPress, String> {
     let bad = || format!("--press \"{text}\": expected FRAME:KEY[:FRAMES]");
     let frame = parts.next().and_then(|p| p.parse().ok()).ok_or_else(bad)?;
     let key = parts.next().ok_or_else(bad)?;
-    let frames = parts.next().map_or(Ok(3), |p| p.parse()).map_err(|_| bad())?;
+    let frames = parts
+        .next()
+        .map_or(Ok(3), |p| p.parse())
+        .map_err(|_| bad())?;
     let key = if key.to_ascii_lowercase().starts_with("joy") {
         key.to_string()
     } else {
@@ -32,7 +35,12 @@ pub fn load_rom(source: &str) -> Result<Vec<u8>, String> {
     Ok(loader.load_binary(&path)?.bytes)
 }
 
-pub fn write_png(path: &std::path::Path, width: u32, height: u32, rgb: &[u8]) -> Result<(), String> {
+pub fn write_png(
+    path: &std::path::Path,
+    width: u32,
+    height: u32,
+    rgb: &[u8],
+) -> Result<(), String> {
     let file = std::fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), width, height);
     encoder.set_color(png::ColorType::Rgb);
@@ -40,4 +48,3 @@ pub fn write_png(path: &std::path::Path, width: u32, height: u32, rgb: &[u8]) ->
     let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
     writer.write_image_data(rgb).map_err(|e| e.to_string())
 }
-

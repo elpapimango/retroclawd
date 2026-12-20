@@ -28,7 +28,13 @@ pub enum Mode {
 /// Picks the mode to use among `available` (Fifo is always there).
 pub fn choose(choice: PresentChoice, no_vsync: bool, available: &[Mode]) -> Mode {
     let has = |m| available.contains(&m);
-    let first = |order: &[Mode]| order.iter().copied().find(|m| has(*m)).unwrap_or(Mode::Fifo);
+    let first = |order: &[Mode]| {
+        order
+            .iter()
+            .copied()
+            .find(|m| has(*m))
+            .unwrap_or(Mode::Fifo)
+    };
     match (choice, no_vsync) {
         (PresentChoice::Fifo, _) => Mode::Fifo,
         (PresentChoice::Mailbox, _) => first(&[Mode::Mailbox]),
@@ -54,8 +60,17 @@ mod tests {
     #[test]
     fn a_missing_mode_falls_back() {
         let no_tearing = [Mode::Fifo, Mode::Mailbox];
-        assert_eq!(choose(PresentChoice::Immediate, false, &no_tearing), Mode::Mailbox);
-        assert_eq!(choose(PresentChoice::Auto, true, &no_tearing), Mode::Mailbox);
-        assert_eq!(choose(PresentChoice::Mailbox, false, &[Mode::Fifo]), Mode::Fifo);
+        assert_eq!(
+            choose(PresentChoice::Immediate, false, &no_tearing),
+            Mode::Mailbox
+        );
+        assert_eq!(
+            choose(PresentChoice::Auto, true, &no_tearing),
+            Mode::Mailbox
+        );
+        assert_eq!(
+            choose(PresentChoice::Mailbox, false, &[Mode::Fifo]),
+            Mode::Fifo
+        );
     }
 }

@@ -555,4 +555,3 @@ mod tests {
         needs_overlay_data_is_true_when_any_data_panel_enabled();
     }
 }
-

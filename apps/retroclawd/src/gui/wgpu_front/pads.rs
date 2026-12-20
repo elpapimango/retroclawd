@@ -68,10 +68,10 @@ impl Pads {
                 ] {
                     axes.set(
                         axis,
-                        pad.button_data(button).map_or(
-                            if pad.is_pressed(button) { 1.0 } else { 0.0 },
-                            |d| d.value(),
-                        ),
+                        pad.button_data(button)
+                            .map_or(if pad.is_pressed(button) { 1.0 } else { 0.0 }, |d| {
+                                d.value()
+                            }),
                     );
                 }
                 let known = pad

@@ -43,7 +43,9 @@ impl Sound {
             output_rate,
             format,
         );
-        tracing::info!("audio: resampling to the output device rate ({output_rate}Hz, {channels} channels, {sample_format:?})");
+        tracing::info!(
+            "audio: resampling to the output device rate ({output_rate}Hz, {channels} channels, {sample_format:?})"
+        );
         let stream = match sample_format {
             cpal::SampleFormat::F32 => build::<f32>(&device, &config, decoder, channels),
             cpal::SampleFormat::I16 => build::<i16>(&device, &config, decoder, channels),

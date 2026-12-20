@@ -593,9 +593,7 @@ pub fn startup_report() -> Result<StartupReport, String> {
     })
 }
 
-pub fn create_hosted_machine(
-    request: MachineCreateRequest,
-) -> Result<HostedMachine, String> {
+pub fn create_hosted_machine(request: MachineCreateRequest) -> Result<HostedMachine, String> {
     let catalog = runtime_catalog()?;
     let backend = catalog
         .machine_backends
@@ -1217,10 +1215,7 @@ impl HostedMachine {
         <Self as Machine>::reset(self);
     }
 
-    pub fn run(
-        &mut self,
-        running: &mut dyn FnMut(&dyn Machine) -> bool,
-    ) -> machine::RunStats {
+    pub fn run(&mut self, running: &mut dyn FnMut(&dyn Machine) -> bool) -> machine::RunStats {
         machine::Clock::new(self.frame_hz()).run(self, running)
     }
 
@@ -1238,10 +1233,7 @@ impl HostedMachine {
     }
 
     /// A mouse event with the adapter's answer (`mouse_event` drops it, for the window's input path).
-    pub fn try_mouse_event(
-        &mut self,
-        event: crate::emu_thread::MouseEvent,
-    ) -> Result<(), String> {
+    pub fn try_mouse_event(&mut self, event: crate::emu_thread::MouseEvent) -> Result<(), String> {
         self.backend.mouse_event(self.instance, event)
     }
 
@@ -1305,12 +1297,7 @@ impl HostedMachine {
         self.backend.save_snapshot(self.instance, extension)
     }
 
-    pub fn apply_tape(
-        &mut self,
-        extension: &str,
-        bytes: &[u8],
-        speed: u32,
-    ) -> Result<(), String> {
+    pub fn apply_tape(&mut self, extension: &str, bytes: &[u8], speed: u32) -> Result<(), String> {
         self.backend
             .apply_tape(self.instance, extension, bytes, speed)
     }

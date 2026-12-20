@@ -40,7 +40,11 @@ impl Audio {
                             cur = next;
                             next = if queue.len() >= in_channels {
                                 let l = queue.pop_front().unwrap_or(0.0);
-                                let r = if in_channels > 1 { queue.pop_front().unwrap_or(0.0) } else { l };
+                                let r = if in_channels > 1 {
+                                    queue.pop_front().unwrap_or(0.0)
+                                } else {
+                                    l
+                                };
                                 for _ in 2..in_channels {
                                     queue.pop_front();
                                 }

@@ -77,8 +77,7 @@ pub(crate) fn update_debug_overlay(
     *rendered_frames = rendered_frames.saturating_add(1);
     *frame_time += time.delta().as_secs_f64();
 
-    let timer =
-        timer.get_or_insert_with(|| Timer::new(INTERVAL, TimerMode::Repeating));
+    let timer = timer.get_or_insert_with(|| Timer::new(INTERVAL, TimerMode::Repeating));
     timer.tick(time.delta());
     if !timer.just_finished() && !just_shown {
         return;

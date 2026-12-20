@@ -128,4 +128,3 @@ impl Drop for Machine {
         let _ = self.adapter.destroy_instance(self.instance);
     }
 }
-

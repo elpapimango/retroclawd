@@ -25,15 +25,15 @@ use winit::keyboard::{Key, PhysicalKey};
 use winit::window::{Fullscreen, Window, WindowId};
 
 use super::audio_core::AudioControl;
+use super::autorun::AutoRunState;
 use super::hotkeys::{Action, HotkeyState, Hotkeys, PadTriggers, Trigger};
 use super::keys::{KeyRouter, LogicalKeys};
+use super::overlay_state::{self, OverlayStateRes};
 use super::pads::{PadRouter, PadSlots};
 use super::paste::{self, PasteState};
+use super::present::{Mode, PresentChoice};
 use super::prompt::PromptRes;
 use super::toast::ToastRes;
-use super::overlay_state::{self, OverlayStateRes};
-use super::present::{Mode, PresentChoice};
-use super::autorun::AutoRunState;
 use super::{AutoRunProfile, OverlayPanels, bezel, layout, shader};
 use crate::AppSettings;
 use crate::adapter_bridge::HostedMachine;
@@ -350,7 +350,10 @@ impl Player {
 
     fn viewport(&self) -> UVec2 {
         let (picture, _) = self.picture_rects();
-        UVec2::new(picture.w.round().max(1.0) as u32, picture.h.round().max(1.0) as u32)
+        UVec2::new(
+            picture.w.round().max(1.0) as u32,
+            picture.h.round().max(1.0) as u32,
+        )
     }
 
     fn start(&mut self, event_loop: &ActiveEventLoop) -> Result<(), String> {
@@ -532,7 +535,8 @@ impl Player {
         self.overlay_frames = 0;
         self.overlay_time = Duration::ZERO;
         self.overlay_since = Duration::ZERO;
-        let text = overlay_state::overlay_text(&self.overlay, &self.debug_snapshot.lock().unwrap(), fps);
+        let text =
+            overlay_state::overlay_text(&self.overlay, &self.debug_snapshot.lock().unwrap(), fps);
         self.overlay_last = Some(text.clone());
         Some(text)
     }

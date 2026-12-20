@@ -60,8 +60,9 @@ impl Gfx {
         if info.backend != wgpu::Backend::Dx12 {
             return Err(format!("expected Direct3D 12, got {:?}", info.backend));
         }
-        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .map_err(|e| e.to_string())?;
+        let (device, queue) =
+            pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+                .map_err(|e| e.to_string())?;
 
         let capabilities = surface.get_capabilities(&adapter);
         // The machine's colours are plain 8-bit values: a surface format that does not convert them.
@@ -109,7 +110,11 @@ impl Gfx {
             multiview_mask: None,
             cache: None,
         });
-        let filter = if smooth { wgpu::FilterMode::Linear } else { wgpu::FilterMode::Nearest };
+        let filter = if smooth {
+            wgpu::FilterMode::Linear
+        } else {
+            wgpu::FilterMode::Nearest
+        };
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             mag_filter: filter,
             min_filter: filter,
@@ -124,7 +129,10 @@ impl Gfx {
             sampler,
             picture: None,
             rgba: Vec::new(),
-            adapter_description: format!("{} ({:?}, {:?})", info.name, info.backend, info.device_type),
+            adapter_description: format!(
+                "{} ({:?}, {:?})",
+                info.name, info.backend, info.device_type
+            ),
         })
     }
 
@@ -138,10 +146,18 @@ impl Gfx {
 
     /// Uploads a machine frame (RGB, 3 bytes a pixel).
     pub fn upload(&mut self, width: u32, height: u32, rgb: &[u8]) {
-        if self.picture.as_ref().is_none_or(|p| (p.width, p.height) != (width, height)) {
+        if self
+            .picture
+            .as_ref()
+            .is_none_or(|p| (p.width, p.height) != (width, height))
+        {
             let texture = self.device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("frame"),
-                size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+                size: wgpu::Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
@@ -154,11 +170,22 @@ impl Gfx {
                 label: Some("frame"),
                 layout: &self.pipeline.get_bind_group_layout(0),
                 entries: &[
-                    wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) },
-                    wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&self.sampler) },
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(&view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::Sampler(&self.sampler),
+                    },
                 ],
             });
-            self.picture = Some(Picture { texture, bind_group, width, height });
+            self.picture = Some(Picture {
+                texture,
+                bind_group,
+                width,
+                height,
+            });
         }
         // The GPU has no 24-bit format: widen to RGBA.
         self.rgba.clear();
@@ -179,7 +206,11 @@ impl Gfx {
                     bytes_per_row: Some(width * 4),
                     rows_per_image: Some(height),
                 },
-                wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+                wgpu::Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
             );
         }
     }
@@ -220,7 +251,11 @@ impl Gfx {
             });
             if let Some(p) = &self.picture {
                 let (ww, wh) = (self.config.width as f32, self.config.height as f32);
-                let (w, h) = if ww / wh > shape { (wh * shape, wh) } else { (ww, ww / shape) };
+                let (w, h) = if ww / wh > shape {
+                    (wh * shape, wh)
+                } else {
+                    (ww, ww / shape)
+                };
                 pass.set_viewport((ww - w) / 2.0, (wh - h) / 2.0, w, h, 0.0, 1.0);
                 pass.set_pipeline(&self.pipeline);
                 pass.set_bind_group(0, &p.bind_group, &[]);

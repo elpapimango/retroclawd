@@ -28,7 +28,10 @@ use winit::window::{Fullscreen, Window, WindowId};
 use machine::Machine;
 
 #[derive(Parser)]
-#[command(version, about = "Run a Sega Mega Drive / Genesis game with winit + wgpu (Direct3D 12) (proof of concept)")]
+#[command(
+    version,
+    about = "Run a Sega Mega Drive / Genesis game with winit + wgpu (Direct3D 12) (proof of concept)"
+)]
 struct Args {
     /// The game: a file, `archive.zip#entry`, an http(s) URL or `romm:<id>`.
     rom: String,
@@ -106,7 +109,12 @@ impl Stick {
             Axis::LeftStickY => self.y = -value,
             _ => return Vec::new(),
         }
-        let wanted = [(self.x, false, "Left"), (self.x, true, "Right"), (self.y, false, "Up"), (self.y, true, "Down")];
+        let wanted = [
+            (self.x, false, "Left"),
+            (self.x, true, "Right"),
+            (self.y, false, "Up"),
+            (self.y, true, "Down"),
+        ];
         let mut changes = Vec::new();
         for (i, (v, positive, name)) in wanted.into_iter().enumerate() {
             let v = if positive { v } else { -v };
@@ -155,7 +163,9 @@ impl App {
     }
 
     fn poll_gamepads(&mut self) {
-        let Some(gilrs) = self.gilrs.as_mut() else { return };
+        let Some(gilrs) = self.gilrs.as_mut() else {
+            return;
+        };
         let mut events = Vec::new();
         while let Some(event) = gilrs.next_event() {
             events.push(event);
@@ -164,15 +174,24 @@ impl App {
             match event.event {
                 EventType::Connected => {
                     if self.pads.len() < 4 && !self.pads.iter().any(|(p, _)| *p == event.id) {
-                        let name = self.gilrs.as_ref().map(|g| g.gamepad(event.id).name().to_string());
-                        eprintln!("gamepad {} is pad {}", name.unwrap_or_default(), self.pads.len() + 1);
+                        let name = self
+                            .gilrs
+                            .as_ref()
+                            .map(|g| g.gamepad(event.id).name().to_string());
+                        eprintln!(
+                            "gamepad {} is pad {}",
+                            name.unwrap_or_default(),
+                            self.pads.len() + 1
+                        );
                         self.pads.push((event.id, Stick::default()));
                     }
                 }
                 EventType::Disconnected => self.pads.retain(|(p, _)| *p != event.id),
                 EventType::ButtonPressed(button, _) | EventType::ButtonReleased(button, _) => {
                     let pressed = matches!(event.event, EventType::ButtonPressed(..));
-                    if let Some(key) = gamepad_button(button).and_then(|n| self.pad_key(event.id, n)) {
+                    if let Some(key) =
+                        gamepad_button(button).and_then(|n| self.pad_key(event.id, n))
+                    {
                         self.machine.key(&key, pressed);
                     }
                 }
@@ -234,7 +253,9 @@ impl ApplicationHandler for App {
                 }
             }
             WindowEvent::KeyboardInput { event, .. } => {
-                let PhysicalKey::Code(code) = event.physical_key else { return };
+                let PhysicalKey::Code(code) = event.physical_key else {
+                    return;
+                };
                 let pressed = event.state == ElementState::Pressed;
                 if pressed && !event.repeat {
                     match code {
@@ -242,7 +263,9 @@ impl ApplicationHandler for App {
                         KeyCode::F11 => {
                             self.fullscreen = !self.fullscreen;
                             if let Some(w) = &self.window {
-                                w.set_fullscreen(self.fullscreen.then_some(Fullscreen::Borderless(None)));
+                                w.set_fullscreen(
+                                    self.fullscreen.then_some(Fullscreen::Borderless(None)),
+                                );
                             }
                             return;
                         }
@@ -318,7 +341,9 @@ impl ApplicationHandler for App {
         if elapsed >= Duration::from_secs(1) {
             let fps = f64::from(self.fps_since.1) / elapsed.as_secs_f64();
             if let Some(w) = &self.window {
-                w.set_title(&format!("rcdwgpu - Sega Mega Drive / Genesis - {fps:.1} fps"));
+                w.set_title(&format!(
+                    "rcdwgpu - Sega Mega Drive / Genesis - {fps:.1} fps"
+                ));
             }
             self.fps_since = (Instant::now(), 0);
         }

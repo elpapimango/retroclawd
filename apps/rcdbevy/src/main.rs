@@ -30,7 +30,10 @@ use clap::Parser;
 use machine::Machine;
 
 #[derive(Parser, Resource)]
-#[command(version, about = "Run a Sega Mega Drive / Genesis game with Bevy (proof of concept)")]
+#[command(
+    version,
+    about = "Run a Sega Mega Drive / Genesis game with Bevy (proof of concept)"
+)]
 struct Args {
     /// The game: a file, `archive.zip#entry`, an http(s) URL or `romm:<id>`.
     rom: String,
@@ -134,14 +137,22 @@ struct Pads(Vec<(Entity, Stick)>);
 
 fn blank_image(width: u32, height: u32, smooth: bool) -> Image {
     let mut image = Image::new(
-        Extent3d { width, height, depth_or_array_layers: 1 },
+        Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
         TextureDimension::D2,
         vec![0u8; (width * height * 4) as usize],
         // sRGB texture on Bevy's sRGB surface: the machine's colours come out unchanged.
         TextureFormat::Rgba8UnormSrgb,
         RenderAssetUsages::RENDER_WORLD | RenderAssetUsages::MAIN_WORLD,
     );
-    image.sampler = if smooth { ImageSampler::linear() } else { ImageSampler::nearest() };
+    image.sampler = if smooth {
+        ImageSampler::linear()
+    } else {
+        ImageSampler::nearest()
+    };
     image
 }
 
@@ -214,7 +225,9 @@ fn input(
         }
     }
     for (port, (entity, stick)) in pads.0.iter_mut().enumerate() {
-        let Ok((_, gamepad)) = gamepads.get(*entity) else { continue };
+        let Ok((_, gamepad)) = gamepads.get(*entity) else {
+            continue;
+        };
         let port = port + 1;
         for (button, name) in BUTTONS {
             if gamepad.just_pressed(button) {
@@ -276,7 +289,11 @@ fn emulate(
         && let Some(mut image) = images.get_mut(&screen.0)
     {
         if (w, h) != player.picture {
-            image.resize(Extent3d { width: w, height: h, depth_or_array_layers: 1 });
+            image.resize(Extent3d {
+                width: w,
+                height: h,
+                depth_or_array_layers: 1,
+            });
             player.picture = (w, h);
         }
         let rgba = image.data.get_or_insert_with(Vec::new);
@@ -322,18 +339,28 @@ fn layout(
     windows: Query<&Window, With<PrimaryWindow>>,
     mut sprites: Query<&mut Sprite>,
 ) {
-    let (Ok(window), Ok(mut sprite)) = (windows.single(), sprites.single_mut()) else { return };
+    let (Ok(window), Ok(mut sprite)) = (windows.single(), sprites.single_mut()) else {
+        return;
+    };
     let aspect = match player.machine.pixel_aspect {
         (0, _) | (_, 0) => 1.0,
         (a, b) => f32::from(a) / f32::from(b),
     };
     let shape = player.picture.0 as f32 * aspect / player.picture.1 as f32;
     let (ww, wh) = (window.width(), window.height());
-    sprite.custom_size = Some(if ww / wh > shape { Vec2::new(wh * shape, wh) } else { Vec2::new(ww, ww / shape) });
+    sprite.custom_size = Some(if ww / wh > shape {
+        Vec2::new(wh * shape, wh)
+    } else {
+        Vec2::new(ww, ww / shape)
+    });
 }
 
 fn run(args: Args) -> Result<(), String> {
-    let presses = args.press.iter().map(|p| util::parse_press(p)).collect::<Result<Vec<_>, _>>()?;
+    let presses = args
+        .press
+        .iter()
+        .map(|p| util::parse_press(p))
+        .collect::<Result<Vec<_>, _>>()?;
     let machine = Machine::create(util::load_rom(&args.rom)?)?;
     let max_audio_samples = machine.audio_rate as usize * usize::from(machine.audio_channels) / 4;
     let scale = args.scale.max(1) as f32;

@@ -289,7 +289,13 @@ pub(crate) fn paste_typing(
     input_tx: bevy::prelude::Res<super::input::InputTxRes>,
     mut toast: bevy::prelude::ResMut<ToastRes>,
 ) {
-    paste_typing_step(time.delta(), &keyboard.0, &mut state, &input_tx.0, &mut toast);
+    paste_typing_step(
+        time.delta(),
+        &keyboard.0,
+        &mut state,
+        &input_tx.0,
+        &mut toast,
+    );
 }
 
 /// The clipboard's text.
@@ -473,8 +479,8 @@ mod tests {
     mod system {
         use super::*;
         use crate::gui::input::InputTxRes;
-        use bevy::prelude::{App, Time, Update};
         use crate::gui::keys::{KeyBindings, Layout};
+        use bevy::prelude::{App, Time, Update};
         use std::sync::mpsc::{Receiver, channel};
 
         const DELAY_MS: u64 = 10;

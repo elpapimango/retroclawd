@@ -53,10 +53,7 @@ impl HostBridge {
         Self { api }
     }
 
-    pub fn call(
-        &self,
-        request: DebuggerHostRequest,
-    ) -> Result<DebuggerHostResponse, String> {
+    pub fn call(&self, request: DebuggerHostRequest) -> Result<DebuggerHostResponse, String> {
         self.api.request(request)
     }
 }

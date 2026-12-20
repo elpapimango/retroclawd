@@ -25,7 +25,10 @@ use sdl3::pixels::{Color, PixelFormat};
 use sdl3::render::{FRect, ScaleMode};
 
 #[derive(Parser)]
-#[command(version, about = "Run a Sega Mega Drive / Genesis game in an SDL3 window (proof of concept)")]
+#[command(
+    version,
+    about = "Run a Sega Mega Drive / Genesis game in an SDL3 window (proof of concept)"
+)]
 struct Args {
     /// The game: a file, `archive.zip#entry`, an http(s) URL or `romm:<id>`.
     rom: String,
@@ -270,7 +273,10 @@ fn parse_press(text: &str) -> Result<ScriptedPress, String> {
     let bad = || format!("--press \"{text}\": expected FRAME:KEY[:FRAMES]");
     let frame = parts.next().and_then(|p| p.parse().ok()).ok_or_else(bad)?;
     let key = parts.next().ok_or_else(bad)?;
-    let frames = parts.next().map_or(Ok(3), |p| p.parse()).map_err(|_| bad())?;
+    let frames = parts
+        .next()
+        .map_or(Ok(3), |p| p.parse())
+        .map_err(|_| bad())?;
     let key = if key.to_ascii_lowercase().starts_with("joy") {
         key.to_string()
     } else {
@@ -314,7 +320,11 @@ fn run(args: Args) -> Result<(), String> {
 
     let scale = args.scale.max(1);
     let mut window = video
-        .window("rcdsdl - Sega Mega Drive / Genesis", 320 * scale, 224 * scale)
+        .window(
+            "rcdsdl - Sega Mega Drive / Genesis",
+            320 * scale,
+            224 * scale,
+        )
         .position_centered()
         .resizable()
         .build()
@@ -467,11 +477,18 @@ fn run(args: Args) -> Result<(), String> {
         }
 
         if let Some((w, h, rgb)) = &last_picture {
-            if texture.as_ref().is_none_or(|(_, tw, th)| (*tw, *th) != (*w, *h)) {
+            if texture
+                .as_ref()
+                .is_none_or(|(_, tw, th)| (*tw, *th) != (*w, *h))
+            {
                 let mut t = texture_creator
                     .create_texture_streaming(PixelFormat::RGB24, *w, *h)
                     .map_err(|e| e.to_string())?;
-                t.set_scale_mode(if args.smooth { ScaleMode::Linear } else { ScaleMode::Nearest });
+                t.set_scale_mode(if args.smooth {
+                    ScaleMode::Linear
+                } else {
+                    ScaleMode::Nearest
+                });
                 texture = Some((t, *w, *h));
             }
             if let Some((t, _, _)) = texture.as_mut() {
@@ -486,12 +503,20 @@ fn run(args: Args) -> Result<(), String> {
             };
             let shape = *w as f32 * par_w / par_h / *h as f32;
             let (ww, wh) = (ww as f32, wh as f32);
-            let (dw, dh) = if ww / wh > shape { (wh * shape, wh) } else { (ww, ww / shape) };
+            let (dw, dh) = if ww / wh > shape {
+                (wh * shape, wh)
+            } else {
+                (ww, ww / shape)
+            };
             canvas.set_draw_color(Color::BLACK);
             canvas.clear();
             if let Some((t, _, _)) = &texture {
                 canvas
-                    .copy(t, None, Some(FRect::new((ww - dw) / 2.0, (wh - dh) / 2.0, dw, dh)))
+                    .copy(
+                        t,
+                        None,
+                        Some(FRect::new((ww - dw) / 2.0, (wh - dh) / 2.0, dw, dh)),
+                    )
                     .map_err(|e| e.to_string())?;
             }
             canvas.present();
@@ -500,9 +525,9 @@ fn run(args: Args) -> Result<(), String> {
         fps_since.1 += 1;
         if fps_since.0.elapsed() >= Duration::from_secs(1) {
             let fps = f64::from(fps_since.1) / fps_since.0.elapsed().as_secs_f64();
-            let _ = canvas
-                .window_mut()
-                .set_title(&format!("rcdsdl - Sega Mega Drive / Genesis - {fps:.1} fps"));
+            let _ = canvas.window_mut().set_title(&format!(
+                "rcdsdl - Sega Mega Drive / Genesis - {fps:.1} fps"
+            ));
             fps_since = (Instant::now(), 0);
         }
 

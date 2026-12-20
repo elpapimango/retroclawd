@@ -313,11 +313,12 @@ impl Gfx {
             label: Some("sprite"),
             source: wgpu::ShaderSource::Wgsl(SPRITE_SHADER.into()),
         });
-        let sprite_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("sprite"),
-            bind_group_layouts: &[Some(&sprite_layout)],
-            immediate_size: 0,
-        });
+        let sprite_pipeline_layout =
+            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("sprite"),
+                bind_group_layouts: &[Some(&sprite_layout)],
+                immediate_size: 0,
+            });
         let sprite_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("sprite"),
             layout: Some(&sprite_pipeline_layout),
@@ -755,7 +756,8 @@ impl Gfx {
                     return;
                 }
                 let s = scale.round().max(1.0) as u32;
-                let line = text::render(text, s, 6 * s, 6 * s, [242, 242, 242, 235], [0, 0, 0, 128]);
+                let line =
+                    text::render(text, s, 6 * s, 6 * s, [242, 242, 242, 235], [0, 0, 0, 128]);
                 let sprite = self.sprite(line.width, line.height, &line.rgba);
                 self.overlay = Some((text.to_string(), sprite));
             }

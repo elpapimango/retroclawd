@@ -7,8 +7,8 @@ use bevy::prelude::*;
 use bevy::window::{MonitorSelection, Window, WindowMode, WindowPlugin};
 
 use super::{
-    AutoRunProfile, OverlayPanels, audio, bevy_input, bezel, debug_overlay, hotkeys, input, keys, layout, overlay_state, pads, paste, prompt,
-    rec_mark, toast, video, window,
+    AutoRunProfile, OverlayPanels, audio, bevy_input, bezel, debug_overlay, hotkeys, input, keys,
+    layout, overlay_state, pads, paste, prompt, rec_mark, toast, video, window,
 };
 use crate::adapter_bridge::HostedMachine;
 use crate::emu_thread;
@@ -23,7 +23,6 @@ use video::{
 use window::WindowSetupRes;
 
 use crate::AppSettings;
-
 
 #[derive(Resource)]
 struct GuiFpsLimiter {
@@ -375,7 +374,9 @@ pub(crate) fn run_gui(
     .insert_resource(GuiFpsLimiter::new(max_fps));
 
     if let Some(profile) = auto_run_profile {
-        app.insert_resource(AutoRunState::new(profile).with_file(app_settings.auto_run_file.as_deref()));
+        app.insert_resource(
+            AutoRunState::new(profile).with_file(app_settings.auto_run_file.as_deref()),
+        );
     }
 
     app.add_audio_source::<audio::EmulatorAudio>()
@@ -390,7 +391,10 @@ pub(crate) fn run_gui(
             ),
         )
         .add_systems(PreUpdate, limit_gui_fps)
-        .add_systems(PreUpdate, bevy_input::sync_keyboard.after(bevy::input::InputSystems))
+        .add_systems(
+            PreUpdate,
+            bevy_input::sync_keyboard.after(bevy::input::InputSystems),
+        )
         .add_systems(
             Update,
             (

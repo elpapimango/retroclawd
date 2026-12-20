@@ -903,7 +903,8 @@ mod file_name_tests {
             assert!(usable_file_name(good), "{good}");
         }
         for bad in [
-            "", "-", ".", "..", "a/b", "a\\b", "..\\x", "C:x", "a:stream", "nul", "NUL.txt", "com1", "lpt9.bin", "x.", "x ", "a\nb",
+            "", "-", ".", "..", "a/b", "a\\b", "..\\x", "C:x", "a:stream", "nul", "NUL.txt",
+            "com1", "lpt9.bin", "x.", "x ", "a\nb",
         ] {
             assert!(!usable_file_name(bad), "{bad:?}");
         }

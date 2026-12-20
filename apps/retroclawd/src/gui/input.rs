@@ -3,13 +3,13 @@ use std::sync::mpsc::Sender;
 use bevy::input::mouse::{MouseMotion, MouseWheel};
 use bevy::prelude::*;
 
-pub(crate) use super::autorun::AutoRunState;
 use super::audio::AudioControlRes;
 use super::audio_core::AudioControl;
+pub(crate) use super::autorun::AutoRunState;
 use super::debug_overlay::DebugSnapshotRes;
-use super::overlay_state::OverlayStateRes;
 use super::hotkeys::{Action, HotkeyState, Hotkeys, Trigger};
 use super::keys::{KeyRouter, LogicalKeys};
+use super::overlay_state::OverlayStateRes;
 use super::pads::{PadAxes, PadAxis, PadButton, PadRouter, PadSlots, PadState};
 use super::shader;
 use super::toast::ToastRes;
@@ -33,7 +33,12 @@ pub(crate) fn auto_run_startup_sequence(
     let Some(mut auto_run) = auto_run else {
         return;
     };
-    auto_run.step(time.delta(), snapshot.as_ref().map(|s| &s.0), &input_tx.0, &router);
+    auto_run.step(
+        time.delta(),
+        snapshot.as_ref().map(|s| &s.0),
+        &input_tx.0,
+        &router,
+    );
 }
 
 /// Channel the emu thread reads host actions from (reset, pause, screenshot,

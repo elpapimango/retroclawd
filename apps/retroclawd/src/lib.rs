@@ -1,15 +1,15 @@
 mod gui;
 mod overrides;
-#[cfg(feature = "debug")]
-use host::{debug_source, debug_symbols};
+#[cfg(test)]
+use host::util::machine_option_value_hint;
+use host::util::write_png;
 use host::{
     adapter_bridge, adapters, builtin_keymaps, debuggers, dialogs, emu_thread, firmware,
     firmware_list, host_files, inputs, listing, media_set, playlist, program, romm, scripted,
     version, video_out,
 };
-use host::util::write_png;
-#[cfg(test)]
-use host::util::machine_option_value_hint;
+#[cfg(feature = "debug")]
+use host::{debug_source, debug_symbols};
 use std::collections::{HashMap, HashSet};
 use std::env;
 use std::ffi::OsString;
@@ -1135,7 +1135,6 @@ fn build_machine_from_rom_blobs(
         options,
     })
 }
-
 
 /// Everything needed to build and load a machine, after merging
 /// `CommonArgs` with an optional `--game-config` file: any flag given
@@ -2312,7 +2311,6 @@ fn resolve_app_settings(
         max_fps,
     })
 }
-
 
 #[cfg(test)]
 mod value_name_tests {

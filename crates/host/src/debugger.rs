@@ -11,10 +11,10 @@ use std::collections::{BTreeMap, VecDeque};
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
+use crate::input::KeyCode;
 use adapter_api::{
     BitmapExplorerDefaults, BitmapPaletteColor, ChipSnapshot, CpuFamily, PortHitInfo, PortWatchSpec,
 };
-use crate::input::KeyCode;
 
 use crate::adapter_bridge::HostedMachine;
 use crate::debug_timeline::{Event, Timeline};
@@ -1485,8 +1485,8 @@ mod tests {
         assemble_for, assemble_with_symbols, disassemble_one, disassembly_window,
         is_step_over_candidate, parse_debugger_keycode, present_text,
     };
-    use adapter_api::{CpuFamily, MachineCreateRequest};
     use crate::input::KeyCode;
+    use adapter_api::{CpuFamily, MachineCreateRequest};
 
     fn stub_machine() -> crate::adapter_bridge::HostedMachine {
         crate::adapter_bridge::create_hosted_machine(MachineCreateRequest {
