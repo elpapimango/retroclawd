@@ -20,10 +20,10 @@ toml.workspace = true
 clap.workspace = true
 sha2 = "0.10"
 rcasm = { version = "0.6" }
-cpc-snapshot.workspace = true
+cpc-snapshot = { package = "rc-cpc-snapshot", version = "0.1" }
 
 [dev-dependencies]
 rcld = { version = "0.6" }
 rcdisk = { version = "0.6" }
 rcsnap = { version = "0.6" }
-zx-tape.workspace = true
+zx-tape = { package = "rc-zx-tape", version = "0.1" }
