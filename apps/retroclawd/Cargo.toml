@@ -44,7 +44,7 @@ wgpu = { version = "29", default-features = false, features = ["std", "parking_l
 [features]
 # `rcd` is the player: every machine, no debugging code at all. `rcdd` is the same program with the `debug`
 # feature (debuggers, ZRCP, tracing, watch points, the diagnostic reports), see `[[bin]]` below.
-default = ["all-machines", "frontend-bevy"]
+default = ["all-machines", "frontend-wgpu"]
 # The front end, the part that draws the window and plays the sound. Exactly one is wanted: `frontend-bevy` (the original)
 # or `frontend-wgpu` (winit + wgpu, much smaller; build it with `--no-default-features --features all-machines,frontend-wgpu`).
 frontend-bevy = ["dep:bevy"]
@@ -57,9 +57,9 @@ arcade = ["snk"]
 # The single-kind programs: rcda (arcade), rcdc (console), rcdh (home). Build each with `--no-default-features`
 # and its own feature (tools/build_all.sh --variant a|c|h does); a variant that finds a machine of another kind
 # linked in does not compile.
-variant-arcade = ["arcade"]
-variant-console = ["console"]
-variant-home = ["home"]
+variant-arcade = ["arcade", "frontend-wgpu"]
+variant-console = ["console", "frontend-wgpu"]
+variant-home = ["home", "frontend-wgpu"]
 sinclair = ["host/sinclair"]
 amstrad = ["host/amstrad"]
 commodore = ["host/commodore"]
