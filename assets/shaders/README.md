@@ -4,7 +4,7 @@
 
 Bundled: `passthrough` (default), `crt`, `scanlines`, `sharp-bilinear`, `crt-geom`, `zfast-crt`, `crt-potato`, `crt-easymode`, `crt-lottes`, `crt-caligari`, `crt-aperture`, `lcd3x`, `bicubic`,
 `pixellate`, `lcd1x`, `zfast-lcd`, `dot`, `smootheststep`, `smuberstep`, `controlled-sharpness`, `sharp-bilinear-scanlines`, `aa-shader-4`, `advanced-aa`, `scale2x`, `scale2xplus`, `epx`, `scale3x`, `sabr`, `xbr-lv2` (one pass each) and
-`crt-bloom` (four passes, `crt-bloom.toml`).
+`crt-bloom` (four passes, `crt-bloom.toml`), `smaa` (three passes, with two lookup tables) and `crt-hyllian` (three passes, with a colour lookup table).
 
 ## A preset
 
@@ -14,6 +14,7 @@ name = "mine"
 [[texture]]            # a PNG a pass can read as `aux`
 name = "mask"
 path = "mask.png"      # relative to this file
+raw = false            # true: the pixels are data (a lookup table), read as they are, not as sRGB colour
 
 [[pass]]
 shader = "bloom-prefilter"   # a bundled pass shader or a .wgsl path relative to this file

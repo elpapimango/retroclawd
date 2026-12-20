@@ -119,6 +119,12 @@ Third batch (2026-12-20): the edge-directed pixel-art scalers `scale2x`, `scale2
 (Hyllian, `edge-smoothing/xbr/shaders/xbr-lv2-standalone.slang`, MIT licence: the copyright and permission notice is kept in the shader's header). They are the single-pass forms: a scaler that decides each output pixel from the
 source texel under it gives the same picture as the upstream chain's integer-scale pass followed by the display scaler.
 
+Multi-pass presets (2026-12-20): `smaa` (`assets/shaders/smaa-*.wgsl`, `smaa.toml`; SMAA by Jorge Jimenez, Jose I. Echevarria, Belen
+Masia, Fernando Navarro and Diego Gutierrez, MIT licence, <https://github.com/iryoku/smaa>; the libretro passes and the AreaTex and
+SearchTex tables in `anti-aliasing/shaders/smaa/` are Unlicense / the original authors') and `crt-hyllian` (`crt-hyllian-*.wgsl`,
+`crt-hyllian.toml`; Hyllian, MIT licence, with the Sony Wega 29FA310 colour table from `crt/shaders/hyllian/support/LUT/`; the glow, the
+curvature and the dot and slot masks of the upstream chain are not ported). The notices are in the shaders' headers.
+
 The GPL-derived ones are distributed under GPL-3.0-or-later with the rest of the project (see the crt-pi entry).
 
 ## Smooth-upscale shader (`assets/shaders/sharp-bilinear.wgsl`, 2026-09-20)

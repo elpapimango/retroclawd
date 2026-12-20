@@ -1,0 +1,22 @@
+# crt-hyllian: Hyllian's CRT in three passes (libretro crt/crt-hyllian.slangp without its glow, which is off by default there).
+# Pass 0 maps the picture through a colour lookup table to linear light, pass 1 reconstructs it and draws the scanline beams at the
+# size of the picture on screen, pass 2 applies the phosphor mask and the output gamma.
+name = "crt-hyllian"
+
+[[texture]]
+name = "lut"
+path = "crt-hyllian-lut.png"
+raw = true
+
+[[pass]]
+shader = "crt-hyllian-lut"
+filter = "nearest"
+aux = "lut"
+
+[[pass]]
+shader = "crt-hyllian-beam"
+scale_type = "viewport"
+filter = "linear"
+
+[[pass]]
+shader = "crt-hyllian-mask"

@@ -467,7 +467,14 @@ impl Gfx {
         let textures: Vec<wgpu::TextureView> = preset
             .textures
             .iter()
-            .map(|t| make_texture(&self.device, &self.queue, t.width, t.height, &t.rgba, false).1)
+            .map(|t| {
+                let format = if t.raw {
+                    wgpu::TextureFormat::Rgba8Unorm
+                } else {
+                    TEXTURE_FORMAT
+                };
+                make_texture_in(&self.device, &self.queue, t.width, t.height, &t.rgba, format).1
+            })
             .collect();
         let count = preset.passes.len();
         let mut passes: Vec<Pass> = Vec::with_capacity(count);
@@ -974,6 +981,17 @@ fn make_texture(
     rgba: &[u8],
     _render_target: bool,
 ) -> (wgpu::Texture, wgpu::TextureView) {
+    make_texture_in(device, queue, width, height, rgba, TEXTURE_FORMAT)
+}
+
+fn make_texture_in(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    width: u32,
+    height: u32,
+    rgba: &[u8],
+    format: wgpu::TextureFormat,
+) -> (wgpu::Texture, wgpu::TextureView) {
     let texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("image"),
         size: wgpu::Extent3d {
@@ -984,7 +1002,7 @@ fn make_texture(
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        format: TEXTURE_FORMAT,
+        format,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
     });

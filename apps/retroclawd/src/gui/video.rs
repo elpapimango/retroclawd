@@ -308,7 +308,11 @@ pub(crate) fn rebuild_pipeline(
                 },
                 TextureDimension::D2,
                 t.rgba.clone(),
-                TextureFormat::Rgba8UnormSrgb,
+                if t.raw {
+                    TextureFormat::Rgba8Unorm
+                } else {
+                    TextureFormat::Rgba8UnormSrgb
+                },
                 RenderAssetUsages::RENDER_WORLD,
             );
             image.sampler = ImageSampler::linear();

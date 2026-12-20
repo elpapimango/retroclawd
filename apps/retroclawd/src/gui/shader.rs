@@ -51,9 +51,20 @@ const BLUR_H: &str = include_str!("../../../../assets/shaders/blur-h.wgsl");
 const BLUR_V: &str = include_str!("../../../../assets/shaders/blur-v.wgsl");
 const CRT_BLOOM: &str = include_str!("../../../../assets/shaders/crt-bloom.wgsl");
 const CRT_BLOOM_PRESET: &str = include_str!("../../../../assets/shaders/crt-bloom.toml");
+const SMAA_EDGES: &str = include_str!("../../../../assets/shaders/smaa-edges.wgsl");
+const SMAA_WEIGHTS: &str = include_str!("../../../../assets/shaders/smaa-weights.wgsl");
+const SMAA_BLEND: &str = include_str!("../../../../assets/shaders/smaa-blend.wgsl");
+const CRT_HYLLIAN_LUT: &str = include_str!("../../../../assets/shaders/crt-hyllian-lut.wgsl");
+const CRT_HYLLIAN_BEAM: &str = include_str!("../../../../assets/shaders/crt-hyllian-beam.wgsl");
+const CRT_HYLLIAN_MASK: &str = include_str!("../../../../assets/shaders/crt-hyllian-mask.wgsl");
+const CRT_HYLLIAN_PRESET: &str = include_str!("../../../../assets/shaders/crt-hyllian.toml");
+const CRT_HYLLIAN_LUT_PNG: &[u8] = include_bytes!("../../../../assets/shaders/crt-hyllian-lut.png");
+const SMAA_PRESET: &str = include_str!("../../../../assets/shaders/smaa.toml");
+const SMAA_AREA_PNG: &[u8] = include_bytes!("../../../../assets/shaders/smaa-area.png");
+const SMAA_SEARCH_PNG: &[u8] = include_bytes!("../../../../assets/shaders/smaa-search.png");
 
 /// The bundled presets, in the order `shader_next`/`shader_prev` cycle through them.
-pub(crate) const BUNDLED: [&str; 30] = [
+pub(crate) const BUNDLED: [&str; 32] = [
     "passthrough",
     "crt",
     "scanlines",
@@ -83,6 +94,8 @@ pub(crate) const BUNDLED: [&str; 30] = [
     "scale3x",
     "sabr",
     "xbr-lv2",
+    "smaa",
+    "crt-hyllian",
     "crt-bloom",
 ];
 
@@ -118,10 +131,36 @@ fn bundled_shader(name: &str) -> Option<&'static str> {
         "scale3x" => SCALE3X,
         "sabr" => SABR,
         "xbr-lv2" => XBR_LV2,
+        "smaa-edges" => SMAA_EDGES,
+        "smaa-weights" => SMAA_WEIGHTS,
+        "smaa-blend" => SMAA_BLEND,
+        "crt-hyllian-lut" => CRT_HYLLIAN_LUT,
+        "crt-hyllian-beam" => CRT_HYLLIAN_BEAM,
+        "crt-hyllian-mask" => CRT_HYLLIAN_MASK,
         "bloom-prefilter" => BLOOM_PREFILTER,
         "blur-h" => BLUR_H,
         "blur-v" => BLUR_V,
         "crt-bloom" => CRT_BLOOM,
+        _ => return None,
+    })
+}
+
+/// The bundled presets that are chains (a `.toml` text), by name.
+fn bundled_preset(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "crt-bloom" => CRT_BLOOM_PRESET,
+        "smaa" => SMAA_PRESET,
+        "crt-hyllian" => CRT_HYLLIAN_PRESET,
+        _ => return None,
+    })
+}
+
+/// A texture file the bundled presets name.
+fn bundled_texture(path: &str) -> Option<&'static [u8]> {
+    Some(match path {
+        "smaa-area.png" => SMAA_AREA_PNG,
+        "smaa-search.png" => SMAA_SEARCH_PNG,
+        "crt-hyllian-lut.png" => CRT_HYLLIAN_LUT_PNG,
         _ => return None,
     })
 }
@@ -180,6 +219,8 @@ pub(crate) struct ResolvedTexture {
     pub(crate) width: u32,
     pub(crate) height: u32,
     pub(crate) rgba: Vec<u8>,
+    /// Data, not colour: the bytes are read as they are (no sRGB decoding), as a lookup table or a distance map needs.
+    pub(crate) raw: bool,
 }
 
 /// A preset ready to run.
@@ -246,6 +287,9 @@ struct PassFile {
 struct TextureFile {
     name: String,
     path: String,
+    /// `true`: the pixels are data (a lookup table), read as they are instead of as sRGB colour.
+    #[serde(default)]
+    raw: bool,
 }
 
 /// The largest side an intermediate image may have.
@@ -292,13 +336,16 @@ fn resolve_preset(text: &str, dir: Option<&Path>, origin: &str) -> Result<Resolv
             return Err(format!("{origin}: texture \"{}\" is listed twice", t.name));
         }
         let path = dir.map_or_else(|| Path::new(&t.path).to_path_buf(), |d| d.join(&t.path));
-        let bytes = std::fs::read(&path).map_err(|e| {
-            format!(
-                "{origin}: texture \"{}\": failed to read {}: {e}",
-                t.name,
-                path.display()
-            )
-        })?;
+        let bytes = match dir.is_none().then(|| bundled_texture(&t.path)).flatten() {
+            Some(bytes) => bytes.to_vec(),
+            None => std::fs::read(&path).map_err(|e| {
+                format!(
+                    "{origin}: texture \"{}\": failed to read {}: {e}",
+                    t.name,
+                    path.display()
+                )
+            })?,
+        };
         let (width, height, rgba) = super::bezel::decode_png(&bytes)
             .map_err(|e| format!("{origin}: texture \"{}\": {e}", t.name))?;
         textures.push(ResolvedTexture {
@@ -306,6 +353,7 @@ fn resolve_preset(text: &str, dir: Option<&Path>, origin: &str) -> Result<Resolv
             width,
             height,
             rgba,
+            raw: t.raw,
         });
     }
     let mut passes = Vec::new();
@@ -364,8 +412,8 @@ fn resolve_preset(text: &str, dir: Option<&Path>, origin: &str) -> Result<Resolv
 /// The bundled preset or the file `selector` names (`None` is `passthrough`).
 pub(crate) fn resolve(selector: Option<&str>) -> Result<ResolvedPreset, String> {
     let selector = selector.unwrap_or("passthrough");
-    if selector == "crt-bloom" {
-        return resolve_preset(CRT_BLOOM_PRESET, None, "crt-bloom");
+    if let Some(text) = bundled_preset(selector) {
+        return resolve_preset(text, None, selector);
     }
     if let Some(text) = bundled_shader(selector) {
         return Ok(ResolvedPreset::single(selector, text.to_string()));
@@ -419,7 +467,7 @@ mod tests {
 
     #[test]
     fn the_single_pass_shaders_are_one_pass() {
-        for name in &BUNDLED[..BUNDLED.len() - 1] {
+        for name in BUNDLED.iter().filter(|n| bundled_preset(n).is_none()) {
             assert_eq!(resolve(Some(name)).unwrap().passes.len(), 1, "{name}");
         }
         assert_eq!(resolve(None).unwrap().name, "passthrough");
