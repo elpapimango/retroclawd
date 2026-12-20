@@ -1,44 +1,19 @@
-mod adapter_bridge;
-mod adapters;
-mod builtin_keymaps;
-#[cfg(feature = "debug")]
-mod debug_source;
-#[cfg(feature = "debug")]
-mod debug_symbols;
-#[cfg(feature = "debug")]
-mod debug_timeline;
-#[cfg_attr(
-    not(any(feature = "debug-ui", feature = "debug-zrcp")),
-    allow(dead_code)
-)]
-#[cfg(feature = "debug")]
-mod debugger;
-#[cfg(feature = "debug")]
-mod debuggers;
-#[cfg(not(feature = "debug"))]
-#[path = "debuggers_stub.rs"]
-mod debuggers;
-mod dialogs;
-mod emu_thread;
-mod firmware;
-mod firmware_list;
 mod gui;
-mod host_files;
-mod inputs;
-mod listing;
-mod media_set;
 mod overrides;
-mod playlist;
-mod program;
-mod romm;
-mod scripted;
-mod version;
-mod video_out;
+#[cfg(test)]
+use host::util::machine_option_value_hint;
+use host::util::write_png;
+use host::{
+    adapter_bridge, adapters, builtin_keymaps, debuggers, dialogs, emu_thread, firmware,
+    firmware_list, host_files, inputs, listing, media_set, playlist, program, romm, scripted,
+    version, video_out,
+};
+#[cfg(feature = "debug")]
+use host::{debug_source, debug_symbols};
 use std::collections::{HashMap, HashSet};
 use std::env;
 use std::ffi::OsString;
 use std::fs;
-use std::io::BufWriter;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -874,6 +849,12 @@ struct CommonArgs {
     #[arg(long, conflicts_with = "headless")]
     no_vsync: bool,
 
+    /// How frames reach the screen (wgpu front end): `auto` (mailbox / triple buffering, else fifo; immediate with
+    /// `--no-vsync`), `fifo` (classic vsync), `mailbox`, `immediate` (no vsync; with a variable-refresh screen every
+    /// emulated frame is shown the moment it is ready). A mode the driver lacks falls back; the one used is printed.
+    #[arg(long, value_enum, default_value_t, conflicts_with = "headless")]
+    present_mode: gui::present::PresentChoice,
+
     /// Cap GUI render/update rate to this FPS value (e.g. 60 or 120).
     /// When omitted, `--no-vsync` defaults this to 60 FPS.
     #[arg(value_name = "N", long, conflicts_with = "headless", value_parser = clap::value_parser!(u32).range(1..))]
@@ -1155,16 +1136,6 @@ fn build_machine_from_rom_blobs(
     })
 }
 
-pub(crate) fn write_png(path: &str, width: u32, height: u32, rgb: &[u8]) -> Result<(), String> {
-    let file = fs::File::create(path).map_err(|e| e.to_string())?;
-    let writer = BufWriter::new(file);
-    let mut encoder = png::Encoder::new(writer, width, height);
-    encoder.set_color(png::ColorType::Rgb);
-    encoder.set_depth(png::BitDepth::Eight);
-    let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
-    writer.write_image_data(rgb).map_err(|e| e.to_string())
-}
-
 /// Everything needed to build and load a machine, after merging
 /// `CommonArgs` with an optional `--game-config` file: any flag given
 /// directly on the command line overrides the same setting from the
@@ -1257,6 +1228,20 @@ fn promote_gx4000_cpr_media(
 /// What the media really is -- the file inside a `.zip`, the file a URL names.
 fn media_extension(path: &str) -> String {
     inputs::extension(path)
+}
+
+/// The file `--run` should type for a CPC disk: read from the disk's own catalogue (`gui::autorun::cpc_run_file` picks). `None` when
+/// the disk cannot be read or has no files, which leaves the fixed `RUN"DISC"`.
+fn cpc_disk_run_file(source: &str) -> Option<String> {
+    let loaded = inputs::load(source).ok()?;
+    let disk = dsk::parse(&loaded.bytes).ok()?;
+    let catalogue = dsk::cpm::Cpm::open(disk).ok()?.files().ok()?;
+    let names: Vec<String> = catalogue
+        .into_iter()
+        .filter(|f| f.user == 0)
+        .map(|f| f.name)
+        .collect();
+    gui::autorun::cpc_run_file(&names)
 }
 
 /// `resolved_options` gating on whether the "run" key is present at all
@@ -1999,6 +1984,11 @@ pub(crate) struct AppSettings {
     pub(crate) hotkeys: gui::hotkeys::Hotkeys,
     /// Display VSync off (`--no-vsync` or `vsync = false`).
     pub(crate) no_vsync: bool,
+    /// `--run` on a CPC disk: the file its catalogue says to run (`RUN"NAME`), when it has one.
+    pub(crate) auto_run_file: Option<String>,
+    /// `--present-mode`.
+    #[cfg_attr(not(feature = "frontend-wgpu"), allow(dead_code))]
+    pub(crate) present_mode: gui::present::PresentChoice,
     /// Render/update rate cap (`--max-fps`, else `max_fps`, else a 60 FPS
     /// preset when VSync is off).
     pub(crate) max_fps: Option<u32>,
@@ -2316,29 +2306,10 @@ fn resolve_app_settings(
         dialogs: dialogs::DialogSettings::default(),
         fullscreen,
         no_vsync,
+        auto_run_file: None,
+        present_mode: args.present_mode,
         max_fps,
     })
-}
-
-fn machine_option_value_hint(kind: &MachineOptionKind) -> String {
-    match kind {
-        MachineOptionKind::Bool => "true|false".to_string(),
-        MachineOptionKind::Int { min, max } => match (min, max) {
-            (Some(lo), Some(hi)) => format!("{lo}-{hi}"),
-            (Some(lo), None) => format!("N >= {lo}"),
-            (None, Some(hi)) => format!("N <= {hi}"),
-            (None, None) => "N".to_string(),
-        },
-        MachineOptionKind::Text => "TEXT".to_string(),
-        MachineOptionKind::Enum { choices } => choices.join("|"),
-        MachineOptionKind::File => "FILE".to_string(),
-        MachineOptionKind::FileSet {
-            min_index,
-            max_index,
-        } => {
-            format!("N=FILE, N={min_index}-{max_index}, repeatable")
-        }
-    }
 }
 
 #[cfg(test)]
@@ -3300,8 +3271,8 @@ pub fn run() -> ExitCode {
                 let plan = gui::paste::plan(
                     &unescape_typed(text),
                     router.symbols(),
-                    &router.plain_names(bevy::input::keyboard::KeyCode::Enter),
-                    &router.plain_names(bevy::input::keyboard::KeyCode::ShiftLeft),
+                    &router.plain_names(host::input::KeyCode::Enter),
+                    &router.plain_names(host::input::KeyCode::ShiftLeft),
                     app_settings.paste_case,
                 );
                 if plan.typed == 0 {
@@ -3380,6 +3351,13 @@ pub fn run() -> ExitCode {
                 }
             },
         };
+        if auto_run_profile == Some(gui::AutoRunProfile::CpcDisk) {
+            app_settings.auto_run_file = args
+                .disk
+                .as_deref()
+                .or(resolved.media.as_deref())
+                .and_then(cpc_disk_run_file);
+        }
         app_settings.media = emu_thread::MediaSettings {
             tape_speed: resolved.tape_speed,
             disk_writeback: args.disk_writeback,

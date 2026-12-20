@@ -1,0 +1,93 @@
+[package]
+name = "retroclawd-host"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Everything a retroclawd player does that is not drawing a window: input types, key routing, settings, the emulation thread, firmware, RomM and the debuggers. No windowing, graphics or audio library."
+build = "build.rs"
+
+[lib]
+name = "host"
+
+[dependencies]
+build-info = { path = "../../shared/crates/build-info" }
+png = "0.18"
+jpeg-encoder = "0.7"
+terminal_size = "0.4"
+rfd = "0.17"
+tracing = "0.1"
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+sha1 = "0.10"
+sha2 = "0.10"
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls-native-roots"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+machine = { package = "rc-machine", version = "0.1" }
+z80 = { package = "rc-z80", version = "0.1" }
+mos6502 = { package = "rc-mos6502", version = "0.1" }
+adapter-api = { path = "../../shared/crates/adapter-api" }
+app-config = { path = "../formats/app-config" }
+file-loader = { path = "../formats/file-loader" }
+pok = { path = "../formats/pok", optional = true }
+tiny_http = { version = "0.12", optional = true }
+tracing-subscriber = { version = "0.3", features = ["fmt", "time"], optional = true }
+# The machines, linked into the program (see apps/retroclawd/Cargo.toml for the features that pick them).
+zx81-adapter = { path = "../../machines/sinclair/crates/adapters/zx81-adapter", optional = true }
+zx-spectrum-adapter = { path = "../../machines/sinclair/crates/adapters/zx-spectrum-adapter", optional = true }
+cpc-adapter = { path = "../../machines/amstrad/crates/adapters/cpc-adapter", optional = true }
+c64-adapter = { path = "../../machines/commodore/crates/adapters/c64-adapter", optional = true }
+c128-adapter = { path = "../../machines/commodore/crates/adapters/c128-adapter", optional = true }
+vic20-adapter = { path = "../../machines/commodore/crates/adapters/vic20-adapter", optional = true }
+atari-st-adapter = { path = "../../machines/atari/crates/adapters/atari-st-adapter", optional = true }
+atari-8bit-adapter = { path = "../../machines/atari/crates/adapters/atari-8bit-adapter", optional = true }
+neogeo-adapter = { path = "../../machines/snk/crates/adapters/neogeo-adapter", optional = true }
+sega-adapter = { path = "../../machines/sega/crates/adapters/sega-adapter", optional = true }
+sms-adapter = { path = "../../machines/sega/crates/adapters/sms-adapter", optional = true }
+amiga-adapter = { path = "../../machines/amiga/crates/adapters/amiga-adapter", optional = true }
+pcengine-adapter = { path = "../../machines/nec/crates/adapters/pcengine-adapter", optional = true }
+nes-adapter = { path = "../../machines/nintendo/crates/adapters/nes-adapter", optional = true }
+snes-adapter = { path = "../../machines/nintendo/crates/adapters/snes-adapter", optional = true }
+
+[features]
+default = []
+all-machines = ["home", "console", "arcade"]
+# The machines, by kind. A family feature links that family's machines into the program.
+home = ["sinclair", "amstrad", "commodore", "atari", "amiga"]
+console = ["sega", "snk", "nec", "nintendo"]
+arcade = ["snk"]
+# The single-kind programs: rcda (arcade), rcdc (console), rcdh (home). Build each with `--no-default-features`
+# and its own feature (tools/build_all.sh --variant a|c|h does); a variant that finds a machine of another kind
+# linked in does not compile.
+variant-arcade = ["arcade"]
+variant-console = ["console"]
+variant-home = ["home"]
+sinclair = ["dep:zx81-adapter", "dep:zx-spectrum-adapter"]
+amstrad = ["dep:cpc-adapter"]
+commodore = ["dep:c64-adapter", "dep:c128-adapter", "dep:vic20-adapter"]
+atari = ["dep:atari-st-adapter", "dep:atari-8bit-adapter"]
+snk = ["dep:neogeo-adapter"]
+sega = ["dep:sega-adapter", "dep:sms-adapter"]
+nec = ["dep:pcengine-adapter"]
+nintendo = ["dep:nes-adapter", "dep:snes-adapter"]
+amiga = ["dep:amiga-adapter"]
+# Everything for developing: the debuggers and every trace/diagnostic hook in the program and the machines.
+debug = [
+    "debug-ui", "debug-zrcp", "debug-gdb", "debug-log", "machine/debug",
+    "zx81-adapter?/debug", "zx-spectrum-adapter?/debug", "cpc-adapter?/debug",
+    "atari-st-adapter?/debug", "sega-adapter?/debug", "sms-adapter?/debug", "neogeo-adapter?/debug", "pcengine-adapter?/debug", "amiga-adapter?/debug", "nes-adapter?/debug", "snes-adapter?/debug",
+]
+debug-ui = ["dep:tiny_http", "dep:pok"]
+debug-zrcp = []
+debug-gdb = []
+debug-log = ["dep:tracing-subscriber"]
+# Spans for a profiler (the app's `profiling` feature turns it on).
+profiling = []
+
+[build-dependencies]
+build-info = { path = "../../shared/crates/build-info" }
+
+[dev-dependencies]
+test-adapter = { path = "../adapters/test-adapter" }
+dsk = { package = "rc-dsk", version = "0.1.1" }
+tempfile = "3"

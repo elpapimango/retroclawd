@@ -5,58 +5,50 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 
 [dependencies]
+# `--run` on a CPC disk reads the catalogue to find the file to run.
+dsk = { package = "rc-dsk", version = "0.1.1" }
 build-info = { path = "../../shared/crates/build-info" }
 clap = { version = "4", features = ["derive", "wrap_help", "string"] }
 png = "0.18"
-jpeg-encoder = "0.7"
-terminal_size = "0.4"
 winit = "0.30"
 cpal = "0.17"
-rfd = "0.17"
 # Clipboard text for the paste hotkey (no image support needed).
 arboard = { version = "3.6", default-features = false, features = ["wayland-data-control"] }
-bevy = { version = "0.19", default-features = false, features = ["2d", "keyboard", "mouse", "bevy_ui", "bevy_text", "bevy_ui_render", "default_font", "bevy_audio"] }
+# Optional: the Bevy front end (feature `frontend-bevy`). Without it the program is the winit + wgpu front end only.
+bevy = { version = "0.19", default-features = false, features = ["2d", "keyboard", "mouse", "bevy_ui", "bevy_text", "bevy_ui_render", "default_font", "bevy_audio"], optional = true }
+glam = "0.32"
+gilrs = { version = "0.11", optional = true }
+pollster = { version = "0.4", optional = true }
+# The 8x8 bitmap font the wgpu front end draws its one-line messages with.
+font8x8 = { version = "0.3", default-features = false, features = ["std"], optional = true }
 tracing = "0.1"
 serde = { version = "1", features = ["derive"] }
 toml = "0.8"
-sha1 = "0.10"
-sha2 = "0.10"
-serde_json = "1"
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls-native-roots"] }
-# --firmware auto takes a published firmware out of its release zip.
-zip = { version = "2", default-features = false, features = ["deflate"] }
 machine = { package = "rc-machine", version = "0.1" }
-z80 = { package = "rc-z80", version = "0.1" }
-mos6502 = { package = "rc-mos6502", version = "0.1" }
 adapter-api = { path = "../../shared/crates/adapter-api" }
 game-config = { path = "../../crates/formats/game-config" }
 app-config = { path = "../../crates/formats/app-config" }
-file-loader = { path = "../../crates/formats/file-loader" }
-pok = { path = "../../crates/formats/pok", optional = true }
-# The machines, linked into the program. One feature per family (and per kind of machine, for the
-# slimmer builds); a build with none has no machine to run.
-zx81-adapter = { path = "../../machines/sinclair/crates/adapters/zx81-adapter", optional = true }
-zx-spectrum-adapter = { path = "../../machines/sinclair/crates/adapters/zx-spectrum-adapter", optional = true }
-cpc-adapter = { path = "../../machines/amstrad/crates/adapters/cpc-adapter", optional = true }
-c64-adapter = { path = "../../machines/commodore/crates/adapters/c64-adapter", optional = true }
-c128-adapter = { path = "../../machines/commodore/crates/adapters/c128-adapter", optional = true }
-vic20-adapter = { path = "../../machines/commodore/crates/adapters/vic20-adapter", optional = true }
-atari-st-adapter = { path = "../../machines/atari/crates/adapters/atari-st-adapter", optional = true }
-atari-8bit-adapter = { path = "../../machines/atari/crates/adapters/atari-8bit-adapter", optional = true }
-neogeo-adapter = { path = "../../machines/snk/crates/adapters/neogeo-adapter", optional = true }
-sega-adapter = { path = "../../machines/sega/crates/adapters/sega-adapter", optional = true }
-sms-adapter = { path = "../../machines/sega/crates/adapters/sms-adapter", optional = true }
-amiga-adapter = { path = "../../machines/amiga/crates/adapters/amiga-adapter", optional = true }
-pcengine-adapter = { path = "../../machines/nec/crates/adapters/pcengine-adapter", optional = true }
-nes-adapter = { path = "../../machines/nintendo/crates/adapters/nes-adapter", optional = true }
-snes-adapter = { path = "../../machines/nintendo/crates/adapters/snes-adapter", optional = true }
-tiny_http = { version = "0.12", optional = true }
-tracing-subscriber = { version = "0.3", features = ["fmt", "time"], optional = true }
+host = { package = "retroclawd-host", path = "../../crates/host" }
+
+# The wgpu front end's `wgpu` 29, without default features: the graphics API is the platform's own (Direct3D 12 on Windows, Metal
+# on macOS, Vulkan on Linux and the BSDs), chosen per target. WGSL only.
+[target.'cfg(windows)'.dependencies]
+wgpu = { version = "29", default-features = false, features = ["std", "parking_lot", "wgsl", "dx12"], optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+wgpu = { version = "29", default-features = false, features = ["std", "parking_lot", "wgsl", "metal"], optional = true }
+
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+wgpu = { version = "29", default-features = false, features = ["std", "parking_lot", "wgsl", "vulkan"], optional = true }
 
 [features]
 # `rcd` is the player: every machine, no debugging code at all. `rcdd` is the same program with the `debug`
 # feature (debuggers, ZRCP, tracing, watch points, the diagnostic reports), see `[[bin]]` below.
-default = ["all-machines"]
+default = ["all-machines", "frontend-bevy"]
+# The front end, the part that draws the window and plays the sound. Exactly one is wanted: `frontend-bevy` (the original)
+# or `frontend-wgpu` (winit + wgpu, much smaller; build it with `--no-default-features --features all-machines,frontend-wgpu`).
+frontend-bevy = ["dep:bevy"]
+frontend-wgpu = ["dep:wgpu", "dep:gilrs", "dep:pollster", "dep:font8x8"]
 all-machines = ["home", "console", "arcade"]
 # The machines, by kind. A family feature links that family's machines into the program.
 home = ["sinclair", "amstrad", "commodore", "atari", "amiga"]
@@ -68,26 +60,22 @@ arcade = ["snk"]
 variant-arcade = ["arcade"]
 variant-console = ["console"]
 variant-home = ["home"]
-sinclair = ["dep:zx81-adapter", "dep:zx-spectrum-adapter"]
-amstrad = ["dep:cpc-adapter"]
-commodore = ["dep:c64-adapter", "dep:c128-adapter", "dep:vic20-adapter"]
-atari = ["dep:atari-st-adapter", "dep:atari-8bit-adapter"]
-snk = ["dep:neogeo-adapter"]
-sega = ["dep:sega-adapter", "dep:sms-adapter"]
-nec = ["dep:pcengine-adapter"]
-nintendo = ["dep:nes-adapter", "dep:snes-adapter"]
-amiga = ["dep:amiga-adapter"]
+sinclair = ["host/sinclair"]
+amstrad = ["host/amstrad"]
+commodore = ["host/commodore"]
+atari = ["host/atari"]
+snk = ["host/snk"]
+sega = ["host/sega"]
+nec = ["host/nec"]
+nintendo = ["host/nintendo"]
+amiga = ["host/amiga"]
 # Everything for developing: the debuggers and every trace/diagnostic hook in the program and the machines.
-debug = [
-    "debug-ui", "debug-zrcp", "debug-gdb", "debug-log", "machine/debug",
-    "zx81-adapter?/debug", "zx-spectrum-adapter?/debug", "cpc-adapter?/debug",
-    "atari-st-adapter?/debug", "sega-adapter?/debug", "sms-adapter?/debug", "neogeo-adapter?/debug", "pcengine-adapter?/debug", "amiga-adapter?/debug", "nes-adapter?/debug", "snes-adapter?/debug",
-]
-debug-ui = ["dep:tiny_http", "dep:pok"]
-debug-zrcp = []
-debug-gdb = []
-debug-log = ["dep:tracing-subscriber"]
-profiling = ["bevy/trace_tracy"]
+debug = ["host/debug"]
+debug-ui = ["host/debug-ui"]
+debug-zrcp = ["host/debug-zrcp"]
+debug-gdb = ["host/debug-gdb"]
+debug-log = ["host/debug-log"]
+profiling = ["frontend-bevy", "bevy/trace_tracy", "host/profiling"]
 
 [lib]
 name = "retroclawd"
@@ -122,8 +110,9 @@ winresource = "0.1"
 build-info = { path = "../../shared/crates/build-info" }
 
 [dev-dependencies]
+# Checks the bundled shaders compile for the wgpu front end without a GPU (the same compiler wgpu uses).
+naga = { version = "29", features = ["wgsl-in"] }
 # A do-nothing machine for the unit tests: no machine code lives in this repository.
 test-adapter = { path = "../../crates/adapters/test-adapter" }
 zip = { version = "2", default-features = false, features = ["deflate"] }
-dsk = { package = "rc-dsk", version = "0.1" }
 tempfile = "3"

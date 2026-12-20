@@ -31,7 +31,6 @@
 use std::collections::{HashMap, HashSet};
 
 use app_config::AppConfig;
-use bevy::prelude::Resource;
 
 use super::keys::{KeyNames, resolve_targets};
 
@@ -499,7 +498,8 @@ pub(crate) fn describe_buttons() -> String {
 /// pad plugged in later takes the lowest free slot, and unplugging one leaves
 /// the others where they are (so pad 2 does not silently become pad 1 in the
 /// middle of a game). `id` is any stable per-pad number (the Bevy entity).
-#[derive(Resource, Debug, Default)]
+#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
+#[derive(Debug, Default)]
 pub(crate) struct PadSlots {
     slots: Vec<Option<u64>>,
 }
@@ -534,7 +534,8 @@ impl PadSlots {
     }
 }
 
-#[derive(Resource, Debug)]
+#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
+#[derive(Debug)]
 pub(crate) struct PadRouter {
     bindings: PadBindings,
     /// Buttons currently down and the machine keys each pressed (so a

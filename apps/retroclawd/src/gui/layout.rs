@@ -4,7 +4,7 @@
 //! The picture always has the shape of a television, 4:3, however many pixels the machine draws (a 256x192 or a 320x224 picture is
 //! stretched to it), unless the machine reports a non-square pixel aspect, which gives its own shape (`display_aspect`).
 
-use bevy::math::Vec2;
+use glam::Vec2;
 
 /// The shape of a television picture.
 pub(crate) const TV_ASPECT: f32 = 4.0 / 3.0;

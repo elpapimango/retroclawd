@@ -22,5 +22,6 @@ jobs:
       - run: cargo build --release -p retroclawd --bin rcdd --features debug --target-dir target/release-debug
       # The unit tests run with the debug feature on (the debug hooks have tests); the app also has to
       # build and pass without it.
-      - run: cargo test --workspace --features debug
+      # rcdsdl is a proof of concept whose SDL3 build needs X11/OpenGL development packages; not built here.
+      - run: cargo test --workspace --exclude rcdsdl --features debug
       - run: cargo test -p retroclawd

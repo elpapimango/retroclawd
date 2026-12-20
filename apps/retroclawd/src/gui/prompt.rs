@@ -11,14 +11,13 @@
 use std::sync::Mutex;
 use std::sync::mpsc::Receiver;
 
-use bevy::input::ButtonInput;
-use bevy::input::keyboard::KeyCode;
-use bevy::prelude::*;
+use host::input::ButtonInput;
+use host::input::KeyCode;
 
 use super::toast::ToastRes;
 use crate::dialogs::PromptRequest;
 
-#[derive(Resource)]
+#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
 pub(crate) struct PromptRes {
     requests: Mutex<Receiver<PromptRequest>>,
     active: Option<PromptRequest>,
@@ -86,29 +85,38 @@ pub(crate) fn answer(
         .map(Some)
 }
 
-pub(crate) fn prompt_input(
-    keyboard: Res<ButtonInput<KeyCode>>,
-    mut prompt: ResMut<PromptRes>,
-    mut toast: ResMut<ToastRes>,
-) {
-    if prompt.active.is_none() {
-        let next = prompt.requests.lock().unwrap().try_recv().ok();
-        if let Some(request) = next {
-            tracing::info!(target: "retroclawd::dialogs", "prompt shown: {}", request.text);
-            toast.set_sticky(Some(request.text.clone()));
-            prompt.active = Some(request);
+impl PromptRes {
+    /// One frame of the question: shows a waiting one in the toast line, and sends the answer once a key picks it. `keyboard` is
+    /// this frame's key state.
+    pub(crate) fn update(&mut self, keyboard: &ButtonInput<KeyCode>, toast: &mut ToastRes) {
+        if self.active.is_none() {
+            let next = self.requests.lock().unwrap().try_recv().ok();
+            if let Some(request) = next {
+                tracing::info!(target: "retroclawd::dialogs", "prompt shown: {}", request.text);
+                toast.set_sticky(Some(request.text.clone()));
+                self.active = Some(request);
+            }
+            return;
         }
-        return;
+        let Some(request) = &self.active else {
+            return;
+        };
+        if let Some(choice) = answer(request, keyboard) {
+            tracing::info!(target: "retroclawd::dialogs", "prompt answered: {choice:?}");
+            let _ = request.reply.send(choice);
+            self.active = None;
+            toast.set_sticky(None);
+        }
     }
-    let Some(request) = &prompt.active else {
-        return;
-    };
-    if let Some(choice) = answer(request, &keyboard) {
-        tracing::info!(target: "retroclawd::dialogs", "prompt answered: {choice:?}");
-        let _ = request.reply.send(choice);
-        prompt.active = None;
-        toast.set_sticky(None);
-    }
+}
+
+#[cfg(feature = "frontend-bevy")]
+pub(crate) fn prompt_input(
+    keyboard: bevy::prelude::Res<super::bevy_input::HostKeyboard>,
+    mut prompt: bevy::prelude::ResMut<PromptRes>,
+    mut toast: bevy::prelude::ResMut<ToastRes>,
+) {
+    prompt.update(&keyboard.0, &mut toast);
 }
 
 #[cfg(test)]

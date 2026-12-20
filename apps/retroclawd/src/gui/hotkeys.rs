@@ -14,11 +14,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 use app_config::{AppConfig, HotkeysConfig};
-use bevy::input::ButtonInput;
-use bevy::input::keyboard::KeyCode;
-use bevy::prelude::Resource;
+use host::input::ButtonInput;
+use host::input::KeyCode;
 
-use super::input::stable_host_key_name;
+use super::key_names::stable_host_key_name;
 use super::pads::{MAX_PADS, PadButton, PadState};
 
 /// A host-level action a hotkey can trigger.
@@ -965,7 +964,8 @@ pub(crate) fn parse_pad_chord(text: &str) -> Option<Result<PadChord, String>> {
 }
 
 /// The resolved hotkey table for one machine.
-#[derive(Resource, Clone, Debug, Default)]
+#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Hotkeys {
     bindings: Vec<(Action, Chord)>,
     /// Gamepad chords (`pad1:select+start`); they need no `modifier` key.
@@ -975,7 +975,8 @@ pub(crate) struct Hotkeys {
 }
 
 /// Mutable bookkeeping `Hotkeys::poll` needs between frames.
-#[derive(Resource, Default, Debug)]
+#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
+#[derive(Default, Debug)]
 pub(crate) struct HotkeyState {
     /// Keys whose press fired a hotkey; their press AND release are hidden
     /// from the emulated machine so it never sees half a key stroke.
@@ -1004,7 +1005,8 @@ impl HotkeyState {
 }
 
 /// Bookkeeping `Hotkeys::poll_pads` needs between frames.
-#[derive(Resource, Default, Debug)]
+#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
+#[derive(Default, Debug)]
 pub(crate) struct PadHotkeyState {
     /// Pad chords that are held down now (index into the table) and the pad they are held on.
     active: HashMap<usize, u8>,
@@ -1027,7 +1029,8 @@ impl PadHotkeyState {
 
 /// What the pad hotkeys need between frames: the chord bookkeeping, and the triggers `pad_input` found, which it hands to
 /// `hotkey_input` (the system that owns everything an action needs) for its next run.
-#[derive(Resource, Default, Debug)]
+#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
+#[derive(Default, Debug)]
 pub(crate) struct PadTriggers {
     pub(crate) state: PadHotkeyState,
     pub(crate) triggers: Vec<Trigger>,

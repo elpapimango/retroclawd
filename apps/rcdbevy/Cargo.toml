@@ -1,0 +1,27 @@
+[package]
+name = "rcdbevy"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Proof of concept: run a retroclawd machine with Bevy (only what rcdsdl and rcdwgpu have: window, picture, sound, keyboard, gamepads; Direct3D 12 only at run time) (Sega Mega Drive / Genesis only)"
+
+[dependencies]
+adapter-api = { path = "../../shared/crates/adapter-api" }
+sega-adapter = { path = "../../machines/sega/crates/adapters/sega-adapter" }
+app-config = { path = "../../crates/formats/app-config" }
+file-loader = { path = "../../crates/formats/file-loader" }
+clap = { version = "4", features = ["derive"] }
+png = "0.18"
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls-native-roots"] }
+# Only to ask the default output device for its sample rate (as rcd does); the sound itself is Bevy's.
+cpal = "0.17"
+# The same capabilities as rcdsdl and rcdwgpu and nothing else: a window (bevy_winit), a 2D sprite with an image (render,
+# core pipeline, sprite), keyboard, gamepads (gilrs), sound (bevy_audio). No UI, text, fonts, log, picking, gizmos, scenes,
+# post-processing, clipboard, sysinfo or default font.
+bevy = { version = "0.19", default-features = false, features = [
+    "std", "multi_threaded", "async_executor",
+    "bevy_asset", "bevy_window", "bevy_winit",
+    "bevy_render", "bevy_core_pipeline", "bevy_sprite", "bevy_sprite_render",
+    "keyboard", "gamepad", "bevy_gilrs", "bevy_audio",
+] }
