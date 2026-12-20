@@ -251,6 +251,8 @@ pub struct MachineSettings {
     pub vsync: Option<bool>,
     /// Cap the GUI render/update rate (same as `--max-fps`).
     pub max_fps: Option<u32>,
+    /// How frames reach the screen: `auto`, `fifo`, `mailbox` or `immediate` (same as `--present-mode`; wgpu front end).
+    pub present_mode: Option<String>,
     /// `[machines.<id>.hotkeys]`: per-machine hotkey overrides.
     #[serde(default)]
     pub hotkeys: HotkeysConfig,
@@ -378,6 +380,7 @@ mod tests {
                 fullscreen: None,
                 vsync: None,
                 max_fps: None,
+                present_mode: None,
                 hotkeys: HotkeysConfig::default(),
                 keys: HashMap::new(),
                 pads: PadsConfig::default(),
@@ -425,12 +428,14 @@ mod tests {
             fullscreen = true
             vsync = false
             max_fps = 60
+            present_mode = "immediate"
             "#,
         )
         .unwrap();
         assert_eq!(config.default.fullscreen, Some(true));
         assert_eq!(config.default.vsync, Some(false));
         assert_eq!(config.default.max_fps, Some(60));
+        assert_eq!(config.default.present_mode.as_deref(), Some("immediate"));
         assert!(config.default.options.is_empty());
     }
     /// Merged (every check kept): `parses_default_section`, `parses_per_machine_sections`, `parses_window_and_frame_pacing_settings`.

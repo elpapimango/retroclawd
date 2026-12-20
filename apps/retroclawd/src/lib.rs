@@ -852,8 +852,8 @@ struct CommonArgs {
     /// How frames reach the screen (wgpu front end): `auto` (mailbox / triple buffering, else fifo; immediate with
     /// `--no-vsync`), `fifo` (classic vsync), `mailbox`, `immediate` (no vsync; with a variable-refresh screen every
     /// emulated frame is shown the moment it is ready). A mode the driver lacks falls back; the one used is printed.
-    #[arg(long, value_enum, default_value_t, conflicts_with = "headless")]
-    present_mode: gui::present::PresentChoice,
+    #[arg(long, value_enum, conflicts_with = "headless")]
+    present_mode: Option<gui::present::PresentChoice>,
 
     /// Cap GUI render/update rate to this FPS value (e.g. 60 or 120).
     /// When omitted, `--no-vsync` defaults this to 60 FPS.
@@ -865,7 +865,9 @@ struct CommonArgs {
     /// accurate curvature, beam scanlines, and aperture mask), `zfast-crt`
     /// (fast luminance-aware scanlines and mask), `crt-potato` (lightweight
     /// phosphor mask), `scanlines` (scanlines only, no curvature),
-    /// `sharp-bilinear` (smooth upscale, no CRT artifacts), `crt-bloom` (a
+    /// `sharp-bilinear` (smooth upscale, no CRT artifacts), `crt-easymode`,
+    /// `crt-lottes`, `crt-caligari`, `crt-aperture` (more CRT looks), `lcd3x`
+    /// (handheld LCD grid), `bicubic` and `pixellate` (scalers), `crt-bloom` (a
     /// four-pass CRT with glow), a path to a `.toml` multi-pass preset
     /// (`[[pass]]` tables, see assets/shaders/crt-bloom.toml), or a path to a
     /// custom `.wgsl` file. Defaults to plain passthrough (today's exact
@@ -1434,6 +1436,7 @@ const HELP_SECTIONS: &[(&str, &[&str])] = &[
             "fullscreen",
             "no_vsync",
             "max_fps",
+            "present_mode",
             "window_size",
             "shader",
             "shader_intensity",
@@ -1800,7 +1803,7 @@ fn resolve_one_machine_option(
 
 /// Host settings that may sit beside a machine's own options in a
 /// `[machines.<id>]` section (typed fields of `app_config::MachineSettings`).
-const HOST_SETTING_KEYS: [&str; 8] = [
+const HOST_SETTING_KEYS: [&str; 9] = [
     "window_size",
     "bezel",
     "shader",
@@ -1809,7 +1812,14 @@ const HOST_SETTING_KEYS: [&str; 8] = [
     "fullscreen",
     "vsync",
     "max_fps",
+    "present_mode",
 ];
+
+/// A `present_mode` value from the config file: the same words as `--present-mode`.
+fn parse_present_mode(text: &str) -> Result<gui::present::PresentChoice, String> {
+    <gui::present::PresentChoice as clap::ValueEnum>::from_str(text.trim(), true)
+        .map_err(|_| format!("must be auto, fifo, mailbox or immediate, not {text:?}"))
+}
 
 fn validate_declared_option_keys(
     declared: &[MachineOptionInfo],
@@ -2062,6 +2072,9 @@ fn validate_app_config(config: &AppConfig) -> Result<(), String> {
         if settings.max_fps == Some(0) {
             return Err(format!("--config: [{name}].max_fps must be at least 1"));
         }
+        if let Some(text) = &settings.present_mode {
+            parse_present_mode(text).map_err(|e| format!("--config: [{name}].present_mode {e}"))?;
+        }
     }
     let sections = std::iter::once(("default".to_string(), &config.default)).chain(
         config
@@ -2280,6 +2293,18 @@ fn resolve_app_settings(
         .or(config.default.max_fps)
         .or_else(|| no_vsync.then_some(60));
 
+    // Same order again: the command line, the machine's section, `[default]`, then `auto`.
+    let present_mode = match args.present_mode {
+        Some(choice) => choice,
+        None => machine_settings
+            .and_then(|m| m.present_mode.as_deref())
+            .or(config.default.present_mode.as_deref())
+            .map(parse_present_mode)
+            .transpose()
+            .map_err(|e| format!("--config: present_mode {e}"))?
+            .unwrap_or_default(),
+    };
+
     let hotkeys = gui::hotkeys::Hotkeys::resolve(config, machine)?;
     let key_bindings =
         gui::keys::KeyBindings::resolve(config, machine, key_names, &hotkeys, keymaps)?;
@@ -2307,7 +2332,7 @@ fn resolve_app_settings(
         fullscreen,
         no_vsync,
         auto_run_file: None,
-        present_mode: args.present_mode,
+        present_mode,
         max_fps,
     })
 }
@@ -4081,6 +4106,38 @@ mod tests {
         toml_sets_fullscreen_vsync_and_max_fps_with_machine_over_default();
         vsync_off_in_toml_gets_the_same_60_fps_preset_as_the_flag();
         cli_flags_beat_the_toml_for_window_and_pacing();
+    }
+
+    #[test]
+    fn present_mode_comes_from_the_command_line_then_the_machine_then_default() {
+        use gui::present::PresentChoice as P;
+        let toml_text = r#"
+            [default]
+            present_mode = "fifo"
+
+            [machines.commodore-c64]
+            present_mode = "Immediate"
+        "#;
+        assert_eq!(
+            app_settings_for("", &[], "commodore-c64").present_mode,
+            P::Auto
+        );
+        let spectrum = app_settings_for(toml_text, &[], "sinclair-zx-spectrum");
+        assert_eq!(spectrum.present_mode, P::Fifo);
+        let c64 = app_settings_for(toml_text, &[], "commodore-c64");
+        assert_eq!(c64.present_mode, P::Immediate);
+        let flag = app_settings_for(toml_text, &["--present-mode", "mailbox"], "commodore-c64");
+        assert_eq!(flag.present_mode, P::Mailbox);
+    }
+
+    #[test]
+    fn app_config_rejects_an_unknown_present_mode() {
+        let bad = app_config::parse("[default]\npresent_mode = \"triple\"").unwrap();
+        let err = validate_app_config(&bad).unwrap_err();
+        assert!(
+            err.contains("present_mode") && err.contains("mailbox"),
+            "{err}"
+        );
     }
 
     #[test]
