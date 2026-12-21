@@ -25,6 +25,10 @@
     move.l  #$cd447e35,52(a0)
     move.l  #$3a902931,56(a0)
     move.l  #$9755d4c1,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60000,a2
     dc.w    $eec3
@@ -71,6 +75,10 @@
     move.l  #$1ef2a4f0,52(a0)
     move.l  #$be3edc0a,56(a0)
     move.l  #$552b82f6,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60054,a2
     dc.w    $43f0
@@ -119,6 +127,10 @@
     move.l  #$29e821a4,52(a0)
     move.l  #$855c3844,56(a0)
     move.l  #$d707107e,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $600a8,a2
     add.w   d1,6(a0)
@@ -164,6 +176,10 @@
     move.l  #$bd91a1b7,52(a0)
     move.l  #$83333218,56(a0)
     move.l  #$cf23cae8,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $600fc,a2
     dc.w    $edc3
@@ -210,6 +226,10 @@
     move.l  #$d77c96c0,52(a0)
     move.l  #$f18dd1ee,56(a0)
     move.l  #$ac512b01,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60150,a2
     dc.w    $43f0
@@ -258,6 +278,10 @@
     move.l  #$861e02ec,52(a0)
     move.l  #$6518093d,56(a0)
     move.l  #$cdaaac43,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $601a4,a2
     dc.w    $edd0
@@ -304,6 +328,10 @@
     move.l  #$d67393d6,52(a0)
     move.l  #$8c31406d,56(a0)
     move.l  #$80000001,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $601f8,a2
     dc.w    $ebd0
@@ -350,6 +378,10 @@
     move.l  #$03b96d91,52(a0)
     move.l  #$00000001,56(a0)
     move.l  #$ca357568,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $6024c,a2
     dc.w    $efd0
@@ -396,6 +428,10 @@
     move.l  #$106ee2ab,52(a0)
     move.l  #$e9d40f2b,56(a0)
     move.l  #$513dd1a6,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $602a0,a2
     dc.w    $4c41
@@ -442,6 +478,10 @@
     move.l  #$0a826695,52(a0)
     move.l  #$53c617eb,56(a0)
     move.l  #$2fd2f792,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $602f4,a2
     dc.w    $49c0
@@ -487,6 +527,10 @@
     move.l  #$9f9f80d0,52(a0)
     move.l  #$e83b3ab1,56(a0)
     move.l  #$f1878d5f,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60348,a2
     dc.w    $e8d0
@@ -533,6 +577,10 @@
     move.l  #$5add92d1,52(a0)
     move.l  #$947f8143,56(a0)
     move.l  #$23669676,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $6039c,a2
     dc.w    $4c41
@@ -579,6 +627,10 @@
     move.l  #$f8ec2d34,52(a0)
     move.l  #$a57b7700,56(a0)
     move.l  #$382f21e4,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $603f0,a2
     dc.w    $ebc3
@@ -625,6 +677,10 @@
     move.l  #$14fe7ebc,52(a0)
     move.l  #$ec9f6fbf,56(a0)
     move.l  #$0000ffff,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60444,a2
     dc.w    $eed0
@@ -671,6 +727,10 @@
     move.l  #$45f21e94,52(a0)
     move.l  #$4fa69611,56(a0)
     move.l  #$95f2ee55,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60498,a2
     dc.w    $43f0
@@ -719,6 +779,10 @@
     move.l  #$ad611a3e,52(a0)
     move.l  #$5b58796a,56(a0)
     move.l  #$c234472f,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $604ec,a2
     dc.w    $4c41
@@ -765,6 +829,10 @@
     move.l  #$9eba8775,52(a0)
     move.l  #$ab392034,56(a0)
     move.l  #$87ecbe86,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60540,a2
     clr.l   7(a0)
@@ -810,6 +878,10 @@
     move.l  #$6940776c,52(a0)
     move.l  #$dfbaaafa,56(a0)
     move.l  #$af5e490b,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60594,a2
     dc.w    $4c41
@@ -856,6 +928,10 @@
     move.l  #$e90c0722,52(a0)
     move.l  #$85f049fe,56(a0)
     move.l  #$a8a62175,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $605e8,a2
     dc.w    $43f0
@@ -904,6 +980,10 @@
     move.l  #$00007fff,52(a0)
     move.l  #$80000001,56(a0)
     move.l  #$00000001,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $6063c,a2
     dc.w    $ecd0
@@ -950,6 +1030,10 @@
     move.l  #$489cbaff,52(a0)
     move.l  #$766b5e3c,56(a0)
     move.l  #$8c09786b,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60690,a2
     dc.w    $4c01
@@ -996,6 +1080,10 @@
     move.l  #$a6f38e3e,52(a0)
     move.l  #$d708f3a0,56(a0)
     move.l  #$4dabb96d,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $606e4,a2
     dc.w    $4c01
@@ -1042,6 +1130,10 @@
     move.l  #$6db076bd,52(a0)
     move.l  #$9af865df,56(a0)
     move.l  #$b2b3d222,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60738,a2
     dc.w    $4c01
@@ -1088,6 +1180,10 @@
     move.l  #$500c48e1,52(a0)
     move.l  #$0a452b53,56(a0)
     move.l  #$206a985a,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $6078c,a2
     dc.w    $4c41
@@ -1114,7 +1210,7 @@
     move.l  60(a0),80(a2)
 ; case 24: DIVU.L d1,d2:d0
     move.l  #$ffffffff,d0
-    move.l  #$00000000,d1
+    move.l  #$00000001,d1
     move.l  #$0ee3bdcb,d2
     move.l  #$502e5056,d3
     lea     $50000,a0
@@ -1134,6 +1230,10 @@
     move.l  #$ec4c277b,52(a0)
     move.l  #$56b2a3e4,56(a0)
     move.l  #$8262cdc5,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $607e0,a2
     dc.w    $4c41
@@ -1180,6 +1280,10 @@
     move.l  #$519cd4cc,52(a0)
     move.l  #$5a450d23,56(a0)
     move.l  #$45cda949,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60834,a2
     dc.w    $4c01
@@ -1226,6 +1330,10 @@
     move.l  #$9927a8fd,52(a0)
     move.l  #$fad13805,56(a0)
     move.l  #$5727d740,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60888,a2
     dc.w    $4c41
@@ -1272,6 +1380,10 @@
     move.l  #$d8fe4338,52(a0)
     move.l  #$7c969920,56(a0)
     move.l  #$b5d4ce45,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $608dc,a2
     dc.w    $4c01
@@ -1318,6 +1430,10 @@
     move.l  #$ed421259,52(a0)
     move.l  #$6886663a,56(a0)
     move.l  #$94c05053,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60930,a2
     dc.w    $eed0
@@ -1364,6 +1480,10 @@
     move.l  #$6372099a,52(a0)
     move.l  #$74c6224f,56(a0)
     move.l  #$cdb4255d,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60984,a2
     dc.w    $43f0
@@ -1412,6 +1532,10 @@
     move.l  #$f837a7d6,52(a0)
     move.l  #$bc098fd8,56(a0)
     move.l  #$6b6cd23a,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $609d8,a2
     dc.w    $edd0
@@ -1458,6 +1582,10 @@
     move.l  #$12345678,52(a0)
     move.l  #$4cc3e668,56(a0)
     move.l  #$d7a6965b,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60a2c,a2
     dc.w    $eed0
@@ -1504,6 +1632,10 @@
     move.l  #$949eba96,52(a0)
     move.l  #$b1b536f9,56(a0)
     move.l  #$737c2ee5,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60a80,a2
     dc.w    $4c01
@@ -1550,6 +1682,10 @@
     move.l  #$c6170c37,52(a0)
     move.l  #$05221a0f,56(a0)
     move.l  #$d25c8062,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60ad4,a2
     move.l  d1,3(a0)
@@ -1595,6 +1731,10 @@
     move.l  #$ef0756b9,52(a0)
     move.l  #$b85544ca,56(a0)
     move.l  #$a36cbfa7,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60b28,a2
     dc.w    $43f0
@@ -1643,6 +1783,10 @@
     move.l  #$46453b16,52(a0)
     move.l  #$8bc3d38a,56(a0)
     move.l  #$051dcf52,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60b7c,a2
     dc.w    $eec3
@@ -1689,6 +1833,10 @@
     move.l  #$cd0dfb4b,52(a0)
     move.l  #$d9259496,56(a0)
     move.l  #$c4731c46,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60bd0,a2
     dc.w    $49c0
@@ -1734,6 +1882,10 @@
     move.l  #$79526c86,52(a0)
     move.l  #$3ec3afbe,56(a0)
     move.l  #$9f2dc62d,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60c24,a2
     dc.w    $ead0
@@ -1780,6 +1932,10 @@
     move.l  #$0e580ffe,52(a0)
     move.l  #$576c5be3,56(a0)
     move.l  #$ac4c09d3,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60c78,a2
     dc.w    $49c0
@@ -1825,6 +1981,10 @@
     move.l  #$6e96f9b8,52(a0)
     move.l  #$70cb730c,56(a0)
     move.l  #$661b8e26,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60ccc,a2
     move.w  d1,10(a0)
@@ -1870,6 +2030,10 @@
     move.l  #$8b4bae04,52(a0)
     move.l  #$cdc9fb5e,56(a0)
     move.l  #$3fdd8d5e,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60d20,a2
     dc.w    $4c41
@@ -1916,6 +2080,10 @@
     move.l  #$0b83c705,52(a0)
     move.l  #$fa646036,56(a0)
     move.l  #$84baed6f,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60d74,a2
     dc.w    $ebc3
@@ -1962,6 +2130,10 @@
     move.l  #$d847a872,52(a0)
     move.l  #$2cd71c4a,56(a0)
     move.l  #$c7d2d9b2,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60dc8,a2
     dc.w    $49c0
@@ -2007,6 +2179,10 @@
     move.l  #$13c01044,52(a0)
     move.l  #$27304c5f,56(a0)
     move.l  #$c943be93,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60e1c,a2
     dc.w    $4c01
@@ -2053,6 +2229,10 @@
     move.l  #$a228587a,52(a0)
     move.l  #$bea29cb9,56(a0)
     move.l  #$12345678,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60e70,a2
     dc.w    $ead0
@@ -2099,6 +2279,10 @@
     move.l  #$30549cc9,52(a0)
     move.l  #$9866ba58,56(a0)
     move.l  #$d8ebc32d,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60ec4,a2
     dc.w    $ebd0
@@ -2145,6 +2329,10 @@
     move.l  #$787b281c,52(a0)
     move.l  #$f605a1c1,56(a0)
     move.l  #$ef44b596,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60f18,a2
     dc.w    $4c01
@@ -2191,6 +2379,10 @@
     move.l  #$d24c91c6,52(a0)
     move.l  #$57670d2f,56(a0)
     move.l  #$9bdcc7f7,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60f6c,a2
     dc.w    $e8d0
@@ -2237,6 +2429,10 @@
     move.l  #$4bc9afd3,52(a0)
     move.l  #$dc009da5,56(a0)
     move.l  #$8423fa5b,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $60fc0,a2
     dc.w    $4c41
@@ -2283,6 +2479,10 @@
     move.l  #$f65ebffc,52(a0)
     move.l  #$74c472bb,56(a0)
     move.l  #$55bdab5f,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61014,a2
     dc.w    $4c01
@@ -2329,6 +2529,10 @@
     move.l  #$3001b914,52(a0)
     move.l  #$af347213,56(a0)
     move.l  #$9f80be13,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61068,a2
     dc.w    $4c01
@@ -2375,6 +2579,10 @@
     move.l  #$9b7d630d,52(a0)
     move.l  #$8a2a7057,56(a0)
     move.l  #$4257ae5b,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $610bc,a2
     dc.w    $43f0
@@ -2423,6 +2631,10 @@
     move.l  #$d2f3b53f,52(a0)
     move.l  #$ded0521e,56(a0)
     move.l  #$0cbbdbf0,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61110,a2
     add.l   d1,2(a0)
@@ -2468,6 +2680,10 @@
     move.l  #$12ff2249,52(a0)
     move.l  #$f0b60fc8,56(a0)
     move.l  #$32f0f6a9,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61164,a2
     dc.w    $49c0
@@ -2513,6 +2729,10 @@
     move.l  #$fffffffe,52(a0)
     move.l  #$82e66b1d,56(a0)
     move.l  #$80000000,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $611b8,a2
     dc.w    $ead0
@@ -2559,6 +2779,10 @@
     move.l  #$8e2a1e1a,52(a0)
     move.l  #$b3574c27,56(a0)
     move.l  #$73dfc87c,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $6120c,a2
     dc.w    $4c01
@@ -2605,6 +2829,10 @@
     move.l  #$ec2254d9,52(a0)
     move.l  #$9d903e47,56(a0)
     move.l  #$adccf8bd,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61260,a2
     dc.w    $ead0
@@ -2651,6 +2879,10 @@
     move.l  #$2abbfcc2,52(a0)
     move.l  #$752ac62a,56(a0)
     move.l  #$a517d182,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $612b4,a2
     dc.w    $4c41
@@ -2697,6 +2929,10 @@
     move.l  #$0000ffff,52(a0)
     move.l  #$00008000,56(a0)
     move.l  #$80000000,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61308,a2
     dc.w    $edd0
@@ -2743,6 +2979,10 @@
     move.l  #$fc3c8c87,52(a0)
     move.l  #$37b2c03e,56(a0)
     move.l  #$00010000,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $6135c,a2
     dc.w    $efd0
@@ -2789,6 +3029,10 @@
     move.l  #$65a2329d,52(a0)
     move.l  #$be9531b3,56(a0)
     move.l  #$dfbc323d,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $613b0,a2
     dc.w    $e9d0
@@ -2835,6 +3079,10 @@
     move.l  #$a516c874,52(a0)
     move.l  #$a98d2f22,56(a0)
     move.l  #$8bf17146,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61404,a2
     dc.w    $4c41
@@ -2881,6 +3129,10 @@
     move.l  #$236921e8,52(a0)
     move.l  #$fdcd9d48,56(a0)
     move.l  #$2b57c724,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61458,a2
     dc.w    $49c0
@@ -2926,6 +3178,10 @@
     move.l  #$4a6d4bfd,52(a0)
     move.l  #$c69f9da3,56(a0)
     move.l  #$d786916e,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $614ac,a2
     dc.w    $ead0
@@ -2972,6 +3228,10 @@
     move.l  #$db290098,52(a0)
     move.l  #$7a4ea707,56(a0)
     move.l  #$816a23d6,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61500,a2
     dc.w    $49c0
@@ -3017,6 +3277,10 @@
     move.l  #$4a245f3c,52(a0)
     move.l  #$2c94cdd2,56(a0)
     move.l  #$19ae9a17,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61554,a2
     dc.w    $ecc3
@@ -3063,6 +3327,10 @@
     move.l  #$52294e6c,52(a0)
     move.l  #$e7c1cd53,56(a0)
     move.l  #$9ea18ae9,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $615a8,a2
     dc.w    $49c0
@@ -3108,6 +3376,10 @@
     move.l  #$31a634b6,52(a0)
     move.l  #$12345678,56(a0)
     move.l  #$00000002,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $615fc,a2
     dc.w    $edd0
@@ -3154,6 +3426,10 @@
     move.l  #$79a51698,52(a0)
     move.l  #$07a2eca2,56(a0)
     move.l  #$876ef9a7,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61650,a2
     dc.w    $e9c3
@@ -3200,6 +3476,10 @@
     move.l  #$dc1afea1,52(a0)
     move.l  #$00008000,56(a0)
     move.l  #$e7e053d0,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $616a4,a2
     dc.w    $efd0
@@ -3246,6 +3526,10 @@
     move.l  #$d9196faf,52(a0)
     move.l  #$ac8c7168,56(a0)
     move.l  #$b4f056d9,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $616f8,a2
     dc.w    $4c41
@@ -3292,6 +3576,10 @@
     move.l  #$8f7bc2dc,52(a0)
     move.l  #$4c58dfb6,56(a0)
     move.l  #$645c7423,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $6174c,a2
     move.w  1(a0),d0
@@ -3337,6 +3625,10 @@
     move.l  #$65fff458,52(a0)
     move.l  #$7a372c3d,56(a0)
     move.l  #$c083db72,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $617a0,a2
     add.w   d1,7(a0)
@@ -3382,6 +3674,10 @@
     move.l  #$80000001,52(a0)
     move.l  #$00000002,56(a0)
     move.l  #$00000001,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $617f4,a2
     dc.w    $e8d0
@@ -3428,6 +3724,10 @@
     move.l  #$7980358d,52(a0)
     move.l  #$6c0284e9,56(a0)
     move.l  #$6fbf93ad,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61848,a2
     dc.w    $49c0
@@ -3473,6 +3773,10 @@
     move.l  #$7a44115a,52(a0)
     move.l  #$af49b138,56(a0)
     move.l  #$bb75fccd,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $6189c,a2
     dc.w    $43f0
@@ -3521,6 +3825,10 @@
     move.l  #$932f65c2,52(a0)
     move.l  #$1dae5000,56(a0)
     move.l  #$2d831168,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $618f0,a2
     dc.w    $eac3
@@ -3567,6 +3875,10 @@
     move.l  #$272cfe78,52(a0)
     move.l  #$8fabb41c,56(a0)
     move.l  #$b6d5e62c,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61944,a2
     dc.w    $4c01
@@ -3613,6 +3925,10 @@
     move.l  #$e06cb6e6,52(a0)
     move.l  #$53cbc0d4,56(a0)
     move.l  #$fcff9afa,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61998,a2
     dc.w    $ead0
@@ -3659,6 +3975,10 @@
     move.l  #$b4917fe0,52(a0)
     move.l  #$3605c5cd,56(a0)
     move.l  #$288844b6,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $619ec,a2
     move.l  d1,6(a0)
@@ -3704,6 +4024,10 @@
     move.l  #$4eda51a4,52(a0)
     move.l  #$439d24ad,56(a0)
     move.l  #$eba6fdb2,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61a40,a2
     move.l  d1,2(a0)
@@ -3749,6 +4073,10 @@
     move.l  #$395622a9,52(a0)
     move.l  #$236d5f0a,56(a0)
     move.l  #$100d805c,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61a94,a2
     clr.l   3(a0)
@@ -3794,6 +4122,10 @@
     move.l  #$e8d98d72,52(a0)
     move.l  #$eebd9991,56(a0)
     move.l  #$30d2b457,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61ae8,a2
     dc.w    $efd0
@@ -3840,6 +4172,10 @@
     move.l  #$0000ffff,52(a0)
     move.l  #$7e7f3700,56(a0)
     move.l  #$00008000,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61b3c,a2
     dc.w    $ebd0
@@ -3886,6 +4222,10 @@
     move.l  #$90c488f5,52(a0)
     move.l  #$159f41a5,56(a0)
     move.l  #$5319dae8,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61b90,a2
     dc.w    $4c01
@@ -3932,6 +4272,10 @@
     move.l  #$7468b866,52(a0)
     move.l  #$dfb6e02b,56(a0)
     move.l  #$57840c78,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61be4,a2
     move.l  1(a0),d0
@@ -3977,6 +4321,10 @@
     move.l  #$b7083f94,52(a0)
     move.l  #$60aa37e1,56(a0)
     move.l  #$69186975,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61c38,a2
     dc.w    $eac3
@@ -4023,6 +4371,10 @@
     move.l  #$87f664c2,52(a0)
     move.l  #$39bd3aa2,56(a0)
     move.l  #$43c57572,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61c8c,a2
     dc.w    $43f0
@@ -4071,6 +4423,10 @@
     move.l  #$7015c390,52(a0)
     move.l  #$1c4bd476,56(a0)
     move.l  #$56bfff0e,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61ce0,a2
     dc.w    $4c01
@@ -4117,6 +4473,10 @@
     move.l  #$d75e4495,52(a0)
     move.l  #$a00af562,56(a0)
     move.l  #$1d55ac92,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61d34,a2
     dc.w    $43f0
@@ -4165,6 +4525,10 @@
     move.l  #$7b623b24,52(a0)
     move.l  #$e67c861f,56(a0)
     move.l  #$5736de8a,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61d88,a2
     dc.w    $e9c3
@@ -4211,6 +4575,10 @@
     move.l  #$06cbf85a,52(a0)
     move.l  #$a12265c8,56(a0)
     move.l  #$b4eee231,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61ddc,a2
     dc.w    $4c01
@@ -4257,6 +4625,10 @@
     move.l  #$047b57e5,52(a0)
     move.l  #$02f22376,56(a0)
     move.l  #$ea37be8c,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61e30,a2
     dc.w    $4c01
@@ -4303,6 +4675,10 @@
     move.l  #$63623ab5,52(a0)
     move.l  #$80000000,56(a0)
     move.l  #$f8630dc3,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61e84,a2
     dc.w    $ecd0
@@ -4349,6 +4725,10 @@
     move.l  #$ca97dbdb,52(a0)
     move.l  #$cc18a763,56(a0)
     move.l  #$90aa293b,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61ed8,a2
     dc.w    $4c41
@@ -4395,6 +4775,10 @@
     move.l  #$b59b21ef,52(a0)
     move.l  #$7241e465,56(a0)
     move.l  #$182ad37f,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61f2c,a2
     dc.w    $4c41
@@ -4441,6 +4825,10 @@
     move.l  #$849cc16f,52(a0)
     move.l  #$cc242ecc,56(a0)
     move.l  #$7fffffff,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61f80,a2
     dc.w    $eed0
@@ -4487,6 +4875,10 @@
     move.l  #$cb7dfae6,52(a0)
     move.l  #$690eefca,56(a0)
     move.l  #$57d2a1dc,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $61fd4,a2
     dc.w    $4c01
@@ -4533,6 +4925,10 @@
     move.l  #$bb2071bc,52(a0)
     move.l  #$9647b81f,56(a0)
     move.l  #$35285955,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $62028,a2
     dc.w    $43f0
@@ -4581,6 +4977,10 @@
     move.l  #$4b6ceb63,52(a0)
     move.l  #$7f499940,56(a0)
     move.l  #$4c8cfdf8,60(a0)
+    move.l  #0,64(a0)
+    move.l  #0,68(a0)
+    move.l  #0,72(a0)
+    move.l  #0,76(a0)
     lea     $50020,a0
     lea     $6207c,a2
     clr.l   10(a0)
