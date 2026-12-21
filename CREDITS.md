@@ -95,6 +95,38 @@ textures rather than one fragment shader.
 The license note from the crt-pi entry above applies here too: the GPL-derived shader work is
 distributed under GPL-3.0-or-later with the rest of the project.
 
+## More libretro shader ports (`crt-easymode`, `crt-lottes`, `crt-caligari`, `crt-aperture`, `lcd3x`, `bicubic`, `pixellate`, 2026-12-20)
+
+Fresh WGSL ports of single-pass shaders from **libretro/slang-shaders**, read as references, with the upstream defaults baked
+in and `shader_intensity` / `scanline_intensity` scaling the mask and scanlines:
+
+- `crt-easymode` (EasyMode, GPL): `crt/shaders/crt-easymode.slang`
+- `crt-lottes` (Timothy Lottes' CRTS, public domain, adapted by hunterk): `crt/shaders/crt-lottes-fast.slang`
+- `crt-caligari` (caligari, ported by Hyllian, GPL v2 or later): `crt/shaders/crt-caligari.slang`
+- `crt-aperture` (GPL): `crt/shaders/crt-aperture.slang`
+- `lcd3x` (Gigaherz, public domain): `handheld/shaders/lcd3x.slang`
+- `bicubic` (Mitchell-Netravali with B = C = 0.33): `interpolation/shaders/bicubic.slang`
+- `pixellate`: `pixel-art-scaling/shaders/pixellate.slang`
+
+Second batch (same day, same approach; the hardware-bilinear reads of upstream are done by hand because the input is sampled
+unfiltered): `lcd1x` (jdgleaver after Gigaherz, GPL v2 or later), `zfast-lcd` (Greg Hogan, GPL v2 or later), `dot` (Themaister, public
+domain), `smootheststep` (after Inigo Quilez), `smuberstep`, `controlled-sharpness`, `sharp-bilinear-scanlines` (rsn8887 after
+TheMaister, public domain), `aa-shader-4` and `advanced-aa` (guest(r), GPL v2 or later), from `handheld/shaders`,
+`pixel-art-scaling/shaders` and `anti-aliasing/shaders`.
+
+Third batch (2026-12-20): the edge-directed pixel-art scalers `scale2x`, `scale2xplus`, `epx`, `scale3x` (libretro
+`edge-smoothing/scalenx`, GPL), `sabr` (Joshua Street, `edge-smoothing/sabr/shaders/sabr-v3.0.slang`, GPL v2 or later) and `xbr-lv2`
+(Hyllian, `edge-smoothing/xbr/shaders/xbr-lv2-standalone.slang`, MIT licence: the copyright and permission notice is kept in the shader's header). They are the single-pass forms: a scaler that decides each output pixel from the
+source texel under it gives the same picture as the upstream chain's integer-scale pass followed by the display scaler.
+
+Multi-pass presets (2026-12-20): `smaa` (`assets/shaders/smaa-*.wgsl`, `smaa.toml`; SMAA by Jorge Jimenez, Jose I. Echevarria, Belen
+Masia, Fernando Navarro and Diego Gutierrez, MIT licence, <https://github.com/iryoku/smaa>; the libretro passes and the AreaTex and
+SearchTex tables in `anti-aliasing/shaders/smaa/` are Unlicense / the original authors') and `crt-hyllian` (`crt-hyllian-*.wgsl`,
+`crt-hyllian.toml`; Hyllian, MIT licence, with the Sony Wega 29FA310 colour table from `crt/shaders/hyllian/support/LUT/`; the glow, the
+curvature and the dot and slot masks of the upstream chain are not ported). The notices are in the shaders' headers.
+
+The GPL-derived ones are distributed under GPL-3.0-or-later with the rest of the project (see the crt-pi entry).
+
 ## Smooth-upscale shader (`assets/shaders/sharp-bilinear.wgsl`, 2026-09-20)
 
 Not a literal port -- `sharp-bilinear.wgsl` is a plain hand-rolled 4-tap

@@ -7,8 +7,9 @@
 //! the picture on screen. The bindings every pass shader can use are in `assets/shaders/README` (and in `gui::video`).
 //!
 //! `--shader` takes
-//! * a bundled name: `passthrough`, `crt`, `scanlines`, `sharp-bilinear`, `crt-geom`, `zfast-crt`, `crt-potato` (one pass each)
-//!   or `crt-bloom` (four passes);
+//! * a bundled name: `passthrough`, `crt`, `scanlines`, `sharp-bilinear`, `crt-geom`, `zfast-crt`, `crt-potato`, `crt-easymode`, `crt-lottes`, `crt-caligari`, `crt-aperture`, `lcd3x`, `bicubic`,
+//!   `pixellate`, `lcd1x`, `zfast-lcd`, `dot`, `smootheststep`, `smuberstep`, `controlled-sharpness`,
+//!   `sharp-bilinear-scanlines`, `aa-shader-4`, `advanced-aa` (one pass each) or `crt-bloom` (four passes);
 //! * a path to a `.toml` preset (`[[pass]]` and `[[texture]]` tables, see `PresetFile`);
 //! * a path to a `.wgsl` file: a one-pass preset.
 
@@ -23,14 +24,49 @@ const SHARP_BILINEAR: &str = include_str!("../../../../assets/shaders/sharp-bili
 const CRT_GEOM: &str = include_str!("../../../../assets/shaders/crt-geom.wgsl");
 const ZFAST_CRT: &str = include_str!("../../../../assets/shaders/zfast-crt.wgsl");
 const CRT_POTATO: &str = include_str!("../../../../assets/shaders/crt-potato.wgsl");
+const CRT_EASYMODE: &str = include_str!("../../../../assets/shaders/crt-easymode.wgsl");
+const CRT_LOTTES: &str = include_str!("../../../../assets/shaders/crt-lottes.wgsl");
+const CRT_CALIGARI: &str = include_str!("../../../../assets/shaders/crt-caligari.wgsl");
+const CRT_APERTURE: &str = include_str!("../../../../assets/shaders/crt-aperture.wgsl");
+const LCD3X: &str = include_str!("../../../../assets/shaders/lcd3x.wgsl");
+const BICUBIC: &str = include_str!("../../../../assets/shaders/bicubic.wgsl");
+const PIXELLATE: &str = include_str!("../../../../assets/shaders/pixellate.wgsl");
+const LCD1X: &str = include_str!("../../../../assets/shaders/lcd1x.wgsl");
+const ZFAST_LCD: &str = include_str!("../../../../assets/shaders/zfast-lcd.wgsl");
+const DOT: &str = include_str!("../../../../assets/shaders/dot.wgsl");
+const SMOOTHESTSTEP: &str = include_str!("../../../../assets/shaders/smootheststep.wgsl");
+const SMUBERSTEP: &str = include_str!("../../../../assets/shaders/smuberstep.wgsl");
+const CONTROLLED_SHARPNESS: &str =
+    include_str!("../../../../assets/shaders/controlled-sharpness.wgsl");
+const SHARP_BILINEAR_SCANLINES: &str =
+    include_str!("../../../../assets/shaders/sharp-bilinear-scanlines.wgsl");
+const AA_SHADER_4: &str = include_str!("../../../../assets/shaders/aa-shader-4.wgsl");
+const ADVANCED_AA: &str = include_str!("../../../../assets/shaders/advanced-aa.wgsl");
+const SCALE2X: &str = include_str!("../../../../assets/shaders/scale2x.wgsl");
+const SCALE2XPLUS: &str = include_str!("../../../../assets/shaders/scale2xplus.wgsl");
+const EPX: &str = include_str!("../../../../assets/shaders/epx.wgsl");
+const SCALE3X: &str = include_str!("../../../../assets/shaders/scale3x.wgsl");
+const SABR: &str = include_str!("../../../../assets/shaders/sabr.wgsl");
+const XBR_LV2: &str = include_str!("../../../../assets/shaders/xbr-lv2.wgsl");
 const BLOOM_PREFILTER: &str = include_str!("../../../../assets/shaders/bloom-prefilter.wgsl");
 const BLUR_H: &str = include_str!("../../../../assets/shaders/blur-h.wgsl");
 const BLUR_V: &str = include_str!("../../../../assets/shaders/blur-v.wgsl");
 const CRT_BLOOM: &str = include_str!("../../../../assets/shaders/crt-bloom.wgsl");
 const CRT_BLOOM_PRESET: &str = include_str!("../../../../assets/shaders/crt-bloom.toml");
+const SMAA_EDGES: &str = include_str!("../../../../assets/shaders/smaa-edges.wgsl");
+const SMAA_WEIGHTS: &str = include_str!("../../../../assets/shaders/smaa-weights.wgsl");
+const SMAA_BLEND: &str = include_str!("../../../../assets/shaders/smaa-blend.wgsl");
+const CRT_HYLLIAN_LUT: &str = include_str!("../../../../assets/shaders/crt-hyllian-lut.wgsl");
+const CRT_HYLLIAN_BEAM: &str = include_str!("../../../../assets/shaders/crt-hyllian-beam.wgsl");
+const CRT_HYLLIAN_MASK: &str = include_str!("../../../../assets/shaders/crt-hyllian-mask.wgsl");
+const CRT_HYLLIAN_PRESET: &str = include_str!("../../../../assets/shaders/crt-hyllian.toml");
+const CRT_HYLLIAN_LUT_PNG: &[u8] = include_bytes!("../../../../assets/shaders/crt-hyllian-lut.png");
+const SMAA_PRESET: &str = include_str!("../../../../assets/shaders/smaa.toml");
+const SMAA_AREA_PNG: &[u8] = include_bytes!("../../../../assets/shaders/smaa-area.png");
+const SMAA_SEARCH_PNG: &[u8] = include_bytes!("../../../../assets/shaders/smaa-search.png");
 
 /// The bundled presets, in the order `shader_next`/`shader_prev` cycle through them.
-pub(crate) const BUNDLED: [&str; 8] = [
+pub(crate) const BUNDLED: [&str; 32] = [
     "passthrough",
     "crt",
     "scanlines",
@@ -38,6 +74,30 @@ pub(crate) const BUNDLED: [&str; 8] = [
     "crt-geom",
     "zfast-crt",
     "crt-potato",
+    "crt-easymode",
+    "crt-lottes",
+    "crt-caligari",
+    "crt-aperture",
+    "lcd3x",
+    "bicubic",
+    "pixellate",
+    "lcd1x",
+    "zfast-lcd",
+    "dot",
+    "smootheststep",
+    "smuberstep",
+    "controlled-sharpness",
+    "sharp-bilinear-scanlines",
+    "aa-shader-4",
+    "advanced-aa",
+    "scale2x",
+    "scale2xplus",
+    "epx",
+    "scale3x",
+    "sabr",
+    "xbr-lv2",
+    "smaa",
+    "crt-hyllian",
     "crt-bloom",
 ];
 
@@ -51,10 +111,58 @@ fn bundled_shader(name: &str) -> Option<&'static str> {
         "crt-geom" => CRT_GEOM,
         "zfast-crt" => ZFAST_CRT,
         "crt-potato" => CRT_POTATO,
+        "crt-easymode" => CRT_EASYMODE,
+        "crt-lottes" => CRT_LOTTES,
+        "crt-caligari" => CRT_CALIGARI,
+        "crt-aperture" => CRT_APERTURE,
+        "lcd3x" => LCD3X,
+        "bicubic" => BICUBIC,
+        "pixellate" => PIXELLATE,
+        "lcd1x" => LCD1X,
+        "zfast-lcd" => ZFAST_LCD,
+        "dot" => DOT,
+        "smootheststep" => SMOOTHESTSTEP,
+        "smuberstep" => SMUBERSTEP,
+        "controlled-sharpness" => CONTROLLED_SHARPNESS,
+        "sharp-bilinear-scanlines" => SHARP_BILINEAR_SCANLINES,
+        "aa-shader-4" => AA_SHADER_4,
+        "advanced-aa" => ADVANCED_AA,
+        "scale2x" => SCALE2X,
+        "scale2xplus" => SCALE2XPLUS,
+        "epx" => EPX,
+        "scale3x" => SCALE3X,
+        "sabr" => SABR,
+        "xbr-lv2" => XBR_LV2,
+        "smaa-edges" => SMAA_EDGES,
+        "smaa-weights" => SMAA_WEIGHTS,
+        "smaa-blend" => SMAA_BLEND,
+        "crt-hyllian-lut" => CRT_HYLLIAN_LUT,
+        "crt-hyllian-beam" => CRT_HYLLIAN_BEAM,
+        "crt-hyllian-mask" => CRT_HYLLIAN_MASK,
         "bloom-prefilter" => BLOOM_PREFILTER,
         "blur-h" => BLUR_H,
         "blur-v" => BLUR_V,
         "crt-bloom" => CRT_BLOOM,
+        _ => return None,
+    })
+}
+
+/// The bundled presets that are chains (a `.toml` text), by name.
+fn bundled_preset(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "crt-bloom" => CRT_BLOOM_PRESET,
+        "smaa" => SMAA_PRESET,
+        "crt-hyllian" => CRT_HYLLIAN_PRESET,
+        _ => return None,
+    })
+}
+
+/// A texture file the bundled presets name.
+fn bundled_texture(path: &str) -> Option<&'static [u8]> {
+    Some(match path {
+        "smaa-area.png" => SMAA_AREA_PNG,
+        "smaa-search.png" => SMAA_SEARCH_PNG,
+        "crt-hyllian-lut.png" => CRT_HYLLIAN_LUT_PNG,
         _ => return None,
     })
 }
@@ -102,6 +210,8 @@ pub(crate) struct ResolvedPass {
     pub(crate) height: u32,
     pub(crate) filter: Filter,
     pub(crate) aux: Aux,
+    /// A second extra texture (bindings 7 and 8), for passes that read two (SMAA's blend weights read two lookup tables).
+    pub(crate) aux2: Aux,
 }
 
 /// A texture a preset loads (RGBA, 8 bits a channel).
@@ -111,6 +221,8 @@ pub(crate) struct ResolvedTexture {
     pub(crate) width: u32,
     pub(crate) height: u32,
     pub(crate) rgba: Vec<u8>,
+    /// Data, not colour: the bytes are read as they are (no sRGB decoding), as a lookup table or a distance map needs.
+    pub(crate) raw: bool,
 }
 
 /// A preset ready to run.
@@ -133,6 +245,7 @@ impl ResolvedPreset {
                 height: 0,
                 filter: Filter::Linear,
                 aux: Aux::None,
+                aux2: Aux::None,
             }],
             textures: Vec::new(),
         }
@@ -152,8 +265,8 @@ struct PresetFile {
 
 /// `[[pass]]`: `shader` is a bundled shader name or a `.wgsl` path (relative to the preset); `scale_type` is `source` (default),
 /// `viewport` or `absolute` (with `width` and `height`); `scale` multiplies the source or viewport size (default 1);
-/// `filter` (`linear` default or `nearest`) is how the next pass samples this pass's output; `aux` is `pass<N>` (an earlier pass,
-/// counted from 0) or the `name` of a `[[texture]]`.
+/// `filter` (`linear` default or `nearest`) is how the next pass samples this pass's output; `aux` and `aux2` are `pass<N>` (an earlier
+/// pass, counted from 0) or the `name` of a `[[texture]]`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PassFile {
@@ -166,6 +279,8 @@ struct PassFile {
     #[serde(default)]
     filter: Filter,
     aux: Option<String>,
+    /// A second extra texture, named like `aux`.
+    aux2: Option<String>,
 }
 
 /// `[[texture]]`: a PNG (path relative to the preset) a pass can read as `aux`.
@@ -174,10 +289,43 @@ struct PassFile {
 struct TextureFile {
     name: String,
     path: String,
+    /// `true`: the pixels are data (a lookup table), read as they are instead of as sRGB colour.
+    #[serde(default)]
+    raw: bool,
 }
 
 /// The largest side an intermediate image may have.
 const MAX_SIDE: u32 = 8192;
+
+/// `aux` / `aux2` of a pass: nothing, an earlier pass (`passN`) or a `[[texture]]` by name.
+fn parse_aux(
+    value: Option<&str>,
+    index: usize,
+    textures: &[ResolvedTexture],
+    at: &str,
+    key: &str,
+) -> Result<Aux, String> {
+    Ok(match value {
+        None | Some("") | Some("none") => Aux::None,
+        Some(text) => match text
+            .strip_prefix("pass")
+            .and_then(|n| n.parse::<usize>().ok())
+        {
+            Some(n) if n < index => Aux::Pass(n),
+            Some(n) => {
+                return Err(format!("{at}: {key} \"pass{n}\" is not an earlier pass"));
+            }
+            None => match textures.iter().position(|t| t.name == text) {
+                Some(i) => Aux::Texture(i),
+                None => {
+                    return Err(format!(
+                        "{at}: {key} \"{text}\" is neither passN nor a [[texture]] name"
+                    ));
+                }
+            },
+        },
+    })
+}
 
 fn resolve_preset(text: &str, dir: Option<&Path>, origin: &str) -> Result<ResolvedPreset, String> {
     let file: PresetFile = toml::from_str(text).map_err(|e| format!("{origin}: {e}"))?;
@@ -190,13 +338,16 @@ fn resolve_preset(text: &str, dir: Option<&Path>, origin: &str) -> Result<Resolv
             return Err(format!("{origin}: texture \"{}\" is listed twice", t.name));
         }
         let path = dir.map_or_else(|| Path::new(&t.path).to_path_buf(), |d| d.join(&t.path));
-        let bytes = std::fs::read(&path).map_err(|e| {
-            format!(
-                "{origin}: texture \"{}\": failed to read {}: {e}",
-                t.name,
-                path.display()
-            )
-        })?;
+        let bytes = match dir.is_none().then(|| bundled_texture(&t.path)).flatten() {
+            Some(bytes) => bytes.to_vec(),
+            None => std::fs::read(&path).map_err(|e| {
+                format!(
+                    "{origin}: texture \"{}\": failed to read {}: {e}",
+                    t.name,
+                    path.display()
+                )
+            })?,
+        };
         let (width, height, rgba) = super::bezel::decode_png(&bytes)
             .map_err(|e| format!("{origin}: texture \"{}\": {e}", t.name))?;
         textures.push(ResolvedTexture {
@@ -204,6 +355,7 @@ fn resolve_preset(text: &str, dir: Option<&Path>, origin: &str) -> Result<Resolv
             width,
             height,
             rgba,
+            raw: t.raw,
         });
     }
     let mut passes = Vec::new();
@@ -239,26 +391,8 @@ fn resolve_preset(text: &str, dir: Option<&Path>, origin: &str) -> Result<Resolv
             }
             _ => (0, 0),
         };
-        let aux = match p.aux.as_deref() {
-            None | Some("") | Some("none") => Aux::None,
-            Some(text) => match text
-                .strip_prefix("pass")
-                .and_then(|n| n.parse::<usize>().ok())
-            {
-                Some(n) if n < index => Aux::Pass(n),
-                Some(n) => {
-                    return Err(format!("{at}: aux \"pass{n}\" is not an earlier pass"));
-                }
-                None => match textures.iter().position(|t| t.name == text) {
-                    Some(i) => Aux::Texture(i),
-                    None => {
-                        return Err(format!(
-                            "{at}: aux \"{text}\" is neither passN nor a [[texture]] name"
-                        ));
-                    }
-                },
-            },
-        };
+        let aux = parse_aux(p.aux.as_deref(), index, &textures, &at, "aux")?;
+        let aux2 = parse_aux(p.aux2.as_deref(), index, &textures, &at, "aux2")?;
         passes.push(ResolvedPass {
             wgsl,
             scale_type: p.scale_type,
@@ -267,6 +401,7 @@ fn resolve_preset(text: &str, dir: Option<&Path>, origin: &str) -> Result<Resolv
             height,
             filter: p.filter,
             aux,
+            aux2,
         });
     }
     Ok(ResolvedPreset {
@@ -279,8 +414,8 @@ fn resolve_preset(text: &str, dir: Option<&Path>, origin: &str) -> Result<Resolv
 /// The bundled preset or the file `selector` names (`None` is `passthrough`).
 pub(crate) fn resolve(selector: Option<&str>) -> Result<ResolvedPreset, String> {
     let selector = selector.unwrap_or("passthrough");
-    if selector == "crt-bloom" {
-        return resolve_preset(CRT_BLOOM_PRESET, None, "crt-bloom");
+    if let Some(text) = bundled_preset(selector) {
+        return resolve_preset(text, None, selector);
     }
     if let Some(text) = bundled_shader(selector) {
         return Ok(ResolvedPreset::single(selector, text.to_string()));
@@ -334,7 +469,7 @@ mod tests {
 
     #[test]
     fn the_single_pass_shaders_are_one_pass() {
-        for name in &BUNDLED[..7] {
+        for name in BUNDLED.iter().filter(|n| bundled_preset(n).is_none()) {
             assert_eq!(resolve(Some(name)).unwrap().passes.len(), 1, "{name}");
         }
         assert_eq!(resolve(None).unwrap().name, "passthrough");
@@ -360,6 +495,32 @@ mod tests {
             CRT_BLOOM.contains("@binding(3)"),
             "the composite reads the original"
         );
+    }
+
+    #[test]
+    fn a_pass_can_read_two_extra_textures() {
+        let dir = temp_dir("aux2");
+        let mut png = Vec::new();
+        {
+            let mut enc = png::Encoder::new(&mut png, 1, 1);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            enc.write_header()
+                .unwrap()
+                .write_image_data(&[1, 2, 3, 255])
+                .unwrap();
+        }
+        std::fs::write(dir.join("lut.png"), &png).unwrap();
+        let text = "[[texture]]\nname = \"lut\"\npath = \"lut.png\"\n[[pass]]\nshader = \"crt\"\n\
+                    [[pass]]\nshader = \"crt\"\naux = \"pass0\"\naux2 = \"lut\"\n";
+        let preset = resolve_preset(text, Some(&dir), "t").unwrap();
+        assert_eq!(preset.passes[1].aux, Aux::Pass(0));
+        assert_eq!(preset.passes[1].aux2, Aux::Texture(0));
+        assert_eq!(preset.passes[0].aux2, Aux::None);
+        let bad =
+            resolve_preset("[[pass]]\nshader = \"crt\"\naux2 = \"pass3\"", None, "t").unwrap_err();
+        assert!(bad.contains("aux2"), "{bad}");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     fn temp_dir(tag: &str) -> std::path::PathBuf {

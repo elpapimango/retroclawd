@@ -1,0 +1,26 @@
+# smaa: Subpixel Morphological Anti-Aliasing (Jimenez et al.), three passes after libretro's `anti-aliasing/smaa` preset.
+# Pass 0 finds the edges, pass 1 turns them into blending weights with two lookup tables (read raw), pass 2 blends the picture.
+name = "smaa"
+
+[[texture]]
+name = "area"
+path = "smaa-area.png"
+raw = true
+
+[[texture]]
+name = "search"
+path = "smaa-search.png"
+raw = true
+
+[[pass]]
+shader = "smaa-edges"
+filter = "linear"
+
+[[pass]]
+shader = "smaa-weights"
+filter = "linear"
+aux = "area"
+aux2 = "search"
+
+[[pass]]
+shader = "smaa-blend"

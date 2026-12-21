@@ -144,6 +144,7 @@ struct Pass {
     absolute: UVec2,
     filter: Filter,
     aux: Aux,
+    aux2: Aux,
 }
 
 struct Source {
@@ -297,6 +298,8 @@ impl Gfx {
                 sampler_entry(4),
                 texture_entry(5),
                 sampler_entry(6),
+                texture_entry(7),
+                sampler_entry(8),
             ],
         });
         let pass_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -464,7 +467,22 @@ impl Gfx {
         let textures: Vec<wgpu::TextureView> = preset
             .textures
             .iter()
-            .map(|t| make_texture(&self.device, &self.queue, t.width, t.height, &t.rgba, false).1)
+            .map(|t| {
+                let format = if t.raw {
+                    wgpu::TextureFormat::Rgba8Unorm
+                } else {
+                    TEXTURE_FORMAT
+                };
+                make_texture_in(
+                    &self.device,
+                    &self.queue,
+                    t.width,
+                    t.height,
+                    &t.rgba,
+                    format,
+                )
+                .1
+            })
             .collect();
         let count = preset.passes.len();
         let mut passes: Vec<Pass> = Vec::with_capacity(count);
@@ -525,6 +543,7 @@ impl Gfx {
                 absolute: UVec2::new(pass.width, pass.height),
                 filter: pass.filter,
                 aux: pass.aux,
+                aux2: pass.aux2,
             });
         }
         self.preset_textures = textures;
@@ -629,20 +648,8 @@ impl Gfx {
                 self.sampler_for(before.filter),
             )
         };
-        let (aux_view, aux_sampler) = match pass.aux {
-            Aux::None => (&self.fallback, &self.nearest),
-            Aux::Pass(n) => match self.passes.get(n) {
-                Some(p) => (
-                    p.target.as_ref().map_or(&self.fallback, |t| &t.view),
-                    self.sampler_for(p.filter),
-                ),
-                None => (&self.fallback, &self.nearest),
-            },
-            Aux::Texture(n) => (
-                self.preset_textures.get(n).unwrap_or(&self.fallback),
-                &self.linear,
-            ),
-        };
+        let (aux_view, aux_sampler) = self.aux_binding(pass.aux);
+        let (aux2_view, aux2_sampler) = self.aux_binding(pass.aux2);
         self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("pass"),
             layout: &self.pass_layout,
@@ -675,8 +682,34 @@ impl Gfx {
                     binding: 6,
                     resource: wgpu::BindingResource::Sampler(aux_sampler),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 7,
+                    resource: wgpu::BindingResource::TextureView(aux2_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 8,
+                    resource: wgpu::BindingResource::Sampler(aux2_sampler),
+                },
             ],
         })
+    }
+
+    /// The view and sampler an `aux` / `aux2` setting names (a black pixel when there is none).
+    fn aux_binding(&self, aux: Aux) -> (&wgpu::TextureView, &wgpu::Sampler) {
+        match aux {
+            Aux::None => (&self.fallback, &self.nearest),
+            Aux::Pass(n) => match self.passes.get(n) {
+                Some(p) => (
+                    p.target.as_ref().map_or(&self.fallback, |t| &t.view),
+                    self.sampler_for(p.filter),
+                ),
+                None => (&self.fallback, &self.nearest),
+            },
+            Aux::Texture(n) => (
+                self.preset_textures.get(n).unwrap_or(&self.fallback),
+                &self.linear,
+            ),
+        }
     }
 
     /// The shader intensities can be changed while running.
@@ -956,6 +989,17 @@ fn make_texture(
     rgba: &[u8],
     _render_target: bool,
 ) -> (wgpu::Texture, wgpu::TextureView) {
+    make_texture_in(device, queue, width, height, rgba, TEXTURE_FORMAT)
+}
+
+fn make_texture_in(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    width: u32,
+    height: u32,
+    rgba: &[u8],
+    format: wgpu::TextureFormat,
+) -> (wgpu::Texture, wgpu::TextureView) {
     let texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("image"),
         size: wgpu::Extent3d {
@@ -966,7 +1010,7 @@ fn make_texture(
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        format: TEXTURE_FORMAT,
+        format,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
     });
