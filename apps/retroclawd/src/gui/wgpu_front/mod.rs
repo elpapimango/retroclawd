@@ -6,6 +6,7 @@
 //! its start-up keys (`gui::autorun`).
 
 mod gfx;
+mod mouse;
 mod pads;
 mod sound;
 mod text;
@@ -22,7 +23,7 @@ use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::event::{DeviceEvent, DeviceId, ElementState, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{Key, PhysicalKey};
-use winit::window::{Fullscreen, Window, WindowId};
+use winit::window::{CustomCursor, Fullscreen, Window, WindowId};
 
 use super::audio_core::AudioControl;
 use super::autorun::AutoRunState;
@@ -202,6 +203,9 @@ pub(crate) fn run_gui(
         prompt: PromptRes::new(prompt_rx),
         toast: ToastRes::new(handle.messages.clone()),
         mouse_motion: (0.0, 0.0),
+        mouse_capture: app_settings.mouse_capture,
+        captured: false,
+        blank_cursor: None,
         mouse_wheel: 0,
         mouse_buttons: ButtonInput::default(),
         preset: Some(app_settings.preset),
@@ -273,7 +277,13 @@ struct Player {
     dialogs: FileDialogs,
     prompt: PromptRes,
     toast: ToastRes,
+    /// Host travel not sent yet, in the machine's mouse counts.
     mouse_motion: (f64, f64),
+    /// The machine has a mouse: its motion and buttons come only from a captured pointer.
+    mouse_capture: bool,
+    captured: bool,
+    /// The pointer image while captured.
+    blank_cursor: Option<CustomCursor>,
     mouse_wheel: i32,
     mouse_buttons: ButtonInput<MouseButton>,
     /// The preset to build the chain from at the next frame.
@@ -390,6 +400,10 @@ impl Player {
             Err(e) => eprintln!("no sound: {e}"),
         }
         self.apply_preset();
+        if self.mouse_capture {
+            self.blank_cursor = mouse::blank_cursor(event_loop);
+            self.toast.push("Click to capture the mouse");
+        }
         Ok(())
     }
 
@@ -436,6 +450,7 @@ impl Player {
         self.poll_pads();
 
         if self.dialogs.is_busy() {
+            self.release_mouse();
             // a file dialog (or its question) is open: nothing typed meanwhile triggers a hotkey or reaches the machine
             self.hotkey_state.swallow_all(&self.keyboard);
             self.pad_triggers.triggers.clear();
@@ -592,13 +607,56 @@ impl Player {
         }
     }
 
+    fn capture_mouse(&mut self) {
+        let Some(window) = &self.window else {
+            return;
+        };
+        if !mouse::capture(window, self.blank_cursor.as_ref()) {
+            return;
+        }
+        self.captured = true;
+        self.mouse_motion = (0.0, 0.0);
+        let message = match self.hotkeys.chords_for(Action::ReleaseMouse).first() {
+            Some(chord) => format!("Mouse captured: {} releases it", chord.to_text()),
+            None => "Mouse captured".to_string(),
+        };
+        self.toast.push(message);
+    }
+
+    fn release_mouse(&mut self) {
+        if !std::mem::take(&mut self.captured) {
+            return;
+        }
+        if let Some(window) = &self.window {
+            mouse::release(window);
+        }
+        // the machine sees the buttons come up
+        self.mouse_buttons.release_all();
+    }
+
+    /// Adds host travel in physical pixels. A machine with a mouse gets it only while captured, scaled to the picture; the
+    /// others (a paddle or a light gun behind the host's mouse) get it as it comes.
+    fn travel(&mut self, dx: f64, dy: f64) {
+        let (sx, sy) = if !self.mouse_capture {
+            (1.0, 1.0)
+        } else if self.captured {
+            let (picture, _) = self.picture_rects();
+            (
+                mouse::counts_per_pixel(self.base.0, picture.w),
+                mouse::counts_per_pixel(self.base.1, picture.h),
+            )
+        } else {
+            return;
+        };
+        self.mouse_motion.0 += dx * sx;
+        self.mouse_motion.1 += dy * sy;
+    }
+
     fn send_mouse(&mut self) {
-        let (dx, dy) = std::mem::take(&mut self.mouse_motion);
-        if dx != 0.0 || dy != 0.0 {
-            let _ = self.mouse_tx.send(MouseEvent::Motion {
-                dx: dx.clamp(f64::from(i8::MIN), f64::from(i8::MAX)) as i8,
-                dy: dy.clamp(f64::from(i8::MIN), f64::from(i8::MAX)) as i8,
-            });
+        let dx = mouse::take_counts(&mut self.mouse_motion.0);
+        let dy = mouse::take_counts(&mut self.mouse_motion.1);
+        if dx != 0 || dy != 0 {
+            let _ = self.mouse_tx.send(MouseEvent::Motion { dx, dy });
         }
         let wheel = std::mem::take(&mut self.mouse_wheel);
         if wheel != 0 {
@@ -662,6 +720,7 @@ impl Player {
                 }
             }
             Trigger::Pressed(Action::Quit) => event_loop.exit(),
+            Trigger::Pressed(Action::ReleaseMouse) => self.release_mouse(),
             Trigger::Pressed(Action::Mute) => {
                 let message = if self.audio.toggle_mute() {
                     "Sound muted".to_string()
@@ -764,6 +823,7 @@ impl ApplicationHandler for Player {
             WindowEvent::KeyboardInput { event, .. } => self.key_event(&event),
             WindowEvent::Focused(focused) => {
                 if !focused {
+                    self.release_mouse();
                     self.keyboard.release_all();
                     self.mouse_buttons.release_all();
                 }
@@ -778,9 +838,22 @@ impl ApplicationHandler for Player {
                     winit::event::MouseButton::Forward => MouseButton::Forward,
                     winit::event::MouseButton::Other(n) => MouseButton::Other(n),
                 };
+                // on a machine with a mouse, the click that captures it and any click while free stay with the host
+                if self.mouse_capture && !self.captured && state == ElementState::Pressed {
+                    if button == MouseButton::Left && !self.dialogs.is_busy() {
+                        self.capture_mouse();
+                    }
+                    return;
+                }
                 match state {
                     ElementState::Pressed => self.mouse_buttons.press(button),
                     ElementState::Released => self.mouse_buttons.release(button),
+                }
+            }
+            WindowEvent::CursorMoved { position, .. } if mouse::FROM_POINTER && self.captured => {
+                if let Some(window) = &self.window {
+                    let (dx, dy) = mouse::pointer_travel(window, position);
+                    self.travel(dx, dy);
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => {
@@ -797,9 +870,10 @@ impl ApplicationHandler for Player {
     }
 
     fn device_event(&mut self, _event_loop: &ActiveEventLoop, _id: DeviceId, event: DeviceEvent) {
-        if let DeviceEvent::MouseMotion { delta } = event {
-            self.mouse_motion.0 += delta.0;
-            self.mouse_motion.1 += delta.1;
+        if let DeviceEvent::MouseMotion { delta } = event
+            && !(mouse::FROM_POINTER && self.mouse_capture)
+        {
+            self.travel(delta.0, delta.1);
         }
     }
 
