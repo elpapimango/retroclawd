@@ -307,7 +307,9 @@ impl Player {
         let mut attributes = Window::default_attributes()
             .with_title("retroclawd")
             .with_inner_size(LogicalSize::new(size.x, size.y))
-            .with_window_icon(window_icon());
+            .with_window_icon(window_icon(include_bytes!(
+                "../../../../../assets/icon-64.png"
+            )));
         if self.start_fullscreen {
             attributes = attributes.with_fullscreen(Some(Fullscreen::Borderless(None)));
         } else if let Some(monitor) = &monitor {
@@ -827,10 +829,9 @@ impl ApplicationHandler for Player {
     }
 }
 
-/// The window icon, from the same 64 x 64 picture the Bevy front end uses.
-fn window_icon() -> Option<winit::window::Icon> {
-    let bytes = include_bytes!("../../../../../assets/icon-64.png");
-    let mut reader = png::Decoder::new(std::io::Cursor::new(bytes.as_slice()))
+/// An icon from one of the bundled PNG pictures.
+fn window_icon(bytes: &[u8]) -> Option<winit::window::Icon> {
+    let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
         .read_info()
         .ok()?;
     let mut buf = vec![0u8; reader.output_buffer_size()?];
@@ -849,6 +850,10 @@ fn style(attributes: winit::window::WindowAttributes) -> winit::window::WindowAt
         .with_title_text_color(Color::from_rgb(200, 200, 200))
         .with_border_color(Some(Color::from_rgb(16, 16, 16)))
         .with_corner_preference(CornerPreference::Round)
+        // winit's window icon is only the small one in the title bar: the taskbar and Alt-Tab take this one
+        .with_taskbar_icon(window_icon(include_bytes!(
+            "../../../../../assets/icon-256.png"
+        )))
 }
 
 #[cfg(not(windows))]
