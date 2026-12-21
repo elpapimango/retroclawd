@@ -473,7 +473,15 @@ impl Gfx {
                 } else {
                     TEXTURE_FORMAT
                 };
-                make_texture_in(&self.device, &self.queue, t.width, t.height, &t.rgba, format).1
+                make_texture_in(
+                    &self.device,
+                    &self.queue,
+                    t.width,
+                    t.height,
+                    &t.rgba,
+                    format,
+                )
+                .1
             })
             .collect();
         let count = preset.passes.len();

@@ -36,8 +36,10 @@ const ZFAST_LCD: &str = include_str!("../../../../assets/shaders/zfast-lcd.wgsl"
 const DOT: &str = include_str!("../../../../assets/shaders/dot.wgsl");
 const SMOOTHESTSTEP: &str = include_str!("../../../../assets/shaders/smootheststep.wgsl");
 const SMUBERSTEP: &str = include_str!("../../../../assets/shaders/smuberstep.wgsl");
-const CONTROLLED_SHARPNESS: &str = include_str!("../../../../assets/shaders/controlled-sharpness.wgsl");
-const SHARP_BILINEAR_SCANLINES: &str = include_str!("../../../../assets/shaders/sharp-bilinear-scanlines.wgsl");
+const CONTROLLED_SHARPNESS: &str =
+    include_str!("../../../../assets/shaders/controlled-sharpness.wgsl");
+const SHARP_BILINEAR_SCANLINES: &str =
+    include_str!("../../../../assets/shaders/sharp-bilinear-scanlines.wgsl");
 const AA_SHADER_4: &str = include_str!("../../../../assets/shaders/aa-shader-4.wgsl");
 const ADVANCED_AA: &str = include_str!("../../../../assets/shaders/advanced-aa.wgsl");
 const SCALE2X: &str = include_str!("../../../../assets/shaders/scale2x.wgsl");
@@ -503,7 +505,10 @@ mod tests {
             let mut enc = png::Encoder::new(&mut png, 1, 1);
             enc.set_color(png::ColorType::Rgba);
             enc.set_depth(png::BitDepth::Eight);
-            enc.write_header().unwrap().write_image_data(&[1, 2, 3, 255]).unwrap();
+            enc.write_header()
+                .unwrap()
+                .write_image_data(&[1, 2, 3, 255])
+                .unwrap();
         }
         std::fs::write(dir.join("lut.png"), &png).unwrap();
         let text = "[[texture]]\nname = \"lut\"\npath = \"lut.png\"\n[[pass]]\nshader = \"crt\"\n\
@@ -512,7 +517,8 @@ mod tests {
         assert_eq!(preset.passes[1].aux, Aux::Pass(0));
         assert_eq!(preset.passes[1].aux2, Aux::Texture(0));
         assert_eq!(preset.passes[0].aux2, Aux::None);
-        let bad = resolve_preset("[[pass]]\nshader = \"crt\"\naux2 = \"pass3\"", None, "t").unwrap_err();
+        let bad =
+            resolve_preset("[[pass]]\nshader = \"crt\"\naux2 = \"pass3\"", None, "t").unwrap_err();
         assert!(bad.contains("aux2"), "{bad}");
         let _ = std::fs::remove_dir_all(dir);
     }
