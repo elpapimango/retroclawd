@@ -48,6 +48,9 @@ def gen(cases, seed):
         m = (m + [rnd.getrandbits(32) for _ in range(16)])[:16]
         for i in range(16):
             out.append(f"    move.l  #${m[i]:08x},{4 * i}(a0)")
+        # the bytes after the buffer too: a case can read past its end, and power-on RAM differs between the two
+        for i in range(16, 20):
+            out.append(f"    move.l  #0,{4 * i}(a0)")
         out.append("    lea     $50020,a0")
         out.append(f"    lea     ${BASE + REC * n:x},a2")
         out.extend(code)
@@ -71,6 +74,8 @@ def gen(cases, seed):
             big = rnd.choice([0, 1])
             if rnd.random() < 0.5:
                 s[1] = rnd.choice([1, 2, 3, 7, 0x10, 0xFFFF, 0xFFFFFFFF, 0x80000000, val()])
+            # a zero divisor traps, and the probe has no handler: it would stop there
+            s[1] = s[1] or 1
             # Dq = d0, Dr = d2 (the remainder register; the same as Dq gives only the quotient)
             dr = 2 if (big or rnd.random() < 0.5) else 0
             ext = (0 << 12) | (sg << 11) | (big << 10) | dr
