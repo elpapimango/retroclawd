@@ -210,6 +210,12 @@ fn render_help_with_single_dash_aliases(cmd: &mut Command) -> String {
     text
 }
 
+/// `-h` alone asks for the short help (one line an option); `--help` for the compact one, `--help-long` for clap's full text.
+fn short_help_requested(args: &[OsString]) -> bool {
+    let has = |flag: &str| args.iter().skip(1).any(|a| a.to_string_lossy() == flag);
+    has("-h") && !has("--help") && !has("--help-long")
+}
+
 fn help_requested(args: &[OsString]) -> bool {
     args.iter().skip(1).any(|arg| {
         let text = arg.to_string_lossy();
@@ -262,11 +268,13 @@ fn flag_label(arg: &clap::Arg) -> String {
 }
 
 /// The compact `--help`: sections with an underlined title, each option as its flag and the first sentence of what it does, then the
-/// selected machine's own options. `--help-long` gives clap's full text.
+/// selected machine's own options. `short` prints one line an option (`-h`). `--help-long` gives clap's full text.
 fn render_compact_help(
     cmd: &Command,
     machine_id: Option<&str>,
     machine_options: &[(String, String)],
+    debug_options: &[(String, String)],
+    short: bool,
 ) -> String {
     let width = listing::text_width();
     let mut out = format!("Usage: {} [MACHINE] [OPTIONS]\n\n", program::name());
@@ -301,8 +309,19 @@ fn render_compact_help(
     };
     let section_text = |out: &mut String, title: &str, entries: &[(String, String)]| {
         listing::heading_into(out, title);
+        // `-h`: one line an option, the flags in one column; `--help`: the flag, its first sentence wrapped below
+        let column = entries
+            .iter()
+            .map(|(flag, _)| flag.chars().count())
+            .max()
+            .unwrap_or(0)
+            .min(34);
         for (flag_line, desc) in entries {
-            listing::option_entry(out, flag_line, &listing::first_sentence(desc), width, "  ");
+            if short {
+                listing::option_line(out, flag_line, desc, width, column, "  ");
+            } else {
+                listing::option_entry(out, flag_line, &listing::first_sentence(desc), width, "  ");
+            }
         }
         out.push('\n');
     };
@@ -319,6 +338,10 @@ fn render_compact_help(
         machine.extend(machine_options.iter().cloned());
         if !machine.is_empty() {
             section_text(&mut out, &format!("{id} options"), &machine);
+        }
+        // the machine's debugging options: the debug build lists them apart, the player does not list them
+        if cfg!(feature = "debug") && !debug_options.is_empty() {
+            section_text(&mut out, &format!("{id} debugging options"), debug_options);
         }
     }
     out
@@ -429,16 +452,19 @@ struct CommonArgs {
     #[arg(long = "list-keys")]
     list_keys: bool,
 
-    /// How host keys become machine keys: `positional` (the key at the same
+    /// How host keys become machine keys: `positional` or `symbolic`.
+    ///
+    /// `positional` (the key at the same
     /// physical position, the default) or `symbolic` (the character the key
     /// types, so a German or French keyboard types the right letters and
     /// punctuation). Beats `[input] layout` in `retroclawd.toml`.
     #[arg(long = "layout", value_name = "positional|symbolic")]
     layout: Option<String>,
 
-    /// A keymap file (`[keys]` / `[machines.<id>.keys]` and an optional
-    /// `layout`, same syntax as `retroclawd.toml`) layered above the config's
-    /// own `[keys]`. Repeatable; later files win.
+    /// A keymap file layered above the config's own `[keys]`. Repeatable.
+    ///
+    /// The file holds `[keys]` / `[machines.<id>.keys]` and an optional
+    /// `layout`, in the same syntax as `retroclawd.toml`. Later files win.
     #[arg(long = "keymap", value_name = "FILE")]
     keymap: Vec<PathBuf>,
 
@@ -849,10 +875,12 @@ struct CommonArgs {
     #[arg(long, conflicts_with = "headless")]
     no_vsync: bool,
 
-    /// How frames reach the screen (wgpu front end): `auto` (mailbox / triple buffering, else fifo; immediate with
+    /// How frames reach the screen (wgpu front end): `auto`, `fifo`, `mailbox` or `immediate`.
+    ///
+    /// `auto` (mailbox / triple buffering, else fifo; immediate with
     /// `--no-vsync`), `fifo` (classic vsync), `mailbox`, `immediate` (no vsync; with a variable-refresh screen every
     /// emulated frame is shown the moment it is ready). A mode the driver lacks falls back; the one used is printed.
-    #[arg(long, value_enum, conflicts_with = "headless")]
+    #[arg(long, value_enum, value_name = "MODE", conflicts_with = "headless")]
     present_mode: Option<gui::present::PresentChoice>,
 
     /// Cap GUI render/update rate to this FPS value (e.g. 60 or 120).
@@ -860,7 +888,8 @@ struct CommonArgs {
     #[arg(value_name = "N", long, conflicts_with = "headless", value_parser = clap::value_parser!(u32).range(1..))]
     max_fps: Option<u32>,
 
-    /// CRT-style post-processing shader applied to the emulated picture:
+    /// CRT-style post-processing shader applied to the emulated picture.
+    ///
     /// `crt` (curvature+scanlines+phosphor mask), `crt-geom` (geometry-
     /// accurate curvature, beam scanlines, and aperture mask), `zfast-crt`
     /// (fast luminance-aware scanlines and mask), `crt-potato` (lightweight
@@ -884,7 +913,9 @@ struct CommonArgs {
     #[arg(long, conflicts_with = "headless", value_name = "WIDTHxHEIGHT")]
     window_size: Option<String>,
 
-    /// A frame drawn over the window's edges, like a RetroArch overlay: `off` (default), `default` (a television frame) or the
+    /// A frame drawn over the window's edges, like a RetroArch overlay.
+    ///
+    /// `off` (default), `default` (a television frame) or the
     /// path of a PNG whose screen area is transparent. Makes the window 16:9; the picture stays 4:3 inside it, also in
     /// fullscreen. Same as `bezel` in --config or a game config.
     #[arg(value_name = "NAME", long, conflicts_with = "headless")]
@@ -893,13 +924,13 @@ struct CommonArgs {
     /// Overall strength of active --shader's effect (curvature/mask/bloom
     /// where supported). 0.0-1.0, defaults to 0.6 if given neither here nor
     /// as `shader_intensity` in --config.
-    #[arg(long, conflicts_with = "headless")]
+    #[arg(long, value_name = "0.0-1.0", conflicts_with = "headless")]
     shader_intensity: Option<f32>,
 
     /// Scanline darkness, shared by CRT shaders that support scanlines.
     /// 0.0-1.0, defaults to 0.3 if given neither here nor as
     /// `scanline_intensity` in --config.
-    #[arg(long, conflicts_with = "headless")]
+    #[arg(long, value_name = "0.0-1.0", conflicts_with = "headless")]
     scanline_intensity: Option<f32>,
 
     /// Run the machine this many frames ahead on a copy and show that copy's frame (input latency).
@@ -915,17 +946,30 @@ struct CommonArgs {
     /// cost -- no clone is ever made. GUI-only: there's no "displayed
     /// frame" to speed up in `--headless`, so the two flags conflict
     /// rather than one silently no-op'ing the other.
-    #[arg(long, default_value_t = 0, conflicts_with = "headless")]
+    #[arg(
+        long,
+        value_name = "FRAMES",
+        default_value_t = 0,
+        conflicts_with = "headless"
+    )]
     run_ahead: u32,
 
-    /// Keep this many seconds of the machine's recent past so the `rewind` hotkey (Shift+Scroll Lock, held) can run it
+    /// Keep this many seconds of the machine's recent past, for the `rewind` hotkey.
+    ///
+    /// The hotkey (Shift+Scroll Lock, held) runs the machine
     /// backwards. `0` (default) keeps nothing and costs nothing. It saves a machine state ten times a second, so it uses
     /// memory (a few MB a second on the larger machines; capped at 512 MB). GUI-only.
-    #[arg(long, default_value_t = 0, conflicts_with = "headless")]
+    #[arg(
+        long,
+        value_name = "SECONDS",
+        default_value_t = 0,
+        conflicts_with = "headless"
+    )]
     rewind: u32,
 
-    /// The file format of a recording made in the window (the record hotkey): `avi` (default) or `mp4`,
-    /// which needs `ffmpeg` on PATH and is smaller.
+    /// The file format of a recording made in the window: `avi` (default) or `mp4`.
+    ///
+    /// The record hotkey makes it. `mp4` needs `ffmpeg` on PATH and is smaller.
     #[arg(long, value_enum, default_value_t, conflicts_with = "headless")]
     record_format: RecordFormat,
 }
@@ -1604,7 +1648,7 @@ fn build_command(machine_id: Option<&str>, machine_options: &[MachineOptionInfo]
                 .short('h')
                 .long("help")
                 .action(clap::ArgAction::Help)
-                .help("Print this help: every option with one line on what it does"),
+                .help("Print the help: `-h` one line an option, `--help` its first sentence too"),
         )
         .arg(
             clap::Arg::new("help-long")
@@ -2531,13 +2575,17 @@ pub fn run() -> ExitCode {
         if long {
             text.push_str(&render_help_with_single_dash_aliases(&mut cmd));
         } else {
-            let entries = profile
-                .map(listing::machine_option_entries)
-                .unwrap_or_default();
+            let (entries, debug_entries) = listing::split_debug_options(
+                profile
+                    .map(listing::machine_option_entries)
+                    .unwrap_or_default(),
+            );
             text.push_str(&render_compact_help(
                 &cmd,
                 machine_hint.as_deref(),
                 &entries,
+                &debug_entries,
+                short_help_requested(&normalized_args),
             ));
         }
         // No specific machine was selected: list the machines (their own options differ and would collide on flag names such as `rom`
@@ -3960,7 +4008,7 @@ mod tests {
     fn options_of_one_adapter_are_hidden_for_the_others() {
         let text = |id: &str| {
             let cmd = hide_options_of_other_machines(build_command(None, &[]), id);
-            render_compact_help(&cmd, Some(id), &[])
+            render_compact_help(&cmd, Some(id), &[], &[], false)
         };
         assert!(text("commodore-c64").contains("--printer-out"));
         assert!(text("commodore-c64").contains("--cartridge-save"));
@@ -3971,10 +4019,45 @@ mod tests {
     }
 
     #[test]
+    fn the_short_help_is_one_line_an_option_and_debugging_options_have_their_own_section() {
+        let cmd = build_command(None, &[]);
+        let own = vec![(
+            "--ram <1m|2m>".to_string(),
+            "RAM fitted. More text.".to_string(),
+        )];
+        let debug = vec![(
+            "--trace-file <TEXT>".to_string(),
+            "Write the PC of every instruction to this file".to_string(),
+        )];
+        let short = render_compact_help(&cmd, Some("atari-st"), &own, &debug, true);
+        let long = render_compact_help(&cmd, Some("atari-st"), &own, &debug, false);
+        assert!(
+            short
+                .lines()
+                .any(|l| l.contains("--ram <1m|2m>") && l.contains("RAM fitted."))
+        );
+        assert!(
+            long.contains("--ram <1m|2m>\n"),
+            "--help keeps the description below the flag:\n{long}"
+        );
+        assert!(short.lines().count() < long.lines().count());
+        // only the debug build lists the machine's debugging options, and in a section of their own
+        assert_eq!(
+            long.contains("atari-st debugging options"),
+            cfg!(feature = "debug")
+        );
+        assert!(!long.contains("atari-st options\n-----------------\n  --trace-file"));
+        let (plain, debugging) =
+            listing::split_debug_options(own.into_iter().chain(debug).collect());
+        assert_eq!(plain.len(), 1);
+        assert_eq!(debugging.len(), 1);
+    }
+
+    #[test]
     fn the_compact_help_groups_the_options_and_leaves_out_media_a_machine_lacks() {
         let cmd = hide_media_the_machine_lacks(build_command(None, &[]), &[MediaKind::Cartridge]);
-        let text = render_compact_help(&cmd, Some("nintendo-nes"), &[]);
-        let alone = render_compact_help(&cmd, None, &[]);
+        let text = render_compact_help(&cmd, Some("nintendo-nes"), &[], &[], false);
+        let alone = render_compact_help(&cmd, None, &[], &[], false);
         assert!(
             !alone.contains("Media\n") && !alone.contains("--cartridge "),
             "the media belong to a machine's help, not the global options:\n{alone}"

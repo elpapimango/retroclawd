@@ -170,6 +170,74 @@ pub fn machine_option_entries(profile: &MachineProfile) -> Vec<(String, String)>
     collapse(&lines)
 }
 
+/// Machine options that only serve debugging: the debug build lists them in a section of their own, the player does not list them.
+const DEBUG_OPTIONS: &[&str] = &[
+    "trace-file",
+    "trace-limit",
+    "io-trace-file",
+    "diag-file",
+    "watch",
+];
+
+/// Whether a flag line (`--trace-file <TEXT>`) names one of [`DEBUG_OPTIONS`].
+pub fn is_debug_option(flag_line: &str) -> bool {
+    let name = flag_line
+        .trim_start_matches('-')
+        .split(' ')
+        .next()
+        .unwrap_or("")
+        .replace('_', "-");
+    DEBUG_OPTIONS.contains(&name.as_str())
+}
+
+/// `(flag line, description)` pairs.
+pub type OptionEntries = Vec<(String, String)>;
+
+/// `(flag line, description)` pairs split into the ordinary options and the debugging ones.
+pub fn split_debug_options(entries: OptionEntries) -> (OptionEntries, OptionEntries) {
+    entries
+        .into_iter()
+        .partition(|(flag, _)| !is_debug_option(flag))
+}
+
+/// `text` cut at a word to at most `room` characters, with ` ...` where it was cut.
+fn shorten(text: &str, room: usize) -> String {
+    if text.chars().count() <= room {
+        return text.to_string();
+    }
+    let cut: String = text.chars().take(room.saturating_sub(4)).collect();
+    let cut = cut.rsplit_once(' ').map_or(cut.as_str(), |(h, _)| h);
+    format!("{cut} ...")
+}
+
+/// One option on one line, as `-h` prints it: the flag padded to `column`, then the description shortened with `...` to fit `width`.
+pub fn option_line(
+    out: &mut String,
+    flag_line: &str,
+    description: &str,
+    width: usize,
+    column: usize,
+    indent: &str,
+) {
+    if flag_line.chars().count() > column {
+        // a flag wider than the column stands alone, its description on the line below
+        out.push_str(indent);
+        out.push_str(flag_line);
+        out.push('\n');
+        let below = format!("{indent}{:<column$}  ", "");
+        let room = width.saturating_sub(below.chars().count()).max(20);
+        out.push_str(&below);
+        out.push_str(&shorten(&first_sentence(description), room));
+        out.push('\n');
+        return;
+    }
+    let head = format!("{indent}{flag_line:<column$}  ");
+    let room = width.saturating_sub(head.chars().count()).max(20);
+    let text = shorten(&first_sentence(description), room);
+    out.push_str(format!("{head}{text}").trim_end());
+    out.push('\n');
+}
+
 /// The first sentence of a help text on one line (not cut at "e.g." or "i.e."), at most about 200 characters.
 /// The longest text a line of the compact help holds before it is shortened.
 const SHORT_TEXT: usize = 100;
