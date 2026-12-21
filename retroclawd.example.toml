@@ -145,6 +145,11 @@ rom = "machines/amstrad/roms/cpc/cpc6128.rom"
 # shift, alt, super, or KC_LCTL/KC_LSFT/KC_LALT/KC_LGUI -- either side matches).
 # The older lower-case spellings ("f12", "alt_right") still work. Defaults shown;
 # they avoid every key a machine uses (the C64's F1/F3/F5/F7 included).
+# Downloads (RomM, firmware, URLs). "system" (the default) uses HTTP_PROXY / HTTPS_PROXY, else the Windows or macOS
+# proxy settings, including a Windows setup script (PAC). Also: --proxy.
+# [network]
+# proxy = "system"          # system | none | http://proxy.example:8080
+
 [hotkeys]
 # modifier = "KC_RALT"         # hold this key to trigger any hotkey
 reset = "KC_F12"             # CPU reset, RAM kept

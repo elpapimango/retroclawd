@@ -221,6 +221,11 @@ Copy an id into the next command: `romm:<id>` is a game and `romm:fw/<id>` a fir
 is (`--disk romm:42`, `--rom romm:fw/7`, `media = "romm:42"` in a game config). Downloads are cached (move the cache
 with `RETROCLAWD_CACHE_DIR`; `cache clean --days 90` removes what has not been used for 90 days).
 
+**Behind a proxy:** downloads use what the machine is set to use: `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY` when set,
+else the Windows or macOS proxy settings, including a Windows setup script (PAC) or auto-detection. `--proxy none`
+connects directly and `--proxy http://host:8080` names one; `[network] proxy` in `retroclawd.toml` does the same. A
+proxy that asks for a Windows (NTLM or Negotiate) sign-in is not supported.
+
 **`--firmware auto`** (or `[romm] firmware = "auto"`) fills every ROM option you did not name -- from a flag, the
 game config or `retroclawd.toml` -- from the server's firmware, matched by SHA-1: `rcd commodore-c64 --firmware auto`
 needs no `--rom-*` flag at all. Which dump satisfies which option is data: each machine family has a `firmware.toml`
