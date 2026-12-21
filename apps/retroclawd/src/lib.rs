@@ -559,6 +559,14 @@ struct CommonArgs {
     #[arg(value_name = "FILE", long)]
     config: Option<PathBuf>,
 
+    /// The proxy for downloads: `system` (default), `none` or an address such as `http://host:8080`.
+    ///
+    /// `system` is what the machine uses: `HTTP_PROXY` / `HTTPS_PROXY` when set, else the Windows or macOS proxy
+    /// settings, including a Windows setup script (PAC) or auto-detection. Covers RomM, firmware and URL downloads.
+    /// Same as `[network] proxy` in --config.
+    #[arg(value_name = "PROXY", long)]
+    proxy: Option<String>,
+
     /// Program load address, hex (e.g. 0x4000). Ignored for `.prg` and `.xex`
     /// --program files, which supply their own addresses.
     #[arg(value_name = "ADDR", long, default_value = "0x4000", value_parser = parse_hex_u16)]
@@ -1452,6 +1460,7 @@ const HELP_SECTIONS: &[(&str, &[&str])] = &[
             "game_config",
             "config",
             "load_state",
+            "proxy",
         ],
     ),
     (
@@ -2439,12 +2448,33 @@ fn render_machine_listing(profiles: &[MachineProfile]) -> String {
     out
 }
 
+/// Sets the proxy from `--proxy`, else `[network] proxy` of the settings file.
+fn choose_proxy(flag: Option<&str>, config: Option<&AppConfig>) -> Result<(), String> {
+    let (text, source) = match (flag, config.and_then(|c| c.network.proxy.as_deref())) {
+        (Some(text), _) => (text, "--proxy"),
+        (None, Some(text)) => (text, "[network] proxy"),
+        (None, None) => return Ok(()),
+    };
+    let proxy = file_loader::proxy::Proxy::parse(text).map_err(|e| format!("{source}: {e}"))?;
+    file_loader::proxy::set(proxy);
+    Ok(())
+}
+
 fn run_text_verb(args: &[OsString]) -> ExitCode {
-    let words: Vec<String> = args
+    let mut words: Vec<String> = args
         .iter()
         .skip(1)
         .map(|a| a.to_string_lossy().into_owned())
         .collect();
+    // the one option the text verbs take besides their own
+    let mut proxy = None;
+    if let Some(at) = words.iter().position(|w| w == "--proxy") {
+        if at + 1 == words.len() {
+            eprintln!("--proxy needs a value: system, none or an address");
+            return ExitCode::FAILURE;
+        }
+        proxy = words.drain(at..at + 2).nth(1);
+    }
     if words.first().map(String::as_str) == Some("firmware") {
         return match firmware_list::run(&words[1..], &mut std::io::stdout().lock()) {
             Ok(()) => ExitCode::SUCCESS,
@@ -2458,7 +2488,10 @@ fn run_text_verb(args: &[OsString]) -> ExitCode {
         println!("{}", program::named(romm::USAGE));
         return ExitCode::SUCCESS;
     }
-    match load_app_config(None) {
+    match load_app_config(None).and_then(|config| {
+        choose_proxy(proxy.as_deref(), Some(&config))?;
+        Ok(config)
+    }) {
         Ok(config) => romm::configure(&config.romm),
         Err(e) => {
             eprintln!("{e}");
@@ -2611,6 +2644,13 @@ pub fn run() -> ExitCode {
             e.exit();
         }
     };
+
+    // Before anything is downloaded. A settings file that does not load is reported where it is read below.
+    let early = load_app_config(args.config.as_ref()).ok();
+    if let Err(e) = choose_proxy(args.proxy.as_deref(), early.as_ref()) {
+        eprintln!("{e}");
+        return ExitCode::FAILURE;
+    }
 
     // Zips unpacked while loading live in one temporary folder; this removes
     // it when `main` returns (also on a panic).

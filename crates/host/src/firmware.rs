@@ -78,7 +78,7 @@ struct HttpFetcher;
 
 impl Fetcher for HttpFetcher {
     fn get(&self, url: &str) -> Result<Vec<u8>, String> {
-        let client = reqwest::blocking::Client::builder()
+        let client = file_loader::proxy::apply(reqwest::blocking::Client::builder())?
             .timeout(std::time::Duration::from_secs(120))
             .build()
             .map_err(|e| e.to_string())?;

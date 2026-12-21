@@ -5,6 +5,7 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 
 [dependencies]
+file-loader = { path = "../../crates/formats/file-loader" }
 # `--run` on a CPC disk reads the catalogue to find the file to run.
 dsk = { package = "rc-dsk", version = "0.1.1" }
 build-info = { path = "../../shared/crates/build-info" }

@@ -9,6 +9,8 @@
 //! `%20`-style escapes are decoded). Without `#entry` the zip must hold exactly
 //! one file.
 
+pub mod proxy;
+
 use std::fs;
 use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
@@ -76,7 +78,7 @@ pub struct FileLoader {
 
 impl FileLoader {
     pub fn new(config: LoaderConfig) -> Result<Self, String> {
-        let client = reqwest::blocking::Client::builder()
+        let client = proxy::apply(reqwest::blocking::Client::builder())?
             .danger_accept_invalid_certs(config.insecure_skip_tls_verify)
             .build()
             .map_err(|e| format!("failed to initialize HTTP loader: {e}"))?;

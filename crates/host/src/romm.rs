@@ -138,7 +138,7 @@ impl Client {
         if let Ok(mut segments) = base.path_segments_mut() {
             segments.pop_if_empty();
         }
-        let http = reqwest::blocking::Client::builder()
+        let http = file_loader::proxy::apply(reqwest::blocking::Client::builder())?
             .build()
             .map_err(|e| format!("failed to initialize HTTP client: {e}"))?;
         Ok(Self { http, base, token })
@@ -794,7 +794,8 @@ Use `romm:<id>` or `romm:fw/<id>` wherever a file is expected.
 ROMM_URL / ROMM_TOKEN (or [romm] in retroclawd.toml) name the server;
 RETROCLAWD_CACHE_DIR moves the cache. Behind a proxy: HTTP_PROXY /
 HTTPS_PROXY / NO_PROXY are honoured (as is user:password@ in the proxy
-URL).";
+URL), else the system's proxy settings, including a setup script (PAC).
+--proxy system|none|<address> (or [network] proxy) overrides them.";
 
 /// Runs `retroclawd romm ...` / `retroclawd cache ...` (`args` = argv after the
 /// program name, first element the verb).

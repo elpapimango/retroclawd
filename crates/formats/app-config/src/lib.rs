@@ -125,6 +125,9 @@ pub struct AppConfig {
     /// `[romm]`: the RomM server `romm:<id>` sources and the `romm` verbs use.
     #[serde(default)]
     pub romm: RommConfig,
+    /// `[network]`: how downloads reach the network.
+    #[serde(default)]
+    pub network: NetworkConfig,
 }
 
 /// `[romm]`. The `ROMM_URL` / `ROMM_TOKEN` environment variables beat both
@@ -137,6 +140,14 @@ pub struct RommConfig {
     /// `"auto"`: fill ROM options nothing else names from the server's
     /// firmware, matched by SHA-1 (`--firmware`); `"off"` (the default).
     pub firmware: Option<String>,
+}
+
+/// `[network]`.
+#[derive(Debug, Deserialize, PartialEq, Default, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct NetworkConfig {
+    /// `"system"` (the default), `"none"` or a proxy address (same as `--proxy`).
+    pub proxy: Option<String>,
 }
 
 /// `[input]` or `[machines.<id>.input]`.
