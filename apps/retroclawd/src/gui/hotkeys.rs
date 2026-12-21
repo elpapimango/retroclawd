@@ -60,6 +60,7 @@ pub(crate) enum Action {
     PrevDisk,
     Freeze,
     Paste,
+    ReleaseMouse,
 }
 
 impl Action {
@@ -103,7 +104,7 @@ pub(crate) struct ActionInfo {
 /// and Scroll Lock (plus chords on those): none of them is a key any
 /// emulated machine uses (the C64's F1/F3/F5/F7 and the Spectrum/CPC/C64
 /// letter and modifier keys all stay with the machine).
-pub(crate) const ACTIONS: [ActionInfo; 37] = [
+pub(crate) const ACTIONS: [ActionInfo; 38] = [
     ActionInfo {
         action: Action::Reset,
         name: "reset",
@@ -165,6 +166,13 @@ pub(crate) const ACTIONS: [ActionInfo; 37] = [
         name: "paste",
         default: Some("shift+insert"),
         help: "type the clipboard's text into the machine (again to cancel)",
+        hold: false,
+    },
+    ActionInfo {
+        action: Action::ReleaseMouse,
+        name: "release_mouse",
+        default: Some("ctrl+alt+enter"),
+        help: "give back the mouse a click in the window captured (machines with a mouse)",
         hold: false,
     },
     ActionInfo {

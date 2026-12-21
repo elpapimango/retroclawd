@@ -2047,6 +2047,9 @@ pub(crate) struct AppSettings {
     pub(crate) hotkeys: gui::hotkeys::Hotkeys,
     /// Display VSync off (`--no-vsync` or `vsync = false`).
     pub(crate) no_vsync: bool,
+    /// The machine has a mouse plugged in, so a click in the window captures the host's ([`uses_mouse`]).
+    #[cfg_attr(not(feature = "frontend-wgpu"), allow(dead_code))]
+    pub(crate) mouse_capture: bool,
     /// `--run` on a CPC disk: the file its catalogue says to run (`RUN"NAME`), when it has one.
     pub(crate) auto_run_file: Option<String>,
     /// `--present-mode`.
@@ -2055,6 +2058,20 @@ pub(crate) struct AppSettings {
     /// Render/update rate cap (`--max-fps`, else `max_fps`, else a 60 FPS
     /// preset when VSync is off).
     pub(crate) max_fps: Option<u32>,
+}
+
+/// Whether the machine has a mouse (or a paddle, moved by one) plugged in: built in on the Atari ST and the Amiga, an option
+/// elsewhere.
+fn uses_mouse(machine_id: &str, options: &HashMap<String, DebugValue>) -> bool {
+    let built_in = ["atari-st", "atari-mega-st", "amiga-"]
+        .iter()
+        .any(|prefix| machine_id.starts_with(prefix));
+    built_in
+        || matches!(options.get("amx_mouse"), Some(DebugValue::Bool(true)))
+        || ["mouse", "port1", "port2"].iter().any(|key| {
+            matches!(options.get(*key), Some(DebugValue::Text(v))
+                if v == "mouse" || v.starts_with("1351") || v.starts_with("paddle"))
+        })
 }
 
 /// Loads `--config`'s file, or `./retroclawd.toml` when it exists, or an
@@ -2384,10 +2401,39 @@ fn resolve_app_settings(
         dialogs: dialogs::DialogSettings::default(),
         fullscreen,
         no_vsync,
+        mouse_capture: false,
         auto_run_file: None,
         present_mode,
         max_fps,
     })
+}
+
+#[cfg(test)]
+mod mouse_tests {
+    use super::*;
+
+    #[test]
+    fn only_a_machine_with_a_mouse_captures_it() {
+        let none = HashMap::new();
+        for id in ["atari-st", "atari-mega-st", "atari-ste", "amiga-1200"] {
+            assert!(uses_mouse(id, &none), "{id}");
+        }
+        for id in ["atari-800", "sega-genesis", "commodore-c64"] {
+            assert!(!uses_mouse(id, &none), "{id}");
+        }
+        let option = |key: &str, value: DebugValue| HashMap::from([(key.to_string(), value)]);
+        let text = |v: &str| DebugValue::Text(v.to_string());
+        assert!(uses_mouse(
+            "commodore-c64",
+            &option("mouse", text("1351-port1"))
+        ));
+        assert!(!uses_mouse("commodore-c64", &option("mouse", text("off"))));
+        assert!(uses_mouse("sega-genesis", &option("port1", text("mouse"))));
+        assert!(uses_mouse(
+            "amstrad-cpc6128",
+            &option("amx_mouse", DebugValue::Bool(true))
+        ));
+    }
 }
 
 #[cfg(test)]
@@ -3124,6 +3170,7 @@ pub fn run() -> ExitCode {
 
     rom_blobs.extend(firmware_blobs);
 
+    let mouse_capture = uses_mouse(&resolved.machine_id, &resolved_options.values);
     let machine_options: Vec<NamedValue> = resolved_options
         .values
         .into_iter()
@@ -3495,6 +3542,7 @@ pub fn run() -> ExitCode {
             playlist: disk_playlist.clone(),
             work_dir: std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")),
         };
+        app_settings.mouse_capture = mouse_capture;
         let (fullscreen, no_vsync, max_fps) = (
             app_settings.fullscreen,
             app_settings.no_vsync,

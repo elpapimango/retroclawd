@@ -321,6 +321,7 @@ used by a hotkey is not also sent to the emulated machine.
 | `rewind` | `shift+KC_SCRL` (hold) | run the machine backwards while held, about 6x; needs `--rewind SECONDS`; audio off |
 | `shader_next` / `shader_prev` | `ctrl+KC_F11` / unbound | cycle the bundled shaders |
 | `paste` | `shift+KC_INS` | type the clipboard's text into the machine (again to cancel; see **Paste**) |
+| `release_mouse` | `ctrl+alt+KC_ENT` | give the captured mouse back (machines with a mouse: a click in the window captures it) |
 | `quit` | `ctrl+KC_F12` | quit |
 | `load_tape` / `load_disk` | `ctrl+shift+KC_F9` / `ctrl+shift+KC_F10` | file dialog: put a tape / disk in (see "File dialogs") |
 | `load_snapshot` / `save_snapshot` | `ctrl+shift+KC_F11` / `ctrl+shift+KC_F12` | file dialog: load / save a snapshot |
