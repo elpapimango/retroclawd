@@ -1,7 +1,9 @@
 //! The cartridge: PRG and CHR memory and the mapper chips that bank them (mappers 0 NROM, 1 MMC1, 2 UxROM, 3 CNROM, 4 MMC3, 7 AxROM, 9 MMC2, 10 MMC4, 11 Color Dreams,
-//! 34 BNROM and NINA-001, 66 GxROM, 69 FME-7, 71 Camerica, 79 NINA-003/006 and 87).
+//! 34 BNROM and NINA-001, 66 GxROM, 69 FME-7, 71 Camerica, 79 NINA-003/006, 87, and 5 MMC5 in `mmc5.rs`).
 //! Written from the nesdev wiki's register descriptions; nothing here comes from another emulator's source.
 
+pub(crate) use crate::mmc5::Fetch;
+use crate::mmc5::{Bank, EXRAM_SIZE, Mmc5};
 use ines::{Ines, Mirroring as InesMirroring};
 use serde::{Deserialize, Serialize};
 
@@ -91,6 +93,7 @@ enum Chip {
         counter: u16,
         irq: bool,
     },
+    Mmc5(Box<Mmc5>),
 }
 
 #[derive(Clone, Debug)]
@@ -148,6 +151,11 @@ impl Cart {
     pub fn check_state(&self, s: &CartState) -> Result<(), String> {
         if std::mem::discriminant(&s.chip) != std::mem::discriminant(&self.chip) {
             return Err("the state has another mapper chip".to_string());
+        }
+        if let Chip::Mmc5(m) = &s.chip
+            && m.exram.len() != EXRAM_SIZE
+        {
+            return Err("the state has another size of ExRAM".to_string());
         }
         if s.wram.len() != self.wram.len() {
             return Err("the state has another size of work RAM".to_string());
@@ -250,6 +258,7 @@ impl Cart {
                 a12_high: false,
                 a12_low_since: 0,
             },
+            5 => Chip::Mmc5(Box::new(Mmc5::new())),
             m => return Err(Unsupported(m)),
         };
         let chr_ram = n.chr_rom.is_empty();
@@ -258,7 +267,9 @@ impl Cart {
         } else {
             n.chr_rom.clone()
         };
-        let wram_size = (n.prg_ram + n.prg_nvram).max(8 * 1024) as usize;
+        // an MMC5 board has up to 64 KiB and the header seldom says how much
+        let least = if n.mapper == 5 { 64 } else { 8 };
+        let wram_size = (n.prg_ram + n.prg_nvram).max(least * 1024) as usize;
         let mirror = if n.mirroring == InesMirroring::FourScreen {
             Mirror::FourScreen
         } else if n.mirroring == InesMirroring::Vertical {
@@ -297,6 +308,22 @@ impl Cart {
 
     /// CPU read of `$4020-$FFFF`; `None` leaves the bus open.
     pub fn cpu_read(&self, addr: u16) -> Option<u8> {
+        if let Chip::Mmc5(m) = &self.chip {
+            return match addr {
+                0x5000..=0x5FFF => m.read(addr),
+                0x6000.. => Some(match m.bank(addr) {
+                    Bank::Rom(n) => {
+                        let o = n * 0x2000 + usize::from(addr & 0x1FFF);
+                        self.prg[o % self.prg.len()]
+                    }
+                    Bank::Ram(n) => {
+                        let o = n * 0x2000 + usize::from(addr & 0x1FFF);
+                        self.wram[o % self.wram.len()]
+                    }
+                }),
+                _ => None,
+            };
+        }
         if let Chip::Fme7 { prg, .. } = &self.chip
             && (0x6000..0x8000).contains(&addr)
         {
@@ -335,7 +362,8 @@ impl Cart {
         let n16 = self.prg_banks_16k();
         let n8 = self.prg_banks_8k();
         match &self.chip {
-            Chip::Nrom | Chip::Cnrom { .. } => a % self.prg.len(),
+            // the MMC5 maps its own windows in `cpu_read`
+            Chip::Nrom | Chip::Cnrom { .. } | Chip::Mmc5(_) => a % self.prg.len(),
             Chip::Discrete {
                 kind: Discrete::Camerica,
                 prg,
@@ -422,6 +450,22 @@ impl Cart {
 
     /// CPU write of `$4020-$FFFF`. `cycle` is the CPU cycle count (MMC1 ignores writes on consecutive cycles).
     pub fn cpu_write(&mut self, addr: u16, v: u8, cycle: u64) {
+        if let Chip::Mmc5(m) = &mut self.chip {
+            match addr {
+                0x5000..=0x5FFF => m.write(addr, v),
+                0x6000..=0xFFFF => {
+                    if let Bank::Ram(n) = m.bank(addr)
+                        && m.ram_writable()
+                    {
+                        let o = n * 0x2000 + usize::from(addr & 0x1FFF);
+                        let len = self.wram.len();
+                        self.wram[o % len] = v;
+                    }
+                }
+                _ => {}
+            }
+            return;
+        }
         match &mut self.chip {
             Chip::Discrete {
                 kind: Discrete::Nina3,
@@ -476,7 +520,7 @@ impl Cart {
             return;
         }
         match &mut self.chip {
-            Chip::Nrom => {}
+            Chip::Nrom | Chip::Mmc5(_) => {}
             Chip::Discrete { kind, prg, chr } => match kind {
                 Discrete::Axrom => {
                     *prg = v & 7;
@@ -645,6 +689,7 @@ impl Cart {
         let a = addr as usize & 0x1FFF;
         let len = self.chr_len();
         match &self.chip {
+            Chip::Mmc5(m) => m.chr_offset(a) % len,
             Chip::Nrom | Chip::Uxrom { .. } => a % len,
             Chip::Cnrom { bank } => (*bank as usize * 0x2000 + a) % len,
             Chip::Discrete { kind, chr, .. } => match kind {
@@ -708,6 +753,56 @@ impl Cart {
         page * 0x400 + (addr as usize & 0x3FF)
     }
 
+    /// What the CPU's read of `addr` changes in the cartridge.
+    pub fn cpu_read_done(&mut self, addr: u16) {
+        if let Chip::Mmc5(m) = &mut self.chip {
+            m.read_done(addr);
+        }
+    }
+
+    /// The nametable byte at a PPU address `$2000-$2FFF`, as the PPU reads it.
+    pub(crate) fn nt_read(&mut self, addr: u16, vram: &[u8]) -> u8 {
+        if let Chip::Mmc5(m) = &mut self.chip {
+            return m.nt_read(addr, vram);
+        }
+        vram[self.nt_offset(addr)]
+    }
+
+    pub(crate) fn nt_peek(&self, addr: u16, vram: &[u8]) -> u8 {
+        if let Chip::Mmc5(m) = &self.chip {
+            return m.nt_peek(addr, vram);
+        }
+        vram[self.nt_offset(addr)]
+    }
+
+    pub(crate) fn nt_write(&mut self, addr: u16, v: u8, vram: &mut [u8]) {
+        if let Chip::Mmc5(m) = &mut self.chip {
+            return m.nt_write(addr, v, vram);
+        }
+        vram[self.nt_offset(addr)] = v;
+    }
+
+    /// What the following PPU reads are for, and whether sprites are 8 x 16.
+    pub(crate) fn set_fetch(&mut self, fetch: Fetch, tall: bool) {
+        if let Chip::Mmc5(m) = &mut self.chip {
+            m.set_fetch(fetch, tall);
+        }
+    }
+
+    /// A visible line started with rendering on.
+    pub(crate) fn scanline(&mut self) {
+        if let Chip::Mmc5(m) = &mut self.chip {
+            m.scanline();
+        }
+    }
+
+    /// The PPU is not drawing.
+    pub(crate) fn ppu_idle(&mut self) {
+        if let Chip::Mmc5(m) = &mut self.chip {
+            m.idle();
+        }
+    }
+
     /// The PPU put `addr` on its address bus at PPU dot count `dot`. MMC3 counts rising edges of A12 that follow a long
     /// enough low period.
     pub fn ppu_bus(&mut self, addr: u16, dot: u64) {
@@ -767,6 +862,9 @@ impl Cart {
     }
 
     pub fn irq(&self) -> bool {
+        if let Chip::Mmc5(m) = &self.chip {
+            return m.irq();
+        }
         matches!(
             self.chip,
             Chip::Mmc3 { irq: true, .. } | Chip::Fme7 { irq: true, .. }
@@ -916,5 +1014,84 @@ mod tests {
         assert!(c.irq());
         reg(&mut c, 13, 0x81);
         assert!(!c.irq());
+    }
+
+    #[test]
+    fn mmc5_maps_prg_rom_and_protected_ram() {
+        let mut c = board(5, 128, 128);
+        assert_eq!(c.cpu_read(0xE000), Some(15), "the last bank at power-on");
+        c.cpu_write(0x5115, 0x86, 0);
+        c.cpu_write(0x5100, 2, 0); // 16 + 8 + 8
+        assert_eq!(c.cpu_read(0x8000), Some(6));
+        assert_eq!(c.cpu_read(0xA000), Some(7));
+        c.cpu_write(0x5116, 0x02, 0); // RAM page 2 at $C000
+        c.cpu_write(0xC000, 9, 0);
+        assert_eq!(c.cpu_read(0xC000), Some(0), "protected");
+        c.cpu_write(0x5102, 2, 0);
+        c.cpu_write(0x5103, 1, 0);
+        c.cpu_write(0xC000, 9, 0);
+        c.cpu_write(0x5113, 2, 0);
+        assert_eq!(c.cpu_read(0x6000), Some(9), "the same page at $6000");
+    }
+
+    #[test]
+    fn mmc5_has_a_chr_set_for_sprites_and_one_for_the_background() {
+        let mut c = board(5, 128, 128);
+        c.cpu_write(0x5101, 3, 0); // 1 KiB banks
+        c.cpu_write(0x5124, 40, 0);
+        c.cpu_write(0x5128, 50, 0);
+        c.set_fetch(Fetch::Sprite, true);
+        assert_eq!(c.chr_read(0x1000), 40);
+        c.set_fetch(Fetch::Background, true);
+        assert_eq!(c.chr_read(0x1000), 50);
+        c.set_fetch(Fetch::Sprite, false);
+        assert_eq!(c.chr_read(0x0000), 50, "8x8: the set written last");
+        c.cpu_write(0x5101, 1, 0); // 4 KiB banks
+        c.cpu_write(0x512B, 3, 0);
+        c.set_fetch(Fetch::Background, true);
+        assert_eq!(c.chr_read(0x1400), 13);
+    }
+
+    #[test]
+    fn mmc5_nametables_fill_and_per_tile_attributes() {
+        let mut c = board(5, 128, 128);
+        let mut vram = [0u8; 4096];
+        c.cpu_write(0x5105, 0b11_10_01_00, 0);
+        c.cpu_write(0x5106, 0x42, 0);
+        c.cpu_write(0x5107, 2, 0);
+        c.nt_write(0x2400, 7, &mut vram);
+        assert_eq!(vram[0x400], 7);
+        assert_eq!(c.nt_read(0x2C00, &vram), 0x42);
+        assert_eq!(c.nt_read(0x2FC0, &vram), 0xAA);
+        c.cpu_write(0x5104, 2, 0);
+        c.cpu_write(0x5C05, 0x83, 0); // tile 5: palette 2, 4 KiB bank 3
+        c.cpu_write(0x5104, 1, 0);
+        c.set_fetch(Fetch::Background, false);
+        c.nt_read(0x2005, &vram);
+        assert_eq!(c.nt_read(0x23C1, &vram), 0xAA);
+        assert_eq!(c.chr_read(0x0400), 13);
+    }
+
+    #[test]
+    fn mmc5_counts_lines_to_an_irq_and_multiplies() {
+        let mut c = board(5, 128, 128);
+        c.cpu_write(0x5203, 2, 0);
+        c.cpu_write(0x5204, 0x80, 0);
+        c.scanline(); // line 0
+        c.scanline();
+        assert!(!c.irq());
+        c.scanline();
+        assert!(c.irq());
+        assert_eq!(c.cpu_read(0x5204), Some(0xC0));
+        c.cpu_read_done(0x5204);
+        assert!(!c.irq());
+        c.ppu_idle();
+        assert_eq!(c.cpu_read(0x5204), Some(0));
+        c.cpu_write(0x5205, 200, 0);
+        c.cpu_write(0x5206, 3, 0);
+        assert_eq!(
+            (c.cpu_read(0x5205), c.cpu_read(0x5206)),
+            (Some(0x58), Some(2))
+        );
     }
 }

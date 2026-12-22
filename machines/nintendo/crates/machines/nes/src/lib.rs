@@ -6,6 +6,7 @@
 
 pub mod apu;
 pub mod cart;
+mod mmc5;
 pub mod palette;
 mod palette_data;
 pub mod ppu;
@@ -175,7 +176,11 @@ impl System {
                 (self.open_bus & 0xE0) | bit
             }
             0x4000..=0x401F => self.open_bus,
-            _ => self.cart.cpu_read(addr).unwrap_or(self.open_bus),
+            _ => {
+                let v = self.cart.cpu_read(addr).unwrap_or(self.open_bus);
+                self.cart.cpu_read_done(addr);
+                v
+            }
         };
         self.open_bus = v;
         self.take_cancel();
@@ -372,7 +377,7 @@ impl Nes {
             "main" => Some(self.peek(addr as u16)),
             "ppu" => Some(match a & 0x3FFF {
                 0..=0x1FFF => self.sys.cart.chr_read(a as u16 & 0x1FFF),
-                0x2000..=0x3EFF => self.sys.ppu.vram[self.sys.cart.nt_offset(a as u16 & 0x2FFF)],
+                0x2000..=0x3EFF => self.sys.cart.nt_peek(a as u16 & 0x2FFF, &self.sys.ppu.vram),
                 _ => self.sys.ppu.palette[a & 0x1F],
             }),
             "oam" => Some(self.sys.ppu.oam[a & 0xFF]),

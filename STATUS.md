@@ -25,7 +25,7 @@ rcsnap holds computer snapshots, not cartridges, so it is unchanged.
 **NES** (`machines/nintendo/crates/machines/nes`): nestest follows the reference log for all 8991 instructions; blargg
 instr_test-v5 16/16, instr_timing 2/2, ppu_vbl_nmi 10/10, apu_test 8/8 (the test fails on anything but `cpu_timing_test6`).
 Pictures against Mesen, 900 frames: Super Mario Bros., Mega Man 2, Zelda 900/900; Mega Man 3 and Super Mario Bros. 3 899/900.
-Mappers 0-4, battery RAM files. Smoke case `nes-smb` (recorded hash).
+Mappers 0-4 (later also 5, 7, 9-11, 34, 66, 69, 71, 79, 87), battery RAM files. Smoke case `nes-smb` (recorded hash).
 
 **SNES** (`machines/nintendo/crates/machines/snes`): Super Mario World, Super Metroid and Zelda: A Link to the Past boot to their
 title screens through `rcd`. Pictures against bsnes, PeterLemon test ROMs (240 frames): the CPU (ADC to TRN), SPC700 and BANK ROMs
