@@ -777,9 +777,13 @@ impl M68kBus for Bus {
             Target::Fast(_) => FAST_CLOCKS * (1 + u32::from(straddles)),
             Target::Rom(_) => ROM_CLOCKS * (1 + u32::from(straddles)),
             Target::Chip(_) | Target::Slow(_) => {
-                self.dma_wait(elapsed) + CHIP_CLOCKS * (1 + u32::from(straddles))
+                self.blit_yield()
+                    + self.dma_wait(elapsed)
+                    + CHIP_CLOCKS * (1 + u32::from(straddles))
             }
-            Target::Custom(_) => self.dma_wait(elapsed) + CHIP_CLOCKS * (1 + u32::from(long)),
+            Target::Custom(_) => {
+                self.blit_yield() + self.dma_wait(elapsed) + CHIP_CLOCKS * (1 + u32::from(long))
+            }
             Target::Cia => {
                 // the access ends on an E clock edge, at least `CIA_SYNC` clocks on (fact CT6)
                 let start = (self.e_phase + elapsed) % 20;
@@ -795,8 +799,26 @@ const FAST_CLOCKS: u32 = 3;
 const ROM_CLOCKS: u32 = 4;
 const CHIP_CLOCKS: u32 = 8;
 const CIA_SYNC: u32 = 30;
+/// 68EC020 clocks an access waits before a blit without priority gives up a bus cycle: three colour clocks (fact T12).
+const BLIT_YIELD_CLOCKS: u32 = 12;
 
 impl Bus {
+    /// The A1200's processor wants the chip bus while a blit without priority uses every cycle of it (channel A with C or D):
+    /// it waits, then takes one, and the blit ends a colour clock later (fact T12). Blits with a cycle to spare lose nothing.
+    /// The 68EC020's clocks the wait costs.
+    fn blit_yield(&mut self) -> u32 {
+        let con0 = self.blitter.con0;
+        let full = con0 & 0x0800 != 0 && con0 & 0x0300 != 0 && !self.blitter.line_mode();
+        let Some(end) = self.blit_end else {
+            return 0;
+        };
+        if !full || self.fast_mode || self.dmacon.enabled(agnus::dmacon::bit::BLTPRI) {
+            return 0;
+        }
+        self.blit_end = Some(end + 1);
+        BLIT_YIELD_CLOCKS
+    }
+
     /// 68EC020 clocks until the chip bus has a colour clock free, for an access starting `elapsed` clocks into the
     /// instruction. The line being run is not known yet, so the one before stands for it; never more than one line.
     fn dma_wait(&self, elapsed: u32) -> u32 {
@@ -928,5 +950,23 @@ mod timing_tests {
         bus.slots = [[u64::MAX; 4]; 2];
         let taken = M68kBus::access_clocks(&mut bus, 0x00DF_F180, Size::Word, true, 0);
         assert!(taken > free && taken <= 228 * 4 + free, "{free} {taken}");
+    }
+
+    #[test]
+    fn the_processor_takes_cycles_from_a_blit_that_uses_them_all() {
+        let mut bus = Bus::new_unhashed(&crate::Config::a1200(vec![0; 512 * 1024])).unwrap();
+        let chip = |bus: &mut Bus| M68kBus::access_clocks(bus, 0x00DF_F180, Size::Word, true, 0);
+        let free = chip(&mut bus);
+        bus.blit_end = Some(100);
+        bus.blitter.con0 = 0x09F0; // A to D: no cycle to spare
+        assert_eq!(chip(&mut bus), free + BLIT_YIELD_CLOCKS);
+        assert_eq!(bus.blit_end, Some(101), "the blit lost that cycle");
+        bus.blitter.con0 = 0x03AA; // C to D leaves every third cycle free
+        assert_eq!((chip(&mut bus), bus.blit_end), (free, Some(101)));
+        bus.blitter.con0 = 0x09F0;
+        bus.dmacon
+            .write(0x8000 | agnus::dmacon::bit::DMAEN | agnus::dmacon::bit::BLTPRI);
+        chip(&mut bus);
+        assert_eq!(bus.blit_end, Some(101), "with priority it gives up nothing");
     }
 }
