@@ -78,6 +78,7 @@ impl System {
     fn end_cycle(&mut self) {
         self.tick_ppu(3 - pre());
         self.cycles += 1;
+        self.cart.cpu_tick();
         if !self.in_dma
             && let Some(addr) = self.apu.dmc_request()
         {
@@ -166,7 +167,7 @@ impl System {
                 }
             }
             0x4000..=0x4013 | 0x4015 | 0x4017 => self.apu.write(addr, v),
-            0x4018..=0x5FFF => {}
+            0x4018..=0x401F => {}
             _ => self.cart.cpu_write(addr, v, self.cycles),
         }
         self.take_cancel();

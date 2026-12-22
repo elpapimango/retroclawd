@@ -575,7 +575,10 @@ impl Ppu {
         if zero_pixel && bg != 0 && fg != 0 && x != 255 && mask & 0x18 == 0x18 {
             self.status |= 0x40;
         }
-        let idx = if bg == 0 && fg == 0 {
+        let idx = if mask & 0x18 == 0 && self.v & 0x3F00 == 0x3F00 {
+            // Rendering is off and the VRAM address points into the palette: the PPU shows that entry, not the backdrop.
+            self.palette[Self::palette_index(self.v)]
+        } else if bg == 0 && fg == 0 {
             self.palette[0]
         } else if bg == 0 || (fg != 0 && !fg_behind) {
             self.palette[Self::palette_index(0x3F00 | (fg_pal as u16) << 2 | fg as u16)]
