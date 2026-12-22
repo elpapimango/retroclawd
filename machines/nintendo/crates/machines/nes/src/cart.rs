@@ -325,7 +325,12 @@ impl Cart {
         }
     }
 
+    /// The PRG-ROM byte behind a CPU address, always inside the ROM (a NES 2.0 size need not be whole banks).
     fn prg_offset(&self, addr: u16) -> usize {
+        self.prg_bank_offset(addr) % self.prg.len()
+    }
+
+    fn prg_bank_offset(&self, addr: u16) -> usize {
         let a = addr as usize & 0x7FFF;
         let n16 = self.prg_banks_16k();
         let n8 = self.prg_banks_8k();
@@ -362,7 +367,7 @@ impl Cart {
                 } else if slot == 0 {
                     (*prg as usize & 0x0F) % n8 * 0x2000 + (a & 0x1FFF)
                 } else {
-                    (n8 - 4 + slot) % n8 * 0x2000 + (a & 0x1FFF)
+                    (n8 * 4 + slot - 4) % n8 * 0x2000 + (a & 0x1FFF)
                 }
             }
             Chip::Fme7 { prg, .. } => {
@@ -649,7 +654,7 @@ impl Cart {
             Chip::Nina001 { chr, .. } => (chr[a / 0x1000] as usize * 0x1000 + (a & 0xFFF)) % len,
             Chip::Mmc2 { chr, latch, .. } => {
                 let side = a / 0x1000;
-                (chr[side * 2 + latch[side] as usize] as usize * 0x1000 + (a & 0xFFF)) % len
+                (chr[side * 2 + (latch[side] & 1) as usize] as usize * 0x1000 + (a & 0xFFF)) % len
             }
             Chip::Fme7 { chr, .. } => (chr[a / 0x400] as usize * 0x400 + (a & 0x3FF)) % len,
             Chip::Mmc1 {
@@ -715,7 +720,7 @@ impl Cart {
         {
             // A tile fetch from the trigger addresses flips the latch after that fetch, so the change waits for the next one.
             if let Some((side, which)) = pending.take() {
-                latch[side as usize] = which;
+                latch[(side & 1) as usize] = which & 1;
             }
             let hit = match addr {
                 0x0FD8 => Some((0, 0)),
@@ -845,6 +850,20 @@ mod tests {
         n.cpu_write(0x7FFF, 3, 0);
         assert_eq!(n.cpu_read(0x8000), Some(4));
         assert_eq!(n.chr_read(0x1000), 12);
+    }
+
+    #[test]
+    fn odd_sizes_and_bad_latches_do_not_panic() {
+        let mut c = board(9, 16, 4);
+        c.cpu_read(0xA000);
+        c.cpu_read(0xFFFF);
+        if let Chip::Mmc2 { latch, pending, .. } = &mut c.chip {
+            *latch = [9, 9];
+            *pending = Some((7, 7));
+        }
+        c.chr_read(0x1000);
+        c.ppu_bus(0x1000, 0);
+        c.chr_read(0x0000);
     }
 
     #[test]
