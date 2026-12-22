@@ -32,6 +32,31 @@ const EEPROM: [u32; 3] = [
     0x36EB_CD6D, // Majors Pro Baseball
 ];
 
+/// Cartridges for 50 Hz consoles only (fact V14), by the CRC-32 of the ROM without a copier header: the reference runs these as
+/// PAL. Nothing in the header tells.
+const PAL: [u32; 14] = [
+    0x7242_0F38, // The Addams Family
+    0x2D48_C1D3, // Back to the Future Part III
+    0x1B10_A951, // Bram Stoker's Dracula
+    0x2982_2980, // Cosmic Spacehead
+    0xB966_4AE1, // Fantastic Dizzy
+    0xC9DB_F936, // Home Alone
+    0xA577_CE46, // Micro Machines
+    0x0047_B615, // Predator 2
+    0x9F95_1756, // RoboCop 3
+    0xF817_6918, // Sensible Soccer
+    0x1575_581D, // Shadow of the Beast
+    0x5B3B_922C, // Sonic the Hedgehog 2
+    0x85CF_C9C9, // Taito Chase H.Q.
+    0x8813_514B, // Excellent Dizzy Collection (Game Gear)
+];
+
+/// Whether this cartridge is known to need a PAL console.
+pub fn cart_needs_pal(rom: &[u8]) -> bool {
+    let start = if rom.len() % PAGE == 512 { 512 } else { 0 };
+    PAL.contains(&crc32fast::hash(&rom[start..]))
+}
+
 pub fn sms_mode_crc(crc: u32) -> bool {
     GG_SMS_MODE.contains(&crc)
 }
