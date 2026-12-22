@@ -709,11 +709,8 @@ impl Ppu {
         let flipy = self.m7sel & 2 != 0;
         let wrap = self.m7sel >> 6;
         let (_, my) = self.mosaic_xy(0, 0, y);
-        let yy = if flipy {
-            255 - (my as i32 - 1)
-        } else {
-            my as i32 - 1
-        };
+        // the line number as the backgrounds use it: the first visible line is 1
+        let yy = if flipy { 255 - my as i32 } else { my as i32 };
         let x0 = clip(hofs - cx);
         let y0 = clip(vofs - cy);
         let ox = ((a * x0) & !63) + ((b * y0) & !63) + ((b * yy) & !63) + (cx << 8);
