@@ -398,6 +398,12 @@ impl Ppu {
         if line && rendering {
             if d == 1 || d == 321 {
                 cart.set_fetch(Fetch::Background, self.tall());
+                // the first two tiles of a line are fetched at the end of the line before it
+                if d == 1 {
+                    cart.set_line(s, 2);
+                } else {
+                    cart.set_line(if s == last { 0 } else { s + 1 }, 0);
+                }
             }
             if (2..=257).contains(&d) || (322..=337).contains(&d) {
                 self.shift_lo <<= 1;

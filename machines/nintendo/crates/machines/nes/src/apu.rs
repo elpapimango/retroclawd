@@ -33,7 +33,7 @@ const TRIANGLE: [u8; 32] = [
     13, 14, 15,
 ];
 
-#[derive(Default, Clone, Serialize, Deserialize)]
+#[derive(Default, Clone, Debug, Serialize, Deserialize)]
 struct Envelope {
     start: bool,
     looping: bool,
@@ -69,8 +69,8 @@ impl Envelope {
     }
 }
 
-#[derive(Default, Clone, Serialize, Deserialize)]
-struct Pulse {
+#[derive(Default, Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct Pulse {
     ones_complement: bool,
     enabled: bool,
     duty: u8,
@@ -113,12 +113,66 @@ impl Pulse {
             self.sweep_divider -= 1;
         }
     }
-    fn clock_timer(&mut self) {
+    pub(crate) fn clock_timer(&mut self) {
         if self.timer == 0 {
             self.timer = self.period;
             self.step = (self.step + 1) & 7;
         } else {
             self.timer -= 1;
+        }
+    }
+    /// `$4000`/`$4002`/`$4003` and their counterparts (register 0, 2 or 3); the sweep register is the 2A03's alone.
+    pub(crate) fn write(&mut self, reg: u16, v: u8) {
+        match reg {
+            0 => {
+                self.duty = v >> 6;
+                self.halt = v & 0x20 != 0;
+                self.env.looping = self.halt;
+                self.env.constant = v & 0x10 != 0;
+                self.env.period = v & 15;
+            }
+            2 => self.period = (self.period & 0x700) | u16::from(v),
+            3 => {
+                self.period = (self.period & 0xFF) | ((u16::from(v) & 7) << 8);
+                if self.enabled {
+                    self.length = LENGTHS[usize::from(v >> 3)];
+                }
+                self.step = 0;
+                self.env.start = true;
+            }
+            _ => {}
+        }
+    }
+    pub(crate) fn enable(&mut self, on: bool) {
+        self.enabled = on;
+        if !on {
+            self.length = 0;
+        }
+    }
+    /// Whether a saved channel's duty and step are inside what they index.
+    pub(crate) fn in_range(&self) -> bool {
+        self.duty < 4 && self.step < 8
+    }
+    pub(crate) fn playing(&self) -> bool {
+        self.length > 0
+    }
+    pub(crate) fn clock_envelope(&mut self) {
+        self.env.clock();
+    }
+    pub(crate) fn clock_length(&mut self) {
+        if !self.halt && self.length > 0 {
+            self.length -= 1;
+        }
+    }
+    /// The output of a channel without a sweep unit (the MMC5's), which no period mutes.
+    pub(crate) fn unswept_output(&self) -> u8 {
+        if !self.enabled
+            || self.length == 0
+            || DUTY[usize::from(self.duty & 3)][usize::from(self.step & 7)] == 0
+        {
+            0
+        } else {
+            self.env.volume()
         }
     }
     fn output(&self) -> u8 {
@@ -224,8 +278,7 @@ impl Default for Apu {
 impl Apu {
     /// Whether the fields a saved state sets are inside what the channels index with.
     pub fn check_state(&self) -> Result<(), String> {
-        let pulse_ok = |p: &Pulse| p.duty < 4 && p.step < 8;
-        if !pulse_ok(&self.p1) || !pulse_ok(&self.p2) {
+        if !self.p1.in_range() || !self.p2.in_range() {
             return Err("a pulse channel's duty or step is out of range".to_string());
         }
         if self.tri.step >= 32 {
@@ -326,11 +379,7 @@ impl Apu {
                 } else {
                     &mut self.p2
                 };
-                p.duty = v >> 6;
-                p.halt = v & 0x20 != 0;
-                p.env.looping = p.halt;
-                p.env.constant = v & 0x10 != 0;
-                p.env.period = v & 15;
+                p.write(0, v);
             }
             0x4001 | 0x4005 => {
                 let p = if addr == 0x4001 {
@@ -350,7 +399,7 @@ impl Apu {
                 } else {
                     &mut self.p2
                 };
-                p.period = (p.period & 0x700) | v as u16;
+                p.write(2, v);
             }
             0x4003 | 0x4007 => {
                 let p = if addr == 0x4003 {
@@ -358,12 +407,7 @@ impl Apu {
                 } else {
                     &mut self.p2
                 };
-                p.period = (p.period & 0xFF) | ((v as u16 & 7) << 8);
-                if p.enabled {
-                    p.length = LENGTHS[(v >> 3) as usize];
-                }
-                p.step = 0;
-                p.env.start = true;
+                p.write(3, v);
             }
             0x4008 => {
                 self.tri.control = v & 0x80 != 0;
@@ -529,8 +573,8 @@ impl Apu {
         self.frame_cycle += 1;
     }
 
-    /// One CPU cycle.
-    pub fn tick(&mut self) {
+    /// One CPU cycle. `external` is what the cartridge's own sound channels put on the line, on the mixer's scale.
+    pub fn tick(&mut self, external: f64) {
         self.cycle += 1;
         if self.reset_delay > 0 {
             self.reset_delay -= 1;
@@ -573,7 +617,7 @@ impl Apu {
         // DMC
         self.clock_dmc();
 
-        let mix = self.mix();
+        let mix = self.mix() + external;
         self.resample(mix);
     }
 
@@ -625,6 +669,11 @@ impl Apu {
         let value = Self::mix_of(key);
         self.mix_memo = Some((key, value));
         value
+    }
+
+    /// What two pulse channels of the given total level and a sample channel (0-127) add to the mixer's output.
+    pub(crate) fn external_mix(pulses: u8, sample: u8) -> f64 {
+        Self::mix_of([pulses, 0, 0, sample])
     }
 
     /// The nonlinear mixer's formulas for the channel levels `[pulses, triangle, noise, DMC]`.

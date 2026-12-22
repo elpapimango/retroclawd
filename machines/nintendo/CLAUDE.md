@@ -20,7 +20,12 @@ with a test ROM or the hardware documentation, the test ROM or documentation dec
 - Save states (2026-12-11, `state.rs`): `RCST` envelope, bincode payload, cartridge CRC check, fuzz test; the PRG/CHR ROM is not saved.
 - Mapper 5 (MMC5, `mmc5.rs`, 2026-12-22): written from Disch's mapper notes (nesdev.org refused the page). Castlevania III
   matches Mesen in 5395 of 5400 frames with input, through blocks 1-01 and 1-02 only; five frames at the end of 1-02 differ by
-  about 300 pixels (not traced). Not done: vertical split screen, the extra sound channels. No other MMC5 game was tried.
+  about 300 pixels (not traced). No other MMC5 game was tried. Vertical split screen and the extra sound (two pulses and the
+  sample channel) are in since 2026-12-22, checked only with our probe (`scenarios/nes/mmc5_build.py`): with the split off
+  the picture equals Mesen's; with it on, Mesen draws the two tiles fetched at the end of the line before one row behind, and
+  after scrolling some rows change 8 lines later than ours (kept as ours: the notes do not say, no split game to judge by).
+  Pulse pitches equal Mesen's, their level is about 1.2 times it (ours is the 2A03 pulse's); Mesen gave no output for the
+  sample channel, so it is unchecked.
 - Mappers 0-4, 7, 9, 10, 11, 34, 66, 69, 71, 79, 87 (`cart.rs`; games of 7, 9, 11, 34, 66, 69, 71 and 79 were compared with Mesen on 2026-12-22, 10 and 87 have unit tests only; new `Chip` variants go at the end of the enum so old save states keep their numbers); MMC3 counts A12 rises from the PPU's address bus. Battery RAM: file `saves/nes-<hash>.sav`.
 - The 512-colour palette is data observed from Mesen with `scenarios/nes/palette.asm` (built with rcasm/rcld).
 

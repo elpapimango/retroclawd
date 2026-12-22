@@ -102,7 +102,7 @@ impl System {
     }
 
     fn begin_cycle(&mut self) {
-        self.apu.tick();
+        self.apu.tick(self.cart.sound());
         self.tick_ppu(pre());
     }
 
