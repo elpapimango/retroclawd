@@ -48,12 +48,13 @@ Added: step out, frame step, run to cursor (debug-ui `/api/step-out`, `/api/fram
 
 ## Open items and what was skipped
 
-- **SNES fade-in** (2026-12-21: the probe `examples/brightness.rs` shows white equal to bsnes at every brightness, so this item may be closed; the oracle runs now give Super Mario World 876/900, A Link to the Past 899/900, Super Metroid 576/900 whose frame 476 on differs by per-line stretching, a line-timing effect not yet traced): below brightness 8 bsnes shows darker values than ours (for white: 5, 16, 30, 47, 66, 87, 109 at brightness 1-7,
-  ours 16, 33, 49, 66, 82, 99, 115); from 8 up they are equal. The cause is not found (the hardware documents give a linear ramp).
-  This is the whole difference in the PeterLemon test ROMs.
-- **SNES colour math**: in the Super Mario World title demo (frame 500 on) 28% of the pixels differ by a few low bits in one or more
-  channels where colour math adds the sub-screen to the backdrop. Super Mario World equals bsnes for 285 of 900 frames (shift -1),
-  Super Metroid 427 of 900, Zelda 213 of 900 (shift -3); the early frames are equal.
+- **SNES picture against bsnes** (2026-12-22, #144): the three items are gone. Mode 7 was drawn one line off (the first
+  visible line is line 1); an HDMA entry of `$80` transferred on every line instead of once; a channel enabled after the
+  top of the frame never ran. The fade-in and colour math differences no longer show (the earlier darker shades came from
+  the bsnes core's default gamma). With the video test ROMs (200 frames) and Super Metroid (1500) equal after start-up,
+  what is left is timing: fades that land a step apart at start-up, moving sprites in some games, and two test ROMs
+  (`8x8BGMap8BPP32x32`, `StarWars`) whose scroll and zoom run about 1.5 times as fast in bsnes. Their pictures are right;
+  the cause is not found (both poll `$4210`).
 - **SNES audio**: the S-DSP uses the documented 512-entry Gaussian table (2026-12-11); audio is still compared by level and pitch,
   not bit for bit. Echo, noise and pitch modulation are written from the public descriptions and checked only by the
   level / pitch comparison above.
@@ -61,9 +62,10 @@ Added: step out, frame step, run to cursor (debug-ui `/api/step-out`, `/api/fram
   interlace are in. Against bsnes: Super Mario Kart (DSP-1) 1783/1800 frames, identical from frame 175; the PeterLemon
   interlace, mode 5 mosaic and pseudo hi-res ROMs identical after start-up; the GSU drawing ROMs identical but for three
   256x160 8BPP ones (faint top rows); the GSU instruction ROMs end on the same screen; `tests/sa1_oracle.rs` (our own
-  cartridge) is pixel-equal. **Not checked:** no Super FX or SA-1 game has been run (none on hand); SA-1 timing (bus
-  contention between the two processors is not modelled); interlaced sprites. A video recording keeps the size of its first
-  frame, so a later switch to hi-res is cut off. Mode 7 ROMs still differ from bsnes, as before (#144).
+  cartridge) is pixel-equal. Super FX and SA-1 games from the owner's library were run 2026-12-22 (attract screens only):
+  Star Fox and Star Fox 2 drift in timing, the others are equal for most of 1500 frames. **Not checked:** play with input;
+  SA-1 timing (bus contention between the two processors is not modelled); interlaced sprites. A video recording keeps the
+  size of its first frame, so a later switch to hi-res is cut off.
 - **NES**: `cpu_timing_test6` reports only on screen (no `$6000` result) and is not judged; one transition frame in Mega Man 3 and
   Super Mario Bros. 3 differs from Mesen (cause open); our output level was 1.23 to 1.26 times Mesen's (gain lowered 2026-12-11, not re-measured); mappers 7, 9, 10, 11, 34, 66, 69, 71, 79, 87 were added 2026-12-21 (unit tests only; no game on hand to compare), others (5, 19, 21-26, 85...) are not implemented. 2026-12-21 for the rest of this item: Mega Man 3's one frame was the comparison's shift edge (no real difference); Super Mario Bros. 3 frame 11 differs in 5 lines of the screen-clear loop (rendering off, the PPU shows the palette entry the VRAM address points at: implemented, the colour sequence now matches, its phase is still about 10 dots off; not the MMC3 IRQ delay); `cpu_timing_test6` shows PASSED and is judged by its screen hash (`blargg.rs`); output level ours/theirs is 1.00-1.01 on Mega Man 2/3 and Zelda. (Save states for both machines exist since 2026-12-11: RCST envelope, `05ae594` NES, `a86a5a7` SNES.)
 - **Debugger**: GDB watchpoints (`Z2`-`Z4`) and threads are not supported; the zrcp additions take 16-bit addresses like the rest of zrcp

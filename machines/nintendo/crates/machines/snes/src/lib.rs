@@ -679,11 +679,12 @@ impl System {
                     self.dma[c].table = self.dma[c].table.wrapping_add(used);
                 }
             }
-            let line = self.dma[c].line;
-            let n = (line & 0x7F).wrapping_sub(1) & 0x7F;
-            self.dma[c].line = (line & 0x80) | n;
+            // the whole byte counts down and its new bit 7 says whether the next line transfers, so $80 means one
+            // transfer and then 127 idle lines
+            let line = self.dma[c].line.wrapping_sub(1);
+            self.dma[c].line = line;
             self.dma[c].hdma_do = line & 0x80 != 0;
-            if n == 0 {
+            if line & 0x7F == 0 {
                 self.hdma_load(c);
             }
         }
@@ -1119,5 +1120,34 @@ mod tests {
         assert_eq!(s.read_raw(0x7E2000), 0);
         s.hdma_line();
         assert_eq!(s.read_raw(0x7E2000), 0xA7);
+    }
+
+    #[test]
+    fn a_line_count_of_80_transfers_once() {
+        let mut sfc = sfc::Sfc::build(vec![0; 0x8000], &sfc::BuildOptions::default()).unwrap();
+        sfc.fix_checksum();
+        let mut s = Snes::from_sfc(&sfc).sys;
+        for (i, v) in [0x80u8, 0xA7, 0xB8, 0].iter().enumerate() {
+            s.write_raw(0x7E1000 + i as u32, *v);
+        }
+        for (reg, v) in [
+            (0x4300, 0x00),
+            (0x4301, 0x80),
+            (0x4302, 0x00),
+            (0x4303, 0x10),
+            (0x4304, 0x7E),
+            (0x2181, 0x00),
+            (0x2182, 0x20),
+            (0x2183, 0x00),
+            (0x420C, 0x01),
+        ] {
+            s.write_raw(reg, v);
+        }
+        s.write_raw(0x7E2001, 0);
+        s.hdma_init();
+        s.hdma_line();
+        s.hdma_line();
+        assert_eq!(s.read_raw(0x7E2000), 0xA7);
+        assert_eq!(s.read_raw(0x7E2001), 0);
     }
 }
