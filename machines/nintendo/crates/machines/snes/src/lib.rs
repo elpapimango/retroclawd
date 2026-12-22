@@ -616,15 +616,17 @@ impl System {
         }
     }
 
+    /// The top of the frame: no channel has reached the end of its table, and the ones enabled now start at A1T. A channel
+    /// enabled later in the frame carries on from whatever is in `$43x8-$43xA` (Fullsnes, "$420C": the program sets them up).
     fn hdma_init(&mut self) {
         let en = self.hdmaen;
         for c in 0..8 {
-            self.dma[c].hdma_active = false;
+            self.dma[c].hdma_active = true;
+            self.dma[c].hdma_do = false;
             if en & (1 << c) == 0 {
                 continue;
             }
             self.dma[c].table = self.dma[c].src as u16;
-            self.dma[c].hdma_active = true;
             self.hdma_took |= 1 << c;
             self.hdma_load(c);
         }
@@ -1079,5 +1081,43 @@ impl Snes {
         if line < vis {
             self.sys.hdma_line();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Yoshi's Island turns channels on at line 12, after setting `$43x8-$43xA` up by hand in vertical blank.
+    #[test]
+    fn a_channel_enabled_after_the_top_of_the_frame_still_runs() {
+        let mut sfc = sfc::Sfc::build(vec![0; 0x8000], &sfc::BuildOptions::default()).unwrap();
+        sfc.fix_checksum();
+        let mut s = Snes::from_sfc(&sfc).sys;
+        // a table at $7E:1000: one line, then the byte to send
+        for (i, v) in [0x81u8, 0xA7, 0].iter().enumerate() {
+            s.write_raw(0x7E1000 + i as u32, *v);
+        }
+        s.write_raw(0x7E2000, 0);
+        s.hdma_init();
+        // channel 0, to WRAM through $2180, from $7E:1000; one line to go before the first entry is read
+        for (reg, v) in [
+            (0x4300, 0x00),
+            (0x4301, 0x80),
+            (0x4304, 0x7E),
+            (0x4308, 0x00),
+            (0x4309, 0x10),
+            (0x430A, 0x01),
+            (0x2181, 0x00),
+            (0x2182, 0x20),
+            (0x2183, 0x00),
+            (0x420C, 0x01),
+        ] {
+            s.write_raw(reg, v);
+        }
+        s.hdma_line();
+        assert_eq!(s.read_raw(0x7E2000), 0);
+        s.hdma_line();
+        assert_eq!(s.read_raw(0x7E2000), 0xA7);
     }
 }
