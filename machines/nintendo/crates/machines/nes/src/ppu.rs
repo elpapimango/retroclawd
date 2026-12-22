@@ -66,6 +66,10 @@ pub struct Ppu {
     /// Palette index (low 6 bits) and emphasis bits (bits 6-8) of every pixel of the frame in progress.
     pub frame: Vec<u16>,
     pub frame_done: bool,
+    /// The PAL chip (2C07): 312 lines, no short odd frame, a black border, red and green emphasis swapped. Set from the
+    /// machine, not from a saved state.
+    #[serde(skip)]
+    pub(crate) pal: bool,
 }
 
 impl Default for Ppu {
@@ -77,7 +81,7 @@ impl Default for Ppu {
 impl Ppu {
     /// Whether the fields a saved state sets are inside what the picture code indexes with.
     pub fn check_state(&self) -> Result<(), String> {
-        if self.scanline > 261 || self.dot > 340 {
+        if self.scanline > self.last_line() || self.dot > 340 {
             return Err("the picture position is out of range".to_string());
         }
         if self.sprite_count > self.sprites.len() {
@@ -89,8 +93,21 @@ impl Ppu {
         Ok(())
     }
 
+    /// The pre-render line: the last of the frame.
+    pub fn last_line(&self) -> u16 {
+        if self.pal { 311 } else { 261 }
+    }
+
+    pub fn new_tv(tv: crate::Tv) -> Ppu {
+        let mut p = Ppu::new();
+        p.pal = tv == crate::Tv::Pal;
+        p.scanline = p.last_line();
+        p
+    }
+
     pub fn new() -> Ppu {
         Ppu {
+            pal: false,
             ctrl: 0,
             mask: 0,
             status: 0xA0,
@@ -355,7 +372,8 @@ impl Ppu {
     pub fn tick(&mut self, cart: &mut Cart) {
         let (s, d) = (self.scanline, self.dot);
         let rendering = self.rendering();
-        let line = s < 240 || s == 261;
+        let last = self.last_line();
+        let line = s < 240 || s == last;
 
         if s == 241 && d == 1 {
             if self.suppress_vbl {
@@ -366,7 +384,7 @@ impl Ppu {
             }
             self.frame_done = true;
         }
-        if s == 261 && d == 1 {
+        if s == last && d == 1 {
             self.status &= !0xE0;
             self.update_nmi();
         }
@@ -421,7 +439,7 @@ impl Ppu {
                 self.v = (self.v & !0x041F) | (self.t & 0x041F);
                 self.sprites_for_next_line(cart, s);
             }
-            if s == 261 && (280..=304).contains(&d) {
+            if s == last && (280..=304).contains(&d) {
                 self.v = (self.v & !0x7BE0) | (self.t & 0x7BE0);
             }
             if d == 338 || d == 340 {
@@ -448,13 +466,13 @@ impl Ppu {
         // advance
         self.dots += 1;
         self.dot += 1;
-        if s == 261 && d == 338 && self.odd_frame && rendering {
+        if s == last && d == 338 && self.odd_frame && rendering && !self.pal {
             self.dot = 340; // the odd frame is one dot short: dot 339 never happens
         }
         if self.dot >= 341 {
             self.dot = 0;
             self.scanline += 1;
-            if self.scanline >= 262 {
+            if self.scanline > last {
                 self.scanline = 0;
                 self.odd_frame = !self.odd_frame;
             }
@@ -586,6 +604,14 @@ impl Ppu {
             self.palette[Self::palette_index(0x3F00 | (bg_pal as u16) << 2 | bg as u16)]
         };
         let idx = if mask & 1 != 0 { idx & 0x30 } else { idx } & 0x3F;
-        self.frame[y * WIDTH + x] = idx as u16 | ((mask as u16 >> 5) << 6);
+        let mut emphasis = mask as u16 >> 5;
+        if self.pal {
+            if y == 0 || !(2..254).contains(&x) {
+                self.frame[y * WIDTH + x] = 0x0F;
+                return;
+            }
+            emphasis = (emphasis & 4) | (emphasis & 1) << 1 | (emphasis & 2) >> 1;
+        }
+        self.frame[y * WIDTH + x] = idx as u16 | (emphasis << 6);
     }
 }

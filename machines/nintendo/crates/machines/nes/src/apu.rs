@@ -19,6 +19,15 @@ const NOISE_PERIODS: [u16; 16] = [
 const DMC_RATES: [u16; 16] = [
     428, 380, 340, 320, 286, 254, 226, 214, 190, 160, 142, 128, 106, 84, 72, 54,
 ];
+const PAL_NOISE_PERIODS: [u16; 16] = [
+    4, 8, 14, 30, 60, 88, 118, 148, 188, 236, 354, 472, 708, 944, 1890, 3778,
+];
+const PAL_DMC_RATES: [u16; 16] = [
+    398, 354, 316, 298, 276, 236, 210, 198, 176, 148, 132, 118, 98, 78, 66, 50,
+];
+/// The frame counter's CPU cycles: the four quarter and half frames of the 4-step mode, then the last of the 5-step mode.
+const STEPS: [u32; 5] = [7457, 14913, 22371, 29829, 37281];
+const PAL_STEPS: [u32; 5] = [8313, 16627, 24939, 33253, 41565];
 const TRIANGLE: [u8; 32] = [
     15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
     13, 14, 15,
@@ -201,6 +210,9 @@ pub struct Apu {
     /// cycles, the mixer's divisions ran every cycle (profile of 2026-12-12: 19 % of the NES). Not saved.
     #[serde(skip)]
     mix_memo: Option<([u8; 4], f64)>,
+    /// The PAL sound unit (2A07): its own noise, DMC and frame counter numbers. Set from the machine, not from a state.
+    #[serde(skip)]
+    pub(crate) pal: bool,
 }
 
 impl Default for Apu {
@@ -225,8 +237,19 @@ impl Apu {
         Ok(())
     }
 
+    pub fn new_tv(tv: crate::Tv) -> Apu {
+        let mut a = Apu::new();
+        if tv == crate::Tv::Pal {
+            a.pal = true;
+            a.noise.period = PAL_NOISE_PERIODS[0];
+            a.dmc.rate = PAL_DMC_RATES[0];
+        }
+        a
+    }
+
     pub fn new() -> Apu {
         let mut a = Apu {
+            pal: false,
             p1: Pulse {
                 ones_complement: true,
                 ..Pulse::default()
@@ -362,7 +385,12 @@ impl Apu {
             }
             0x400E => {
                 self.noise.mode = v & 0x80 != 0;
-                self.noise.period = NOISE_PERIODS[(v & 15) as usize];
+                let periods = if self.pal {
+                    &PAL_NOISE_PERIODS
+                } else {
+                    &NOISE_PERIODS
+                };
+                self.noise.period = periods[(v & 15) as usize];
             }
             0x400F => {
                 if self.noise.enabled {
@@ -376,7 +404,8 @@ impl Apu {
                     self.dmc.irq = false;
                 }
                 self.dmc.looping = v & 0x40 != 0;
-                self.dmc.rate = DMC_RATES[(v & 15) as usize];
+                self.dmc.rate =
+                    (if self.pal { &PAL_DMC_RATES } else { &DMC_RATES })[(v & 15) as usize];
             }
             0x4011 => self.dmc.output = v & 0x7F,
             0x4012 => self.dmc.sample_addr = 0xC000 | (v as u16) << 6,
@@ -481,47 +510,21 @@ impl Apu {
 
     fn frame_step(&mut self) {
         let c = self.frame_cycle;
-        if !self.five_step {
-            match c {
-                7457 | 22371 => self.quarter(),
-                14913 => {
-                    self.quarter();
-                    self.half();
-                }
-                29828 => {
-                    if !self.irq_inhibit {
-                        self.frame_irq = true;
-                    }
-                }
-                29829 => {
-                    self.quarter();
-                    self.half();
-                    if !self.irq_inhibit {
-                        self.frame_irq = true;
-                    }
-                }
-                29830 => {
-                    if !self.irq_inhibit {
-                        self.frame_irq = true;
-                    }
-                    self.frame_cycle = 1; // this cycle is cycle 0 of the next frame
-                    return;
-                }
-                _ => {}
-            }
-        } else {
-            match c {
-                7457 | 22371 => self.quarter(),
-                14913 | 37281 => {
-                    self.quarter();
-                    self.half();
-                }
-                37282 => {
-                    self.frame_cycle = 1;
-                    return;
-                }
-                _ => {}
-            }
+        let [first, second, third, fourth, fifth] = if self.pal { PAL_STEPS } else { STEPS };
+        if c == first || c == third {
+            self.quarter();
+        } else if c == second || (!self.five_step && c == fourth) || (self.five_step && c == fifth)
+        {
+            self.quarter();
+            self.half();
+        }
+        // the frame interrupt stands for the cycle before the 4-step mode's last step, that step and the one after it
+        if !self.five_step && (fourth - 1..=fourth + 1).contains(&c) && !self.irq_inhibit {
+            self.frame_irq = true;
+        }
+        if (!self.five_step && c == fourth + 1) || (self.five_step && c == fifth + 1) {
+            self.frame_cycle = 1; // this cycle is cycle 0 of the next frame
+            return;
         }
         self.frame_cycle += 1;
     }

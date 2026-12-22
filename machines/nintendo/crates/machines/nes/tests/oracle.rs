@@ -1,7 +1,7 @@
 //! Our picture against the reference emulator's (Mesen through libretro, a black box) for the same ROM and input script:
 //! per-frame hashes of the RGB picture, first divergent frame reported. `RC_LIBRETRO_CORES` (the folder with
 //! `mesen_libretro.dll`), `RC_FIRMWARE_DIR` and `RC_ROMS_DIR` must be set; skipped otherwise.
-//! `ORACLE_ROMS=a.nes,b.nes` (names under `$RC_ROMS_DIR/nes`) and `ORACLE_FRAMES` choose what runs.
+//! `ORACLE_ROMS=a.nes;b.nes` (names under `$RC_ROMS_DIR/nes`), `ORACLE_FRAMES` and `ORACLE_TV=pal` choose what runs.
 
 use refharness::core::{Options, run};
 use refharness::{InputScript, video_hash};
@@ -15,29 +15,53 @@ pub struct Compared {
     pub differing: Vec<usize>,
 }
 
+/// `ORACLE_TV=pal` runs both as PAL machines (iNES files do not say which they are).
+fn pal() -> bool {
+    std::env::var("ORACLE_TV").is_ok_and(|v| v == "pal")
+}
+
+fn load(rom: &[u8]) -> nes::Nes {
+    nes::Nes::from_ines_tv(rom, pal().then_some(nes::Tv::Pal)).unwrap()
+}
+
+/// The reference's button mask as ours.
+fn pad(m: u16) -> u8 {
+    (((m & 1) as u8) * nes::button::B)
+        | (((m >> 8 & 1) as u8) * nes::button::A)
+        | (((m >> 2 & 1) as u8) * nes::button::SELECT)
+        | (((m >> 3 & 1) as u8) * nes::button::START)
+        | (((m >> 4 & 1) as u8) * nes::button::UP)
+        | (((m >> 5 & 1) as u8) * nes::button::DOWN)
+        | (((m >> 6 & 1) as u8) * nes::button::LEFT)
+        | (((m >> 7 & 1) as u8) * nes::button::RIGHT)
+}
+
+/// The picture's hash, on PAL without the border: hardware draws it black (one line at the top, two pixels at each side),
+/// the reference does not.
+fn hash(rgb: &[u8]) -> String {
+    let mut rgb = rgb.to_vec();
+    if pal() {
+        for (i, p) in rgb.as_chunks_mut::<3>().0.iter_mut().enumerate() {
+            if i < nes::WIDTH || !(2..nes::WIDTH - 2).contains(&(i % nes::WIDTH)) {
+                p.fill(0);
+            }
+        }
+    }
+    video_hash(&rgb, nes::WIDTH, nes::HEIGHT)
+}
+
 pub fn ours(rom: &[u8], frames: usize, script: &InputScript) -> Vec<String> {
-    let mut nes = nes::Nes::from_ines(rom).unwrap();
+    let mut nes = load(rom);
     let mut out = Vec::new();
     for f in 1..=frames as u64 {
-        let m = script.mask_at(f);
-        nes.set_pad(
-            0,
-            (((m & 1) as u8) * nes::button::B)
-                | (((m >> 8 & 1) as u8) * nes::button::A)
-                | (((m >> 2 & 1) as u8) * nes::button::SELECT)
-                | (((m >> 3 & 1) as u8) * nes::button::START)
-                | (((m >> 4 & 1) as u8) * nes::button::UP)
-                | (((m >> 5 & 1) as u8) * nes::button::DOWN)
-                | (((m >> 6 & 1) as u8) * nes::button::LEFT)
-                | (((m >> 7 & 1) as u8) * nes::button::RIGHT),
-        );
+        nes.set_pad(0, pad(script.mask_at(f)));
         nes.run_frame();
         let rgb: Vec<u8> = nes
             .frame_argb()
             .iter()
             .flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8])
             .collect();
-        out.push(video_hash(&rgb, nes::WIDTH, nes::HEIGHT));
+        out.push(hash(&rgb));
     }
     out
 }
@@ -55,9 +79,13 @@ pub fn compare(
         frames: frames as u64,
         system_dir: sys.into(),
         script: script.clone(),
-        options: vec![],
+        options: if pal() {
+            vec![("mesen_region".to_string(), "PAL".to_string())]
+        } else {
+            vec![]
+        },
         keep: vec![],
-        keep_all: std::env::var_os("ORACLE_DUMP").is_some(),
+        keep_all: pal() || std::env::var_os("ORACLE_DUMP").is_some(),
         probe: None,
     })
     .unwrap();
@@ -80,7 +108,11 @@ pub fn compare(
             if j < 0 || j as usize >= mine.len() {
                 continue;
             }
-            if mine[j as usize] == t.video {
+            let same = match t.rgb.as_ref() {
+                Some(rgb) => mine[j as usize] == hash(rgb),
+                None => mine[j as usize] == t.video,
+            };
+            if same {
                 matched += 1;
             } else {
                 differing.push(i + 1);
@@ -110,11 +142,10 @@ pub fn compare(
             .unwrap()
             .to_string_lossy()
             .into_owned();
-        let mut nes = nes::Nes::from_ines(&rom).unwrap();
+        let mut nes = load(&rom);
         let j = (first as i32 - 1 + best.shift).max(0) as usize;
         for f in 0..=j {
-            nes.set_pad(0, 0);
-            let _ = f;
+            nes.set_pad(0, pad(script.mask_at(f as u64 + 1)));
             nes.run_frame();
         }
         let rgb: Vec<u8> = nes

@@ -13,6 +13,10 @@ with a test ROM or the hardware documentation, the test ROM or documentation dec
 
 - 2A03 is `rc-mos6502`'s `Cpu::ricoh_2a03()` (decimal mode off). The machine ticks per CPU bus cycle: each cycle runs 3 PPU dots
   and 1 APU cycle, dummy cycles are real accesses. `PRE` (PPU dots before the access, 2) was fitted to the blargg ppu_vbl_nmi suite.
+- TV system (2026-12-22): `--tv auto|ntsc|pal`; auto reads the NES 2.0 timing byte only, so European iNES files need `--tv pal`.
+  PAL: 312 lines, 3.2 dots a CPU cycle (one more every fifth cycle), no short odd frame, its own noise, DMC and frame counter
+  numbers, a black border, red and green emphasis swapped. Not done: the PAL palette (NTSC's colours are used), Dendy, and the
+  2A07's DMA and OAM-write differences. Mr. Gimmick matches Mesen in 2567 of 2600 frames with input (NTSC: 790).
 - Save states (2026-12-11, `state.rs`): `RCST` envelope, bincode payload, cartridge CRC check, fuzz test; the PRG/CHR ROM is not saved.
 - Mappers 0-4, 7, 9, 10, 11, 34, 66, 69, 71, 79, 87 (`cart.rs`; games of 7, 9, 11, 34, 66, 69, 71 and 79 were compared with Mesen on 2026-12-22, 10 and 87 have unit tests only; new `Chip` variants go at the end of the enum so old save states keep their numbers); MMC3 counts A12 rises from the PPU's address bus. Battery RAM: file `saves/nes-<hash>.sav`.
 - The 512-colour palette is data observed from Mesen with `scenarios/nes/palette.asm` (built with rcasm/rcld).
@@ -44,4 +48,5 @@ cargo test --release -p nes --test blargg -- --nocapture   # fails on any blargg
 ```
 Paths given to the harness must be Windows-style (`pwd -W` in Git Bash).
 With `ORACLE_INPUT`, give the NES test one game per run: Mesen carries something over from game to game in one process, and the
-later games then seem to ignore the buttons. No PAL NES: compare European games with that in mind.
+later games then seem to ignore the buttons. `ORACLE_TV=pal` runs both as PAL machines and leaves the border out of the
+comparison (Mesen does not draw it).

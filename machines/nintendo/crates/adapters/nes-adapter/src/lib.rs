@@ -13,7 +13,7 @@ use adapter_api::{
     MachineMetadata, MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse,
     MediaKind, NamedValue, REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField, RegisterSnapshot,
 };
-use nes::{CPU_HZ, Nes, SAMPLE_RATE};
+use nes::{Nes, SAMPLE_RATE, Tv};
 
 const MACHINE_ID: &str = "nintendo-nes";
 const ADAPTER_ID: &str = "retroclawd.nes.machine";
@@ -81,7 +81,7 @@ fn state() -> &'static Mutex<AdapterState> {
 fn machine_profile() -> MachineProfile {
     MachineProfile {
         machine_id: MACHINE_ID.to_string(),
-        display_name: "Nintendo Entertainment System / Famicom (NTSC)".to_string(),
+        display_name: "Nintendo Entertainment System / Famicom".to_string(),
         cpu_family: CpuFamily::Other("2a03".to_string()),
         default_region: Some("ntsc".to_string()),
         contract_version: MACHINE_PROFILE_CONTRACT_VERSION,
@@ -102,6 +102,17 @@ fn machine_profile() -> MachineProfile {
                 default: None,
                 required: true,
                 description: "ROM image (.nes): iNES or NES 2.0, mappers 0-4 (NROM, MMC1, UxROM, CNROM, MMC3), 7, 9, 10, 11, 34, 66, 69, 71, 79 and 87".to_string(),
+            },
+            MachineOptionInfo {
+                key: "tv".to_string(),
+                flag: "tv".to_string(),
+                short: None,
+                kind: MachineOptionKind::Enum {
+                    choices: ["auto", "ntsc", "pal"].map(str::to_string).to_vec(),
+                },
+                default: Some(DebugValue::Text("auto".to_string())),
+                required: false,
+                description: "The TV system: NTSC (60 Hz) or PAL (50 Hz); auto reads the NES 2.0 header and takes NTSC when it does not say".to_string(),
             },
             MachineOptionInfo {
                 key: "sram".to_string(),
@@ -150,14 +161,28 @@ fn key_names() -> Vec<MachineKeyInfo> {
         .collect()
 }
 
-fn metadata() -> MachineMetadata {
+/// CPU cycles in a frame, to the nearest whole one: 29780.5 (NTSC: 262 lines of 341 dots at 3 dots a cycle) or 33247.5
+/// (PAL: 312 lines at 3.2).
+fn cycles_per_frame(tv: Tv) -> u32 {
+    match tv {
+        Tv::Ntsc => 29_781,
+        Tv::Pal => 33_248,
+    }
+}
+
+fn metadata(tv: Tv) -> MachineMetadata {
     MachineMetadata {
         machine_id: MACHINE_ID.to_string(),
-        region: Some("ntsc".to_string()),
-        // 29780.5 CPU cycles a frame: 262 lines of 341 dots, three dots to a CPU cycle
-        frame_rate: (CPU_HZ as u32, 29_781),
-        // 8:7 pixel aspect of the NTSC picture
-        pixel_aspect: (8, 7),
+        region: Some(match tv {
+            Tv::Ntsc => "ntsc".to_string(),
+            Tv::Pal => "pal".to_string(),
+        }),
+        frame_rate: (tv.cpu_hz() as u32, cycles_per_frame(tv)),
+        // the pixel aspect: 8:7 on NTSC, about 11:8 on PAL
+        pixel_aspect: match tv {
+            Tv::Ntsc => (8, 7),
+            Tv::Pal => (11, 8),
+        },
         audio_channels: 2,
         audio_sample_rate: SAMPLE_RATE,
         ..MachineMetadata::default()
@@ -187,9 +212,13 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         ));
     }
     let mut sram_option = None;
+    let mut tv = None;
     for option in &req.options {
         match (option.key.as_str(), &option.value) {
             ("sram", DebugValue::Text(v)) => sram_option = Some(v.clone()),
+            ("tv", DebugValue::Text(v)) if v == "auto" => tv = None,
+            ("tv", DebugValue::Text(v)) if v == "ntsc" => tv = Some(Tv::Ntsc),
+            ("tv", DebugValue::Text(v)) if v == "pal" => tv = Some(Tv::Pal),
             ("execution_mode", _) => {}
             (key, _) => {
                 return Err(format!(
@@ -204,7 +233,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         .find(|blob| blob.key.eq_ignore_ascii_case("rom"))
         .map(|blob| blob.bytes.clone())
         .ok_or_else(|| "missing required binary blob: rom".to_string())?;
-    let mut machine = Nes::from_ines(&rom).map_err(|e| format!("option \"rom\": {e}"))?;
+    let mut machine = Nes::from_ines_tv(&rom, tv).map_err(|e| format!("option \"rom\": {e}"))?;
     let sram = if machine.battery_ram().is_some() {
         save_path(sram_option.as_deref(), &rom).map(|path| {
             if let Ok(bytes) = std::fs::read(&path) {
@@ -223,6 +252,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         .lock()
         .map_err(|_| "adapter state mutex poisoned".to_string())?;
     let instance = state.allocate_instance();
+    let tv = machine.tv();
     state.instances.insert(
         instance,
         InstanceRecord {
@@ -233,7 +263,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     );
     Ok(MachineCreateResponse {
         instance,
-        metadata: metadata(),
+        metadata: metadata(tv),
     })
 }
 
@@ -352,7 +382,9 @@ fn handle_debug_command(
                 lines,
             )))
         }
-        DebugCommand::GetMachineMetadata => Ok(DebugResponse::MachineMetadata(metadata())),
+        DebugCommand::GetMachineMetadata => Ok(DebugResponse::MachineMetadata(metadata(
+            record.machine.tv(),
+        ))),
         DebugCommand::OnCpu { command, .. } => handle_debug_command(record, *command),
         _ => Err("unsupported: this debug command is not implemented for the nes yet".to_string()),
     }
@@ -363,11 +395,16 @@ fn handle_machine_command(
     command: MachineCommand,
 ) -> Result<MachineResponse, String> {
     match command {
-        MachineCommand::GetClockHz => Ok(MachineResponse::ClockHz(CPU_HZ as u64)),
-        MachineCommand::GetFrameHz => Ok(MachineResponse::FrameHz(60)),
+        MachineCommand::GetClockHz => {
+            Ok(MachineResponse::ClockHz(record.machine.tv().cpu_hz() as u64))
+        }
+        MachineCommand::GetFrameHz => Ok(MachineResponse::FrameHz(match record.machine.tv() {
+            Tv::Ntsc => 60,
+            Tv::Pal => 50,
+        })),
         // the frame now running ends where the PPU's vertical blank starts
         MachineCommand::GetFrameRate => Ok(MachineResponse::FrameRate(
-            CPU_HZ as u32,
+            record.machine.tv().cpu_hz() as u32,
             record.machine.cycles_to_frame_end(),
         )),
         MachineCommand::RequestInterrupt => Ok(MachineResponse::Ack),
