@@ -22,10 +22,13 @@ with a test ROM or the hardware documentation, the test ROM or documentation dec
 - `System` is the 65C816 bus (`w65c816::Bus`): every access adds its region's master clocks (6, 8 or 12), DMA runs after the
   instruction that starts it, HDMA at the start of H-blank. `Snes::step` runs one instruction and tracks the 1364-clock lines
   (`stage`: line start, H-blank at clock 1096, line end); the frame ends when vertical blank begins.
-- `ppu.rs` draws a line at H-blank from the register state then (modes 0-7 without hi-res, sprites, windows, colour math,
-  mosaic, offset-per-tile). `dsp.rs` is the S-DSP (BRR, envelopes, noise, pitch modulation, echo with FIR); its Gaussian
+- `ppu.rs` draws a line at H-blank from the register state then (modes 0-7, pseudo hi-res, sprites, windows, colour math,
+  mosaic, offset-per-tile). Every line is kept 512 wide; `picture()` gives 256 when no line was hi-res, and an interlaced
+  frame weaves its fields. The adapter doubles a frame that is hi-res in one direction only, to keep its shape. `dsp.rs` is the S-DSP (BRR, envelopes, noise, pitch modulation, echo with FIR); its Gaussian
   interpolation uses the documented 512-entry table (`GAUSS`, Fullsnes). `apu.rs` has the SPC700's 64 KB, ports, timers and the documented 64-byte IPL.
-- LoROM and HiROM only: no DSP-n, SuperFX, SA-1, S-DD1; no hi-res or interlace output. Save states (2026-12-11, `state.rs`): `RCST` envelope, bincode payload, ROM CRC check, fuzz test; the ROM and the host's buttons are not saved.
+- Cartridge chips (`chip.rs`): DSP-1 (`upd7725.rs`, runs the chip's own firmware: option `rom_dsp`, `dsp1b.rom`), Super FX
+  (`gsu.rs`) and SA-1 (`sa1.rs`); no DSP-2/3/4, S-DD1, SPC7110, CX4 or OBC1. General DMA moves with the beam and loses a
+  channel to HDMA. Save states (2026-12-11, `state.rs`, schema 2 since the chips): `RCST` envelope, bincode payload, ROM CRC check, fuzz test; the ROM and the host's buttons are not saved.
 - Dev examples in `crates/machines/snes/examples/` (`regs`, `where`, `pcs`, `spctrace`, `spchist`, `ports`, `inidisp`, `snes-probe`, `dump`) print
   register state, the loops a game is stuck in, sound-CPU traces and port traffic. `Snes::record_spc` and `Apu::trace_ports` feed them.
 - Debugger spaces: `main`, `wram`, `vram`, `cgram`, `oam`, `apuram`; second CPU `spc` (registers, memory, disassembly).

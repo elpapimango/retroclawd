@@ -1,14 +1,19 @@
 //! The Super Nintendo / Super Famicom: 65C816 (`rc-w65c816`), S-PPU, S-SMP (`rc-spc700`) with the S-DSP, DMA and HDMA,
-//! LoROM / HiROM cartridges. Timing is kept per bus access (6, 8 or 12 master clocks by region) and the picture is drawn a
-//! scanline at a time. Not done: coprocessor cartridges (DSP-n, SuperFX, SA-1), hi-res output, interlace. Save states: `state`.
+//! LoROM / HiROM cartridges and the DSP-1, Super FX and SA-1 coprocessors (`chip`). Timing is kept per bus access (6, 8 or
+//! 12 master clocks by region) and the picture is drawn a scanline at a time. Save states: `state`.
 #![forbid(unsafe_code)]
 
 pub mod apu;
+pub mod chip;
 pub mod dsp;
+pub mod gsu;
 pub mod ppu;
+pub mod sa1;
 pub mod state;
+pub mod upd7725;
 
 use apu::Apu;
+use chip::Chip;
 use ppu::Ppu;
 use serde::{Deserialize, Serialize};
 use sfc::{Mapping, Sfc};
@@ -57,6 +62,10 @@ pub struct System {
     #[serde(skip)]
     rom: Vec<u8>,
     sram: Vec<u8>,
+    pub chip: Chip,
+    /// Whether the cartridge RAM is kept by a battery.
+    #[serde(skip)]
+    battery: bool,
     #[serde(skip, default = "default_mapping")]
     mapping: Mapping,
     wram: Vec<u8>,
@@ -77,6 +86,9 @@ pub struct System {
     rdmpy: u16,
     mdmaen: u8,
     hdmaen: u8,
+    /// Channels HDMA has used since a general DMA last looked: it takes them away from that DMA.
+    #[serde(skip)]
+    hdma_took: u8,
     memsel: u8,
     joy: [u16; 2],
     joy_auto: [u16; 4],
@@ -171,9 +183,10 @@ impl System {
         if s.wram_addr > 0x1FFFF {
             return Err("the work RAM address is out of range".to_string());
         }
-        if s.line >= LINES {
+        if s.line > LINES {
             return Err("the scanline is out of range".to_string());
         }
+        self.chip.check_state(&s.chip)?;
         s.ppu.check_state(&self.ppu)?;
         s.apu.check_state()
     }
@@ -291,6 +304,18 @@ impl System {
     fn read_raw(&mut self, a: u32) -> u8 {
         let bank = (a >> 16) as u8;
         let addr = a as u16;
+        if !matches!(bank, 0x7E | 0x7F)
+            && let Some(v) = self.chip.read(
+                self.mapping,
+                &self.rom,
+                &mut self.sram,
+                bank,
+                addr,
+                self.open_bus,
+            )
+        {
+            return v;
+        }
         let v = match bank {
             0x7E => Some(self.wram[addr as usize]),
             0x7F => Some(self.wram[0x10000 + addr as usize]),
@@ -315,7 +340,10 @@ impl System {
                     Some(v)
                 }
                 0x213F => {
-                    let v = (self.latch_flag as u8) << 6 | (self.ppu2_open & 0x20) | 0x03;
+                    let v = (self.ppu.field as u8) << 7
+                        | (self.latch_flag as u8) << 6
+                        | (self.ppu2_open & 0x20)
+                        | 0x03;
                     self.latch_flag = false;
                     self.hv_read_high = [false; 2];
                     self.ppu2_open = v;
@@ -421,6 +449,13 @@ impl System {
     fn write_raw(&mut self, a: u32, v: u8) {
         let bank = (a >> 16) as u8;
         let addr = a as u16;
+        if !matches!(bank, 0x7E | 0x7F)
+            && self
+                .chip
+                .write(self.mapping, &self.rom, &mut self.sram, bank, addr, v)
+        {
+            return;
+        }
         match bank {
             0x7E => self.wram[addr as usize] = v,
             0x7F => self.wram[0x10000 + addr as usize] = v,
@@ -581,40 +616,6 @@ impl System {
         }
     }
 
-    fn run_gp_dma(&mut self) {
-        let en = std::mem::take(&mut self.mdmaen);
-        if en == 0 {
-            return;
-        }
-        self.spend(12);
-        for c in 0..8 {
-            if en & (1 << c) == 0 {
-                continue;
-            }
-            self.spend(8);
-            let ctrl = self.dma[c].ctrl;
-            let mode = (ctrl & 7) as usize;
-            let mut src = self.dma[c].src;
-            let mut remaining = if self.dma[c].size == 0 {
-                0x10000
-            } else {
-                self.dma[c].size as u32
-            };
-            while remaining > 0 {
-                self.dma_unit(
-                    c,
-                    &mut src,
-                    &mut remaining,
-                    ctrl & 8 != 0,
-                    ctrl & 0x10 != 0,
-                    mode,
-                );
-            }
-            self.dma[c].src = src;
-            self.dma[c].size = 0;
-        }
-    }
-
     fn hdma_init(&mut self) {
         let en = self.hdmaen;
         for c in 0..8 {
@@ -624,6 +625,7 @@ impl System {
             }
             self.dma[c].table = self.dma[c].src as u16;
             self.dma[c].hdma_active = true;
+            self.hdma_took |= 1 << c;
             self.hdma_load(c);
         }
     }
@@ -655,6 +657,7 @@ impl System {
             if en & (1 << c) == 0 || !self.dma[c].hdma_active {
                 continue;
             }
+            self.hdma_took |= 1 << c;
             let ctrl = self.dma[c].ctrl;
             let mode = (ctrl & 7) as usize;
             if self.dma[c].hdma_do {
@@ -701,10 +704,13 @@ pub struct Snes {
 
 impl Snes {
     pub fn from_sfc(sfc: &Sfc) -> Snes {
-        let sram = vec![0u8; sfc.header.ram_bytes().min(0x20000)];
+        let (chip, ram) = Chip::of(sfc);
+        let sram = vec![0u8; ram];
         let mut sys = System {
             rom: sfc.rom.clone(),
             sram,
+            chip,
+            battery: sfc.header.has_battery() || sfc.header.coprocessor() == sfc::Coprocessor::None,
             mapping: sfc.mapping,
             wram: vec![0x55; 0x20000],
             ppu: Ppu::new(),
@@ -729,6 +735,7 @@ impl Snes {
             rdmpy: 0,
             mdmaen: 0,
             hdmaen: 0,
+            hdma_took: 0,
             memsel: 0,
             joy: [0; 2],
             joy_auto: [0; 4],
@@ -786,7 +793,24 @@ impl Snes {
     }
 
     pub fn battery_ram(&self) -> &[u8] {
-        &self.sys.sram
+        if self.sys.battery {
+            &self.sys.sram
+        } else {
+            &[]
+        }
+    }
+
+    /// Gives a DSP cartridge its processor: the 8192 byte program and data image. Without it such a game does not run.
+    pub fn set_dsp_firmware(&mut self, image: &[u8]) -> Result<(), String> {
+        if let Chip::Dsp(dsp) = &mut self.sys.chip {
+            *dsp = Some(Box::new(upd7725::Dsp::new(image)?));
+        }
+        Ok(())
+    }
+
+    /// Whether the cartridge has a DSP that still needs its firmware.
+    pub fn needs_dsp_firmware(&self) -> bool {
+        matches!(self.sys.chip, Chip::Dsp(None))
     }
     pub fn set_battery_ram(&mut self, d: &[u8]) {
         let n = d.len().min(self.sys.sram.len());
@@ -830,12 +854,12 @@ impl Snes {
         true
     }
 
-    /// The picture as 24-bit RGB, `256 x frame_height`.
+    /// The picture as 24-bit RGB, `ppu.frame_width() x ppu.frame_height`.
     pub fn render_rgb(&self) -> Vec<u8> {
-        let h = self.sys.ppu.frame_height;
-        self.sys.ppu.frame[..256 * h]
-            .iter()
-            .flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8])
+        self.sys
+            .ppu
+            .picture()
+            .flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, p as u8])
             .collect()
     }
 
@@ -870,6 +894,7 @@ impl Snes {
     fn advance_spc(&mut self) {
         let dt = self.sys.clocks - self.last_clocks;
         self.last_clocks = self.sys.clocks;
+        self.sys.chip.run(dt, &self.sys.rom, &mut self.sys.sram);
         self.spc_budget += dt as i64 * 1_024_000;
         const PER: i64 = 21_477_272;
         while self.spc_budget >= PER {
@@ -887,18 +912,19 @@ impl Snes {
 
     /// One instruction (or one idle slice while waiting) with the DMA, sound unit and interrupt checks it triggers.
     fn step_one(&mut self) {
-        self.cpu.set_irq(self.sys.irq_flag);
+        let irq = self.sys.irq_flag || self.sys.chip.irq();
+        self.cpu.set_irq(irq);
         if self.sys.nmi_pending_edge {
             self.sys.nmi_pending_edge = false;
             self.cpu.trigger_nmi();
         }
-        if self.cpu.waiting && !self.sys.irq_flag && !self.cpu.nmi_pending {
+        if self.cpu.waiting && !irq && !self.cpu.nmi_pending {
             self.sys.clocks += 8;
         } else {
             self.cpu.step(&mut self.sys);
         }
         if self.sys.mdmaen != 0 {
-            self.sys.run_gp_dma();
+            self.run_gp_dma();
         }
         self.advance_spc();
         self.check_irq();
@@ -931,36 +957,87 @@ impl Snes {
         }
     }
 
-    /// One instruction: the master clocks it took and whether the frame ended (vertical blank began) in it.
-    pub fn step(&mut self) -> (u32, bool) {
-        let before = self.sys.clocks + self.line_base;
+    /// The general DMA the last instruction started. The beam moves on while it runs, so HDMA cuts in; a channel that both
+    /// use is taken away from the general DMA.
+    fn run_gp_dma(&mut self) {
+        let en = std::mem::take(&mut self.sys.mdmaen);
+        self.sys.spend(12);
+        for c in 0..8 {
+            if en & (1 << c) == 0 {
+                continue;
+            }
+            self.sys.spend(8);
+            self.sys.hdma_took = 0;
+            let ctrl = self.sys.dma[c].ctrl;
+            let mode = (ctrl & 7) as usize;
+            let mut src = self.sys.dma[c].src;
+            let mut remaining = if self.sys.dma[c].size == 0 {
+                0x10000
+            } else {
+                self.sys.dma[c].size as u32
+            };
+            while remaining > 0 {
+                self.sys.dma_unit(
+                    c,
+                    &mut src,
+                    &mut remaining,
+                    ctrl & 8 != 0,
+                    ctrl & 0x10 != 0,
+                    mode,
+                );
+                self.sync_lines();
+                if self.sys.hdma_took & (1 << c) != 0 {
+                    break;
+                }
+            }
+            // HDMA owns the registers of a channel it took
+            if self.sys.hdma_took & (1 << c) == 0 {
+                self.sys.dma[c].src = src;
+                self.sys.dma[c].size = 0;
+            }
+        }
+    }
+
+    /// Does what is due at the beam position: the start of a line, its horizontal blank and its end.
+    fn sync_lines(&mut self) {
         loop {
             if self.stage == 0 {
                 self.line_start();
                 self.stage = 1;
             }
             let target = if self.stage == 1 { 1096 } else { LINE_CLOCKS };
-            if self.sys.clocks >= target {
-                if self.stage == 1 {
-                    self.hblank_start();
-                    self.stage = 2;
-                } else {
-                    self.sys.clocks -= LINE_CLOCKS;
-                    self.last_clocks = self.last_clocks.saturating_sub(LINE_CLOCKS);
-                    self.line_base += LINE_CLOCKS;
-                    self.sys.line += 1;
-                    if self.sys.line >= LINES {
-                        self.sys.line = 0;
-                    }
-                    self.stage = 0;
-                }
-                continue;
+            if self.sys.clocks < target {
+                return;
             }
-            self.step_one();
-            let ended = std::mem::take(&mut self.sys.frame_ready);
-            let now = self.sys.clocks + self.line_base;
-            return ((now - before) as u32, ended);
+            if self.stage == 1 {
+                self.hblank_start();
+                self.stage = 2;
+            } else {
+                // the other processors catch up and a timer interrupt still due on this line is taken
+                self.advance_spc();
+                self.check_irq();
+                self.sys.clocks -= LINE_CLOCKS;
+                self.last_clocks = self.last_clocks.saturating_sub(LINE_CLOCKS);
+                self.line_base += LINE_CLOCKS;
+                self.sys.line += 1;
+                // an interlaced frame's first field is one line longer
+                let long = self.sys.ppu.interlaced() && !self.sys.ppu.field;
+                if self.sys.line >= LINES + long as u16 {
+                    self.sys.line = 0;
+                }
+                self.stage = 0;
+            }
         }
+    }
+
+    /// One instruction: the master clocks it took and whether the frame ended (vertical blank began) in it.
+    pub fn step(&mut self) -> (u32, bool) {
+        let before = self.sys.clocks + self.line_base;
+        self.sync_lines();
+        self.step_one();
+        let ended = std::mem::take(&mut self.sys.frame_ready);
+        let now = self.sys.clocks + self.line_base;
+        ((now - before) as u32, ended)
     }
 
     fn line_start(&mut self) {
@@ -971,6 +1048,7 @@ impl Snes {
         self.sys.refresh_ahead = self.sys.refresh_ahead.saturating_sub(1);
         self.sys.hvbjoy_hblank = false;
         if line == 0 {
+            self.sys.ppu.next_field();
             self.sys.in_vblank = false;
             self.sys.nmi_flag = false;
             self.sys.ppu.range_over = false;

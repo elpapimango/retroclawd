@@ -180,6 +180,11 @@ pub fn firmware_manifests() -> Vec<(&'static str, &'static str)> {
         "machines/nec/firmware.toml",
         include_str!("../../../machines/nec/firmware.toml"),
     ));
+    #[cfg(feature = "nintendo")]
+    manifests.push((
+        "machines/nintendo/firmware.toml",
+        include_str!("../../../machines/nintendo/firmware.toml"),
+    ));
     manifests
 }
 

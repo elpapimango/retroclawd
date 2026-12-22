@@ -14,10 +14,7 @@ fn final_picture_hash(rom: &[u8], frames: usize) -> String {
         s.run_frame();
     }
     let h = s.sys.ppu.frame_height;
-    let rgb: Vec<u8> = s.sys.ppu.frame[..256 * h]
-        .iter()
-        .flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8])
-        .collect();
+    let rgb = s.render_rgb();
     video_hash(&rgb, 256, h)
 }
 

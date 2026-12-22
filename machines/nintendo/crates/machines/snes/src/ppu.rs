@@ -1,12 +1,15 @@
 //! The S-PPU1 and S-PPU2 picture processors, one scanline at a time. Written from the public register documentation (Fullsnes,
 //! the SNES dev wiki): the background modes 0-7, sprites, windows, colour math and the Mode 7 matrix. The picture is drawn
 //! from the state the registers hold when the line's visible part ends, so writes in the horizontal blank (HDMA, IRQ handlers)
-//! apply to the next line. Not drawn yet: hi-res modes 5 and 6 (drawn as 256 wide), pseudo hi-res, interlace.
+//! apply to the next line. Every line is kept 512 wide (hi-res modes 5 and 6 and pseudo hi-res use both halves of each
+//! column), and an interlaced frame weaves its two fields into twice the lines.
 
 use serde::{Deserialize, Serialize};
 
 pub const WIDTH: usize = 256;
-pub const MAX_HEIGHT: usize = 239;
+/// The stored width of a line, and the most lines a woven frame has.
+pub const STRIDE: usize = 2 * WIDTH;
+pub const MAX_HEIGHT: usize = 478;
 
 #[derive(Clone, Copy, Default)]
 struct Px {
@@ -67,18 +70,22 @@ pub struct Ppu {
     pub range_over: bool,
     pub time_over: bool,
     // frame output
-    pub frame: Vec<u32>,
+    frame: Vec<u32>,
     pub frame_height: usize,
+    /// A line of this frame was hi-res; the frame is interlaced; which of the two fields it is.
+    hires: bool,
+    interlace: bool,
+    pub field: bool,
     // line buffers
     // (line buffers are redrawn for every line: not part of a state)
     #[serde(skip, default = "empty_bg_lines")]
-    bg_line: [[Px; WIDTH]; 4],
+    bg_line: [[Px; STRIDE]; 4],
     #[serde(skip, default = "empty_line")]
     obj_line: [Px; WIDTH],
 }
 
-fn empty_bg_lines() -> [[Px; WIDTH]; 4] {
-    [[Px::default(); WIDTH]; 4]
+fn empty_bg_lines() -> [[Px; STRIDE]; 4] {
+    [[Px::default(); STRIDE]; 4]
 }
 
 fn empty_line() -> [Px; WIDTH] {
@@ -163,9 +170,12 @@ impl Ppu {
             setini: 0,
             range_over: false,
             time_over: false,
-            frame: vec![0; WIDTH * MAX_HEIGHT],
+            frame: vec![0; STRIDE * MAX_HEIGHT],
             frame_height: 224,
-            bg_line: [[Px::default(); WIDTH]; 4],
+            hires: false,
+            interlace: false,
+            field: false,
+            bg_line: empty_bg_lines(),
             obj_line: [Px::default(); WIDTH],
         }
     }
@@ -194,6 +204,29 @@ impl Ppu {
     }
     pub fn visible_lines(&self) -> u16 {
         if self.overscan() { 239 } else { 224 }
+    }
+    /// Whether the frame being built is interlaced (it then has one line more in the first field).
+    pub fn interlaced(&self) -> bool {
+        self.setini & 1 != 0
+    }
+    /// The width of the picture in `picture()`.
+    pub fn frame_width(&self) -> usize {
+        if self.hires { STRIDE } else { WIDTH }
+    }
+    /// The finished picture, `frame_width() x frame_height` pixels of 0RGB.
+    pub fn picture(&self) -> impl Iterator<Item = u32> + '_ {
+        let step = STRIDE / self.frame_width();
+        self.frame[..STRIDE * self.frame_height]
+            .iter()
+            .step_by(step)
+            .copied()
+    }
+    /// Starts the other field (at the first line of a frame).
+    pub fn next_field(&mut self) {
+        self.field = !self.field;
+    }
+    fn hires_mode(&self) -> bool {
+        matches!(self.mode(), 5 | 6)
     }
     pub fn forced_blank(&self) -> bool {
         self.inidisp & 0x80 != 0
@@ -430,18 +463,30 @@ impl Ppu {
         }
     }
 
+    /// Puts one finished line into the frame.
+    fn store(&mut self, y: usize, line: &[u32; STRIDE]) {
+        let row = if self.interlace {
+            (y - 1) * 2 + self.field as usize
+        } else {
+            y - 1
+        };
+        self.frame[row * STRIDE..(row + 1) * STRIDE].copy_from_slice(line);
+    }
+
     pub fn render_line(&mut self, y: usize) {
-        self.frame_height = self.visible_lines() as usize;
-        let row = &mut self.frame[(y - 1) * WIDTH..y * WIDTH];
+        if y == 1 {
+            self.hires = false;
+            self.interlace = self.interlaced();
+        }
+        self.frame_height = self.visible_lines() as usize * if self.interlace { 2 } else { 1 };
         if self.inidisp & 0x80 != 0 {
-            row.fill(0);
+            self.store(y, &[0; STRIDE]);
             return;
         }
+        self.hires |= self.hires_mode() || self.setini & 8 != 0;
         let mode = self.mode();
         self.obj_line = [Px::default(); WIDTH];
-        for b in &mut self.bg_line {
-            *b = [Px::default(); WIDTH];
-        }
+        self.bg_line = empty_bg_lines();
         if mode == 7 {
             self.render_mode7(y);
         } else {
@@ -474,6 +519,11 @@ impl Ppu {
         let mode = self.mode();
         let big = self.bgmode & (0x10 << bg) != 0;
         let tile_px = if big { 16 } else { 8 };
+        // a hi-res tile is always 16 of the narrow pixels wide
+        let hires = self.hires_mode();
+        let tile_w = if hires { 16 } else { tile_px };
+        let columns = if hires { STRIDE } else { WIDTH };
+        let scale = columns / WIDTH;
         let sc = self.bgsc[bg];
         let map_base = ((sc & 0xFC) as usize) << 8;
         let wide = sc & 1 != 0;
@@ -486,9 +536,18 @@ impl Ppu {
         };
         let direct = self.cgwsel & 1 != 0 && bpp == 8 && (mode == 3 || mode == 4);
         let offset_mode = matches!(mode, 2 | 4 | 6) && bg < 2;
-        let mut line = [Px::default(); WIDTH];
-        for x in 0..WIDTH {
-            let (mx, my) = self.mosaic_xy(bg, x, y);
+        let mut line = [Px::default(); STRIDE];
+        for x in 0..columns {
+            let (mx, my) = self.mosaic_xy(bg, x / scale, y);
+            // a mosaic block covers both halves of a column, and both fields
+            let block = self.mosaic & (1 << bg) != 0;
+            let half = if block { 0 } else { x % scale };
+            // an interlaced hi-res layer has a different row in each field
+            let my = if hires && self.interlace {
+                my * 2 + if block { 0 } else { self.field as usize }
+            } else {
+                my
+            };
             let mut hofs = self.bg_hofs[bg] as usize;
             let mut vofs = self.bg_vofs[bg] as usize;
             if offset_mode {
@@ -503,9 +562,9 @@ impl Ppu {
                     }
                 }
             }
-            let px = (mx + hofs) & 0x3FF;
+            let px = ((mx + hofs) * scale + half) & (0x400 * scale - 1);
             let py = (my + vofs) & 0x3FF;
-            let tx = px / tile_px;
+            let tx = px / tile_w;
             let ty = py / tile_px;
             let (mut sx, mut sy) = (0, 0);
             let map_w = if wide { 64 } else { 32 };
@@ -530,18 +589,16 @@ impl Ppu {
                 self.vram[(map_base + screen * 0x400 + (ty % 32) * 32 + (tx % 32)) & 0x7FFF];
             let hflip = entry & 0x4000 != 0;
             let vflip = entry & 0x8000 != 0;
-            let mut ix = px % tile_px;
+            let mut ix = px % tile_w;
             let mut iy = py % tile_px;
             if hflip {
-                ix = tile_px - 1 - ix;
+                ix = tile_w - 1 - ix;
             }
             if vflip {
                 iy = tile_px - 1 - iy;
             }
             let mut ch = (entry & 0x3FF) as usize;
-            if big {
-                ch += (ix / 8) + (iy / 8) * 16;
-            }
+            ch += (ix / 8) + (iy / 8) * 16;
             let (fx, fy) = (ix % 8, iy % 8);
             let base = (chr_base + ch * words_per_tile) & 0x7FFF;
             let c = self.chr_pixel(base, fx, fy, bpp);
@@ -753,8 +810,10 @@ impl Ppu {
             };
             let sx = self.oam[n * 4] as i32 | if hi & 1 != 0 { -256 } else { 0 };
             let sy = (self.oam[n * 4 + 1] as i32 + 1) & 0xFF;
+            // in the sprite interlace mode a sprite is half as tall and shows every other row in each field
+            let halved = self.setini & 2 != 0;
             let mut row = (line - sy) & 0xFF;
-            if row >= sh || sx + sw <= 0 || sx >= 256 {
+            if row >= sh >> halved as i32 || sx + sw <= 0 || sx >= 256 {
                 continue;
             }
             if sprites.len() == 32 {
@@ -763,6 +822,9 @@ impl Ppu {
             }
             let attr = self.oam[n * 4 + 3];
             let vflip = attr & 0x80 != 0;
+            if halved {
+                row = row * 2 + self.field as i32;
+            }
             if vflip {
                 row = sh - 1 - row;
             }
@@ -921,6 +983,7 @@ impl Ppu {
         enabled: u8,
         window_mask: u8,
         x: usize,
+        column: usize,
     ) -> (u16, usize, bool) {
         for &(layer, prio) in order {
             if enabled & (1 << layer) == 0 {
@@ -929,7 +992,7 @@ impl Ppu {
             let px = if layer == 4 {
                 self.obj_line[x]
             } else {
-                self.bg_line[layer][x]
+                self.bg_line[layer][column]
             };
             if !px.opaque || px.prio != prio {
                 continue;
@@ -953,9 +1016,35 @@ impl Ppu {
             (self.fixed[0] as u16) | (self.fixed[1] as u16) << 5 | (self.fixed[2] as u16) << 10;
         let (clip_mode, prevent_mode) = ((self.cgwsel >> 6) & 3, (self.cgwsel >> 4) & 3);
         let add_sub = self.cgwsel & 2 != 0;
-        let mut out = [0u32; WIDTH];
-        for (x, o) in out.iter_mut().enumerate() {
-            let (main, layer, math_ok) = self.pick(&order, tm, self.tmw, x);
+        let mut out = [0u32; STRIDE];
+        let hires = self.hires_mode();
+        let split = hires || self.setini & 8 != 0;
+        let subtract = self.cgadsub & 0x80 != 0;
+        let blend = |a: u16, b: u16, halve: bool| {
+            let mut res = 0u16;
+            for ch in 0..3 {
+                let a = ((a >> (ch * 5)) & 31) as i32;
+                let b = ((b >> (ch * 5)) & 31) as i32;
+                let mut v = if subtract { a - b } else { a + b };
+                if halve {
+                    v >>= 1;
+                }
+                res |= (v.clamp(0, 31) as u16) << (ch * 5);
+            }
+            res
+        };
+        let rgb = |color: u16| {
+            let scale = |c: u32| {
+                let c5 = (c * bright + 7) / 15;
+                (c5 << 3) | (c5 >> 2)
+            };
+            let c = color as u32;
+            scale(c & 31) << 16 | scale((c >> 5) & 31) << 8 | scale((c >> 10) & 31)
+        };
+        for x in 0..WIDTH {
+            // in modes 5 and 6 the main screen has the odd columns of a layer and the sub screen the even ones
+            let (main_column, sub_column) = if hires { (2 * x + 1, 2 * x) } else { (x, x) };
+            let (main, layer, math_ok) = self.pick(&order, tm, self.tmw, x, main_column);
             let in_color_window = self.window_masked(5, x);
             let region = |m: u8| match m {
                 0 => false,
@@ -963,49 +1052,32 @@ impl Ppu {
                 2 => in_color_window,
                 _ => true,
             };
-            let mut color = main;
-            if region(clip_mode) {
-                color = 0;
-            }
-            let layer_bit = if layer == 5 { 0x20 } else { 1 << layer };
-            if self.cgadsub & layer_bit != 0 && math_ok && !region(prevent_mode) {
-                let (sub, sub_layer, _) = if add_sub {
-                    self.pick(&order, ts, self.tsw, x)
-                } else {
-                    (fixed, 5, true)
-                };
-                let sub = if add_sub && sub_layer == 5 {
-                    fixed
-                } else {
-                    sub
-                };
-                let halve = self.cgadsub & 0x40 != 0 && !(add_sub && sub_layer == 5);
-                let subtract = self.cgadsub & 0x80 != 0;
-                let mut res = 0u16;
-                for ch in 0..3 {
-                    let a = ((color >> (ch * 5)) & 31) as i32;
-                    let b = ((sub >> (ch * 5)) & 31) as i32;
-                    let mut v = if subtract { a - b } else { a + b };
-                    if halve {
-                        v >>= 1;
-                    }
-                    res |= (v.clamp(0, 31) as u16) << (ch * 5);
-                }
-                color = res;
-            }
-            let (r, g, b) = (
-                (color & 31) as u32,
-                ((color >> 5) & 31) as u32,
-                ((color >> 10) & 31) as u32,
-            );
-            let scale = |c: u32| {
-                let c5 = (c * bright + 7) / 15;
-                (c5 << 3) | (c5 >> 2)
+            let below = if split || add_sub {
+                Some(self.pick(&order, ts, self.tsw, x, sub_column))
+            } else {
+                None
             };
-            *o = scale(r) << 16 | scale(g) << 8 | scale(b);
+            let mut color = if region(clip_mode) { 0 } else { main };
+            let layer_bit = if layer == 5 { 0x20 } else { 1 << layer };
+            let math = self.cgadsub & layer_bit != 0 && math_ok && !region(prevent_mode);
+            if math {
+                let sub = match below {
+                    Some((c, l, _)) if add_sub && l != 5 => (c, false),
+                    _ => (fixed, add_sub),
+                };
+                let halve = self.cgadsub & 0x40 != 0 && !sub.1;
+                color = blend(color, sub.0, halve);
+            }
+            let right = rgb(color);
+            // with both screens shown side by side the sub screen's pixel is on the left, as it is (bsnes shows no
+            // colour math on it)
+            let left = match below {
+                Some((c, _, _)) if split => rgb(if region(clip_mode) { 0 } else { c }),
+                _ => right,
+            };
+            out[2 * x] = left;
+            out[2 * x + 1] = right;
         }
-        let h = self.visible_lines() as usize;
-        self.frame_height = h;
-        self.frame[(y - 1) * WIDTH..y * WIDTH].copy_from_slice(&out);
+        self.store(y, &out);
     }
 }

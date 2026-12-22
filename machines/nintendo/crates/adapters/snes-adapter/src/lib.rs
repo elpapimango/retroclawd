@@ -102,7 +102,16 @@ fn machine_profile() -> MachineProfile {
                 kind: MachineOptionKind::File,
                 default: None,
                 required: true,
-                description: "ROM image (.sfc, .smc): LoROM or HiROM, no coprocessor chips; a 512-byte copier header is skipped".to_string(),
+                description: "ROM image (.sfc, .smc): LoROM or HiROM, with or without a DSP-1, Super FX or SA-1 chip; a 512-byte copier header is skipped".to_string(),
+            },
+            MachineOptionInfo {
+                key: "rom_dsp".to_string(),
+                flag: "rom-dsp".to_string(),
+                short: None,
+                kind: MachineOptionKind::File,
+                default: None,
+                required: false,
+                description: "The DSP-1 math chip's firmware (dsp1b.rom, 8192 bytes), needed only by games that have the chip; --firmware auto finds it".to_string(),
             },
             MachineOptionInfo {
                 key: "sram".to_string(),
@@ -181,6 +190,21 @@ fn metadata() -> MachineMetadata {
     }
 }
 
+/// A frame hi-res in one direction only (512 x 224, or 256 x 448) is doubled in the other: the picture's shape on screen
+/// is worked out from its size.
+fn keep_shape(width: usize, height: usize, rgb: Vec<u8>) -> (usize, usize, Vec<u8>) {
+    let (wide, tall) = (width > 256, height > 239);
+    if wide == tall {
+        (width, height, rgb)
+    } else if wide {
+        let rows = rgb.chunks(width * 3).flat_map(|row| [row, row]);
+        (width, height * 2, rows.flatten().copied().collect())
+    } else {
+        let pixels = rgb.chunks(3).flat_map(|p| [p, p]);
+        (width * 2, height, pixels.flatten().copied().collect())
+    }
+}
+
 fn save_path(option: Option<&str>, rom: &[u8]) -> Option<std::path::PathBuf> {
     match option {
         Some("none") => None,
@@ -223,6 +247,19 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         .ok_or_else(|| "missing required binary blob: rom".to_string())?;
     let image = sfc::Sfc::parse(&rom).map_err(|e| format!("option \"rom\": {e:?}"))?;
     let mut machine = Snes::from_sfc(&image);
+    if machine.needs_dsp_firmware() {
+        let firmware = req
+            .roms
+            .iter()
+            .find(|blob| blob.key.eq_ignore_ascii_case("rom_dsp"))
+            .ok_or_else(|| {
+                "this game has a DSP-1 math chip: give its firmware with --rom-dsp dsp1b.rom or --firmware auto"
+                    .to_string()
+            })?;
+        machine
+            .set_dsp_firmware(&firmware.bytes)
+            .map_err(|e| format!("option \"rom_dsp\": {e}"))?;
+    }
     let sram = if !machine.battery_ram().is_empty() {
         save_path(sram_option.as_deref(), &rom).map(|path| {
             if let Ok(bytes) = std::fs::read(&path) {
@@ -511,11 +548,18 @@ fn handle_machine_command(
                 Err(format!("unknown key \"{key}\" (try --list-keys)"))
             }
         }
-        MachineCommand::RenderFrame => Ok(MachineResponse::Frame {
-            width: 256,
-            height: record.machine.sys.ppu.frame_height as u32,
-            rgb: record.machine.render_rgb(),
-        }),
+        MachineCommand::RenderFrame => {
+            let (width, height, rgb) = keep_shape(
+                record.machine.sys.ppu.frame_width(),
+                record.machine.sys.ppu.frame_height,
+                record.machine.render_rgb(),
+            );
+            Ok(MachineResponse::Frame {
+                width: width as u32,
+                height: height as u32,
+                rgb,
+            })
+        }
         MachineCommand::DrainAudio => Ok(MachineResponse::AudioPcm {
             channels: 2,
             sample_rate: SAMPLE_RATE,
@@ -671,6 +715,15 @@ pub fn adapter() -> &'static dyn MachineAdapter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_half_hi_res_frame_keeps_its_shape() {
+        let (w, h, rgb) = keep_shape(512, 1, vec![7; 512 * 3]);
+        assert_eq!((w, h, rgb.len()), (512, 2, 512 * 2 * 3));
+        let (w, h, rgb) = keep_shape(256, 448, vec![7; 256 * 448 * 3]);
+        assert_eq!((w, h, rgb.len()), (512, 448, 512 * 448 * 3));
+        assert_eq!(keep_shape(256, 224, vec![]).0, 256);
+    }
 
     #[test]
     fn the_profile_names_the_machine() {

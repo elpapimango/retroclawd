@@ -81,7 +81,7 @@ fn main() {
     let mut ours = Vec::new();
     for _ in 0..frames {
         s.run_frame();
-        let p = s.sys.ppu.frame[100 * 256 + 128];
+        let p = s.sys.ppu.picture().nth(100 * 256 + 128).unwrap();
         ours.push(decode([(p >> 16) as u8, (p >> 8) as u8, p as u8]));
     }
     println!("ours : {ours:02x?}");
