@@ -33,7 +33,7 @@ Machines:
 | Sega | Mega Drive / Genesis (cartridges, lock-on, J-Cart, EEPROM); Mega-CD (real BIOS, `.cue`/`.iso`/`.chd` discs); Master System and Game Gear (cartridges, optional BIOS) | 68000, Z80 |
 | SNK | Neo Geo (MVS and AES sets, memory card, backup RAM) | 68000, Z80 |
 | NEC | PC Engine / TurboGrafx-16 (HuCards, backup unit, SuperGrafx); CD-ROM² and Super CD-ROM² (no Arcade Card) | HuC6280 |
-| Nintendo | NES / Famicom (mappers 0-4); Super Nintendo / Super Famicom (LoROM, HiROM, no coprocessor chips) | 2A03, 65C816 + SPC700 |
+| Nintendo | NES / Famicom (mappers 0-5, 7, 9-11, 34, 66, 69, 71, 79, 87); Super Nintendo / Super Famicom (LoROM, HiROM, no coprocessor chips) | 2A03, 65C816 + SPC700 |
 
 The CPU cores (Z80, validated with ZEXALL/ZEXDOC; NMOS 6502 with the illegal opcodes, validated with Klaus
 Dormann's and Tom Seddon's suites; 68000, validated against SingleStepTests) and the chips several families share
@@ -195,7 +195,7 @@ rcd segacd --firmware auto --disc game.cue             # the real Mega-CD BIOS; 
 rcd snk-neo-geo --firmware auto --rom romm:7017             # a set as .zip or romm:<id>; the system set neogeo.zip by --firmware auto
 rcd nec-pc-engine --rom game.pce                            # HuCards, no firmware; --supergrafx, --backup-ram
 rcd nec-pc-engine-cd --firmware auto --disc game.chd        # System Card by --firmware auto (--system-card 1|2|3); press Run to start
-rcd nintendo-nes --rom game.nes                                 # iNES / NES 2.0, mappers 0-4; battery RAM in saves/nes-<hash>.sav
+rcd nintendo-nes --rom game.nes                                 # iNES / NES 2.0, common mappers; battery RAM in saves/nes-<hash>.sav
 rcd nintendo-snes --rom game.sfc                                # LoROM / HiROM, no coprocessors; battery RAM in saves/snes-<hash>.sav
 ```
 

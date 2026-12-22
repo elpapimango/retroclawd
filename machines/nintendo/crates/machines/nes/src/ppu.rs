@@ -1,7 +1,7 @@
 //! The 2C02 picture processor, one dot at a time (341 dots by 262 lines, NTSC). Written from the nesdev wiki's description of
 //! the registers, the `v`/`t`/`x`/`w` scroll registers, the background fetch pattern and the sprite rules.
 
-use crate::cart::Cart;
+use crate::cart::{Cart, Fetch};
 use serde::{Deserialize, Serialize};
 
 pub const WIDTH: usize = 256;
@@ -204,7 +204,7 @@ impl Ppu {
         cart.ppu_bus(addr, self.dots);
         match addr {
             0..=0x1FFF => cart.chr_read(addr),
-            0x2000..=0x3EFF => self.vram[cart.nt_offset(addr)],
+            0x2000..=0x3EFF => cart.nt_read(addr, &self.vram),
             _ => self.palette[Self::palette_index(addr)],
         }
     }
@@ -215,8 +215,7 @@ impl Ppu {
         match addr {
             0..=0x1FFF => cart.chr_write(addr, v),
             0x2000..=0x3EFF => {
-                let o = cart.nt_offset(addr);
-                self.vram[o] = v;
+                cart.nt_write(addr, v, &mut self.vram);
             }
             _ => self.palette[Self::palette_index(addr)] = v & 0x3F,
         }
@@ -389,7 +388,17 @@ impl Ppu {
             self.update_nmi();
         }
 
+        if (s == 240 && d == 1) || !rendering {
+            cart.ppu_idle();
+            cart.set_fetch(Fetch::Cpu, self.tall());
+        } else if s < 240 && d == 4 {
+            cart.scanline();
+        }
+
         if line && rendering {
+            if d == 1 || d == 321 {
+                cart.set_fetch(Fetch::Background, self.tall());
+            }
             if (2..=257).contains(&d) || (322..=337).contains(&d) {
                 self.shift_lo <<= 1;
                 self.shift_hi <<= 1;
@@ -437,10 +446,15 @@ impl Ppu {
             if d == 257 {
                 self.load_shifters();
                 self.v = (self.v & !0x041F) | (self.t & 0x041F);
+                cart.set_fetch(Fetch::Sprite, self.tall());
                 self.sprites_for_next_line(cart, s);
+                cart.set_fetch(Fetch::Cpu, self.tall());
             }
             if s == last && (280..=304).contains(&d) {
                 self.v = (self.v & !0x7BE0) | (self.t & 0x7BE0);
+            }
+            if d == 337 {
+                cart.set_fetch(Fetch::Cpu, self.tall());
             }
             if d == 338 || d == 340 {
                 let _ = self.bus_read(cart, 0x2000 | (self.v & 0x0FFF));

@@ -101,7 +101,7 @@ fn machine_profile() -> MachineProfile {
                 kind: MachineOptionKind::File,
                 default: None,
                 required: true,
-                description: "ROM image (.nes): iNES or NES 2.0, mappers 0-4 (NROM, MMC1, UxROM, CNROM, MMC3), 7, 9, 10, 11, 34, 66, 69, 71, 79 and 87".to_string(),
+                description: "ROM image (.nes): iNES or NES 2.0, mappers 0-4 (NROM, MMC1, UxROM, CNROM, MMC3), 5 (MMC5), 7, 9, 10, 11, 34, 66, 69, 71, 79 and 87".to_string(),
             },
             MachineOptionInfo {
                 key: "tv".to_string(),

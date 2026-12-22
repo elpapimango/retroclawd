@@ -18,6 +18,9 @@ with a test ROM or the hardware documentation, the test ROM or documentation dec
   numbers, a black border, red and green emphasis swapped. Not done: the PAL palette (NTSC's colours are used), Dendy, and the
   2A07's DMA and OAM-write differences. Mr. Gimmick matches Mesen in 2567 of 2600 frames with input (NTSC: 790).
 - Save states (2026-12-11, `state.rs`): `RCST` envelope, bincode payload, cartridge CRC check, fuzz test; the PRG/CHR ROM is not saved.
+- Mapper 5 (MMC5, `mmc5.rs`, 2026-12-22): written from Disch's mapper notes (nesdev.org refused the page). Castlevania III
+  matches Mesen in 5395 of 5400 frames with input, through blocks 1-01 and 1-02 only; five frames at the end of 1-02 differ by
+  about 300 pixels (not traced). Not done: vertical split screen, the extra sound channels. No other MMC5 game was tried.
 - Mappers 0-4, 7, 9, 10, 11, 34, 66, 69, 71, 79, 87 (`cart.rs`; games of 7, 9, 11, 34, 66, 69, 71 and 79 were compared with Mesen on 2026-12-22, 10 and 87 have unit tests only; new `Chip` variants go at the end of the enum so old save states keep their numbers); MMC3 counts A12 rises from the PPU's address bus. Battery RAM: file `saves/nes-<hash>.sav`.
 - The 512-colour palette is data observed from Mesen with `scenarios/nes/palette.asm` (built with rcasm/rcld).
 
