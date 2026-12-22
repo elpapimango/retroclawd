@@ -91,5 +91,36 @@ fn blargg_roms_report() {
     );
 }
 
-/// ROMs that do not report through `$6000` (their result is on the screen only), so a run cannot judge them.
+/// ROMs that do not report through `$6000`; `cpu_timing_test6_shows_passed` judges that one by its screen.
 const KNOWN_FAILURES: [&str; 1] = ["cpu_timing_test6"];
+
+/// `cpu_timing_test6` writes its verdict on the screen only. After 3000 frames its picture is "PASSED" (checked by eye and
+/// equal to Mesen's in the oracle test); the FNV-1a hash of that frame stands for it.
+#[test]
+fn cpu_timing_test6_shows_passed() {
+    const PASSED_SCREEN: u64 = 0xe4475187bbf509ef;
+    let Some(dir) = std::env::var_os("RC_ROMS_DIR") else {
+        eprintln!("RC_ROMS_DIR unset: skipped");
+        return;
+    };
+    let path = PathBuf::from(dir).join("nes/cpu_timing_test6__cpu_timing_test.nes");
+    let Ok(rom) = std::fs::read(path) else {
+        eprintln!("cpu_timing_test6 not found: skipped");
+        return;
+    };
+    let mut nes = nes::Nes::from_ines(&rom).unwrap();
+    for _ in 0..3000 {
+        nes.run_frame();
+    }
+    let mut h: u64 = 0xcbf29ce484222325;
+    for p in nes.frame_argb() {
+        for b in p.to_le_bytes() {
+            h = (h ^ b as u64).wrapping_mul(0x100000001b3);
+        }
+    }
+    println!("screen hash {h:#018x}");
+    assert_eq!(
+        h, PASSED_SCREEN,
+        "the test's screen is not the recorded PASSED screen"
+    );
+}

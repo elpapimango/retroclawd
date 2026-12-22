@@ -48,7 +48,7 @@ Added: step out, frame step, run to cursor (debug-ui `/api/step-out`, `/api/fram
 
 ## Open items and what was skipped
 
-- **SNES fade-in**: below brightness 8 bsnes shows darker values than ours (for white: 5, 16, 30, 47, 66, 87, 109 at brightness 1-7,
+- **SNES fade-in** (2026-12-21: the probe `examples/brightness.rs` shows white equal to bsnes at every brightness, so this item may be closed; the oracle runs now give Super Mario World 876/900, A Link to the Past 899/900, Super Metroid 576/900 whose frame 476 on differs by per-line stretching, a line-timing effect not yet traced): below brightness 8 bsnes shows darker values than ours (for white: 5, 16, 30, 47, 66, 87, 109 at brightness 1-7,
   ours 16, 33, 49, 66, 82, 99, 115); from 8 up they are equal. The cause is not found (the hardware documents give a linear ramp).
   This is the whole difference in the PeterLemon test ROMs.
 - **SNES colour math**: in the Super Mario World title demo (frame 500 on) 28% of the pixels differ by a few low bits in one or more
@@ -60,7 +60,7 @@ Added: step out, frame step, run to cursor (debug-ui `/api/step-out`, `/api/fram
 - **SNES**: no coprocessors (Super Mario Kart needs a DSP-1, SuperFX and SA-1 games do not run), no hi-res or interlace output
   (modes 5 and 6 draw 256 wide), Mode 7 is untested against a reference, no `rcdd` ladder for the SNES test ROMs beyond the above.
 - **NES**: `cpu_timing_test6` reports only on screen (no `$6000` result) and is not judged; one transition frame in Mega Man 3 and
-  Super Mario Bros. 3 differs from Mesen (cause open); our output level was 1.23 to 1.26 times Mesen's (gain lowered 2026-12-11, not re-measured); mappers above 4 are not implemented. (Save states for both machines exist since 2026-12-11: RCST envelope, `05ae594` NES, `a86a5a7` SNES.)
+  Super Mario Bros. 3 differs from Mesen (cause open); our output level was 1.23 to 1.26 times Mesen's (gain lowered 2026-12-11, not re-measured); mappers 7, 9, 10, 11, 34, 66, 69, 71, 79, 87 were added 2026-12-21 (unit tests only; no game on hand to compare), others (5, 19, 21-26, 85...) are not implemented. 2026-12-21 for the rest of this item: Mega Man 3's one frame was the comparison's shift edge (no real difference); Super Mario Bros. 3 frame 11 differs in 5 lines of the screen-clear loop (rendering off, the PPU shows the palette entry the VRAM address points at: implemented, the colour sequence now matches, its phase is still about 10 dots off; not the MMC3 IRQ delay); `cpu_timing_test6` shows PASSED and is judged by its screen hash (`blargg.rs`); output level ours/theirs is 1.00-1.01 on Mega Man 2/3 and Zelda. (Save states for both machines exist since 2026-12-11: RCST envelope, `05ae594` NES, `a86a5a7` SNES.)
 - **Debugger**: GDB watchpoints (`Z2`-`Z4`) and threads are not supported; the zrcp additions take 16-bit addresses like the rest of zrcp
   (use debug-ui or GDB for 24-bit machines).
 - **Workspace clippy**: `cargo clippy --workspace --all-targets -- -D warnings` was not clean before this branch (CLAUDE.md: about 135 lints

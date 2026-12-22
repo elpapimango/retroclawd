@@ -1,4 +1,5 @@
-//! The cartridge: PRG and CHR memory and the mapper chips that bank them (mappers 0 NROM, 1 MMC1, 2 UxROM, 3 CNROM, 4 MMC3).
+//! The cartridge: PRG and CHR memory and the mapper chips that bank them (mappers 0 NROM, 1 MMC1, 2 UxROM, 3 CNROM, 4 MMC3, 7 AxROM, 9 MMC2, 10 MMC4, 11 Color Dreams,
+//! 34 BNROM and NINA-001, 66 GxROM, 69 FME-7, 71 Camerica, 79 NINA-003/006 and 87).
 //! Written from the nesdev wiki's register descriptions; nothing here comes from another emulator's source.
 
 use ines::{Ines, Mirroring as InesMirroring};
@@ -11,6 +12,25 @@ pub enum Mirror {
     Single0,
     Single1,
     FourScreen,
+}
+
+/// The boards with one or two bank registers and nothing else.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+enum Discrete {
+    /// Mapper 7: 32 KiB PRG bank, one-screen select in bit 4.
+    Axrom,
+    /// Mapper 11: PRG in bits 0-1, CHR in bits 4-7.
+    ColorDreams,
+    /// Mapper 66: PRG in bits 4-5, CHR in bits 0-1.
+    Gxrom,
+    /// Mapper 34 without CHR ROM: 32 KiB PRG bank.
+    Bnrom,
+    /// Mapper 71: 16 KiB PRG bank at `$8000`, last bank fixed; bit 4 of `$9000-$9FFF` picks the screen.
+    Camerica,
+    /// Mapper 79: registers at `$4100-$5FFF`, PRG in bit 3, CHR in bits 0-2.
+    Nina3,
+    /// Mapper 87: register at `$6000-$7FFF`, CHR in bits 0-1 swapped.
+    Jaleco87,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -43,6 +63,33 @@ enum Chip {
         irq: bool,
         a12_high: bool,
         a12_low_since: u64,
+    },
+    Discrete {
+        kind: Discrete,
+        prg: u8,
+        chr: u8,
+    },
+    /// Mapper 34 with CHR ROM: registers at `$7FFD-$7FFF`.
+    Nina001 {
+        prg: u8,
+        chr: [u8; 2],
+    },
+    /// Mappers 9 (MMC2) and 10 (MMC4): CHR banks chosen by latches that the PPU's tile fetches flip.
+    Mmc2 {
+        four: bool,
+        prg: u8,
+        chr: [u8; 4],
+        latch: [u8; 2],
+        pending: Option<(u8, u8)>,
+    },
+    /// Mapper 69, Sunsoft FME-7 / 5A.
+    Fme7 {
+        cmd: u8,
+        chr: [u8; 8],
+        prg: [u8; 4],
+        irq_ctl: u8,
+        counter: u16,
+        irq: bool,
     },
 }
 
@@ -135,6 +182,60 @@ impl Cart {
                 last_write: 0,
             },
             2 => Chip::Uxrom { bank: 0 },
+            7 => Chip::Discrete {
+                kind: Discrete::Axrom,
+                prg: 0,
+                chr: 0,
+            },
+            11 => Chip::Discrete {
+                kind: Discrete::ColorDreams,
+                prg: 0,
+                chr: 0,
+            },
+            66 => Chip::Discrete {
+                kind: Discrete::Gxrom,
+                prg: 0,
+                chr: 0,
+            },
+            71 => Chip::Discrete {
+                kind: Discrete::Camerica,
+                prg: 0,
+                chr: 0,
+            },
+            79 => Chip::Discrete {
+                kind: Discrete::Nina3,
+                prg: 0,
+                chr: 0,
+            },
+            87 => Chip::Discrete {
+                kind: Discrete::Jaleco87,
+                prg: 0,
+                chr: 0,
+            },
+            34 if n.chr_rom.is_empty() => Chip::Discrete {
+                kind: Discrete::Bnrom,
+                prg: 0,
+                chr: 0,
+            },
+            34 => Chip::Nina001 {
+                prg: 0,
+                chr: [0, 1],
+            },
+            9 | 10 => Chip::Mmc2 {
+                four: n.mapper == 10,
+                prg: 0,
+                chr: [0; 4],
+                latch: [1, 1],
+                pending: None,
+            },
+            69 => Chip::Fme7 {
+                cmd: 0,
+                chr: [0; 8],
+                prg: [0; 4],
+                irq_ctl: 0,
+                counter: 0,
+                irq: false,
+            },
             3 => Chip::Cnrom { bank: 0 },
             4 => Chip::Mmc3 {
                 select: 0,
@@ -196,6 +297,20 @@ impl Cart {
 
     /// CPU read of `$4020-$FFFF`; `None` leaves the bus open.
     pub fn cpu_read(&self, addr: u16) -> Option<u8> {
+        if let Chip::Fme7 { prg, .. } = &self.chip
+            && (0x6000..0x8000).contains(&addr)
+        {
+            let r = prg[0];
+            return if r & 0x40 == 0 {
+                let off =
+                    (r as usize & 0x3F) % self.prg_banks_8k() * 0x2000 + (addr as usize & 0x1FFF);
+                Some(self.prg[off])
+            } else if r & 0x80 != 0 {
+                Some(self.wram[(addr as usize - 0x6000) % self.wram.len()])
+            } else {
+                None
+            };
+        }
         match addr {
             0x6000..=0x7FFF => {
                 if let Chip::Mmc3 { ram_protect, .. } = self.chip
@@ -210,12 +325,60 @@ impl Cart {
         }
     }
 
+    /// The PRG-ROM byte behind a CPU address, always inside the ROM (a NES 2.0 size need not be whole banks).
     fn prg_offset(&self, addr: u16) -> usize {
+        self.prg_bank_offset(addr) % self.prg.len()
+    }
+
+    fn prg_bank_offset(&self, addr: u16) -> usize {
         let a = addr as usize & 0x7FFF;
         let n16 = self.prg_banks_16k();
         let n8 = self.prg_banks_8k();
         match &self.chip {
             Chip::Nrom | Chip::Cnrom { .. } => a % self.prg.len(),
+            Chip::Discrete {
+                kind: Discrete::Camerica,
+                prg,
+                ..
+            } => {
+                if a < 0x4000 {
+                    (*prg as usize % n16) * 0x4000 + a
+                } else {
+                    (n16 - 1) * 0x4000 + (a - 0x4000)
+                }
+            }
+            Chip::Discrete { kind, prg, .. } => {
+                let bank = match kind {
+                    Discrete::Axrom | Discrete::Bnrom => *prg as usize & 0x0F,
+                    Discrete::Nina3 | Discrete::Gxrom | Discrete::ColorDreams => *prg as usize,
+                    _ => 0,
+                };
+                (bank * 0x8000 + a) % self.prg.len()
+            }
+            Chip::Nina001 { prg, .. } => (*prg as usize * 0x8000 + a) % self.prg.len(),
+            Chip::Mmc2 { four, prg, .. } => {
+                let slot = a / 0x2000;
+                if *four {
+                    if a < 0x4000 {
+                        (*prg as usize & 0x0F) % n16 * 0x4000 + a
+                    } else {
+                        (n16 - 1) * 0x4000 + (a - 0x4000)
+                    }
+                } else if slot == 0 {
+                    (*prg as usize & 0x0F) % n8 * 0x2000 + (a & 0x1FFF)
+                } else {
+                    (n8 * 4 + slot - 4) % n8 * 0x2000 + (a & 0x1FFF)
+                }
+            }
+            Chip::Fme7 { prg, .. } => {
+                let slot = a / 0x2000;
+                let bank = if slot == 3 {
+                    n8 - 1
+                } else {
+                    prg[slot + 1] as usize & 0x3F
+                };
+                bank % n8 * 0x2000 + (a & 0x1FFF)
+            }
             Chip::Uxrom { bank } => {
                 if a < 0x4000 {
                     (*bank as usize % n16) * 0x4000 + a
@@ -259,6 +422,46 @@ impl Cart {
 
     /// CPU write of `$4020-$FFFF`. `cycle` is the CPU cycle count (MMC1 ignores writes on consecutive cycles).
     pub fn cpu_write(&mut self, addr: u16, v: u8, cycle: u64) {
+        match &mut self.chip {
+            Chip::Discrete {
+                kind: Discrete::Nina3,
+                prg,
+                chr,
+            } if (0x4100..0x6000).contains(&addr) && addr & 0xE100 == 0x4100 => {
+                *prg = (v >> 3) & 1;
+                *chr = v & 7;
+                return;
+            }
+            Chip::Discrete {
+                kind: Discrete::Jaleco87,
+                chr,
+                ..
+            } if (0x6000..0x8000).contains(&addr) => {
+                *chr = ((v & 1) << 1) | ((v >> 1) & 1);
+                return;
+            }
+            Chip::Nina001 { prg, chr } if (0x7FFD..=0x7FFF).contains(&addr) => {
+                match addr {
+                    0x7FFD => *prg = v & 1,
+                    0x7FFE => chr[0] = v & 0x0F,
+                    _ => chr[1] = v & 0x0F,
+                }
+                // The registers sit on top of work RAM, which still takes the write.
+            }
+            _ => {}
+        }
+        if addr < 0x6000 {
+            return;
+        }
+        if matches!(self.chip, Chip::Fme7 { .. }) && addr < 0x8000 {
+            if let Chip::Fme7 { prg, .. } = &self.chip
+                && prg[0] & 0xC0 == 0xC0
+            {
+                let n = self.wram.len();
+                self.wram[(addr as usize - 0x6000) % n] = v;
+            }
+            return;
+        }
         if (0x6000..0x8000).contains(&addr) {
             if let Chip::Mmc3 { ram_protect, .. } = self.chip
                 && ram_protect & 0xC0 != 0x80
@@ -274,6 +477,85 @@ impl Cart {
         }
         match &mut self.chip {
             Chip::Nrom => {}
+            Chip::Discrete { kind, prg, chr } => match kind {
+                Discrete::Axrom => {
+                    *prg = v & 7;
+                    self.mirror = if v & 0x10 != 0 {
+                        Mirror::Single1
+                    } else {
+                        Mirror::Single0
+                    };
+                }
+                Discrete::ColorDreams => {
+                    *prg = v & 3;
+                    *chr = v >> 4;
+                }
+                Discrete::Gxrom => {
+                    *prg = (v >> 4) & 3;
+                    *chr = v & 3;
+                }
+                Discrete::Bnrom => *prg = v,
+                Discrete::Camerica => {
+                    if addr >= 0xC000 {
+                        *prg = v;
+                    } else if (0x9000..0xA000).contains(&addr) {
+                        self.mirror = if v & 0x10 != 0 {
+                            Mirror::Single1
+                        } else {
+                            Mirror::Single0
+                        };
+                    }
+                }
+                Discrete::Nina3 | Discrete::Jaleco87 => {}
+            },
+            Chip::Nina001 { .. } => {}
+            Chip::Mmc2 { four, prg, chr, .. } => {
+                match addr & 0xF000 {
+                    0xA000 => *prg = v & 0x0F,
+                    0xB000 => chr[0] = v & 0x1F,
+                    0xC000 => chr[1] = v & 0x1F,
+                    0xD000 => chr[2] = v & 0x1F,
+                    0xE000 => chr[3] = v & 0x1F,
+                    0xF000 => {
+                        self.mirror = if v & 1 != 0 {
+                            Mirror::Horizontal
+                        } else {
+                            Mirror::Vertical
+                        };
+                    }
+                    _ => {}
+                }
+                let _ = four;
+            }
+            Chip::Fme7 {
+                cmd,
+                chr,
+                prg,
+                irq_ctl,
+                counter,
+                irq,
+            } => match addr & 0xE000 {
+                0x8000 => *cmd = v & 0x0F,
+                0xA000 => match *cmd {
+                    0..=7 => chr[*cmd as usize] = v,
+                    8..=11 => prg[*cmd as usize - 8] = v,
+                    12 => {
+                        self.mirror = match v & 3 {
+                            0 => Mirror::Vertical,
+                            1 => Mirror::Horizontal,
+                            2 => Mirror::Single0,
+                            _ => Mirror::Single1,
+                        }
+                    }
+                    13 => {
+                        *irq_ctl = v;
+                        *irq = false;
+                    }
+                    14 => *counter = (*counter & 0xFF00) | v as u16,
+                    _ => *counter = (*counter & 0x00FF) | ((v as u16) << 8),
+                },
+                _ => {}
+            },
             Chip::Uxrom { bank } => *bank = v,
             Chip::Cnrom { bank } => *bank = v,
             Chip::Mmc1 {
@@ -365,6 +647,16 @@ impl Cart {
         match &self.chip {
             Chip::Nrom | Chip::Uxrom { .. } => a % len,
             Chip::Cnrom { bank } => (*bank as usize * 0x2000 + a) % len,
+            Chip::Discrete { kind, chr, .. } => match kind {
+                Discrete::Axrom | Discrete::Bnrom | Discrete::Camerica => a % len,
+                _ => (*chr as usize * 0x2000 + a) % len,
+            },
+            Chip::Nina001 { chr, .. } => (chr[a / 0x1000] as usize * 0x1000 + (a & 0xFFF)) % len,
+            Chip::Mmc2 { chr, latch, .. } => {
+                let side = a / 0x1000;
+                (chr[side * 2 + (latch[side] & 1) as usize] as usize * 0x1000 + (a & 0xFFF)) % len
+            }
+            Chip::Fme7 { chr, .. } => (chr[a / 0x400] as usize * 0x400 + (a & 0x3FF)) % len,
             Chip::Mmc1 {
                 control,
                 chr0,
@@ -419,6 +711,28 @@ impl Cart {
     /// The PPU put `addr` on its address bus at PPU dot count `dot`. MMC3 counts rising edges of A12 that follow a long
     /// enough low period.
     pub fn ppu_bus(&mut self, addr: u16, dot: u64) {
+        if let Chip::Mmc2 {
+            four,
+            latch,
+            pending,
+            ..
+        } = &mut self.chip
+        {
+            // A tile fetch from the trigger addresses flips the latch after that fetch, so the change waits for the next one.
+            if let Some((side, which)) = pending.take() {
+                latch[(side & 1) as usize] = which & 1;
+            }
+            let hit = match addr {
+                0x0FD8 => Some((0, 0)),
+                0x0FE8 => Some((0, 1)),
+                0x0FD9..=0x0FDF if *four => Some((0, 0)),
+                0x0FE9..=0x0FEF if *four => Some((0, 1)),
+                0x1FD8..=0x1FDF => Some((1, 0)),
+                0x1FE8..=0x1FEF => Some((1, 1)),
+                _ => None,
+            };
+            *pending = hit;
+        }
         if let Chip::Mmc3 {
             latch,
             counter,
@@ -453,6 +767,154 @@ impl Cart {
     }
 
     pub fn irq(&self) -> bool {
-        matches!(self.chip, Chip::Mmc3 { irq: true, .. })
+        matches!(
+            self.chip,
+            Chip::Mmc3 { irq: true, .. } | Chip::Fme7 { irq: true, .. }
+        )
+    }
+
+    /// One CPU cycle has passed (the FME-7's counter runs on the CPU clock).
+    pub fn cpu_tick(&mut self) {
+        if let Chip::Fme7 {
+            irq_ctl,
+            counter,
+            irq,
+            ..
+        } = &mut self.chip
+            && *irq_ctl & 0x80 != 0
+        {
+            let (n, wrapped) = counter.overflowing_sub(1);
+            *counter = n;
+            if wrapped && *irq_ctl & 1 != 0 {
+                *irq = true;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `prg_kib` of PRG where every 8 KiB holds its own index, and `chr_kib` of CHR where every 1 KiB does.
+    fn board(mapper: u16, prg_kib: usize, chr_kib: usize) -> Cart {
+        let prg = (0..prg_kib / 8)
+            .flat_map(|b| vec![b as u8; 0x2000])
+            .collect();
+        let chr = (0..chr_kib).flat_map(|b| vec![b as u8; 0x400]).collect();
+        Cart::from_ines(&Ines::new(mapper, prg, chr)).unwrap()
+    }
+
+    #[test]
+    fn axrom_banks_32k_and_picks_the_screen() {
+        let mut c = board(7, 128, 0);
+        c.cpu_write(0x8000, 0x12, 0);
+        assert_eq!(c.cpu_read(0x8000), Some(8));
+        assert_eq!(c.cpu_read(0xFFFF), Some(11));
+        assert_eq!(c.mirror, Mirror::Single1);
+    }
+
+    #[test]
+    fn color_dreams_and_gxrom_split_the_register() {
+        let mut c = board(11, 64, 32);
+        c.cpu_write(0x8000, 0x31, 0);
+        assert_eq!(c.cpu_read(0x8000), Some(4));
+        assert_eq!(c.chr_read(0), 24);
+        let mut g = board(66, 128, 32);
+        g.cpu_write(0x8000, 0x21, 0);
+        assert_eq!(g.cpu_read(0x8000), Some(8));
+        assert_eq!(g.chr_read(0), 8);
+    }
+
+    #[test]
+    fn camerica_fixes_the_last_16k() {
+        let mut c = board(71, 64, 0);
+        c.cpu_write(0xC000, 1, 0);
+        assert_eq!(c.cpu_read(0x8000), Some(2));
+        assert_eq!(c.cpu_read(0xC000), Some(6));
+        c.cpu_write(0x9000, 0x10, 0);
+        assert_eq!(c.mirror, Mirror::Single1);
+    }
+
+    #[test]
+    fn nina_registers_sit_outside_the_rom() {
+        let mut c = board(79, 64, 64);
+        c.cpu_write(0x4100, 0x0B, 0);
+        assert_eq!(c.cpu_read(0x8000), Some(4));
+        assert_eq!(c.chr_read(0), 24);
+        let mut j = board(87, 16, 32);
+        j.cpu_write(0x6000, 2, 0);
+        assert_eq!(j.chr_read(0), 8);
+        let mut n = board(34, 64, 32);
+        n.cpu_write(0x7FFD, 1, 0);
+        n.cpu_write(0x7FFF, 3, 0);
+        assert_eq!(n.cpu_read(0x8000), Some(4));
+        assert_eq!(n.chr_read(0x1000), 12);
+    }
+
+    #[test]
+    fn odd_sizes_and_bad_latches_do_not_panic() {
+        let mut c = board(9, 16, 4);
+        c.cpu_read(0xA000);
+        c.cpu_read(0xFFFF);
+        if let Chip::Mmc2 { latch, pending, .. } = &mut c.chip {
+            *latch = [9, 9];
+            *pending = Some((7, 7));
+        }
+        c.chr_read(0x1000);
+        c.ppu_bus(0x1000, 0);
+        c.chr_read(0x0000);
+    }
+
+    #[test]
+    fn mmc2_latch_flips_after_the_trigger_fetch() {
+        let mut c = board(9, 128, 64);
+        c.cpu_write(0xB000, 2, 0); // left FD
+        c.cpu_write(0xC000, 5, 0); // left FE
+        assert_eq!(c.chr_read(0), 20, "power-on latch is FE");
+        c.ppu_bus(0x0FD8, 0);
+        assert_eq!(
+            c.chr_read(0x0FD8),
+            23,
+            "the trigger fetch still uses the old bank"
+        );
+        c.ppu_bus(0x0000, 1);
+        assert_eq!(c.chr_read(0), 8);
+        c.cpu_write(0xA000, 3, 0);
+        assert_eq!(c.cpu_read(0x8000), Some(3));
+        assert_eq!(c.cpu_read(0xA000), Some(13));
+    }
+
+    #[test]
+    fn mmc4_banks_16k() {
+        let mut c = board(10, 128, 64);
+        c.cpu_write(0xA000, 2, 0);
+        assert_eq!(c.cpu_read(0x8000), Some(4));
+        assert_eq!(c.cpu_read(0xC000), Some(14));
+    }
+
+    #[test]
+    fn fme7_counts_cpu_cycles_to_an_irq() {
+        let mut c = board(69, 128, 64);
+        let reg = |c: &mut Cart, r: u8, v: u8| {
+            c.cpu_write(0x8000, r, 0);
+            c.cpu_write(0xA000, v, 0);
+        };
+        reg(&mut c, 9, 5);
+        assert_eq!(c.cpu_read(0x8000), Some(5));
+        assert_eq!(c.cpu_read(0xE000), Some(15));
+        reg(&mut c, 8, 3);
+        assert_eq!(c.cpu_read(0x6000), Some(3));
+        reg(&mut c, 14, 2);
+        reg(&mut c, 15, 0);
+        reg(&mut c, 13, 0x81);
+        for _ in 0..2 {
+            c.cpu_tick();
+        }
+        assert!(!c.irq());
+        c.cpu_tick(); // 0 -> $FFFF
+        assert!(c.irq());
+        reg(&mut c, 13, 0x81);
+        assert!(!c.irq());
     }
 }
