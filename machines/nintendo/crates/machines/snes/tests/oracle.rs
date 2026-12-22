@@ -17,6 +17,8 @@ fn neutral_video() -> Vec<(String, String)> {
     .iter()
     .map(|k| (k.to_string(), "100".to_string()))
     .collect();
+    // it also averages neighbouring hi-res columns, as a television would
+    o.push(("bsnes_blur_emulation".to_string(), "OFF".to_string()));
     if let Ok(e) = std::env::var("ORACLE_ENTROPY") {
         o.push(("bsnes_entropy".to_string(), e));
     }
@@ -35,19 +37,21 @@ fn pad(m: u16) -> u16 {
     v
 }
 
-fn ours(rom: &[u8], frames: usize, script: &InputScript) -> Vec<(String, Vec<u8>, usize)> {
+fn ours(rom: &[u8], frames: usize, script: &InputScript) -> Vec<(String, Vec<u8>, (usize, usize))> {
     let sfc = sfc::Sfc::parse(rom).unwrap();
     let mut s = snes::Snes::from_sfc(&sfc);
+    if s.needs_dsp_firmware() {
+        let dir = PathBuf::from(std::env::var_os("RC_FIRMWARE_DIR").unwrap());
+        s.set_dsp_firmware(&std::fs::read(dir.join("dsp1b.rom")).unwrap())
+            .unwrap();
+    }
     let mut out = Vec::new();
     for f in 1..=frames as u64 {
         s.set_pad(0, pad(script.mask_at(f)));
         s.run_frame();
-        let h = s.sys.ppu.frame_height;
-        let rgb: Vec<u8> = s.sys.ppu.frame[..256 * h]
-            .iter()
-            .flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8])
-            .collect();
-        out.push((video_hash(&rgb, 256, h), rgb, h));
+        let (w, h) = (s.sys.ppu.frame_width(), s.sys.ppu.frame_height);
+        let rgb = s.render_rgb();
+        out.push((video_hash(&rgb, w, h), rgb, (w, h)));
     }
     out
 }
@@ -126,11 +130,12 @@ fn pictures_against_the_reference() {
             }
         }
         println!(
-            "{n}: {}/{} frames equal (shift {}), first divergence {:?}, differing {:?}",
+            "{n}: {}/{} frames equal (shift {}), first divergence {:?}, last {:?}, differing {:?}",
             best.0,
             frames,
             best.1,
             best.2.first(),
+            best.2.last(),
             &best.2[..best.2.len().min(12)]
         );
         if std::env::var_os("ORACLE_DUMP").is_some() {
@@ -145,9 +150,9 @@ fn pictures_against_the_reference() {
                         .max()
                         .unwrap_or(0);
                     println!(
-                        "  frame {i}: {bad} differing channel bytes of {n}, max {max}, sizes {} vs {}",
-                        m.len(),
-                        t.len()
+                        "  frame {i}: {bad} differing channel bytes of {n}, max {max}, sizes {:?} vs {:?}",
+                        mine[j].2,
+                        (theirs.frames[i - 1].width, theirs.frames[i - 1].height)
                     );
                 }
             }
@@ -164,12 +169,13 @@ fn pictures_against_the_reference() {
             let d = PathBuf::from(d);
             std::fs::write(
                 d.join(format!("{stem}_ours.ppm")),
-                ppm(&mine[j].1, 256, mine[j].2),
+                ppm(&mine[j].1, mine[j].2.0, mine[j].2.1),
             )
             .unwrap();
             if let Some(t) = theirs.frames[first - 1].rgb.as_ref() {
-                let h = t.len() / 3 / 256;
-                std::fs::write(d.join(format!("{stem}_theirs.ppm")), ppm(t, 256, h)).unwrap();
+                let f = &theirs.frames[first - 1];
+                let image = ppm(t, f.width, f.height);
+                std::fs::write(d.join(format!("{stem}_theirs.ppm")), image).unwrap();
             }
         }
     }

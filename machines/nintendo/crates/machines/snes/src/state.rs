@@ -5,13 +5,13 @@
 //! the envelope is checked completely and the payload decoded and checked before anything is applied, so a bad state leaves
 //! the machine as it was.
 
-use crate::{Snes, System};
+use crate::{Snes, System, chip};
 use serde::{Deserialize, Serialize};
 
 const MAGIC: &[u8; 4] = b"RCST";
 const MACHINE_ID: &[u8] = b"snes";
 /// The payload layout: bump when a field is added, removed or reordered.
-const SCHEMA: u16 = 1;
+const SCHEMA: u16 = 2;
 /// The most a state may hold (VRAM, work RAM, sound RAM and the picture are about 0.6 MB).
 pub const MAX_STATE_BYTES: usize = 16 * 1024 * 1024;
 
@@ -165,6 +165,10 @@ pub fn load(m: &mut Snes, bytes: &[u8]) -> Result<(), String> {
     // what the state does not hold stays with this machine: the cartridge, the host's buttons and the dev aids
     std::mem::swap(&mut p.sys.rom, &mut m.sys.rom);
     p.sys.mapping = m.sys.mapping;
+    p.sys.battery = m.sys.battery;
+    if let (chip::Chip::Dsp(Some(d)), chip::Chip::Dsp(Some(old))) = (&mut p.sys.chip, &m.sys.chip) {
+        d.take_firmware(old);
+    }
     p.sys.joy = m.sys.joy;
     p.sys.apu.trace_ports = m.sys.apu.trace_ports;
     m.sys = p.sys;

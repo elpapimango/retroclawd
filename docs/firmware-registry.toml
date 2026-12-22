@@ -1264,3 +1264,35 @@ status = "tested"
 retrobios = "bios/Commodore/Amiga/amiga-os-310-a1200.rom"
 machines = ["amiga-1200"]
 size = 524288
+
+[[file]]
+family = "nintendo"
+option = "rom_dsp"
+label = "DSP-1B math chip (dsp1b.rom)"
+region = "any"
+role = "preferred"
+name = "dsp1b.rom"
+md5 = "332273cc0df5775d3803f2fd88e95d18"
+sha1 = "78b724811f5f18d8c67669d9390397eb1a47a5e2"
+sha256 = "d789cb3c36b05c0b23b6c6f23be7aa37c6e78b6ee9ceac8d2d2aa9d8c4d35fa9"
+crc32 = "465c4e1c"
+status = "tested"
+retrobios = ""
+machines = ["nintendo-snes"]
+size = 8192
+
+[[file]]
+family = "nintendo"
+option = "rom_dsp"
+label = "DSP-1B math chip (dsp1b.rom)"
+region = "any"
+role = "alternate"
+name = "dsp1.rom"
+md5 = "428fdb968d54353d9c9eced1b0586671"
+sha1 = "188d471fefea71eb53f0ee7064697ff0971b1014"
+sha256 = "91e87d11e1c30d172556bed2211cce2efa94ba595f58c5d264809ef4d363a97b"
+crc32 = "e359f184"
+status = "accepted"
+retrobios = ""
+machines = ["nintendo-snes"]
+size = 8192

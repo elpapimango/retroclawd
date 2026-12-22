@@ -57,8 +57,13 @@ Added: step out, frame step, run to cursor (debug-ui `/api/step-out`, `/api/fram
 - **SNES audio**: the S-DSP uses the documented 512-entry Gaussian table (2026-12-11); audio is still compared by level and pitch,
   not bit for bit. Echo, noise and pitch modulation are written from the public descriptions and checked only by the
   level / pitch comparison above.
-- **SNES**: no coprocessors (Super Mario Kart needs a DSP-1, SuperFX and SA-1 games do not run), no hi-res or interlace output
-  (modes 5 and 6 draw 256 wide), Mode 7 is untested against a reference, no `rcdd` ladder for the SNES test ROMs beyond the above.
+- **SNES chips and hi-res** (2026-12-21, #143): DSP-1, Super FX, SA-1, modes 5 and 6 at full width, pseudo hi-res and
+  interlace are in. Against bsnes: Super Mario Kart (DSP-1) 1783/1800 frames, identical from frame 175; the PeterLemon
+  interlace, mode 5 mosaic and pseudo hi-res ROMs identical after start-up; the GSU drawing ROMs identical but for three
+  256x160 8BPP ones (faint top rows); the GSU instruction ROMs end on the same screen; `tests/sa1_oracle.rs` (our own
+  cartridge) is pixel-equal. **Not checked:** no Super FX or SA-1 game has been run (none on hand); SA-1 timing (bus
+  contention between the two processors is not modelled); interlaced sprites. A video recording keeps the size of its first
+  frame, so a later switch to hi-res is cut off. Mode 7 ROMs still differ from bsnes, as before (#144).
 - **NES**: `cpu_timing_test6` reports only on screen (no `$6000` result) and is not judged; one transition frame in Mega Man 3 and
   Super Mario Bros. 3 differs from Mesen (cause open); our output level was 1.23 to 1.26 times Mesen's (gain lowered 2026-12-11, not re-measured); mappers 7, 9, 10, 11, 34, 66, 69, 71, 79, 87 were added 2026-12-21 (unit tests only; no game on hand to compare), others (5, 19, 21-26, 85...) are not implemented. 2026-12-21 for the rest of this item: Mega Man 3's one frame was the comparison's shift edge (no real difference); Super Mario Bros. 3 frame 11 differs in 5 lines of the screen-clear loop (rendering off, the PPU shows the palette entry the VRAM address points at: implemented, the colour sequence now matches, its phase is still about 10 dots off; not the MMC3 IRQ delay); `cpu_timing_test6` shows PASSED and is judged by its screen hash (`blargg.rs`); output level ours/theirs is 1.00-1.01 on Mega Man 2/3 and Zelda. (Save states for both machines exist since 2026-12-11: RCST envelope, `05ae594` NES, `a86a5a7` SNES.)
 - **Debugger**: GDB watchpoints (`Z2`-`Z4`) and threads are not supported; the zrcp additions take 16-bit addresses like the rest of zrcp

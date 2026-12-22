@@ -1,0 +1,10 @@
+# Which firmware satisfies which machine option (see machines/sinclair/firmware.toml for the format).
+#
+# Only games with a DSP-1 math chip (Super Mario Kart, Pilotwings, ...) need a file: the chip's own program and data,
+# 8192 bytes, option rom_dsp. Every other SNES game runs without firmware.
+
+[[rom]]
+machines = ["nintendo-snes"]
+option = "rom_dsp"
+label = "DSP-1B math chip (dsp1b.rom)"
+sha1 = ["78b724811f5f18d8c67669d9390397eb1a47a5e2", "188d471fefea71eb53f0ee7064697ff0971b1014"]

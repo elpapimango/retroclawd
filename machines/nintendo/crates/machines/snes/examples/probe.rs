@@ -10,7 +10,11 @@ fn main() {
         n.run_frame();
         println!(
             "frame {f} px={:06x} inidisp={:02x}",
-            n.sys.ppu.frame[y * 256 + x],
+            n.sys
+                .ppu
+                .picture()
+                .nth(y * n.sys.ppu.frame_width() + x)
+                .unwrap(),
             n.sys.ppu.inidisp
         );
     }
