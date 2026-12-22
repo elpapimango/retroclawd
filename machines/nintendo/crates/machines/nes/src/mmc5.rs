@@ -1,8 +1,12 @@
 //! Mapper 5 (MMC5, ExROM): PRG and RAM banking, two CHR bank sets (sprites and background), 1 KiB of ExRAM used as a nametable
 //! or as per-tile attributes, a fill nametable, a scanline interrupt and a multiplier. Written from the register description in
-//! Disch's mapper notes (`005.txt`). Not done: the vertical split screen and the extra sound channels.
+//! Disch's mapper notes (`005.txt`): also the vertical split screen, two pulse channels and a sample channel.
 
+use crate::apu::{Apu, Pulse};
 use serde::{Deserialize, Serialize};
+
+/// CPU cycles between two clocks of the sound channels' envelopes (240 a second); lengths run at half that.
+const SOUND_STEP: u16 = 7457;
 
 /// What the PPU is reading for: the MMC5 watches this to pick its CHR banks and to replace background attributes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,6 +47,20 @@ pub(crate) struct Mmc5 {
     tall: bool,
     /// The nametable position of the background tile being fetched.
     tile: u16,
+    split_ctl: u8,
+    split_scroll: u8,
+    split_bank: u8,
+    /// The line the background fetches are for, and the number (0-33) of the next tile on it.
+    fetch_line: u16,
+    column: u8,
+    /// The next background nametable read is the tile's attribute byte.
+    attribute_next: bool,
+    /// The tile being fetched belongs to the split.
+    in_split: bool,
+    pulses: [Pulse; 2],
+    pcm: u8,
+    sound_cycle: u16,
+    half_step: bool,
 }
 
 /// Where an 8 KiB window of the CPU's address space comes from.
@@ -76,6 +94,17 @@ impl Mmc5 {
             fetch: Fetch::Cpu,
             tall: false,
             tile: 0,
+            split_ctl: 0,
+            split_scroll: 0,
+            split_bank: 0,
+            fetch_line: 0,
+            column: 0,
+            attribute_next: false,
+            in_split: false,
+            pulses: Default::default(),
+            pcm: 0,
+            sound_cycle: 0,
+            half_step: false,
         }
     }
 
@@ -108,6 +137,10 @@ impl Mmc5 {
 
     /// The CHR memory offset of pattern address `a` (`$0000-$1FFF`), before wrapping to the CHR size.
     pub(crate) fn chr_offset(&self, a: usize) -> usize {
+        if self.in_split && self.fetch == Fetch::Background {
+            // the tile and plane are the PPU's, the row is the split's own
+            return usize::from(self.split_bank) * 0x1000 + (a & 0xFF8) + (self.split_y() & 7);
+        }
         if self.exram_mode == 1 && self.fetch == Fetch::Background {
             let ex = self.exram[usize::from(self.tile) % EXRAM_SIZE];
             let bank = usize::from(ex & 0x3F) | usize::from(self.chr_high & 3) << 6;
@@ -147,16 +180,52 @@ impl Mmc5 {
     }
 
     pub(crate) fn nt_read(&mut self, addr: u16, vram: &[u8]) -> u8 {
-        let o = addr & 0x3FF;
-        if self.fetch == Fetch::Background {
-            if o < 0x3C0 {
-                self.tile = o;
-            } else if self.exram_mode == 1 {
-                // the tile's own palette, in all four quadrants so the PPU's choice does not matter
-                return (self.exram[usize::from(self.tile) % EXRAM_SIZE] >> 6) * 0x55;
-            }
+        if self.fetch != Fetch::Background {
+            return self.nt_peek(addr, vram);
+        }
+        let attribute = self.attribute_next;
+        self.attribute_next = !attribute;
+        if !attribute {
+            self.tile = addr & 0x3FF;
+            let t = self.split_ctl & 0x1F;
+            self.in_split = self.split_ctl & 0x80 != 0
+                && self.exram_mode < 2
+                && (self.column < t) != (self.split_ctl & 0x40 != 0);
+            self.column = self.column.wrapping_add(1);
+        }
+        if self.in_split {
+            let y = self.split_y();
+            let x = usize::from(self.column.wrapping_sub(1) & 0x1F);
+            return if attribute {
+                let byte = self.exram[0x3C0 + (y / 32) * 8 + x / 4];
+                let shift = ((y / 16) & 1) * 4 + ((x / 2) & 1) * 2;
+                (byte >> shift & 3) * 0x55
+            } else {
+                self.exram[(y / 8) * 32 + x]
+            };
+        }
+        if attribute && self.exram_mode == 1 {
+            // the tile's own palette, in all four quadrants so the PPU's choice does not matter
+            return (self.exram[usize::from(self.tile) % EXRAM_SIZE] >> 6) * 0x55;
         }
         self.nt_peek(addr, vram)
+    }
+
+    /// The row of the split's picture on the line being fetched. A scroll of 240 or more starts in the attribute bytes.
+    fn split_y(&self) -> usize {
+        let (scroll, line) = (usize::from(self.split_scroll), usize::from(self.fetch_line));
+        match scroll + line {
+            y if scroll < 240 => y % 240,
+            y if y < 256 => y,
+            y => (y - 256) % 240,
+        }
+    }
+
+    /// Background fetches for `line` start, at tile number `column`.
+    pub(crate) fn set_line(&mut self, line: u16, column: u8) {
+        self.fetch_line = line;
+        self.column = column;
+        self.attribute_next = false;
     }
 
     pub(crate) fn nt_write(&mut self, addr: u16, v: u8, vram: &mut [u8]) {
@@ -172,6 +241,9 @@ impl Mmc5 {
     pub(crate) fn read(&self, addr: u16) -> Option<u8> {
         let product = u16::from(self.factors[0]) * u16::from(self.factors[1]);
         match addr {
+            0x5015 => {
+                Some(u8::from(self.pulses[0].playing()) | u8::from(self.pulses[1].playing()) << 1)
+            }
             0x5204 => Some(u8::from(self.pending) << 7 | u8::from(self.in_frame) << 6),
             0x5205 => Some(product as u8),
             0x5206 => Some((product >> 8) as u8),
@@ -189,6 +261,18 @@ impl Mmc5 {
     /// CPU write of `$5000-$5FFF`.
     pub(crate) fn write(&mut self, addr: u16, v: u8) {
         match addr {
+            0x5000..=0x5007 => {
+                self.pulses[usize::from(addr >> 2 & 1)].write(addr & 3, v);
+            }
+            0x5011 => self.pcm = v,
+            0x5015 => {
+                for (n, p) in self.pulses.iter_mut().enumerate() {
+                    p.enable(v & 1 << n != 0);
+                }
+            }
+            0x5200 => self.split_ctl = v,
+            0x5201 => self.split_scroll = v,
+            0x5202 => self.split_bank = v,
             0x5100 => self.prg_mode = v & 3,
             0x5101 => self.chr_mode = v & 3,
             0x5102 => self.protect[0] = v,
@@ -244,6 +328,39 @@ impl Mmc5 {
     /// The PPU stopped drawing: the picture ended or rendering was switched off.
     pub(crate) fn idle(&mut self) {
         self.in_frame = false;
+    }
+
+    /// One CPU cycle of the sound channels.
+    pub(crate) fn sound_tick(&mut self) {
+        self.sound_cycle += 1;
+        if self.sound_cycle & 1 == 0 {
+            self.pulses[0].clock_timer();
+            self.pulses[1].clock_timer();
+        }
+        if self.sound_cycle >= SOUND_STEP {
+            self.sound_cycle = 0;
+            self.half_step = !self.half_step;
+            for p in &mut self.pulses {
+                p.clock_envelope();
+                if !self.half_step {
+                    p.clock_length();
+                }
+            }
+        }
+    }
+
+    /// The channels' share of the mixer's output. The sample channel has eight bits to the 2A03's seven.
+    pub(crate) fn sound(&self) -> f64 {
+        let p = self.pulses[0].unswept_output() + self.pulses[1].unswept_output();
+        if p == 0 && self.pcm < 2 {
+            return 0.0;
+        }
+        Apu::external_mix(p, self.pcm >> 1)
+    }
+
+    /// A saved state must keep the sound channels inside their tables.
+    pub(crate) fn state_ok(&self) -> bool {
+        self.exram.len() == EXRAM_SIZE && self.pulses.iter().all(Pulse::in_range)
     }
 
     pub(crate) fn irq(&self) -> bool {

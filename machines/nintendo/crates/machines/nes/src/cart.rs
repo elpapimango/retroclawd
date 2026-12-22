@@ -3,7 +3,7 @@
 //! Written from the nesdev wiki's register descriptions; nothing here comes from another emulator's source.
 
 pub(crate) use crate::mmc5::Fetch;
-use crate::mmc5::{Bank, EXRAM_SIZE, Mmc5};
+use crate::mmc5::{Bank, Mmc5};
 use ines::{Ines, Mirroring as InesMirroring};
 use serde::{Deserialize, Serialize};
 
@@ -153,9 +153,9 @@ impl Cart {
             return Err("the state has another mapper chip".to_string());
         }
         if let Chip::Mmc5(m) = &s.chip
-            && m.exram.len() != EXRAM_SIZE
+            && !m.state_ok()
         {
-            return Err("the state has another size of ExRAM".to_string());
+            return Err("the state's MMC5 is out of range".to_string());
         }
         if s.wram.len() != self.wram.len() {
             return Err("the state has another size of work RAM".to_string());
@@ -789,6 +789,21 @@ impl Cart {
         }
     }
 
+    /// Background fetches for `line` start, at tile number `column`.
+    pub(crate) fn set_line(&mut self, line: u16, column: u8) {
+        if let Chip::Mmc5(m) = &mut self.chip {
+            m.set_line(line, column);
+        }
+    }
+
+    /// The cartridge's own sound, on the console mixer's scale.
+    pub(crate) fn sound(&self) -> f64 {
+        match &self.chip {
+            Chip::Mmc5(m) => m.sound(),
+            _ => 0.0,
+        }
+    }
+
     /// A visible line started with rendering on.
     pub(crate) fn scanline(&mut self) {
         if let Chip::Mmc5(m) = &mut self.chip {
@@ -873,6 +888,9 @@ impl Cart {
 
     /// One CPU cycle has passed (the FME-7's counter runs on the CPU clock).
     pub fn cpu_tick(&mut self) {
+        if let Chip::Mmc5(m) = &mut self.chip {
+            m.sound_tick();
+        }
         if let Chip::Fme7 {
             irq_ctl,
             counter,
@@ -1093,5 +1111,49 @@ mod tests {
             (c.cpu_read(0x5205), c.cpu_read(0x5206)),
             (Some(0x58), Some(2))
         );
+    }
+
+    #[test]
+    fn mmc5_splits_the_screen_at_a_tile_with_its_own_scroll_and_bank() {
+        let mut c = board(5, 128, 128);
+        let vram = [0u8; 4096];
+        c.cpu_write(0x5104, 2, 0);
+        c.cpu_write(0x5C00 + 5 * 32 + 1, 0x77, 0); // row 5, column 1
+        c.cpu_write(0x5FC8, 0b0000_1100, 0); // its attribute: lines 32-63, columns 0-3, right half of the top
+        c.cpu_write(0x5104, 0, 0);
+        c.cpu_write(0x5200, 0x80 | 2, 0); // the two tiles on the left
+        c.cpu_write(0x5201, 40, 0);
+        c.cpu_write(0x5202, 3, 0);
+        c.set_fetch(Fetch::Background, false);
+        c.set_line(0, 1);
+        assert_eq!(c.nt_read(0x2001, &vram), 0x77);
+        c.nt_read(0x23C0, &vram);
+        assert_eq!(c.chr_read(0x0000), 12, "the split's bank");
+        assert_eq!(c.nt_read(0x2002, &vram), 0, "column 2 is past the split");
+        c.cpu_write(0x5200, 0xC0 | 2, 0); // now tile 2 onward
+        c.set_line(0, 1);
+        assert_eq!(c.nt_read(0x2001, &vram), 0, "column 1 is not in the split");
+    }
+
+    #[test]
+    fn mmc5_has_two_pulse_channels_and_a_sample_channel() {
+        let mut c = board(5, 128, 128);
+        assert_eq!(c.sound(), 0.0);
+        c.cpu_write(0x5011, 0x80, 0);
+        assert!(c.sound() > 0.0);
+        c.cpu_write(0x5011, 0, 0);
+        c.cpu_write(0x5015, 1, 0);
+        c.cpu_write(0x5000, 0x9F, 0); // half duty, constant full volume
+        c.cpu_write(0x5002, 0x04, 0); // a period the 2A03 would mute
+        c.cpu_write(0x5003, 0x08, 0);
+        assert_eq!(c.cpu_read(0x5015), Some(1));
+        let mut heard = false;
+        for _ in 0..200 {
+            c.cpu_tick();
+            heard |= c.sound() > 0.0;
+        }
+        assert!(heard);
+        c.cpu_write(0x5015, 0, 0);
+        assert_eq!((c.cpu_read(0x5015), c.sound()), (Some(0), 0.0));
     }
 }
