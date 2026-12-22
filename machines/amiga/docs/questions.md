@@ -36,6 +36,13 @@ Newest first. Each entry: what was found, what is needed.
 
 ## A1200 screen (2026-12-06, Tasks 7-8)
 
+Update 2026-12-22 (#129, closed): S1 passes. With every frame from 300 to 800 captured, both show the same 34 pictures for the same lengths,
+the reference 7 frames earlier (was 22-26 before the 68EC020 timing). What is left is boot time, mostly the dark grey screen (69 frames
+here, 50 there): (1) the 68EC020 charges 2 clocks too many for an instruction with an (An), (An)+ or -(An) operand (measured: `cmp (a4)+`
+8 clocks against 6.25, the ROM's search for resident modules), a change for `rc-m68k` in retroclawd-core that takes the offset to 3 frames;
+(2) the reference's A1200 takes 27 % longer than ours for a blit that reads through channel A or B (A->D, AD+B, ACD, ABCD; C->D, D and no
+channel agree), which would make our boot earlier still; not modelled.
+
 Update 2026-12-06 (later): the icon animation is not different, it is early. Every reference frame from 420 to 800 matches one of our frames exactly (0 pixels; `FRAMEDIR`
 in `examples/probe.rs`), the cycle repeats every ~204 frames in both, and the reference is ahead of ours by a constant 22-26 frames (reference 440 = ours 462, 460 = 486,
 640 = 666, 680 = 706). So Kickstart 3.1 starts its animation about half a second earlier there: a boot-time difference, not a rendering one. Frame 700 only samples a different phase.
