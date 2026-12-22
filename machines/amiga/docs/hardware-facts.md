@@ -72,6 +72,7 @@ Tags as elsewhere: [H] manual, [O] observed in PUAE through probe `p15_blit` (12
 | T7 | Line mode: BLTCON1 bit 4 CLEAR = Y-major, SET = X-major (opposite of a first reading of the manual); bit 3 = minor step goes up/left, bit 2 = major step goes up/left; SIGN is bit 6, ONEDOT bit 1 | [O] |
 | T10 | Line mode writes the destination whatever BLTCON0's USED bit says: with BLTCON0 = $5A4A (A and C used, D not) the reference draws the line through the D pointer like a line with USED set. State of the Art (Spaceballs) draws all its vectors that way; with USED honoured its filled vector scenes were empty | [O] p15 cases 127-132 (`gen_blit_probe.py`, 133 cases now) |
 | T11 | An area blit starts in the bus cycle of the write to BLTSIZE (or BLTSIZH), not at the start of the instruction, and its busy flag (DMACONR bit 14) drops, counted in 68000 clocks from the write, after `4n - 8` clocks for n words with only C, only D or no channel, `4n - 12` with A (with or without C or D), `6n - 12` with B (alone or with A, C or D, B+C+D excepted) or both C and D, and `8n - 12` with B, C and D. Measured to within one 4-clock step on all 48 cases of p66 (16 channel combinations at 4, 8 and 12 words, 0-21 nops of padding, one read of DMACONR, the program in fast RAM so the processor takes no chip bus cycle). Several polling reads in a row delay the blit and show later edges; the processor in chip RAM too (it shares the bus). The model is the fit above: 4 clocks (8 with only C or D or none) on top of the per-word count of fact T3. Not measured: line blits, the effect of the processor's own bus use, the A1200. p64 (the BLIT bit of INTREQR) agrees in 190 of 192 reads, p65 (DMACONR) in all | [O] p64, p65, p66 |
+| T12 | A1200 (68EC020): a blit without BLTPRI gives the processor bus cycles when it uses every cycle of the bus, which is channel A together with C or D (AD, AC, ACD, ABD, ABC, ABCD; the other ten channel mixes keep a free cycle and lose nothing). A processor polling DMACONR makes such a blit 27 % longer (2.55 colour clocks a word for A to D against 2.05). The model: an access waits three colour clocks, takes one, and the blit ends one later | [O] 16 channel mixes timed with CIA A in PUAE, with and without BLTPRI and with rare polling; ours within 2 % |
 
 ## Beam, copper, display, registers (B, K, D, R)
 
@@ -307,13 +308,14 @@ Not observed: the 68040 MMU tables (PUAE's translation was not probed), the exac
 ROM and the reference's numbers there equal fast RAM's): a longword access takes 3 clocks in fast RAM, 4 in ROM, 8 in chip or slow RAM, twice that when it
 straddles a longword; custom registers 8 for a byte or word, 16 for a longword (CIAs: CT6). In `rc-m68k` (`timing.rs`): a taken branch with the cache off
 fetches 3 more longwords; half the length of a data access, at most 4 clocks, of the following instructions' work runs under it; DBcc taken 4 (expired 6), MULU/MULS.W 22,
-DIVU/DIVS.W 36, MULx.L and DIVx.L 4 (as the reference has them; the real chip takes far longer), bit fields 6 (alongside their own read), MOVE and MOVEM with a memory operand nothing beyond their accesses, everything else 2.
+DIVU/DIVS.W 36, MULx.L and DIVx.L 4 (as the reference has them; the real chip takes far longer), bit fields 6 (alongside their own read), MOVE and MOVEM with a memory operand nothing beyond their accesses, and (rc-m68k 0.4.3, 2026-12-22) so do arithmetic, logic, TST, CLR,
+NEG, NOT, ADDQ and SUBQ with an (An), (An)+ or -(An) operand (timed loops against PUAE; NOT.W (An) is still 24 % slow); everything else 2.
 These are a fit to some twenty loops, not the manual's tables: an instruction no probe ran costs 2.
 
 **CT5, chip bus waits** (`[O]`, CT2 and CT3): a chip RAM, slow RAM or custom register access first waits for a colour clock DMA leaves free, never more
 than a line. The model marks each colour clock the bitplanes, sprites, disk, audio or Copper fetched in, and every one while a blit with BLTPRI runs; the
 CPU looks at the line before the one being run (the machine advances the chip set after each instruction, so the current line is not known). A blit without
-BLTPRI costs the CPU nothing here (not probed).
+BLTPRI makes the CPU wait only when it uses every cycle (fact T12).
 
 **CT6, CIA accesses** (`[O]`, the `cia read` rows): a CIA byte or word access ends on an E clock edge (every 20 68EC020 clocks) at least 30 clocks after
 it starts; a longword takes 40 more. The 30 is a fit: any value from 29 to 38 meets the cached loops.
