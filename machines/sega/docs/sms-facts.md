@@ -60,6 +60,8 @@ Command: `machines/sega/scenarios/sms/sweep.sh software/roms/sms 120 400 900` (G
 
 2026-12-17, after the interrupt timing was measured (V5, V6, V8): Master System 204 of 259 identical (was 196, none lost), Game Gear 223 of 246 (was 217; Dr. Robotnik's Mean Bean Machine now differs at frame 900).
 
+2026-12-22 (#135): line 0 of every picture came from the next frame (it was drawn into the finished picture as the frame ended). With it held back until line 1, Master System 213 of 259 identical (was 204 the same day; 2 cannot be compared, the tall-mode games), Game Gear unchanged at 224 of 246. Of the games still differing, most match the reference exactly when our picture is taken a few frames earlier or later (timing drift, the 3D games' alternating eyes among them); the others match at no offset within 30 frames, cause not traced. Running as a Japanese console changes none of them. Run the sweep with `--sram none`: a save file of an earlier run changes Popils.
+
 ## Sound and BIOS boot (2026-12-17)
 
 - **A1 [O]** Pitch: `scenarios/sms/tone_probe.asm` (channel 0, period `$0FE`) gives 440.40 Hz here and in Genesis Plus GX 1.7.4, 440.62 Hz in Gearsystem 3.9.23.

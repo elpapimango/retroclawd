@@ -670,6 +670,7 @@ fn the_sg_1000_vdp_draws_graphics_ii_from_vram_set_through_the_ports() {
         out(&mut m, 0xBE, byte);
     }
     m.sys.vdp.start_line(0);
+    m.sys.vdp.start_line(1);
     let (_, _, rgb) = m.render_rgb();
     assert_eq!(&rgb[0..3], &[0xFF, 0xFF, 0xFF]);
 }

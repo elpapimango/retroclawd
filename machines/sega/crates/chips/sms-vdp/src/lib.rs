@@ -46,6 +46,10 @@ pub struct Vdp {
     vscroll: u8,
     /// The picture: RGB, `MAX_WIDTH * MAX_HEIGHT * 3`.
     frame: Vec<u8>,
+    /// Line 0 of the frame being drawn. It waits here until line 1 starts, so that the picture the host takes when a frame
+    /// ends still has that frame's own first line.
+    #[serde(skip)]
+    first_line: Vec<u8>,
     /// Lines in the picture now (192, 224 or 240) and the line number the next `render_line` draws.
     height: u16,
 }
@@ -71,6 +75,7 @@ impl Vdp {
             vscroll: 0,
             frame: vec![0; MAX_WIDTH * MAX_HEIGHT * 3],
             height: 192,
+            first_line: Vec::new(),
         };
         // The registers the console's BIOS leaves behind (fact V1): mode 4 off, display off, the table bases of the BIOS.
         v.regs[2] = 0xFF;
@@ -233,6 +238,17 @@ impl Vdp {
     pub fn start_line(&mut self, line: u16) {
         if line == 0 {
             self.vscroll = self.regs[9];
+        }
+        const ROW: usize = MAX_WIDTH * 3;
+        if line == 0 {
+            let finished = self.frame[..ROW].to_vec();
+            self.render_line(0);
+            self.first_line = self.frame[..ROW].to_vec();
+            self.frame[..ROW].copy_from_slice(&finished);
+            return;
+        }
+        if line == 1 && self.first_line.len() == ROW {
+            self.frame[..ROW].copy_from_slice(&self.first_line);
         }
         if line < self.height {
             self.render_line(usize::from(line));
@@ -446,6 +462,19 @@ mod tests {
         v
     }
 
+    #[test]
+    fn the_next_frames_first_line_waits_until_that_frame_is_under_way() {
+        let mut v = mode4();
+        colour(&mut v, 0, 0x03); // the empty background: red
+        v.start_line(0);
+        v.start_line(1);
+        colour(&mut v, 0, 0x0C); // green, for the next frame
+        v.start_line(0);
+        assert_eq!(pixel(&v, 0, 0), [0xFF, 0, 0], "the finished frame's line");
+        v.start_line(1);
+        assert_eq!(pixel(&v, 0, 0), [0, 0xFF, 0]);
+    }
+
     fn pixel(v: &Vdp, x: usize, y: usize) -> [u8; 3] {
         let (_, _, f) = v.frame();
         let i = (y * MAX_WIDTH + x) * 3;
@@ -511,6 +540,7 @@ mod tests {
         colour(&mut v, 1, 0x03); // red
         colour(&mut v, 17, 0x30); // blue
         v.start_line(0);
+        v.start_line(1);
         assert_eq!(pixel(&v, 0, 0), [255, 0, 0]);
         assert_eq!(pixel(&v, 1, 0), [0, 0, 0]);
         assert_eq!(
@@ -528,6 +558,7 @@ mod tests {
         colour(&mut v, 1, 0x03);
         reg(&mut v, 8, 5);
         v.start_line(0);
+        v.start_line(1);
         assert_eq!(pixel(&v, 5, 0), [255, 0, 0]);
         assert_eq!(pixel(&v, 0, 0), [0, 0, 0]);
     }
@@ -576,6 +607,7 @@ mod tests {
         colour(&mut v, 1, 0x03);
         colour(&mut v, 17, 0x30);
         v.start_line(0);
+        v.start_line(1);
         assert_eq!(pixel(&v, 0, 0), [255, 0, 0]);
     }
 
@@ -649,6 +681,7 @@ mod tests {
         write_vram(&mut v, 0x1800 + 8 * 8, &[0b1000_0000]);
         write_vram(&mut v, 0x3FC0 + 1, &[0xF6]);
         v.start_line(0);
+        v.start_line(1);
         assert_eq!(rgb(&v, 0, 0), [0xFF, 0xFF, 0xFF]);
         assert_eq!(rgb(&v, 1, 0), [0xD4, 0x52, 0x4D]);
         assert_eq!(rgb(&v, 100, 0), [0x54, 0x55, 0xED], "backdrop 4");
@@ -662,6 +695,7 @@ mod tests {
         write_vram(&mut v, 0x3800, &[1]);
         write_vram(&mut v, 0x1800 + 8, &[0b1111_1100]);
         v.start_line(0);
+        v.start_line(1);
         assert_eq!(rgb(&v, 7, 0), [0, 0, 0], "border is the backdrop");
         assert_eq!(rgb(&v, 8, 0), [0xFF, 0xFF, 0xFF]);
         assert_eq!(rgb(&v, 13, 0), [0xFF, 0xFF, 0xFF]);
