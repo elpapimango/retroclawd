@@ -14,7 +14,7 @@ with a test ROM or the hardware documentation, the test ROM or documentation dec
 - 2A03 is `rc-mos6502`'s `Cpu::ricoh_2a03()` (decimal mode off). The machine ticks per CPU bus cycle: each cycle runs 3 PPU dots
   and 1 APU cycle, dummy cycles are real accesses. `PRE` (PPU dots before the access, 2) was fitted to the blargg ppu_vbl_nmi suite.
 - Save states (2026-12-11, `state.rs`): `RCST` envelope, bincode payload, cartridge CRC check, fuzz test; the PRG/CHR ROM is not saved.
-- Mappers 0-4, 7, 9, 10, 11, 34, 66, 69, 71, 79, 87 (`cart.rs`; the ones above 4 are checked by unit tests of their register rules only, no game of them is on hand to compare with Mesen; new `Chip` variants go at the end of the enum so old save states keep their numbers); MMC3 counts A12 rises from the PPU's address bus. Battery RAM: file `saves/nes-<hash>.sav`.
+- Mappers 0-4, 7, 9, 10, 11, 34, 66, 69, 71, 79, 87 (`cart.rs`; games of 7, 9, 11, 34, 66, 69, 71 and 79 were compared with Mesen on 2026-12-22, 10 and 87 have unit tests only; new `Chip` variants go at the end of the enum so old save states keep their numbers); MMC3 counts A12 rises from the PPU's address bus. Battery RAM: file `saves/nes-<hash>.sav`.
 - The 512-colour palette is data observed from Mesen with `scenarios/nes/palette.asm` (built with rcasm/rcld).
 
 ## SNES (`snes`)
@@ -43,3 +43,5 @@ AUDIO_ROMS="..."             cargo test --release -p snes --test audio  -- --noc
 cargo test --release -p nes --test blargg -- --nocapture   # fails on any blargg ROM but cpu_timing_test6
 ```
 Paths given to the harness must be Windows-style (`pwd -W` in Git Bash).
+With `ORACLE_INPUT`, give the NES test one game per run: Mesen carries something over from game to game in one process, and the
+later games then seem to ignore the buttons. No PAL NES: compare European games with that in mind.
