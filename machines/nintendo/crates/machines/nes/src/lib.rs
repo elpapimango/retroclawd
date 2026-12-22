@@ -1,8 +1,8 @@
-//! The Nintendo Entertainment System / Famicom (NTSC): a Ricoh 2A03 (6502 without decimal mode plus the sound unit), the 2C02
+//! The Nintendo Entertainment System / Famicom (NTSC and PAL): a Ricoh 2A03 (6502 without decimal mode plus the sound unit), the 2C02
 //! picture processor, a cartridge with a mapper chip, and two standard controllers.
 //!
-//! The 6502 core reports every bus cycle in order; each one advances the PPU by three dots and the APU by one cycle, so the
-//! picture, the sound and the interrupts stay in step to the cycle.
+//! The 6502 core reports every bus cycle in order; each one advances the PPU by three dots (PAL: 3.2, one more every fifth
+//! cycle) and the APU by one cycle, so the picture, the sound and the interrupts stay in step to the cycle.
 
 pub mod apu;
 pub mod cart;
@@ -18,7 +18,36 @@ pub const WIDTH: usize = ppu::WIDTH;
 pub const HEIGHT: usize = ppu::HEIGHT;
 /// CPU clock of the NTSC machine (master 21.477272 MHz / 12).
 pub const CPU_HZ: f64 = 1_789_772.727;
+/// CPU clock of the PAL machine (master 26.601712 MHz / 16).
+pub const PAL_CPU_HZ: f64 = 1_662_607.0;
 pub const SAMPLE_RATE: u32 = 48_000;
+
+/// The TV system the console was made for: it sets the clocks, the lines of a frame and the sound tables.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Tv {
+    #[default]
+    Ntsc,
+    Pal,
+}
+
+impl Tv {
+    pub fn cpu_hz(self) -> f64 {
+        match self {
+            Tv::Ntsc => CPU_HZ,
+            Tv::Pal => PAL_CPU_HZ,
+        }
+    }
+}
+
+/// What the cartridge says about its TV system: only the NES 2.0 header's timing byte is used (iNES files seldom say).
+fn header_tv(rom: &[u8]) -> Tv {
+    let nes20 = rom.len() >= 16 && rom[7] & 0x0C == 0x08;
+    if nes20 && rom[12] & 3 == 1 {
+        Tv::Pal
+    } else {
+        Tv::Ntsc
+    }
+}
 
 /// Controller buttons, as bits of the byte the host sets.
 pub mod button {
@@ -53,6 +82,7 @@ pub struct System {
     /// CPU cycle in which the PPU's NMI line rose, until the CPU's instruction boundary has seen it.
     nmi_cycle: Option<u64>,
     in_dma: bool,
+    tv: Tv,
 }
 
 impl System {
@@ -76,7 +106,9 @@ impl System {
     }
 
     fn end_cycle(&mut self) {
-        self.tick_ppu(3 - pre());
+        // PAL's 3.2 dots a cycle: one more on every fifth cycle
+        let extra = u32::from(self.tv == Tv::Pal && self.cycles % 5 == 4);
+        self.tick_ppu(3 - pre() + extra);
         self.cycles += 1;
         self.cart.cpu_tick();
         if !self.in_dma
@@ -210,9 +242,14 @@ pub struct Nes {
 
 impl Nes {
     pub fn new(cart: Cart) -> Nes {
+        Nes::new_tv(cart, Tv::Ntsc)
+    }
+
+    pub fn new_tv(cart: Cart, tv: Tv) -> Nes {
         let mut sys = System {
-            ppu: ppu::Ppu::new(),
-            apu: apu::Apu::new(),
+            tv,
+            ppu: ppu::Ppu::new_tv(tv),
+            apu: apu::Apu::new_tv(tv),
             cart,
             ram: [0; 2048],
             open_bus: 0,
@@ -224,7 +261,7 @@ impl Nes {
             in_dma: false,
         };
         sys.apu.sample_rate = SAMPLE_RATE as f64;
-        sys.apu.clock_hz = CPU_HZ;
+        sys.apu.clock_hz = tv.cpu_hz();
         let mut cpu = Cpu::ricoh_2a03();
         // The reset sequence takes seven cycles; the three fake pushes leave the stack pointer at $FD.
         for _ in 0..5 {
@@ -241,9 +278,18 @@ impl Nes {
     }
 
     pub fn from_ines(bytes: &[u8]) -> Result<Nes, String> {
+        Nes::from_ines_tv(bytes, None)
+    }
+
+    /// As `from_ines`, with the TV system given instead of the header's.
+    pub fn from_ines_tv(bytes: &[u8], tv: Option<Tv>) -> Result<Nes, String> {
         let n = ines::Ines::parse(bytes).map_err(|e| e.to_string())?;
         let cart = Cart::from_ines(&n).map_err(|e| format!("mapper {} is not supported", e.0))?;
-        Ok(Nes::new(cart))
+        Ok(Nes::new_tv(cart, tv.unwrap_or_else(|| header_tv(bytes))))
+    }
+
+    pub fn tv(&self) -> Tv {
+        self.sys.tv
     }
 
     /// The machine's changing state as an `RCST` blob (see `state`).
@@ -301,9 +347,12 @@ impl Nes {
         let dots = if end > now {
             end - now
         } else {
-            262 * 341 - now + end
+            (i64::from(p.last_line()) + 1) * 341 - now + end
         };
-        (dots as u32).div_ceil(3)
+        match self.sys.tv {
+            Tv::Ntsc => (dots as u32).div_ceil(3),
+            Tv::Pal => (dots as u32 * 5).div_ceil(16),
+        }
     }
 
     /// Side-effect-free read for debuggers (the PPU and APU registers read as zero).
@@ -406,5 +455,84 @@ impl Nes {
     /// Audio produced since the last call, interleaved stereo i16 at [`SAMPLE_RATE`].
     pub fn take_audio(&mut self) -> Vec<i16> {
         std::mem::take(&mut self.sys.apu.samples)
+    }
+}
+
+#[cfg(test)]
+mod tv_tests {
+    use super::*;
+
+    /// A 16 KiB NROM cartridge that loops at its start. `nes20_timing` makes the header NES 2.0 with that timing byte.
+    fn rom(nes20_timing: Option<u8>) -> Vec<u8> {
+        let mut r = vec![0x4E, 0x45, 0x53, 0x1A, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        if let Some(t) = nes20_timing {
+            r[7] = 0x08;
+            r[12] = t;
+        }
+        let mut prg = vec![0xEAu8; 0x4000];
+        prg[..3].copy_from_slice(&[0x4C, 0x00, 0x80]); // JMP $8000
+        prg[0x3FFC..0x3FFE].copy_from_slice(&[0x00, 0x80]);
+        r.extend(prg);
+        r.extend(vec![0u8; 0x2000]);
+        r
+    }
+
+    fn frame_cycles(n: &mut Nes) -> u64 {
+        while !n.step_frame().1 {}
+        let start = n.sys.cycles;
+        for _ in 0..10 {
+            while !n.step_frame().1 {}
+        }
+        (n.sys.cycles - start) / 10
+    }
+
+    #[test]
+    fn a_pal_frame_is_312_lines_at_3_2_dots_a_cycle() {
+        let mut n = Nes::from_ines_tv(&rom(None), Some(Tv::Pal)).unwrap();
+        assert_eq!(frame_cycles(&mut n), 33_247);
+        let mut n = Nes::from_ines_tv(&rom(None), Some(Tv::Ntsc)).unwrap();
+        assert_eq!(frame_cycles(&mut n), 29_780);
+    }
+
+    #[test]
+    fn the_nes_2_0_header_names_the_tv_system_and_the_option_overrides_it() {
+        assert_eq!(Nes::from_ines(&rom(None)).unwrap().tv(), Tv::Ntsc);
+        assert_eq!(Nes::from_ines(&rom(Some(1))).unwrap().tv(), Tv::Pal);
+        assert_eq!(Nes::from_ines(&rom(Some(2))).unwrap().tv(), Tv::Ntsc);
+        let n = Nes::from_ines_tv(&rom(Some(1)), Some(Tv::Ntsc)).unwrap();
+        assert_eq!(n.tv(), Tv::Ntsc);
+    }
+
+    #[test]
+    fn a_pal_picture_has_a_black_border() {
+        let mut n = Nes::from_ines_tv(&rom(None), Some(Tv::Pal)).unwrap();
+        for _ in 0..3 {
+            while !n.step_frame().1 {}
+        }
+        let f = &n.sys.ppu.frame;
+        assert_eq!(f[100], 0x0F, "the top line");
+        assert_eq!(f[5 * WIDTH + 1], 0x0F, "the left two columns");
+        assert_eq!(f[5 * WIDTH + 254], 0x0F, "the right two columns");
+        assert_ne!(f[5 * WIDTH + 2], 0x0F);
+    }
+
+    #[test]
+    fn a_state_keeps_its_tv_system() {
+        let mut pal = Nes::from_ines_tv(&rom(None), Some(Tv::Pal)).unwrap();
+        for _ in 0..3 {
+            while !pal.step_frame().1 {}
+        }
+        for _ in 0..100 {
+            pal.step(); // into the vertical blank, past NTSC's last line
+        }
+        while pal.sys.ppu.scanline < 280 {
+            pal.step();
+        }
+        let state = pal.save_state();
+        let mut again = Nes::from_ines_tv(&rom(None), Some(Tv::Pal)).unwrap();
+        again.load_state(&state).unwrap();
+        assert_eq!(frame_cycles(&mut again), 33_247);
+        let mut ntsc = Nes::from_ines(&rom(None)).unwrap();
+        assert!(ntsc.load_state(&state).is_err());
     }
 }

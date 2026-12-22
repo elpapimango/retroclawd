@@ -4,7 +4,7 @@
 //! controllers' buttons are the host's and stay as they are. The input is untrusted: the envelope is checked completely and
 //! the payload decoded and checked before anything is applied, so a bad state leaves the machine as it was.
 
-use crate::{Nes, apu::Apu, cart::CartState, ppu::Ppu};
+use crate::{Nes, Tv, apu::Apu, cart::CartState, ppu::Ppu};
 use mos6502::Cpu;
 use serde::{Deserialize, Serialize};
 
@@ -85,6 +85,15 @@ struct Payload {
     last_cycles: u32,
 }
 
+/// What a state belongs to: the cartridge, and for a PAL machine also the TV system (NTSC states are as they always were).
+fn identity(m: &Nes) -> u32 {
+    let tv = match m.sys.tv {
+        Tv::Ntsc => 0,
+        Tv::Pal => 0x5041_4C00,
+    };
+    m.sys.cart.identity() ^ tv
+}
+
 /// Encodes the machine's state.
 pub fn save(m: &Nes) -> Vec<u8> {
     let s = &m.sys;
@@ -109,7 +118,7 @@ pub fn save(m: &Nes) -> Vec<u8> {
     out.push(MACHINE_ID.len() as u8);
     out.extend_from_slice(MACHINE_ID);
     out.extend_from_slice(&SCHEMA.to_le_bytes());
-    out.extend_from_slice(&s.cart.identity().to_le_bytes());
+    out.extend_from_slice(&identity(m).to_le_bytes());
     out.extend_from_slice(&(body.len() as u64).to_le_bytes());
     out.extend_from_slice(&crc32fast::hash(&body).to_le_bytes());
     out.extend_from_slice(&body);
@@ -139,8 +148,8 @@ pub fn load(m: &mut Nes, bytes: &[u8]) -> Result<(), String> {
             "the state has layout {schema}, this build reads layout {SCHEMA}"
         ));
     }
-    if u32::from_le_bytes(take(4)?.try_into().unwrap()) != m.sys.cart.identity() {
-        return Err("the state was saved with another cartridge".to_string());
+    if u32::from_le_bytes(take(4)?.try_into().unwrap()) != identity(m) {
+        return Err("the state was saved with another cartridge or TV system".to_string());
     }
     let len = u64::from_le_bytes(take(8)?.try_into().unwrap());
     if len > MAX_STATE_BYTES as u64 {
@@ -154,11 +163,13 @@ pub fn load(m: &mut Nes, bytes: &[u8]) -> Result<(), String> {
         return Err("the state file is damaged (checksum)".to_string());
     }
     let limit = bincode::config::standard().with_limit::<{ MAX_STATE_BYTES }>();
-    let (p, used): (Payload, usize) = bincode::serde::decode_from_slice(body, limit)
+    let (mut p, used): (Payload, usize) = bincode::serde::decode_from_slice(body, limit)
         .map_err(|e| format!("the state file is damaged: {e}"))?;
     if used != body.len() {
         return Err("the state file is damaged: bytes after the payload".to_string());
     }
+    p.ppu.pal = m.sys.tv == Tv::Pal;
+    p.apu.pal = p.ppu.pal;
     m.sys.cart.check_state(&p.cart)?;
     p.ppu
         .check_state()
