@@ -167,9 +167,9 @@ fn machine_profile(id: &str) -> MachineProfile {
             ),
             enum_option(
                 "tv",
-                &["ntsc", "pal"],
-                "ntsc",
-                "The TV system: NTSC is 262 lines at 59.92 Hz, PAL 313 lines at 49.70 Hz",
+                &["auto", "ntsc", "pal"],
+                "auto",
+                "The TV system: NTSC is 262 lines at 59.92 Hz, PAL 313 lines at 49.70 Hz; auto takes PAL for the cartridges known to need it, NTSC otherwise",
             ),
             MachineOptionInfo {
                 key: "sram".to_string(),
@@ -400,7 +400,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         }
     };
     let (mut sram_option, mut bios_option, mut region_option, mut tv) =
-        (None, "auto".to_string(), "auto".to_string(), Tv::Ntsc);
+        (None, "auto".to_string(), "auto".to_string(), None);
     let mut gg_mode = "auto".to_string();
     let mut phaser = None;
     let mut paddle = None;
@@ -436,8 +436,9 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
             ("mapper", DebugValue::Text(v)) if sms::cart::Mapper::named(v).is_some() => {
                 mapper = sms::cart::Mapper::named(v);
             }
-            ("tv", DebugValue::Text(v)) if v == "ntsc" => tv = Tv::Ntsc,
-            ("tv", DebugValue::Text(v)) if v == "pal" => tv = Tv::Pal,
+            ("tv", DebugValue::Text(v)) if v == "auto" => {}
+            ("tv", DebugValue::Text(v)) if v == "ntsc" => tv = Some(Tv::Ntsc),
+            ("tv", DebugValue::Text(v)) if v == "pal" => tv = Some(Tv::Pal),
             ("execution_mode", _) => {}
             (key, _) => {
                 return Err(format!(
@@ -449,6 +450,11 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     let rom = blob(&req.roms, "rom")
         .ok_or_else(|| "missing required binary blob: rom".to_string())?
         .to_vec();
+    let tv = tv.unwrap_or(if sms::cart::cart_needs_pal(&rom) {
+        Tv::Pal
+    } else {
+        Tv::Ntsc
+    });
     let sms_mode = match gg_mode.as_str() {
         "sms" => true,
         "auto" => id == GAME_GEAR && sms::cart::gg_cart_runs_in_sms_mode(&rom),
@@ -1023,6 +1029,18 @@ mod tests {
             }],
         );
         assert!(create_machine(on).unwrap_err().contains("rom_bios"));
+    }
+
+    #[test]
+    fn the_tv_system_is_ntsc_for_an_unlisted_cartridge_unless_asked() {
+        for (value, want) in [("auto", "ntsc"), ("ntsc", "ntsc"), ("pal", "pal")] {
+            let option = NamedValue {
+                key: "tv".to_string(),
+                value: DebugValue::Text(value.to_string()),
+            };
+            let created = create_machine(request(MASTER_SYSTEM, vec![option])).unwrap();
+            assert_eq!(created.metadata.region.as_deref(), Some(want), "{value}");
+        }
     }
 
     #[test]
