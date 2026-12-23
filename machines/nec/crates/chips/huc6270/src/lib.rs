@@ -101,6 +101,19 @@ impl Default for Vdc {
 }
 
 impl Vdc {
+    /// The registers as little-endian words, and the state beside them, for the debugger's dumps.
+    pub fn debug_dump(&self) -> (Vec<(&'static str, u64)>, Vec<u8>) {
+        let fields = vec![
+            ("select", self.select.into()),
+            ("status", self.status.into()),
+            ("line", self.vline.into()),
+        ];
+        (
+            fields,
+            self.reg.iter().flat_map(|r| r.to_le_bytes()).collect(),
+        )
+    }
+
     #[must_use]
     pub fn new() -> Self {
         let mut v = Self {

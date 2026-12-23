@@ -55,7 +55,46 @@ pub struct C128 {
     pub(crate) cpu_started: bool,
 }
 
+/// One chip for the debugger's dumps: its name, its values and its register file.
+pub type ChipDump = (&'static str, Vec<(&'static str, u64)>, Vec<u8>);
+
 impl C128 {
+    #[cfg(feature = "debug")]
+    pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
+        &mut self.bus.write_log
+    }
+
+    #[allow(clippy::type_complexity)] // name, fields, raw registers
+    pub fn chip_dumps(&self) -> [ChipDump; 5] {
+        let bus = &self.bus;
+        let cia = |name, c: &cia6526::Cia| -> ChipDump {
+            (name, c.debug_fields(), (0..16).map(|r| c.peek(r)).collect())
+        };
+        [
+            (
+                "vic",
+                bus.vic.debug_fields(),
+                (0..0x2F).map(|r| bus.vic.read(r)).collect(),
+            ),
+            ("sid", bus.sid.debug_fields(), Vec::new()),
+            cia("cia1", &bus.cia1),
+            cia("cia2", &bus.cia2),
+            ("vdc", Vec::new(), bus.vdc.registers().to_vec()),
+        ]
+    }
+
+    /// Both RAM banks, the colour RAM and the VDC's own memory, whatever is mapped in over them.
+    pub fn debug_space(&self, space: &str, addr: u64) -> Option<u8> {
+        let a = addr as usize;
+        let at = |memory: &[u8]| memory[a % memory.len()];
+        match space {
+            "ram" => Some(at(&self.bus.ram)),
+            "color" => Some(at(&self.bus.color_ram)),
+            "vdc" => Some(at(self.bus.vdc.video_ram())),
+            _ => None,
+        }
+    }
+
     /// A machine in its power-on state: the Z80 about to run the boot BIOS,
     /// the 8502 waiting at its reset vector.
     pub fn new(roms: Roms) -> Result<Self, String> {

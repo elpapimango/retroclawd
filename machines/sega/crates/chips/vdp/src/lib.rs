@@ -94,6 +94,19 @@ pub struct Vdp {
 }
 
 impl Vdp {
+    /// The registers and the access state, for the debugger's dumps.
+    pub fn debug_dump(&self) -> (Vec<(&'static str, u64)>, Vec<u8>) {
+        let fields = vec![
+            ("code", self.code.into()),
+            ("address", self.addr.into()),
+            ("pending", self.pending.into()),
+            ("sprite_overflow", self.sprite_overflow.into()),
+            ("sprite_collision", self.sprite_collision.into()),
+            ("frames", self.frames),
+        ];
+        (fields, self.regs.to_vec())
+    }
+
     pub fn new(pal: bool) -> Self {
         Self {
             pal,

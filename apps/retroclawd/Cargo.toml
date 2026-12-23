@@ -58,9 +58,9 @@ arcade = ["snk"]
 # The single-kind programs: rcda (arcade), rcdc (console), rcdh (home). Build each with `--no-default-features`
 # and its own feature (tools/build_all.sh --variant a|c|h does); a variant that finds a machine of another kind
 # linked in does not compile.
-variant-arcade = ["arcade", "frontend-wgpu"]
-variant-console = ["console", "frontend-wgpu"]
-variant-home = ["home", "frontend-wgpu"]
+variant-arcade = ["arcade", "frontend-wgpu", "host/variant-arcade"]
+variant-console = ["console", "frontend-wgpu", "host/variant-console"]
+variant-home = ["home", "frontend-wgpu", "host/variant-home"]
 sinclair = ["host/sinclair"]
 amstrad = ["host/amstrad"]
 commodore = ["host/commodore"]

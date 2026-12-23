@@ -111,6 +111,45 @@ const OBJ_SIZES: [(u8, u8); 8] = [
 ];
 
 impl Ppu {
+    /// The registers, most of which software cannot read back, for the debugger's dumps.
+    pub(crate) fn debug_fields(&self) -> Vec<(&'static str, u64)> {
+        vec![
+            ("inidisp", self.inidisp.into()),
+            ("obsel", self.obsel.into()),
+            ("oam_addr", self.oam_addr.into()),
+            ("bgmode", self.bgmode.into()),
+            ("mosaic", self.mosaic.into()),
+            ("vmain", self.vmain.into()),
+            ("vmaddr", self.vmaddr.into()),
+            ("m7sel", self.m7sel.into()),
+            ("cgadd", self.cgadd.into()),
+            ("w12sel", self.w12sel.into()),
+            ("w34sel", self.w34sel.into()),
+            ("wobjsel", self.wobjsel.into()),
+            ("wbglog", self.wbglog.into()),
+            ("wobjlog", self.wobjlog.into()),
+            ("tm", self.tm.into()),
+            ("ts", self.ts.into()),
+            ("tmw", self.tmw.into()),
+            ("tsw", self.tsw.into()),
+            ("cgwsel", self.cgwsel.into()),
+            ("cgadsub", self.cgadsub.into()),
+            ("setini", self.setini.into()),
+            ("bg1sc", self.bgsc[0].into()),
+            ("bg1hofs", self.bg_hofs[0].into()),
+            ("bg1vofs", self.bg_vofs[0].into()),
+            ("bg2sc", self.bgsc[1].into()),
+            ("bg2hofs", self.bg_hofs[1].into()),
+            ("bg2vofs", self.bg_vofs[1].into()),
+            ("bg3sc", self.bgsc[2].into()),
+            ("bg3hofs", self.bg_hofs[2].into()),
+            ("bg3vofs", self.bg_vofs[2].into()),
+            ("bg4sc", self.bgsc[3].into()),
+            ("bg4hofs", self.bg_hofs[3].into()),
+            ("bg4vofs", self.bg_vofs[3].into()),
+        ]
+    }
+
     /// Whether the fields a saved state sets are inside what the picture code indexes with (`like` is this machine's unit).
     pub fn check_state(&self, like: &Ppu) -> Result<(), String> {
         if self.vram.len() != like.vram.len() {

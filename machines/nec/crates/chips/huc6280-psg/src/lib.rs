@@ -79,6 +79,33 @@ fn gain(db: f32) -> f32 {
 }
 
 impl Psg {
+    pub fn debug_fields(&self) -> Vec<(&'static str, u64)> {
+        vec![
+            ("select", self.select.into()),
+            ("balance", self.balance.into()),
+            ("lfo_freq", self.lfo_freq.into()),
+            ("lfo_control", self.lfo_ctrl.into()),
+            ("freq0", self.ch[0].freq.into()),
+            ("control0", self.ch[0].control.into()),
+            ("pan0", self.ch[0].pan.into()),
+            ("freq1", self.ch[1].freq.into()),
+            ("control1", self.ch[1].control.into()),
+            ("pan1", self.ch[1].pan.into()),
+            ("freq2", self.ch[2].freq.into()),
+            ("control2", self.ch[2].control.into()),
+            ("pan2", self.ch[2].pan.into()),
+            ("freq3", self.ch[3].freq.into()),
+            ("control3", self.ch[3].control.into()),
+            ("pan3", self.ch[3].pan.into()),
+            ("freq4", self.ch[4].freq.into()),
+            ("control4", self.ch[4].control.into()),
+            ("pan4", self.ch[4].pan.into()),
+            ("freq5", self.ch[5].freq.into()),
+            ("control5", self.ch[5].control.into()),
+            ("pan5", self.ch[5].pan.into()),
+        ]
+    }
+
     #[must_use]
     pub fn new() -> Self {
         Self {

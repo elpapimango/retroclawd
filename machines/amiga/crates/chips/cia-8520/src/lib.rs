@@ -107,6 +107,25 @@ impl Default for Cia {
 }
 
 impl Cia {
+    /// Ports, timers and interrupt state, for the debugger's dumps.
+    pub fn debug_fields(&self) -> Vec<(&'static str, u64)> {
+        vec![
+            ("pra", self.pra.into()),
+            ("prb", self.prb.into()),
+            ("ddra", self.ddra.into()),
+            ("ddrb", self.ddrb.into()),
+            ("cra", self.cra.into()),
+            ("crb", self.crb.into()),
+            ("timer_a", self.a.counter.into()),
+            ("latch_a", self.a.latch.into()),
+            ("timer_b", self.b.counter.into()),
+            ("latch_b", self.b.latch.into()),
+            ("tod", self.tod.into()),
+            ("irq_mask", self.icr_mask.into()),
+            ("irq_data", self.icr_data.into()),
+        ]
+    }
+
     /// A chip as left by the reset pin: ports inputs, control registers zero, timer latches all ones, the rest zero (fact C15).
     #[must_use]
     pub fn new() -> Self {

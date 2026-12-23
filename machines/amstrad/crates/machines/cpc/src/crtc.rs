@@ -242,6 +242,23 @@ pub struct Crtc {
     pri_matched_at_hsync_start: bool,
 }
 
+impl Crtc {
+    /// The registers and where the beam is, for the debugger's dumps.
+    pub(crate) fn debug_dump(&self) -> (Vec<(&'static str, u64)>, Vec<u8>) {
+        let fields = vec![
+            ("selected", self.selected_register.into()),
+            ("horizontal", self.horizontal_counter.into()),
+            ("raster", self.raster_counter.into()),
+            ("vertical", self.vertical_counter.into()),
+            ("frame_line", self.frame_line.into()),
+            ("row_address", self.row_address.into()),
+            ("hsync", self.hsync.into()),
+            ("vsync", self.vsync.into()),
+        ];
+        (fields, self.registers.to_vec())
+    }
+}
+
 impl Default for Crtc {
     fn default() -> Self {
         Self {
@@ -273,6 +290,12 @@ impl Default for Crtc {
 }
 
 impl Crtc {
+    /// The line of the frame and the character within it.
+    #[cfg(feature = "debug")]
+    pub(crate) fn beam(&self) -> (u16, u32) {
+        (self.frame_line, self.horizontal_counter.into())
+    }
+
     #[cfg(test)]
     pub fn new() -> Self {
         Self::default()

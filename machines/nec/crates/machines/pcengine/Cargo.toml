@@ -6,6 +6,7 @@ license = "GPL-3.0-or-later"
 description = "NEC PC Engine / TurboGrafx-16 (HuCard): the CPU's bus, timer, interrupts, joypads and the line scheduler"
 
 [dependencies]
+write-log = { path = "../../../../../shared/crates/write-log", optional = true }
 huc6280 = { package = "rc-huc6280", version = "0.1" }
 huc6270 = { path = "../../chips/huc6270" }
 huc6260 = { path = "../../chips/huc6260" }
@@ -14,3 +15,6 @@ pce-card = { path = "../../formats/pce-card" }
 serde = { version = "1", features = ["derive"] }
 bincode = { version = "2", features = ["serde"] }
 disc = { path = "../../../../../shared/crates/formats/disc" }
+
+[features]
+debug = ["dep:write-log"]

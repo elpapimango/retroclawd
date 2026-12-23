@@ -101,6 +101,7 @@ version = "0.1.0"
 dependencies = [
  "bincode",
  "serde",
+ "write-log",
 ]
 
 [[package]]
@@ -181,6 +182,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha1",
+ "write-log",
 ]
 
 [[package]]
@@ -476,6 +478,7 @@ dependencies = [
  "rc-mos6502",
  "serde",
  "sha1",
+ "write-log",
 ]
 
 [[package]]
@@ -510,6 +513,7 @@ dependencies = [
  "st-floppy",
  "st-shifter",
  "wd1770",
+ "write-log",
 ]
 
 [[package]]
@@ -2154,6 +2158,7 @@ dependencies = [
  "sid",
  "vdc8563",
  "vic-ii",
+ "write-log",
 ]
 
 [[package]]
@@ -2212,6 +2217,7 @@ dependencies = [
  "serde",
  "sid",
  "vic-ii",
+ "write-log",
 ]
 
 [[package]]
@@ -2602,6 +2608,7 @@ dependencies = [
  "rc-zx-tape",
  "serde",
  "tracing",
+ "write-log",
 ]
 
 [[package]]
@@ -3235,6 +3242,7 @@ dependencies = [
  "serde",
  "sn76489",
  "vdp",
+ "write-log",
  "ym2612",
 ]
 
@@ -4334,6 +4342,7 @@ dependencies = [
  "rc-machine",
  "rc-z80",
  "serde",
+ "write-log",
  "ym2610",
  "zip",
 ]
@@ -4359,6 +4368,7 @@ dependencies = [
  "rc-mos6502",
  "refharness",
  "serde",
+ "write-log",
 ]
 
 [[package]]
@@ -5017,6 +5027,7 @@ dependencies = [
  "pce-card",
  "rc-huc6280",
  "serde",
+ "write-log",
 ]
 
 [[package]]
@@ -6481,6 +6492,7 @@ dependencies = [
  "serde",
  "sms-vdp",
  "sn76489",
+ "write-log",
 ]
 
 [[package]]
@@ -6518,6 +6530,7 @@ dependencies = [
  "rc-w65c816",
  "refharness",
  "serde",
+ "write-log",
 ]
 
 [[package]]
@@ -7396,6 +7409,7 @@ dependencies = [
  "via6522",
  "vic-i",
  "vic20-cartridge",
+ "write-log",
 ]
 
 [[package]]
@@ -8281,6 +8295,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "write-log"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "writeable"
 version = "0.6.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8538,6 +8559,7 @@ dependencies = [
  "rc-zx-tape",
  "serde",
  "sinclair-keyboard",
+ "write-log",
 ]
 
 [[package]]
@@ -8569,6 +8591,7 @@ dependencies = [
  "rc-zx81-snapshot",
  "serde",
  "sinclair-keyboard",
+ "write-log",
 ]
 
 [[package]]

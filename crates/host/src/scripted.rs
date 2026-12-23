@@ -40,6 +40,9 @@ pub enum Action {
     SaveState(String),
     SaveTape(String),
     SaveDisk(String),
+    /// `dump=registers`, `dump=list` or `dump=[SPACE@]START:LEN`: printed (see `crate::dump`).
+    #[cfg(feature = "debug")]
+    Dump(crate::dump::Request),
 }
 
 /// A mouse button for `mouse_down`/`mouse_up`.
@@ -152,6 +155,11 @@ pub fn parse(text: &str) -> Result<Scripted, String> {
         "save_state" => Action::SaveState(need(arg)?),
         "save_tape" => Action::SaveTape(need(arg)?),
         "save_disk" => Action::SaveDisk(need(arg)?),
+        #[cfg(feature = "debug")]
+        "dump" => Action::Dump(
+            crate::dump::Request::parse(&arg.unwrap_or_default())
+                .map_err(|e| format!("--at {text}: {e}"))?,
+        ),
         "pause" | "fast_forward" | "mute" | "volume_up" | "volume_down" | "overlay" | "version"
         | "fullscreen" | "quit" | "paste" | "shader_next" | "shader_prev" => {
             return Err(format!(
@@ -163,7 +171,7 @@ pub fn parse(text: &str) -> Result<Scripted, String> {
                 "--at {text}: unknown action {name:?} (reset, freeze, screenshot[=FILE], key_down=K, key_up=K, mouse_move=DX,DY, \
                  mouse_down=B, mouse_up=B, quick_save, quick_load, \
                  state_slot_next, state_slot_prev, load_tape=F, load_disk=F, eject_tape, eject_disk, load_disk_b=F, eject_disk_b, save_disk_b=F, save_acsi=N:F, load_snapshot=F, \
-                 save_snapshot=F, load_state=F, save_state=F, save_tape=F, save_disk=F)"
+                 save_snapshot=F, load_state=F, save_state=F, save_tape=F, save_disk=F, dump=registers|list|[SPACE@]START:LEN)"
             ));
         }
     };
@@ -285,6 +293,11 @@ impl Runner {
                         pressed: *pressed,
                     })
                     .map_err(|e| format!("mouse button: {e}"))?;
+                Ok(None)
+            }
+            #[cfg(feature = "debug")]
+            Action::Dump(request) => {
+                print!("{}", crate::dump::run(machine, request)?);
                 Ok(None)
             }
             Action::Screenshot(None) => command(self, EmuCommand::Screenshot, machine),

@@ -1,4 +1,5 @@
 mod bus;
+pub use bus::LOG_CHIPS;
 mod cartridge;
 pub(crate) use cia6526 as cia;
 mod controllers;

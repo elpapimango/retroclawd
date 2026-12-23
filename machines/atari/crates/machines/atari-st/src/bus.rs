@@ -95,8 +95,41 @@ impl std::fmt::Debug for Rs232 {
     }
 }
 
+/// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
+pub const LOG_CHIPS: [&str; 9] = [
+    "mmu",
+    "shifter",
+    "dma",
+    "psg",
+    "dma-sound",
+    "blitter",
+    "mfp",
+    "acia",
+    "other",
+];
+#[cfg(feature = "debug")]
+const LOG_MMU: u8 = 0;
+#[cfg(feature = "debug")]
+const LOG_SHIFTER: u8 = 1;
+#[cfg(feature = "debug")]
+const LOG_DMA: u8 = 2;
+#[cfg(feature = "debug")]
+const LOG_PSG: u8 = 3;
+#[cfg(feature = "debug")]
+const LOG_DMA_SOUND: u8 = 4;
+#[cfg(feature = "debug")]
+const LOG_BLITTER: u8 = 5;
+#[cfg(feature = "debug")]
+const LOG_MFP: u8 = 6;
+#[cfg(feature = "debug")]
+const LOG_ACIA: u8 = 7;
+#[cfg(feature = "debug")]
+const LOG_OTHER: u8 = 8;
+
 #[derive(Debug)]
 pub struct StBus {
+    #[cfg(feature = "debug")]
+    pub write_log: write_log::WriteLog,
     ram: Vec<u8>,
     mmu: Mmu,
     rom: Vec<u8>,
@@ -221,6 +254,35 @@ fn check_reset_pc(rom: &[u8], base: u32, size: usize) -> Result<(), String> {
 }
 
 impl StBus {
+    /// An I/O write as the CPU made it (address, then the byte, word or long). The line is the one the frame is in,
+    /// the cycle the CPU clock since that line began (in `fast` mode: at the start of the instruction).
+    #[cfg(feature = "debug")]
+    fn log_write(&mut self, addr: u32, value: u32) {
+        let addr = addr & 0xFF_FFFF;
+        if addr < 0xFF_8000 {
+            return;
+        }
+        let chip = match addr {
+            0xFF_8000..=0xFF_81FF => LOG_MMU,
+            0xFF_8200..=0xFF_82FF => LOG_SHIFTER,
+            0xFF_8600..=0xFF_86FF => LOG_DMA,
+            0xFF_8800..=0xFF_88FF => LOG_PSG,
+            0xFF_8900..=0xFF_89FF => LOG_DMA_SOUND,
+            0xFF_8A00..=0xFF_8AFF => LOG_BLITTER,
+            0xFF_FA00..=0xFF_FAFF => LOG_MFP,
+            0xFF_FC00..=0xFF_FCFF => LOG_ACIA,
+            _ => LOG_OTHER,
+        };
+        let cycle = self.now.saturating_sub(self.shifter.line_start());
+        self.write_log.push(
+            chip,
+            self.line as u16,
+            u32::try_from(cycle).ok(),
+            addr,
+            value,
+        );
+    }
+
     pub fn new(cfg: &Config) -> Result<Self, String> {
         Self::with_chipset(cfg, Chipset::St)
     }
@@ -259,6 +321,8 @@ impl StBus {
         shifter.set_ste(chipset == Chipset::Ste);
         let geometry = scheduler::geometry(shifter.sync_50hz(), cfg.monitor)?;
         let mut bus = Self {
+            #[cfg(feature = "debug")]
+            write_log: write_log::WriteLog::default(),
             ram: vec![0; mmu.ram_bytes()],
             mmu,
             rom: cfg.rom.clone(),
@@ -1329,6 +1393,8 @@ impl StBus {
         value: u32,
         fc: FunctionCode,
     ) -> Result<(), BusFault> {
+        #[cfg(feature = "debug")]
+        self.log_write(addr, value);
         if !self.accurate {
             return self.write_cycle(addr, size, value, fc);
         }

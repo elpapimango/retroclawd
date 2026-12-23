@@ -276,6 +276,24 @@ impl Default for Apu {
 }
 
 impl Apu {
+    /// Channel and frame counter state (the registers cannot be read back), for the debugger's dumps.
+    pub(crate) fn debug_fields(&self) -> Vec<(&'static str, u64)> {
+        vec![
+            ("triangle_period", self.tri.period.into()),
+            ("triangle_length", self.tri.length.into()),
+            ("noise_period", self.noise.period.into()),
+            ("noise_length", self.noise.length.into()),
+            ("noise_volume", self.noise.env.period.into()),
+            ("dmc_rate", self.dmc.rate.into()),
+            ("dmc_address", self.dmc.addr.into()),
+            ("dmc_remaining", self.dmc.remaining.into()),
+            ("dmc_output", self.dmc.output.into()),
+            ("five_step", self.five_step.into()),
+            ("irq_inhibit", self.irq_inhibit.into()),
+            ("frame_irq", self.frame_irq.into()),
+        ]
+    }
+
     /// Whether the fields a saved state sets are inside what the channels index with.
     pub fn check_state(&self) -> Result<(), String> {
         if !self.p1.in_range() || !self.p2.in_range() {

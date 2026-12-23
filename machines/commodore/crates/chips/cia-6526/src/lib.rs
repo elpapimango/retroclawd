@@ -386,6 +386,18 @@ impl Cia {
     /// flags or touch the TOD latch. For `Machine::read_memory`'s "for
     /// display purposes" contract, same role `C64Bus::peek` plays at the
     /// bus level.
+    /// What the registers do not read back, for the debugger's dumps.
+    pub fn debug_fields(&self) -> Vec<(&'static str, u64)> {
+        vec![
+            ("timer_a", self.timer_a_counter.into()),
+            ("latch_a", self.timer_a_latch.into()),
+            ("timer_b", self.timer_b_counter.into()),
+            ("latch_b", self.timer_b_latch.into()),
+            ("irq_mask", self.icr_mask.into()),
+            ("irq_data", self.icr_data.into()),
+        ]
+    }
+
     pub fn peek(&self, reg: u8) -> u8 {
         match reg & 0x0F {
             0x00 => self.port_a,

@@ -1468,6 +1468,26 @@ fn handle_debug_command(
     command: DebugCommand,
 ) -> Result<DebugResponse, String> {
     match command {
+        #[cfg(feature = "debug")]
+        DebugCommand::SetWriteLog { chips } => {
+            record
+                .machine
+                .write_log_mut()
+                .enable(&zx_spectrum::LOG_CHIPS, &chips)?;
+            Ok(DebugResponse::Ack)
+        }
+        #[cfg(feature = "debug")]
+        DebugCommand::TakeWriteLog => Ok(DebugResponse::WriteLog(
+            record.machine.write_log_mut().take(),
+        )),
+        #[cfg(feature = "debug")]
+        DebugCommand::WriteLogChips => Ok(DebugResponse::Names(
+            zx_spectrum::LOG_CHIPS.map(str::to_string).to_vec(),
+        )),
+        #[cfg(not(feature = "debug"))]
+        DebugCommand::SetWriteLog { .. }
+        | DebugCommand::TakeWriteLog
+        | DebugCommand::WriteLogChips => Err("no write log in this build".to_string()),
         DebugCommand::Pause => {
             record.paused = true;
             Ok(DebugResponse::Ack)
@@ -1547,9 +1567,23 @@ fn handle_debug_command(
             Ok(DebugResponse::Disassembly(out))
         }
         DebugCommand::GetMediaSnapshot => Ok(DebugResponse::MediaSnapshot(media_snapshot(record))),
-        DebugCommand::GetChipSnapshots => Ok(DebugResponse::ChipSnapshots(vec![
-            generic_overlay_chip_snapshot(record),
-        ])),
+        DebugCommand::GetChipSnapshots => {
+            let mut chips = vec![generic_overlay_chip_snapshot(record)];
+            chips.extend(
+                cfg!(feature = "debug")
+                    .then(|| record.machine.chip_dumps())
+                    .into_iter()
+                    .flatten()
+                    .map(|(id, fields, registers)| {
+                        let chip = ChipSnapshot::new(id, fields);
+                        match registers.is_empty() {
+                            true => chip,
+                            false => chip.with_blob("registers", registers),
+                        }
+                    }),
+            );
+            Ok(DebugResponse::ChipSnapshots(chips))
+        }
         DebugCommand::OnCpu { cpu, command } => {
             if cpu == "main" {
                 handle_debug_command(record, *command)

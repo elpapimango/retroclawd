@@ -5,6 +5,7 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 
 [dependencies]
+write-log = { path = "../../../../../shared/crates/write-log", optional = true }
 machine = { package = "rc-machine", version = "0.1" }
 z80 = { package = "rc-z80", version = "0.1" }
 ay-3-8910 = { path = "../../../../../shared/crates/chips/ay-3-8910" }
@@ -19,4 +20,4 @@ tracing = "0.1"
 
 [features]
 # Port watch points. Off in `rcd`, on in `rcdd`.
-debug = ["machine/debug"]
+debug = ["dep:write-log", "machine/debug"]

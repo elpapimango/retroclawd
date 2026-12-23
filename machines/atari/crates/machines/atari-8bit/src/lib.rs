@@ -132,7 +132,22 @@ impl Hardware {
     }
 }
 
+/// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
+pub const LOG_CHIPS: [&str; 5] = ["gtia", "pokey", "pia", "antic", "cartridge"];
+#[cfg(feature = "debug")]
+const LOG_GTIA: u8 = 0;
+#[cfg(feature = "debug")]
+const LOG_POKEY: u8 = 1;
+#[cfg(feature = "debug")]
+const LOG_PIA: u8 = 2;
+#[cfg(feature = "debug")]
+const LOG_ANTIC: u8 = 3;
+#[cfg(feature = "debug")]
+const LOG_CARTRIDGE: u8 = 4;
+
 struct AtariBus {
+    #[cfg(feature = "debug")]
+    pub write_log: write_log::WriteLog,
     hardware: Hardware,
     roms: Roms,
     timing: Timing,
@@ -155,6 +170,27 @@ fn memory_read(ram: &[u8], roms: &Roms, mapping: Mapping) -> u8 {
 }
 
 impl AtariBus {
+    /// The line is ANTIC's, the cycle its colour clock pair (machine cycle) in the line.
+    #[cfg(feature = "debug")]
+    fn log_write(&mut self, address: u16, value: u8) {
+        let chip = match address & 0xff00 {
+            0xd000 => LOG_GTIA,
+            0xd200 => LOG_POKEY,
+            0xd300 => LOG_PIA,
+            0xd400 => LOG_ANTIC,
+            0xd500 => LOG_CARTRIDGE,
+            _ => return,
+        };
+        let antic = &self.hardware.antic;
+        self.write_log.push(
+            chip,
+            antic.y,
+            Some(antic.x.into()),
+            address.into(),
+            value.into(),
+        );
+    }
+
     fn clock_hz(&self) -> u64 {
         // Integer Machine interface: floor the crystal-derived half-Hz rates.
         // Keep the frame ratio consistent, preserving 114 clocks per scan line.
@@ -357,6 +393,8 @@ impl Bus for AtariBus {
     fn write(&mut self, address: u16, value: u8) {
         self.access(true);
         self.hardware.bus_value = value;
+        #[cfg(feature = "debug")]
+        self.log_write(address, value);
         if address & 0xff1f == 0xd01e {
             // HITCLR's CPU write strobe wins over collisions in this bus
             // clock (AHR 6.6; Acid800 antic_virtdma.s at raster clock 111).
@@ -469,6 +507,11 @@ struct TapeState {
 }
 
 impl Atari800 {
+    #[cfg(feature = "debug")]
+    pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
+        &mut self.bus.write_log
+    }
+
     pub fn new(roms: Roms, pal: bool, timing: Timing) -> Result<Self, String> {
         Self::with_profile(Profile::Atari800, roms, pal, timing)
     }
@@ -483,6 +526,8 @@ impl Atari800 {
             cpu: mos6502::Cpu::new(),
             program: None,
             bus: AtariBus {
+                #[cfg(feature = "debug")]
+                write_log: write_log::WriteLog::default(),
                 roms,
                 timing,
                 in_cpu: false,

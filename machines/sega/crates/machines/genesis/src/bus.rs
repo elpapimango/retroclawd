@@ -179,7 +179,15 @@ impl Bus {
             ),
             tmss: Tmss::new(config.tmss.as_ref()),
             z80: Z80Sys::new(),
-            sound: Sound::new(config.fm_chip),
+            sound: {
+                #[allow(unused_mut)]
+                let mut sound = Sound::new(config.fm_chip);
+                #[cfg(feature = "debug")]
+                {
+                    sound.log_lines = if config.region.is_pal() { 313 } else { 262 };
+                }
+                sound
+            },
             stop: None,
             pc: 0,
             refresh_at: REFRESH_INTERVAL,
@@ -417,6 +425,9 @@ impl Bus {
     }
 
     fn vdp_write_word(&mut self, addr: u32, value: u16) -> bool {
+        #[cfg(feature = "debug")]
+        self.sound
+            .log_write(crate::sound::LOG_VDP, self.now, addr, value.into());
         match addr & 0x1E {
             0x00 | 0x02 => {
                 self.catch_up();

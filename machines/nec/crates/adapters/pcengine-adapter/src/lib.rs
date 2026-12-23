@@ -6,12 +6,13 @@
 use std::sync::{Mutex, OnceLock};
 
 use adapter_api::{
-    AddressSpaceInfo, CpuFamily, CpuInfo, DebugCommand, DebugResponse, DebugValue, DisassemblyLine,
-    FnAdapter, ListProfilesRequest, ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION,
-    MachineAdapter, MachineCapability, MachineCommand, MachineCreateRequest, MachineCreateResponse,
-    MachineInstanceCallRequest, MachineInstanceCallResponse, MachineInstanceHandle, MachineKeyInfo,
-    MachineMetadata, MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse,
-    MediaKind, NamedValue, REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField, RegisterSnapshot,
+    AddressSpaceInfo, ChipSnapshot, CpuFamily, CpuInfo, DebugCommand, DebugResponse, DebugValue,
+    DisassemblyLine, FnAdapter, ListProfilesRequest, ListProfilesResponse,
+    MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability, MachineCommand,
+    MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
+    MachineInstanceCallResponse, MachineInstanceHandle, MachineKeyInfo, MachineMetadata,
+    MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse, MediaKind, NamedValue,
+    REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField, RegisterSnapshot,
 };
 use pcengine::{CANVAS_W, Console, FRAME_CLOCKS, MASTER_HZ, PcEngine, SAMPLE_RATE, SystemCard};
 
@@ -538,6 +539,36 @@ fn handle_debug_command(
         DebugCommand::GetRegisters => {
             Ok(DebugResponse::Registers(register_snapshot(&record.machine)))
         }
+        DebugCommand::GetChipSnapshots => Ok(DebugResponse::ChipSnapshots(
+            cfg!(feature = "debug")
+                .then(|| record.machine.chip_dumps())
+                .into_iter()
+                .flatten()
+                .map(|(id, fields, registers)| {
+                    let chip = ChipSnapshot::new(id, fields);
+                    match registers.is_empty() {
+                        true => chip,
+                        false => chip.with_blob("registers", registers),
+                    }
+                })
+                .collect(),
+        )),
+        #[cfg(feature = "debug")]
+        DebugCommand::SetWriteLog { chips } => {
+            record
+                .machine
+                .write_log_mut()
+                .enable(&pcengine::LOG_CHIPS, &chips)?;
+            Ok(DebugResponse::Ack)
+        }
+        #[cfg(feature = "debug")]
+        DebugCommand::TakeWriteLog => Ok(DebugResponse::WriteLog(
+            record.machine.write_log_mut().take(),
+        )),
+        #[cfg(feature = "debug")]
+        DebugCommand::WriteLogChips => Ok(DebugResponse::Names(
+            pcengine::LOG_CHIPS.map(str::to_string).to_vec(),
+        )),
         DebugCommand::GetAddressSpaces => Ok(DebugResponse::AddressSpaces(vec![
             AddressSpaceInfo {
                 name: "main".to_string(),

@@ -18,8 +18,24 @@ const YM_FULL_SCALE: f32 = 6.0 * 256.0 * 3.0 / 1.5;
 /// level the reference emulators give it, probe P-MIX).
 const PSG_FULL_SCALE: f32 = 0.51;
 
+/// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
+pub const LOG_CHIPS: [&str; 3] = ["vdp", "ym2612", "psg"];
+#[cfg(feature = "debug")]
+pub(crate) const LOG_VDP: u8 = 0;
+#[cfg(feature = "debug")]
+const LOG_YM2612: u8 = 1;
+#[cfg(feature = "debug")]
+const LOG_PSG: u8 = 2;
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Sound {
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub write_log: write_log::WriteLog,
+    /// Lines a frame, for the log's line numbers.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub(crate) log_lines: u16,
     ym: Ym2612,
     psg: Psg,
     /// Master clock the YM has run to (a multiple of its cycle).
@@ -48,8 +64,30 @@ const DC_POLE: f32 = 0.9994;
 const MAX_LAG: u64 = 8 * 1_070_460;
 
 impl Sound {
+    /// The line and the master clock within it at master clock `t`.
+    #[cfg(feature = "debug")]
+    pub(crate) fn log_write(&mut self, chip: u8, t: u64, address: u32, value: u32) {
+        // 3420 master clocks a line (the video chip's `LINE_CLOCKS`)
+        let lines = u64::from(self.log_lines.max(1));
+        self.write_log.push(
+            chip,
+            ((t / 3420) % lines) as u16,
+            Some((t % 3420) as u32),
+            address,
+            value,
+        );
+    }
+
+    pub(crate) fn chips(&self) -> (&Ym2612, &Psg) {
+        (&self.ym, &self.psg)
+    }
+
     pub fn new(chip: Chip) -> Self {
         Self {
+            #[cfg(feature = "debug")]
+            write_log: write_log::WriteLog::default(),
+            #[cfg(feature = "debug")]
+            log_lines: 262,
             ym: Ym2612::new(chip),
             psg: Psg::new(),
             ym_time: 0,
@@ -159,6 +197,8 @@ impl Sound {
 
     /// A write to one of the YM2612's four ports at master clock `t`.
     pub fn ym_write(&mut self, t: u64, port: u32, value: u8) {
+        #[cfg(feature = "debug")]
+        self.log_write(LOG_YM2612, t, port, value.into());
         self.run_to(t);
         self.ym.write(port, value);
     }
@@ -170,6 +210,8 @@ impl Sound {
 
     /// A byte written to the PSG at master clock `t`.
     pub fn psg_write(&mut self, t: u64, value: u8) {
+        #[cfg(feature = "debug")]
+        self.log_write(LOG_PSG, t, 0, value.into());
         self.run_to(t);
         self.psg_run_to(t);
         self.psg.write(value);

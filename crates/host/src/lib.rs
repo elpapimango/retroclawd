@@ -26,6 +26,8 @@ pub mod debuggers;
 #[path = "debuggers_stub.rs"]
 pub mod debuggers;
 pub mod dialogs;
+#[cfg(feature = "debug")]
+pub mod dump;
 pub mod emu_thread;
 pub mod firmware;
 pub mod firmware_list;
@@ -41,3 +43,5 @@ pub mod scripted;
 pub mod util;
 pub mod version;
 pub mod video_out;
+#[cfg(feature = "debug")]
+pub mod write_log;

@@ -660,6 +660,14 @@ impl Vic {
         self.frame_cycle / self.cycles_per_line()
     }
 
+    /// The raster line and the cycle within it.
+    pub fn beam(&self) -> (u16, u32) {
+        (
+            self.raster_line() as u16,
+            self.frame_cycle % self.cycles_per_line(),
+        )
+    }
+
     fn cycles_per_line(&self) -> u32 {
         if self.ntsc {
             NTSC_CYCLES_PER_LINE
@@ -768,6 +776,15 @@ impl Vic {
     /// reading": bits 6-7 of `$D016`, bit 0 of `$D018`, bits 4-6 of `$D019`, bits 4-7 of
     /// `$D01A` and the upper nibble of `$D020`-`$D02E`; "the unused addresses `$d02f`-`$d03f`
     /// yield `$ff` on reading".
+    /// Where the beam is, for the debugger's dumps (the registers are `read` without side effects).
+    pub fn debug_fields(&self) -> Vec<(&'static str, u64)> {
+        vec![
+            ("raster", self.raster_line().into()),
+            ("frame_cycle", self.frame_cycle.into()),
+            ("irq_status", self.irq_status.into()),
+        ]
+    }
+
     pub fn read(&self, reg: u8) -> u8 {
         match (reg as usize) % REG_COUNT {
             REG_CONTROL1 => {

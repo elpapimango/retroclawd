@@ -79,6 +79,22 @@ impl Default for Ppu {
 }
 
 impl Ppu {
+    /// The registers and the beam, for the debugger's dumps (palette and OAM are memory spaces).
+    pub(crate) fn debug_fields(&self) -> Vec<(&'static str, u64)> {
+        vec![
+            ("ctrl", self.ctrl.into()),
+            ("mask", self.mask.into()),
+            ("status", self.status.into()),
+            ("oam_addr", self.oam_addr.into()),
+            ("v", self.v.into()),
+            ("t", self.t.into()),
+            ("fine_x", self.fine_x.into()),
+            ("w", self.w.into()),
+            ("scanline", self.scanline.into()),
+            ("dot", self.dot.into()),
+        ]
+    }
+
     /// Whether the fields a saved state sets are inside what the picture code indexes with.
     pub fn check_state(&self) -> Result<(), String> {
         if self.scanline > self.last_line() || self.dot > 340 {

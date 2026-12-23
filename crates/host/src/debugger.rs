@@ -156,6 +156,11 @@ pub enum DebuggerCommand {
         len: u32,
         reply: Sender<Vec<u8>>,
     },
+    /// A dump by `crate::dump::Request`'s words (`registers`, `list`, `[SPACE@]START:LEN`), answered as text.
+    Dump {
+        what: String,
+        reply: Sender<Result<String, String>>,
+    },
     /// Same shape as `SaveState`, for hosted-machine snapshot saving.
     SaveSnapshot(String, Sender<Result<Vec<u8>, String>>),
     /// Assemble one Z80 instruction and poke bytes into memory. Text is the
@@ -647,6 +652,11 @@ impl DebuggerLink {
                         .map(|i| machine.read_memory(addr.wrapping_add(u64::from(i))))
                         .collect();
                     let _ = reply.send(bytes);
+                }
+                DebuggerCommand::Dump { what, reply } => {
+                    let text = crate::dump::Request::parse(&what)
+                        .and_then(|request| crate::dump::run(machine, &request));
+                    let _ = reply.send(text);
                 }
                 DebuggerCommand::SaveSnapshot(extension, reply) => {
                     let _ = reply.send(machine.save_snapshot(&extension));

@@ -632,6 +632,26 @@ fn handle_debug_command(
     command: DebugCommand,
 ) -> Result<DebugResponse, String> {
     match command {
+        #[cfg(feature = "debug")]
+        DebugCommand::SetWriteLog { chips } => {
+            record
+                .machine
+                .write_log_mut()
+                .enable(&amiga::LOG_CHIPS, &chips)?;
+            Ok(DebugResponse::Ack)
+        }
+        #[cfg(feature = "debug")]
+        DebugCommand::TakeWriteLog => Ok(DebugResponse::WriteLog(
+            record.machine.write_log_mut().take(),
+        )),
+        #[cfg(feature = "debug")]
+        DebugCommand::WriteLogChips => Ok(DebugResponse::Names(
+            amiga::LOG_CHIPS.map(str::to_string).to_vec(),
+        )),
+        #[cfg(not(feature = "debug"))]
+        DebugCommand::SetWriteLog { .. }
+        | DebugCommand::TakeWriteLog
+        | DebugCommand::WriteLogChips => Err("no write log in this build".to_string()),
         DebugCommand::Pause => {
             record.paused = true;
             Ok(DebugResponse::Ack)
@@ -706,9 +726,20 @@ fn handle_debug_command(
             disks: Vec::new(),
             cartridge: None,
         })),
-        DebugCommand::GetChipSnapshots => {
-            Ok(DebugResponse::ChipSnapshots(Vec::<ChipSnapshot>::new()))
-        }
+        DebugCommand::GetChipSnapshots => Ok(DebugResponse::ChipSnapshots(
+            cfg!(feature = "debug")
+                .then(|| record.machine.chip_dumps())
+                .into_iter()
+                .flatten()
+                .map(|(id, fields, registers)| {
+                    let chip = ChipSnapshot::new(id, fields);
+                    match registers.is_empty() {
+                        true => chip,
+                        false => chip.with_blob("registers", registers),
+                    }
+                })
+                .collect(),
+        )),
         DebugCommand::OnCpu { cpu, command } => {
             if cpu == "main" {
                 handle_debug_command(record, *command)

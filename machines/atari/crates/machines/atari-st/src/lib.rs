@@ -5,6 +5,7 @@
 mod acia;
 pub mod acsi;
 mod bus;
+pub use bus::LOG_CHIPS;
 mod config;
 mod diag;
 mod dma;

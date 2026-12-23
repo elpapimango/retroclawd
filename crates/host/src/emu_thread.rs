@@ -265,6 +265,8 @@ pub fn advance_one_frame(
             break;
         }
     }
+    #[cfg(feature = "debug")]
+    m.end_log_frame();
     spent
 }
 
@@ -295,6 +297,8 @@ fn advance_one_frame_with_debugger(m: &mut HostedMachine, dbg: &mut DebuggerLink
             break;
         }
     }
+    #[cfg(feature = "debug")]
+    m.end_log_frame();
     spent
 }
 

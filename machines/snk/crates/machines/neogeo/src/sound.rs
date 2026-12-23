@@ -151,6 +151,12 @@ impl Sound {
         }
     }
 
+    /// The register the Z80 last selected in bank `pair`.
+    #[cfg(feature = "debug")]
+    pub(crate) fn selected_register(&self, pair: usize) -> u8 {
+        self.ym_addr[pair]
+    }
+
     pub fn write_io(&mut self, port: u16, v: u8) {
         match port & 0xFF {
             0x00 => self.pending = false,

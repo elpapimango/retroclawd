@@ -21,6 +21,38 @@ pub struct Genesis {
 }
 
 impl Genesis {
+    #[cfg(feature = "debug")]
+    pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
+        &mut self.bus.sound.write_log
+    }
+
+    /// The chips for the debugger's dumps (the Mega-CD's own are not among them).
+    #[allow(clippy::type_complexity)] // name, fields, raw registers
+    pub fn chip_dumps(&self) -> [(&'static str, Vec<(&'static str, u64)>, Vec<u8>); 3] {
+        let (vdp, vdp_registers) = self.bus.vdp.debug_dump();
+        let (ym, psg) = self.bus.sound.chips();
+        let (fm, operators) = ym.debug_dump();
+        [
+            ("vdp", vdp, vdp_registers),
+            ("ym2612", fm, operators),
+            ("psg", psg.debug_fields(), Vec::new()),
+        ]
+    }
+
+    /// Video, colour and vertical scroll memory as bytes (the words big-endian).
+    pub fn debug_space(&self, space: &str, addr: u64) -> Option<u8> {
+        let vdp = &self.bus.vdp;
+        let a = addr as usize;
+        let word = |words: &[u16]| words[(a / 2) % words.len()].to_be_bytes()[a & 1];
+        match space {
+            "z80" => Some(self.z80_peek(addr as u16)),
+            "vram" => Some(vdp.vram()[a % vdp.vram().len()]),
+            "cram" => Some(word(vdp.cram())),
+            "vsram" => Some(word(vdp.vsram())),
+            _ => None,
+        }
+    }
+
     /// A copy of the whole machine, for run-ahead. `None` when its expansion cannot be copied.
     pub fn try_clone(&self) -> Option<Genesis> {
         Some(Genesis {
@@ -299,7 +331,17 @@ impl Machine for Genesis {
         self.bus.vdp.set_fifo_stalls(self.bus.exact);
         self.bus.io = loaded.io;
         self.bus.z80 = loaded.z80;
+        #[cfg(feature = "debug")]
+        let (write_log, log_lines) = (
+            std::mem::take(&mut self.bus.sound.write_log),
+            self.bus.sound.log_lines,
+        );
         self.bus.sound = loaded.sound;
+        #[cfg(feature = "debug")]
+        {
+            self.bus.sound.write_log = write_log;
+            self.bus.sound.log_lines = log_lines;
+        }
         self.bus.cart.adopt(loaded.cart);
         self.bus.tmss.adopt(loaded.tmss);
         self.bus.take_stop();

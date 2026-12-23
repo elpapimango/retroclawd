@@ -6,6 +6,7 @@ license = "GPL-3.0-or-later"
 description = "Atari ST/STF/STFM: memory map, event scheduler and the Machine implementation"
 
 [dependencies]
+write-log = { path = "../../../../../shared/crates/write-log", optional = true }
 machine = { package = "rc-machine", version = "0.1" }
 m68k = { package = "rc-m68k", version = "0.4" }
 serde = { version = "1", features = ["derive"] }
@@ -23,7 +24,7 @@ wd1770 = { path = "../../../../../shared/crates/chips/wd1770" }
 
 [features]
 # Instruction history, exception log, trace and memory watch points. Off in `rcd`, on in `rcdd`.
-debug = ["machine/debug"]
+debug = ["dep:write-log", "machine/debug"]
 
 # These tests read the debug-only reports (instruction history, exceptions, watch points).
 [[test]]

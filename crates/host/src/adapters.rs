@@ -44,6 +44,17 @@ compile_error!(
     "rcdh is the home-computer-only program: build it with --no-default-features --features variant-home"
 );
 
+// The single-kind programs are players, like rcd: all debugging is rcdd's.
+#[cfg(all(
+    feature = "debug",
+    any(
+        feature = "variant-arcade",
+        feature = "variant-console",
+        feature = "variant-home"
+    )
+))]
+compile_error!("rcda, rcdc and rcdh have no debug build: debug with rcdd");
+
 /// What a machine is, for `--list-machine`: the programs `rcdh`, `rcdc` and `rcda` each link machines of one kind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MachineKind {

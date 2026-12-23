@@ -1,0 +1,9 @@
+[package]
+name = "write-log"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "The debug build's register write log, shared by every machine"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }

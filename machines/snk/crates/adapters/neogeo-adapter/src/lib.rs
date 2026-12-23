@@ -7,9 +7,9 @@
 use std::sync::{Mutex, OnceLock};
 
 use adapter_api::{
-    AddressSpaceInfo, CpuFamily, CpuInfo, DebugCommand, DebugResponse, DebugValue, FnAdapter,
-    ListProfilesRequest, ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter,
-    MachineCapability, MachineCommand, MachineCreateRequest, MachineCreateResponse,
+    AddressSpaceInfo, ChipSnapshot, CpuFamily, CpuInfo, DebugCommand, DebugResponse, DebugValue,
+    FnAdapter, ListProfilesRequest, ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION,
+    MachineAdapter, MachineCapability, MachineCommand, MachineCreateRequest, MachineCreateResponse,
     MachineInstanceCallRequest, MachineInstanceCallResponse, MachineInstanceHandle, MachineKeyInfo,
     MachineMetadata, MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse,
     MediaKind, REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField, RegisterSnapshot,
@@ -448,6 +448,29 @@ fn register_snapshot(machine: &NeoGeo) -> RegisterSnapshot {
     }
 }
 
+#[cfg(feature = "debug")]
+fn z80_register_snapshot(machine: &NeoGeo) -> RegisterSnapshot {
+    let registers = machine
+        .z80
+        .registers()
+        .into_iter()
+        .map(|(name, value)| RegisterField {
+            bank: "z80".to_string(),
+            name: name.to_string(),
+            value,
+            width_bits: match name {
+                "I" | "R" | "IM" | "IFF1" | "IFF2" | "HALT" => 8,
+                _ => 16,
+            },
+        })
+        .collect();
+    RegisterSnapshot {
+        cpu_family: CpuFamily::Z80,
+        registers,
+        flags: Vec::new(),
+    }
+}
+
 fn read_memory(machine: &NeoGeo, address: u64) -> u8 {
     machine.bus.peek(address as u32)
 }
@@ -482,6 +505,47 @@ fn handle_debug_command(
         DebugCommand::GetRegisters => {
             Ok(DebugResponse::Registers(register_snapshot(&record.machine)))
         }
+        #[cfg(feature = "debug")]
+        DebugCommand::OnCpu { cpu, command } => match (cpu.as_str(), *command) {
+            ("main", command) => handle_debug_command(record, command),
+            ("z80", DebugCommand::GetRegisters) => Ok(DebugResponse::Registers(
+                z80_register_snapshot(&record.machine),
+            )),
+            ("z80", _) => Err("the Z80 answers only for its registers".to_string()),
+            (other, _) => Err(format!(
+                "unknown cpu \"{other}\" (this machine has \"main\" and \"z80\")"
+            )),
+        },
+        DebugCommand::GetChipSnapshots => Ok(DebugResponse::ChipSnapshots(
+            cfg!(feature = "debug")
+                .then(|| record.machine.chip_dumps())
+                .into_iter()
+                .flatten()
+                .map(|(id, fields, registers)| {
+                    let chip = ChipSnapshot::new(id, fields);
+                    match registers.is_empty() {
+                        true => chip,
+                        false => chip.with_blob("registers", registers),
+                    }
+                })
+                .collect(),
+        )),
+        #[cfg(feature = "debug")]
+        DebugCommand::SetWriteLog { chips } => {
+            record
+                .machine
+                .write_log_mut()
+                .enable(&neogeo::LOG_CHIPS, &chips)?;
+            Ok(DebugResponse::Ack)
+        }
+        #[cfg(feature = "debug")]
+        DebugCommand::TakeWriteLog => Ok(DebugResponse::WriteLog(
+            record.machine.write_log_mut().take(),
+        )),
+        #[cfg(feature = "debug")]
+        DebugCommand::WriteLogChips => Ok(DebugResponse::Names(
+            neogeo::LOG_CHIPS.map(str::to_string).to_vec(),
+        )),
         DebugCommand::GetAddressSpaces => Ok(DebugResponse::AddressSpaces(vec![
             AddressSpaceInfo {
                 name: "main".to_string(),
@@ -493,12 +557,41 @@ fn handle_debug_command(
                 addr_width_bits: 16,
                 bank_context: Vec::new(),
             },
+            #[cfg(feature = "debug")]
+            AddressSpaceInfo {
+                name: "vram".to_string(),
+                addr_width_bits: 18,
+                bank_context: Vec::new(),
+            },
+            #[cfg(feature = "debug")]
+            AddressSpaceInfo {
+                name: "palette".to_string(),
+                addr_width_bits: 14,
+                bank_context: Vec::new(),
+            },
         ])),
-        DebugCommand::ReadMemory { address, len, .. } => Ok(DebugResponse::Memory(
-            (0..len as u64)
-                .map(|i| read_memory(&record.machine, address.wrapping_add(i)))
-                .collect(),
-        )),
+        DebugCommand::ReadMemory {
+            address,
+            len,
+            space,
+        } => {
+            let space = space.as_deref().unwrap_or("main");
+            (0..u64::from(len))
+                .map(|i| {
+                    let at = address.wrapping_add(i);
+                    if space == "main" {
+                        return Ok(read_memory(&record.machine, at));
+                    }
+                    (cfg!(feature = "debug") || space == "z80")
+                        .then(|| record.machine.debug_space(space, at))
+                        .flatten()
+                        .ok_or_else(|| {
+                            format!("unknown memory space \"{space}\" (main, z80, vram, palette)")
+                        })
+                })
+                .collect::<Result<Vec<u8>, String>>()
+                .map(DebugResponse::Memory)
+        }
         DebugCommand::GetMachineMetadata => Ok(DebugResponse::MachineMetadata(metadata())),
         _ => {
             Err("unsupported: this debug command is not implemented for the neogeo yet".to_string())

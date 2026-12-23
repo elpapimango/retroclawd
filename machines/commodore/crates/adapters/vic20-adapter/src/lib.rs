@@ -527,6 +527,25 @@ impl Instance {
             command = *nested;
         }
         match command {
+            #[cfg(feature = "debug")]
+            DebugCommand::SetWriteLog { chips } => {
+                self.machine
+                    .write_log_mut()
+                    .enable(&vic20::LOG_CHIPS, &chips)?;
+                Ok(DebugResponse::Ack)
+            }
+            #[cfg(feature = "debug")]
+            DebugCommand::TakeWriteLog => {
+                Ok(DebugResponse::WriteLog(self.machine.write_log_mut().take()))
+            }
+            #[cfg(feature = "debug")]
+            DebugCommand::WriteLogChips => Ok(DebugResponse::Names(
+                vic20::LOG_CHIPS.map(str::to_string).to_vec(),
+            )),
+            #[cfg(not(feature = "debug"))]
+            DebugCommand::SetWriteLog { .. }
+            | DebugCommand::TakeWriteLog
+            | DebugCommand::WriteLogChips => Err("no write log in this build".to_string()),
             DebugCommand::Pause => {
                 self.paused = true;
                 Ok(DebugResponse::Ack)

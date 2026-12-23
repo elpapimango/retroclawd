@@ -11,8 +11,19 @@ use paula::Interrupts;
 const CHIP_WINDOW: u32 = 0x20_0000;
 
 /// The machine's memory and devices as the 68000 sees them.
+/// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
+pub const LOG_CHIPS: [&str; 3] = ["custom", "cia-a", "cia-b"];
+#[cfg(feature = "debug")]
+pub(crate) const LOG_CUSTOM: u8 = 0;
+#[cfg(feature = "debug")]
+const LOG_CIA_A: u8 = 1;
+#[cfg(feature = "debug")]
+const LOG_CIA_B: u8 = 2;
+
 #[derive(Clone)]
 pub struct Bus {
+    #[cfg(feature = "debug")]
+    pub write_log: write_log::WriteLog,
     pub(crate) model: Model,
     /// `Execution::Fast` (fact Z1).
     pub(crate) fast_mode: bool,
@@ -127,6 +138,18 @@ pub(crate) struct BusState {
 }
 
 impl Bus {
+    /// The line is the beam's, the cycle its colour clock.
+    #[cfg(feature = "debug")]
+    pub(crate) fn log_write(&mut self, chip: u8, address: u32, value: u32) {
+        self.write_log.push(
+            chip,
+            self.beam.vpos(),
+            Some(self.beam.hpos().into()),
+            address,
+            value,
+        );
+    }
+
     pub(crate) fn snapshot(&self) -> BusState {
         BusState {
             gayle_id_pos: self.gayle_id_pos,
@@ -293,6 +316,8 @@ impl Bus {
         denise.set_aga(aga);
         denise.set_sprite_window_clip(true);
         Self {
+            #[cfg(feature = "debug")]
+            write_log: write_log::WriteLog::default(),
             model: cfg.model,
             fast_mode: cfg.execution == crate::config::Execution::Fast,
             gayle_id_pos: 0,
@@ -720,6 +745,8 @@ impl M68kBus for Bus {
                     }
                 }
                 if let Some(r) = ca {
+                    #[cfg(feature = "debug")]
+                    self.log_write(LOG_CIA_A, r.into(), value & 0xFF);
                     self.cia_a.write(r, value as u8);
                 }
                 if let Some(r) = cb {
@@ -728,6 +755,8 @@ impl M68kBus for Bus {
                     } else {
                         value as u8
                     };
+                    #[cfg(feature = "debug")]
+                    self.log_write(LOG_CIA_B, r.into(), b.into());
                     self.cia_b.write(r, b);
                     if r == cia_8520::reg::PRB || r == cia_8520::reg::DDRB {
                         let (level, driven) = self.cia_b.port_b_output();

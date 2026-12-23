@@ -89,8 +89,27 @@ fn z80_port_high(port: u16) -> u8 {
     (port >> 8) as u8
 }
 
+/// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
+pub const LOG_CHIPS: [&str; 7] = ["vic", "sid", "cia1", "cia2", "color", "vdc", "mmu"];
+#[cfg(feature = "debug")]
+const LOG_VIC: u8 = 0;
+#[cfg(feature = "debug")]
+const LOG_SID: u8 = 1;
+#[cfg(feature = "debug")]
+const LOG_CIA1: u8 = 2;
+#[cfg(feature = "debug")]
+const LOG_CIA2: u8 = 3;
+#[cfg(feature = "debug")]
+const LOG_COLOR: u8 = 4;
+#[cfg(feature = "debug")]
+const LOG_VDC: u8 = 5;
+#[cfg(feature = "debug")]
+const LOG_MMU: u8 = 6;
+
 #[derive(Clone)]
 pub struct C128Bus {
+    #[cfg(feature = "debug")]
+    pub write_log: write_log::WriteLog,
     pub(crate) ram: Vec<u8>,
     pub(crate) roms: Roms,
     pub(crate) color_ram: Vec<u8>,
@@ -131,8 +150,32 @@ pub struct C128Bus {
 }
 
 impl C128Bus {
+    #[cfg(feature = "debug")]
+    fn log_write(&mut self, chip: u8, addr: u16, val: u8) {
+        let (line, cycle) = self.vic.beam();
+        self.write_log
+            .push(chip, line, Some(cycle), addr.into(), val.into());
+    }
+
+    #[cfg(feature = "debug")]
+    fn log_io(&mut self, addr: u16, val: u8) {
+        let chip = match addr {
+            0xD000..=0xD3FF => LOG_VIC,
+            0xD400..=0xD4FF => LOG_SID,
+            0xD800..=0xDBFF => LOG_COLOR,
+            0xDC00..=0xDCFF => LOG_CIA1,
+            0xDD00..=0xDDFF => LOG_CIA2,
+            0xD500..=0xD50A => LOG_MMU,
+            0xD600..=0xD6FF => LOG_VDC,
+            _ => return,
+        };
+        self.log_write(chip, addr, val);
+    }
+
     pub fn new(roms: Roms) -> Self {
         let mut bus = Self {
+            #[cfg(feature = "debug")]
+            write_log: write_log::WriteLog::default(),
             ram: vec![0; RAM_SIZE],
             roms,
             color_ram: vec![0; COLOR_RAM_SIZE],
@@ -408,6 +451,8 @@ impl C128Bus {
     }
 
     fn io_write(&mut self, addr: u16, val: u8) {
+        #[cfg(feature = "debug")]
+        self.log_io(addr, val);
         match addr {
             0xD000..=0xD3FF => match addr & 0x3F {
                 0x2F => self.k_lines = val & 7,
@@ -492,6 +537,8 @@ impl C128Bus {
                 return;
             }
             0xFF00 => {
+                #[cfg(feature = "debug")]
+                self.log_write(LOG_MMU, addr, val);
                 self.mmu.write(0, val);
                 return;
             }
@@ -636,6 +683,8 @@ impl C128Bus {
     fn z80_write(&mut self, addr: u16, val: u8) {
         match addr {
             0xFF00 => {
+                #[cfg(feature = "debug")]
+                self.log_write(LOG_MMU, addr, val);
                 self.mmu.write(0, val);
                 return;
             }

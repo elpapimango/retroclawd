@@ -822,7 +822,21 @@ fn join_counts(counts: &[u64]) -> String {
 }
 
 fn chip_snapshots(record: &InstanceRecord) -> Vec<ChipSnapshot> {
-    vec![overlay_chip_snapshot(record)]
+    let mut chips = vec![overlay_chip_snapshot(record)];
+    chips.extend(
+        cfg!(feature = "debug")
+            .then(|| record.machine.chip_dumps())
+            .into_iter()
+            .flatten()
+            .map(|(id, fields, registers)| {
+                let chip = ChipSnapshot::new(id, fields);
+                match registers.is_empty() {
+                    true => chip,
+                    false => chip.with_blob("registers", registers),
+                }
+            }),
+    );
+    chips
 }
 
 /// The machine's generic `chip_id: "overlay"` snapshot -- shared by every
@@ -1495,6 +1509,26 @@ fn handle_debug_command(
     command: DebugCommand,
 ) -> Result<DebugResponse, String> {
     match command {
+        #[cfg(feature = "debug")]
+        DebugCommand::SetWriteLog { chips } => {
+            record
+                .machine
+                .write_log_mut()
+                .enable(&cpc::LOG_CHIPS, &chips)?;
+            Ok(DebugResponse::Ack)
+        }
+        #[cfg(feature = "debug")]
+        DebugCommand::TakeWriteLog => Ok(DebugResponse::WriteLog(
+            record.machine.write_log_mut().take(),
+        )),
+        #[cfg(feature = "debug")]
+        DebugCommand::WriteLogChips => Ok(DebugResponse::Names(
+            cpc::LOG_CHIPS.map(str::to_string).to_vec(),
+        )),
+        #[cfg(not(feature = "debug"))]
+        DebugCommand::SetWriteLog { .. }
+        | DebugCommand::TakeWriteLog
+        | DebugCommand::WriteLogChips => Err("no write log in this build".to_string()),
         DebugCommand::Pause => {
             record.paused = true;
             Ok(DebugResponse::Ack)
@@ -2170,11 +2204,15 @@ mod tests {
         let MachineResponse::Debug(DebugResponse::ChipSnapshots(snapshots)) = call.response else {
             panic!("expected debug chip snapshots response");
         };
-        assert_eq!(
-            snapshots.len(),
-            1,
-            "cpc exposes exactly one overlay chip, not a separate cpc-only one"
-        );
+        let ids: Vec<&str> = snapshots.iter().map(|c| c.chip_id.as_str()).collect();
+        // the chips are the debug build's only
+        let expected: &[&str] = &["overlay", "crtc", "gate-array", "psg", "ppi"];
+        let listed = if cfg!(feature = "debug") {
+            expected.len()
+        } else {
+            1
+        };
+        assert_eq!(ids, expected[..listed]);
         let overlay = snapshots
             .iter()
             .find(|chip| chip.chip_id == "overlay")

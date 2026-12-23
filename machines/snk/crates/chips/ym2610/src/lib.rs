@@ -136,6 +136,11 @@ impl Default for Ym2610 {
 }
 
 impl Ym2610 {
+    /// The two banks of 256 registers as written, for the debugger's dumps.
+    pub fn register_file(&self) -> Vec<u8> {
+        self.regs.concat()
+    }
+
     /// For a state read from a file: every value the chip indexes or shifts with is in the range its own writes keep it in.
     pub fn check_state(&self) -> Result<(), String> {
         // the sample addresses are 24 bits (registers of 16 bits times 256) and a position stays within its sample

@@ -274,6 +274,40 @@ pub struct Ym2612 {
 }
 
 impl Ym2612 {
+    /// The mode registers and, per channel, what sets its pitch and routing, for the debugger's dumps. The blob is the 24
+    /// operators' TL, AR, DR, SR, SL, RR, MUL, DT and KS, 24 bytes each.
+    pub fn debug_dump(&self) -> (Vec<(&'static str, u64)>, Vec<u8>) {
+        let mut fields = vec![
+            ("address", u64::from(self.address)),
+            ("status", self.status.into()),
+            ("lfo_enable", self.lfo_en.into()),
+            ("lfo_freq", self.lfo_freq.into()),
+            ("ch3_mode", self.mode_ch3.into()),
+            ("dac_enable", self.dacen.into()),
+            ("timer_a", self.timer_a_reg.into()),
+            ("timer_b", self.timer_b_reg.into()),
+        ];
+        const NAMES: [[&str; 4]; 6] = [
+            ["fnum1", "block1", "connect1", "feedback1"],
+            ["fnum2", "block2", "connect2", "feedback2"],
+            ["fnum3", "block3", "connect3", "feedback3"],
+            ["fnum4", "block4", "connect4", "feedback4"],
+            ["fnum5", "block5", "connect5", "feedback5"],
+            ["fnum6", "block6", "connect6", "feedback6"],
+        ];
+        for (c, [fnum, block, connect, feedback]) in NAMES.into_iter().enumerate() {
+            fields.push((fnum, self.fnum[c].into()));
+            fields.push((block, self.block[c].into()));
+            fields.push((connect, self.connect[c].into()));
+            fields.push((feedback, self.fb[c].into()));
+        }
+        let operators = [
+            self.tl, self.ar, self.dr, self.sr, self.sl, self.rr, self.multi, self.dt, self.ks,
+        ]
+        .concat();
+        (fields, operators)
+    }
+
     pub fn new(kind: Chip) -> Self {
         Self {
             kind,

@@ -408,6 +408,32 @@ pub struct ChipSnapshot {
     pub blobs: Vec<BinaryBlob>,
 }
 
+impl ChipSnapshot {
+    /// A chip with number fields, as the register dumps print them.
+    pub fn new(chip_id: &str, fields: impl IntoIterator<Item = (&'static str, u64)>) -> Self {
+        Self {
+            chip_id: chip_id.to_string(),
+            fields: fields
+                .into_iter()
+                .map(|(key, value)| NamedValue {
+                    key: key.to_string(),
+                    value: DebugValue::U64(value),
+                })
+                .collect(),
+            blobs: Vec::new(),
+        }
+    }
+
+    /// Adds a block of bytes (a register file, palette RAM).
+    pub fn with_blob(mut self, key: &str, bytes: impl Into<Vec<u8>>) -> Self {
+        self.blobs.push(BinaryBlob {
+            key: key.to_string(),
+            bytes: bytes.into(),
+        });
+        self
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BitmapPaletteColor {
     pub name: String,
@@ -457,6 +483,14 @@ pub enum DebugValue {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DebugCommand {
+    /// Log the register writes of these chips (`all`: every one; none: stop). Debug builds only.
+    SetWriteLog {
+        chips: Vec<String>,
+    },
+    /// The writes logged since the last call, oldest first.
+    TakeWriteLog,
+    /// The chips whose writes can be logged, in the order `Entry::chip` counts them.
+    WriteLogChips,
     Pause,
     Resume,
     StepInstruction,
@@ -513,6 +547,8 @@ pub enum DebugResponse {
     MediaSnapshot(MediaSnapshot),
     ChipSnapshots(Vec<ChipSnapshot>),
     MachineMetadata(MachineMetadata),
+    WriteLog(Vec<write_log::Entry>),
+    Names(Vec<String>),
 }
 
 /// One watched I/O port range (a debugger port breakpoint): matches an access

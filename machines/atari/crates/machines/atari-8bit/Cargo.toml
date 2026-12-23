@@ -5,6 +5,7 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 
 [dependencies]
+write-log = { path = "../../../../../shared/crates/write-log", optional = true }
 machine = { package = "rc-machine", version = "0.1" }
 mos6502 = { package = "rc-mos6502", version = "0.1" }
 pia-6520 = { path = "../../../../../shared/crates/chips/pia-6520" }
@@ -19,3 +20,6 @@ sha1 = "0.10"
 [[example]]
 name = "atari-timing"
 path = "examples/timing.rs"
+
+[features]
+debug = ["dep:write-log"]

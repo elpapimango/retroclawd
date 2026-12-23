@@ -440,6 +440,9 @@ fn handle_debug_command(
 ) -> Result<DebugResponse, String> {
     let m = &mut record.machine;
     match command {
+        DebugCommand::SetWriteLog { .. }
+        | DebugCommand::TakeWriteLog
+        | DebugCommand::WriteLogChips => Err("the test machine logs nothing".to_string()),
         DebugCommand::Pause => {
             record.paused = true;
             Ok(DebugResponse::Ack)

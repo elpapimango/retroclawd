@@ -115,6 +115,8 @@ impl Bus {
 
     /// A register write from the CPU or the Copper.
     pub(crate) fn write_reg(&mut self, o: u16, w: u16) {
+        #[cfg(feature = "debug")]
+        self.log_write(crate::bus::LOG_CUSTOM, 0xDF_F000 + u32::from(o), w.into());
         match o {
             0x20 => self.diskdma.write_ptr(true, w),
             0x22 => self.diskdma.write_ptr(false, w),

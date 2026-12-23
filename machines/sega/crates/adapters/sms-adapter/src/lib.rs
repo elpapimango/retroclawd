@@ -4,6 +4,8 @@
 
 use std::sync::{Mutex, OnceLock};
 
+#[cfg(feature = "debug")]
+use adapter_api::ChipSnapshot;
 use adapter_api::{
     AddressSpaceInfo, BinaryBlob, CpuFamily, CpuInfo, DebugCommand, DebugResponse, DebugValue,
     DisassemblyLine, FnAdapter, HostMouseButton, ListProfilesRequest, ListProfilesResponse,
@@ -639,15 +641,39 @@ fn handle_debug_command(
         DebugCommand::GetRegisters => {
             Ok(DebugResponse::Registers(register_snapshot(&record.machine)))
         }
+        #[cfg(feature = "debug")]
+        DebugCommand::SetWriteLog { chips } => {
+            record
+                .machine
+                .sys
+                .write_log
+                .enable(&sms::LOG_CHIPS, &chips)?;
+            Ok(DebugResponse::Ack)
+        }
+        #[cfg(feature = "debug")]
+        DebugCommand::TakeWriteLog => {
+            Ok(DebugResponse::WriteLog(record.machine.sys.write_log.take()))
+        }
+        #[cfg(feature = "debug")]
+        DebugCommand::WriteLogChips => Ok(DebugResponse::Names(
+            sms::LOG_CHIPS.map(str::to_string).to_vec(),
+        )),
         DebugCommand::GetAddressSpaces => Ok(DebugResponse::AddressSpaces(
-            [("main", 16), ("vram", 14), ("cram", 6)]
-                .into_iter()
-                .map(|(name, bits)| AddressSpaceInfo {
-                    name: name.to_string(),
-                    addr_width_bits: bits,
-                    bank_context: Vec::new(),
-                })
-                .collect(),
+            [
+                ("main", 16),
+                ("vram", 14),
+                ("cram", 6),
+                ("rom", 22),
+                ("sram", 15),
+            ]
+            .into_iter()
+            .filter(|(name, _)| cfg!(feature = "debug") || !matches!(*name, "rom" | "sram"))
+            .map(|(name, bits)| AddressSpaceInfo {
+                name: name.to_string(),
+                addr_width_bits: bits,
+                bank_context: Vec::new(),
+            })
+            .collect(),
         )),
         DebugCommand::ReadMemory {
             address,
@@ -657,15 +683,27 @@ fn handle_debug_command(
             let space = space.as_deref().unwrap_or("main");
             (0..u64::from(len))
                 .map(|i| {
-                    record
-                        .machine
-                        .peek_space(space, address.wrapping_add(i))
+                    (cfg!(feature = "debug") || !matches!(space, "rom" | "sram"))
+                        .then(|| record.machine.peek_space(space, address.wrapping_add(i)))
+                        .flatten()
                         .ok_or_else(|| {
-                            format!("unknown memory space \"{space}\" (main, vram, cram)")
+                            format!(
+                                "unknown memory space \"{space}\" (main, vram, cram, rom, sram)"
+                            )
                         })
                 })
                 .collect::<Result<Vec<u8>, String>>()
                 .map(DebugResponse::Memory)
+        }
+        #[cfg(feature = "debug")]
+        DebugCommand::GetChipSnapshots => {
+            let sys = &record.machine.sys;
+            Ok(DebugResponse::ChipSnapshots(vec![
+                ChipSnapshot::new("vdp", sys.vdp.debug_fields())
+                    .with_blob("registers", sys.vdp.registers().to_vec()),
+                ChipSnapshot::new("psg", sys.psg.debug_fields()),
+                ChipSnapshot::new("mapper", sys.cart.debug_fields()),
+            ]))
         }
         DebugCommand::GetDisassembly { start, lines } => {
             let start = start.unwrap_or_else(|| u64::from(record.machine.cpu.pc));
@@ -1165,5 +1203,21 @@ mod tests {
             value: DebugValue::Text("phaser".to_string()),
         };
         assert!(create_machine(request(SG_1000, vec![phaser])).is_err());
+    }
+
+    #[cfg(feature = "debug")]
+    #[test]
+    fn chip_snapshots_name_every_chip() {
+        let created = create_machine(request(MASTER_SYSTEM, Vec::new())).unwrap();
+        let mut state = state().lock().unwrap();
+        let record = state.record_mut(created.instance).unwrap();
+        let DebugResponse::ChipSnapshots(chips) =
+            handle_debug_command(record, DebugCommand::GetChipSnapshots).unwrap()
+        else {
+            panic!("not chips");
+        };
+        let ids: Vec<&str> = chips.iter().map(|c| c.chip_id.as_str()).collect();
+        assert_eq!(ids, ["vdp", "psg", "mapper"]);
+        assert!(chips.iter().all(|c| !c.fields.is_empty()));
     }
 }

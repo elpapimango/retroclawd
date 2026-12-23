@@ -742,3 +742,22 @@ fn the_sg_1000_vdp_draws_graphics_ii_from_vram_set_through_the_ports() {
     let (_, _, rgb) = m.render_rgb();
     assert_eq!(&rgb[0..3], &[0xFF, 0xFF, 0xFF]);
 }
+
+#[cfg(feature = "debug")]
+#[test]
+fn a_vdp_write_is_logged_with_its_line() {
+    let mut m = machine(frame_counter());
+    let wanted = ["vdp".to_string()];
+    m.sys.write_log.enable(&LOG_CHIPS, &wanted).unwrap();
+    for _ in 0..8 {
+        m.step();
+    }
+    let entries = m.sys.write_log.take();
+    let writes: Vec<_> = entries.iter().map(|e| (e.address, e.value)).collect();
+    assert_eq!(writes, [(0xBF, 0x60), (0xBF, 0x81)]);
+    assert!(
+        entries
+            .iter()
+            .all(|e| e.chip == 0 && e.line == Some(159) && e.cycle.is_some())
+    );
+}
