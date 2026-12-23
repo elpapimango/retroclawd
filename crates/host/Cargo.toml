@@ -49,6 +49,9 @@ pcengine-adapter = { path = "../../machines/nec/crates/adapters/pcengine-adapter
 nes-adapter = { path = "../../machines/nintendo/crates/adapters/nes-adapter", optional = true }
 snes-adapter = { path = "../../machines/nintendo/crates/adapters/snes-adapter", optional = true }
 
+[target."cfg(unix)".dependencies]
+libc = { version = "0.2", optional = true }
+
 [features]
 default = []
 all-machines = ["home", "console", "arcade"]
@@ -79,7 +82,7 @@ debug = [
 ]
 debug-ui = ["dep:tiny_http", "dep:pok"]
 debug-gdb = []
-debug-pipe = ["dep:interprocess", "dep:widestring"]
+debug-pipe = ["dep:interprocess", "dep:widestring", "dep:windows-sys", "dep:libc"]
 debug-log = ["dep:tracing-subscriber"]
 # Spans for a profiler (the app's `profiling` feature turns it on).
 profiling = []
@@ -97,3 +100,4 @@ tempfile = "3"
 [target."cfg(windows)".dependencies]
 interprocess = { version = "2", optional = true }
 widestring = { version = "1", optional = true }
+windows-sys = { version = "0.61", optional = true, features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_System_Threading"] }

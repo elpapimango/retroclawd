@@ -35,7 +35,7 @@ rcdd ctl QUIT
 ```
 
 - `--debugger debug-pipe[:name=NAME]`. The pipe is `\\.\pipe\rcdd`; if taken, `rcdd_1` to `rcdd_9`. Elsewhere
-  `rcdd.sock` in `$XDG_RUNTIME_DIR`, else `/tmp`. With `name=`, that name or an error. The chosen path is printed.
+  `rcdd.sock` in `$XDG_RUNTIME_DIR`, else in `/tmp/rcdd-<uid>` (mode `0700`). With `name=`, that name or an error. The chosen path is printed.
 - `rcdd ctl [--pipe NAME] COMMAND [ARG...]` connects, sends one command, prints the answer and exits 1 on `ERROR`.
 - Headless without `--frames`: the machine starts paused before its first frame and the program ends at `QUIT`.
   `--debugger debug-pipe --headless` with `--frames` is refused. The other debuggers stay ignored headless.
@@ -64,7 +64,8 @@ then a line holding a single `.`. One connection is served at a time, any number
 ## Who may connect
 
 Only the user who started `rcdd`, on the same computer: the Windows pipe rejects remote clients and is restricted to
-that user, the Unix socket has mode `0600`. There is no token. A web page cannot open either.
+that user, the Unix socket has mode `0600`. The client sends nothing to a pipe another user created, and lets no server act
+as it. There is no token. A web page cannot open either.
 
 ## Shape of the code
 

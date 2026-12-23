@@ -275,7 +275,7 @@ batch mode means it spins forever) -- `--max-cycles` caps it, or Ctrl+C.
   options)
 - `--debugger <selector>` -- repeatable family selector; supported forms:
   `debug-ui[:OPT[:OPT...]]`, `debug-log[:OPT[:OPT...]]`,
-  `debug-gdb[:port=N]`,
+  `debug-gdb[:port=N]`, `debug-pipe[:name=NAME]`,
   `debugger[:OPT[:OPT...]]` (legacy alias for `debug-ui`), `machine=<path>`, or plain `<path>` (the debuggers take options, never a path: they are built in)
 - Every machine is linked into the program (since 2026-11-22 there are no family libraries and no `families/` folder):
   `rcd` is the player with every machine, `rcdd` the same program with the debuggers (`debug-ui`, `debug-gdb`,
@@ -752,6 +752,8 @@ still double as the Spectrum/CPC joystick as before.
   the GUI's emulation thread -- with `--headless` it is ignored (with a
   warning).
 - `--debugger debug-gdb[:port=<N>]` -- GDB remote serial protocol stub
+- `--debugger debug-pipe[:name=<NAME>]` -- commands over a named pipe (a Unix socket elsewhere), one at a time with
+  `rcdd ctl`; also works with `--headless` (`docs/debugging-dumps.md`)
 - You can load several at once, e.g.:
   `--debugger debug-log:stdout:file=.\\output.log:level=debug --debugger debug-ui:port=9090`
 
