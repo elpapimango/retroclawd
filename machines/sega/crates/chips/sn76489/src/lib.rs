@@ -52,6 +52,22 @@ pub struct Psg {
 }
 
 impl Psg {
+    /// The registers, for the debugger's dumps.
+    pub fn debug_fields(&self) -> Vec<(&'static str, u64)> {
+        vec![
+            ("tone0", self.tone[0].into()),
+            ("tone1", self.tone[1].into()),
+            ("tone2", self.tone[2].into()),
+            ("noise", self.noise.into()),
+            ("volume0", self.attenuation[0].into()),
+            ("volume1", self.attenuation[1].into()),
+            ("volume2", self.attenuation[2].into()),
+            ("volume3", self.attenuation[3].into()),
+            ("latch", self.latch.into()),
+            ("lfsr", self.lfsr.into()),
+        ]
+    }
+
     pub fn new() -> Self {
         Self {
             tone: [0; 3],

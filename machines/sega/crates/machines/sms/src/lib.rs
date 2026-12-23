@@ -899,6 +899,9 @@ impl Sms {
             "main" => Some(self.sys.peek(addr as u16)),
             "vram" => Some(self.sys.vdp.vram()[a & 0x3FFF]),
             "cram" => Some(self.sys.vdp.cram()[(a >> 1) & 31].to_le_bytes()[a & 1]),
+            // past the end of a smaller cartridge: open bus
+            "rom" => Some(self.sys.cart.rom().get(a).copied().unwrap_or(0xFF)),
+            "sram" => Some(self.sys.cart.ram.get(a).copied().unwrap_or(0xFF)),
             _ => None,
         }
     }

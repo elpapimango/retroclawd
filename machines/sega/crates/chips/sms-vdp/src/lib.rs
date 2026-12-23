@@ -121,6 +121,23 @@ impl Vdp {
         self.colour(16 + usize::from(self.regs[7] & 15))
     }
 
+    /// The internal state the registers do not show, for the debugger's dumps.
+    pub fn debug_fields(&self) -> Vec<(&'static str, u64)> {
+        vec![
+            ("address", self.addr.into()),
+            ("code", self.code.into()),
+            ("status", self.status.into()),
+            ("line_irq", self.line_irq.into()),
+            ("line_counter", self.counter.into()),
+            ("vscroll", self.vscroll.into()),
+            ("height", self.height.into()),
+        ]
+    }
+
+    pub fn registers(&self) -> &[u8; 16] {
+        &self.regs
+    }
+
     /// Lines of the active picture now.
     pub fn height(&self) -> u16 {
         self.height

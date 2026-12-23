@@ -240,6 +240,17 @@ impl Cart {
         self.eeprom = Some(Eeprom::new());
     }
 
+    /// The bank registers, for the debugger's dumps.
+    pub fn debug_fields(&self) -> Vec<(&'static str, u64)> {
+        vec![
+            ("bank0", self.banks[0].into()),
+            ("bank1", self.banks[1].into()),
+            ("bank2", self.banks[2].into()),
+            ("control", self.control.into()),
+            ("pages", self.pages as u64),
+        ]
+    }
+
     pub fn mapper(&self) -> Mapper {
         self.mapper
     }

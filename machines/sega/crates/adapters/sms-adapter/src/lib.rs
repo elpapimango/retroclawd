@@ -5,10 +5,10 @@
 use std::sync::{Mutex, OnceLock};
 
 use adapter_api::{
-    AddressSpaceInfo, BinaryBlob, CpuFamily, CpuInfo, DebugCommand, DebugResponse, DebugValue,
-    DisassemblyLine, FnAdapter, HostMouseButton, ListProfilesRequest, ListProfilesResponse,
-    MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability, MachineCommand,
-    MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
+    AddressSpaceInfo, BinaryBlob, ChipSnapshot, CpuFamily, CpuInfo, DebugCommand, DebugResponse,
+    DebugValue, DisassemblyLine, FnAdapter, HostMouseButton, ListProfilesRequest,
+    ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability,
+    MachineCommand, MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
     MachineInstanceCallResponse, MachineInstanceHandle, MachineKeyInfo, MachineMetadata,
     MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse, MediaKind, NamedValue,
     REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField, RegisterSnapshot,
@@ -640,14 +640,20 @@ fn handle_debug_command(
             Ok(DebugResponse::Registers(register_snapshot(&record.machine)))
         }
         DebugCommand::GetAddressSpaces => Ok(DebugResponse::AddressSpaces(
-            [("main", 16), ("vram", 14), ("cram", 6)]
-                .into_iter()
-                .map(|(name, bits)| AddressSpaceInfo {
-                    name: name.to_string(),
-                    addr_width_bits: bits,
-                    bank_context: Vec::new(),
-                })
-                .collect(),
+            [
+                ("main", 16),
+                ("vram", 14),
+                ("cram", 6),
+                ("rom", 22),
+                ("sram", 15),
+            ]
+            .into_iter()
+            .map(|(name, bits)| AddressSpaceInfo {
+                name: name.to_string(),
+                addr_width_bits: bits,
+                bank_context: Vec::new(),
+            })
+            .collect(),
         )),
         DebugCommand::ReadMemory {
             address,
@@ -661,11 +667,22 @@ fn handle_debug_command(
                         .machine
                         .peek_space(space, address.wrapping_add(i))
                         .ok_or_else(|| {
-                            format!("unknown memory space \"{space}\" (main, vram, cram)")
+                            format!(
+                                "unknown memory space \"{space}\" (main, vram, cram, rom, sram)"
+                            )
                         })
                 })
                 .collect::<Result<Vec<u8>, String>>()
                 .map(DebugResponse::Memory)
+        }
+        DebugCommand::GetChipSnapshots => {
+            let sys = &record.machine.sys;
+            Ok(DebugResponse::ChipSnapshots(vec![
+                ChipSnapshot::new("vdp", sys.vdp.debug_fields())
+                    .with_blob("registers", sys.vdp.registers().to_vec()),
+                ChipSnapshot::new("psg", sys.psg.debug_fields()),
+                ChipSnapshot::new("mapper", sys.cart.debug_fields()),
+            ]))
         }
         DebugCommand::GetDisassembly { start, lines } => {
             let start = start.unwrap_or_else(|| u64::from(record.machine.cpu.pc));
@@ -1165,5 +1182,20 @@ mod tests {
             value: DebugValue::Text("phaser".to_string()),
         };
         assert!(create_machine(request(SG_1000, vec![phaser])).is_err());
+    }
+
+    #[test]
+    fn chip_snapshots_name_every_chip() {
+        let created = create_machine(request(MASTER_SYSTEM, Vec::new())).unwrap();
+        let mut state = state().lock().unwrap();
+        let record = state.record_mut(created.instance).unwrap();
+        let DebugResponse::ChipSnapshots(chips) =
+            handle_debug_command(record, DebugCommand::GetChipSnapshots).unwrap()
+        else {
+            panic!("not chips");
+        };
+        let ids: Vec<&str> = chips.iter().map(|c| c.chip_id.as_str()).collect();
+        assert_eq!(ids, ["vdp", "psg", "mapper"]);
+        assert!(chips.iter().all(|c| !c.fields.is_empty()));
     }
 }

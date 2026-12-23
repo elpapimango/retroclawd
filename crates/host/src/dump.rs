@@ -178,7 +178,8 @@ fn registers(machine: &HostedMachine) -> Result<String, String> {
     }
     match machine.debug(DebugCommand::GetChipSnapshots) {
         Ok(DebugResponse::ChipSnapshots(chips)) => {
-            for chip in chips {
+            // "overlay" is the on-screen panel's summary, not a chip
+            for chip in chips.into_iter().filter(|c| c.chip_id != "overlay") {
                 let _ = writeln!(out, "chip {}:", chip.chip_id);
                 fields(&mut out, &chip.fields);
                 for blob in &chip.blobs {
@@ -212,9 +213,15 @@ fn list(machine: &HostedMachine) -> Result<String, String> {
         Ok(DebugResponse::ChipSnapshots(chips)) => chips
             .into_iter()
             .map(|c| c.chip_id)
+            .filter(|id| id != "overlay")
             .collect::<Vec<_>>()
             .join(", "),
-        _ => "none".to_string(),
+        _ => String::new(),
+    };
+    let chips = if chips.is_empty() {
+        "none".to_string()
+    } else {
+        chips
     };
     let _ = writeln!(out, "chips: {chips}");
     Ok(out)
