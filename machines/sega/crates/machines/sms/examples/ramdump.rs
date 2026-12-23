@@ -1,4 +1,4 @@
-//! ramdump ROM FRAMES FILE [SP [RAM0]]: runs FRAMES frames and writes the 8 KB of system RAM to FILE (to compare with a reference's dump).
+//! ramdump ROM FRAMES FILE [SP [RAM0]] (PAL=1 in the environment for a 50 Hz console): runs FRAMES frames and writes the 8 KB of system RAM to FILE (to compare with a reference's dump).
 use sms::{Config, Model, Region, Sms, Tv};
 
 fn main() {
@@ -15,7 +15,11 @@ fn main() {
     let mut m = Sms::new(Config {
         model: Model::MasterSystem,
         region: Region::Export,
-        tv: Tv::Ntsc,
+        tv: if std::env::var_os("PAL").is_some() {
+            Tv::Pal
+        } else {
+            Tv::Ntsc
+        },
         rom,
         bios: None,
     })

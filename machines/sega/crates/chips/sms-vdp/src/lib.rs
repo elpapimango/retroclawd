@@ -116,6 +116,11 @@ impl Vdp {
         )
     }
 
+    /// The border's colour now.
+    pub fn backdrop(&self) -> [u8; 3] {
+        self.colour(16 + usize::from(self.regs[7] & 15))
+    }
+
     /// Lines of the active picture now.
     pub fn height(&self) -> u16 {
         self.height

@@ -9,6 +9,7 @@
 
 pub mod cart;
 pub mod eeprom;
+pub mod lcd;
 pub mod sound;
 pub mod state;
 
@@ -222,6 +223,8 @@ pub struct System {
     pub model: Model,
     /// A Game Gear running a cartridge in Master System mode (`model` is then the Master System): see `write_io`.
     pub gg_in_sms_mode: bool,
+    /// Show a Master System mode picture shrunk as the Game Gear's screen does. The host's choice, not in a save state.
+    pub gg_lcd: bool,
     pub region: Region,
     pub tv: Tv,
     /// `$3E` (which memories are enabled) and `$3F` (the controller ports' pin directions and output levels).
@@ -257,7 +260,9 @@ impl System {
         let h = self.vdp.height();
         let (last, jump_to) = match (self.tv, h) {
             (Tv::Ntsc, 192) => (0xDA, 0xD5),
-            (Tv::Ntsc, _) => (0xEA, 0xE5),
+            (Tv::Ntsc, 224) => (0xEA, 0xE5),
+            // no jump: the counter wraps at 256 and starts again (fact V18)
+            (Tv::Ntsc, _) => (0xFF, 0x00),
             (Tv::Pal, 192) => (0xF2, 0xBA),
             (Tv::Pal, 224) => (0x102, 0xCA),
             (Tv::Pal, _) => (0x10A, 0xD2),
@@ -647,6 +652,7 @@ impl Sms {
             paddle: None,
             model: config.model,
             gg_in_sms_mode: false,
+            gg_lcd: false,
             region: config.region,
             tv: config.tv,
             gg_start: false,
@@ -854,6 +860,10 @@ impl Sms {
                 out.extend_from_slice(&rgb[(row * w + x0) * 3..(row * w + x0 + cw) * 3]);
             }
             return (cw as u32, ch as u32, out);
+        }
+        if self.sys.gg_in_sms_mode && self.sys.gg_lcd {
+            let out = lcd::shrink(h, rgb, self.sys.vdp.backdrop());
+            return (lcd::WIDTH as u32, lcd::HEIGHT as u32, out);
         }
         let mut out = rgb.to_vec();
         if let Some(p) = self.sys.phaser {

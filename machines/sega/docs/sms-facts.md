@@ -35,6 +35,9 @@ Tags: `[H]` hardware documentation as recalled (not re-checked against a page he
 - **V15 [O]** A status read sees a frame flag that rises before the clock of the read (taken as 9 clocks into the `IN`), and clears it before the interrupt can be taken. Chicago Syndicate and Monster Truck Wars poll the flag with the frame interrupt enabled and hung when the chip only caught up between instructions. The exact clock is not measured.
 - **V16 [H][O]** Game Gear link registers with no cable: port `$02` sets each line of port `$01` as output (0) or input (1) (SMS Power, Development/GearToGearCable), an output reads what was written and an open input reads high; bits 3-7 of port `$05` read back as written, its status bits 0-2 read 0. [O] Stargate waits for port `$01`, Pac-Attack for port `$05`; both hung on fixed values. `[?]` Power-on values (`$7F`, `$FF`, `$00`).
 - **V17 [O]** A Japanese Master System does not read back a TH output. Probe `scenarios/sms/th_probe.asm`: Genesis Plus GX reads 0 there, Gearsystem 1; both read 1 from an input. We read 0 like the main reference. Both also treat a cartridge without a header as Japanese, and so does `console_region = auto` for a Master System.
+- **V18 [H]** NTSC 240-line mode has no V counter jump: `$00`-`$FF`, then `$00`-`$05`. We used the 224-line table there until 2026-12-22.
+- **V19 [O]** Interrupt and counter timing (V5-V8) holds at 50 Hz and in the tall modes: `scenarios/sms/irq_variants.py`, 2026-12-22. At 192 lines, NTSC and PAL, every sample equals Genesis Plus GX 1.7.4, and Gearsystem 3.9.23 but one status byte. At 224 lines the samples equal Gearsystem's but one status byte (Genesis Plus GX stays at 192 there, V2). At 240 lines neither reference draws the mode, so only the line samples that do not depend on the height agree.
+- **G1 [H]** A Game Gear shows a Master System mode picture shrunk (SMS Power, Development/GGLCD): 8 columns go from each side, 3 pixels become 2 as `[R1 G1 B2] [R2 G3 B3]`; a 192-line picture gets 13 border lines above and below, a 224-line one loses 3 at each end, and 218 lines become 146. Option `gg_screen = lcd` (default `full`). Ours: two of every three lines are taken and one of the 146 is dropped at each end to fit 144. `[?]` The page's line rule is terse, its 146 disagrees with the 144-line screen, and no reference emulator does any of this.
 - **P1 [H]** The pause button is the NMI on the SMS; on the Game Gear start is a normal button.
 
 ## Serial EEPROM (three Game Gear baseball games)
@@ -44,6 +47,7 @@ Tags: `[H]` hardware documentation as recalled (not re-checked against a page he
 - **E3 [D]** A write takes up to four bytes; only the two low address bits count up. The bytes are stored after the stop (typically 5 ms, not modelled: the chip answers at once).
 - **E4 [?]** A new chip's contents: `$FF` here.
 - **E5 [O]** The cartridge puts the data line on bit 0 and the clock on bit 1 of `$8000`, with `$FFFC` bit 3 set; read off the writes and reads of World Series Baseball (its first byte is `address * 4 + 1` for a two-byte word, which fits E2) and seen alike in World Series Baseball '95 and Majors Pro Baseball. Bit 2 (the game sets it around reads) and other addresses of the window are not modelled. The three games are recognised by CRC-32 (`cart::EEPROM`).
+- **E6 [O]** A season survives a restart: in World Series Baseball '95 a 32-game pennant started in one run comes back from Pennant Continue in the next, with the team chosen (2026-12-22). No game was played to change the standings.
 
 ## Results (Genesis Plus GX 1.7.4, pictures at frames 120, 400 and 900, no BIOS, no input)
 
@@ -71,7 +75,8 @@ Command: `machines/sega/scenarios/sms/sweep.sh software/roms/sms 120 400 900` (G
 ## Sound and BIOS boot (2026-12-17)
 
 - **A1 [O]** Pitch: `scenarios/sms/tone_probe.asm` (channel 0, period `$0FE`) gives 440.40 Hz here and in Genesis Plus GX 1.7.4, 440.62 Hz in Gearsystem 3.9.23.
-- **A2 [O]** Level: the same tone peaks at 4165 of 32767 here (mixer `GAIN = 0.25`), 2231 in Genesis Plus GX and 7233 in Gearsystem, both with default options. The references disagree and ours lies between, so the gain stays. The noise channel was not compared.
+- **A2 [O]** Level: the same tone peaks at 4165 of 32767 here (mixer `GAIN = 0.25`), 2231 in Genesis Plus GX and 7233 in Gearsystem, both with default options. The references disagree and ours lies between, so the gain stays.
+- **A3 [O]** The noise channel's level against the tone's (`noise_probe.asm`, white noise at full volume; RMS): 0.957 here, 0.953 Genesis Plus GX, 0.950 Gearsystem (2026-12-22).
 - **B2 [O]** With the US BIOS (`--bios on --rom-bios bios_U.sms`) Sonic the Hedgehog gives the same pictures as both references at frames 30, 100, 200, 300, 400, 600 and 900. The references need their BIOS option turned on (`genesis_plus_gx_bios=enabled`, `gearsystem_bios_sms=Enabled`).
 
 ## Light Phaser (2026-12-17)
