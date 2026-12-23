@@ -24,6 +24,27 @@ Besides pause, stepping, breakpoints and watches, the debug UI takes (these came
 The debug UI listens on 127.0.0.1 only and answers `403` to a request whose `Host` is not this machine or whose `Origin`
 is not its own page, so a web site open in the same browser cannot drive it. Scripts such as `curl` need nothing extra.
 
+## The control pipe (`debug-pipe`)
+
+Drive a running `rcdd` from a shell, one command at a time. With `--headless` the machine starts stopped and moves only
+when told, so a session can be repeated exactly (no `--frames`, `--max-cycles` or `--at`: send `RUN` and `DO`).
+
+```
+rcdd zx-spectrum --firmware auto --headless --debugger debug-pipe
+rcdd ctl RUN 300
+rcdd ctl SCREENSHOT before.png
+rcdd ctl BREAK 0x8000
+rcdd ctl RUN 600
+rcdd ctl REGS
+rcdd ctl QUIT
+```
+
+`rcdd ctl HELP` lists the commands. `DO action` takes everything `--at` does (keys, mouse, disks, save states). The pipe
+is `\\.\pipe\rcdd` (then `rcdd_1` ... `rcdd_9`; `rcdd ctl --pipe rcdd_1 ...`), elsewhere `rcdd.sock` in
+`$XDG_RUNTIME_DIR` or `/tmp/rcdd-<uid>`; only your own user can use it. A request is one line of tab-separated fields;
+the answer is `OK` or `ERROR<TAB>message`, data lines, and a line with a single `.`. One client is served at a time, and
+`RUN` answers only when the machine has stopped.
+
 ## Dumps after a headless run
 
 | Option | Prints |

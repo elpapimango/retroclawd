@@ -321,6 +321,46 @@ fn execute_host_command(
             )?;
             port_breakpoint_reply(&rx)
         }
+        DebuggerHostCommand::RunFrames { frames } => {
+            send_command(&ctx.commands, DebuggerCommand::RunFrames(frames))?;
+            Ok(DebuggerHostResponse::Ack)
+        }
+        DebuggerHostCommand::Wait { until_stopped } => {
+            let (reply, rx) = std::sync::mpsc::channel();
+            send_command(
+                &ctx.commands,
+                DebuggerCommand::Wait {
+                    until_stopped,
+                    reply,
+                },
+            )?;
+            // a run of many frames takes as long as it takes: only a machine that is gone ends the wait
+            let line = rx.recv().map_err(|_| HostError::Internal)?;
+            Ok(DebuggerHostResponse::Text(line))
+        }
+        DebuggerHostCommand::Do { action } => {
+            let (reply, rx) = std::sync::mpsc::channel();
+            send_command(&ctx.commands, DebuggerCommand::Do { action, reply })?;
+            match rx.recv().map_err(|_| HostError::Internal)? {
+                Ok(text) => Ok(DebuggerHostResponse::Text(text)),
+                Err(e) => Ok(DebuggerHostResponse::Failed(e)),
+            }
+        }
+        DebuggerHostCommand::LogWrites { chips, path } => {
+            let (reply, rx) = std::sync::mpsc::channel();
+            send_command(
+                &ctx.commands,
+                DebuggerCommand::LogWrites { chips, path, reply },
+            )?;
+            match rx.recv().map_err(|_| HostError::Internal)? {
+                Ok(()) => Ok(DebuggerHostResponse::Ack),
+                Err(e) => Ok(DebuggerHostResponse::Failed(e)),
+            }
+        }
+        DebuggerHostCommand::Quit => {
+            send_command(&ctx.commands, DebuggerCommand::Quit)?;
+            Ok(DebuggerHostResponse::Ack)
+        }
         DebuggerHostCommand::ClearPortBreakpoints => {
             let (tx, rx) = std::sync::mpsc::channel();
             send_command(

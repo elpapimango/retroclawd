@@ -198,6 +198,23 @@ pub enum DebuggerHostCommand {
         on_write: bool,
     },
     ClearPortBreakpoints,
+    /// Run frames, then pause.
+    RunFrames {
+        frames: u32,
+    },
+    /// Answered with `Text`: see `DebuggerCommand::Wait`.
+    Wait {
+        until_stopped: bool,
+    },
+    /// A scripted action, answered with `Text`.
+    Do {
+        action: crate::scripted::Action,
+    },
+    LogWrites {
+        chips: Vec<String>,
+        path: Option<String>,
+    },
+    Quit,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -214,6 +231,8 @@ pub enum DebuggerHostRequest {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DebuggerHostResponse {
+    /// A request the machine refused, in its own words.
+    Failed(String),
     Ack,
     Instances(Vec<DebuggerInstanceInfo>),
     State(Box<DebuggerStateSnapshot>),

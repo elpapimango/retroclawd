@@ -8,7 +8,7 @@ use std::fmt::Write;
 /// The most one memory request prints.
 pub const MAX_DUMP_BYTES: u32 = 16 * 1024 * 1024;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Request {
     /// `[SPACE@]START:LEN`; without a space, the CPU's view.
     Memory {

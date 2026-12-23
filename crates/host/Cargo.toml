@@ -49,6 +49,9 @@ pcengine-adapter = { path = "../../machines/nec/crates/adapters/pcengine-adapter
 nes-adapter = { path = "../../machines/nintendo/crates/adapters/nes-adapter", optional = true }
 snes-adapter = { path = "../../machines/nintendo/crates/adapters/snes-adapter", optional = true }
 
+[target."cfg(unix)".dependencies]
+libc = { version = "0.2", optional = true }
+
 [features]
 default = []
 all-machines = ["home", "console", "arcade"]
@@ -73,15 +76,18 @@ nintendo = ["dep:nes-adapter", "dep:snes-adapter"]
 amiga = ["dep:amiga-adapter"]
 # Everything for developing: the debuggers and every trace/diagnostic hook in the program and the machines.
 debug = [
-    "debug-ui", "debug-gdb", "debug-log", "machine/debug", "adapter-api/debug",
+    "debug-ui", "debug-gdb", "debug-pipe", "debug-log", "machine/debug", "adapter-api/debug",
     "zx81-adapter?/debug", "c64-adapter?/debug", "c128-adapter?/debug", "vic20-adapter?/debug", "atari-8bit-adapter?/debug", "zx-spectrum-adapter?/debug", "cpc-adapter?/debug",
     "atari-st-adapter?/debug", "sega-adapter?/debug", "sms-adapter?/debug", "neogeo-adapter?/debug", "pcengine-adapter?/debug", "amiga-adapter?/debug", "nes-adapter?/debug", "snes-adapter?/debug",
 ]
 debug-ui = ["dep:tiny_http", "dep:pok"]
 debug-gdb = []
+debug-pipe = ["dep:interprocess", "dep:widestring", "dep:windows-sys", "dep:libc"]
 debug-log = ["dep:tracing-subscriber"]
 # Spans for a profiler (the app's `profiling` feature turns it on).
 profiling = []
+interprocess = ["dep:interprocess"]
+widestring = ["dep:widestring"]
 
 [build-dependencies]
 build-info = { path = "../../shared/crates/build-info" }
@@ -90,3 +96,8 @@ build-info = { path = "../../shared/crates/build-info" }
 test-adapter = { path = "../adapters/test-adapter" }
 dsk = { package = "rc-dsk", version = "0.1.1" }
 tempfile = "3"
+
+[target."cfg(windows)".dependencies]
+interprocess = { version = "2", optional = true }
+widestring = { version = "1", optional = true }
+windows-sys = { version = "0.61", optional = true, features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_System_Threading"] }

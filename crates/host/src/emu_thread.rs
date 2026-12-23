@@ -288,7 +288,10 @@ fn frame_budget(m: &HostedMachine) -> u64 {
 /// full cycle-budget stepping, but checks debugger breakpoints after each
 /// real instruction and pauses as soon as one matches.
 #[cfg(feature = "debug")]
-fn advance_one_frame_with_debugger(m: &mut HostedMachine, dbg: &mut DebuggerLink) -> u64 {
+pub(crate) fn advance_one_frame_with_debugger(
+    m: &mut HostedMachine,
+    dbg: &mut DebuggerLink,
+) -> u64 {
     dbg.begin_frame(m);
 
     let budget = frame_budget(m);
@@ -625,6 +628,11 @@ impl HostControl {
             base_dir: std::path::PathBuf::from("."),
             messages,
         }
+    }
+
+    #[cfg(feature = "debug")]
+    pub(crate) fn messages(&self) -> &Messages {
+        &self.messages
     }
 
     fn say(&self, message: impl Into<String>) {
@@ -1199,6 +1207,12 @@ fn tick(
     #[cfg(feature = "debug")]
     if let Some(dbg) = debugger.as_mut() {
         dbg.drain_commands(machine);
+        while let Some((action, reply)) = dbg.take_action() {
+            dbg.note_untracked_input();
+            let _ = reply.send(crate::scripted::perform_reporting(
+                control, &action, machine,
+            ));
+        }
     }
     #[cfg(feature = "debug")]
     let debugger_paused = debugger.as_ref().is_some_and(|d| d.is_paused());
@@ -1227,23 +1241,7 @@ fn tick(
             && !control.dialog_open
             && let Some(dbg) = debugger.as_mut()
         {
-            if dbg.take_pending_backstep() {
-                dbg.execute_backstep_instruction(m);
-            } else if dbg.take_pending_reverse_continue() {
-                dbg.execute_reverse_continue(m);
-            } else if dbg.take_pending_step_out() {
-                dbg.execute_step_out(m);
-            } else if dbg.take_pending_frame_step() {
-                dbg.execute_frame_step(m);
-            } else if let Some(target) = dbg.take_pending_run_to() {
-                dbg.execute_run_to(m, target);
-            } else if let Some(over) = dbg.take_pending_step_line() {
-                dbg.execute_step_line(m, over);
-            } else if dbg.take_pending_step_over() {
-                dbg.execute_step_over_instruction(m);
-            } else if dbg.take_pending_step() {
-                dbg.execute_step_instruction(m);
-            }
+            dbg.execute_pending(m);
         }
     } else if control.rewind_step(m) {
         // An earlier state was restored; the machine does not run this tick.
@@ -1256,6 +1254,7 @@ fn tick(
         #[cfg(feature = "debug")]
         if let Some(dbg) = debugger.as_mut() {
             advance_one_frame_with_debugger(m, dbg);
+            dbg.frame_done();
         } else {
             advance_one_frame(m, |_| false);
         }
@@ -1364,6 +1363,7 @@ fn tick(
     #[cfg(feature = "debug")]
     if let Some(dbg) = debugger.as_mut() {
         dbg.publish(machine);
+        dbg.answer_waiters(machine);
     }
 
     let total_elapsed = tick_start.elapsed();
@@ -1404,6 +1404,9 @@ pub struct EmuThreadHandle {
     pub debugger_commands: Option<DebuggerCommandSender>,
     #[cfg(feature = "debug")]
     pub debugger_state: Option<DebuggerStateHandle>,
+    /// Set when a debugger asks to end the program.
+    #[cfg(feature = "debug")]
+    pub debugger_quit: Option<Arc<AtomicBool>>,
     stop: Arc<AtomicBool>,
     join: Option<JoinHandle<()>>,
 }
@@ -1474,6 +1477,8 @@ pub fn spawn(
     let debugger_state = debugger_setup.as_ref().map(|(_, _, state)| state.clone());
     #[cfg(feature = "debug")]
     let mut debugger_link = debugger_setup.map(|(_, rx, state)| DebuggerLink::new(rx, state));
+    #[cfg(feature = "debug")]
+    let debugger_quit = debugger_link.as_ref().map(DebuggerLink::quit_flag);
 
     let thread_audio_queue = audio_queue.clone();
     let thread_frame_buffer = frame_buffer.clone();
@@ -1933,6 +1938,8 @@ pub fn spawn(
         debugger_commands,
         #[cfg(feature = "debug")]
         debugger_state,
+        #[cfg(feature = "debug")]
+        debugger_quit,
         stop,
         join: Some(join),
     }

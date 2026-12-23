@@ -8,6 +8,8 @@
 pub mod adapter_bridge;
 pub mod adapters;
 pub mod builtin_keymaps;
+#[cfg(feature = "debug-pipe")]
+pub mod debug_session;
 #[cfg(feature = "debug")]
 pub mod debug_source;
 #[cfg(feature = "debug")]
