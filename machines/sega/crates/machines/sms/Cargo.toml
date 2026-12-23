@@ -13,7 +13,7 @@ z80 = { package = "rc-z80", version = "0.1" }
 serde = { version = "1", features = ["derive"] }
 bincode = { version = "2", features = ["serde"] }
 crc32fast = "1"
-write-log = { path = "../../../../../shared/crates/write-log" }
+write-log = { path = "../../../../../shared/crates/write-log", optional = true }
 
 [features]
-debug = []
+debug = ["dep:write-log"]

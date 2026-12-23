@@ -103,6 +103,7 @@ impl Zx81 {
     }
 
     /// The video and tape circuit's state, for the debugger's dumps.
+    #[allow(clippy::type_complexity)] // name, fields, raw registers
     pub fn chip_dumps(&self) -> [(&'static str, Vec<(&'static str, u64)>); 1] {
         let (nmi_running, mic) = self.bus.debug_state();
         [(

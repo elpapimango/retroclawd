@@ -748,6 +748,7 @@ impl Snes {
 
     /// The chips for the debugger's dumps. `dma` is 8 channels of control, destination, source (3 bytes), size (2 bytes);
     /// `dsp` is its 128 registers.
+    #[allow(clippy::type_complexity)] // name, fields, raw registers
     pub fn chip_dumps(&self) -> [(&'static str, Vec<(&'static str, u64)>, Vec<u8>); 3] {
         let sys = &self.sys;
         let dma = sys

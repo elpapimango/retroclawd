@@ -448,6 +448,29 @@ fn register_snapshot(machine: &NeoGeo) -> RegisterSnapshot {
     }
 }
 
+#[cfg(feature = "debug")]
+fn z80_register_snapshot(machine: &NeoGeo) -> RegisterSnapshot {
+    let registers = machine
+        .z80
+        .registers()
+        .into_iter()
+        .map(|(name, value)| RegisterField {
+            bank: "z80".to_string(),
+            name: name.to_string(),
+            value,
+            width_bits: match name {
+                "I" | "R" | "IM" | "IFF1" | "IFF2" | "HALT" => 8,
+                _ => 16,
+            },
+        })
+        .collect();
+    RegisterSnapshot {
+        cpu_family: CpuFamily::Z80,
+        registers,
+        flags: Vec::new(),
+    }
+}
+
 fn read_memory(machine: &NeoGeo, address: u64) -> u8 {
     machine.bus.peek(address as u32)
 }
@@ -482,6 +505,17 @@ fn handle_debug_command(
         DebugCommand::GetRegisters => {
             Ok(DebugResponse::Registers(register_snapshot(&record.machine)))
         }
+        #[cfg(feature = "debug")]
+        DebugCommand::OnCpu { cpu, command } => match (cpu.as_str(), *command) {
+            ("main", command) => handle_debug_command(record, command),
+            ("z80", DebugCommand::GetRegisters) => Ok(DebugResponse::Registers(
+                z80_register_snapshot(&record.machine),
+            )),
+            ("z80", _) => Err("the Z80 answers only for its registers".to_string()),
+            (other, _) => Err(format!(
+                "unknown cpu \"{other}\" (this machine has \"main\" and \"z80\")"
+            )),
+        },
         DebugCommand::GetChipSnapshots => Ok(DebugResponse::ChipSnapshots(
             cfg!(feature = "debug")
                 .then(|| record.machine.chip_dumps())

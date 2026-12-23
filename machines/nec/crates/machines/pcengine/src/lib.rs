@@ -564,6 +564,7 @@ impl PcEngine {
     }
 
     /// The chips for the debugger's dumps.
+    #[allow(clippy::type_complexity)] // name, fields, raw registers
     pub fn chip_dumps(&self) -> [(&'static str, Vec<(&'static str, u64)>, Vec<u8>); 4] {
         let hw = &self.hw;
         let (vdc, vdc_registers) = hw.vdc.debug_dump();

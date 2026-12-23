@@ -1275,6 +1275,7 @@ impl C64 {
         &mut self.bus.write_log
     }
 
+    #[allow(clippy::type_complexity)] // name, fields, raw registers
     pub fn chip_dumps(&self) -> [ChipDump; 4] {
         let bus = &self.bus;
         let cia = |name, c: &crate::cia::Cia| -> ChipDump {

@@ -27,6 +27,7 @@ impl Genesis {
     }
 
     /// The chips for the debugger's dumps (the Mega-CD's own are not among them).
+    #[allow(clippy::type_complexity)] // name, fields, raw registers
     pub fn chip_dumps(&self) -> [(&'static str, Vec<(&'static str, u64)>, Vec<u8>); 3] {
         let (vdp, vdp_registers) = self.bus.vdp.debug_dump();
         let (ym, psg) = self.bus.sound.chips();

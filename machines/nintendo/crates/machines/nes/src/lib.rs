@@ -283,6 +283,7 @@ impl Nes {
     }
 
     /// The chips for the debugger's dumps.
+    #[allow(clippy::type_complexity)] // name, fields, raw registers
     pub fn chip_dumps(&self) -> [(&'static str, Vec<(&'static str, u64)>); 3] {
         let cart = &self.sys.cart;
         [

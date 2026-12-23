@@ -5,7 +5,7 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 
 [dependencies]
-write-log = { path = "../../../../../shared/crates/write-log" }
+write-log = { path = "../../../../../shared/crates/write-log", optional = true }
 z80 = { package = "rc-z80", version = "0.1" }
 machine = { package = "rc-machine", version = "0.1" }
 sinclair-keyboard = { path = "../../chips/sinclair-keyboard" }
@@ -22,4 +22,4 @@ bincode = { version = "2", features = ["serde"] }
 
 [features]
 # Port watch points. Off in `rcd`, on in `rcdd`.
-debug = ["machine/debug"]
+debug = ["dep:write-log", "machine/debug"]

@@ -208,6 +208,7 @@ impl ZxSpectrum {
         &mut self.bus.write_log
     }
 
+    #[allow(clippy::type_complexity)] // name, fields, raw registers
     pub fn chip_dumps(&self) -> Vec<ChipDump> {
         self.bus.chip_dumps()
     }

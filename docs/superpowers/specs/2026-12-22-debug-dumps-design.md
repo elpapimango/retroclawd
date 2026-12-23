@@ -14,8 +14,8 @@ registers, no way to see writes made in the middle of a frame. Every CPU and mac
 New ZRCP commands (it is to be removed). The wider debugging overhaul (breakpoints, #153). Logging reads.
 
 ## Constraints
-`rcd` carries no logging code; the write log is behind the `debug` feature. Dumps work in `rcd` too (`--dump-memory` is
-there today). Where `fast` mode cannot give a cycle, the log says so instead of inventing one.
+The players (`rcd`, `rcda`, `rcdc`, `rcdh`) carry no debugging code and no logging: dumps and the write log are all behind the
+`debug` feature, in `rcdd` (owner, 2026-12-22; this takes `--dump-memory` out of `rcd` too). Where `fast` mode cannot give a cycle, the log says so instead of inventing one.
 
 ## Approaches to the write log
 - **A. A hook in each machine's write path (chosen).** Exact times, sees DMA and copper writes; every machine changes.

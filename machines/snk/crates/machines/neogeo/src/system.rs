@@ -53,6 +53,7 @@ impl NeoGeo {
     }
 
     /// The chips for the debugger's dumps.
+    #[allow(clippy::type_complexity)] // name, fields, raw registers
     pub fn chip_dumps(&self) -> [(&'static str, Vec<(&'static str, u64)>, Vec<u8>); 2] {
         let l = &self.bus.lspc;
         [

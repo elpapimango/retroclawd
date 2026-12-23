@@ -1983,6 +1983,7 @@ impl Cpc {
         &mut self.bus.write_log
     }
 
+    #[allow(clippy::type_complexity)] // name, fields, raw registers
     pub fn chip_dumps(&self) -> [ChipDump; 4] {
         let bus = &self.bus;
         let (crtc, crtc_registers) = bus.crtc.debug_dump();
