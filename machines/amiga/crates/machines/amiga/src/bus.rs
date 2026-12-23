@@ -78,6 +78,12 @@ pub struct Bus {
     /// 68000 only: clocks the running instruction has taken so far, and how many of them the chip side has already been advanced by.
     pub(crate) instr_clk: u32,
     pub(crate) instr_done: u32,
+    /// Clocks the running instruction has waited for the chip bus (A500; the processor core does not know of them).
+    pub(crate) stall: u32,
+    /// Whether DMA used the colour clock run last.
+    pub(crate) cc_taken: bool,
+    /// Colour clocks the access being made has waited so far: after three a blit without priority gives one up.
+    pub(crate) cpu_waited: u32,
     /// Whether a read of INTREQR brings the chip side up to the access first (the 68000 only: its clocks are known inside the instruction).
     pub(crate) catch_up: bool,
     /// The interrupt level the CPU takes at its next instruction boundary.
@@ -361,6 +367,9 @@ impl Bus {
             frames: 0,
             instr_clk: 0,
             instr_done: 0,
+            stall: 0,
+            cc_taken: false,
+            cpu_waited: 0,
             catch_up: cfg.model != Model::A1200,
             ipl_seen: 0,
             ipl_hold: None,
@@ -614,6 +623,30 @@ impl Bus {
         seen
     }
 
+    /// The A500's processor shares the chip bus (chip and slow RAM, custom registers) with the chips, which go first (facts CW1-CW4):
+    /// runs the chip side up to the access and on to the first colour clock DMA leaves free, which is the processor's.
+    fn wait_for_slot(&mut self) {
+        if !self.catch_up || self.fast_mode {
+            return;
+        }
+        if self.instr_clk > self.instr_done {
+            self.advance(self.instr_clk - self.instr_done, false);
+            self.instr_done = self.instr_clk;
+        }
+        loop {
+            self.advance(2, false);
+            self.instr_done += 2;
+            // The bound keeps one instruction from holding the machine (a damaged state's endless blit).
+            if !self.cc_taken || self.cpu_waited >= MAX_WAIT {
+                break;
+            }
+            self.instr_clk += 2;
+            self.stall += 2;
+            self.cpu_waited += 1;
+        }
+        self.cpu_waited = 0;
+    }
+
     /// Before a read whose result depends on the chip side's time (INTREQR, DMACONR; fact P9): advances it to the clock the access reaches.
     fn catch_up_to_access(&mut self) {
         if self.catch_up {
@@ -625,6 +658,9 @@ impl Bus {
         }
     }
 }
+
+/// The most colour clocks an access waits: a frame.
+const MAX_WAIT: u32 = 227 * 313;
 
 /// Clocks into a read cycle at which the data is sampled: its end.
 const ACCESS_AT: u32 = 4;
@@ -639,10 +675,17 @@ impl M68kBus for Bus {
             return Ok(hi << 16 | lo);
         }
         let a = addr & 0xFF_FFFF;
+        let target = self.decode(a);
+        if matches!(
+            target,
+            Target::Chip(_) | Target::Slow(_) | Target::Custom(_)
+        ) {
+            self.wait_for_slot();
+        }
         if a & 0xFF_F000 == 0xDF_F000 && (a & 0x1FE == 0x01E || a & 0x1FE == 0x002) {
             self.catch_up_to_access();
         }
-        let v = match self.decode(a) {
+        let v = match target {
             Target::Rom(i) => self.rom_read(i, size),
             Target::Chip(i) => Self::ram_read(&self.chip, i & (self.chip.len() as u32 - 1), size),
             Target::Slow(i) => Self::ram_read(&self.slow, i, size),
@@ -715,11 +758,18 @@ impl M68kBus for Bus {
         if size == Size::Word {
             self.last_word = value as u16;
         }
+        let target = self.decode(a);
+        if matches!(
+            target,
+            Target::Chip(_) | Target::Slow(_) | Target::Custom(_)
+        ) {
+            self.wait_for_slot();
+        }
         // A write that starts the blitter does so in its own bus cycle (fact T11), not at the start of the instruction.
         if a & 0xFF_F000 == 0xDF_F000 && matches!(a & 0x1FE, 0x058 | 0x05E) {
             self.catch_up_to_access();
         }
-        match self.decode(a) {
+        match target {
             Target::Rom(_) => {}
             Target::Chip(i) => {
                 let m = self.chip.len() as u32 - 1;

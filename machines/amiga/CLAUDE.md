@@ -26,4 +26,7 @@ In: FMODE bitplane fetch widths 16/32/64 bits (fact A9; Workbench 3.0's hires sc
 `timing.rs`, `Bus::access_clocks` in `bus.rs`), and chip and custom accesses wait behind DMA (`slots`, filled by `chip_cycle`). `fast` keeps the flat 4 clocks
 an access. All 342 cases of `scenarios/speed_check.py --dma all` (needs `KS1200`) are within 20 % of the reference. It is a fit to some twenty loops: instructions
 no probe ran cost 2 clocks, there is no prefetch queue, the cache holds no data (self-modifying code sees the new words) and a blit without BLTPRI gives the CPU a cycle only when it uses every
-cycle of the bus (fact T12). The A500 is unchanged.
+cycle of the bus (fact T12).
+
+A500 chip bus contention (2026-12-23, #126, facts CW1-CW7): the processor waits for a free colour clock (`Bus::wait_for_slot`) and the blitter takes
+its bus cycles one by one (`blitter_cycle`); check with `scenarios/slot_check.py`. The A1200 keeps its own model above.

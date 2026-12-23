@@ -372,7 +372,8 @@ impl Amiga {
         let pc0 = self.cpu.pc();
         // where in the E clock's 20 68EC020 clocks this instruction starts, for CIA accesses
         self.bus.e_phase = (2 * self.bus.e_acc as i32 + self.half).rem_euclid(20) as u32;
-        let c = step_cpu(&mut self.cpu, &mut self.bus, &mut self.half);
+        let c = step_cpu(&mut self.cpu, &mut self.bus, &mut self.half)
+            + std::mem::take(&mut self.bus.stall);
         self.advance(c);
         if self.bus.stop.is_some() && self.bus.pc_hint == 0 {
             self.bus.pc_hint = pc0;

@@ -319,3 +319,25 @@ BLTPRI makes the CPU wait only when it uses every cycle (fact T12).
 
 **CT6, CIA accesses** (`[O]`, the `cia read` rows): a CIA byte or word access ends on an E clock edge (every 20 68EC020 clocks) at least 30 clocks after
 it starts; a longword takes 40 more. The 30 is a fit: any value from 29 to 38 meets the cached loops.
+
+## A500 chip bus contention (2026-12-23, #126)
+
+`scenarios/slot_check.py` (Kickstart 1.3, PUAE `A500`): `body; dbf` loops timed with CIA-A timer A, in 68000 clocks an iteration. The model
+here has no wait states on the A500; 88 of 169 cases are within 5 % of the reference. All numbers are the reference's `[O]`.
+
+| # | Observation |
+|---|---|
+| CW1 | With DMA off, chip, slow and fast RAM and custom registers cost what the 68000 takes without waits (the model agrees) |
+| CW2 | Fast RAM is never slowed, by bitplanes or by a blit. Custom registers are slowed like chip RAM, also when the code runs in fast RAM (`move.w $dff002`: 26 off, 27-30 under lores 4-6 planes, 73 under hires 4) |
+| CW3 | Slow RAM (`$C00000`) behaves exactly as chip RAM in every case measured |
+| CW4 | Bitplane DMA, code and data in chip RAM, against DMA off: lores 4 planes +4 %, 5 planes +23 %, 6 planes +52 %, hires 4 planes 2.4 times (`nop x8` 42.1, 43.7, 51.6, 63.8, 102.0). Loops that spend their time in internal cycles lose less (`mulu.w` +15 % at 6 planes). The loops start at line $40 and run inside the display window |
+| CW5 | A blit using only D, without BLTPRI, costs the processor 6 %; A to D and ABCD 2.4 times (`nop x8` 42.1 to 102.5), `mulu.w` 35 % |
+| CW6 | With BLTPRI and a blit that uses every cycle (A to D), the instruction after the write to BLTSIZE is not reached before the blit ends; a D-only blit with BLTPRI costs the same as without |
+| CW7 | A line blit of 16, 64, 256 and 1000 pixels is busy for about 180, 570, 2140 and 8210 clocks, the start and the `btst` poll loop from fast RAM included; the model is within 6 % (190, 580, 2110, 8050) |
+
+Since 2026-12-23 the model follows CW1-CW6 (A500 and A500 Plus, `accurate` mode): an access to chip RAM, slow RAM or a custom register waits for
+a colour clock DMA leaves free, and the blitter takes one cycle for each enabled channel out of the per-word count of T3 (a line pixel: two of four).
+A cycle it cannot take (display DMA has it, or the processor has waited three colour clocks and BLTPRI is clear) makes the blit end one later.
+168 of the 169 cases of `slot_check.py` are within 5 % (`line 16 pixels` is one timer step off). With the processor's poll of DMACONR now waiting
+for its slot, p66 needs 8 clocks, not 4, on top of T3 for a blit with no free cycle (A with C or D); 42 of its 48 edges equal the reference's and 6
+are one 4-clock step early.

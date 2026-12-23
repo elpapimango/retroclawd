@@ -27,3 +27,13 @@ Same host, Kickstart 3.1, `accurate`; "before" is `master` at 9ad54bc (flat 4 cl
 
 About 17 % slower, over the 10 % the design allowed: cached code now runs at its real speed, so a frame holds 37 % more instructions.
 `accurate` stays the default (it already was, with exact blit and disk timing, which `fast` drops); `--execution-mode fast` gives most of the time back.
+
+## A500 chip bus contention (2026-12-23, #126)
+
+`amiga-probe`, 3000 frames at the insert-disk screen, Kickstart 1.3, `accurate`, same host, three runs each.
+
+| Build | Time |
+|---|---|
+| before (no wait states) | 13.4 s |
+| processor waits for a free slot | 14.0-14.1 s |
+| and the blitter takes its cycles one by one | 14.3-14.5 s |
