@@ -73,6 +73,11 @@ pub const CANVAS_H_NTSC: usize = 242;
 pub const CANVAS_Y0_NTSC: usize = 21;
 
 impl Amiga {
+    #[cfg(feature = "debug")]
+    pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
+        &mut self.bus.write_log
+    }
+
     /// The chips for the debugger's dumps. `registers` of `custom` are the last words written to the stored-only registers, by
     /// word offset.
     pub fn chip_dumps(&self) -> [(&'static str, Vec<(&'static str, u64)>, Vec<u8>); 3] {

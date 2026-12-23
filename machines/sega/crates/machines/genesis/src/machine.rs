@@ -21,6 +21,11 @@ pub struct Genesis {
 }
 
 impl Genesis {
+    #[cfg(feature = "debug")]
+    pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
+        &mut self.bus.sound.write_log
+    }
+
     /// The chips for the debugger's dumps (the Mega-CD's own are not among them).
     pub fn chip_dumps(&self) -> [(&'static str, Vec<(&'static str, u64)>, Vec<u8>); 3] {
         let (vdp, vdp_registers) = self.bus.vdp.debug_dump();
@@ -325,7 +330,17 @@ impl Machine for Genesis {
         self.bus.vdp.set_fifo_stalls(self.bus.exact);
         self.bus.io = loaded.io;
         self.bus.z80 = loaded.z80;
+        #[cfg(feature = "debug")]
+        let (write_log, log_lines) = (
+            std::mem::take(&mut self.bus.sound.write_log),
+            self.bus.sound.log_lines,
+        );
         self.bus.sound = loaded.sound;
+        #[cfg(feature = "debug")]
+        {
+            self.bus.sound.write_log = write_log;
+            self.bus.sound.log_lines = log_lines;
+        }
         self.bus.cart.adopt(loaded.cart);
         self.bus.tmss.adopt(loaded.tmss);
         self.bus.take_stop();

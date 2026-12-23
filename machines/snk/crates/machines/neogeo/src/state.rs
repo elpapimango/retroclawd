@@ -126,6 +126,10 @@ pub fn load(m: &mut NeoGeo, bytes: &[u8]) -> Result<(), String> {
     bus.sound.v_a = std::mem::take(&mut old.sound.v_a);
     bus.sound.v_b = std::mem::take(&mut old.sound.v_b);
     bus.lenient = old.lenient;
+    #[cfg(feature = "debug")]
+    {
+        bus.write_log = std::mem::take(&mut m.bus.write_log);
+    }
     m.bus = bus;
     m.cpu = p.cpu;
     m.z80 = p.z80;

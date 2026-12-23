@@ -47,6 +47,11 @@ pub struct NeoGeo {
 }
 
 impl NeoGeo {
+    #[cfg(feature = "debug")]
+    pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
+        &mut self.bus.write_log
+    }
+
     /// The chips for the debugger's dumps.
     pub fn chip_dumps(&self) -> [(&'static str, Vec<(&'static str, u64)>, Vec<u8>); 2] {
         let l = &self.bus.lspc;

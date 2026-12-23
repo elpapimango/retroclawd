@@ -11,6 +11,7 @@ mod expansion;
 mod io;
 mod machine;
 mod sound;
+pub use sound::LOG_CHIPS;
 mod state;
 mod tmss;
 mod z80bus;

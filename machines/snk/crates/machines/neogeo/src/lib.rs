@@ -60,8 +60,18 @@ fn swap_words(data: &mut [u8]) {
 
 /// What the 68000 sees. The cartridge's P ROM is `p`. A save state holds all of it except the BIOS, the board kind and the
 /// debugging logs (the program ROM is kept: Metal Slug 4 writes into it).
+/// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
+pub const LOG_CHIPS: [&str; 2] = ["lspc", "ym2610"];
+#[cfg(feature = "debug")]
+const LOG_LSPC: u8 = 0;
+#[cfg(feature = "debug")]
+const LOG_YM2610: u8 = 1;
+
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Bus {
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub write_log: write_log::WriteLog,
     #[serde(skip)]
     pub bios: std::sync::Arc<Vec<u8>>,
     pub p: std::sync::Arc<Vec<u8>>,
@@ -146,11 +156,24 @@ pub struct Bus {
 }
 
 impl Bus {
+    #[cfg(feature = "debug")]
+    fn log_write(&mut self, chip: u8, address: u32, value: u32) {
+        self.write_log.push(
+            chip,
+            ((self.clock / LINE_CLOCKS) % FRAME_LINES) as u16,
+            Some((self.clock % LINE_CLOCKS) as u32),
+            address,
+            value,
+        );
+    }
+
     /// `bios` and `p` are the files as the sets store them: each 16-bit word byte-swapped (fact N10).
     pub fn new(mut bios: Vec<u8>, mut p: Vec<u8>, sm1: Vec<u8>, m1: Vec<u8>) -> Bus {
         swap_words(&mut bios);
         swap_words(&mut p);
         Bus {
+            #[cfg(feature = "debug")]
+            write_log: write_log::WriteLog::default(),
             bios: bios.into(),
             p: p.into(),
             work: vec![0; WORK_RAM],
@@ -545,6 +568,8 @@ impl Bus {
     }
 
     fn lspc_write(&mut self, reg: u32, v: u16) -> bool {
+        #[cfg(feature = "debug")]
+        self.log_write(LOG_LSPC, 0x3C_0000 + reg, v.into());
         if reg == 0xC {
             // REG_IRQACK: bit 0 clears the reset interrupt, bit 1 the timer's, bit 2 the vertical blank's (fact N21)
             self.irq &= !(v as u8 & 7);
@@ -727,6 +752,17 @@ impl machine::Bus for Bus {
     }
 
     fn write_io(&mut self, port: u16, val: u8) {
+        // ports 5 and 7 are the sound chip's data: the address is the register, with its bank in bit 8
+        #[cfg(feature = "debug")]
+        if let p @ (0x05 | 0x07) = port & 0xFF {
+            let pair = (p >> 1) & 1;
+            let register = self.sound.selected_register(pair.into());
+            self.log_write(
+                LOG_YM2610,
+                u32::from(pair) << 8 | u32::from(register),
+                val.into(),
+            );
+        }
         self.sound.write_io(port, val);
     }
 }

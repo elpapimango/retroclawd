@@ -6,6 +6,7 @@ license = "GPL-3.0-or-later"
 description = "Neo Geo (MVS/AES cartridge) machine: the 68000's bus"
 
 [dependencies]
+write-log = { path = "../../../../../shared/crates/write-log" }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 m68k = { package = "rc-m68k", version = "0.4" }
 machine = { package = "rc-machine", version = "0.1" }
@@ -17,3 +18,6 @@ bincode = { version = "2", features = ["serde"] }
 crc32fast = "1"
 
 [dev-dependencies]
+
+[features]
+debug = []

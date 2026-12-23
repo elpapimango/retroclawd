@@ -182,6 +182,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha1",
+ "write-log",
 ]
 
 [[package]]
@@ -3239,6 +3240,7 @@ dependencies = [
  "serde",
  "sn76489",
  "vdp",
+ "write-log",
  "ym2612",
 ]
 
@@ -4338,6 +4340,7 @@ dependencies = [
  "rc-machine",
  "rc-z80",
  "serde",
+ "write-log",
  "ym2610",
  "zip",
 ]

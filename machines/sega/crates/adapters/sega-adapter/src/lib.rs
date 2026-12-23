@@ -916,6 +916,22 @@ fn handle_debug_command(
                 })
                 .collect(),
         )),
+        #[cfg(feature = "debug")]
+        DebugCommand::SetWriteLog { chips } => {
+            record
+                .machine
+                .write_log_mut()
+                .enable(&genesis::LOG_CHIPS, &chips)?;
+            Ok(DebugResponse::Ack)
+        }
+        #[cfg(feature = "debug")]
+        DebugCommand::TakeWriteLog => Ok(DebugResponse::WriteLog(
+            record.machine.write_log_mut().take(),
+        )),
+        #[cfg(feature = "debug")]
+        DebugCommand::WriteLogChips => Ok(DebugResponse::Names(
+            genesis::LOG_CHIPS.map(str::to_string).to_vec(),
+        )),
         DebugCommand::GetAddressSpaces => Ok(DebugResponse::AddressSpaces(vec![
             AddressSpaceInfo {
                 name: "main".to_string(),

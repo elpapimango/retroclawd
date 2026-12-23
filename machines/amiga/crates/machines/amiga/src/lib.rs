@@ -5,6 +5,7 @@ pub mod adf;
 pub mod autoconfig;
 pub mod blitter;
 pub mod bus;
+pub use bus::LOG_CHIPS;
 pub mod config;
 pub mod custom;
 pub mod diskdma;
