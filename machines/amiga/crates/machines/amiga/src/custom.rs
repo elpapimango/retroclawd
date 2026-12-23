@@ -323,12 +323,13 @@ impl Bus {
             self.blitter.run_area(&mut self.chip, wd, h)
         };
         // 7.09 MHz clocks to colour clocks; at least one so the busy flag is seen (fact T2).
-        // Area blits stay busy a little longer than the per-word count: 4 clocks, 8 when only one of C and D (or none) is used (fact T11, probe p66; the A1200 is not measured).
+        // Area blits stay busy a little longer than the per-word count: 4 clocks, 8 when only one of C and D (or none) is used,
+        // or when no cycle is free (A with C or D), where the processor's poll waits for its slot (fact T11, probe p66).
+        let channels = self.blitter.con0 & 0x0F00;
+        let full = channels & 0x0800 != 0 && channels & 0x0300 != 0;
         let extra = if self.blitter.line_mode() || !self.catch_up {
             0
-        } else if self.blitter.con0 & 0x0F00 == 0
-            || matches!(self.blitter.con0 & 0x0F00, 0x0100 | 0x0200)
-        {
+        } else if full || matches!(channels, 0 | 0x0100 | 0x0200) {
             8
         } else {
             4
@@ -339,6 +340,32 @@ impl Bus {
             u64::from((clocks + extra) / 2).max(1)
         };
         self.blit_end = Some(self.cc_total + busy);
+    }
+
+    /// The A500 blitter's part of a colour clock (facts T3, CW5, CW6): `taken` says whether other DMA used it, and the answer
+    /// whether it is used now. Each word takes `total` colour clocks of which the last `used` are bus cycles (one for each
+    /// channel; a line pixel: two of four, every other one). A blit that cannot go on ends a colour clock later.
+    fn blitter_cycle(&mut self, taken: bool) -> bool {
+        let Some(end) = self.blit_end else {
+            return taken;
+        };
+        let con0 = self.blitter.con0;
+        // colour clocks still to come, this one included
+        let left = end.saturating_sub(self.cc_total).saturating_add(1);
+        let uses = if self.blitter.line_mode() {
+            left % 2 == 1
+        } else {
+            let used = u64::from((con0 & 0x0F00).count_ones());
+            let total = 2 + u64::from(con0 & 0x0400 != 0) + u64::from(con0 & 0x0300 == 0x0300);
+            (left - 1) % total < used
+        };
+        let yields =
+            uses && self.cpu_waited >= 3 && !self.dmacon.enabled(agnus::dmacon::bit::BLTPRI);
+        if taken || yields {
+            self.blit_end = Some(end.saturating_add(1));
+            return taken;
+        }
+        uses
     }
 
     /// One colour clock of the chip set: the beam is at `(vpos, hpos)` (before it advances).
@@ -476,8 +503,12 @@ impl Bus {
                 }
             }
         }
-        // a blit with priority leaves the CPU no cycle
-        taken |= self.blit_end.is_some() && self.dmacon.enabled(agnus::dmacon::bit::BLTPRI);
+        if self.catch_up && !self.fast_mode {
+            taken = self.blitter_cycle(taken);
+        } else {
+            // a blit with priority leaves the A1200's processor no cycle
+            taken |= self.blit_end.is_some() && self.dmacon.enabled(agnus::dmacon::bit::BLTPRI);
+        }
         self.cc_taken = taken;
         if taken {
             let h = usize::from(hpos);

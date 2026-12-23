@@ -82,6 +82,8 @@ pub struct Bus {
     pub(crate) stall: u32,
     /// Whether DMA used the colour clock run last.
     pub(crate) cc_taken: bool,
+    /// Colour clocks the access being made has waited so far: after three a blit without priority gives one up.
+    pub(crate) cpu_waited: u32,
     /// Whether a read of INTREQR brings the chip side up to the access first (the 68000 only: its clocks are known inside the instruction).
     pub(crate) catch_up: bool,
     /// The interrupt level the CPU takes at its next instruction boundary.
@@ -367,6 +369,7 @@ impl Bus {
             instr_done: 0,
             stall: 0,
             cc_taken: false,
+            cpu_waited: 0,
             catch_up: cfg.model != Model::A1200,
             ipl_seen: 0,
             ipl_hold: None,
@@ -633,12 +636,15 @@ impl Bus {
         loop {
             self.advance(2, false);
             self.instr_done += 2;
-            if !self.cc_taken {
+            // The bound keeps one instruction from holding the machine (a damaged state's endless blit).
+            if !self.cc_taken || self.cpu_waited >= MAX_WAIT {
                 break;
             }
             self.instr_clk += 2;
             self.stall += 2;
+            self.cpu_waited += 1;
         }
+        self.cpu_waited = 0;
     }
 
     /// Before a read whose result depends on the chip side's time (INTREQR, DMACONR; fact P9): advances it to the clock the access reaches.
@@ -652,6 +658,9 @@ impl Bus {
         }
     }
 }
+
+/// The most colour clocks an access waits: a frame.
+const MAX_WAIT: u32 = 227 * 313;
 
 /// Clocks into a read cycle at which the data is sampled: its end.
 const ACCESS_AT: u32 = 4;

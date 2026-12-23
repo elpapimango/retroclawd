@@ -334,3 +334,10 @@ here has no wait states on the A500; 88 of 169 cases are within 5 % of the refer
 | CW5 | A blit using only D, without BLTPRI, costs the processor 6 %; A to D and ABCD 2.4 times (`nop x8` 42.1 to 102.5), `mulu.w` 35 % |
 | CW6 | With BLTPRI and a blit that uses every cycle (A to D), the instruction after the write to BLTSIZE is not reached before the blit ends; a D-only blit with BLTPRI costs the same as without |
 | CW7 | A line blit of 16, 64, 256 and 1000 pixels is busy for about 180, 570, 2140 and 8210 clocks, the start and the `btst` poll loop from fast RAM included; the model is within 6 % (190, 580, 2110, 8050) |
+
+Since 2026-12-23 the model follows CW1-CW6 (A500 and A500 Plus, `accurate` mode): an access to chip RAM, slow RAM or a custom register waits for
+a colour clock DMA leaves free, and the blitter takes one cycle for each enabled channel out of the per-word count of T3 (a line pixel: two of four).
+A cycle it cannot take (display DMA has it, or the processor has waited three colour clocks and BLTPRI is clear) makes the blit end one later.
+168 of the 169 cases of `slot_check.py` are within 5 % (`line 16 pixels` is one timer step off). With the processor's poll of DMACONR now waiting
+for its slot, p66 needs 8 clocks, not 4, on top of T3 for a blit with no free cycle (A with C or D); 42 of its 48 edges equal the reference's and 6
+are one 4-clock step early.
