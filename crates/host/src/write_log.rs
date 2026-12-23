@@ -46,10 +46,11 @@ impl WriteLogSink {
             for e in &entries {
                 let chip = self.chips.get(usize::from(e.chip)).map_or("?", |c| c);
                 let cycle = e.cycle.map_or_else(|| "-".to_string(), |c| c.to_string());
+                let line = e.line.map_or_else(|| "-".to_string(), |l| l.to_string());
                 writeln!(
                     out,
-                    "{frame} {} {cycle} {chip} {:04X} {:02X}",
-                    e.line, e.address, e.value
+                    "{frame} {line} {cycle} {chip} {:04X} {:02X}",
+                    e.address, e.value
                 )?;
             }
             out.flush()

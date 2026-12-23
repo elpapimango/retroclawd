@@ -10,7 +10,8 @@ const CAPACITY: usize = 1 << 20;
 pub struct Entry {
     /// The chip, as an index into the machine's chip names.
     pub chip: u8,
-    pub line: u16,
+    /// The raster line; `None` where the machine cannot say.
+    pub line: Option<u16>,
     /// The position within the line, in the unit the machine documents; `None` where it cannot say.
     pub cycle: Option<u32>,
     pub address: u32,
@@ -50,11 +51,18 @@ impl WriteLog {
     }
 
     #[inline]
-    pub fn push(&mut self, chip: u8, line: u16, cycle: Option<u32>, address: u32, value: u32) {
+    pub fn push(
+        &mut self,
+        chip: u8,
+        line: impl Into<Option<u16>>,
+        cycle: Option<u32>,
+        address: u32,
+        value: u32,
+    ) {
         if self.wants(chip) && self.entries.len() < CAPACITY {
             self.entries.push(Entry {
                 chip,
-                line,
+                line: line.into(),
                 cycle,
                 address,
                 value,

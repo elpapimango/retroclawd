@@ -758,6 +758,6 @@ fn a_vdp_write_is_logged_with_its_line() {
     assert!(
         entries
             .iter()
-            .all(|e| e.chip == 0 && e.line == 159 && e.cycle.is_some())
+            .all(|e| e.chip == 0 && e.line == Some(159) && e.cycle.is_some())
     );
 }

@@ -164,8 +164,27 @@ pub(crate) enum VideoEventKind {
     HScroll(u8),
 }
 
+/// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
+pub const LOG_CHIPS: [&str; 7] = ["crtc", "gate-array", "ppi", "psg", "paging", "fdc", "asic"];
+#[cfg(feature = "debug")]
+const LOG_CRTC: u8 = 0;
+#[cfg(feature = "debug")]
+const LOG_GATE_ARRAY: u8 = 1;
+#[cfg(feature = "debug")]
+const LOG_PPI: u8 = 2;
+#[cfg(feature = "debug")]
+const LOG_PSG: u8 = 3;
+#[cfg(feature = "debug")]
+const LOG_PAGING: u8 = 4;
+#[cfg(feature = "debug")]
+const LOG_FDC: u8 = 5;
+#[cfg(feature = "debug")]
+const LOG_ASIC: u8 = 6;
+
 #[derive(Clone)]
 pub struct CpcBus {
+    #[cfg(feature = "debug")]
+    pub write_log: write_log::WriteLog,
     model: Model,
     ram: Vec<u8>,
     lower_rom: Vec<u8>,
@@ -299,6 +318,32 @@ pub struct CpcBus {
 }
 
 impl CpcBus {
+    /// The line is the CRTC's line of the frame, the cycle its character counter.
+    #[cfg(feature = "debug")]
+    fn log_write(&mut self, chip: u8, address: u16, value: u8) {
+        let (line, cycle) = self.crtc.beam();
+        self.write_log
+            .push(chip, line, Some(cycle), address.into(), value.into());
+    }
+
+    #[cfg(feature = "debug")]
+    fn log_port(&mut self, port: u16, value: u8) {
+        for (chip, hit) in [
+            (LOG_GATE_ARRAY, port & 0xC000 == 0x4000),
+            (
+                LOG_PAGING,
+                (port & 0x8000 == 0 && value >> 6 == 0b11) || port & 0x2000 == 0,
+            ),
+            (LOG_CRTC, port & 0x4000 == 0 && port & 0x0300 <= 0x0100),
+            (LOG_PPI, port & 0x0800 == 0),
+            (LOG_FDC, self.fdc.is_some() && port & 0x0480 == 0),
+        ] {
+            if hit {
+                self.log_write(chip, port, value);
+            }
+        }
+    }
+
     /// `image`: the classic-shaped combined firmware ROM for every model
     /// with `Model::has_internal_rom()`, or (GX4000 only) the mandatory
     /// cartridge image, already size-validated by `Cpc::new`.
@@ -361,6 +406,8 @@ impl CpcBus {
             memory_write_blocks: [0; MEMORY_ACTIVITY_BLOCKS],
             io_reads_total: 0,
             io_writes_total: 0,
+            #[cfg(feature = "debug")]
+            write_log: write_log::WriteLog::default(),
             tape_port_reads: 0,
             tape_control_writes: 0,
             tape_motor_toggles: 0,
@@ -485,6 +532,8 @@ impl CpcBus {
             }
             0b10 => {
                 let v = self.psg_bus_value();
+                #[cfg(feature = "debug")]
+                self.log_write(LOG_PSG, self.ay.selected_register().into(), v);
                 self.ay.write(v);
             }
             0b11 => {
@@ -1716,6 +1765,8 @@ impl Bus for CpcBus {
         self.record_memory_write(addr);
         self.last_bus_byte = val;
         if self.asic_register_write(addr, val) {
+            #[cfg(feature = "debug")]
+            self.log_write(LOG_ASIC, addr, val);
             return;
         }
         let index = self.ram_index(addr);
@@ -1726,6 +1777,8 @@ impl Bus for CpcBus {
     /// deliberately independent: one OUT can reach several devices.
     fn write_io(&mut self, port: u16, val: u8) {
         self.io_writes_total = self.io_writes_total.saturating_add(1);
+        #[cfg(feature = "debug")]
+        self.log_port(port, val);
 
         // Gate Array: A15=0, A14=1.
         if port & 0xC000 == 0x4000 {
@@ -1925,6 +1978,11 @@ pub struct Cpc {
 pub type ChipDump = (&'static str, Vec<(&'static str, u64)>, Vec<u8>);
 
 impl Cpc {
+    #[cfg(feature = "debug")]
+    pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
+        &mut self.bus.write_log
+    }
+
     pub fn chip_dumps(&self) -> [ChipDump; 4] {
         let bus = &self.bus;
         let (crtc, crtc_registers) = bus.crtc.debug_dump();
@@ -4772,5 +4830,22 @@ pub(crate) mod tests {
         assert!(cpc.bus.gate_array.interrupt_line());
         cpc.bus.write(0x6800, 100);
         assert!(!cpc.bus.gate_array.interrupt_line());
+    }
+}
+
+#[cfg(all(test, feature = "debug"))]
+mod write_log_tests {
+    use super::*;
+
+    #[test]
+    fn a_gate_array_write_is_logged() {
+        let mut bus = CpcBus::new(vec![0; 0xC000], Model::Cpc6128);
+        bus.write_log
+            .enable(&LOG_CHIPS, &["gate-array".to_string()])
+            .unwrap();
+        bus.write_io(0x7F00, 0x84);
+        let entries = bus.write_log.take();
+        assert_eq!(entries.len(), 1);
+        assert_eq!((entries[0].address, entries[0].value), (0x7F00, 0x84));
     }
 }

@@ -1,6 +1,7 @@
 mod amx_mouse;
 mod asic;
 mod bus;
+pub use bus::LOG_CHIPS;
 mod crtc;
 mod gate_array;
 mod keyboard;

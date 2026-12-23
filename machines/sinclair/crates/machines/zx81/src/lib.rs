@@ -1,4 +1,5 @@
 mod bus;
+pub use bus::LOG_CHIPS;
 mod keyboard;
 mod save_state;
 pub mod tape;
@@ -96,6 +97,11 @@ const LOAD_DONE: u16 = 0x0207;
 const FILE_ORG: u16 = 0x4009;
 
 impl Zx81 {
+    #[cfg(feature = "debug")]
+    pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
+        &mut self.bus.write_log
+    }
+
     /// The video and tape circuit's state, for the debugger's dumps.
     pub fn chip_dumps(&self) -> [(&'static str, Vec<(&'static str, u64)>); 1] {
         let (nmi_running, mic) = self.bus.debug_state();

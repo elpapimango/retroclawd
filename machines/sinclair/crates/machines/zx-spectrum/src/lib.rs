@@ -1,4 +1,5 @@
 mod bus;
+pub use bus::LOG_CHIPS;
 pub mod dac;
 mod ide;
 mod keyboard;
@@ -202,6 +203,11 @@ pub struct ZxSpectrum {
 }
 
 impl ZxSpectrum {
+    #[cfg(feature = "debug")]
+    pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
+        &mut self.bus.write_log
+    }
+
     pub fn chip_dumps(&self) -> Vec<ChipDump> {
         self.bus.chip_dumps()
     }

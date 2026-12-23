@@ -221,7 +221,20 @@ enum Memory {
 /// the same port range for the ULA's border color (bits 0-2 of the written
 /// value) -- real hardware also uses bits 3/4 here for the MIC/speaker
 /// output, not modeled (no sound yet).
+/// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
+pub const LOG_CHIPS: [&str; 4] = ["ula", "ay", "paging", "ulaplus"];
+#[cfg(feature = "debug")]
+const LOG_ULA: u8 = 0;
+#[cfg(feature = "debug")]
+const LOG_AY: u8 = 1;
+#[cfg(feature = "debug")]
+const LOG_PAGING: u8 = 2;
+#[cfg(feature = "debug")]
+const LOG_ULAPLUS: u8 = 3;
+
 pub(crate) struct ZxSpectrumBus {
+    #[cfg(feature = "debug")]
+    pub write_log: write_log::WriteLog,
     memory: Memory,
     /// Debugger port breakpoints (see `machine::PortWatcher`); not saved in states.
     pub(crate) port_watch: machine::PortWatcher,
@@ -398,6 +411,40 @@ const CONTENTION_2A3: ContentionProfile = ContentionProfile {
 const CONTENDED_SCREEN_LINES: u32 = 192;
 
 impl ZxSpectrumBus {
+    /// The line is counted from the frame's start, the cycle is the T-state within it.
+    #[cfg(feature = "debug")]
+    fn log_port(&mut self, port: u16, value: u8) {
+        let period = if matches!(self.memory, Memory::Flat(_)) {
+            224
+        } else {
+            228
+        };
+        let (line, cycle) = (
+            (self.frame_tstate / period) as u16,
+            self.frame_tstate % period,
+        );
+        let ulaplus = self.ulaplus.is_some()
+            && (port == crate::ulaplus::REGISTER_PORT || port == crate::ulaplus::DATA_PORT);
+        let paging = match &self.memory {
+            Memory::Flat(_) => false,
+            _ => port & 0x8002 == 0 || port & 0xF002 == 0x1000,
+        };
+        for (chip, hit) in [
+            (LOG_ULA, port & 0x0001 == 0),
+            (
+                LOG_AY,
+                self.ay.is_some() && matches!(port & 0xC002, 0xC000 | 0x8000),
+            ),
+            (LOG_PAGING, paging),
+            (LOG_ULAPLUS, ulaplus),
+        ] {
+            if hit {
+                self.write_log
+                    .push(chip, line, Some(cycle), port.into(), value.into());
+            }
+        }
+    }
+
     pub(crate) fn chip_dumps(&self) -> Vec<crate::ChipDump> {
         let mut chips: Vec<crate::ChipDump> = vec![(
             "ula",
@@ -483,6 +530,8 @@ impl ZxSpectrumBus {
             }),
             pristine_disks: [None, None],
             frame_tstate: 0,
+            #[cfg(feature = "debug")]
+            write_log: write_log::WriteLog::default(),
             kempston: 0,
             fuller: 0xFF,
             mouse_x: 0,
@@ -1603,6 +1652,8 @@ impl Bus for ZxSpectrumBus {
     }
 
     fn write_io(&mut self, port: u16, val: u8) {
+        #[cfg(feature = "debug")]
+        self.log_port(port, val);
         if let Some(dac) = &mut self.dac {
             dac.write(port, val);
         }
@@ -2897,5 +2948,27 @@ mod contention_tests {
         floating_bus_returns_idle_high_before_the_screen_drawing_window_starts();
         floating_bus_returns_the_current_cells_bitmap_and_attribute_bytes();
         floating_bus_returns_idle_high_once_past_the_screen_drawing_window();
+    }
+}
+
+#[cfg(all(test, feature = "debug"))]
+mod write_log_tests {
+    use super::*;
+
+    #[test]
+    fn a_border_write_is_logged_with_its_line_and_tstate() {
+        let mut bus = ZxSpectrumBus::new(Model::Spectrum48, vec![0u8; crate::ROM_SIZE]);
+        bus.write_log
+            .enable(&LOG_CHIPS, &["ula".to_string()])
+            .unwrap();
+        bus.set_frame_tstate_raw(224 * 3 + 7);
+        bus.write_io(0x00FE, 2);
+        let entries = bus.write_log.take();
+        assert_eq!(entries.len(), 1);
+        let e = entries[0];
+        assert_eq!(
+            (e.line, e.cycle, e.address, e.value),
+            (Some(3), Some(7), 0xFE, 2)
+        );
     }
 }

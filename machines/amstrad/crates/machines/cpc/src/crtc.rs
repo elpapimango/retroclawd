@@ -290,6 +290,12 @@ impl Default for Crtc {
 }
 
 impl Crtc {
+    /// The line of the frame and the character within it.
+    #[cfg(feature = "debug")]
+    pub(crate) fn beam(&self) -> (u16, u32) {
+        (self.frame_line, self.horizontal_counter.into())
+    }
+
     #[cfg(test)]
     pub fn new() -> Self {
         Self::default()

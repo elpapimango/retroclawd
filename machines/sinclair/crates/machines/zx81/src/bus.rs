@@ -26,8 +26,15 @@ use crate::keyboard::Zx81Key;
 /// sees `0x4000-0x7FFF`. RAM packs of 16K, 32K and 48K continue upward from
 /// `0x4000`; a 56K pack replaces the shadow ROM and starts at `0x2000`.
 /// Writes to a ROM cell are dropped.
+/// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
+pub const LOG_CHIPS: [&str; 1] = ["ula"];
+#[cfg(feature = "debug")]
+const LOG_ULA: u8 = 0;
+
 #[derive(Clone)]
 pub(crate) struct Zx81Bus {
+    #[cfg(feature = "debug")]
+    pub write_log: write_log::WriteLog,
     rom: Vec<u8>,
     ram: Vec<u8>,
     ram_start: u16,
@@ -66,6 +73,8 @@ impl Zx81Bus {
     /// `rom` is the 8K image; `ram_kb` the installed RAM (1, 2, 16, 32, 48 or 56).
     pub(crate) fn new(rom: Vec<u8>, ram_kb: usize) -> Self {
         Self {
+            #[cfg(feature = "debug")]
+            write_log: write_log::WriteLog::default(),
             rom,
             ram: vec![0; ram_kb * 1024],
             ram_start: if ram_kb == 56 { 0x2000 } else { 0x4000 },
@@ -291,6 +300,10 @@ impl Bus for Zx81Bus {
     /// generator off ("ZX80/ZX81 I/O Ports"). The generator itself is controlled by port `0xFD` (off) and `0xFE`
     /// (on); a write to `0xFF`, which `SAVE` makes for every pulse, leaves it alone.
     fn write_io(&mut self, port: u16, _val: u8) {
+        // the ZX81 has no raster position to give: its picture is made by the program
+        #[cfg(feature = "debug")]
+        self.write_log
+            .push(LOG_ULA, None, None, port.into(), _val.into());
         if !self.nmi_generator_running {
             self.set_mic(true);
         }
