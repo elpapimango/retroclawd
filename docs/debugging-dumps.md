@@ -1,7 +1,7 @@
 # Memory, register and register-write dumps (`rcdd`)
 
-Every machine takes the same options. All of this is in the debug build only. The player `rcd` keeps just
-`--dump-memory START:LEN` (one range, hex start, the CPU's view), as before.
+Every machine takes the same options. All of this is in `rcdd` only: the players (`rcd`, `rcda`, `rcdc`, `rcdh`) have none
+of it. They run the same emulation code, so a problem seen in a player is looked into with `rcdd`.
 
 ## Dumps after a headless run
 
