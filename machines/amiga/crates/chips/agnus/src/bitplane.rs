@@ -7,6 +7,9 @@ pub struct Bitplane {
     pt: [u32; 8],
     /// The AGA Alice: eight planes (BPLCON0 bit 4 is BPU3), BPL7PT and BPL8PT (fact A2).
     aga: bool,
+    /// The ECS or AGA chips (super-hires). Not saved: the machine sets it from its model.
+    #[serde(skip)]
+    ecs: bool,
     mod1: i16,
     mod2: i16,
     pub ddfstrt: u16,
@@ -47,6 +50,7 @@ impl Bitplane {
         Self {
             pt: [0; 8],
             aga: false,
+            ecs: false,
             mod1: 0,
             mod2: 0,
             ddfstrt: 0,
@@ -92,11 +96,26 @@ impl Bitplane {
         };
     }
 
+    /// Super-hires (BPLCON0 bit 6 without HIRES) on an ECS or AGA chip (fact V14).
+    #[must_use]
+    pub fn shres(&self) -> bool {
+        self.ecs && self.bplcon0 & 0x8040 == 0x0040
+    }
+
+    /// Selects the ECS or AGA chips, which have super-hires.
+    pub fn set_ecs(&mut self, ecs: bool) {
+        self.ecs = ecs;
+    }
+
     #[must_use]
     pub fn planes(&self) -> u8 {
         let n = ((self.bplcon0 >> 12) & 7) as u8;
         if self.aga && self.bplcon0 & 0x10 != 0 {
             return 8;
+        }
+        if self.shres() {
+            // two planes at the 16-bit fetch; the AGA's wider fetches leave room for more
+            return n.min((2 * self.fetch_words).min(8));
         }
         if self.hires() { n.min(4) } else { n.min(6) }
     }
@@ -181,7 +200,13 @@ impl Bitplane {
         // 16-bit width, never under eight colour clocks (fact V1, A9). The fetch runs from DDFSTRT through the first block that starts at or after
         // DDFSTOP (facts D7, V18), so a span that is not a multiple of the block still fetches its last block.
         let w = u16::from(self.fetch_words);
-        let group = if self.hires() { 4 * w } else { 8 * w };
+        let group = if self.shres() {
+            2 * w
+        } else if self.hires() {
+            4 * w
+        } else {
+            8 * w
+        };
         let block = group.max(8);
         let rel = hpos - self.ddfstrt;
         let g_start = hpos - rel % block;
@@ -193,7 +218,13 @@ impl Bitplane {
         // The planes' slots come in the first eight (lores) or four (hires) colour clocks of a group.
         let off = rel % group;
         // The slot of each plane within a group (HRM figures 6-11 and 6-12): lores slots 0..7 -> -,4,6,2,-,3,5,1; hires 0..3 -> 4,2,3,1.
-        let plane = if self.hires() {
+        let plane = if self.shres() {
+            match off {
+                0 => 1u8,
+                1 => 0,
+                _ => return None,
+            }
+        } else if self.hires() {
             match off {
                 0 => 3u8,
                 1 => 1,

@@ -253,7 +253,17 @@ impl Denise {
     /// write (fact D6, V1): hires pixel `4 * cc + 6` in lores (lores pixel `2 * cc + 3`), plus the playfield scroll of each plane (lores: two
     /// hires pixels a unit; hires: `HIRES_SHIFT` more, a unit being a hires pixel).
     pub fn group_complete(&mut self, cc: u16) {
-        let hires = self.hires();
+        self.schedule_group(cc, false);
+    }
+
+    /// `group_complete` for super-hires: the pixel counter then counts super-hires pixels, 8 a colour clock (fact V14).
+    pub fn group_complete_shres(&mut self, cc: u16) {
+        self.schedule_group(cc, true);
+    }
+
+    fn schedule_group(&mut self, cc: u16, shres: bool) {
+        let hires = shres || self.hires();
+        let scale = if shres { 2 } else { 1 };
         // A wide fetch delivers its words over as many colour clocks, so the picture starts later: one colour clock a word, none at 16 bits (fact A9,
         // [O] at 64 bits against Workbench 3.0's hires screen: 16 pixels; the 32-bit figure is [H?] by the same rule).
         let wide = match self.latch_n.max(1) {
@@ -262,9 +272,17 @@ impl Denise {
         };
         let base = 4 * i32::from(cc) + wide + if hires { HIRES_START } else { 6 };
         let unit = if hires { HIRES_SCROLL_UNIT } else { 2 };
-        let mask = if hires { 7 } else { 15 };
-        let s_odd = i32::from(self.bplcon1 & mask) * unit;
-        let s_even = i32::from((self.bplcon1 >> 4) & mask) * unit;
+        // super-hires uses the low two bits only, a lores pixel a step (fact V14)
+        let mask = if shres {
+            3
+        } else if hires {
+            7
+        } else {
+            15
+        };
+        let s_odd = i32::from(self.bplcon1 & mask) * unit * scale;
+        let s_even = i32::from((self.bplcon1 >> 4) & mask) * unit * scale;
+        let base = base * scale;
         let mut start = [0i32; 8];
         for (i, s) in start.iter_mut().enumerate() {
             *s = base + if i % 2 == 0 { s_odd } else { s_even };
@@ -564,6 +582,64 @@ impl Denise {
             }
             let pf = if display[i] { idx[i] } else { 0 };
             out[i] = self.compose(pf, sp[i / 2].front, display[i]);
+        }
+        out
+    }
+
+    /// The eight super-hires pixels of one colour clock. The ECS Denise takes them in pairs (first pixel's two planes, plus four times
+    /// the second's) to pick one of colours 0-15, whose high two bits of each gun colour the first pixel and low two the second; the AGA
+    /// Lisa looks each pixel up like any other (fact V14). Sprites are drawn in their ordinary colours.
+    pub fn colour_clock_shres(&mut self, display: [bool; 8]) -> [[u8; 3]; 8] {
+        let p0 = self.px / 4;
+        let mut idx = [0usize; 8];
+        if self.pending.is_empty() && !self.active.iter().any(|a| *a) {
+            self.px += 8;
+        } else {
+            for half in idx.chunks_mut(4) {
+                half.copy_from_slice(&self.next_pixel_indices(true));
+            }
+        }
+        let mut sp: [SpriteSample; 2] = if self.sprites_enabled {
+            [self.sprites.sample(p0), self.sprites.sample(p0 + 1)]
+        } else {
+            [SpriteSample::default(); 2]
+        };
+        let clip = self.clip_sprites && !(self.bplcon0 & 1 != 0 && self.bplcon3 & 2 != 0);
+        let dual = self.dual();
+        for k in 0..2 {
+            if clip && !display[4 * k] {
+                sp[k] = SpriteSample::default();
+            }
+            if dual || sp[k].present != [false; 4] {
+                let shown = if display[4 * k] { idx[4 * k] } else { 0 };
+                self.sprites.collide(&sp[k], shown, dual);
+            }
+        }
+        let mut out = [[0u8; 3]; 8];
+        if self.aga {
+            for i in 0..8 {
+                let pf = if display[i] { idx[i] } else { 0 };
+                out[i] = self.compose(pf, sp[i / 4].front, display[i]);
+            }
+            return out;
+        }
+        let pf1p = ((self.bplcon2 >> 3) & 7).min(4) as u8;
+        for i in 0..4 {
+            let at = 2 * i;
+            let (a, b) = (idx[at] & 3, idx[at + 1] & 3);
+            let pair = self.rgb(a | b << 2);
+            for (n, shift) in [(at, 6), (at + 1, 4)] {
+                out[n] = if display[n] {
+                    pair.map(|v| ((v >> shift) & 3) * 0x55)
+                } else {
+                    self.rgb(0)
+                };
+                if let Some((reg, group)) = sp[n / 4].front
+                    && (!display[n] || a | b == 0 || group < pf1p)
+                {
+                    out[n] = self.rgb(usize::from(reg));
+                }
+            }
         }
         out
     }

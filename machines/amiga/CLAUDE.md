@@ -30,3 +30,6 @@ cycle of the bus (fact T12).
 
 A500 chip bus contention (2026-12-23, #126, facts CW1-CW7): the processor waits for a free colour clock (`Bus::wait_for_slot`) and the blitter takes
 its bus cycles one by one (`blitter_cycle`); check with `scenarios/slot_check.py`. The A1200 keeps its own model above.
+
+Super-hires and the BEAMCON0 PAL bit (2026-12-23, #128; facts V14, V20): picture probes `p81`-`p83` with `run_probe.py --model A500PLUS --ks kick37175.A500
+--chip 2` (or `--model A1200`), replayed by `picture_vs_puae.rs` with `KS204`. The programmable screen modes are issue 238.

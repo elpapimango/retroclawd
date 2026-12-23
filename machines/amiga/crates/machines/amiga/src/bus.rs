@@ -63,6 +63,12 @@ pub struct Bus {
     pub(crate) raster: Vec<u32>,
     /// The field before the one in `raster`, and whether the picture is interlaced (BPLCON0 LACE when the last field began; fact V9).
     pub(crate) raster_prev: Vec<u32>,
+    /// Super-hires lines at twice the width, and which lines of the field (and of the one before) are in them. The rasters are empty
+    /// until a program uses super-hires; none of this is saved.
+    pub(crate) raster_shres: Vec<u32>,
+    pub(crate) raster_shres_prev: Vec<u32>,
+    pub(crate) shres_lines: Vec<bool>,
+    pub(crate) shres_lines_prev: Vec<bool>,
     pub(crate) interlaced: bool,
     pub(crate) dmacon: Dmacon,
     /// Colour clocks DMA took, a bit each, for the line being run and the one before (`slot_line` picks the current one).
@@ -255,6 +261,15 @@ impl Bus {
         self.raster = s.raster;
         self.raster_prev = s.raster_prev;
         self.interlaced = s.interlaced;
+        // what the saved parts do not carry: the chips' generation and the timing BEAMCON0 chose
+        self.shres_lines.fill(false);
+        self.shres_lines_prev.fill(false);
+        let ecs = self.model != Model::A500;
+        self.bitplane.set_ecs(ecs);
+        let beamcon0 = self.shadow[0x1DC / 2];
+        if ecs && beamcon0 & 0x8000 != 0 {
+            self.beam.set_pal_timing(beamcon0 & 0x20 != 0);
+        }
         self.dmacon = s.dmacon;
         self.slots = s.slots;
         self.slot_line = s.slot_line & 1;
@@ -318,6 +333,7 @@ impl Bus {
         let aga = cfg.model == Model::A1200;
         let mut bitplane = Bitplane::new();
         bitplane.set_aga(aga);
+        bitplane.set_ecs(cfg.model != Model::A500);
         let mut denise = Denise::new();
         denise.set_aga(aga);
         denise.set_sprite_window_clip(true);
@@ -356,6 +372,10 @@ impl Bus {
             ports: [crate::input::Port::default(); 2],
             raster: vec![0; crate::custom::RASTER_W * crate::custom::RASTER_H],
             raster_prev: vec![0; crate::custom::RASTER_W * crate::custom::RASTER_H],
+            raster_shres: Vec::new(),
+            raster_shres_prev: Vec::new(),
+            shres_lines: vec![false; crate::custom::RASTER_H],
+            shres_lines_prev: vec![false; crate::custom::RASTER_H],
             interlaced: false,
             dmacon: Dmacon::new(),
             slots: [[0; 4]; 2],
