@@ -170,6 +170,14 @@ impl Vdc {
         }
     }
 
+    pub fn registers(&self) -> &[u8] {
+        &self.regs
+    }
+
+    pub fn video_ram(&self) -> &[u8] {
+        &self.ram
+    }
+
     /// Side-effect-free read.
     pub fn peek(&self, port: u8) -> u8 {
         if port & 1 == 0 {

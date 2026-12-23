@@ -1156,22 +1156,34 @@ fn handle_debug_command(
             record.machine.set_register(&name, value)?;
             Ok(DebugResponse::Ack)
         }
-        DebugCommand::GetAddressSpaces => {
-            Ok(DebugResponse::AddressSpaces(vec![AddressSpaceInfo {
-                name: "cpu".to_string(),
-                addr_width_bits: 16,
-                bank_context: Vec::new(),
-            }]))
-        }
-        DebugCommand::ReadMemory { address, len, .. } => {
-            let bytes = (0..len)
-                .map(|offset| {
-                    record
-                        .machine
-                        .read_memory(address.wrapping_add(offset.into()))
+        DebugCommand::GetAddressSpaces => Ok(DebugResponse::AddressSpaces(
+            [("cpu", 16), ("ram", 17), ("color", 11), ("vdc", 16)]
+                .into_iter()
+                .map(|(name, bits)| AddressSpaceInfo {
+                    name: name.to_string(),
+                    addr_width_bits: bits,
+                    bank_context: Vec::new(),
                 })
-                .collect();
-            Ok(DebugResponse::Memory(bytes))
+                .collect(),
+        )),
+        DebugCommand::ReadMemory {
+            address,
+            len,
+            space,
+        } => {
+            let space = space.as_deref().unwrap_or("cpu");
+            (0..len)
+                .map(|offset| {
+                    let at = address.wrapping_add(offset.into());
+                    if space == "cpu" {
+                        return Ok(record.machine.read_memory(at));
+                    }
+                    record.machine.debug_space(space, at).ok_or_else(|| {
+                        format!("unknown memory space \"{space}\" (cpu, ram, color, vdc)")
+                    })
+                })
+                .collect::<Result<Vec<u8>, String>>()
+                .map(DebugResponse::Memory)
         }
         DebugCommand::WriteMemory { address, bytes, .. } => {
             record.machine.load(address, &bytes);
@@ -1210,9 +1222,23 @@ fn handle_debug_command(
             disks: Vec::new(),
             cartridge: None,
         })),
-        DebugCommand::GetChipSnapshots => Ok(DebugResponse::ChipSnapshots(vec![
-            generic_overlay_chip_snapshot(record),
-        ])),
+        DebugCommand::GetChipSnapshots => {
+            let mut chips = vec![generic_overlay_chip_snapshot(record)];
+            chips.extend(
+                record
+                    .machine
+                    .chip_dumps()
+                    .into_iter()
+                    .map(|(id, fields, registers)| {
+                        let chip = ChipSnapshot::new(id, fields);
+                        match registers.is_empty() {
+                            true => chip,
+                            false => chip.with_blob("registers", registers),
+                        }
+                    }),
+            );
+            Ok(DebugResponse::ChipSnapshots(chips))
+        }
         DebugCommand::OnCpu { cpu, command } => {
             if cpu == "main" {
                 handle_debug_command(record, *command)
