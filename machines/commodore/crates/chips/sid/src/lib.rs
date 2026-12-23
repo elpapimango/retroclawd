@@ -566,6 +566,25 @@ impl Sid {
     /// software commonly uses this as a pseudo-random number source), and
     /// `$1C` (voice 3's current envelope level) are meaningfully readable;
     /// every write-only register reads back `0xFF`, matching real hardware.
+    /// The registers, most of which software cannot read back, for the debugger's dumps.
+    pub fn debug_fields(&self) -> Vec<(&'static str, u64)> {
+        let [a, b, c] = &self.voices;
+        vec![
+            ("freq1", a.freq.into()),
+            ("pulse1", a.pulse_width.into()),
+            ("control1", a.control.into()),
+            ("freq2", b.freq.into()),
+            ("pulse2", b.pulse_width.into()),
+            ("control2", b.control.into()),
+            ("freq3", c.freq.into()),
+            ("pulse3", c.pulse_width.into()),
+            ("control3", c.control.into()),
+            ("cutoff", self.filter_cutoff.into()),
+            ("resonance_routing", self.filter_resonance_routing.into()),
+            ("mode_volume", self.mode_volume.into()),
+        ]
+    }
+
     pub fn read(&self, addr: u8) -> u8 {
         match addr & 0x1F {
             0x19 | 0x1A => 0xFF,

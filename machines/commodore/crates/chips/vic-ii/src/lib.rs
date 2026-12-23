@@ -768,6 +768,15 @@ impl Vic {
     /// reading": bits 6-7 of `$D016`, bit 0 of `$D018`, bits 4-6 of `$D019`, bits 4-7 of
     /// `$D01A` and the upper nibble of `$D020`-`$D02E`; "the unused addresses `$d02f`-`$d03f`
     /// yield `$ff` on reading".
+    /// Where the beam is, for the debugger's dumps (the registers are `read` without side effects).
+    pub fn debug_fields(&self) -> Vec<(&'static str, u64)> {
+        vec![
+            ("raster", self.raster_line().into()),
+            ("frame_cycle", self.frame_cycle.into()),
+            ("irq_status", self.irq_status.into()),
+        ]
+    }
+
     pub fn read(&self, reg: u8) -> u8 {
         match (reg as usize) % REG_COUNT {
             REG_CONTROL1 => {

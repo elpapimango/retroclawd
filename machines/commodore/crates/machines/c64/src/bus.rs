@@ -1227,7 +1227,37 @@ pub struct C64 {
     pub(crate) audio_buffer: Vec<f32>,
 }
 
+/// One chip for the debugger's dumps: its name, its values and its register file.
+pub type ChipDump = (&'static str, Vec<(&'static str, u64)>, Vec<u8>);
+
 impl C64 {
+    pub fn chip_dumps(&self) -> [ChipDump; 4] {
+        let bus = &self.bus;
+        let cia = |name, c: &crate::cia::Cia| -> ChipDump {
+            (name, c.debug_fields(), (0..16).map(|r| c.peek(r)).collect())
+        };
+        [
+            (
+                "vic",
+                bus.vic.debug_fields(),
+                (0..0x2F).map(|r| bus.vic.read(r)).collect(),
+            ),
+            ("sid", bus.sid.debug_fields(), Vec::new()),
+            cia("cia1", &bus.cia1),
+            cia("cia2", &bus.cia2),
+        ]
+    }
+
+    /// The 64 KB of RAM and the colour RAM, whatever is banked in over them.
+    pub fn debug_space(&self, space: &str, addr: u64) -> Option<u8> {
+        let a = addr as usize;
+        match space {
+            "ram" => Some(self.bus.ram[a % self.bus.ram.len()]),
+            "color" => Some(self.bus.color_ram[a % self.bus.color_ram.len()]),
+            _ => None,
+        }
+    }
+
     /// Selects the video standard: PAL (default) or NTSC. Japan is NTSC.
     /// Changes the VIC-II raster geometry (65 x 263 instead of 63 x 312), the
     /// machine clock and frame rate, and the CIAs' TOD divider. The KERNAL
