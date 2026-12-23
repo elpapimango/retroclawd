@@ -3,6 +3,11 @@
 Every machine takes the same options. All of this is in `rcdd` only: the players (`rcd`, `rcda`, `rcdc`, `rcdh`) have none
 of it. They run the same emulation code, so a problem seen in a player is looked into with `rcdd`.
 
+Also `rcdd` only: the debugger commands (pause, stepping, breakpoints, disassembly, memory writes), the register printout
+at the end of a headless run, `--capture-at`, the on-screen overlay and the emulation thread's diagnostic logs. In the code,
+`MachineCommand::Debug` exists only when `adapter-api` is built with `debug`, so player code cannot call it; tests that
+need it run with `cargo test --features debug`.
+
 ## Dumps after a headless run
 
 | Option | Prints |

@@ -1,14 +1,17 @@
 use std::sync::{Mutex, OnceLock};
 
+#[cfg(feature = "debug")]
+use adapter_api::{AddressSpaceInfo, ChipSnapshot, DebugCommand, DebugResponse, DisassemblyLine};
 use adapter_api::{
-    AddressSpaceInfo, BinaryBlob, BitmapExplorerDefaults, BitmapPaletteColor, ChipSnapshot,
-    CpuFamily, DebugCommand, DebugResponse, DisassemblyLine, FnAdapter, ListProfilesRequest,
-    ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability,
-    MachineCommand, MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
-    MachineInstanceCallResponse, MachineInstanceHandle, MachineMetadata, MachineOptionInfo,
-    MachineOptionKind, MachineProfile, MachineResponse, MediaKind, MediaSnapshot,
-    REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField, RegisterSnapshot,
+    BinaryBlob, BitmapExplorerDefaults, BitmapPaletteColor, CpuFamily, FnAdapter,
+    ListProfilesRequest, ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter,
+    MachineCapability, MachineCommand, MachineCreateRequest, MachineCreateResponse,
+    MachineInstanceCallRequest, MachineInstanceCallResponse, MachineInstanceHandle,
+    MachineMetadata, MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse,
+    MediaKind, MediaSnapshot, REQUIRED_MACHINE_DEBUG_CAPABILITIES,
 };
+#[cfg(feature = "debug")]
+use adapter_api::{RegisterField, RegisterSnapshot};
 use machine::{AUDIO_SAMPLE_RATE, Machine, Region};
 use zx81::{Zx81, Zx81Key};
 
@@ -53,8 +56,11 @@ struct AdapterState {
 
 struct InstanceRecord {
     machine: Zx81,
+    #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     region: String,
+    #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     paused: bool,
+    #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     breakpoints: Vec<u64>,
 }
 
@@ -504,6 +510,7 @@ fn handle_machine_command(
             sample_rate: AUDIO_SAMPLE_RATE,
             samples: record.machine.drain_audio(),
         }),
+        #[cfg(feature = "debug")]
         MachineCommand::Debug(command) => {
             let response = handle_debug_command(record, command)?;
             Ok(MachineResponse::Debug(response))
@@ -683,6 +690,7 @@ fn zx81_key_from_name(name: &str) -> Option<Zx81Key> {
         .map(|(_, value)| *value)
 }
 
+#[cfg(feature = "debug")]
 fn register_snapshot(registers: Vec<(&'static str, u64)>) -> RegisterSnapshot {
     let registers = registers
         .into_iter()
@@ -701,6 +709,7 @@ fn register_snapshot(registers: Vec<(&'static str, u64)>) -> RegisterSnapshot {
     }
 }
 
+#[cfg(feature = "debug")]
 fn inferred_width_bits(value: u64) -> u16 {
     if value <= 0xFF {
         8
@@ -713,6 +722,7 @@ fn inferred_width_bits(value: u64) -> u16 {
     }
 }
 
+#[cfg(feature = "debug")]
 fn handle_debug_command(
     record: &mut InstanceRecord,
     command: DebugCommand,

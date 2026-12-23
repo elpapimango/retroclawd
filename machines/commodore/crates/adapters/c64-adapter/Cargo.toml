@@ -30,4 +30,4 @@ toml = "0.8"
 build-info = { path = "../../../../../shared/crates/build-info" }
 
 [features]
-debug = ["c64/debug"]
+debug = ["adapter-api/debug", "c64/debug"]

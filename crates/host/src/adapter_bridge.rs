@@ -2,16 +2,21 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
+#[cfg(feature = "debug")]
+use adapter_api::{BinaryBlob, ChipSnapshot};
+#[cfg(feature = "debug")]
+use adapter_api::{CpuFamily, DebugCommand, DebugResponse};
 use adapter_api::{
-    BinaryBlob, ChipSnapshot, CpuFamily, DebugCommand, DebugResponse, DebugValue, HostMouseButton,
-    ListProfilesRequest, ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter,
-    MachineCapability, MachineCommand, MachineCreateRequest, MachineCreateResponse,
-    MachineDebugCapability, MachineInstanceCallRequest, MachineInstanceCallResponse,
-    MachineInstanceHandle, MachineMetadata, MachineProfile, MachineResponse, MediaKind, MediaSlot,
-    NamedValue, PortHitInfo, PortWatchSpec, REQUIRED_MACHINE_DEBUG_CAPABILITIES,
+    DebugValue, HostMouseButton, ListProfilesRequest, ListProfilesResponse,
+    MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability, MachineCommand,
+    MachineCreateRequest, MachineCreateResponse, MachineDebugCapability,
+    MachineInstanceCallRequest, MachineInstanceCallResponse, MachineInstanceHandle,
+    MachineMetadata, MachineProfile, MachineResponse, MediaKind, MediaSlot, NamedValue,
+    PortHitInfo, PortWatchSpec, REQUIRED_MACHINE_DEBUG_CAPABILITIES,
 };
 use machine::{AUDIO_SAMPLE_RATE, Addr, Machine};
 
+#[cfg(feature = "debug")]
 static REGISTER_LABELS: OnceLock<Mutex<HashMap<String, &'static str>>> = OnceLock::new();
 static RUNTIME_CATALOG: OnceLock<Result<RuntimeCatalog, String>> = OnceLock::new();
 
@@ -190,6 +195,7 @@ pub fn write_file_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     })
 }
 
+#[cfg(feature = "debug")]
 fn intern_register_label(label: &str) -> &'static str {
     let labels = REGISTER_LABELS.get_or_init(|| Mutex::new(HashMap::new()));
     let mut labels = labels.lock().unwrap();
@@ -349,12 +355,14 @@ fn debug_capability_label(capability: MachineDebugCapability) -> &'static str {
     }
 }
 
+#[cfg(feature = "debug")]
 fn chip_snapshot<'a>(snapshots: &'a [ChipSnapshot], chip_id: &str) -> Option<&'a ChipSnapshot> {
     snapshots
         .iter()
         .find(|snap| snap.chip_id.eq_ignore_ascii_case(chip_id))
 }
 
+#[cfg(feature = "debug")]
 fn chip_field<'a>(fields: &'a [NamedValue], key: &str) -> Option<&'a DebugValue> {
     fields
         .iter()
@@ -362,6 +370,7 @@ fn chip_field<'a>(fields: &'a [NamedValue], key: &str) -> Option<&'a DebugValue>
         .map(|field| &field.value)
 }
 
+#[cfg(feature = "debug")]
 fn chip_field_u64(fields: &[NamedValue], key: &str) -> Option<u64> {
     match chip_field(fields, key)? {
         DebugValue::U64(v) => Some(*v),
@@ -370,6 +379,7 @@ fn chip_field_u64(fields: &[NamedValue], key: &str) -> Option<u64> {
     }
 }
 
+#[cfg(feature = "debug")]
 fn chip_field_text(fields: &[NamedValue], key: &str) -> Option<String> {
     match chip_field(fields, key)? {
         DebugValue::Text(v) => Some(v.clone()),
@@ -377,6 +387,7 @@ fn chip_field_text(fields: &[NamedValue], key: &str) -> Option<String> {
     }
 }
 
+#[cfg(feature = "debug")]
 fn chip_field_bool(fields: &[NamedValue], key: &str) -> Option<bool> {
     match chip_field(fields, key)? {
         DebugValue::Bool(v) => Some(*v),
@@ -384,6 +395,7 @@ fn chip_field_bool(fields: &[NamedValue], key: &str) -> Option<bool> {
     }
 }
 
+#[cfg(feature = "debug")]
 fn chip_blob_bytes(blobs: &[BinaryBlob], key: &str) -> Option<Vec<u8>> {
     blobs
         .iter()
@@ -391,6 +403,7 @@ fn chip_blob_bytes(blobs: &[BinaryBlob], key: &str) -> Option<Vec<u8>> {
         .map(|blob| blob.bytes.clone())
 }
 
+#[cfg(feature = "debug")]
 /// Decodes a blob encoding a sequence of little-endian `u16` values (used
 /// by `tape_pulse_widths` -- see each `*-adapter`'s own
 /// `generic_overlay_chip_snapshot` for the producing side). A trailing
@@ -683,6 +696,7 @@ impl HostedBackend {
         }
     }
 
+    #[cfg(feature = "debug")]
     fn registers(
         &self,
         instance: MachineInstanceHandle,
@@ -704,7 +718,7 @@ impl HostedBackend {
             )),
         }
     }
-    #[cfg_attr(not(feature = "debug"), allow(dead_code))]
+    #[cfg(feature = "debug")]
     fn set_register(
         &self,
         instance: MachineInstanceHandle,
@@ -800,6 +814,7 @@ impl HostedBackend {
         }
     }
 
+    #[cfg(feature = "debug")]
     /// Returns the machine's generic `chip_id: "overlay"` snapshot verbatim
     /// (whatever `fields`/`blobs` it happens to carry), with no knowledge of
     /// which specific field names to expect and no `machine_id` gating --
@@ -827,6 +842,7 @@ impl HostedBackend {
         Ok(chip_snapshot(&snapshots, "overlay").cloned())
     }
 
+    #[cfg(feature = "debug")]
     /// Decodes the same `"overlay"` chip snapshot `overlay_chip_snapshot`
     /// returns verbatim into the small, fixed `OverlayDebugSnapshot` shape
     /// the GUI's `--show-overlay` panel wants -- every field here is
@@ -1062,6 +1078,7 @@ impl HostedMachine {
         &self.metadata
     }
 
+    #[cfg(feature = "debug")]
     /// `lines` instructions of the machine's own disassembly starting at `start` (the program
     /// counter when `None`). The machine adapter decodes them, because only it knows which CPU is
     /// running (a C128 switches between an 8502 and a Z80), so the host stays CPU-agnostic.
@@ -1081,6 +1098,7 @@ impl HostedMachine {
         }
     }
 
+    #[cfg(feature = "debug")]
     /// Width in bits of the primary CPU address space, 16 when the machine does not say.
     pub fn address_bits(&self) -> u8 {
         match self.call_machine(MachineCommand::Debug(DebugCommand::GetAddressSpaces)) {
@@ -1091,6 +1109,7 @@ impl HostedMachine {
         }
     }
 
+    #[cfg(feature = "debug")]
     /// The CPU family that is running right now, from the machine's register snapshot.
     pub fn cpu_family(&self) -> CpuFamily {
         match self.call_machine(MachineCommand::Debug(DebugCommand::GetRegisters)) {
@@ -1202,6 +1221,7 @@ impl HostedMachine {
     pub fn set_pc(&mut self, addr: Addr) {
         <Self as Machine>::set_pc(self, addr);
     }
+    #[cfg(feature = "debug")]
     pub fn set_register(&mut self, name: &str, value: u64) -> Result<(), String> {
         self.backend.set_register(self.instance, name, value)
     }
@@ -1248,6 +1268,7 @@ impl HostedMachine {
         }
     }
 
+    #[cfg(feature = "debug")]
     /// One debug command, answered by the adapter.
     pub fn debug(&self, command: DebugCommand) -> Result<DebugResponse, String> {
         match self.call_machine(MachineCommand::Debug(command))? {
@@ -1256,6 +1277,7 @@ impl HostedMachine {
         }
     }
 
+    #[cfg(feature = "debug")]
     /// The machine's CPUs as its profile lists them; empty for a machine that lists none (it has one).
     pub fn cpus(&self) -> Vec<adapter_api::CpuInfo> {
         self.backend
@@ -1274,6 +1296,7 @@ impl HostedMachine {
             .unwrap_or_default()
     }
 
+    #[cfg(feature = "debug")]
     pub fn registers(&self) -> Vec<(&'static str, u64)> {
         self.backend.registers(self.instance).unwrap_or_default()
     }
@@ -1314,6 +1337,7 @@ impl HostedMachine {
             .flatten()
     }
 
+    #[cfg(feature = "debug")]
     /// Returns whatever the adapter's own generic `"overlay"` chip snapshot
     /// contains, verbatim -- no `machine_id` gate (any adapter, `zx81`
     /// included, may safely be asked; one with nothing to report just
@@ -1330,6 +1354,7 @@ impl HostedMachine {
             .flatten()
     }
 
+    #[cfg(feature = "debug")]
     /// Machine-agnostic counterpart to `overlay_diagnostic_snapshot` above,
     /// for the on-screen `--show-overlay` GUI panel -- decodes the same
     /// chip into the small, fixed `OverlayDebugSnapshot` shape that panel's
@@ -1766,8 +1791,16 @@ impl Machine for HostedMachine {
         self.backend.pc_fast(self.instance)
     }
 
+    /// Registers are a debugger's business: `rcdd` answers, the players have none to show.
     fn registers(&self) -> Vec<(&'static str, u64)> {
-        HostedMachine::registers(self)
+        #[cfg(feature = "debug")]
+        {
+            HostedMachine::registers(self)
+        }
+        #[cfg(not(feature = "debug"))]
+        {
+            Vec::new()
+        }
     }
 
     fn render_frame(&self) -> Option<(u32, u32, Vec<u8>)> {
@@ -1847,9 +1880,9 @@ mod tests {
         MachineProfile, MediaKind,
     };
 
-    use super::{
-        chip_blob_u16_pairs, validate_profile_contract, validate_profile_contract_with_version,
-    };
+    #[cfg(feature = "debug")]
+    use super::chip_blob_u16_pairs;
+    use super::{validate_profile_contract, validate_profile_contract_with_version};
 
     #[test]
     fn write_file_atomically_replaces_the_target_and_leaves_no_temp_file() {
@@ -1877,6 +1910,7 @@ mod tests {
         assert!(super::write_file_atomically(&target, b"x").is_err());
     }
 
+    #[cfg(feature = "debug")]
     fn chip_blob_u16_pairs_decodes_little_endian_pairs() {
         let widths: [u16; 4] = [2168, 855, 1710, 65535];
         let bytes: Vec<u8> = widths.iter().flat_map(|w| w.to_le_bytes()).collect();
@@ -1888,6 +1922,7 @@ mod tests {
         assert_eq!(chip_blob_u16_pairs(&blobs, "tape_pulse_widths"), widths);
     }
 
+    #[cfg(feature = "debug")]
     fn chip_blob_u16_pairs_returns_empty_for_missing_key() {
         assert_eq!(
             chip_blob_u16_pairs(&[], "tape_pulse_widths"),
@@ -1895,6 +1930,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "debug")]
     fn chip_blob_u16_pairs_drops_a_trailing_odd_byte() {
         let blobs = vec![adapter_api::BinaryBlob {
             key: "tape_pulse_widths".to_string(),
@@ -1903,6 +1939,7 @@ mod tests {
 
         assert_eq!(chip_blob_u16_pairs(&blobs, "tape_pulse_widths"), vec![2168]);
     }
+    #[cfg(feature = "debug")]
     /// Merged (every check kept): `chip_blob_u16_pairs_decodes_little_endian_pairs`, `chip_blob_u16_pairs_returns_empty_for_missing_key`, `chip_blob_u16_pairs_drops_a_trailing_odd_byte`.
     #[test]
     fn chip_blob_u16_pairs_decode_cases() {

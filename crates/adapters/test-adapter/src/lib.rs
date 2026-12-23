@@ -9,14 +9,17 @@
 //! the host's test binary and is not part of the shipped program.
 use std::sync::{Mutex, OnceLock};
 
+#[cfg(feature = "debug")]
 use adapter_api::{
-    AddressSpaceInfo, BitmapExplorerDefaults, BitmapPaletteColor, ChipSnapshot, CpuFamily,
-    DebugCommand, DebugResponse, DisassemblyLine, FnAdapter, ListProfilesRequest,
+    AddressSpaceInfo, ChipSnapshot, DebugCommand, DebugResponse, DisassemblyLine, RegisterField,
+    RegisterSnapshot,
+};
+use adapter_api::{
+    BitmapExplorerDefaults, BitmapPaletteColor, CpuFamily, FnAdapter, ListProfilesRequest,
     ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability,
     MachineCommand, MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
     MachineInstanceCallResponse, MachineInstanceHandle, MachineMetadata, MachineProfile,
     MachineResponse, MediaKind, MediaSlot, MediaSnapshot, REQUIRED_MACHINE_DEBUG_CAPABILITIES,
-    RegisterField, RegisterSnapshot,
 };
 use machine::AUDIO_SAMPLE_RATE;
 
@@ -92,7 +95,9 @@ impl StubMachine {
 
 struct InstanceRecord {
     machine: StubMachine,
+    #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     paused: bool,
+    #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     breakpoints: Vec<u64>,
 }
 
@@ -428,12 +433,14 @@ fn handle_machine_command(
             sample_rate: AUDIO_SAMPLE_RATE,
             samples: Vec::new(),
         }),
+        #[cfg(feature = "debug")]
         MachineCommand::Debug(command) => {
             handle_debug_command(record, command).map(MachineResponse::Debug)
         }
     }
 }
 
+#[cfg(feature = "debug")]
 fn handle_debug_command(
     record: &mut InstanceRecord,
     command: DebugCommand,

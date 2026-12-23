@@ -6,9 +6,11 @@ license = "GPL-3.0-or-later"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
-write-log = { path = "../write-log" }
+write-log = { path = "../write-log", optional = true }
 
 [features]
+# The debugger commands (`MachineCommand::Debug`): `rcdd` only.
+debug = ["dep:write-log"]
 # Byte-level request/response helpers for adapter unit tests (not used by any binary).
 testkit = ["dep:bincode"]
 

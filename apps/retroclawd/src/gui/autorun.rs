@@ -332,16 +332,10 @@ fn cpc_run_actions(name: &str) -> Option<VecDeque<(AutoRunKey, bool)>> {
     Some(actions)
 }
 
-fn register_value(registers: &[(&'static str, u64)], name: &str) -> Option<u64> {
-    registers
-        .iter()
-        .find_map(|(register_name, value)| (*register_name == name).then_some(*value))
-}
-
 fn current_pc(snapshot: Option<&DebugSnapshotHandle>) -> Option<u64> {
     let snapshot = snapshot?;
     let guard = snapshot.lock().ok()?;
-    register_value(&guard.registers, "PC")
+    Some(guard.pc)
 }
 
 /// Whether this profile needs to wait for a real, confirmed "ready for

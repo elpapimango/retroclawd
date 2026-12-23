@@ -6,14 +6,18 @@
 
 use std::sync::{Mutex, OnceLock};
 
+#[cfg(feature = "debug")]
+use adapter_api::{AddressSpaceInfo, ChipSnapshot, DebugCommand, DebugResponse};
 use adapter_api::{
-    AddressSpaceInfo, ChipSnapshot, CpuFamily, CpuInfo, DebugCommand, DebugResponse, DebugValue,
-    FnAdapter, ListProfilesRequest, ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION,
-    MachineAdapter, MachineCapability, MachineCommand, MachineCreateRequest, MachineCreateResponse,
-    MachineInstanceCallRequest, MachineInstanceCallResponse, MachineInstanceHandle, MachineKeyInfo,
-    MachineMetadata, MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse,
-    MediaKind, REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField, RegisterSnapshot,
+    CpuFamily, CpuInfo, DebugValue, FnAdapter, ListProfilesRequest, ListProfilesResponse,
+    MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability, MachineCommand,
+    MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
+    MachineInstanceCallResponse, MachineInstanceHandle, MachineKeyInfo, MachineMetadata,
+    MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse, MediaKind,
+    REQUIRED_MACHINE_DEBUG_CAPABILITIES,
 };
+#[cfg(feature = "debug")]
+use adapter_api::{RegisterField, RegisterSnapshot};
 use neogeo::system::{FRAME_CLOCKS, NeoGeo};
 
 const MACHINE_ID: &str = "snk-neo-geo";
@@ -422,6 +426,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     })
 }
 
+#[cfg(feature = "debug")]
 fn register_snapshot(machine: &NeoGeo) -> RegisterSnapshot {
     const D: [&str; 8] = ["D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7"];
     const A: [&str; 7] = ["A0", "A1", "A2", "A3", "A4", "A5", "A6"];
@@ -475,6 +480,7 @@ fn read_memory(machine: &NeoGeo, address: u64) -> u8 {
     machine.bus.peek(address as u32)
 }
 
+#[cfg(feature = "debug")]
 fn handle_debug_command(
     record: &mut InstanceRecord,
     command: DebugCommand,
@@ -662,6 +668,7 @@ fn handle_machine_command(
             sample_rate: AUDIO_RATE,
             samples: record.machine.drain_audio(),
         }),
+        #[cfg(feature = "debug")]
         MachineCommand::Debug(command) => Ok(MachineResponse::Debug(handle_debug_command(
             record, command,
         )?)),

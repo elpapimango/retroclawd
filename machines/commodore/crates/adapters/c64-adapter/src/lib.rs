@@ -1,15 +1,17 @@
 use std::sync::{Mutex, OnceLock};
 
+#[cfg(feature = "debug")]
+use adapter_api::{AddressSpaceInfo, DebugCommand, DebugResponse, DisassemblyLine};
 use adapter_api::{
-    AddressSpaceInfo, BinaryBlob, BitmapExplorerDefaults, BitmapPaletteColor, ChipSnapshot,
-    CpuFamily, DebugCommand, DebugResponse, DebugValue, DisassemblyLine, ExecutionMode, FnAdapter,
-    ListProfilesRequest, ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter,
-    MachineCapability, MachineCommand, MachineCreateRequest, MachineCreateResponse,
+    BinaryBlob, BitmapExplorerDefaults, BitmapPaletteColor, CpuFamily, DebugValue, ExecutionMode,
+    FnAdapter, ListProfilesRequest, ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION,
+    MachineAdapter, MachineCapability, MachineCommand, MachineCreateRequest, MachineCreateResponse,
     MachineInstanceCallRequest, MachineInstanceCallResponse, MachineInstanceHandle,
     MachineMetadata, MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse,
-    MediaKind, MediaSnapshot, NamedValue, REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField,
-    RegisterSnapshot,
+    MediaKind, MediaSnapshot, NamedValue, REQUIRED_MACHINE_DEBUG_CAPABILITIES,
 };
+#[cfg(feature = "debug")]
+use adapter_api::{ChipSnapshot, RegisterField, RegisterSnapshot};
 use c64::{C64, C64Key, JoystickButton, MouseMode, PaddleDirection, SidModel, VicAccuracy};
 use machine::{AUDIO_SAMPLE_RATE, Machine, Region};
 
@@ -90,8 +92,11 @@ struct AdapterState {
 
 struct InstanceRecord {
     machine: C64,
+    #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     region: String,
+    #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     paused: bool,
+    #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     breakpoints: Vec<u64>,
     /// The `run` create-time option (see `machine_profile`) -- gates
     /// whether `AttachMedia`'s `Program`/`.t64` arms synthesize BASIC's
@@ -1083,6 +1088,7 @@ fn c64_combo_from_name(name: &str) -> Option<(C64Key, C64Key)> {
         .map(|(_, value)| *value)
 }
 
+#[cfg(feature = "debug")]
 fn register_snapshot(registers: Vec<(&'static str, u64)>) -> RegisterSnapshot {
     let registers = registers
         .into_iter()
@@ -1101,6 +1107,7 @@ fn register_snapshot(registers: Vec<(&'static str, u64)>) -> RegisterSnapshot {
     }
 }
 
+#[cfg(feature = "debug")]
 fn inferred_width_bits(value: u64) -> u16 {
     if value <= u8::MAX as u64 {
         8
@@ -1113,6 +1120,7 @@ fn inferred_width_bits(value: u64) -> u16 {
     }
 }
 
+#[cfg(feature = "debug")]
 fn nv_text(key: &str, value: impl Into<String>) -> NamedValue {
     NamedValue {
         key: key.to_string(),
@@ -1120,6 +1128,7 @@ fn nv_text(key: &str, value: impl Into<String>) -> NamedValue {
     }
 }
 
+#[cfg(feature = "debug")]
 /// Machine-agnostic overlay chip snapshot (`chip_id: "overlay"`) consumed
 /// by the on-screen `--show-overlay` GUI panel -- same generic field
 /// vocabulary as `cpc-adapter`/`zx-spectrum-adapter`'s own
@@ -1537,6 +1546,7 @@ fn handle_machine_command(
             sample_rate: AUDIO_SAMPLE_RATE,
             samples: record.machine.drain_audio(),
         }),
+        #[cfg(feature = "debug")]
         MachineCommand::Debug(command) => {
             let response = handle_debug_command(record, command)?;
             Ok(MachineResponse::Debug(response))
@@ -1544,6 +1554,7 @@ fn handle_machine_command(
     }
 }
 
+#[cfg(feature = "debug")]
 fn handle_debug_command(
     record: &mut InstanceRecord,
     command: DebugCommand,
@@ -2062,6 +2073,7 @@ mod tests {
         list_profiles_returns_c64_profile();
     }
 
+    #[cfg(feature = "debug")]
     /// The debugger's disassembly view asks the machine adapter for 6502 text, not raw bytes.
     #[test]
     fn disassembly_decodes_6502_instructions() {
@@ -2782,6 +2794,7 @@ mod tests {
         attach_tape_media_with_an_unknown_extension_is_a_clear_error();
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn debug_chip_snapshots_expose_generic_overlay_chip_for_gui_panel() {
         let create_req = adapter_api::encode_message(&c64_request()).expect("encode create req");

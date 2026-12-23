@@ -2,16 +2,19 @@ mod extended;
 
 use std::sync::{Mutex, OnceLock};
 
+#[cfg(feature = "debug")]
+use adapter_api::{AddressSpaceInfo, DebugCommand, DebugResponse, DisassemblyLine};
 use adapter_api::{
-    AddressSpaceInfo, BinaryBlob, BitmapExplorerDefaults, BitmapPaletteColor, ChipSnapshot,
-    CpuFamily, DebugCommand, DebugResponse, DebugValue, DisassemblyLine, DiskStatus, FnAdapter,
-    HostMouseButton, ListProfilesRequest, ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION,
-    MachineAdapter, MachineCapability, MachineCommand, MachineCreateRequest, MachineCreateResponse,
-    MachineInstanceCallRequest, MachineInstanceCallResponse, MachineInstanceHandle,
-    MachineMetadata, MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse,
-    MediaKind, MediaSnapshot, NamedValue, REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField,
-    RegisterSnapshot, TapeStatus,
+    BinaryBlob, BitmapExplorerDefaults, BitmapPaletteColor, CpuFamily, DebugValue, DiskStatus,
+    FnAdapter, HostMouseButton, ListProfilesRequest, ListProfilesResponse,
+    MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability, MachineCommand,
+    MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
+    MachineInstanceCallResponse, MachineInstanceHandle, MachineMetadata, MachineOptionInfo,
+    MachineOptionKind, MachineProfile, MachineResponse, MediaKind, MediaSnapshot, NamedValue,
+    REQUIRED_MACHINE_DEBUG_CAPABILITIES, TapeStatus,
 };
+#[cfg(feature = "debug")]
+use adapter_api::{ChipSnapshot, RegisterField, RegisterSnapshot};
 use machine::{AUDIO_SAMPLE_RATE, Machine, Region};
 use zx_spectrum::{
     AyStereo, FullerButton, JoystickType, KempstonButton, Model, MouseButton, SpeakerType,
@@ -120,8 +123,11 @@ struct AdapterState {
 struct InstanceRecord {
     machine: ZxSpectrum,
     kind: SpectrumKind,
+    #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     region: String,
+    #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     paused: bool,
+    #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     breakpoints: Vec<u64>,
     /// Drive A and drive B.
     disk_attached: [bool; 2],
@@ -762,6 +768,7 @@ fn media_snapshot(record: &InstanceRecord) -> MediaSnapshot {
     }
 }
 
+#[cfg(feature = "debug")]
 fn nv_text(key: &str, value: impl Into<String>) -> NamedValue {
     NamedValue {
         key: key.to_string(),
@@ -769,6 +776,7 @@ fn nv_text(key: &str, value: impl Into<String>) -> NamedValue {
     }
 }
 
+#[cfg(feature = "debug")]
 fn nv_bool(key: &str, value: bool) -> NamedValue {
     NamedValue {
         key: key.to_string(),
@@ -776,6 +784,7 @@ fn nv_bool(key: &str, value: bool) -> NamedValue {
     }
 }
 
+#[cfg(feature = "debug")]
 /// Machine-agnostic overlay chip snapshot (`chip_id: "overlay"`) consumed
 /// by the on-screen `--show-overlay` GUI panel -- same generic field
 /// vocabulary as `cpc-adapter`'s own `generic_overlay_chip_snapshot`
@@ -792,6 +801,7 @@ fn nv_u64(key: &str, value: u64) -> NamedValue {
     }
 }
 
+#[cfg(feature = "debug")]
 fn generic_overlay_chip_snapshot(record: &InstanceRecord) -> ChipSnapshot {
     let mut fields = Vec::new();
     if let Some(summary) = record.machine.overlay_memory_summary() {
@@ -1200,6 +1210,7 @@ fn apply_key_now(record: &mut InstanceRecord, key: &str, pressed: bool) {
     }
 }
 
+#[cfg(feature = "debug")]
 fn register_snapshot(registers: Vec<(&'static str, u64)>) -> RegisterSnapshot {
     let registers = registers
         .into_iter()
@@ -1218,6 +1229,7 @@ fn register_snapshot(registers: Vec<(&'static str, u64)>) -> RegisterSnapshot {
     }
 }
 
+#[cfg(feature = "debug")]
 fn inferred_width_bits(value: u64) -> u16 {
     if value <= u8::MAX as u64 {
         8
@@ -1456,6 +1468,7 @@ fn handle_machine_command(
             sample_rate: AUDIO_SAMPLE_RATE,
             samples: record.machine.drain_audio(),
         }),
+        #[cfg(feature = "debug")]
         MachineCommand::Debug(command) => {
             let response = handle_debug_command(record, command)?;
             Ok(MachineResponse::Debug(response))
@@ -1463,6 +1476,7 @@ fn handle_machine_command(
     }
 }
 
+#[cfg(feature = "debug")]
 fn handle_debug_command(
     record: &mut InstanceRecord,
     command: DebugCommand,
@@ -2064,6 +2078,7 @@ mod tests {
         assert!(status.is_ok());
     }
 
+    #[cfg(feature = "debug")]
     fn debug_chip_snapshots_expose_generic_overlay_chip_for_gui_panel() {
         let create_req = adapter_api::encode_message(&create_request("sinclair-zx-spectrum-2a3"))
             .expect("encode create req");
@@ -2113,6 +2128,7 @@ mod tests {
         assert!(status.is_ok());
     }
 
+    #[cfg(feature = "debug")]
     fn debug_chip_snapshots_generic_overlay_omits_disk_fields_on_48k() {
         let create_req = adapter_api::encode_message(&create_request("sinclair-zx-spectrum"))
             .expect("encode create req");
@@ -2157,6 +2173,7 @@ mod tests {
         let status = { adapter_destroy_instance_v1(create.instance) };
         assert!(status.is_ok());
     }
+    #[cfg(feature = "debug")]
     /// Merged (every check kept): `debug_chip_snapshots_expose_generic_overlay_chip_for_gui_panel`, `debug_chip_snapshots_generic_overlay_omits_disk_fields_on_48k`.
     #[test]
     fn debug_chip_snapshots() {

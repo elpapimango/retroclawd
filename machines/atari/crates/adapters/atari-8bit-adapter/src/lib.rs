@@ -1,14 +1,17 @@
 //! Atari 8-bit machine adapter: the glue between the host's typed requests and the machine crates.
+#[cfg(feature = "debug")]
 use adapter_api::{
-    AddressSpaceInfo, BitmapExplorerDefaults, BitmapPaletteColor, CartridgeStatus, ChipSnapshot,
-    CpuFamily, CpuInfo, DebugCommand, DebugResponse, DebugValue, DisassemblyLine, DiskStatus,
-    ExecutionMode, FnAdapter, ListProfilesRequest, ListProfilesResponse,
+    AddressSpaceInfo, ChipSnapshot, DebugCommand, DebugResponse, DisassemblyLine, RegisterField,
+    RegisterSnapshot,
+};
+use adapter_api::{
+    BitmapExplorerDefaults, BitmapPaletteColor, CartridgeStatus, CpuFamily, CpuInfo, DebugValue,
+    DiskStatus, ExecutionMode, FnAdapter, ListProfilesRequest, ListProfilesResponse,
     MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability, MachineCommand,
     MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
     MachineInstanceCallResponse, MachineKeyInfo, MachineMetadata, MachineOptionInfo,
     MachineOptionKind, MachineProfile, MachineResponse, MediaKind, MediaSlot, MediaSnapshot,
-    NamedValue, REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField, RegisterSnapshot, StepResult,
-    TapeStatus,
+    NamedValue, REQUIRED_MACHINE_DEBUG_CAPABILITIES, StepResult, TapeStatus,
 };
 use atari_8bit::{Atari800, Profile, Roms, Timing};
 use machine::Machine;
@@ -326,6 +329,7 @@ impl Instance {
             .map(|i| self.machine.read_memory((address + u64::from(i)) & 0xffff))
             .collect())
     }
+    #[cfg(feature = "debug")]
     fn chips(&self) -> Vec<ChipSnapshot> {
         let mut chips: Vec<_> = ["antic", "gtia", "pokey", "pia"]
             .into_iter()
@@ -413,6 +417,7 @@ impl Instance {
             }),
         }
     }
+    #[cfg(feature = "debug")]
     fn debug(&mut self, mut command: DebugCommand) -> Result<DebugResponse, String> {
         while let DebugCommand::OnCpu {
             cpu,
@@ -667,6 +672,7 @@ impl Instance {
                 Ok(MachineResponse::Ack)
             }
             MachineCommand::GetMediaSnapshot=>Ok(MachineResponse::MediaSnapshot(self.media())),
+            #[cfg(feature = "debug")]
             MachineCommand::Debug(command)=>Ok(MachineResponse::Debug(self.debug(command)?)),
             // the frame length is the metadata's, fixed
             MachineCommand::GetFrameRate => Err("unsupported: GetFrameRate".to_string()),
@@ -930,6 +936,7 @@ mod tests {
             MachineResponse::DiskImage(Some(bytes)) if bytes == xfd
         ));
     }
+    #[cfg(feature = "debug")]
     #[test]
     fn state_and_memory_failures_are_atomic_and_no_unimplemented_media_claimed() {
         let mut instance = Instance::create(request()).unwrap();
@@ -1050,6 +1057,7 @@ mod tests {
         ));
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn rejects_wrong_region_mode_rom_and_cpu_without_mutation() {
         let mut invalid = request();

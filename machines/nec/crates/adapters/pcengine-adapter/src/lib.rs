@@ -5,15 +5,18 @@
 
 use std::sync::{Mutex, OnceLock};
 
+#[cfg(feature = "debug")]
+use adapter_api::{AddressSpaceInfo, ChipSnapshot, DebugCommand, DebugResponse};
 use adapter_api::{
-    AddressSpaceInfo, ChipSnapshot, CpuFamily, CpuInfo, DebugCommand, DebugResponse, DebugValue,
-    DisassemblyLine, FnAdapter, ListProfilesRequest, ListProfilesResponse,
+    CpuFamily, CpuInfo, DebugValue, FnAdapter, ListProfilesRequest, ListProfilesResponse,
     MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability, MachineCommand,
     MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
     MachineInstanceCallResponse, MachineInstanceHandle, MachineKeyInfo, MachineMetadata,
-    MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse, MediaKind, NamedValue,
-    REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField, RegisterSnapshot,
+    MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse, MediaKind,
+    REQUIRED_MACHINE_DEBUG_CAPABILITIES,
 };
+#[cfg(feature = "debug")]
+use adapter_api::{DisassemblyLine, NamedValue, RegisterField, RegisterSnapshot};
 use pcengine::{CANVAS_W, Console, FRAME_CLOCKS, MASTER_HZ, PcEngine, SAMPLE_RATE, SystemCard};
 
 const MACHINE_ID: &str = "nec-pc-engine";
@@ -446,6 +449,7 @@ fn card_machine(req: &MachineCreateRequest, console: Console) -> Result<PcEngine
     PcEngine::from_card(rom, console)
 }
 
+#[cfg(feature = "debug")]
 fn register_snapshot(machine: &PcEngine) -> RegisterSnapshot {
     let c = &machine.cpu;
     let field = |name: &str, value: u64, bits: u16| RegisterField {
@@ -492,6 +496,7 @@ fn read_memory(machine: &PcEngine, space: Option<&str>, address: u64) -> u8 {
     }
 }
 
+#[cfg(feature = "debug")]
 fn disassemble(machine: &PcEngine, start: u64, lines: u32) -> Vec<DisassemblyLine> {
     let mut out = Vec::new();
     let mut pc = start as u16;
@@ -510,6 +515,7 @@ fn disassemble(machine: &PcEngine, start: u64, lines: u32) -> Vec<DisassemblyLin
     out
 }
 
+#[cfg(feature = "debug")]
 fn handle_debug_command(
     record: &mut InstanceRecord,
     command: DebugCommand,
@@ -676,6 +682,7 @@ fn handle_machine_command(
             sample_rate: SAMPLE_RATE,
             samples: record.machine.drain_audio(),
         }),
+        #[cfg(feature = "debug")]
         MachineCommand::Debug(command) => Ok(MachineResponse::Debug(handle_debug_command(
             record, command,
         )?)),
@@ -864,6 +871,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "debug")]
     fn cd_request(options: Vec<(&str, DebugValue)>, syscard: Vec<u8>) -> MachineCreateRequest {
         MachineCreateRequest {
             machine_id: CD_MACHINE_ID.to_string(),
@@ -882,6 +890,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "debug")]
     /// A blank 256 KB "card" whose reset vector points at a spin loop.
     fn blank_syscard() -> Vec<u8> {
         let mut rom = vec![0xEAu8; SYSCARD_SIZE];
@@ -892,6 +901,7 @@ mod tests {
         rom
     }
 
+    #[cfg(feature = "debug")]
     /// A folder of its own for a test's files (tests run at once, so one shared folder raced):
     /// `<temp>/retroclawd-pce-adapter-tests/<process>-<tag>-<n>`; the first call of a process removes what earlier
     /// processes left there.
@@ -916,6 +926,7 @@ mod tests {
         dir
     }
 
+    #[cfg(feature = "debug")]
     fn a_cue() -> String {
         let cue = disc::builder::write_disc(
             &scratch_dir("cue"),
@@ -953,6 +964,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn card_1_on_a_turbografx_is_accepted() {
         // a Japanese System Card 1 in a TurboGrafx-16 (through an adapter): the I/O port's bit 6 reads clear, as Beetle
@@ -977,6 +989,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn a_missing_disc_is_named_in_the_error() {
         let err = create_machine(cd_request(
@@ -987,6 +1000,7 @@ mod tests {
         assert!(err.contains("no/such/game.cue"), "{err}");
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn a_file_that_is_not_a_cd_image_is_refused() {
         let dir = scratch_dir("bad");
@@ -1000,6 +1014,7 @@ mod tests {
         assert!(err.contains("bad.iso"), "{err}");
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn an_unknown_system_card_is_accepted_with_a_warning() {
         let warning = syscard_warning(&blank_syscard()).unwrap();
@@ -1017,6 +1032,7 @@ mod tests {
         assert!(made.is_ok(), "{:?}", made.err());
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn backup_ram_off_is_refused_on_the_cd_console() {
         let err = create_machine(cd_request(
@@ -1031,6 +1047,7 @@ mod tests {
         assert!(!std::path::Path::new("off").exists());
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn a_card_of_the_wrong_size_is_refused() {
         let err = create_machine(cd_request(
@@ -1052,6 +1069,7 @@ mod tests {
         assert!(create_machine(request).is_err());
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn a_copy_has_the_same_state_and_owns_no_file() {
         let mut card = vec![0u8; 0x8000];

@@ -6,16 +6,18 @@
 
 use std::sync::{Mutex, OnceLock};
 
+#[cfg(feature = "debug")]
+use adapter_api::{AddressSpaceInfo, ChipSnapshot, DebugCommand, DebugResponse, DisassemblyLine};
 use adapter_api::{
-    AddressSpaceInfo, BinaryBlob, ChipSnapshot, CpuFamily, DebugCommand, DebugResponse, DebugValue,
-    DisassemblyLine, FnAdapter, HostMouseButton, ListProfilesRequest, ListProfilesResponse,
-    MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability, MachineCommand,
-    MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
+    BinaryBlob, CpuFamily, DebugValue, FnAdapter, HostMouseButton, ListProfilesRequest,
+    ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability,
+    MachineCommand, MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
     MachineInstanceCallResponse, MachineInstanceHandle, MachineKeyInfo, MachineMetadata,
     MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse, MediaKind, MediaSlot,
-    MediaSnapshot, NamedValue, REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField,
-    RegisterSnapshot, StepResult,
+    MediaSnapshot, NamedValue, REQUIRED_MACHINE_DEBUG_CAPABILITIES, StepResult,
 };
+#[cfg(feature = "debug")]
+use adapter_api::{RegisterField, RegisterSnapshot};
 use amiga::machine::Amiga;
 use amiga::{Config, Region};
 
@@ -51,6 +53,7 @@ impl Kind {
             .find(|k| id.eq_ignore_ascii_case(k.id()))
     }
 
+    #[cfg(feature = "debug")]
     fn of(model: amiga::Model) -> Kind {
         match model {
             amiga::Model::A500 => Kind::A500,
@@ -388,6 +391,7 @@ fn write_memory(m: &mut Amiga, address: u64, bytes: &[u8]) -> u32 {
     n
 }
 
+#[cfg(feature = "debug")]
 fn registers(m: &Amiga) -> RegisterSnapshot {
     let (d, a, sr, pc) = m.registers();
     let field = |name: String, value: u32, width_bits: u16| RegisterField {
@@ -562,6 +566,7 @@ fn handle_machine_command(
             disks: Vec::new(),
             cartridge: None,
         })),
+        #[cfg(feature = "debug")]
         MachineCommand::Debug(c) => handle_debug_command(record, c).map(MachineResponse::Debug),
         MachineCommand::RequestInterrupt => Err(unsupported("RequestInterrupt")),
         MachineCommand::WriteIo { .. } => {
@@ -627,6 +632,7 @@ fn handle_machine_command(
     }
 }
 
+#[cfg(feature = "debug")]
 fn handle_debug_command(
     record: &mut InstanceRecord,
     command: DebugCommand,

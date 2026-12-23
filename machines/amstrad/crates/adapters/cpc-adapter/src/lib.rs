@@ -1,15 +1,18 @@
 use std::sync::{Mutex, OnceLock};
 
+#[cfg(feature = "debug")]
+use adapter_api::{AddressSpaceInfo, DebugCommand, DebugResponse, DisassemblyLine};
 use adapter_api::{
-    AddressSpaceInfo, BinaryBlob, BitmapExplorerDefaults, BitmapPaletteColor, ChipSnapshot,
-    CpuFamily, DebugCommand, DebugResponse, DebugValue, DisassemblyLine, DiskStatus, FnAdapter,
-    HostMouseButton, ListProfilesRequest, ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION,
-    MachineAdapter, MachineCapability, MachineCommand, MachineCreateRequest, MachineCreateResponse,
-    MachineInstanceCallRequest, MachineInstanceCallResponse, MachineInstanceHandle,
-    MachineMetadata, MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse,
-    MediaKind, MediaSnapshot, NamedValue, REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField,
-    RegisterSnapshot, TapeStatus,
+    BinaryBlob, BitmapExplorerDefaults, BitmapPaletteColor, CpuFamily, DebugValue, DiskStatus,
+    FnAdapter, HostMouseButton, ListProfilesRequest, ListProfilesResponse,
+    MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability, MachineCommand,
+    MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
+    MachineInstanceCallResponse, MachineInstanceHandle, MachineMetadata, MachineOptionInfo,
+    MachineOptionKind, MachineProfile, MachineResponse, MediaKind, MediaSnapshot, NamedValue,
+    REQUIRED_MACHINE_DEBUG_CAPABILITIES, TapeStatus,
 };
+#[cfg(feature = "debug")]
+use adapter_api::{ChipSnapshot, RegisterField, RegisterSnapshot};
 use cpc::{Cpc, CpcKey, Model, TapeMotorMode};
 use machine::{AUDIO_SAMPLE_RATE, Machine, Region};
 
@@ -154,8 +157,11 @@ struct AdapterState {
 struct InstanceRecord {
     machine: Cpc,
     kind: CpcKind,
+    #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     region: String,
+    #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     paused: bool,
+    #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     breakpoints: Vec<u64>,
     /// Drive A and drive B.
     disk_attached: [bool; 2],
@@ -792,6 +798,7 @@ fn media_snapshot(record: &InstanceRecord) -> MediaSnapshot {
     }
 }
 
+#[cfg(feature = "debug")]
 fn nv_u64(key: &str, value: u64) -> NamedValue {
     NamedValue {
         key: key.to_string(),
@@ -799,6 +806,7 @@ fn nv_u64(key: &str, value: u64) -> NamedValue {
     }
 }
 
+#[cfg(feature = "debug")]
 fn nv_text(key: &str, value: impl Into<String>) -> NamedValue {
     NamedValue {
         key: key.to_string(),
@@ -806,6 +814,7 @@ fn nv_text(key: &str, value: impl Into<String>) -> NamedValue {
     }
 }
 
+#[cfg(feature = "debug")]
 fn nv_bool(key: &str, value: bool) -> NamedValue {
     NamedValue {
         key: key.to_string(),
@@ -813,6 +822,7 @@ fn nv_bool(key: &str, value: bool) -> NamedValue {
     }
 }
 
+#[cfg(feature = "debug")]
 fn join_counts(counts: &[u64]) -> String {
     counts
         .iter()
@@ -821,6 +831,7 @@ fn join_counts(counts: &[u64]) -> String {
         .join(",")
 }
 
+#[cfg(feature = "debug")]
 fn chip_snapshots(record: &InstanceRecord) -> Vec<ChipSnapshot> {
     let mut chips = vec![overlay_chip_snapshot(record)];
     chips.extend(
@@ -839,6 +850,7 @@ fn chip_snapshots(record: &InstanceRecord) -> Vec<ChipSnapshot> {
     chips
 }
 
+#[cfg(feature = "debug")]
 /// The machine's generic `chip_id: "overlay"` snapshot -- shared by every
 /// machine adapter's own `--show-overlay` GUI panel data (`memory_summary`/
 /// `fdc_phase`/`disk_motor`/`tape_motor`/`tape_position`/`tape_total`/
@@ -1212,6 +1224,7 @@ fn cpc_analog_axis_from_name(name: &str) -> Option<(cpc::AnalogJoystick, cpc::An
         .map(|(_, value)| *value)
 }
 
+#[cfg(feature = "debug")]
 fn inferred_width_bits(value: u64) -> u16 {
     if value <= u8::MAX as u64 {
         8
@@ -1224,6 +1237,7 @@ fn inferred_width_bits(value: u64) -> u16 {
     }
 }
 
+#[cfg(feature = "debug")]
 fn register_snapshot(registers: Vec<(&'static str, u64)>) -> RegisterSnapshot {
     let registers = registers
         .into_iter()
@@ -1497,6 +1511,7 @@ fn handle_machine_command(
             sample_rate: AUDIO_SAMPLE_RATE,
             samples: record.machine.drain_audio(),
         }),
+        #[cfg(feature = "debug")]
         MachineCommand::Debug(command) => {
             let response = handle_debug_command(record, command)?;
             Ok(MachineResponse::Debug(response))
@@ -1504,6 +1519,7 @@ fn handle_machine_command(
     }
 }
 
+#[cfg(feature = "debug")]
 fn handle_debug_command(
     record: &mut InstanceRecord,
     command: DebugCommand,
@@ -2173,6 +2189,7 @@ mod tests {
         attach_program_and_read_memory_round_trip();
     }
 
+    #[cfg(feature = "debug")]
     /// The `"overlay"` chip carries both the small, cross-machine GUI-panel
     /// field vocabulary (`memory_summary`/`disk_motor`/`tape_motor`/
     /// `tape_waveform`) and CPC's own richer diagnostic telemetry

@@ -19,4 +19,4 @@ atari-st = { path = "../../machines/atari-st" }
 build-info = { path = "../../../../../shared/crates/build-info" }
 
 [features]
-debug = ["atari-st/debug"]
+debug = ["adapter-api/debug", "atari-st/debug"]

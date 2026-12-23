@@ -11,16 +11,19 @@
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
+#[cfg(feature = "debug")]
+use adapter_api::{AddressSpaceInfo, DebugCommand, DebugResponse};
 use adapter_api::{
-    AddressSpaceInfo, BinaryBlob, CartridgeStatus, ChipSnapshot, CpuFamily, CpuInfo, DebugCommand,
-    DebugResponse, DebugValue, DisassemblyLine, DiskStatus, ExecutionMode, FnAdapter,
-    HostMouseButton, ListProfilesRequest, ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION,
-    MachineAdapter, MachineCapability, MachineCommand, MachineCreateRequest, MachineCreateResponse,
-    MachineInstanceCallRequest, MachineInstanceCallResponse, MachineInstanceHandle, MachineKeyInfo,
-    MachineMetadata, MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse,
-    MediaKind, MediaSlot, MediaSnapshot, NamedValue, REQUIRED_MACHINE_DEBUG_CAPABILITIES,
-    RegisterField, RegisterSnapshot,
+    BinaryBlob, CartridgeStatus, CpuFamily, CpuInfo, DebugValue, DiskStatus, ExecutionMode,
+    FnAdapter, HostMouseButton, ListProfilesRequest, ListProfilesResponse,
+    MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability, MachineCommand,
+    MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
+    MachineInstanceCallResponse, MachineInstanceHandle, MachineKeyInfo, MachineMetadata,
+    MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse, MediaKind, MediaSlot,
+    MediaSnapshot, REQUIRED_MACHINE_DEBUG_CAPABILITIES,
 };
+#[cfg(feature = "debug")]
+use adapter_api::{ChipSnapshot, DisassemblyLine, NamedValue, RegisterField, RegisterSnapshot};
 use atari_st::serial::{FileSink, FileSource, LinePeer, MIDI_FRAME_CYCLES};
 use atari_st::{Accuracy, AtariSt, Chipset, Config, Monitor, RamSize, Region};
 use machine::Machine;
@@ -42,8 +45,11 @@ struct AdapterState {
 
 struct InstanceRecord {
     machine: AtariSt,
+    #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     region: String,
+    #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     model: String,
+    #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     breakpoints: Vec<u64>,
     trace_file: Option<PathBuf>,
     trace_written: bool,
@@ -800,12 +806,14 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     Ok(MachineCreateResponse { instance, metadata })
 }
 
+#[cfg(feature = "debug")]
 /// MFP register names in register order (MC68901 register map).
 const MFP_REGISTERS: [&str; 24] = [
     "gpip", "aer", "ddr", "iera", "ierb", "ipra", "iprb", "isra", "isrb", "imra", "imrb", "vr",
     "tacr", "tbcr", "tcdcr", "tadr", "tbdr", "tcdr", "tddr", "scr", "ucr", "rsr", "tsr", "udr",
 ];
 
+#[cfg(feature = "debug")]
 /// The devices' state for the debugger: MMU, Shifter, MFP and the scheduler.
 fn chip_snapshots(machine: &AtariSt) -> Vec<ChipSnapshot> {
     let chip = |id: &str, fields: Vec<(String, u64)>| ChipSnapshot {
@@ -878,6 +886,7 @@ fn chip_snapshots(machine: &AtariSt) -> Vec<ChipSnapshot> {
     ]
 }
 
+#[cfg(feature = "debug")]
 fn register_snapshot(machine: &AtariSt) -> RegisterSnapshot {
     let registers = machine
         .registers()
@@ -900,6 +909,7 @@ fn register_snapshot(machine: &AtariSt) -> RegisterSnapshot {
     }
 }
 
+#[cfg(feature = "debug")]
 fn disassembly(machine: &AtariSt, start: u64, lines: u32) -> Vec<DisassemblyLine> {
     let mut cursor = start & 0xFF_FFFF;
     let mut out = Vec::with_capacity(lines as usize);
@@ -919,6 +929,7 @@ fn disassembly(machine: &AtariSt, start: u64, lines: u32) -> Vec<DisassemblyLine
     out
 }
 
+#[cfg(feature = "debug")]
 fn handle_debug_command(
     record: &mut InstanceRecord,
     command: DebugCommand,
@@ -1270,6 +1281,7 @@ fn handle_machine_command(
                 samples: record.machine.drain_audio(),
             })
         }
+        #[cfg(feature = "debug")]
         MachineCommand::Debug(command) => Ok(MachineResponse::Debug(handle_debug_command(
             record, command,
         )?)),
@@ -1887,6 +1899,7 @@ mod tests {
         state().lock().unwrap().instances.remove(&id);
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn a_cartridge_attaches_shows_in_memory_and_detaches() {
         let id = create(&[0x60FE], Vec::new());
@@ -2244,6 +2257,7 @@ mod tests {
         state().lock().unwrap().instances.remove(&id);
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn chip_snapshots_name_every_device() {
         let id = create(&[0x60FE], Vec::new());

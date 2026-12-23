@@ -21,4 +21,4 @@ bincode = { version = "2", features = ["serde"] }
 build-info = { path = "../../../../../shared/crates/build-info" }
 
 [features]
-debug = ["vic20/debug"]
+debug = ["adapter-api/debug", "vic20/debug"]
