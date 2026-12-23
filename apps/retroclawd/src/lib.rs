@@ -572,6 +572,15 @@ struct CommonArgs {
     /// After halt, list the CPUs, memory spaces and chips there are to dump
     #[arg(long = "dump-list", requires = "headless")]
     dump_list: bool,
+    #[cfg(feature = "debug")]
+    /// Log every register write of these chips, a line each: frame, raster line, cycle, chip, address, value
+    /// (`all` for every chip; `--dump-list` names them).
+    #[arg(long = "log-writes", value_name = "CHIP", value_delimiter = ',')]
+    log_writes: Vec<String>,
+    #[cfg(feature = "debug")]
+    /// Where `--log-writes` goes; standard output without it.
+    #[arg(long = "log-writes-file", value_name = "FILE", requires = "log_writes")]
+    log_writes_file: Option<String>,
 
     /// Stop after this many instructions even if never halted.
     ///
@@ -3188,6 +3197,20 @@ pub fn run() -> ExitCode {
         }
     };
     machine.set_border(!args.no_border);
+
+    #[cfg(feature = "debug")]
+    if !args.log_writes.is_empty() {
+        let out: Result<Box<dyn std::io::Write + Send>, String> = match &args.log_writes_file {
+            None => Ok(Box::new(std::io::stdout())),
+            Some(path) => fs::File::create(path)
+                .map(|f| Box::new(std::io::BufWriter::new(f)) as Box<dyn std::io::Write + Send>)
+                .map_err(|e| format!("failed to create {path}: {e}")),
+        };
+        if let Err(e) = out.and_then(|out| machine.start_write_log(&args.log_writes, out)) {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    }
 
     if let Some(path) = &args.snapshot {
         let bytes = match inputs::load(path) {

@@ -42,3 +42,5 @@ pub mod scripted;
 pub mod util;
 pub mod version;
 pub mod video_out;
+#[cfg(feature = "debug")]
+pub mod write_log;

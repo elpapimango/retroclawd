@@ -527,6 +527,11 @@ impl Instance {
             command = *nested;
         }
         match command {
+            DebugCommand::SetWriteLog { .. }
+            | DebugCommand::TakeWriteLog
+            | DebugCommand::WriteLogChips => {
+                Err("this machine has no register write log yet".to_string())
+            }
             DebugCommand::Pause => {
                 self.paused = true;
                 Ok(DebugResponse::Ack)

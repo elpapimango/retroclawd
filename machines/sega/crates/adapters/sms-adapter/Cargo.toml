@@ -17,5 +17,4 @@ sms = { path = "../../machines/sms" }
 build-info = { path = "../../../../../shared/crates/build-info" }
 
 [features]
-# Reserved: the debug build forwards its feature here like the other families.
-debug = []
+debug = ["sms/debug"]

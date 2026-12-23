@@ -101,6 +101,7 @@ version = "0.1.0"
 dependencies = [
  "bincode",
  "serde",
+ "write-log",
 ]
 
 [[package]]
@@ -6481,6 +6482,7 @@ dependencies = [
  "serde",
  "sms-vdp",
  "sn76489",
+ "write-log",
 ]
 
 [[package]]
@@ -8278,6 +8280,13 @@ dependencies = [
  "wayland-client",
  "wayland-protocols",
  "wayland-protocols-wlr",
+]
+
+[[package]]
+name = "write-log"
+version = "0.1.0"
+dependencies = [
+ "serde",
 ]
 
 [[package]]

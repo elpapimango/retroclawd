@@ -207,6 +207,8 @@ pub mod button {
 /// Everything on the Z80's buses.
 #[derive(Clone)]
 pub struct System {
+    #[cfg(feature = "debug")]
+    pub write_log: write_log::WriteLog,
     pub vdp: Vdp,
     pub psg: Psg,
     pub sound: Sound,
@@ -484,6 +486,42 @@ impl System {
     }
 }
 
+/// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
+#[cfg(feature = "debug")]
+pub const LOG_CHIPS: [&str; 3] = ["vdp", "psg", "mapper"];
+#[cfg(feature = "debug")]
+const LOG_VDP: u8 = 0;
+#[cfg(feature = "debug")]
+const LOG_PSG: u8 = 1;
+#[cfg(feature = "debug")]
+const LOG_MAPPER: u8 = 2;
+
+#[cfg(feature = "debug")]
+impl System {
+    /// The cycle is the line's position when the writing instruction began.
+    fn log_write(&mut self, chip: u8, address: u16, value: u8) {
+        self.write_log.push(
+            chip,
+            self.line,
+            Some(self.line_cycle),
+            address.into(),
+            value.into(),
+        );
+    }
+
+    fn log_port(&mut self, port: u8, value: u8) {
+        let own = port <= 6 && (self.model == Model::GameGear || self.gg_in_sms_mode);
+        let chip = match port & 0xC1 {
+            _ if own && self.model == Model::GameGear && port == 6 => LOG_PSG,
+            _ if own => return,
+            0x40 | 0x41 => LOG_PSG,
+            0x80 | 0x81 => LOG_VDP,
+            _ => return,
+        };
+        self.log_write(chip, port.into(), value);
+    }
+}
+
 impl Bus for System {
     fn read(&mut self, addr: u16) -> u8 {
         self.peek(addr)
@@ -496,9 +534,13 @@ impl Bus for System {
                 self.ram[usize::from(addr) & mask] = value;
             }
             if addr >= 0xFFFC && !self.model.is_sg() {
+                #[cfg(feature = "debug")]
+                self.log_write(LOG_MAPPER, addr, value);
                 self.cart.write_register(addr, value);
             }
         } else if self.cart_visible() {
+            #[cfg(feature = "debug")]
+            self.log_write(LOG_MAPPER, addr, value);
             self.cart.write(addr, value);
         }
     }
@@ -541,6 +583,8 @@ impl Bus for System {
 
     fn write_io(&mut self, port: u16, value: u8) {
         let p = port as u8;
+        #[cfg(feature = "debug")]
+        self.log_port(p, value);
         if self.model == Model::GameGear && p <= 6 {
             match p {
                 1 => self.gg_link[0] = value,
@@ -667,6 +711,8 @@ impl Sms {
             cycles: 0,
             nmi: false,
             frame_done: false,
+            #[cfg(feature = "debug")]
+            write_log: write_log::WriteLog::default(),
         };
         if sys.bios.is_none() && !sys.model.is_sg() {
             // the cartridge takes over inside a frame: late in the picture, with the frame flag already up (fact V12)

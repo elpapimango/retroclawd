@@ -132,6 +132,9 @@ pub struct HostedMachine {
     cartridge_exit: Option<CartridgeExitPolicy>,
     /// Where the serial-bus printer's text is written at exit.
     printer_out: Option<PathBuf>,
+    /// `--log-writes`; never cloned either.
+    #[cfg(feature = "debug")]
+    write_log: Option<crate::write_log::WriteLogSink>,
     /// False once the machine has not answered `GetFrameRate`: its frame is the metadata's, and it is not asked again.
     reports_frame: std::cell::Cell<bool>,
     /// The machine said a frame of its own ended in an instruction since `take_frame_end` (`MachineAdapter::step_frame`).
@@ -156,6 +159,8 @@ impl Clone for HostedMachine {
             tape_exit: None,
             cartridge_exit: None,
             printer_out: None,
+            #[cfg(feature = "debug")]
+            write_log: None,
             reports_frame: self.reports_frame.clone(),
             frame_end: false,
             ends_frames: self.ends_frames,
@@ -625,6 +630,8 @@ pub fn create_hosted_machine(request: MachineCreateRequest) -> Result<HostedMach
         tape_exit: None,
         cartridge_exit: None,
         printer_out: None,
+        #[cfg(feature = "debug")]
+        write_log: None,
         reports_frame: std::cell::Cell::new(true),
         frame_end: false,
         ends_frames: false,
@@ -1217,6 +1224,28 @@ impl HostedMachine {
 
     pub fn run(&mut self, running: &mut dyn FnMut(&dyn Machine) -> bool) -> machine::RunStats {
         machine::Clock::new(self.frame_hz()).run(self, running)
+    }
+
+    /// Starts `--log-writes` for these chips; `end_log_frame` writes them out.
+    #[cfg(feature = "debug")]
+    pub fn start_write_log(
+        &mut self,
+        chips: &[String],
+        out: Box<dyn std::io::Write + Send>,
+    ) -> Result<(), String> {
+        self.write_log = Some(crate::write_log::WriteLogSink::start(self, chips, out)?);
+        Ok(())
+    }
+
+    /// A frame has ended: writes out what it logged. A log that cannot be written is reported once and stopped.
+    #[cfg(feature = "debug")]
+    pub fn end_log_frame(&mut self) {
+        if let Some(mut sink) = self.write_log.take() {
+            match sink.end_frame(self) {
+                Ok(()) => self.write_log = Some(sink),
+                Err(e) => eprintln!("{e}"),
+            }
+        }
     }
 
     /// One debug command, answered by the adapter.

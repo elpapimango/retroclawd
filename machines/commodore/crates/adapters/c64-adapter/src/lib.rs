@@ -1549,6 +1549,11 @@ fn handle_debug_command(
     command: DebugCommand,
 ) -> Result<DebugResponse, String> {
     match command {
+        DebugCommand::SetWriteLog { .. }
+        | DebugCommand::TakeWriteLog
+        | DebugCommand::WriteLogChips => {
+            Err("this machine has no register write log yet".to_string())
+        }
         DebugCommand::Pause => {
             record.paused = true;
             Ok(DebugResponse::Ack)

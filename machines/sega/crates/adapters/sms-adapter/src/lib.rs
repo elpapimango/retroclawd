@@ -639,6 +639,23 @@ fn handle_debug_command(
         DebugCommand::GetRegisters => {
             Ok(DebugResponse::Registers(register_snapshot(&record.machine)))
         }
+        #[cfg(feature = "debug")]
+        DebugCommand::SetWriteLog { chips } => {
+            record
+                .machine
+                .sys
+                .write_log
+                .enable(&sms::LOG_CHIPS, &chips)?;
+            Ok(DebugResponse::Ack)
+        }
+        #[cfg(feature = "debug")]
+        DebugCommand::TakeWriteLog => {
+            Ok(DebugResponse::WriteLog(record.machine.sys.write_log.take()))
+        }
+        #[cfg(feature = "debug")]
+        DebugCommand::WriteLogChips => Ok(DebugResponse::Names(
+            sms::LOG_CHIPS.map(str::to_string).to_vec(),
+        )),
         DebugCommand::GetAddressSpaces => Ok(DebugResponse::AddressSpaces(
             [
                 ("main", 16),

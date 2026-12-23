@@ -6,6 +6,7 @@ license = "GPL-3.0-or-later"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
+write-log = { path = "../write-log" }
 
 [features]
 # Byte-level request/response helpers for adapter unit tests (not used by any binary).

@@ -483,6 +483,14 @@ pub enum DebugValue {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DebugCommand {
+    /// Log the register writes of these chips (`all`: every one; none: stop). Debug builds only.
+    SetWriteLog {
+        chips: Vec<String>,
+    },
+    /// The writes logged since the last call, oldest first.
+    TakeWriteLog,
+    /// The chips whose writes can be logged, in the order `Entry::chip` counts them.
+    WriteLogChips,
     Pause,
     Resume,
     StepInstruction,
@@ -539,6 +547,8 @@ pub enum DebugResponse {
     MediaSnapshot(MediaSnapshot),
     ChipSnapshots(Vec<ChipSnapshot>),
     MachineMetadata(MachineMetadata),
+    WriteLog(Vec<write_log::Entry>),
+    Names(Vec<String>),
 }
 
 /// One watched I/O port range (a debugger port breakpoint): matches an access
