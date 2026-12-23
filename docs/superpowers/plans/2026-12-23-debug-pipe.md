@@ -18,6 +18,8 @@ link without the emulation thread.
 - Request: one line, tab-separated. Answer: `OK` or `ERROR<TAB>message`, data lines, a line `.`; a data line starting with `.` gets one more.
 - Owner only: pipe rejects remote clients and has an owner-only DACL; socket mode `0600`.
 
+- Every machine `rcdd` lists is driven through the pipe before the PR; a command one machine cannot do answers `ERROR`.
+
 ## Review Focus
 
 - A bad or unknown command, wrong argument count: `ERROR`, the session goes on.
@@ -59,4 +61,4 @@ link without the emulation thread.
 ### Task 4: docs, live run, PR
 
 - [ ] `docs/debugging-dumps.md` (commands), README `--debugger` list, `CLAUDE.md` debugger row.
-- [ ] Clippy both ways, tests, a live ZX Spectrum session headless and with a window; push, PR "Closes #221".
+- [ ] Clippy both ways, tests, `tools/pipe_check.sh` over every listed machine headless, and one session with a window; push, PR "Closes #221".

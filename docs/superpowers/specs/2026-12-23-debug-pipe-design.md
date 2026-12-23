@@ -4,7 +4,7 @@
 
 So Claude can debug a game from a shell: stop it, look at it, press keys, step, and repeat the same run exactly. Today
 the debuggers need a window (`--headless` ignores them), and nothing takes screenshots, changes disks or switches the
-register write log while a debugger is attached.
+register write log while a debugger is attached. It is for every machine `rcdd` has, not one family.
 
 ## Goals
 
@@ -82,4 +82,6 @@ The pipe library (std has no named pipes), the exact text of data lines (reuse t
 ## Tests
 
 Parsing and framing as unit tests; a test that drives a headless session over a real pipe with the test machine (run,
-break, step, read, quit); a live run on a ZX Spectrum before the PR.
+break, step, read, quit). Before the PR, a script
+(`tools/pipe_check.sh`) drives a headless session on every machine `rcdd --list-machine` prints: run, registers, screenshot,
+disassembly, memory, step, breakpoint, quit. A machine whose firmware is not on hand is reported as not run, never passed.
