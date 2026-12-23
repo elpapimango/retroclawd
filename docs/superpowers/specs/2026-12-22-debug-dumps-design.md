@@ -28,7 +28,9 @@ there today). Where `fast` mode cannot give a cycle, the log says so instead of 
   `--at FRAME:dump=SPACE@START:LEN` and `--at FRAME:dump=registers`.
 - Debug UI `GET /api/dump?what=...`, GDB `monitor dump ...`; both take the same text as `--at ...:dump=`.
 - `rcdd --log-writes CHIP[,CHIP] [--log-writes-file FILE]`: one line per write, `frame line cycle chip address value`.
-- Chip state is added for PC Engine, NES, SNES, Mega Drive, Master System and Neo Geo.
+- Chip state is added to every machine: what adapters answered until now was an overlay summary, not chip registers. Memory areas
+  beyond the CPU view (video RAM, colour RAM, ROM, I/O) are added where an adapter has only the CPU view.
+- `--dump-memory` keeps its old reading of bare numbers: the start is hex, the length decimal.
 
 ## Left to the builder
 Field names inside each chip's dump; the log's size limit.

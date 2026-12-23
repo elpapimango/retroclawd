@@ -26,6 +26,7 @@ pub mod debuggers;
 #[path = "debuggers_stub.rs"]
 pub mod debuggers;
 pub mod dialogs;
+pub mod dump;
 pub mod emu_thread;
 pub mod firmware;
 pub mod firmware_list;

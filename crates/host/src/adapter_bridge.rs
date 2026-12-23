@@ -1219,6 +1219,32 @@ impl HostedMachine {
         machine::Clock::new(self.frame_hz()).run(self, running)
     }
 
+    /// One debug command, answered by the adapter.
+    pub fn debug(&self, command: DebugCommand) -> Result<DebugResponse, String> {
+        match self.call_machine(MachineCommand::Debug(command))? {
+            MachineResponse::Debug(response) => Ok(response),
+            other => Err(format!("expected a debug answer, got {other:?}")),
+        }
+    }
+
+    /// The machine's CPUs as its profile lists them; empty for a machine that lists none (it has one).
+    pub fn cpus(&self) -> Vec<adapter_api::CpuInfo> {
+        self.backend
+            .adapter
+            .list_profiles(ListProfilesRequest {
+                include_experimental: true,
+            })
+            .ok()
+            .and_then(|response| {
+                response
+                    .profiles
+                    .into_iter()
+                    .find(|p| p.machine_id == self.machine_id)
+            })
+            .map(|p| p.cpus)
+            .unwrap_or_default()
+    }
+
     pub fn registers(&self) -> Vec<(&'static str, u64)> {
         self.backend.registers(self.instance).unwrap_or_default()
     }

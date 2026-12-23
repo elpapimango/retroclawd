@@ -26,9 +26,11 @@ DebugCommand) -> Result<DebugResponse, String>`), `scripted.rs` (`Action::Dump(S
   adapter, `lists_and_dumps`.
 - [ ] Implement; `--dump-memory` becomes repeatable; add `--dump-registers`, `--dump-list`. Test, commit.
 
-### Task 2: chip state where there is none
-**Files:** the adapters of pcengine, nes, snes, sega, sms, neogeo (`GetChipSnapshots`, and `GetRegisters`/`OnCpu` where
-missing). Chips: PCE `vdc`, `vce`, `psg`, `timer`; NES `ppu`, `apu`, `mapper`; SNES `ppu`, `dma`, `dsp`; Mega Drive `vdp`,
+### Task 2: chip state and memory areas
+**Files:** every adapter (`GetChipSnapshots`, `GetAddressSpaces`, `ReadMemory`, and `GetRegisters`/`OnCpu` where
+missing). The other machines follow the same pattern: C64/C128 `vic`, `sid`, `cia1`, `cia2`; VIC-20 `vic`, `via1`,
+`via2`; CPC `crtc`, `gate-array`, `psg`, `ppi`; Spectrum `ula`, `ay`; ZX81 `ula`; Atari 8-bit `antic`, `gtia`, `pokey`,
+`pia`; ST `shifter`, `mfp`, `ym`; Amiga `custom`, `cia-a`, `cia-b`. Chips: PCE `vdc`, `vce`, `psg`, `timer`; NES `ppu`, `apu`, `mapper`; SNES `ppu`, `dma`, `dsp`; Mega Drive `vdp`,
 `psg`, `ym2612`; SMS `vdp`, `psg`, `mapper`; Neo Geo `lspc`, `ym2610`.
 - [ ] A test per adapter, `chip_snapshots_name_every_chip`: the ids above, each with at least one field. Commit per family.
 

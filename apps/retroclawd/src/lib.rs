@@ -4,7 +4,7 @@ mod overrides;
 use host::util::machine_option_value_hint;
 use host::util::write_png;
 use host::{
-    adapter_bridge, adapters, builtin_keymaps, debuggers, dialogs, emu_thread, firmware,
+    adapter_bridge, adapters, builtin_keymaps, debuggers, dialogs, dump, emu_thread, firmware,
     firmware_list, host_files, inputs, listing, media_set, playlist, program, romm, scripted,
     version, video_out,
 };
@@ -84,20 +84,11 @@ fn parse_source_base(s: &str) -> Result<u32, String> {
     }
 }
 
-/// The most `--dump-memory` prints: a 24-bit machine's whole work RAM is 64 KB, its address space 16 MB.
-const MAX_DUMP_BYTES: u32 = 16 * 1024 * 1024;
-
-fn parse_dump_range(s: &str) -> Result<(u32, u32), String> {
-    let (start, len) = s.split_once(':').ok_or("--dump-memory expects START:LEN")?;
-    let start =
-        u32::from_str_radix(start.trim_start_matches("0x"), 16).map_err(|e| e.to_string())?;
-    let len: u32 = len
-        .parse()
-        .map_err(|e: std::num::ParseIntError| e.to_string())?;
-    if len > MAX_DUMP_BYTES {
-        return Err(format!("--dump-memory: at most {MAX_DUMP_BYTES} bytes"));
+fn parse_dump_range(text: &str) -> Result<dump::Request, String> {
+    match dump::Request::parse(text)? {
+        range @ dump::Request::Memory { .. } => Ok(range),
+        _ => Err(format!("--dump-memory {text}: expected [SPACE@]START:LEN")),
     }
-    Ok((start, len))
 }
 
 /// Resolves `--program`'s effective load address and bytes: a real `.prg`
@@ -572,9 +563,15 @@ struct CommonArgs {
     #[arg(value_name = "ADDR", long, default_value = "0x4000", value_parser = parse_hex_u16)]
     org: u16,
 
-    /// Hex-dump memory after halt: START:LEN (e.g. 0x4000:16)
-    #[arg(value_name = "START:LEN", long, value_parser = parse_dump_range, requires = "headless")]
-    dump_memory: Option<(u32, u32)>,
+    /// Hex-dump memory after halt: [SPACE@]START:LEN, repeatable (e.g. 0x4000:16, vram@0:64; `--dump-list` names the spaces)
+    #[arg(value_name = "START:LEN", long, value_parser = parse_dump_range, requires = "headless", action = clap::ArgAction::Append)]
+    dump_memory: Vec<dump::Request>,
+    /// After halt, print every CPU's registers and every chip's state
+    #[arg(long = "dump-registers", requires = "headless")]
+    dump_registers: bool,
+    /// After halt, list the CPUs, memory spaces and chips there are to dump
+    #[arg(long = "dump-list", requires = "headless")]
+    dump_list: bool,
 
     /// Stop after this many instructions even if never halted.
     ///
@@ -1519,6 +1516,8 @@ const HELP_SECTIONS: &[(&str, &[&str])] = &[
             "dump_snapshot",
             "dump_state",
             "dump_memory",
+            "dump_registers",
+            "dump_list",
             "max_cycles",
             "video_out",
             "video_from",
@@ -3933,23 +3932,18 @@ fn run_headless(
         println!("  {name:<4} = 0x{value:04X}");
     }
 
-    if let Some((start, len)) = args.dump_memory {
-        println!(
-            "memory 0x{start:04X}..0x{:04X}:",
-            u64::from(start) + u64::from(len)
-        );
-        for offset in 0..len {
-            let addr = start.wrapping_add(offset);
-            if offset % 16 == 0 {
-                print!("  0x{addr:04X}:");
+    let extra = args
+        .dump_list
+        .then_some(dump::Request::List)
+        .into_iter()
+        .chain(args.dump_registers.then_some(dump::Request::Registers));
+    for request in extra.chain(args.dump_memory.iter().cloned()) {
+        match dump::run(&machine, &request) {
+            Ok(text) => print!("{text}"),
+            Err(e) => {
+                eprintln!("{e}");
+                return ExitCode::FAILURE;
             }
-            print!(" {:02X}", machine.read_memory(u64::from(addr)));
-            if offset % 16 == 15 {
-                println!();
-            }
-        }
-        if len % 16 != 0 {
-            println!();
         }
     }
 
