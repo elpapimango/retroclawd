@@ -8,6 +8,22 @@ at the end of a headless run, `--capture-at`, the on-screen overlay and the emul
 `MachineCommand::Debug` exists only when `adapter-api` is built with `debug`, so player code cannot call it; tests that
 need it run with `cargo test --features debug`.
 
+## The debug UI's commands beyond the dumps
+
+Besides pause, stepping, breakpoints and watches, the debug UI takes (these came from the removed `debug-zrcp`):
+
+| Request | Does |
+|---|---|
+| `POST /api/reset` | resets the machine |
+| `POST /api/key` `{"key":"KeyA","pressed":true}` | presses or releases a key |
+| `POST /api/set-pc` `{"addr":32768}` | sets the program counter |
+| `POST /api/port/write` `{"port":254,"value":2}` | an `OUT` to a port |
+| `GET /api/timing`, `POST /api/timing/reset` | cycles in all and since the reset, as `total partial` |
+| `GET /api/overlay` | the machine's paging, disk and tape summary |
+
+The debug UI listens on 127.0.0.1 only and answers `403` to a request whose `Host` is not this machine or whose `Origin`
+is not its own page, so a web site open in the same browser cannot drive it. Scripts such as `curl` need nothing extra.
+
 ## Dumps after a headless run
 
 | Option | Prints |

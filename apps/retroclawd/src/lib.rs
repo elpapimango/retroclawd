@@ -476,7 +476,7 @@ struct CommonArgs {
     #[cfg(feature = "debug")]
     /// Debug information from the assembler (`rcasm --debug-info`, `rcb build`: a `.rcdbg` file): which source line made
     /// which bytes. The debuggers then show the source line at the PC, set breakpoints by `file:line` and step by
-    /// source line (`step-line`, `next-line` in debug-zrcp; `/api/step-line`, `/api/next-line` in debug-ui).
+    /// source line (`/api/step-line`, `/api/next-line` in debug-ui).
     #[arg(long = "source-info", value_name = "FILE")]
     source_info: Option<String>,
 
@@ -489,11 +489,11 @@ struct CommonArgs {
     source_base: Option<u32>,
 
     #[cfg(feature = "debug")]
-    /// Add a debugger: `debug-ui`, `debug-log`, `debug-zrcp` or `debug-gdb`. Repeatable.
+    /// Add a debugger: `debug-ui`, `debug-log` or `debug-gdb`. Repeatable.
     ///
     /// Extra adapter selectors. Repeatable. Accepted forms:
     /// `debug-ui[:OPT[:OPT...]]`, `debug-log[:OPT[:OPT...]]`,
-    /// `debug-zrcp[:OPT[:OPT...]]` (or legacy `debug-tcp[:OPT[:OPT...]]`), `debug-gdb[:port=N]`,
+    /// `debug-gdb[:port=N]`,
     /// `debugger[:OPT[:OPT...]]` (legacy alias for `debug-ui`),
     ///
     /// Options use `:` as delimiter and are `KEY=VALUE` pairs.
@@ -1065,7 +1065,7 @@ fn push_debugger_option(
         let implied_key = match (selector, *bare_position) {
             ("debug-log", 0) => "output",
             ("debug-log", 1) => "level",
-            ("debug-ui" | "debug-zrcp", 0) => "port",
+            ("debug-ui", 0) => "port",
             _ => {
                 return Err(format!(
                     "option {token:?} for --debugger {selector} must be KEY=VALUE (only the first {} positional token{} support shorthand)",
@@ -1153,7 +1153,7 @@ fn apply_adapter_runtime(adapter_values: &[String]) -> Result<AdapterRuntime, St
                 ));
             }
             return Err(format!(
-                "unsupported --debugger selector {:?}; expected machine=..., debug-ui[:...], debug-log[:...], debug-zrcp[:...], debug-tcp[:...] (legacy), or debugger[:...]",
+                "unsupported --debugger selector {:?}; expected machine=..., debug-ui[:...], debug-log[:...], debug-gdb[:...], or debugger[:...]",
                 kind
             ));
         }
@@ -1164,7 +1164,7 @@ fn apply_adapter_runtime(adapter_values: &[String]) -> Result<AdapterRuntime, St
         }
 
         return Err(format!(
-            "unsupported --debugger selector {selector:?}; the machines are built into this program, the selectors are debug-ui[:...], debug-log[:...], debug-zrcp[:...] or debugger[:...]"
+            "unsupported --debugger selector {selector:?}; the machines are built into this program, the selectors are debug-ui[:...], debug-log[:...], debug-gdb[:...] or debugger[:...]"
         ));
     }
 
@@ -3448,7 +3448,7 @@ pub fn run() -> ExitCode {
             // GUI's emulation thread; a batch run has none, so say so rather
             // than silently producing no log.
             eprintln!(
-                "warning: --debugger debug-log/debug-ui/debug-zrcp selections are ignored with --headless (they attach to the GUI emulation thread)"
+                "warning: --debugger debug-log/debug-ui/debug-gdb selections are ignored with --headless (they attach to the GUI emulation thread)"
             );
         }
         let typing = match &args.type_text {

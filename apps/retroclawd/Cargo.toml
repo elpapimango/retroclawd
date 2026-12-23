@@ -73,7 +73,6 @@ amiga = ["host/amiga"]
 # Everything for developing: the debuggers and every trace/diagnostic hook in the program and the machines.
 debug = ["host/debug"]
 debug-ui = ["host/debug-ui"]
-debug-zrcp = ["host/debug-zrcp"]
 debug-gdb = ["host/debug-gdb"]
 debug-log = ["host/debug-log"]
 profiling = ["frontend-bevy", "bevy/trace_tracy", "host/profiling"]

@@ -9,7 +9,6 @@
 //! the host's test binary and is not part of the shipped program.
 use std::sync::{Mutex, OnceLock};
 
-#[cfg(feature = "debug")]
 use adapter_api::{
     AddressSpaceInfo, ChipSnapshot, DebugCommand, DebugResponse, DisassemblyLine, RegisterField,
     RegisterSnapshot,
@@ -95,9 +94,7 @@ impl StubMachine {
 
 struct InstanceRecord {
     machine: StubMachine,
-    #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     paused: bool,
-    #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     breakpoints: Vec<u64>,
 }
 
@@ -433,14 +430,16 @@ fn handle_machine_command(
             sample_rate: AUDIO_SAMPLE_RATE,
             samples: Vec::new(),
         }),
-        #[cfg(feature = "debug")]
-        MachineCommand::Debug(command) => {
-            handle_debug_command(record, command).map(MachineResponse::Debug)
+        // whatever is left is the debugger's: whether there is such a command is the protocol crate's build to say
+        #[allow(unreachable_patterns)]
+        other => {
+            let command = other.into_debug().ok_or("no debugger in this build")?;
+            MachineResponse::from_debug(handle_debug_command(record, command)?)
+                .ok_or_else(|| "no debugger in this build".to_string())
         }
     }
 }
 
-#[cfg(feature = "debug")]
 fn handle_debug_command(
     record: &mut InstanceRecord,
     command: DebugCommand,

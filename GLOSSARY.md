@@ -31,7 +31,7 @@ The `retroclawd` application, which loads Adapters and owns the window, audio, i
 _Avoid_: App, frontend, emulator
 
 **Debugger**:
-A Host module (browser UI, ZRCP, log) that inspects and controls a Machine instance. Not an Adapter.
+A Host module (browser UI, GDB stub, log) that inspects and controls a Machine instance. Not an Adapter.
 _Avoid_: Debug family, debug adapter
 
 **Symbol table**:

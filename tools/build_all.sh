@@ -5,7 +5,7 @@
 #   tools/build_all.sh [--dev] --variant a|c|h
 #
 #   rcd    every machine, no debugging code at all (the player)
-#   rcdd   the same program built with the `debug` feature (debuggers, ZRCP, tracing, watch points, reports)
+#   rcdd   the same program built with the `debug` feature (debuggers, tracing, watch points, reports)
 #
 # Both come out in target/<profile>/ (rcd from the normal build, rcdd copied from target/<profile>-debug/,
 # a separate cargo target folder so switching between the two never rebuilds everything).

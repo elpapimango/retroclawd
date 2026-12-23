@@ -6,7 +6,6 @@ have stopped the machine (`reverse-continue`). It works on every machine, also a
 | Where | Backstep | Reverse-continue |
 |---|---|---|
 | debug-ui | `POST /api/backstep` | `POST /api/reverse-continue` |
-| debug-zrcp | `backstep` (`step-back`, `cpu-step-back`) | `reverse-continue` (`continue-back`, `rc`) |
 
 Both work only while the debugger is paused. `reverse-continue` needs at least one breakpoint (a conditional breakpoint
 counts only where its condition is true) and does not stop at the instruction the machine is at now. When nothing earlier

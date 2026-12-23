@@ -241,6 +241,18 @@ struct PokeBody {
 }
 
 #[derive(serde::Deserialize)]
+struct KeyBody {
+    key: String,
+    pressed: bool,
+}
+
+#[derive(serde::Deserialize)]
+struct PortWriteBody {
+    port: u16,
+    value: u8,
+}
+
+#[derive(serde::Deserialize)]
 struct MemoryWindowBody {
     addr: Addr,
     len: u32,
@@ -400,7 +412,33 @@ fn expect_ack(result: Result<DebuggerHostResponse, String>) -> Result<(), String
     }
 }
 
+/// The server listens on the loopback address only, but a web page open in the same browser can still send it requests.
+/// So the `Host` must name this machine (a page under its own name pointed at 127.0.0.1 is refused), and a request that
+/// carries an `Origin` (every cross-site `POST` does) must come from the debugger's own page. Scripts send no `Origin`.
+fn from_our_own_page(host: Option<&str>, origin: Option<&str>) -> bool {
+    let Some(host) = host else {
+        return false;
+    };
+    let name = host.rsplit_once(':').map_or(host, |(name, _)| name);
+    if !(name == "127.0.0.1" || name.eq_ignore_ascii_case("localhost")) {
+        return false;
+    }
+    origin.is_none_or(|origin| origin.strip_prefix("http://") == Some(host))
+}
+
+fn header<'a>(request: &'a tiny_http::Request, name: &'static str) -> Option<&'a str> {
+    request
+        .headers()
+        .iter()
+        .find(|h| h.field.equiv(name))
+        .map(|h| h.value.as_str())
+}
+
 fn handle_request(mut request: tiny_http::Request, host: &HostBridge, instance_id: &str) {
+    if !from_our_own_page(header(&request, "Host"), header(&request, "Origin")) {
+        let _ = request.respond(Response::from_string("forbidden").with_status_code(403));
+        return;
+    }
     let method = request.method().clone();
     let path = url_path(request.url()).to_string();
 
@@ -660,6 +698,76 @@ fn handle_request(mut request: tiny_http::Request, host: &HostBridge, instance_i
             }
         }
 
+        (Method::Post, "/api/reset") => {
+            match expect_ack(host_command(
+                host,
+                instance_id,
+                DebuggerHostCommand::ResetMachine,
+            )) {
+                Ok(()) => respond_ok(request),
+                Err(e) => respond_error(request, e),
+            }
+        }
+        (Method::Post, "/api/key") => match read_body_json::<KeyBody>(&mut request) {
+            Ok(body) => {
+                let command = DebuggerHostCommand::KeyEvent {
+                    key: body.key,
+                    pressed: body.pressed,
+                };
+                match expect_ack(host_command(host, instance_id, command)) {
+                    Ok(()) => respond_ok(request),
+                    Err(e) => respond_error(request, e),
+                }
+            }
+            Err(e) => respond_error(request, e),
+        },
+        (Method::Post, "/api/set-pc") => match read_body_json::<AddrBody>(&mut request) {
+            Ok(body) => {
+                let command = DebuggerHostCommand::SetPc { address: body.addr };
+                match expect_ack(host_command(host, instance_id, command)) {
+                    Ok(()) => respond_ok(request),
+                    Err(e) => respond_error(request, e),
+                }
+            }
+            Err(e) => respond_error(request, e),
+        },
+        (Method::Post, "/api/port/write") => match read_body_json::<PortWriteBody>(&mut request) {
+            Ok(body) => {
+                let command = DebuggerHostCommand::WritePort {
+                    port: body.port,
+                    value: body.value,
+                };
+                match expect_ack(host_command(host, instance_id, command)) {
+                    Ok(()) => respond_ok(request),
+                    Err(e) => respond_error(request, e),
+                }
+            }
+            Err(e) => respond_error(request, e),
+        },
+        (Method::Get, "/api/timing") => {
+            match host_command(host, instance_id, DebuggerHostCommand::GetTimingCounters) {
+                Ok(DebuggerHostResponse::Bytes(text)) => respond_bytes(request, text),
+                Ok(other) => respond_error(request, format!("unexpected host response: {other:?}")),
+                Err(e) => respond_error(request, e),
+            }
+        }
+        (Method::Post, "/api/timing/reset") => {
+            match expect_ack(host_command(
+                host,
+                instance_id,
+                DebuggerHostCommand::ResetTimingPartial,
+            )) {
+                Ok(()) => respond_ok(request),
+                Err(e) => respond_error(request, e),
+            }
+        }
+        (Method::Get, "/api/overlay") => {
+            match host_command(host, instance_id, DebuggerHostCommand::GetOverlaySnapshot) {
+                Ok(DebuggerHostResponse::Bytes(text)) => respond_bytes(request, text),
+                Ok(other) => respond_error(request, format!("unexpected host response: {other:?}")),
+                Err(e) => respond_error(request, e),
+            }
+        }
         (Method::Post, "/api/poke") => match read_body_json::<PokeBody>(&mut request) {
             Ok(body) => {
                 let result = host_command(
@@ -933,4 +1041,29 @@ pub(super) fn start(
         .map_err(|e| format!("debug-ui: failed to start the HTTP server: {e}"))?;
     let web_url = format!("http://127.0.0.1:{}/", server.port);
     Ok(Running::new(Some(web_url), None, server))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_our_own_page_and_scripts_are_answered() {
+        let ours = Some("127.0.0.1:9099");
+        assert!(from_our_own_page(ours, None));
+        assert!(from_our_own_page(ours, Some("http://127.0.0.1:9099")));
+        assert!(from_our_own_page(
+            Some("localhost:1"),
+            Some("http://localhost:1")
+        ));
+        for (host, origin) in [
+            (ours, Some("http://evil.example")),
+            (ours, Some("http://localhost:3000")),
+            (ours, Some("null")),
+            (Some("evil.example:9099"), None),
+            (None, None),
+        ] {
+            assert!(!from_our_own_page(host, origin), "{host:?} {origin:?}");
+        }
+    }
 }

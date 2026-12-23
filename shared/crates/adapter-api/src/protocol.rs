@@ -740,6 +740,32 @@ pub enum MachineResponse {
     Debug(DebugResponse),
 }
 
+/// For the test machine, which cannot know whether this crate was built with `debug` (its users turn that on): it answers
+/// debugger commands whenever they exist. Real adapters gate their arms on their own `debug` feature instead.
+impl MachineCommand {
+    /// The debugger command inside; always `None` without `debug`.
+    pub fn into_debug(self) -> Option<DebugCommand> {
+        #[cfg(feature = "debug")]
+        if let Self::Debug(command) = self {
+            return Some(command);
+        }
+        None
+    }
+}
+
+impl MachineResponse {
+    /// The answer to a debugger command; `None` without `debug`.
+    pub fn from_debug(response: DebugResponse) -> Option<Self> {
+        #[cfg(feature = "debug")]
+        return Some(Self::Debug(response));
+        #[cfg(not(feature = "debug"))]
+        {
+            let _ = response;
+            None
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde::Serialize;

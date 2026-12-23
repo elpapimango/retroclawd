@@ -73,12 +73,11 @@ nintendo = ["dep:nes-adapter", "dep:snes-adapter"]
 amiga = ["dep:amiga-adapter"]
 # Everything for developing: the debuggers and every trace/diagnostic hook in the program and the machines.
 debug = [
-    "debug-ui", "debug-zrcp", "debug-gdb", "debug-log", "machine/debug", "adapter-api/debug",
+    "debug-ui", "debug-gdb", "debug-log", "machine/debug", "adapter-api/debug",
     "zx81-adapter?/debug", "c64-adapter?/debug", "c128-adapter?/debug", "vic20-adapter?/debug", "atari-8bit-adapter?/debug", "zx-spectrum-adapter?/debug", "cpc-adapter?/debug",
     "atari-st-adapter?/debug", "sega-adapter?/debug", "sms-adapter?/debug", "neogeo-adapter?/debug", "pcengine-adapter?/debug", "amiga-adapter?/debug", "nes-adapter?/debug", "snes-adapter?/debug",
 ]
 debug-ui = ["dep:tiny_http", "dep:pok"]
-debug-zrcp = []
 debug-gdb = []
 debug-log = ["dep:tracing-subscriber"]
 # Spans for a profiler (the app's `profiling` feature turns it on).
