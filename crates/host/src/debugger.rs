@@ -191,6 +191,27 @@ pub enum DebuggerCommand {
     ClearPortBreakpoints {
         reply: Sender<Result<(), String>>,
     },
+    /// Run this many frames, then pause (a breakpoint or a port hit ends the run early).
+    RunFrames(u32),
+    /// Answered once the state shows everything sent before it: at once after the next publish, or with `until_stopped`
+    /// only when the machine is paused with nothing left to do. The answer says why it stopped, and where.
+    Wait {
+        until_stopped: bool,
+        reply: Sender<String>,
+    },
+    /// A scripted action (`--at`), performed by whoever drives the link (it needs the host's media state).
+    Do {
+        action: crate::scripted::Action,
+        reply: Sender<Result<String, String>>,
+    },
+    /// Write the machine's register writes to `path` (`--log-writes`); `None` stops.
+    LogWrites {
+        chips: Vec<String>,
+        path: Option<String>,
+        reply: Sender<Result<(), String>>,
+    },
+    /// End the program.
+    Quit,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -375,7 +396,18 @@ pub struct DebuggerLink {
     last_event: Option<String>,
     total_cycles: u64,
     partial_cycles: u64,
+    /// Frames `RunFrames` still has to run.
+    frames_left: Option<u32>,
+    /// Frames run while running freely.
+    frames: u64,
+    waiters: Vec<(bool, Sender<String>)>,
+    actions: VecDeque<PendingAction>,
+    quit: Arc<std::sync::atomic::AtomicBool>,
 }
+
+/// A `Do` command waiting for its performer.
+pub type PendingAction = (crate::scripted::Action, Sender<Result<String, String>>);
+
 impl DebuggerLink {
     pub fn new(commands: Receiver<DebuggerCommand>, state: DebuggerStateHandle) -> Self {
         Self {
@@ -405,6 +437,129 @@ impl DebuggerLink {
             last_event: None,
             total_cycles: 0,
             partial_cycles: 0,
+            frames_left: None,
+            frames: 0,
+            waiters: Vec::new(),
+            actions: VecDeque::new(),
+            quit: Arc::default(),
+        }
+    }
+
+    /// Starts stopped (a headless session: the machine moves only when told to).
+    pub fn start_paused(&mut self) {
+        self.mode = RunMode::Paused;
+        self.last_event = Some("paused".to_string());
+    }
+
+    /// Set once a debugger has asked to end the program.
+    pub fn quit_flag(&self) -> Arc<std::sync::atomic::AtomicBool> {
+        self.quit.clone()
+    }
+
+    pub fn take_action(&mut self) -> Option<PendingAction> {
+        self.actions.pop_front()
+    }
+
+    /// Runs the one paused-mode request that is waiting (a step, a run to somewhere, a step back), if any.
+    pub fn execute_pending(&mut self, m: &mut HostedMachine) -> bool {
+        // why the machine stops, unless what runs next says otherwise
+        if self.has_pending() {
+            self.last_event = Some("stepped".to_string());
+        }
+        if self.take_pending_backstep() {
+            self.execute_backstep_instruction(m);
+        } else if self.take_pending_reverse_continue() {
+            self.execute_reverse_continue(m);
+        } else if self.take_pending_step_out() {
+            self.execute_step_out(m);
+        } else if self.take_pending_frame_step() {
+            self.execute_frame_step(m);
+        } else if let Some(target) = self.take_pending_run_to() {
+            self.execute_run_to(m, target);
+        } else if let Some(over) = self.take_pending_step_line() {
+            self.execute_step_line(m, over);
+        } else if self.take_pending_step_over() {
+            self.execute_step_over_instruction(m);
+        } else if self.take_pending_step() {
+            self.execute_step_instruction(m);
+        } else {
+            return false;
+        }
+        true
+    }
+
+    /// Called after every frame run freely.
+    pub fn frame_done(&mut self) {
+        if self.mode != RunMode::Running {
+            return;
+        }
+        self.frames += 1;
+        if let Some(left) = self.frames_left.as_mut() {
+            *left = left.saturating_sub(1);
+            if *left == 0 {
+                self.frames_left = None;
+                self.mode = RunMode::Paused;
+                self.last_event = Some("frames run".to_string());
+            }
+        }
+    }
+
+    fn has_pending(&self) -> bool {
+        self.pending_step
+            || self.pending_step_over
+            || self.pending_step_line.is_some()
+            || self.pending_backstep
+            || self.pending_reverse_continue
+            || self.pending_step_out
+            || self.pending_frame_step
+            || self.pending_run_to.is_some()
+    }
+
+    /// Answers the `Wait`s that are due; call after `publish`.
+    pub fn answer_waiters(&mut self, machine: &HostedMachine) {
+        if self.waiters.is_empty() {
+            return;
+        }
+        let stopped = self.mode == RunMode::Paused && !self.has_pending();
+        if stopped {
+            self.frames_left = None;
+        }
+        let pc = machine.pc();
+        let why = match &self.last_port_hit {
+            Some(hit) => format_port_hit(hit),
+            None if self.last_break == Some(pc) => "breakpoint".to_string(),
+            None => self.last_event.clone().unwrap_or_default(),
+        };
+        let line = format!(
+            "{}\t{why}\tpc=0x{pc:04X}\tframe={}",
+            if self.mode == RunMode::Paused {
+                "paused"
+            } else {
+                "running"
+            },
+            self.frames
+        );
+        self.waiters.retain(|(until_stopped, reply)| {
+            if *until_stopped && !stopped {
+                return true;
+            }
+            let _ = reply.send(line.clone());
+            false
+        });
+    }
+
+    fn log_writes(
+        machine: &mut HostedMachine,
+        chips: &[String],
+        path: Option<String>,
+    ) -> Result<(), String> {
+        match path {
+            None => machine.stop_write_log(),
+            Some(path) => {
+                let file = std::fs::File::create(&path)
+                    .map_err(|e| format!("could not write {path}: {e}"))?;
+                machine.start_write_log(chips, Box::new(file))
+            }
         }
     }
 
@@ -465,11 +620,38 @@ impl DebuggerLink {
     pub fn drain_commands(&mut self, machine: &mut HostedMachine) {
         while let Ok(cmd) = self.commands.try_recv() {
             match cmd {
+                DebuggerCommand::RunFrames(frames) => {
+                    self.frames_left = (frames > 0).then_some(frames);
+                    self.mode = if frames > 0 {
+                        RunMode::Running
+                    } else {
+                        RunMode::Paused
+                    };
+                    self.history.clear();
+                    self.last_break = None;
+                    self.last_port_hit = None;
+                    self.last_event = Some("running".to_string());
+                }
+                DebuggerCommand::Wait {
+                    until_stopped,
+                    reply,
+                } => self.waiters.push((until_stopped, reply)),
+                DebuggerCommand::Do { action, reply } => self.actions.push_back((action, reply)),
+                DebuggerCommand::LogWrites { chips, path, reply } => {
+                    let _ = reply.send(Self::log_writes(machine, &chips, path));
+                }
+                DebuggerCommand::Quit => {
+                    self.quit.store(true, std::sync::atomic::Ordering::SeqCst);
+                    self.frames_left = None;
+                    self.mode = RunMode::Paused;
+                }
                 DebuggerCommand::Pause => {
+                    self.frames_left = None;
                     self.mode = RunMode::Paused;
                     self.last_event = Some("paused".to_string());
                 }
                 DebuggerCommand::Resume => {
+                    self.frames_left = None;
                     self.mode = RunMode::Running;
                     self.history.clear();
                     self.last_break = None;

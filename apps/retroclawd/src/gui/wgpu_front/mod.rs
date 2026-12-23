@@ -171,6 +171,8 @@ pub(crate) fn run_gui(
             .map(|p| AutoRunState::new(p).with_file(app_settings.auto_run_file.as_deref())),
         overlay,
         debug_snapshot: handle.debug_snapshot.clone(),
+        #[cfg(feature = "debug")]
+        debugger_quit: handle.debugger_quit.clone(),
         overlay_frames: 0,
         overlay_time: Duration::ZERO,
         overlay_since: Duration::ZERO,
@@ -226,6 +228,9 @@ pub(crate) fn run_gui(
 
 struct Player {
     window: Option<Arc<Window>>,
+    /// Set when a debugger asks to end the program.
+    #[cfg(feature = "debug")]
+    debugger_quit: Option<Arc<std::sync::atomic::AtomicBool>>,
     gfx: Option<Gfx>,
     sound: Option<sound::Sound>,
     pads: Option<pads::Pads>,
@@ -879,6 +884,15 @@ impl ApplicationHandler for Player {
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         if event_loop.exiting() {
+            return;
+        }
+        #[cfg(feature = "debug")]
+        if self
+            .debugger_quit
+            .as_ref()
+            .is_some_and(|q| q.load(std::sync::atomic::Ordering::SeqCst))
+        {
+            event_loop.exit();
             return;
         }
         let Some(window) = &self.window else {

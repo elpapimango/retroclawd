@@ -373,6 +373,15 @@ pub(crate) fn run_gui(
     })
     .insert_resource(GuiFpsLimiter::new(max_fps));
 
+    #[cfg(feature = "debug")]
+    if let Some(quit) = handle.debugger_quit.clone() {
+        app.add_systems(Update, move |mut exit: MessageWriter<AppExit>| {
+            if quit.load(std::sync::atomic::Ordering::SeqCst) {
+                exit.write(AppExit::Success);
+            }
+        });
+    }
+
     if let Some(profile) = auto_run_profile {
         app.insert_resource(
             AutoRunState::new(profile).with_file(app_settings.auto_run_file.as_deref()),

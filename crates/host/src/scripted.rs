@@ -9,7 +9,7 @@ use crate::adapter_bridge::HostedMachine;
 use crate::emu_thread::{EmuCommand, Export, HostControl, MediaOp, MediaSettings, Messages};
 
 /// What one `--at` does.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Action {
     Reset,
     Freeze,
@@ -46,7 +46,7 @@ pub enum Action {
 }
 
 /// A mouse button for `mouse_down`/`mouse_up`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MouseKey {
     Left,
     Right,
@@ -188,6 +188,16 @@ pub struct Runner {
 }
 
 impl Runner {
+    /// An action outside the schedule, for the control pipe.
+    #[cfg(feature = "debug")]
+    pub(crate) fn perform_reporting(
+        &mut self,
+        action: &Action,
+        machine: &mut HostedMachine,
+    ) -> Result<String, String> {
+        perform_reporting(&mut self.control, action, machine)
+    }
+
     pub fn new(machine_id: &str, media: MediaSettings, mut actions: Vec<Scripted>) -> Self {
         actions.sort_by_key(|a| a.frame); // stable: same-frame actions keep their command-line order
         let messages: Messages = Messages::default();
@@ -209,7 +219,7 @@ impl Runner {
 
     fn run_one(&mut self, scripted: Scripted, machine: &mut HostedMachine) {
         let Scripted { frame, action } = scripted;
-        let result = self.perform(&action, machine);
+        let result = perform(&mut self.control, &action, machine);
         for message in self.messages.lock().unwrap().drain(..) {
             if is_failure(&message) {
                 self.failed = true;
@@ -228,155 +238,172 @@ impl Runner {
         }
     }
 
-    fn perform(
-        &mut self,
-        action: &Action,
-        machine: &mut HostedMachine,
-    ) -> Result<Option<String>, String> {
-        let command = |this: &mut Self, c: EmuCommand, machine: &mut HostedMachine| {
-            this.control.apply(c, machine);
-            Ok(None)
-        };
-        match action {
-            Action::Reset => command(self, EmuCommand::Reset, machine),
-            Action::Freeze => command(self, EmuCommand::Freeze, machine),
-            Action::QuickSave => command(self, EmuCommand::QuickSave, machine),
-            Action::QuickLoad => command(self, EmuCommand::QuickLoad, machine),
-            Action::StateSlot(delta) => command(self, EmuCommand::StateSlot(*delta), machine),
-            Action::EjectTape => command(self, EmuCommand::Media(MediaOp::EjectTape), machine),
-            Action::EjectDisk => command(self, EmuCommand::Media(MediaOp::EjectDisk), machine),
-            Action::EjectDiskB => command(self, EmuCommand::Media(MediaOp::EjectDiskB), machine),
-            Action::LoadDiskB(path) => {
-                let (extension, bytes) = read(path)?;
-                let op = MediaOp::AttachDiskB {
-                    extension,
-                    bytes,
-                    path: path.into(),
-                };
-                command(self, EmuCommand::Media(op), machine)
-            }
-            Action::SaveDiskB(path) => {
-                let note = self.save(Export::DiskB, path, machine)?;
-                self.control
-                    .apply(EmuCommand::Media(MediaOp::DiskBSaved), machine);
-                Ok(note)
-            }
-            Action::SaveAcsi(target, path) => {
-                let note = self.save(Export::Acsi(*target), path, machine)?;
-                self.control
-                    .apply(EmuCommand::Media(MediaOp::AcsiSaved(*target)), machine);
-                Ok(note)
-            }
-            Action::KeyDown(key) | Action::KeyUp(key) => {
-                machine
-                    .try_key_event(key, matches!(action, Action::KeyDown(_)))
-                    .map_err(|e| format!("key {key}: {e}"))?;
-                Ok(None)
-            }
-            Action::MouseMove(dx, dy) => {
-                for (dx, dy) in motion_steps(*dx, *dy) {
-                    machine
-                        .try_mouse_event(crate::emu_thread::MouseEvent::Motion { dx, dy })
-                        .map_err(|e| format!("mouse_move: {e}"))?;
-                }
-                Ok(None)
-            }
-            Action::MouseButton(button, pressed) => {
-                let button = match button {
-                    MouseKey::Left => crate::input::MouseButton::Left,
-                    MouseKey::Right => crate::input::MouseButton::Right,
-                    MouseKey::Middle => crate::input::MouseButton::Middle,
-                };
-                machine
-                    .try_mouse_event(crate::emu_thread::MouseEvent::Button {
-                        button,
-                        pressed: *pressed,
-                    })
-                    .map_err(|e| format!("mouse button: {e}"))?;
-                Ok(None)
-            }
-            #[cfg(feature = "debug")]
-            Action::Dump(request) => {
-                print!("{}", crate::dump::run(machine, request)?);
-                Ok(None)
-            }
-            Action::Screenshot(None) => command(self, EmuCommand::Screenshot, machine),
-            Action::Screenshot(Some(path)) => {
-                let (w, h, rgb) = machine
-                    .render_frame()
-                    .ok_or("screenshot: the machine has no picture")?;
-                crate::util::write_png(path, w, h, &rgb)
-                    .map_err(|e| format!("screenshot failed: {e}"))?;
-                Ok(Some(format!("Screenshot saved: {path}")))
-            }
-            Action::LoadTape(path) => {
-                let (extension, bytes) = read(path)?;
-                command(
-                    self,
-                    EmuCommand::Media(MediaOp::AttachTape { extension, bytes }),
-                    machine,
-                )
-            }
-            Action::LoadDisk(path) => {
-                let (extension, bytes) = read(path)?;
-                let op = MediaOp::AttachDisk {
-                    extension,
-                    bytes,
-                    path: path.into(),
-                };
-                command(self, EmuCommand::Media(op), machine)
-            }
-            Action::LoadSnapshot(path) => {
-                let (extension, bytes) = read(path)?;
-                command(
-                    self,
-                    EmuCommand::Media(MediaOp::LoadSnapshot { extension, bytes }),
-                    machine,
-                )
-            }
-            Action::LoadState(path) => {
-                let (_, bytes) = read(path)?;
-                command(
-                    self,
-                    EmuCommand::Media(MediaOp::LoadState { bytes }),
-                    machine,
-                )
-            }
-            Action::SaveState(path) => self.save(Export::State, path, machine),
-            Action::SaveSnapshot(path) => {
-                let extension = crate::inputs::extension(path);
-                self.save(Export::Snapshot { extension }, path, machine)
-            }
-            Action::SaveTape(path) => {
-                let format = crate::inputs::extension(path);
-                self.save(Export::Tape { format }, path, machine)
-            }
-            Action::SaveDisk(path) => self.save(Export::Disk, path, machine),
-        }
-    }
-
-    fn save(
-        &mut self,
-        what: Export,
-        path: &str,
-        machine: &mut HostedMachine,
-    ) -> Result<Option<String>, String> {
-        let (tx, rx) = mpsc::channel();
-        self.control.apply(EmuCommand::Export(what, tx), machine);
-        match rx.recv().map_err(|e| e.to_string())?? {
-            Some(bytes) => {
-                std::fs::write(path, &bytes).map_err(|e| format!("could not write {path}: {e}"))?;
-                Ok(Some(format!("Saved {} bytes to {path}", bytes.len())))
-            }
-            None => Err(format!("nothing to save to {path}")),
-        }
-    }
-
     /// Actions scheduled for a frame the run never reached.
     #[cfg(test)]
     pub fn unreached(&self) -> Vec<u32> {
         self.pending.iter().map(|a| a.frame).collect()
     }
+}
+
+fn perform(
+    control: &mut HostControl,
+    action: &Action,
+    machine: &mut HostedMachine,
+) -> Result<Option<String>, String> {
+    let command = |this: &mut HostControl, c: EmuCommand, machine: &mut HostedMachine| {
+        this.apply(c, machine);
+        Ok(None)
+    };
+    match action {
+        Action::Reset => command(control, EmuCommand::Reset, machine),
+        Action::Freeze => command(control, EmuCommand::Freeze, machine),
+        Action::QuickSave => command(control, EmuCommand::QuickSave, machine),
+        Action::QuickLoad => command(control, EmuCommand::QuickLoad, machine),
+        Action::StateSlot(delta) => command(control, EmuCommand::StateSlot(*delta), machine),
+        Action::EjectTape => command(control, EmuCommand::Media(MediaOp::EjectTape), machine),
+        Action::EjectDisk => command(control, EmuCommand::Media(MediaOp::EjectDisk), machine),
+        Action::EjectDiskB => command(control, EmuCommand::Media(MediaOp::EjectDiskB), machine),
+        Action::LoadDiskB(path) => {
+            let (extension, bytes) = read(path)?;
+            let op = MediaOp::AttachDiskB {
+                extension,
+                bytes,
+                path: path.into(),
+            };
+            command(control, EmuCommand::Media(op), machine)
+        }
+        Action::SaveDiskB(path) => {
+            let note = save(control, Export::DiskB, path, machine)?;
+            control.apply(EmuCommand::Media(MediaOp::DiskBSaved), machine);
+            Ok(note)
+        }
+        Action::SaveAcsi(target, path) => {
+            let note = save(control, Export::Acsi(*target), path, machine)?;
+            control.apply(EmuCommand::Media(MediaOp::AcsiSaved(*target)), machine);
+            Ok(note)
+        }
+        Action::KeyDown(key) | Action::KeyUp(key) => {
+            machine
+                .try_key_event(key, matches!(action, Action::KeyDown(_)))
+                .map_err(|e| format!("key {key}: {e}"))?;
+            Ok(None)
+        }
+        Action::MouseMove(dx, dy) => {
+            for (dx, dy) in motion_steps(*dx, *dy) {
+                machine
+                    .try_mouse_event(crate::emu_thread::MouseEvent::Motion { dx, dy })
+                    .map_err(|e| format!("mouse_move: {e}"))?;
+            }
+            Ok(None)
+        }
+        Action::MouseButton(button, pressed) => {
+            let button = match button {
+                MouseKey::Left => crate::input::MouseButton::Left,
+                MouseKey::Right => crate::input::MouseButton::Right,
+                MouseKey::Middle => crate::input::MouseButton::Middle,
+            };
+            machine
+                .try_mouse_event(crate::emu_thread::MouseEvent::Button {
+                    button,
+                    pressed: *pressed,
+                })
+                .map_err(|e| format!("mouse button: {e}"))?;
+            Ok(None)
+        }
+        #[cfg(feature = "debug")]
+        Action::Dump(request) => {
+            print!("{}", crate::dump::run(machine, request)?);
+            Ok(None)
+        }
+        Action::Screenshot(None) => command(control, EmuCommand::Screenshot, machine),
+        Action::Screenshot(Some(path)) => {
+            let (w, h, rgb) = machine
+                .render_frame()
+                .ok_or("screenshot: the machine has no picture")?;
+            crate::util::write_png(path, w, h, &rgb)
+                .map_err(|e| format!("screenshot failed: {e}"))?;
+            Ok(Some(format!("Screenshot saved: {path}")))
+        }
+        Action::LoadTape(path) => {
+            let (extension, bytes) = read(path)?;
+            command(
+                control,
+                EmuCommand::Media(MediaOp::AttachTape { extension, bytes }),
+                machine,
+            )
+        }
+        Action::LoadDisk(path) => {
+            let (extension, bytes) = read(path)?;
+            let op = MediaOp::AttachDisk {
+                extension,
+                bytes,
+                path: path.into(),
+            };
+            command(control, EmuCommand::Media(op), machine)
+        }
+        Action::LoadSnapshot(path) => {
+            let (extension, bytes) = read(path)?;
+            command(
+                control,
+                EmuCommand::Media(MediaOp::LoadSnapshot { extension, bytes }),
+                machine,
+            )
+        }
+        Action::LoadState(path) => {
+            let (_, bytes) = read(path)?;
+            command(
+                control,
+                EmuCommand::Media(MediaOp::LoadState { bytes }),
+                machine,
+            )
+        }
+        Action::SaveState(path) => save(control, Export::State, path, machine),
+        Action::SaveSnapshot(path) => {
+            let extension = crate::inputs::extension(path);
+            save(control, Export::Snapshot { extension }, path, machine)
+        }
+        Action::SaveTape(path) => {
+            let format = crate::inputs::extension(path);
+            save(control, Export::Tape { format }, path, machine)
+        }
+        Action::SaveDisk(path) => save(control, Export::Disk, path, machine),
+    }
+}
+
+fn save(
+    control: &mut HostControl,
+    what: Export,
+    path: &str,
+    machine: &mut HostedMachine,
+) -> Result<Option<String>, String> {
+    let (tx, rx) = mpsc::channel();
+    control.apply(EmuCommand::Export(what, tx), machine);
+    match rx.recv().map_err(|e| e.to_string())?? {
+        Some(bytes) => {
+            std::fs::write(path, &bytes).map_err(|e| format!("could not write {path}: {e}"))?;
+            Ok(Some(format!("Saved {} bytes to {path}", bytes.len())))
+        }
+        None => Err(format!("nothing to save to {path}")),
+    }
+}
+
+/// `perform` for the control pipe: what the action said comes back as the answer, a failed toast as the error.
+#[cfg(feature = "debug")]
+pub(crate) fn perform_reporting(
+    control: &mut HostControl,
+    action: &Action,
+    machine: &mut HostedMachine,
+) -> Result<String, String> {
+    control.messages().lock().unwrap().clear();
+    let note = perform(control, action, machine)?;
+    let messages: Vec<String> = control.messages().lock().unwrap().drain(..).collect();
+    let failed = messages.iter().any(|m| is_failure(m));
+    let text = note
+        .into_iter()
+        .chain(messages)
+        .collect::<Vec<_>>()
+        .join("\n");
+    if failed { Err(text) } else { Ok(text) }
 }
 
 /// The file's extension (by what it really is, a zip entry included) and bytes.

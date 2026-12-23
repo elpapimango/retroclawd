@@ -71,9 +71,10 @@ nec = ["host/nec"]
 nintendo = ["host/nintendo"]
 amiga = ["host/amiga"]
 # Everything for developing: the debuggers and every trace/diagnostic hook in the program and the machines.
-debug = ["host/debug"]
+debug = ["host/debug", "debug-pipe"]
 debug-ui = ["host/debug-ui"]
 debug-gdb = ["host/debug-gdb"]
+debug-pipe = ["host/debug-pipe"]
 debug-log = ["host/debug-log"]
 profiling = ["frontend-bevy", "bevy/trace_tracy", "host/profiling"]
 

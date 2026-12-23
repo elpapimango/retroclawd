@@ -489,11 +489,11 @@ struct CommonArgs {
     source_base: Option<u32>,
 
     #[cfg(feature = "debug")]
-    /// Add a debugger: `debug-ui`, `debug-log` or `debug-gdb`. Repeatable.
+    /// Add a debugger: `debug-ui`, `debug-log`, `debug-gdb` or `debug-pipe`. Repeatable.
     ///
     /// Extra adapter selectors. Repeatable. Accepted forms:
     /// `debug-ui[:OPT[:OPT...]]`, `debug-log[:OPT[:OPT...]]`,
-    /// `debug-gdb[:port=N]`,
+    /// `debug-gdb[:port=N]`, `debug-pipe[:name=NAME]` (driven with `rcdd ctl`; works headless),
     /// `debugger[:OPT[:OPT...]]` (legacy alias for `debug-ui`),
     ///
     /// Options use `:` as delimiter and are `KEY=VALUE` pairs.
@@ -1066,6 +1066,7 @@ fn push_debugger_option(
             ("debug-log", 0) => "output",
             ("debug-log", 1) => "level",
             ("debug-ui", 0) => "port",
+            ("debug-pipe", 0) => "name",
             _ => {
                 return Err(format!(
                     "option {token:?} for --debugger {selector} must be KEY=VALUE (only the first {} positional token{} support shorthand)",
@@ -1153,7 +1154,7 @@ fn apply_adapter_runtime(adapter_values: &[String]) -> Result<AdapterRuntime, St
                 ));
             }
             return Err(format!(
-                "unsupported --debugger selector {:?}; expected machine=..., debug-ui[:...], debug-log[:...], debug-gdb[:...], or debugger[:...]",
+                "unsupported --debugger selector {:?}; expected machine=..., debug-ui[:...], debug-log[:...], debug-gdb[:...], debug-pipe[:...], or debugger[:...]",
                 kind
             ));
         }
@@ -1164,7 +1165,7 @@ fn apply_adapter_runtime(adapter_values: &[String]) -> Result<AdapterRuntime, St
         }
 
         return Err(format!(
-            "unsupported --debugger selector {selector:?}; the machines are built into this program, the selectors are debug-ui[:...], debug-log[:...], debug-gdb[:...] or debugger[:...]"
+            "unsupported --debugger selector {selector:?}; the machines are built into this program, the selectors are debug-ui[:...], debug-log[:...], debug-gdb[:...], debug-pipe[:...] or debugger[:...]"
         ));
     }
 
@@ -2581,6 +2582,12 @@ pub fn run() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
+    // `rcdd ctl ...`: one command to a running `rcdd` over its control pipe. Read as typed, not normalized.
+    #[cfg(feature = "debug-pipe")]
+    if env::args().nth(1).as_deref() == Some("ctl") {
+        return debuggers::ctl(&env::args().skip(2).collect::<Vec<_>>());
+    }
+
     // `retroclawd romm ...` / `retroclawd cache ...`: plain text verbs, no machine.
     if matches!(
         normalized_args.get(1).and_then(|a| a.to_str()),
@@ -3443,13 +3450,34 @@ pub fn run() -> ExitCode {
     // (PC = 0x0000, the Z80 power-on default) -- e.g. into ZX81/Spectrum BASIC.
 
     if args.headless {
-        if !adapter_runtime.debugger_list.is_empty() {
-            // Debuggers (including the `debug-log` sink) attach to the
-            // GUI's emulation thread; a batch run has none, so say so rather
-            // than silently producing no log.
+        // The control pipe drives a headless machine; the other debuggers attach to the window's emulation thread.
+        #[cfg(feature = "debug-pipe")]
+        let pipes: Vec<_> = adapter_runtime
+            .debugger_list
+            .iter()
+            .filter(|s| s.selector == "debug-pipe")
+            .cloned()
+            .collect();
+        #[cfg(feature = "debug-pipe")]
+        let piped = !pipes.is_empty();
+        #[cfg(not(feature = "debug-pipe"))]
+        let piped = false;
+        #[cfg(feature = "debug")]
+        if adapter_runtime
+            .debugger_list
+            .iter()
+            .any(|s| s.selector != "debug-pipe")
+        {
+            // Say so rather than silently producing no log.
             eprintln!(
                 "warning: --debugger debug-log/debug-ui/debug-gdb selections are ignored with --headless (they attach to the GUI emulation thread)"
             );
+        }
+        if piped && (args.frames.is_some() || args.max_cycles.is_some() || !args.at.is_empty()) {
+            eprintln!(
+                "--debugger debug-pipe runs the machine as it is told: not with --frames, --max-cycles or --at (send RUN and DO)"
+            );
+            return ExitCode::from(2);
         }
         let typing = match &args.type_text {
             Some(text) => {
@@ -3516,6 +3544,23 @@ pub fn run() -> ExitCode {
             },
             args.at.clone(),
         );
+        #[cfg(feature = "debug-pipe")]
+        if piped {
+            let options = debuggers::LaunchOptions { selections: pipes };
+            let mut machine = machine;
+            return match host::debug_session::run(
+                &mut machine,
+                actions,
+                options,
+                &resolved.machine_id,
+            ) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => {
+                    eprintln!("{e}");
+                    ExitCode::FAILURE
+                }
+            };
+        }
         run_headless(machine, &args, &resolved.machine_id, typing, actions)
     } else {
         if machine.render_frame().is_none() {

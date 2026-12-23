@@ -1257,6 +1257,15 @@ impl HostedMachine {
         Ok(())
     }
 
+    /// Stops `--log-writes`.
+    #[cfg(feature = "debug")]
+    pub fn stop_write_log(&mut self) -> Result<(), String> {
+        if self.write_log.take().is_some() {
+            self.debug(adapter_api::DebugCommand::SetWriteLog { chips: Vec::new() })?;
+        }
+        Ok(())
+    }
+
     /// A frame has ended: writes out what it logged. A log that cannot be written is reported once and stopped.
     #[cfg(feature = "debug")]
     pub fn end_log_frame(&mut self) {

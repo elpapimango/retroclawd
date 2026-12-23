@@ -1,4 +1,4 @@
-//! The debuggers: a browser UI (`debug-ui`), a GDB remote stub (`debug-gdb`) and the `tracing` log sink (`debug-log`).
+//! The debuggers: a browser UI (`debug-ui`), a GDB remote stub (`debug-gdb`), a control pipe (`debug-pipe`) and the `tracing` log sink (`debug-log`).
 //!
 //! They are ordinary modules of the application, each behind a cargo feature of
 //! the same name (all on by default), not adapters: there is no library to load,
@@ -10,7 +10,7 @@
 
 // A build with every debugger feature off keeps the machinery but uses none of it.
 #![cfg_attr(
-    not(any(feature = "debug-ui", feature = "debug-gdb")),
+    not(any(feature = "debug-ui", feature = "debug-gdb", feature = "debug-pipe")),
     allow(dead_code, unused_imports)
 )]
 
@@ -20,6 +20,10 @@ mod gdb;
 mod host;
 #[cfg(feature = "debug-log")]
 mod log;
+#[cfg(feature = "debug-pipe")]
+mod pipe;
+#[cfg(feature = "debug-pipe")]
+mod pipe_io;
 #[cfg(feature = "debug-ui")]
 mod ui;
 
@@ -31,6 +35,10 @@ use crate::debugger::{DebuggerCommandSender, DebuggerStateHandle};
 use api::{DebuggerHostRequest, DebuggerHostResponse, DebuggerInfo};
 
 pub use host::format_debug_value;
+#[cfg(feature = "debug-pipe")]
+pub use pipe::ctl;
+#[cfg(all(test, feature = "debug-pipe"))]
+pub(crate) use pipe::send;
 
 /// What a debugger module asks of the application. Implemented by
 /// [`host::HostApiContext`]; tests substitute a fake.
@@ -105,6 +113,8 @@ fn built_in_infos() -> Vec<DebuggerInfo> {
     infos.push(ui::describe());
     #[cfg(feature = "debug-gdb")]
     infos.push(gdb::describe());
+    #[cfg(feature = "debug-pipe")]
+    infos.push(pipe::describe());
     infos.sort_by(|a, b| a.selector.cmp(&b.selector));
     infos
 }
@@ -123,6 +133,8 @@ pub fn canonical_selector(selector: &str) -> Option<&'static str> {
         Some("debug-log")
     } else if selector.eq_ignore_ascii_case("debug-gdb") {
         Some("debug-gdb")
+    } else if selector.eq_ignore_ascii_case("debug-pipe") {
+        Some("debug-pipe")
     } else {
         None
     }
@@ -139,6 +151,8 @@ fn start_one(selector: &str, options: &[NamedValue], host: &HostBridge) -> Resul
         "debug-ui" => ui::start(options, instance, host),
         #[cfg(feature = "debug-gdb")]
         "debug-gdb" => gdb::start(options, instance, host),
+        #[cfg(feature = "debug-pipe")]
+        "debug-pipe" => pipe::start(options, host, instance),
         other => Err(format!(
             "the {other} debugger is not part of this build (built-in debuggers: {})",
             built_in_infos()
@@ -160,7 +174,7 @@ pub fn start_debuggers(
     for selection in options.selections {
         let Some(selector) = canonical_selector(&selection.selector) else {
             return Err(format!(
-                "unsupported debugger selector {:?}; expected one of debug-ui, debug-log, debug-gdb",
+                "unsupported debugger selector {:?}; expected one of debug-ui, debug-log, debug-gdb, debug-pipe",
                 selection.selector
             ));
         };
