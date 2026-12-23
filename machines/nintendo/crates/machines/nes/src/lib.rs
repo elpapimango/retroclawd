@@ -246,6 +246,22 @@ pub struct Nes {
 }
 
 impl Nes {
+    /// The chips for the debugger's dumps.
+    pub fn chip_dumps(&self) -> [(&'static str, Vec<(&'static str, u64)>); 3] {
+        let cart = &self.sys.cart;
+        [
+            ("ppu", self.sys.ppu.debug_fields()),
+            ("apu", self.sys.apu.debug_fields()),
+            (
+                "mapper",
+                vec![
+                    ("number", cart.mapper.into()),
+                    ("battery", cart.battery.into()),
+                ],
+            ),
+        ]
+    }
+
     pub fn new(cart: Cart) -> Nes {
         Nes::new_tv(cart, Tv::Ntsc)
     }
