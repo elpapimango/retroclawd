@@ -31,6 +31,8 @@ pub const PAL_CLOCK_HZ: u64 = 3_546_893;
 const LINE_EVENT_CYCLE: u32 = 11;
 /// The same for the frame flag, on the line after the picture (fact V6).
 const FRAME_EVENT_CYCLE: u32 = 11;
+/// How far into an `IN` instruction the port is read, in Z80 clocks (fact V15).
+const STATUS_READ_CYCLE: u32 = 9;
 /// Where in a line, counted from the V counter's step, the H counter reads 0 (fact V8).
 const H_ZERO_CYCLE: u32 = 15;
 
@@ -228,6 +230,9 @@ pub struct System {
     /// The Game Gear's start button and its stereo register (`$06`).
     pub gg_start: bool,
     pub gg_stereo: u8,
+    /// The Game Gear's link registers: parallel data (`$01`), direction (`$02`, a 1 is an input) and the writable bits of the
+    /// serial status and control port (`$05`) (fact V16). No cable is modelled.
+    pub gg_link: [u8; 3],
     /// The H counter as last latched.
     pub h_latch: u8,
     pub line: u16,
@@ -349,6 +354,19 @@ impl System {
         }
     }
 
+    /// The status register as the instruction reading it sees it: a frame flag that rises before the clock of the read is
+    /// already there, and reading it takes the interrupt away (fact V15). The chips otherwise catch up only between instructions.
+    fn read_status(&mut self) -> u8 {
+        if !self.frame_event_done
+            && self.line == self.vdp.height() + 1
+            && self.line_cycle + STATUS_READ_CYCLE >= FRAME_EVENT_CYCLE
+        {
+            self.vdp.frame_event();
+            self.frame_event_done = true;
+        }
+        self.vdp.read_status()
+    }
+
     fn cart_visible(&self) -> bool {
         self.model.is_sg() || self.mem_ctrl & 0x40 == 0
     }
@@ -397,7 +415,9 @@ impl System {
             (0x08, 0x80)
         };
         if self.io_ctrl & dir == 0 {
-            return self.io_ctrl & level != 0;
+            // a Japanese console does not put the level on the pin: games tell the two apart by this (fact V17)
+            let japan = self.model == Model::MasterSystem && self.region == Region::Japan;
+            return !japan && self.io_ctrl & level != 0;
         }
         // an input pin is pulled high unless the Light Phaser's sensor pulls it low
         !self.phaser.is_some_and(|p| {
@@ -483,15 +503,18 @@ impl Bus for System {
         if self.model == Model::GameGear && p <= 6 {
             return match p {
                 0 => u8::from(!self.gg_start) << 7 | u8::from(self.region == Region::Export) << 6,
-                1 => 0x7F,
-                2 | 4 | 6 => 0xFF,
+                // an output line reads what was written, an input with nothing on it reads high
+                1 => (self.gg_link[0] | self.gg_link[1]) & 0x7F,
+                2 => self.gg_link[1],
+                4 | 6 => 0xFF,
+                5 => self.gg_link[2],
                 _ => 0,
             };
         }
         if self.model.is_sg() {
             return match p & 0xC1 {
                 0x80 => self.vdp.read_data(),
-                0x81 => self.vdp.read_status(),
+                0x81 => self.read_status(),
                 _ if self.model == Model::Sc3000 && (0xC0..0xE0).contains(&p) => {
                     self.ppi_read(p & 3)
                 }
@@ -504,7 +527,7 @@ impl Bus for System {
             0x40 => self.v_counter(),
             0x41 => self.h_latch,
             0x80 => self.vdp.read_data(),
-            0x81 => self.vdp.read_status(),
+            0x81 => self.read_status(),
             0xC0 => self.port_dc(),
             0xC1 => self.port_dd(),
             _ => 0xFF,
@@ -514,8 +537,12 @@ impl Bus for System {
     fn write_io(&mut self, port: u16, value: u8) {
         let p = port as u8;
         if self.model == Model::GameGear && p <= 6 {
-            if p == 6 {
-                self.gg_stereo = value;
+            match p {
+                1 => self.gg_link[0] = value,
+                2 => self.gg_link[1] = value,
+                5 => self.gg_link[2] = value & 0xF8,
+                6 => self.gg_stereo = value,
+                _ => {}
             }
             return;
         }
@@ -624,6 +651,7 @@ impl Sms {
             tv: config.tv,
             gg_start: false,
             gg_stereo: 0xFF,
+            gg_link: [0x7F, 0xFF, 0],
             h_latch: 0,
             line: 0,
             line_cycle: 0,

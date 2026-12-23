@@ -70,6 +70,21 @@ fn one_frame_interrupt_a_frame() {
 }
 
 #[test]
+fn a_status_poll_can_see_the_frame_flag_before_the_interrupt_takes_it() {
+    let mut program = frame_counter();
+    // clear the flag the machine powers on with, then ei
+    program[12..15].copy_from_slice(&[0xDB, 0xBF, 0xFB]);
+    program[15..21].copy_from_slice(&[0xDB, 0xBF, 0xA7, 0xF2, 0x0F, 0x00]); // loop: in a,($BF); and a; jp p,loop
+    program[21..28].copy_from_slice(&[0x3E, 0x01, 0x32, 0x01, 0xC0, 0x18, 0xFE]); // ld a,1; ld ($C001),a; jr $
+    let mut m = machine(program);
+    m.sys.ram[1] = 0;
+    for _ in 0..200 {
+        m.run_frame();
+    }
+    assert_eq!(m.sys.ram[1], 1);
+}
+
+#[test]
 fn a_frame_is_262_lines_of_228_clocks_on_ntsc_and_313_on_pal() {
     let mut m = machine(frame_counter());
     m.run_frame();
@@ -269,6 +284,45 @@ fn the_game_gear_shows_its_window_and_reads_its_start_button() {
     assert_eq!(m.sys.read_io(0) & 0x80, 0x80);
     m.set_key("Joy1Start", true);
     assert_eq!(m.sys.read_io(0) & 0x80, 0);
+}
+
+#[test]
+fn the_game_gears_link_registers_read_back_and_survive_a_state() {
+    let mut m = Sms::new(Config {
+        model: Model::GameGear,
+        region: Region::Export,
+        tv: Tv::Ntsc,
+        rom: rom(&[]),
+        bios: None,
+    })
+    .unwrap();
+    assert_eq!(m.sys.read_io(1), 0x7F, "all inputs at power on");
+    m.sys.write_io(1, 0x22);
+    assert_eq!(m.sys.read_io(1), 0x7F);
+    m.sys.write_io(2, 0x00);
+    assert_eq!(m.sys.read_io(1), 0x22, "outputs read what was written");
+    m.sys.write_io(5, 0x3F);
+    assert_eq!(m.sys.read_io(5), 0x38);
+    let state = crate::state::save(&m);
+    m.sys.write_io(5, 0);
+    m.sys.write_io(1, 0);
+    crate::state::load(&mut m, &state).unwrap();
+    assert_eq!(
+        (m.sys.read_io(1), m.sys.read_io(2), m.sys.read_io(5)),
+        (0x22, 0x00, 0x38)
+    );
+}
+
+#[test]
+fn a_japanese_console_reads_low_from_a_th_output() {
+    for (region, want) in [(Region::Export, 0xC0), (Region::Japan, 0x00)] {
+        let mut m = power_on(rom(&[]));
+        m.sys.region = region;
+        m.sys.write_io(0x3F, 0xF5);
+        assert_eq!(m.sys.read_io(0xDD) & 0xC0, want);
+        m.sys.write_io(0x3F, 0xFF);
+        assert_eq!(m.sys.read_io(0xDD) & 0xC0, 0xC0, "inputs read high");
+    }
 }
 
 #[test]
