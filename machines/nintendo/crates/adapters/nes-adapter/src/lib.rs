@@ -355,6 +355,22 @@ fn handle_debug_command(
                 .map(|(id, fields)| ChipSnapshot::new(id, fields))
                 .collect(),
         )),
+        #[cfg(feature = "debug")]
+        DebugCommand::SetWriteLog { chips } => {
+            record
+                .machine
+                .write_log_mut()
+                .enable(&nes::LOG_CHIPS, &chips)?;
+            Ok(DebugResponse::Ack)
+        }
+        #[cfg(feature = "debug")]
+        DebugCommand::TakeWriteLog => Ok(DebugResponse::WriteLog(
+            record.machine.write_log_mut().take(),
+        )),
+        #[cfg(feature = "debug")]
+        DebugCommand::WriteLogChips => Ok(DebugResponse::Names(
+            nes::LOG_CHIPS.map(str::to_string).to_vec(),
+        )),
         DebugCommand::GetAddressSpaces => Ok(DebugResponse::AddressSpaces(
             [("main", 16), ("ppu", 14), ("oam", 8), ("palette", 5)]
                 .into_iter()

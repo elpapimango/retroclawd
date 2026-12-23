@@ -171,6 +171,10 @@ pub fn load(m: &mut Snes, bytes: &[u8]) -> Result<(), String> {
     }
     p.sys.joy = m.sys.joy;
     p.sys.apu.trace_ports = m.sys.apu.trace_ports;
+    #[cfg(feature = "debug")]
+    {
+        p.sys.write_log = std::mem::take(&mut m.sys.write_log);
+    }
     m.sys = p.sys;
     m.cpu = p.cpu;
     m.spc = p.spc;

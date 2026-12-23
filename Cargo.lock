@@ -4363,6 +4363,7 @@ dependencies = [
  "rc-mos6502",
  "refharness",
  "serde",
+ "write-log",
 ]
 
 [[package]]
@@ -5021,6 +5022,7 @@ dependencies = [
  "pce-card",
  "rc-huc6280",
  "serde",
+ "write-log",
 ]
 
 [[package]]
@@ -6523,6 +6525,7 @@ dependencies = [
  "rc-w65c816",
  "refharness",
  "serde",
+ "write-log",
 ]
 
 [[package]]

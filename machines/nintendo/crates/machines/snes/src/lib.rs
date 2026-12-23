@@ -56,8 +56,20 @@ impl DmaChannel {
     }
 }
 
+/// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
+pub const LOG_CHIPS: [&str; 3] = ["ppu", "apu", "cpu"];
+#[cfg(feature = "debug")]
+const LOG_PPU: u8 = 0;
+#[cfg(feature = "debug")]
+const LOG_APU: u8 = 1;
+#[cfg(feature = "debug")]
+const LOG_CPU: u8 = 2;
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct System {
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub write_log: write_log::WriteLog,
     /// The cartridge is not part of a state (a state carries a checksum of it).
     #[serde(skip)]
     rom: Vec<u8>,
@@ -164,6 +176,27 @@ fn rom_speed_clocks(bank: u8, addr: u16, memsel: u8) -> u64 {
 }
 
 impl System {
+    /// The cycle is the master clock within the line. DMA writes are logged like the processor's.
+    #[cfg(feature = "debug")]
+    fn log_write(&mut self, a: u32, v: u8) {
+        if (a >> 16) & 0x7F > 0x3F {
+            return;
+        }
+        let chip = match a as u16 {
+            0x2100..=0x213F => LOG_PPU,
+            0x2140..=0x217F => LOG_APU,
+            0x4200..=0x43FF => LOG_CPU,
+            _ => return,
+        };
+        self.write_log.push(
+            chip,
+            self.line,
+            Some(self.clocks as u32),
+            a & 0xFFFF,
+            v.into(),
+        );
+    }
+
     fn mapping_id(&self) -> u8 {
         match self.mapping {
             Mapping::LoRom => 0,
@@ -447,6 +480,8 @@ impl System {
     }
 
     fn write_raw(&mut self, a: u32, v: u8) {
+        #[cfg(feature = "debug")]
+        self.log_write(a, v);
         let bank = (a >> 16) as u8;
         let addr = a as u16;
         if !matches!(bank, 0x7E | 0x7F)
@@ -706,6 +741,11 @@ pub struct Snes {
 }
 
 impl Snes {
+    #[cfg(feature = "debug")]
+    pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
+        &mut self.sys.write_log
+    }
+
     /// The chips for the debugger's dumps. `dma` is 8 channels of control, destination, source (3 bytes), size (2 bytes);
     /// `dsp` is its 128 registers.
     pub fn chip_dumps(&self) -> [(&'static str, Vec<(&'static str, u64)>, Vec<u8>); 3] {
@@ -734,6 +774,8 @@ impl Snes {
         let (chip, ram) = Chip::of(sfc);
         let sram = vec![0u8; ram];
         let mut sys = System {
+            #[cfg(feature = "debug")]
+            write_log: write_log::WriteLog::default(),
             rom: sfc.rom.clone(),
             sram,
             chip,

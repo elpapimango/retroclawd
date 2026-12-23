@@ -5,6 +5,7 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 
 [dependencies]
+write-log = { path = "../../../../../shared/crates/write-log" }
 w65c816 = { package = "rc-w65c816", version = "0.1" }
 spc700 = { package = "rc-spc700", version = "0.1" }
 sfc = { package = "rc-sfc", version = "0.1" }
@@ -18,3 +19,6 @@ refharness = { path = "../../../../../tests/refharness" }
 [[example]]
 name = "snes-probe"
 path = "examples/probe.rs"
+
+[features]
+debug = []

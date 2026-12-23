@@ -67,8 +67,26 @@ pub enum Console {
     TurboGrafx16,
 }
 
+/// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
+pub const LOG_CHIPS: [&str; 4] = ["vdc", "vce", "psg", "timer"];
+#[cfg(feature = "debug")]
+const LOG_VDC: u8 = 0;
+#[cfg(feature = "debug")]
+const LOG_VCE: u8 = 1;
+#[cfg(feature = "debug")]
+const LOG_PSG: u8 = 2;
+#[cfg(feature = "debug")]
+const LOG_TIMER: u8 = 3;
+
 #[derive(Clone, Serialize, Deserialize)]
 struct Hw {
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub write_log: write_log::WriteLog,
+    /// The line and the clock within it when the current instruction began, for the log.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    log_position: (u16, u32),
     ram: Vec<u8>,
     vdc: Vdc,
     vce: Vce,
@@ -205,6 +223,13 @@ struct SysBus<'a> {
 }
 
 impl Hw {
+    #[cfg(feature = "debug")]
+    fn log_write(&mut self, chip: u8, address: u32, value: u8) {
+        let (line, cycle) = self.log_position;
+        self.write_log
+            .push(chip, line, Some(cycle), address, value.into());
+    }
+
     fn irq_request(&self) -> u8 {
         let mut r = 0;
         if self.vdc.irq() || self.sgx.as_ref().is_some_and(|s| s.vdc2.irq()) {
@@ -307,6 +332,10 @@ impl Hw {
     }
 
     fn hw_write(&mut self, offset: u16, v: u8) {
+        #[cfg(feature = "debug")]
+        if let Some(&chip) = [LOG_VDC, LOG_VCE, LOG_PSG, LOG_TIMER].get(usize::from(offset >> 10)) {
+            self.log_write(chip, offset.into(), v);
+        }
         if (2..=5).contains(&(offset >> 10)) {
             self.io_buffer = v;
         }
@@ -466,6 +495,8 @@ impl Bus for SysBus<'_> {
     }
 
     fn st(&mut self, port: u8, v: u8) {
+        #[cfg(feature = "debug")]
+        self.hw.log_write(LOG_VDC, port.into(), v);
         match &mut self.hw.sgx {
             Some(s) if s.st_vdc2 => s.vdc2.write(port, v),
             _ => self.hw.vdc.write(port, v),
@@ -527,6 +558,11 @@ pub struct PcEngine {
 }
 
 impl PcEngine {
+    #[cfg(feature = "debug")]
+    pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
+        &mut self.hw.write_log
+    }
+
     /// The chips for the debugger's dumps.
     pub fn chip_dumps(&self) -> [(&'static str, Vec<(&'static str, u64)>, Vec<u8>); 4] {
         let hw = &self.hw;
@@ -557,6 +593,10 @@ impl PcEngine {
             card,
             card_hash,
             hw: Hw {
+                #[cfg(feature = "debug")]
+                write_log: write_log::WriteLog::default(),
+                #[cfg(feature = "debug")]
+                log_position: (0, 0),
                 ram: vec![0; 0x2000],
                 vdc: Vdc::new(),
                 vce: Vce::new(),
@@ -699,6 +739,10 @@ impl PcEngine {
 
     /// Runs one instruction (or interrupt entry); returns the master clocks it took.
     pub fn step(&mut self) -> u32 {
+        #[cfg(feature = "debug")]
+        {
+            self.hw.log_position = (self.line as u16, self.line_clock);
+        }
         self.hw.read_delay = TIMER_READ_CYCLES * if self.cpu.fast { 3 } else { 12 };
         // a mask written by the last instruction reaches the interrupt poll one instruction later (fact M13)
         self.hw.poll_mask = self.hw.mask_written.take();
@@ -974,6 +1018,10 @@ impl PcEngine {
         let state = SaveState {
             cpu: self.cpu,
             hw: Hw {
+                #[cfg(feature = "debug")]
+                write_log: write_log::WriteLog::default(),
+                #[cfg(feature = "debug")]
+                log_position: (0, 0),
                 ram: self.hw.ram.clone(),
                 vdc: self.hw.vdc.clone(),
                 vce: self.hw.vce.clone(),
@@ -1100,7 +1148,13 @@ impl PcEngine {
         }
         let disc = self.hw.cd.as_mut().and_then(|c| c.take_disc());
         self.cpu = state.cpu;
+        #[cfg(feature = "debug")]
+        let write_log = std::mem::take(&mut self.hw.write_log);
         self.hw = state.hw;
+        #[cfg(feature = "debug")]
+        {
+            self.hw.write_log = write_log;
+        }
         self.hw.cd = state.cd.map(Box::new);
         if let (Some(cd), Some(disc)) = (&mut self.hw.cd, disc) {
             cd.put_disc(disc);

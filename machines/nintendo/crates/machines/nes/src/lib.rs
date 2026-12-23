@@ -69,8 +69,19 @@ fn pre() -> u32 {
     PRE
 }
 
+/// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
+pub const LOG_CHIPS: [&str; 3] = ["ppu", "apu", "mapper"];
+#[cfg(feature = "debug")]
+const LOG_PPU: u8 = 0;
+#[cfg(feature = "debug")]
+const LOG_APU: u8 = 1;
+#[cfg(feature = "debug")]
+const LOG_MAPPER: u8 = 2;
+
 #[derive(Clone)]
 pub struct System {
+    #[cfg(feature = "debug")]
+    pub write_log: write_log::WriteLog,
     pub ppu: ppu::Ppu,
     pub apu: apu::Apu,
     pub cart: Cart,
@@ -87,6 +98,24 @@ pub struct System {
 }
 
 impl System {
+    /// The line is the PPU's scanline, the cycle its dot.
+    #[cfg(feature = "debug")]
+    fn log_write(&mut self, addr: u16, v: u8) {
+        let chip = match addr {
+            0x2000..=0x3FFF | 0x4014 => LOG_PPU,
+            0x4000..=0x4013 | 0x4015 | 0x4017 => LOG_APU,
+            0x4020.. => LOG_MAPPER,
+            _ => return,
+        };
+        self.write_log.push(
+            chip,
+            self.ppu.scanline,
+            Some(self.ppu.dot.into()),
+            addr.into(),
+            v.into(),
+        );
+    }
+
     fn tick_ppu(&mut self, n: u32) {
         for _ in 0..n {
             self.ppu.tick(&mut self.cart);
@@ -188,6 +217,8 @@ impl System {
     }
 
     fn write_inner(&mut self, addr: u16, v: u8) {
+        #[cfg(feature = "debug")]
+        self.log_write(addr, v);
         self.open_bus = v;
         match addr {
             0..=0x1FFF => self.ram[addr as usize & 0x7FF] = v,
@@ -246,6 +277,11 @@ pub struct Nes {
 }
 
 impl Nes {
+    #[cfg(feature = "debug")]
+    pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
+        &mut self.sys.write_log
+    }
+
     /// The chips for the debugger's dumps.
     pub fn chip_dumps(&self) -> [(&'static str, Vec<(&'static str, u64)>); 3] {
         let cart = &self.sys.cart;
@@ -268,6 +304,8 @@ impl Nes {
 
     pub fn new_tv(cart: Cart, tv: Tv) -> Nes {
         let mut sys = System {
+            #[cfg(feature = "debug")]
+            write_log: write_log::WriteLog::default(),
             tv,
             ppu: ppu::Ppu::new_tv(tv),
             apu: apu::Apu::new_tv(tv),
