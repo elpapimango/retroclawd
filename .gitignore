@@ -21,9 +21,6 @@ __pycache__/
 # samply profiles (tools/profile_all.py)
 /profiles/
 
-# images and videos used when debugging
+# screenshots and videos made while playing or debugging
+/screenshots/
 /videos/
-*.png
-*.mp4
-*.avi
-*.apng
