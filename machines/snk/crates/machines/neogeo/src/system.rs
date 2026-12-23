@@ -47,6 +47,38 @@ pub struct NeoGeo {
 }
 
 impl NeoGeo {
+    /// The chips for the debugger's dumps.
+    pub fn chip_dumps(&self) -> [(&'static str, Vec<(&'static str, u64)>, Vec<u8>); 2] {
+        let l = &self.bus.lspc;
+        [
+            (
+                "lspc",
+                vec![
+                    ("vram_address", l.vram_addr.into()),
+                    ("vram_modulo", l.vram_mod.into()),
+                    ("mode", l.mode.into()),
+                    ("timer_high", l.timer_high.into()),
+                    ("timer_low", l.timer_low.into()),
+                    ("irq_ack", l.irq_ack.into()),
+                    ("timer_stop", l.timer_stop.into()),
+                ],
+                Vec::new(),
+            ),
+            ("ym2610", Vec::new(), self.bus.sound.ym.register_file()),
+        ]
+    }
+
+    /// Video memory and both palette banks as bytes (the video words big-endian).
+    pub fn debug_space(&self, space: &str, addr: u64) -> Option<u8> {
+        let a = addr as usize;
+        match space {
+            "z80" => Some(self.bus.sound.read(addr as u16)),
+            "vram" => Some(self.bus.vram[(a / 2) % self.bus.vram.len()].to_be_bytes()[a & 1]),
+            "palette" => Some(self.bus.palette[a % self.bus.palette.len()]),
+            _ => None,
+        }
+    }
+
     /// Resets the 68000 from the vector table the bus shows at `$000000`.
     pub fn new(mut bus: Bus, graphics: Graphics) -> NeoGeo {
         let mut cpu = Cpu::new();

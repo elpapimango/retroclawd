@@ -48,6 +48,10 @@ const DC_POLE: f32 = 0.9994;
 const MAX_LAG: u64 = 8 * 1_070_460;
 
 impl Sound {
+    pub(crate) fn chips(&self) -> (&Ym2612, &Psg) {
+        (&self.ym, &self.psg)
+    }
+
     pub fn new(chip: Chip) -> Self {
         Self {
             ym: Ym2612::new(chip),

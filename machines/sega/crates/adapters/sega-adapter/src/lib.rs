@@ -7,8 +7,8 @@
 use std::sync::{Mutex, OnceLock};
 
 use adapter_api::{
-    AddressSpaceInfo, CpuFamily, CpuInfo, DebugCommand, DebugResponse, DebugValue, DisassemblyLine,
-    FnAdapter, HostMouseButton, ListProfilesRequest, ListProfilesResponse,
+    AddressSpaceInfo, ChipSnapshot, CpuFamily, CpuInfo, DebugCommand, DebugResponse, DebugValue,
+    DisassemblyLine, FnAdapter, HostMouseButton, ListProfilesRequest, ListProfilesResponse,
     MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability, MachineCommand,
     MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
     MachineInstanceCallResponse, MachineInstanceHandle, MachineKeyInfo, MachineMetadata,
@@ -902,6 +902,20 @@ fn handle_debug_command(
         DebugCommand::GetRegisters => {
             Ok(DebugResponse::Registers(register_snapshot(&record.machine)))
         }
+        DebugCommand::GetChipSnapshots => Ok(DebugResponse::ChipSnapshots(
+            record
+                .machine
+                .chip_dumps()
+                .into_iter()
+                .map(|(id, fields, registers)| {
+                    let chip = ChipSnapshot::new(id, fields);
+                    match registers.is_empty() {
+                        true => chip,
+                        false => chip.with_blob("registers", registers),
+                    }
+                })
+                .collect(),
+        )),
         DebugCommand::GetAddressSpaces => Ok(DebugResponse::AddressSpaces(vec![
             AddressSpaceInfo {
                 name: "main".to_string(),
@@ -913,12 +927,41 @@ fn handle_debug_command(
                 addr_width_bits: 16,
                 bank_context: Vec::new(),
             },
+            AddressSpaceInfo {
+                name: "vram".to_string(),
+                addr_width_bits: 16,
+                bank_context: Vec::new(),
+            },
+            AddressSpaceInfo {
+                name: "cram".to_string(),
+                addr_width_bits: 7,
+                bank_context: Vec::new(),
+            },
+            AddressSpaceInfo {
+                name: "vsram".to_string(),
+                addr_width_bits: 7,
+                bank_context: Vec::new(),
+            },
         ])),
-        DebugCommand::ReadMemory { address, len, .. } => Ok(DebugResponse::Memory(
-            (0..len as u64)
-                .map(|i| record.machine.read_memory(address.wrapping_add(i)))
-                .collect(),
-        )),
+        DebugCommand::ReadMemory {
+            address,
+            len,
+            space,
+        } => {
+            let space = space.as_deref().unwrap_or("main");
+            (0..u64::from(len))
+                .map(|i| {
+                    let at = address.wrapping_add(i);
+                    if space == "main" {
+                        return Ok(record.machine.read_memory(at));
+                    }
+                    record.machine.debug_space(space, at).ok_or_else(|| {
+                        format!("unknown memory space \"{space}\" (main, z80, vram, cram, vsram)")
+                    })
+                })
+                .collect::<Result<Vec<u8>, String>>()
+                .map(DebugResponse::Memory)
+        }
         DebugCommand::GetDisassembly { start, lines } => Ok(DebugResponse::Disassembly(
             disassembly_68k(&record.machine, start.unwrap_or(record.machine.pc()), lines),
         )),
