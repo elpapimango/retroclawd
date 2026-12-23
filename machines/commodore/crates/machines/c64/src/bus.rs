@@ -137,8 +137,23 @@ const KERNAL_SAVE_ENTRY_FIRST_BYTES: [u8; 2] = [0x86, 0xAE];
 /// exception is the I/O window (`$D000`-`$DFFF` when `CHAREN` selects
 /// I/O): those really are chip registers, not RAM-shadowed, so writes
 /// there go to the chips, not to the RAM underneath.
+/// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
+pub const LOG_CHIPS: [&str; 5] = ["vic", "sid", "cia1", "cia2", "color"];
+#[cfg(feature = "debug")]
+const LOG_VIC: u8 = 0;
+#[cfg(feature = "debug")]
+const LOG_SID: u8 = 1;
+#[cfg(feature = "debug")]
+const LOG_CIA1: u8 = 2;
+#[cfg(feature = "debug")]
+const LOG_CIA2: u8 = 3;
+#[cfg(feature = "debug")]
+const LOG_COLOR: u8 = 4;
+
 #[derive(Clone)]
 pub struct C64Bus {
+    #[cfg(feature = "debug")]
+    pub write_log: write_log::WriteLog,
     pub(crate) ram: Vec<u8>,
     kernal_rom: Vec<u8>,
     basic_rom: Vec<u8>,
@@ -402,8 +417,30 @@ const PLA_IO: u32 = cfg_mask(&[
 const PLA_ULTIMAX: u32 = cfg_mask(&[16, 17, 18, 19, 20, 21, 22, 23]);
 
 impl C64Bus {
+    #[cfg(feature = "debug")]
+    fn log_write(&mut self, chip: u8, addr: u16, val: u8) {
+        let (line, cycle) = self.vic.beam();
+        self.write_log
+            .push(chip, line, Some(cycle), addr.into(), val.into());
+    }
+
+    #[cfg(feature = "debug")]
+    fn log_io(&mut self, addr: u16, val: u8) {
+        let chip = match addr {
+            0xD000..=0xD3FF => LOG_VIC,
+            0xD400..=0xD7FF => LOG_SID,
+            0xD800..=0xDBFF => LOG_COLOR,
+            0xDC00..=0xDCFF => LOG_CIA1,
+            0xDD00..=0xDDFF => LOG_CIA2,
+            _ => return,
+        };
+        self.log_write(chip, addr, val);
+    }
+
     fn new(kernal_rom: Vec<u8>, basic_rom: Vec<u8>, char_rom: Vec<u8>) -> Self {
         let mut bus = Self {
+            #[cfg(feature = "debug")]
+            write_log: write_log::WriteLog::default(),
             ram: vec![0; RAM_SIZE],
             kernal_rom,
             basic_rom,
@@ -961,6 +998,8 @@ impl C64Bus {
     }
 
     fn io_write(&mut self, addr: u16, val: u8) {
+        #[cfg(feature = "debug")]
+        self.log_io(addr, val);
         match addr {
             0xD000..=0xD3FF => self.vic.write((addr & 0x3F) as u8, val),
             0xD400..=0xD7FF => self.sid.write((addr & 0x1F) as u8, val),
@@ -1231,6 +1270,11 @@ pub struct C64 {
 pub type ChipDump = (&'static str, Vec<(&'static str, u64)>, Vec<u8>);
 
 impl C64 {
+    #[cfg(feature = "debug")]
+    pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
+        &mut self.bus.write_log
+    }
+
     pub fn chip_dumps(&self) -> [ChipDump; 4] {
         let bus = &self.bus;
         let cia = |name, c: &crate::cia::Cia| -> ChipDump {

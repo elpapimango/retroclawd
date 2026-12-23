@@ -5,6 +5,7 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 
 [dependencies]
+write-log = { path = "../../../../../shared/crates/write-log" }
 machine = { package = "rc-machine", version = "0.1" }
 mos6502 = { package = "rc-mos6502", version = "0.1" }
 vic-ii = { path = "../../chips/vic-ii" }
@@ -28,3 +29,5 @@ bincode = { version = "2", features = ["serde"] }
 # test-time coupling Cargo's own dev-dependency mechanism exists for.
 c1541 = { path = "../1541" }
 c64-tape = { package = "rc-c64-tape", version = "0.1" }
+[features]
+debug = []

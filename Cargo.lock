@@ -2155,6 +2155,7 @@ dependencies = [
  "sid",
  "vdc8563",
  "vic-ii",
+ "write-log",
 ]
 
 [[package]]
@@ -2213,6 +2214,7 @@ dependencies = [
  "serde",
  "sid",
  "vic-ii",
+ "write-log",
 ]
 
 [[package]]
@@ -7399,6 +7401,7 @@ dependencies = [
  "via6522",
  "vic-i",
  "vic20-cartridge",
+ "write-log",
 ]
 
 [[package]]

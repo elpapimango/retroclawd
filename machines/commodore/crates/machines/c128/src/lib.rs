@@ -1,4 +1,5 @@
 mod bus;
+pub use bus::LOG_CHIPS;
 #[cfg(test)]
 mod cycle_tests;
 mod keyboard;

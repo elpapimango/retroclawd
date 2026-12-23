@@ -59,6 +59,11 @@ pub struct C128 {
 pub type ChipDump = (&'static str, Vec<(&'static str, u64)>, Vec<u8>);
 
 impl C128 {
+    #[cfg(feature = "debug")]
+    pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
+        &mut self.bus.write_log
+    }
+
     pub fn chip_dumps(&self) -> [ChipDump; 5] {
         let bus = &self.bus;
         let cia = |name, c: &cia6526::Cia| -> ChipDump {

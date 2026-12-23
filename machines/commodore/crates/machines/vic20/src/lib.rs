@@ -756,7 +756,12 @@ struct Hardware {
     cycles: u64,
 }
 
+/// The chips whose register writes can be logged, by position.
+pub const LOG_CHIPS: [&str; 4] = ["vic-i", "via1", "via2", "color"];
+
 struct VicBus {
+    #[cfg(feature = "debug")]
+    write_log: write_log::WriteLog,
     hardware: Hardware,
     roms: Roms,
     expansion: Expansion,
@@ -827,6 +832,8 @@ impl VicBus {
         };
         hardware.via1.set_external_port_b(0xff);
         let mut bus = Self {
+            #[cfg(feature = "debug")]
+            write_log: write_log::WriteLog::default(),
             hardware,
             roms,
             expansion,
@@ -977,12 +984,38 @@ impl VicBus {
         }
     }
 
+    #[cfg(feature = "debug")]
+    fn log_write(&mut self, address: u16, value: u8) {
+        let (line, cycle) = (self.hardware.vic.raster(), self.hardware.vic.cycle());
+        let chips: [bool; 4] = match address {
+            0x9000..=0x93ff if address > 0x900f && address & 0x30 == 0 => return,
+            0x9000..=0x93ff => [
+                address <= 0x900f,
+                address & 0x10 != 0,
+                address & 0x20 != 0,
+                false,
+            ],
+            0x9400..=0x97ff => [false, false, false, true],
+            _ => return,
+        };
+        for (chip, hit) in (0..).zip(chips) {
+            if hit {
+                self.write_log
+                    .push(chip, line, Some(cycle.into()), address.into(), value.into());
+            }
+        }
+    }
+
     fn write_raw(&mut self, address: u16, value: u8) -> bool {
         self.hardware.cpu_bus = value;
         if matches!(address, 0x0000..=0x03ff | 0x1000..=0x1fff | 0x8000..=0x97ff) {
             self.hardware.vic.drive_bus(value);
         }
         let mapped = self.ram_mapped(address);
+        #[cfg(feature = "debug")]
+        if !mapped {
+            self.log_write(address, value);
+        }
         let h = &mut self.hardware;
         match address {
             _ if mapped => h.ram[usize::from(address)] = value,
@@ -1050,6 +1083,11 @@ pub struct Vic20 {
 }
 
 impl Vic20 {
+    #[cfg(feature = "debug")]
+    pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
+        &mut self.bus.write_log
+    }
+
     pub fn new(
         roms: Roms,
         standard: Standard,

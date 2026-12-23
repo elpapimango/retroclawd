@@ -660,6 +660,14 @@ impl Vic {
         self.frame_cycle / self.cycles_per_line()
     }
 
+    /// The raster line and the cycle within it.
+    pub fn beam(&self) -> (u16, u32) {
+        (
+            self.raster_line() as u16,
+            self.frame_cycle % self.cycles_per_line(),
+        )
+    }
+
     fn cycles_per_line(&self) -> u32 {
         if self.ntsc {
             NTSC_CYCLES_PER_LINE
