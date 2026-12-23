@@ -157,7 +157,7 @@ fn machine_profile(id: &str) -> MachineProfile {
                 "console_region",
                 &["auto", "export", "japan"],
                 "auto",
-                "The console's region (what software finds out through the I/O ports): auto takes it from the cartridge header, export when there is none",
+                "The console's region (what software finds out through the I/O ports): auto takes it from the cartridge header; a Master System cartridge without one is taken as Japanese, other machines' as export",
             ),
             enum_option(
                 "mapper",
@@ -481,7 +481,15 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     let region = match region_option.as_str() {
         "export" => Region::Export,
         "japan" => Region::Japan,
-        _ => sms::cart::header_region(&rom).map_or(Region::Export, |(_, r)| r),
+        // a Master System cartridge without a header is a Japanese one to the references (fact V17)
+        _ => sms::cart::header_region(&rom).map_or(
+            if id == MASTER_SYSTEM {
+                Region::Japan
+            } else {
+                Region::Export
+            },
+            |(_, r)| r,
+        ),
     };
     let bios = blob(&req.roms, "rom_bios").map(<[u8]>::to_vec);
     let bios = match (bios_option.as_str(), bios) {
