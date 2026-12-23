@@ -21,6 +21,9 @@ Besides pause, stepping, breakpoints and watches, the debug UI takes (these came
 | `GET /api/timing`, `POST /api/timing/reset` | cycles in all and since the reset, as `total partial` |
 | `GET /api/overlay` | the machine's paging, disk and tape summary |
 
+The debug UI listens on 127.0.0.1 only and answers `403` to a request whose `Host` is not this machine or whose `Origin`
+is not its own page, so a web site open in the same browser cannot drive it. Scripts such as `curl` need nothing extra.
+
 ## Dumps after a headless run
 
 | Option | Prints |
