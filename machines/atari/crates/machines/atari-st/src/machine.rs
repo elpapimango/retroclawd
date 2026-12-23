@@ -51,6 +51,11 @@ pub struct AtariSt {
 }
 
 impl AtariSt {
+    #[cfg(feature = "debug")]
+    pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
+        &mut self.bus.write_log
+    }
+
     pub fn new(cfg: Config) -> Result<Self, String> {
         Self::with_chipset(cfg, Chipset::St)
     }

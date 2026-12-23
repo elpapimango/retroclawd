@@ -478,6 +478,7 @@ dependencies = [
  "rc-mos6502",
  "serde",
  "sha1",
+ "write-log",
 ]
 
 [[package]]
@@ -512,6 +513,7 @@ dependencies = [
  "st-floppy",
  "st-shifter",
  "wd1770",
+ "write-log",
 ]
 
 [[package]]

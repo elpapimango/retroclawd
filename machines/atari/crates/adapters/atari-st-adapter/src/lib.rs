@@ -924,11 +924,26 @@ fn handle_debug_command(
     command: DebugCommand,
 ) -> Result<DebugResponse, String> {
     match command {
+        #[cfg(feature = "debug")]
+        DebugCommand::SetWriteLog { chips } => {
+            record
+                .machine
+                .write_log_mut()
+                .enable(&atari_st::LOG_CHIPS, &chips)?;
+            Ok(DebugResponse::Ack)
+        }
+        #[cfg(feature = "debug")]
+        DebugCommand::TakeWriteLog => Ok(DebugResponse::WriteLog(
+            record.machine.write_log_mut().take(),
+        )),
+        #[cfg(feature = "debug")]
+        DebugCommand::WriteLogChips => Ok(DebugResponse::Names(
+            atari_st::LOG_CHIPS.map(str::to_string).to_vec(),
+        )),
+        #[cfg(not(feature = "debug"))]
         DebugCommand::SetWriteLog { .. }
         | DebugCommand::TakeWriteLog
-        | DebugCommand::WriteLogChips => {
-            Err("this machine has no register write log yet".to_string())
-        }
+        | DebugCommand::WriteLogChips => Err("no write log in this build".to_string()),
         DebugCommand::Pause | DebugCommand::Resume => Ok(DebugResponse::Ack),
         DebugCommand::StepInstruction | DebugCommand::StepOver => {
             record.machine.step();
