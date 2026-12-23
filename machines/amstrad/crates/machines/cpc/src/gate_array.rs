@@ -122,6 +122,19 @@ impl GateArray {
         }
     }
 
+    /// The state and the 16 pen and 1 border colours, for the debugger's dumps.
+    pub(crate) fn debug_dump(&self) -> (Vec<(&'static str, u64)>, Vec<u8>) {
+        let fields = vec![
+            ("selected_pen", self.selected_pen.into()),
+            ("screen_mode", self.screen_mode.into()),
+            ("lower_rom_off", self.lower_rom_disabled.into()),
+            ("upper_rom_off", self.upper_rom_disabled.into()),
+            ("hsync_counter", self.hsync_counter.into()),
+            ("interrupt", self.interrupt_line.into()),
+        ];
+        (fields, self.pen_colors.to_vec())
+    }
+
     pub fn screen_mode(&self) -> u8 {
         self.screen_mode
     }

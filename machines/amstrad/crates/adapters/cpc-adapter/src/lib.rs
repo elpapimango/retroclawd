@@ -822,7 +822,21 @@ fn join_counts(counts: &[u64]) -> String {
 }
 
 fn chip_snapshots(record: &InstanceRecord) -> Vec<ChipSnapshot> {
-    vec![overlay_chip_snapshot(record)]
+    let mut chips = vec![overlay_chip_snapshot(record)];
+    chips.extend(
+        record
+            .machine
+            .chip_dumps()
+            .into_iter()
+            .map(|(id, fields, registers)| {
+                let chip = ChipSnapshot::new(id, fields);
+                match registers.is_empty() {
+                    true => chip,
+                    false => chip.with_blob("registers", registers),
+                }
+            }),
+    );
+    chips
 }
 
 /// The machine's generic `chip_id: "overlay"` snapshot -- shared by every
@@ -2170,11 +2184,8 @@ mod tests {
         let MachineResponse::Debug(DebugResponse::ChipSnapshots(snapshots)) = call.response else {
             panic!("expected debug chip snapshots response");
         };
-        assert_eq!(
-            snapshots.len(),
-            1,
-            "cpc exposes exactly one overlay chip, not a separate cpc-only one"
-        );
+        let ids: Vec<&str> = snapshots.iter().map(|c| c.chip_id.as_str()).collect();
+        assert_eq!(ids, ["overlay", "crtc", "gate-array", "psg", "ppi"]);
         let overlay = snapshots
             .iter()
             .find(|chip| chip.chip_id == "overlay")

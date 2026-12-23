@@ -1921,7 +1921,36 @@ pub struct Cpc {
     raster: crate::raster::FrameBuilder,
 }
 
+/// One chip for the debugger's dumps: its name, its values and its register file.
+pub type ChipDump = (&'static str, Vec<(&'static str, u64)>, Vec<u8>);
+
 impl Cpc {
+    pub fn chip_dumps(&self) -> [ChipDump; 4] {
+        let bus = &self.bus;
+        let (crtc, crtc_registers) = bus.crtc.debug_dump();
+        let (gate, inks) = bus.gate_array.debug_dump();
+        [
+            ("crtc", crtc, crtc_registers),
+            ("gate-array", gate, inks),
+            (
+                "psg",
+                vec![("selected", bus.ay.selected_register().into())],
+                (0..16).map(|r| bus.ay.read_register(r)).collect(),
+            ),
+            (
+                "ppi",
+                vec![
+                    ("port_a", bus.ppi.port_a_latch().into()),
+                    ("port_b", bus.ppi.port_b_latch().into()),
+                    ("port_c", bus.ppi.port_c_latch().into()),
+                    ("control", bus.ppi.control().into()),
+                    ("ram_configuration", bus.ram_configuration.into()),
+                ],
+                Vec::new(),
+            ),
+        ]
+    }
+
     /// Constructs one CPC from its "rom" blob: the standard classic
     /// combined ROM image (464/664/6128 = lower OS + BASIC [+ AMSDOS];
     /// 464Plus/6128Plus = the same shape, their own real Plus-ASIC-aware
