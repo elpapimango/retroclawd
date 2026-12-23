@@ -73,6 +73,29 @@ pub const CANVAS_H_NTSC: usize = 242;
 pub const CANVAS_Y0_NTSC: usize = 21;
 
 impl Amiga {
+    /// The chips for the debugger's dumps. `registers` of `custom` are the last words written to the stored-only registers, by
+    /// word offset.
+    pub fn chip_dumps(&self) -> [(&'static str, Vec<(&'static str, u64)>, Vec<u8>); 3] {
+        let bus = &self.bus;
+        [
+            (
+                "custom",
+                vec![
+                    ("vpos", bus.beam.vpos().into()),
+                    ("hpos", bus.beam.hpos().into()),
+                    ("dmacon", bus.dmacon.raw().into()),
+                    ("intena", bus.ints.intenar().into()),
+                    ("intreq", bus.ints.intreqr().into()),
+                    ("adkcon", bus.adkcon.into()),
+                    ("copper_pc", bus.copper.pc().into()),
+                ],
+                bus.shadow.iter().flat_map(|w| w.to_be_bytes()).collect(),
+            ),
+            ("cia-a", bus.cia_a.debug_fields(), Vec::new()),
+            ("cia-b", bus.cia_b.debug_fields(), Vec::new()),
+        ]
+    }
+
     /// # Errors
     /// The configuration's refusal message.
     pub fn new(cfg: Config) -> Result<Self, String> {
