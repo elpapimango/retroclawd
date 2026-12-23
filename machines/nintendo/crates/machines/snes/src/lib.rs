@@ -706,6 +706,30 @@ pub struct Snes {
 }
 
 impl Snes {
+    /// The chips for the debugger's dumps. `dma` is 8 channels of control, destination, source (3 bytes), size (2 bytes);
+    /// `dsp` is its 128 registers.
+    pub fn chip_dumps(&self) -> [(&'static str, Vec<(&'static str, u64)>, Vec<u8>); 3] {
+        let sys = &self.sys;
+        let dma = sys
+            .dma
+            .iter()
+            .flat_map(|c| {
+                let [a, b, d, _] = c.src.to_le_bytes();
+                let [l, h] = c.size.to_le_bytes();
+                [c.ctrl, c.dest, a, b, d, l, h]
+            })
+            .collect();
+        [
+            ("ppu", sys.ppu.debug_fields(), Vec::new()),
+            (
+                "dma",
+                vec![("mdmaen", sys.mdmaen.into()), ("hdmaen", sys.hdmaen.into())],
+                dma,
+            ),
+            ("dsp", Vec::new(), sys.apu.dsp.regs.to_vec()),
+        ]
+    }
+
     pub fn from_sfc(sfc: &Sfc) -> Snes {
         let (chip, ram) = Chip::of(sfc);
         let sram = vec![0u8; ram];

@@ -527,6 +527,27 @@ pub struct PcEngine {
 }
 
 impl PcEngine {
+    /// The chips for the debugger's dumps.
+    pub fn chip_dumps(&self) -> [(&'static str, Vec<(&'static str, u64)>, Vec<u8>); 4] {
+        let hw = &self.hw;
+        let (vdc, vdc_registers) = hw.vdc.debug_dump();
+        [
+            ("vdc", vdc, vdc_registers),
+            ("vce", hw.vce.debug_fields(), Vec::new()),
+            ("psg", hw.psg.debug_fields(), Vec::new()),
+            (
+                "timer",
+                vec![
+                    ("reload", hw.timer_reload.into()),
+                    ("counter", hw.timer_counter.into()),
+                    ("enabled", hw.timer_enabled.into()),
+                    ("irq", hw.timer_irq.into()),
+                ],
+                Vec::new(),
+            ),
+        ]
+    }
+
     /// Builds a console around a HuCard image.
     pub fn from_card(bytes: Vec<u8>, console: Console) -> Result<Self, String> {
         let card_hash = fnv(bytes.iter().copied());

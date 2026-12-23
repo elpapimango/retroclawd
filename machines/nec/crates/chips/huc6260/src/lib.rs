@@ -19,6 +19,13 @@ impl Default for Vce {
 }
 
 impl Vce {
+    pub fn debug_fields(&self) -> Vec<(&'static str, u64)> {
+        vec![
+            ("control", self.control.into()),
+            ("address", self.address.into()),
+        ]
+    }
+
     #[must_use]
     pub fn new() -> Self {
         Self {
