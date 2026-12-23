@@ -41,6 +41,7 @@ pub enum Action {
     SaveTape(String),
     SaveDisk(String),
     /// `dump=registers`, `dump=list` or `dump=[SPACE@]START:LEN`: printed (see `crate::dump`).
+    #[cfg(feature = "debug")]
     Dump(crate::dump::Request),
 }
 
@@ -154,6 +155,7 @@ pub fn parse(text: &str) -> Result<Scripted, String> {
         "save_state" => Action::SaveState(need(arg)?),
         "save_tape" => Action::SaveTape(need(arg)?),
         "save_disk" => Action::SaveDisk(need(arg)?),
+        #[cfg(feature = "debug")]
         "dump" => Action::Dump(
             crate::dump::Request::parse(&arg.unwrap_or_default())
                 .map_err(|e| format!("--at {text}: {e}"))?,
@@ -293,6 +295,7 @@ impl Runner {
                     .map_err(|e| format!("mouse button: {e}"))?;
                 Ok(None)
             }
+            #[cfg(feature = "debug")]
             Action::Dump(request) => {
                 print!("{}", crate::dump::run(machine, request)?);
                 Ok(None)

@@ -483,10 +483,10 @@ fn handle_debug_command(
             Ok(DebugResponse::Registers(register_snapshot(&record.machine)))
         }
         DebugCommand::GetChipSnapshots => Ok(DebugResponse::ChipSnapshots(
-            record
-                .machine
-                .chip_dumps()
+            cfg!(feature = "debug")
+                .then(|| record.machine.chip_dumps())
                 .into_iter()
+                .flatten()
                 .map(|(id, fields, registers)| {
                     let chip = ChipSnapshot::new(id, fields);
                     match registers.is_empty() {
@@ -523,11 +523,13 @@ fn handle_debug_command(
                 addr_width_bits: 16,
                 bank_context: Vec::new(),
             },
+            #[cfg(feature = "debug")]
             AddressSpaceInfo {
                 name: "vram".to_string(),
                 addr_width_bits: 18,
                 bank_context: Vec::new(),
             },
+            #[cfg(feature = "debug")]
             AddressSpaceInfo {
                 name: "palette".to_string(),
                 addr_width_bits: 14,
@@ -546,9 +548,12 @@ fn handle_debug_command(
                     if space == "main" {
                         return Ok(read_memory(&record.machine, at));
                     }
-                    record.machine.debug_space(space, at).ok_or_else(|| {
-                        format!("unknown memory space \"{space}\" (main, z80, vram, palette)")
-                    })
+                    (cfg!(feature = "debug") || space == "z80")
+                        .then(|| record.machine.debug_space(space, at))
+                        .flatten()
+                        .ok_or_else(|| {
+                            format!("unknown memory space \"{space}\" (main, z80, vram, palette)")
+                        })
                 })
                 .collect::<Result<Vec<u8>, String>>()
                 .map(DebugResponse::Memory)

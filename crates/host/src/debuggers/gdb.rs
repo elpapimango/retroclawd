@@ -298,6 +298,25 @@ fn wait_for_stop(link: &mut Link<'_>, from_pc: Option<u64>) -> Reply {
     }
 }
 
+/// GDB's `monitor dump registers|list|[SPACE@]START:LEN`: the line arrives in hex and the text goes back in hex.
+fn monitor(host: &HostBridge, instance: &str, line: &str) -> Reply {
+    let line = unhex(line).and_then(|b| String::from_utf8(b).ok());
+    let text = match line.as_deref().map(str::trim) {
+        Some(line) if line.starts_with("dump ") => {
+            let what = line["dump ".len()..].trim().to_string();
+            match host.call(DebuggerHostRequest::Command {
+                instance_id: instance.to_string(),
+                command: DebuggerHostCommand::Dump { what },
+            }) {
+                Ok(DebuggerHostResponse::Text(text)) => text,
+                _ => return Reply::Packet("E01".to_string()),
+            }
+        }
+        _ => "monitor commands: dump registers | list | [SPACE@]START:LEN\n".to_string(),
+    };
+    Reply::Packet(hex(text.as_bytes()))
+}
+
 fn handle(link: &mut Link<'_>, packet: &str) -> Reply {
     let (host, instance) = (link.host, link.instance);
     let ok = || Reply::Packet("OK".to_string());
@@ -478,6 +497,8 @@ fn handle(link: &mut Link<'_>, packet: &str) -> Reply {
         "q" => {
             if rest.starts_with("Supported") {
                 Reply::Packet("PacketSize=2000;qXfer:features:read+".to_string())
+            } else if let Some(line) = rest.strip_prefix("Rcmd,") {
+                monitor(host, instance, line)
             } else if rest == "Attached" {
                 Reply::Packet("1".to_string())
             } else if rest == "C" {

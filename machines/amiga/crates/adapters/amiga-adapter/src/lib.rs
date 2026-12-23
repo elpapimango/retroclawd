@@ -727,10 +727,10 @@ fn handle_debug_command(
             cartridge: None,
         })),
         DebugCommand::GetChipSnapshots => Ok(DebugResponse::ChipSnapshots(
-            record
-                .machine
-                .chip_dumps()
+            cfg!(feature = "debug")
+                .then(|| record.machine.chip_dumps())
                 .into_iter()
+                .flatten()
                 .map(|(id, fields, registers)| {
                     let chip = ChipSnapshot::new(id, fields);
                     match registers.is_empty() {

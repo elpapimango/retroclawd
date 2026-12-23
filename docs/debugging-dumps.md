@@ -1,0 +1,60 @@
+# Memory, register and register-write dumps (`rcdd`)
+
+Every machine takes the same options. All of this is in the debug build only. The player `rcd` keeps just
+`--dump-memory START:LEN` (one range, hex start, the CPU's view), as before.
+
+## Dumps after a headless run
+
+| Option | Prints |
+|---|---|
+| `--dump-list` | the CPUs, memory spaces and chips this machine has |
+| `--dump-registers` | every CPU's registers and every chip's state |
+| `--dump-memory [SPACE@]START:LEN` | a range of a memory space; repeatable. Start is hex, length decimal; `0x` or `$` mark hex |
+
+`--at FRAME:dump=registers`, `--at FRAME:dump=list` and `--at FRAME:dump=[SPACE@]START:LEN` print the same text during the run.
+
+From a running machine: the debug UI answers `GET /api/dump?what=registers` (or `list`, or `vram@0:64`), and the GDB
+stub takes `monitor dump registers` (likewise).
+
+A chip missing from `--dump-list` has no dump yet.
+
+## Register write log
+
+```
+rcdd MACHINE --headless --frames 200 --log-writes all --log-writes-file writes.log
+rcdd MACHINE --headless --frames 200 --log-writes vdp,psg
+```
+
+One line per write: `frame line cycle chip address value`. Address and value are hex. The frame counts from the start of the
+run and is exact only with `--frames` or in the window. An unknown chip name is refused with the list of names.
+
+`line` and `cycle` are in the machine's own units; `-` means the machine cannot say. Unless noted, the position is the one
+when the writing instruction began, so writes of one instruction share it.
+
+| Machine | Chips | line | cycle |
+|---|---|---|---|
+| ZX Spectrum | `ula` `ay` `paging` `ulaplus` | from the frame's start | T-state in the line |
+| ZX81 | `ula` | `-` | `-` |
+| CPC, CPC+, GX4000 | `crtc` `gate-array` `ppi` `psg` `paging` `fdc` `asic` | CRTC line of the frame | CRTC character |
+| C64, C128 | `vic` `sid` `cia1` `cia2` `color` (C128: `vdc` `mmu`) | VIC-II raster | cycle in the line |
+| VIC-20 | `vic-i` `via1` `via2` `color` | VIC raster | cycle in the line |
+| Atari 8-bit | `gtia` `pokey` `pia` `antic` `cartridge` | ANTIC line | machine cycle |
+| Atari ST/STE | `mmu` `shifter` `dma` `psg` `dma-sound` `blitter` `mfp` `acia` `other` | line of the frame | CPU clock since the line began |
+| Amiga | `custom` `cia-a` `cia-b` | beam | colour clock |
+| Master System, Game Gear, SG-1000 | `vdp` `psg` `mapper` | line of the frame | T-state in the line |
+| Mega Drive | `vdp` `ym2612` `psg` | line of the frame | master clock in the line |
+| NES | `ppu` `apu` `mapper` | PPU scanline | dot |
+| SNES | `ppu` `apu` `cpu` | line | master clock in the line |
+| PC Engine | `vdc` `vce` `psg` `timer` | line | master clock in the line |
+| Neo Geo | `lspc` `ym2610` | raster line | master clock in the line |
+
+A write made by a DMA channel is logged where it goes through the same path as the processor's (SNES, Amiga Copper); a
+Mega Drive or Atari ST DMA transfer is logged only as the register writes that started it.
+
+In `fast` execution modes a machine advances its video circuit once per instruction or per line, so positions are coarser
+than in `accurate`.
+
+## Not covered
+
+Chips of add-ons are not dumped or logged: Mega-CD, C64 cartridges and RAM expansions, the Spectrum's disk and IDE
+interfaces, disk drive processors.

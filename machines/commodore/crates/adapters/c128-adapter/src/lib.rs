@@ -1179,6 +1179,7 @@ fn handle_debug_command(
         DebugCommand::GetAddressSpaces => Ok(DebugResponse::AddressSpaces(
             [("cpu", 16), ("ram", 17), ("color", 11), ("vdc", 16)]
                 .into_iter()
+                .filter(|(name, _)| cfg!(feature = "debug") || *name == "cpu")
                 .map(|(name, bits)| AddressSpaceInfo {
                     name: name.to_string(),
                     addr_width_bits: bits,
@@ -1198,9 +1199,12 @@ fn handle_debug_command(
                     if space == "cpu" {
                         return Ok(record.machine.read_memory(at));
                     }
-                    record.machine.debug_space(space, at).ok_or_else(|| {
-                        format!("unknown memory space \"{space}\" (cpu, ram, color, vdc)")
-                    })
+                    cfg!(feature = "debug")
+                        .then(|| record.machine.debug_space(space, at))
+                        .flatten()
+                        .ok_or_else(|| {
+                            format!("unknown memory space \"{space}\" (cpu, ram, color, vdc)")
+                        })
                 })
                 .collect::<Result<Vec<u8>, String>>()
                 .map(DebugResponse::Memory)
@@ -1245,10 +1249,10 @@ fn handle_debug_command(
         DebugCommand::GetChipSnapshots => {
             let mut chips = vec![generic_overlay_chip_snapshot(record)];
             chips.extend(
-                record
-                    .machine
-                    .chip_dumps()
+                cfg!(feature = "debug")
+                    .then(|| record.machine.chip_dumps())
                     .into_iter()
+                    .flatten()
                     .map(|(id, fields, registers)| {
                         let chip = ChipSnapshot::new(id, fields);
                         match registers.is_empty() {

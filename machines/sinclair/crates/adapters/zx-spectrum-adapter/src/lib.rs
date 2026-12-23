@@ -1570,10 +1570,10 @@ fn handle_debug_command(
         DebugCommand::GetChipSnapshots => {
             let mut chips = vec![generic_overlay_chip_snapshot(record)];
             chips.extend(
-                record
-                    .machine
-                    .chip_dumps()
+                cfg!(feature = "debug")
+                    .then(|| record.machine.chip_dumps())
                     .into_iter()
+                    .flatten()
                     .map(|(id, fields, registers)| {
                         let chip = ChipSnapshot::new(id, fields);
                         match registers.is_empty() {

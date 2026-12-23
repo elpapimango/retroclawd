@@ -819,6 +819,26 @@ fn handle_request(mut request: tiny_http::Request, host: &HostBridge, instance_i
             }
         }
 
+        (Method::Get, "/api/dump") => match query_param(request.url(), "what") {
+            Some(what) => {
+                // `@` and `:` may arrive percent-encoded
+                let what = what
+                    .replace("%40", "@")
+                    .replace("%3A", ":")
+                    .replace("%3a", ":");
+                match host_command(host, instance_id, DebuggerHostCommand::Dump { what }) {
+                    Ok(DebuggerHostResponse::Text(text)) => {
+                        respond_bytes(request, text.into_bytes())
+                    }
+                    Ok(other) => {
+                        respond_error(request, format!("unexpected host response: {other:?}"))
+                    }
+                    Err(e) => respond_error(request, e),
+                }
+            }
+            None => respond_error(request, "missing what query param".to_string()),
+        },
+
         (Method::Post, "/api/load-state") => {
             let bytes = read_body_bytes(&mut request);
             let result = host_command(host, instance_id, DebuggerHostCommand::LoadState { bytes });

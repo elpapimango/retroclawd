@@ -1607,6 +1607,7 @@ fn handle_debug_command(
         DebugCommand::GetAddressSpaces => Ok(DebugResponse::AddressSpaces(
             [("cpu", 16), ("ram", 16), ("color", 10)]
                 .into_iter()
+                .filter(|(name, _)| cfg!(feature = "debug") || *name == "cpu")
                 .map(|(name, bits)| AddressSpaceInfo {
                     name: name.to_string(),
                     addr_width_bits: bits,
@@ -1626,9 +1627,12 @@ fn handle_debug_command(
                     if space == "cpu" {
                         return Ok(record.machine.read_memory(at));
                     }
-                    record.machine.debug_space(space, at).ok_or_else(|| {
-                        format!("unknown memory space \"{space}\" (cpu, ram, color)")
-                    })
+                    cfg!(feature = "debug")
+                        .then(|| record.machine.debug_space(space, at))
+                        .flatten()
+                        .ok_or_else(|| {
+                            format!("unknown memory space \"{space}\" (cpu, ram, color)")
+                        })
                 })
                 .collect::<Result<Vec<u8>, String>>()
                 .map(DebugResponse::Memory)
@@ -1667,10 +1671,10 @@ fn handle_debug_command(
         DebugCommand::GetChipSnapshots => {
             let mut chips = vec![generic_overlay_chip_snapshot(record)];
             chips.extend(
-                record
-                    .machine
-                    .chip_dumps()
+                cfg!(feature = "debug")
+                    .then(|| record.machine.chip_dumps())
                     .into_iter()
+                    .flatten()
                     .map(|(id, fields, registers)| {
                         let chip = ChipSnapshot::new(id, fields);
                         match registers.is_empty() {
@@ -2806,7 +2810,14 @@ mod tests {
             .find(|chip| chip.chip_id == "overlay")
             .expect("generic overlay snapshot for the --show-overlay GUI panel");
         let ids: Vec<&str> = snapshots.iter().map(|c| c.chip_id.as_str()).collect();
-        assert_eq!(ids, ["overlay", "vic", "sid", "cia1", "cia2"]);
+        // the chips are the debug build's only
+        let expected: &[&str] = &["overlay", "vic", "sid", "cia1", "cia2"];
+        let listed = if cfg!(feature = "debug") {
+            expected.len()
+        } else {
+            1
+        };
+        assert_eq!(ids, expected[..listed]);
         assert!(
             overlay.fields.iter().any(|f| f.key == "memory_summary"),
             "C64's 6510 I/O-port banking always has a value -- overlay must report memory_summary"

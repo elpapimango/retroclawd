@@ -824,10 +824,10 @@ fn join_counts(counts: &[u64]) -> String {
 fn chip_snapshots(record: &InstanceRecord) -> Vec<ChipSnapshot> {
     let mut chips = vec![overlay_chip_snapshot(record)];
     chips.extend(
-        record
-            .machine
-            .chip_dumps()
+        cfg!(feature = "debug")
+            .then(|| record.machine.chip_dumps())
             .into_iter()
+            .flatten()
             .map(|(id, fields, registers)| {
                 let chip = ChipSnapshot::new(id, fields);
                 match registers.is_empty() {
@@ -2205,7 +2205,14 @@ mod tests {
             panic!("expected debug chip snapshots response");
         };
         let ids: Vec<&str> = snapshots.iter().map(|c| c.chip_id.as_str()).collect();
-        assert_eq!(ids, ["overlay", "crtc", "gate-array", "psg", "ppi"]);
+        // the chips are the debug build's only
+        let expected: &[&str] = &["overlay", "crtc", "gate-array", "psg", "ppi"];
+        let listed = if cfg!(feature = "debug") {
+            expected.len()
+        } else {
+            1
+        };
+        assert_eq!(ids, expected[..listed]);
         let overlay = snapshots
             .iter()
             .find(|chip| chip.chip_id == "overlay")

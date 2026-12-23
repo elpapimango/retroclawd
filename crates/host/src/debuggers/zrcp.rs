@@ -2938,6 +2938,7 @@ mod tests {
                 ])),
                 DebuggerHostRequest::Command { command, .. } => {
                     let response = match command {
+                        DebuggerHostCommand::Dump { what } => DebuggerHostResponse::Text(what),
                         DebuggerHostCommand::Pause => {
                             host.state.mode = DebuggerRunMode::Paused;
                             DebuggerHostResponse::Ack

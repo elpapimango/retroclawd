@@ -4,11 +4,13 @@
 
 use std::sync::{Mutex, OnceLock};
 
+#[cfg(feature = "debug")]
+use adapter_api::ChipSnapshot;
 use adapter_api::{
-    AddressSpaceInfo, BinaryBlob, ChipSnapshot, CpuFamily, CpuInfo, DebugCommand, DebugResponse,
-    DebugValue, DisassemblyLine, FnAdapter, HostMouseButton, ListProfilesRequest,
-    ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability,
-    MachineCommand, MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
+    AddressSpaceInfo, BinaryBlob, CpuFamily, CpuInfo, DebugCommand, DebugResponse, DebugValue,
+    DisassemblyLine, FnAdapter, HostMouseButton, ListProfilesRequest, ListProfilesResponse,
+    MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability, MachineCommand,
+    MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
     MachineInstanceCallResponse, MachineInstanceHandle, MachineKeyInfo, MachineMetadata,
     MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse, MediaKind, NamedValue,
     REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField, RegisterSnapshot,
@@ -665,6 +667,7 @@ fn handle_debug_command(
                 ("sram", 15),
             ]
             .into_iter()
+            .filter(|(name, _)| cfg!(feature = "debug") || !matches!(*name, "rom" | "sram"))
             .map(|(name, bits)| AddressSpaceInfo {
                 name: name.to_string(),
                 addr_width_bits: bits,
@@ -680,9 +683,9 @@ fn handle_debug_command(
             let space = space.as_deref().unwrap_or("main");
             (0..u64::from(len))
                 .map(|i| {
-                    record
-                        .machine
-                        .peek_space(space, address.wrapping_add(i))
+                    (cfg!(feature = "debug") || !matches!(space, "rom" | "sram"))
+                        .then(|| record.machine.peek_space(space, address.wrapping_add(i)))
+                        .flatten()
                         .ok_or_else(|| {
                             format!(
                                 "unknown memory space \"{space}\" (main, vram, cram, rom, sram)"
@@ -692,6 +695,7 @@ fn handle_debug_command(
                 .collect::<Result<Vec<u8>, String>>()
                 .map(DebugResponse::Memory)
         }
+        #[cfg(feature = "debug")]
         DebugCommand::GetChipSnapshots => {
             let sys = &record.machine.sys;
             Ok(DebugResponse::ChipSnapshots(vec![
@@ -1201,6 +1205,7 @@ mod tests {
         assert!(create_machine(request(SG_1000, vec![phaser])).is_err());
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn chip_snapshots_name_every_chip() {
         let created = create_machine(request(MASTER_SYSTEM, Vec::new())).unwrap();

@@ -146,6 +146,10 @@ pub enum DebuggerHostCommand {
         address: Addr,
         len: u32,
     },
+    /// `registers`, `list` or `[SPACE@]START:LEN`, answered as `Text`.
+    Dump {
+        what: String,
+    },
     Poke {
         address: Addr,
         bytes: Vec<u8>,
@@ -214,6 +218,7 @@ pub enum DebuggerHostResponse {
     Instances(Vec<DebuggerInstanceInfo>),
     State(Box<DebuggerStateSnapshot>),
     Bytes(Vec<u8>),
+    Text(String),
     AssembledBytes(Vec<u8>),
 }
 

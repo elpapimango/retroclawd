@@ -247,6 +247,18 @@ fn execute_host_command(
                 .map_err(|_| HostError::Internal)?;
             Ok(DebuggerHostResponse::Bytes(bytes))
         }
+        DebuggerHostCommand::Dump { what } => {
+            let (tx, rx) = std::sync::mpsc::channel();
+            send_command(&ctx.commands, DebuggerCommand::Dump { what, reply: tx })?;
+            // a dump of a whole 16 MiB space takes longer than a memory window
+            let text = rx
+                .recv_timeout(std::time::Duration::from_secs(10))
+                .map_err(|_| HostError::Internal)?;
+            match text {
+                Ok(text) => Ok(DebuggerHostResponse::Text(text)),
+                Err(e) => Ok(DebuggerHostResponse::Text(format!("{e}\n"))),
+            }
+        }
         DebuggerHostCommand::Poke { address, bytes } => {
             send_command(
                 &ctx.commands,
