@@ -5,15 +5,18 @@
 
 use std::sync::{Mutex, OnceLock};
 
+#[cfg(feature = "debug")]
+use adapter_api::{AddressSpaceInfo, ChipSnapshot, DebugCommand, DebugResponse};
 use adapter_api::{
-    AddressSpaceInfo, ChipSnapshot, CpuFamily, CpuInfo, DebugCommand, DebugResponse, DebugValue,
-    DisassemblyLine, FnAdapter, ListProfilesRequest, ListProfilesResponse,
+    CpuFamily, CpuInfo, DebugValue, FnAdapter, ListProfilesRequest, ListProfilesResponse,
     MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability, MachineCommand,
     MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
     MachineInstanceCallResponse, MachineInstanceHandle, MachineKeyInfo, MachineMetadata,
-    MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse, MediaKind, NamedValue,
-    REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField, RegisterSnapshot,
+    MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse, MediaKind,
+    REQUIRED_MACHINE_DEBUG_CAPABILITIES,
 };
+#[cfg(feature = "debug")]
+use adapter_api::{DisassemblyLine, NamedValue, RegisterField, RegisterSnapshot};
 use snes::{MASTER_HZ, SAMPLE_RATE, Snes};
 
 const MACHINE_ID: &str = "nintendo-snes";
@@ -290,6 +293,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     })
 }
 
+#[cfg(feature = "debug")]
 fn register_snapshot(machine: &Snes) -> RegisterSnapshot {
     let c = &machine.cpu;
     let field = |name: &str, value: u64, bits: u16| RegisterField {
@@ -329,6 +333,7 @@ fn register_snapshot(machine: &Snes) -> RegisterSnapshot {
     }
 }
 
+#[cfg(feature = "debug")]
 fn disassemble(machine: &mut Snes, start: u64, lines: u32) -> Vec<DisassemblyLine> {
     let mut out = Vec::new();
     let mut pc = start as u32 & 0xFF_FFFF;
@@ -353,6 +358,7 @@ fn disassemble(machine: &mut Snes, start: u64, lines: u32) -> Vec<DisassemblyLin
 }
 
 /// A debug command addressed to the sound CPU (`OnCpu { cpu: "spc", .. }`): its registers, its 64 KB and its disassembly.
+#[cfg(feature = "debug")]
 fn handle_spc_debug(
     record: &mut InstanceRecord,
     command: DebugCommand,
@@ -427,6 +433,7 @@ fn handle_spc_debug(
     }
 }
 
+#[cfg(feature = "debug")]
 fn handle_debug_command(
     record: &mut InstanceRecord,
     command: DebugCommand,
@@ -606,6 +613,7 @@ fn handle_machine_command(
             record.machine.load_state(&bytes)?;
             Ok(MachineResponse::Ack)
         }
+        #[cfg(feature = "debug")]
         MachineCommand::Debug(command) => Ok(MachineResponse::Debug(handle_debug_command(
             record, command,
         )?)),

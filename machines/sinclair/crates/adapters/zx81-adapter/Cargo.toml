@@ -24,4 +24,4 @@ toml = "0.8"
 build-info = { path = "../../../../../shared/crates/build-info" }
 
 [features]
-debug = ["zx81/debug"]
+debug = ["adapter-api/debug", "zx81/debug"]

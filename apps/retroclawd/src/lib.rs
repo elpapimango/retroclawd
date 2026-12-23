@@ -663,6 +663,7 @@ struct CommonArgs {
     /// wide picture as a postage stamp.
     #[arg(long, value_name = "N", default_value_t = 1, value_parser = clap::value_parser!(u32).range(1..=8), requires = "video_out")]
     video_scale: u32,
+    #[cfg(feature = "debug")]
     /// With `--frames`: each time the program counter reaches `ADDR` (e.g. a text-output routine such as the CPC's
     /// `0xBB5A`), append the low byte of register `REG` (`A`, ...) to `FILE`: a transcript of what a test program printed,
     /// readable even when the text scrolls off the screen. `--capture-at 0xBB5A:A=out.txt`.
@@ -3744,6 +3745,7 @@ fn wav_bytes(samples: &[f32], format: machine::AudioFormat) -> Vec<u8> {
     out
 }
 
+#[cfg(feature = "debug")]
 /// `--capture-at ADDR:REG=FILE`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct CaptureAt {
@@ -3752,6 +3754,7 @@ struct CaptureAt {
     path: String,
 }
 
+#[cfg(feature = "debug")]
 fn parse_capture_at(text: &str) -> Result<CaptureAt, String> {
     let bad = || format!("`{text}`: expected ADDR:REG=FILE, e.g. 0xBB5A:A=out.txt");
     let (head, path) = text.split_once('=').ok_or_else(bad)?;
@@ -3769,6 +3772,7 @@ fn parse_capture_at(text: &str) -> Result<CaptureAt, String> {
     })
 }
 
+#[cfg(feature = "debug")]
 /// The low byte of the register named `reg`: an exact name first (a 6502's `A`), else a Z80 half-register
 /// (`A`/`F`/`B`/`C`/`D`/`E`/`H`/`L` out of `AF`/`BC`/`DE`/`HL`).
 fn register_byte(regs: &[(&'static str, u64)], reg: &str) -> Option<u8> {
@@ -3807,6 +3811,7 @@ fn run_headless(
         let started = std::time::Instant::now();
         let mut cycles = 0u64;
         let mut audio: Vec<f32> = Vec::new();
+        #[cfg(feature = "debug")]
         let mut captured: Vec<u8> = Vec::new();
         // `--video-out`: the frames from `--video-from` on, as many as `--video-frames` (default: to the end)
         let video_end = args
@@ -3851,17 +3856,24 @@ fn run_headless(
             {
                 machine.key_event_name(&key, pressed);
             }
-            cycles += match &args.capture_at {
-                None => emu_thread::advance_one_frame(&mut machine, |_| false),
-                Some(cap) => emu_thread::advance_one_frame(&mut machine, |m| {
-                    if m.pc() == u64::from(cap.addr)
-                        && let Some(value) = register_byte(&m.registers(), &cap.reg)
-                    {
-                        captured.push(value);
-                    }
-                    false
-                }),
-            };
+            #[cfg(not(feature = "debug"))]
+            {
+                cycles += emu_thread::advance_one_frame(&mut machine, |_| false);
+            }
+            #[cfg(feature = "debug")]
+            {
+                cycles += match &args.capture_at {
+                    None => emu_thread::advance_one_frame(&mut machine, |_| false),
+                    Some(cap) => emu_thread::advance_one_frame(&mut machine, |m| {
+                        if m.pc() == u64::from(cap.addr)
+                            && let Some(value) = register_byte(&m.registers(), &cap.reg)
+                        {
+                            captured.push(value);
+                        }
+                        false
+                    }),
+                };
+            }
             let recording = video.is_some() && (args.video_from..video_end).contains(&frame);
             if args.dump_audio.is_some() || recording || video.is_some() {
                 let played = machine.drain_audio();
@@ -3904,6 +3916,7 @@ fn run_headless(
                 }
             }
         }
+        #[cfg(feature = "debug")]
         if let Some(cap) = &args.capture_at {
             match fs::write(&cap.path, &captured) {
                 Ok(()) => println!("wrote {} captured bytes to {}", captured.len(), cap.path),
@@ -3954,13 +3967,12 @@ fn run_headless(
         );
     }
 
-    println!("registers:");
-    for (name, value) in machine.registers() {
-        println!("  {name:<4} = 0x{value:04X}");
-    }
-
     #[cfg(feature = "debug")]
     {
+        println!("registers:");
+        for (name, value) in machine.registers() {
+            println!("  {name:<4} = 0x{value:04X}");
+        }
         let extra = args
             .dump_list
             .then_some(dump::Request::List)
@@ -4772,6 +4784,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn capture_at_parses_an_address_register_and_file() {
         let c = parse_capture_at("0xBB5A:A=out.txt").unwrap();

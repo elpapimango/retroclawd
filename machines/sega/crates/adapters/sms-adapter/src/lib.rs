@@ -6,15 +6,18 @@ use std::sync::{Mutex, OnceLock};
 
 #[cfg(feature = "debug")]
 use adapter_api::ChipSnapshot;
+#[cfg(feature = "debug")]
+use adapter_api::{AddressSpaceInfo, DebugCommand, DebugResponse};
 use adapter_api::{
-    AddressSpaceInfo, BinaryBlob, CpuFamily, CpuInfo, DebugCommand, DebugResponse, DebugValue,
-    DisassemblyLine, FnAdapter, HostMouseButton, ListProfilesRequest, ListProfilesResponse,
-    MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability, MachineCommand,
-    MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
+    BinaryBlob, CpuFamily, CpuInfo, DebugValue, FnAdapter, HostMouseButton, ListProfilesRequest,
+    ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability,
+    MachineCommand, MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
     MachineInstanceCallResponse, MachineInstanceHandle, MachineKeyInfo, MachineMetadata,
-    MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse, MediaKind, NamedValue,
-    REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField, RegisterSnapshot,
+    MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse, MediaKind,
+    REQUIRED_MACHINE_DEBUG_CAPABILITIES,
 };
+#[cfg(feature = "debug")]
+use adapter_api::{DisassemblyLine, NamedValue, RegisterField, RegisterSnapshot};
 use sms::{Config, Model, Region, SAMPLE_RATE, Sms, Tv};
 
 const ADAPTER_ID: &str = "retroclawd.sega.sms.machine";
@@ -558,6 +561,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     })
 }
 
+#[cfg(feature = "debug")]
 fn register_snapshot(machine: &Sms) -> RegisterSnapshot {
     let c = &machine.cpu;
     let field = |name: &str, value: u64, bits: u16| RegisterField {
@@ -594,6 +598,7 @@ fn register_snapshot(machine: &Sms) -> RegisterSnapshot {
     }
 }
 
+#[cfg(feature = "debug")]
 fn disassemble(machine: &Sms, start: u64, lines: u32) -> Vec<DisassemblyLine> {
     let mut out = Vec::new();
     let mut pc = start as u16;
@@ -612,6 +617,7 @@ fn disassemble(machine: &Sms, start: u64, lines: u32) -> Vec<DisassemblyLine> {
     out
 }
 
+#[cfg(feature = "debug")]
 fn handle_debug_command(
     record: &mut InstanceRecord,
     command: DebugCommand,
@@ -802,6 +808,7 @@ fn handle_machine_command(
             record.machine.load_state(&bytes)?;
             Ok(MachineResponse::Ack)
         }
+        #[cfg(feature = "debug")]
         MachineCommand::Debug(command) => Ok(MachineResponse::Debug(handle_debug_command(
             record, command,
         )?)),
@@ -948,6 +955,7 @@ pub fn adapter() -> &'static dyn MachineAdapter {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "debug")]
     fn request(id: &str, options: Vec<NamedValue>) -> MachineCreateRequest {
         // a 32 KB cartridge: `jr $`
         let mut rom = vec![0u8; 0x8000];
@@ -976,6 +984,7 @@ mod tests {
         assert_eq!(ids, [MASTER_SYSTEM, GAME_GEAR, SG_1000, SC_3000]);
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn the_game_gear_renders_its_window_and_the_master_system_the_whole_frame() {
         for (id, want) in [(MASTER_SYSTEM, (256, 192)), (GAME_GEAR, (160, 144))] {
@@ -992,6 +1001,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn gg_mode_picks_the_hardware_a_game_gear_cartridge_runs_on() {
         let size_and_id = |options: Vec<NamedValue>| {
@@ -1027,6 +1037,7 @@ mod tests {
         assert!(create_machine(request(GAME_GEAR, mode("maybe"))).is_err());
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn every_machine_starts_with_the_defaults_of_its_own_options() {
         // the host sends every option that has a default
@@ -1064,6 +1075,7 @@ mod tests {
         assert!(keys.iter().any(|k| k.name == "Joy2B"));
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn a_bios_of_the_wrong_size_and_a_bad_option_are_refused() {
         let mut req = request(MASTER_SYSTEM, Vec::new());
@@ -1090,6 +1102,7 @@ mod tests {
         assert!(create_machine(on).unwrap_err().contains("rom_bios"));
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn the_tv_system_is_ntsc_for_an_unlisted_cartridge_unless_asked() {
         for (value, want) in [("auto", "ntsc"), ("ntsc", "ntsc"), ("pal", "pal")] {
@@ -1102,6 +1115,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn save_states_go_through_the_save_and_load_commands() {
         let created = create_machine(request(MASTER_SYSTEM, Vec::new())).unwrap();
@@ -1132,6 +1146,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn a_copy_has_the_same_state_and_owns_no_file() {
         let handle = create_machine(request(MASTER_SYSTEM, Vec::new()))
@@ -1174,6 +1189,7 @@ mod tests {
         adapter_destroy_instance(handle).unwrap();
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn the_sg_1000_and_sc_3000_take_a_cartridge_and_the_sc_3000_has_a_keyboard() {
         for id in [SG_1000, SC_3000] {

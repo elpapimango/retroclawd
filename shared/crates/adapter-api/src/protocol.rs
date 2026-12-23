@@ -547,6 +547,7 @@ pub enum DebugResponse {
     MediaSnapshot(MediaSnapshot),
     ChipSnapshots(Vec<ChipSnapshot>),
     MachineMetadata(MachineMetadata),
+    #[cfg(feature = "debug")]
     WriteLog(Vec<write_log::Entry>),
     Names(Vec<String>),
 }
@@ -673,6 +674,7 @@ pub enum MachineCommand {
     },
     RenderFrame,
     DrainAudio,
+    #[cfg(feature = "debug")]
     Debug(DebugCommand),
     /// Performs an `OUT (port),value` on the machine's I/O bus, as a CPU
     /// instruction would, but between instructions. Machines with no
@@ -734,6 +736,7 @@ pub enum MachineResponse {
         sample_rate: u32,
         samples: Vec<f32>,
     },
+    #[cfg(feature = "debug")]
     Debug(DebugResponse),
 }
 
@@ -743,6 +746,7 @@ mod tests {
 
     use super::*;
 
+    #[cfg(feature = "debug")]
     fn machine_command_round_trip_keeps_nested_debug_payload() {
         let command = MachineCommand::Debug(DebugCommand::ReadMemory {
             address: 0x8000,
@@ -759,6 +763,7 @@ mod tests {
         assert_eq!(decoded, command);
     }
 
+    #[cfg(feature = "debug")]
     fn machine_command_round_trip_keeps_input_and_control_payloads() {
         let command = MachineCommand::SetBorder { enabled: true };
 
@@ -771,6 +776,7 @@ mod tests {
         assert_eq!(decoded, command);
     }
 
+    #[cfg(feature = "debug")]
     fn machine_metadata_round_trip_keeps_bitmap_palette_defaults() {
         let metadata = MachineMetadata {
             machine_id: "sinclair-zx-spectrum".to_string(),
@@ -800,6 +806,7 @@ mod tests {
                 .expect("decode metadata");
         assert_eq!(decoded, metadata);
     }
+    #[cfg(feature = "debug")]
     /// Merged (every check kept): `machine_command_round_trip_keeps_nested_debug_payload`, `machine_command_round_trip_keeps_input_and_control_payloads`, `machine_metadata_round_trip_keeps_bitmap_palette_defaults`.
     #[test]
     fn protocol_round_trips() {

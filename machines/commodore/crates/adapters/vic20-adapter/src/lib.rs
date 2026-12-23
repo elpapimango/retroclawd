@@ -3,15 +3,19 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, OnceLock};
 
+#[cfg(feature = "debug")]
 use adapter_api::{
-    AddressSpaceInfo, BitmapExplorerDefaults, BitmapPaletteColor, ChipSnapshot, CpuFamily, CpuInfo,
-    DebugCommand, DebugResponse, DebugValue, DisassemblyLine, DiskStatus, ExecutionMode, FnAdapter,
-    ListProfilesRequest, ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter,
-    MachineCapability, MachineCommand, MachineCreateRequest, MachineCreateResponse,
-    MachineInstanceCallRequest, MachineInstanceCallResponse, MachineKeyInfo, MachineMetadata,
-    MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse, MediaKind, MediaSlot,
-    MediaSnapshot, NamedValue, REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField,
-    RegisterSnapshot, StepResult, TapeStatus,
+    AddressSpaceInfo, ChipSnapshot, DebugCommand, DebugResponse, DisassemblyLine, RegisterField,
+    RegisterSnapshot,
+};
+use adapter_api::{
+    BitmapExplorerDefaults, BitmapPaletteColor, CpuFamily, CpuInfo, DebugValue, DiskStatus,
+    ExecutionMode, FnAdapter, ListProfilesRequest, ListProfilesResponse,
+    MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability, MachineCommand,
+    MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
+    MachineInstanceCallResponse, MachineKeyInfo, MachineMetadata, MachineOptionInfo,
+    MachineOptionKind, MachineProfile, MachineResponse, MediaKind, MediaSlot, MediaSnapshot,
+    NamedValue, REQUIRED_MACHINE_DEBUG_CAPABILITIES, StepResult, TapeStatus,
 };
 use machine::Machine;
 use serde::{Deserialize, Serialize};
@@ -389,6 +393,7 @@ impl Instance {
         Ok(self.machine.load(address, bytes) as u32)
     }
 
+    #[cfg(feature = "debug")]
     fn chips(&self) -> Vec<ChipSnapshot> {
         let mut chips = vec![ChipSnapshot {
             chip_id: "vic-i".to_string(),
@@ -515,6 +520,7 @@ impl Instance {
         }
     }
 
+    #[cfg(feature = "debug")]
     fn debug(&mut self, mut command: DebugCommand) -> Result<DebugResponse, String> {
         while let DebugCommand::OnCpu {
             cpu,
@@ -888,6 +894,7 @@ impl Instance {
                 sample_rate: vic_i::SAMPLE_RATE,
                 samples: self.machine.drain_audio(),
             }),
+            #[cfg(feature = "debug")]
             MachineCommand::Debug(command) => Ok(MachineResponse::Debug(self.debug(command)?)),
             // the frame length is the metadata's, fixed
             MachineCommand::GetFrameRate => Err("unsupported: GetFrameRate".to_string()),
@@ -1141,6 +1148,7 @@ mod tests {
         assert!(physical_keys(&instance.held).is_empty());
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn debugger_executes_real_code_and_checks_spaces_bounds_and_writability() {
         let mut instance = Instance::create(request()).unwrap();
@@ -1245,6 +1253,7 @@ mod tests {
         assert_eq!(instance.machine.pc(), 0x1006);
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn tape_attachment_status_ejection_and_validation_use_the_same_media_path() {
         let mut instance = Instance::create(request()).unwrap();
@@ -1313,6 +1322,7 @@ mod tests {
         assert!(instance.media().tape.is_none());
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn disk_options_media_lifecycle_and_debug_steps_use_the_real_drive() {
         let mut req = request();

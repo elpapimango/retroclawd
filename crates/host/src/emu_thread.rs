@@ -12,6 +12,7 @@ use machine::Machine;
 use crate::adapter_bridge::HostedMachine;
 #[cfg(feature = "debug")]
 use crate::debugger::{DebuggerCommandSender, DebuggerLink, DebuggerStateHandle};
+#[cfg(feature = "debug")]
 use crate::debuggers::format_debug_value;
 
 /// Samples queued between the emu thread generating them and the audio
@@ -31,6 +32,7 @@ fn max_queued_audio_samples(format: machine::AudioFormat) -> usize {
     format.sample_rate as usize * 2 * usize::from(format.channels.max(1))
 }
 
+#[cfg(feature = "debug")]
 /// How often `--show-overlay`'s memory/disk/tape panel data (a
 /// `GetChipSnapshots` adapter round trip plus a small `read_memory` loop)
 /// is refreshed from the outer tick loop -- deliberately not every tick
@@ -39,6 +41,7 @@ fn max_queued_audio_samples(format: machine::AudioFormat) -> usize {
 /// the GUI side wouldn't even redraw yet.
 const OVERLAY_DATA_INTERVAL: Duration = Duration::from_millis(500);
 
+#[cfg(feature = "debug")]
 /// Byte width of the `--show-overlay` memory panel's hex-dump window,
 /// read starting at the current PC.
 const MEMORY_HEX_WINDOW: u16 = 16;
@@ -54,6 +57,9 @@ pub type FrameBuffer = Arc<Mutex<Option<(u32, u32, Vec<u8>)>>>;
 /// emu thread now.
 pub struct DebugSnapshot {
     pub halted: bool,
+    /// The program counter, for what waits for the machine to reach a place (`--run`'s typing).
+    pub pc: u64,
+    /// Every register, for the overlay: `rcdd` only, empty in the players.
     pub registers: Vec<(&'static str, u64)>,
     /// Small fixed-size memory window at the current PC, for the
     /// `--show-overlay` memory panel's hex dump -- refreshed at
@@ -71,6 +77,7 @@ pub struct DebugSnapshot {
 
 pub type DebugSnapshotHandle = Arc<Mutex<DebugSnapshot>>;
 
+#[cfg(feature = "debug")]
 fn register_value(registers: &[(&'static str, u64)], name: &str) -> Option<u64> {
     registers
         .iter()
@@ -78,6 +85,7 @@ fn register_value(registers: &[(&'static str, u64)], name: &str) -> Option<u64> 
         .map(|(_, value)| *value)
 }
 
+#[cfg(feature = "debug")]
 fn is_cpc_firmware_boot_pc(pc: u64) -> bool {
     let pc = pc as u16;
     // Heuristic "warm reboot" window for CPC firmware flow: low reset
@@ -1295,7 +1303,11 @@ fn tick(
     {
         let mut snapshot = debug_snapshot.lock().unwrap();
         snapshot.halted = m.halted();
-        snapshot.registers = m.registers();
+        snapshot.pc = m.pc();
+        #[cfg(feature = "debug")]
+        {
+            snapshot.registers = m.registers();
+        }
     }
 
     let render_start = Instant::now();
@@ -1430,6 +1442,7 @@ pub fn spawn(
     let frame_buffer: FrameBuffer = Arc::new(Mutex::new(None));
     let debug_snapshot: DebugSnapshotHandle = Arc::new(Mutex::new(DebugSnapshot {
         halted: false,
+        pc: 0,
         registers: Vec::new(),
         memory_hex: Vec::new(),
         memory_hex_addr: 0,
@@ -1475,7 +1488,17 @@ pub fn spawn(
             // the frame's length as the machine reports it; a machine whose frame changes as it runs (a console's video
             // registers) is asked again every tick
             let mut tick_duration = Duration::from_secs_f64(1.0 / machine.frame_rate().hz());
+            // only a debugger's diagnostics look at these
+            #[cfg(not(feature = "debug"))]
+            let _ = (
+                debugger_enabled,
+                &overlay_data_wanted,
+                &thread_underrun_count,
+                &thread_requested_count,
+            );
+            #[cfg(feature = "debug")]
             let mut logged_halt = false;
+            #[cfg(feature = "debug")]
             let diagnostics_enabled = debugger_enabled;
 
             // Fixed deadline schedule rather than "sleep for tick_duration
@@ -1488,13 +1511,17 @@ pub fn spawn(
             // `start + N * tick_duration`, so a single overrun doesn't push
             // every later tick back too.
             let mut next_tick = Instant::now() + tick_duration;
+            #[cfg(feature = "debug")]
             // Diagnostic only (see `UnderrunCount`'s doc comment) -- logged
             // at 1Hz rather than every tick so it stays cheap, and so a
             // human reading the log can see a trend (climbing vs. flat)
             // rather than 50 lines/sec of noise.
             let mut last_diag_log = Instant::now();
+            #[cfg(feature = "debug")]
             let mut last_requested = 0u64;
+            #[cfg(feature = "debug")]
             let mut last_underruns = 0u64;
+            #[cfg(feature = "debug")]
             // Real ticks actually completed since the last diagnostic log --
             // distinct from `slow tick:`'s per-tick internal-cost check:
             // this catches the OS oversleeping `thread::sleep` requests
@@ -1505,15 +1532,24 @@ pub fn spawn(
             // production exactly like this, with no single tick ever
             // looking slow in isolation.
             let mut tick_count = 0u64;
+            #[cfg(feature = "debug")]
             let mut last_tape_position = None::<usize>;
+            #[cfg(feature = "debug")]
             let mut last_tape_edge_cycles = None::<u64>;
+            #[cfg(feature = "debug")]
             let mut stagnant_tape_diag_seconds = 0u32;
+            #[cfg(feature = "debug")]
             let mut last_tape_motor_on = None::<bool>;
+            #[cfg(feature = "debug")]
             let mut last_tape_observed_position = None::<usize>;
+            #[cfg(feature = "debug")]
             let mut last_cpu_pc = None::<u64>;
+            #[cfg(feature = "debug")]
             let mut last_cpu_sp = None::<u64>;
+            #[cfg(feature = "debug")]
             let mut last_overlay_fetch = Instant::now();
 
+            #[cfg(feature = "debug")]
             let log_tape = |prefix: &str, snap: &crate::adapter_bridge::TapeDebugSnapshot| {
                 let motor = match snap.motor_on {
                     Some(true) => "on",
@@ -1549,6 +1585,7 @@ pub fn spawn(
                     spin_down
                 );
             };
+            #[cfg(feature = "debug")]
             // Formats whatever fields the machine's generic `chip_id:
             // "overlay"` snapshot happens to carry -- no hardcoded CPC-only
             // field-name knowledge, unlike the fixed-shape version this
@@ -1576,6 +1613,7 @@ pub fn spawn(
                 }
                 tracing::info!("{prefix}: {fields_text} waveform_tail={waveform_tail}");
             };
+            #[cfg(feature = "debug")]
             let log_cpu = |prefix: &str, snap: &DebugSnapshot| {
                 use std::fmt::Write as _;
 
@@ -1588,6 +1626,7 @@ pub fn spawn(
                 }
                 tracing::info!("{prefix}: halted={} {regs}", snap.halted);
             };
+            #[cfg(feature = "debug")]
             let mut last_tape_signature = if diagnostics_enabled {
                 machine.tape_debug_snapshot().map(|s| {
                     (
@@ -1601,6 +1640,7 @@ pub fn spawn(
             } else {
                 None
             };
+            #[cfg(feature = "debug")]
             if diagnostics_enabled
                 && let Some(ref snap) = machine.tape_debug_snapshot()
             {
@@ -1627,6 +1667,7 @@ pub fn spawn(
                     #[cfg(feature = "debug")]
                     &mut debugger_link,
                 );
+                #[cfg(feature = "debug")]
                 if overlay_data_wanted.load(Ordering::Relaxed)
                     && last_overlay_fetch.elapsed() >= OVERLAY_DATA_INTERVAL
                 {
@@ -1644,6 +1685,7 @@ pub fn spawn(
                     snapshot.memory_hex_addr = pc;
                     snapshot.overlay = overlay;
                 }
+                #[cfg(feature = "debug")]
                 if diagnostics_enabled {
                     tick_count += 1;
 
@@ -1830,6 +1872,7 @@ pub fn spawn(
                     }
                 }
 
+                #[cfg(feature = "debug")]
                 if diagnostics_enabled {
                     // Read halted/PC from the snapshot `tick` just wrote above,
                     // rather than re-querying the machine -- `tick` already did
@@ -2448,12 +2491,14 @@ mod tests {
         assert!(rig.said()[0].starts_with("State load failed:"));
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn an_open_dialog_holds_the_machine_still_until_it_closes() {
         let mut rig = Rig::new(MediaSettings::default());
         let audio: AudioQueue = Arc::new(Mutex::new(VecDeque::new()));
         let frames: FrameBuffer = Arc::new(Mutex::new(None));
         let debug: DebugSnapshotHandle = Arc::new(Mutex::new(DebugSnapshot {
+            pc: 0,
             halted: false,
             registers: Vec::new(),
             memory_hex: Vec::new(),
@@ -2496,6 +2541,7 @@ mod tests {
         assert_ne!(step_tick(&mut rig), still, "closing the dialog resumes");
     }
 
+    #[cfg(feature = "debug")]
     /// Regression: the queue lived in a `TickInputs` built anew every tick, so a press held back behind a release was thrown away
     /// with it (`0` after another digit never reached the machine). The queue must outlive the tick.
     #[test]
@@ -2504,6 +2550,7 @@ mod tests {
         let audio: AudioQueue = Arc::new(Mutex::new(VecDeque::new()));
         let frames: FrameBuffer = Arc::new(Mutex::new(None));
         let debug: DebugSnapshotHandle = Arc::new(Mutex::new(DebugSnapshot {
+            pc: 0,
             halted: false,
             registers: Vec::new(),
             memory_hex: Vec::new(),
@@ -2549,6 +2596,7 @@ mod tests {
         assert!(queue.borrow().pressed_at.contains_key("KeyB"));
     }
 
+    #[cfg(feature = "debug")]
     /// An adapter panic is remembered process-wide (`adapter_api::guard`), so this test crashes the stub in a copy of the test
     /// binary of its own and only the parent checks that the child passed; no other test sees the crash.
     #[test]
@@ -2591,6 +2639,7 @@ mod tests {
         let audio: AudioQueue = Arc::new(Mutex::new(VecDeque::new()));
         let frames: FrameBuffer = Arc::new(Mutex::new(None));
         let debug: DebugSnapshotHandle = Arc::new(Mutex::new(DebugSnapshot {
+            pc: 0,
             halted: false,
             registers: Vec::new(),
             memory_hex: Vec::new(),

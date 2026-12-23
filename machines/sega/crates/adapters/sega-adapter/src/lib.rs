@@ -6,15 +6,18 @@
 
 use std::sync::{Mutex, OnceLock};
 
+#[cfg(feature = "debug")]
+use adapter_api::{AddressSpaceInfo, ChipSnapshot, DebugCommand, DebugResponse};
 use adapter_api::{
-    AddressSpaceInfo, ChipSnapshot, CpuFamily, CpuInfo, DebugCommand, DebugResponse, DebugValue,
-    DisassemblyLine, FnAdapter, HostMouseButton, ListProfilesRequest, ListProfilesResponse,
-    MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability, MachineCommand,
-    MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
+    CpuFamily, CpuInfo, DebugValue, FnAdapter, HostMouseButton, ListProfilesRequest,
+    ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability,
+    MachineCommand, MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
     MachineInstanceCallResponse, MachineInstanceHandle, MachineKeyInfo, MachineMetadata,
     MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse, MediaKind,
-    REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField, RegisterSnapshot,
+    REQUIRED_MACHINE_DEBUG_CAPABILITIES,
 };
+#[cfg(feature = "debug")]
+use adapter_api::{DisassemblyLine, RegisterField, RegisterSnapshot};
 use genesis::{Config, Genesis, Region, Tmss};
 use machine::Machine;
 
@@ -670,6 +673,7 @@ fn sub_side(machine: &Genesis) -> Option<&segacd::SegaCdExp> {
         .downcast_ref::<segacd::SegaCdExp>()
 }
 
+#[cfg(feature = "debug")]
 fn sub_register_snapshot(machine: &Genesis) -> RegisterSnapshot {
     let mut registers = Vec::new();
     if let Some(side) = sub_side(machine) {
@@ -698,6 +702,7 @@ fn sub_register_snapshot(machine: &Genesis) -> RegisterSnapshot {
 }
 
 /// A debug command addressed to the sub-CPU (`OnCpu { cpu: "sub", .. }`).
+#[cfg(feature = "debug")]
 fn handle_sub_debug(
     record: &mut InstanceRecord,
     command: DebugCommand,
@@ -748,6 +753,7 @@ fn handle_sub_debug(
     }
 }
 
+#[cfg(feature = "debug")]
 /// 68000 instructions from `start`.
 fn disassembly_68k(machine: &Genesis, start: u64, lines: u32) -> Vec<DisassemblyLine> {
     let mut cursor = start & 0xFF_FFFF;
@@ -772,6 +778,7 @@ fn disassembly_68k(machine: &Genesis, start: u64, lines: u32) -> Vec<Disassembly
     out
 }
 
+#[cfg(feature = "debug")]
 /// Z80 instructions from `start`.
 fn disassembly_z80(machine: &Genesis, start: u64, lines: u32) -> Vec<DisassemblyLine> {
     let mut cursor = (start & 0xFFFF) as u16;
@@ -792,6 +799,7 @@ fn disassembly_z80(machine: &Genesis, start: u64, lines: u32) -> Vec<Disassembly
     out
 }
 
+#[cfg(feature = "debug")]
 fn z80_register_snapshot(machine: &Genesis) -> RegisterSnapshot {
     let registers = machine
         .z80_registers()
@@ -814,6 +822,7 @@ fn z80_register_snapshot(machine: &Genesis) -> RegisterSnapshot {
 }
 
 /// A debug command addressed to the Z80 (`OnCpu { cpu: "z80", .. }`).
+#[cfg(feature = "debug")]
 fn handle_z80_debug(
     record: &mut InstanceRecord,
     command: DebugCommand,
@@ -850,6 +859,7 @@ fn handle_z80_debug(
     }
 }
 
+#[cfg(feature = "debug")]
 fn register_snapshot(machine: &Genesis) -> RegisterSnapshot {
     let registers = machine
         .registers()
@@ -872,6 +882,7 @@ fn register_snapshot(machine: &Genesis) -> RegisterSnapshot {
     }
 }
 
+#[cfg(feature = "debug")]
 fn handle_debug_command(
     record: &mut InstanceRecord,
     command: DebugCommand,
@@ -1104,6 +1115,7 @@ fn handle_machine_command(
                 samples: record.machine.drain_audio(),
             })
         }
+        #[cfg(feature = "debug")]
         MachineCommand::Debug(command) => Ok(MachineResponse::Debug(handle_debug_command(
             record, command,
         )?)),
@@ -1506,6 +1518,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn both_cpus_answer_the_debugger() {
         let created = create_machine(request(Vec::new())).unwrap();
@@ -1704,6 +1717,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "debug")]
     #[test]
     fn the_sub_cpu_answers_the_debugger() {
         let created = create_machine(cd_request(Vec::new())).unwrap();

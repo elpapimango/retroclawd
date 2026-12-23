@@ -14,3 +14,6 @@ machine = { package = "rc-machine", version = "0.1" }
 adapter-api = { path = "../../../shared/crates/adapter-api" }
 dsk = { package = "rc-dsk", version = "0.1.1" }
 serde = { version = "1", features = ["derive"] }
+
+[features]
+debug = ["adapter-api/debug"]
