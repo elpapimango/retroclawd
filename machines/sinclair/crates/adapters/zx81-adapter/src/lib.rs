@@ -801,9 +801,14 @@ fn handle_debug_command(
             disks: Vec::new(),
             cartridge: None,
         })),
-        DebugCommand::GetChipSnapshots => {
-            Ok(DebugResponse::ChipSnapshots(Vec::<ChipSnapshot>::new()))
-        }
+        DebugCommand::GetChipSnapshots => Ok(DebugResponse::ChipSnapshots(
+            record
+                .machine
+                .chip_dumps()
+                .into_iter()
+                .map(|(id, fields)| ChipSnapshot::new(id, fields))
+                .collect(),
+        )),
         DebugCommand::OnCpu { cpu, command } => {
             if cpu == "main" {
                 handle_debug_command(record, *command)

@@ -130,6 +130,9 @@ pub enum JoystickType {
     Fuller,
 }
 
+/// One chip for the debugger's dumps: its name, its values and its register file.
+pub type ChipDump = (&'static str, Vec<(&'static str, u64)>, Vec<u8>);
+
 /// A ZX Spectrum: a Z80 core, ROM/RAM per `Model`, a keyboard matrix, and
 /// video output (`render_frame`, decoded from the bitmap+attribute screen
 /// memory). No tape/sound yet either model.
@@ -199,6 +202,10 @@ pub struct ZxSpectrum {
 }
 
 impl ZxSpectrum {
+    pub fn chip_dumps(&self) -> Vec<ChipDump> {
+        self.bus.chip_dumps()
+    }
+
     /// `rom` is the real Spectrum ROM image for `model` (16K for
     /// `Spectrum48`, 32K for `Spectrum128`), supplied externally -- it's
     /// copyrighted and not bundled with this repo. `region` selects the

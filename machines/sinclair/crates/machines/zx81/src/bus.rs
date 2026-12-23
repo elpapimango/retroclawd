@@ -58,6 +58,11 @@ enum Cell {
 }
 
 impl Zx81Bus {
+    /// Whether the NMI generator runs, and the MIC latch.
+    pub(crate) fn debug_state(&self) -> (bool, bool) {
+        (self.nmi_generator_running, self.mic)
+    }
+
     /// `rom` is the 8K image; `ram_kb` the installed RAM (1, 2, 16, 32, 48 or 56).
     pub(crate) fn new(rom: Vec<u8>, ram_kb: usize) -> Self {
         Self {

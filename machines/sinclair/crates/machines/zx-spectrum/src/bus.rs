@@ -398,6 +398,28 @@ const CONTENTION_2A3: ContentionProfile = ContentionProfile {
 const CONTENDED_SCREEN_LINES: u32 = 192;
 
 impl ZxSpectrumBus {
+    pub(crate) fn chip_dumps(&self) -> Vec<crate::ChipDump> {
+        let mut chips: Vec<crate::ChipDump> = vec![(
+            "ula",
+            vec![
+                ("border", self.border_color.into()),
+                ("speaker", self.speaker_level.into()),
+                ("frame_tstate", self.frame_tstate.into()),
+            ],
+            Vec::new(),
+        )];
+        for (name, chip) in [("ay", &self.ay), ("ay2", &self.ay2)] {
+            if let Some(ay) = chip {
+                chips.push((
+                    name,
+                    vec![("selected", ay.selected_register().into())],
+                    (0..16).map(|r| ay.read_register(r)).collect(),
+                ));
+            }
+        }
+        chips
+    }
+
     /// `rom` is 16K for `Model::Spectrum48`, 32K (2x16K banks, bank 0 then
     /// bank 1) for `Model::Spectrum128` -- `ZxSpectrum::new` is what
     /// validates the size actually supplied matches the model (see its own

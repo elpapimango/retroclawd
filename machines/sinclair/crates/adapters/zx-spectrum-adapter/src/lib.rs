@@ -1547,9 +1547,23 @@ fn handle_debug_command(
             Ok(DebugResponse::Disassembly(out))
         }
         DebugCommand::GetMediaSnapshot => Ok(DebugResponse::MediaSnapshot(media_snapshot(record))),
-        DebugCommand::GetChipSnapshots => Ok(DebugResponse::ChipSnapshots(vec![
-            generic_overlay_chip_snapshot(record),
-        ])),
+        DebugCommand::GetChipSnapshots => {
+            let mut chips = vec![generic_overlay_chip_snapshot(record)];
+            chips.extend(
+                record
+                    .machine
+                    .chip_dumps()
+                    .into_iter()
+                    .map(|(id, fields, registers)| {
+                        let chip = ChipSnapshot::new(id, fields);
+                        match registers.is_empty() {
+                            true => chip,
+                            false => chip.with_blob("registers", registers),
+                        }
+                    }),
+            );
+            Ok(DebugResponse::ChipSnapshots(chips))
+        }
         DebugCommand::OnCpu { cpu, command } => {
             if cpu == "main" {
                 handle_debug_command(record, *command)
