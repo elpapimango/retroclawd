@@ -186,7 +186,13 @@ fn machine_profile(id: &str) -> MachineProfile {
                     "gg_mode",
                     &["auto", "gg", "sms"],
                     "auto",
-                    "Game Gear only: the mode the cartridge puts the console in. auto runs the cartridges known to be Master System games as such; sms shows the whole 256-wide picture (the console's shrinking to its screen is not modelled)",
+                    "Game Gear only: the mode the cartridge puts the console in. auto runs the cartridges known to be Master System games as such; sms shows the whole 256-wide picture (see gg_screen)",
+                ),
+                enum_option(
+                    "gg_screen",
+                    &["full", "lcd"],
+                    "full",
+                    "Game Gear only, for Master System mode cartridges: full shows the whole 256-wide picture; lcd shrinks it to 160x144 as the console's own screen does",
                 ),
             ]
         } else {
@@ -402,6 +408,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     let (mut sram_option, mut bios_option, mut region_option, mut tv) =
         (None, "auto".to_string(), "auto".to_string(), None);
     let mut gg_mode = "auto".to_string();
+    let mut gg_lcd = false;
     let mut phaser = None;
     let mut paddle = None;
     let mut mapper = None;
@@ -415,6 +422,11 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
                 if matches!(v.as_str(), "auto" | "export" | "japan") =>
             {
                 region_option = v.clone();
+            }
+            ("gg_screen", DebugValue::Text(v))
+                if id == GAME_GEAR && matches!(v.as_str(), "full" | "lcd") =>
+            {
+                gg_lcd = v == "lcd";
             }
             ("gg_mode", DebugValue::Text(v))
                 if id == GAME_GEAR && matches!(v.as_str(), "auto" | "gg" | "sms") =>
@@ -498,6 +510,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     })
     .map_err(|e| format!("option \"rom\": {e}"))?;
     machine.sys.gg_in_sms_mode = sms_mode;
+    machine.sys.gg_lcd = gg_lcd;
     if let Some(mapper) = mapper {
         machine.sys.cart.set_mapper(mapper);
     }

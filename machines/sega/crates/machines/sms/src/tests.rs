@@ -272,6 +272,20 @@ fn the_game_gear_shows_its_window_and_reads_its_start_button() {
 }
 
 #[test]
+fn the_v_counter_wraps_without_a_jump_in_the_ntsc_240_line_mode() {
+    let mut m = power_on(rom(&[]));
+    for (reg, value) in [(0u8, 0x06u8), (1, 0x68)] {
+        m.sys.write_io(0xBF, value);
+        m.sys.write_io(0xBF, 0x80 | reg);
+    }
+    assert_eq!(m.sys.vdp.height(), 240);
+    for (line, want) in [(235, 0xEB), (241, 0xF1), (255, 0xFF), (256, 0), (261, 5)] {
+        m.sys.line = line;
+        assert_eq!(m.sys.v_counter(), want, "line {line}");
+    }
+}
+
+#[test]
 fn without_a_bios_the_stack_starts_where_the_bios_leaves_it() {
     let m = power_on(rom(&[]));
     assert_eq!(m.cpu.sp, 0xDFF0);
