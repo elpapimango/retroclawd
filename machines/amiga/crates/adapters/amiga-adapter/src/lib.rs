@@ -19,6 +19,7 @@ use adapter_api::{
 #[cfg(feature = "debug")]
 use adapter_api::{RegisterField, RegisterSnapshot};
 use amiga::machine::Amiga;
+use amiga::machine::{CANVAS_H, CANVAS_W};
 use amiga::{Config, Region};
 
 const ADAPTER_ID: &str = "retroclawd.amiga.machine";
@@ -366,13 +367,35 @@ fn create_machine(
     })
 }
 
-fn frame_rgb(m: &Amiga) -> Vec<u8> {
+/// The picture as the host shows it. The host takes its shape from its size and the pixel aspect of the plain 720-wide canvas, so a
+/// super-hires or an interlaced frame is doubled in the other direction too and keeps that shape.
+fn shown_frame(m: &Amiga) -> (u32, u32, Vec<u8>) {
     let (w, h) = m.frame_size();
-    let mut rgb = Vec::with_capacity(w * h * 3);
-    for p in m.frame() {
-        rgb.extend_from_slice(&[(p >> 16) as u8, (p >> 8) as u8, p as u8]);
+    let (sx, sy) = shape_scale(w, h);
+    let frame = m.frame();
+    let mut rgb = Vec::with_capacity(w * sx * h * sy * 3);
+    for line in frame.chunks(w) {
+        let start = rgb.len();
+        for p in line {
+            for _ in 0..sx {
+                rgb.extend_from_slice(&[(p >> 16) as u8, (p >> 8) as u8, *p as u8]);
+            }
+        }
+        for _ in 1..sy {
+            rgb.extend_from_within(start..start + w * sx * 3);
+        }
     }
-    rgb
+    ((w * sx) as u32, (h * sy) as u32, rgb)
+}
+
+/// How often a `w` x `h` frame's columns and lines are repeated (`CANVAS_W` x `CANVAS_H` is the plain canvas; NTSC's is shorter).
+fn shape_scale(w: usize, h: usize) -> (usize, usize) {
+    let wide = w > CANVAS_W;
+    let tall = h > CANVAS_H;
+    (
+        if tall && !wide { 2 } else { 1 },
+        if wide && !tall { 2 } else { 1 },
+    )
 }
 
 fn read_memory(m: &Amiga, address: u64, len: u32) -> Vec<u8> {
@@ -496,11 +519,10 @@ fn handle_machine_command(
         | MachineCommand::LoadBytes { address, bytes } => Ok(MachineResponse::BytesWritten(
             write_memory(m, address, &bytes),
         )),
-        MachineCommand::RenderFrame => Ok(MachineResponse::Frame {
-            width: m.frame_size().0 as u32,
-            height: m.frame_size().1 as u32,
-            rgb: frame_rgb(m),
-        }),
+        MachineCommand::RenderFrame => {
+            let (width, height, rgb) = shown_frame(m);
+            Ok(MachineResponse::Frame { width, height, rgb })
+        }
         MachineCommand::DrainAudio => {
             // once a frame: the serial port's bytes go to the file
             let bytes = m.take_serial_out();
@@ -1164,6 +1186,15 @@ mod tests {
         assert_eq!(state(copy), state(r.instance), "after running both");
         adapter_destroy_instance(copy).expect("destroy the copy");
         adapter_destroy_instance(r.instance).expect("destroy");
+    }
+
+    #[test]
+    fn a_super_hires_or_interlaced_frame_keeps_the_canvas_shape() {
+        assert_eq!(shape_scale(720, 287), (1, 1));
+        assert_eq!(shape_scale(1440, 287), (1, 2));
+        assert_eq!(shape_scale(720, 574), (2, 1));
+        assert_eq!(shape_scale(1440, 574), (1, 1));
+        assert_eq!(shape_scale(720, 242), (1, 1), "NTSC");
     }
 
     #[test]
