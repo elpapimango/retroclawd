@@ -241,6 +241,18 @@ struct PokeBody {
 }
 
 #[derive(serde::Deserialize)]
+struct KeyBody {
+    key: String,
+    pressed: bool,
+}
+
+#[derive(serde::Deserialize)]
+struct PortWriteBody {
+    port: u16,
+    value: u8,
+}
+
+#[derive(serde::Deserialize)]
 struct MemoryWindowBody {
     addr: Addr,
     len: u32,
@@ -660,6 +672,76 @@ fn handle_request(mut request: tiny_http::Request, host: &HostBridge, instance_i
             }
         }
 
+        (Method::Post, "/api/reset") => {
+            match expect_ack(host_command(
+                host,
+                instance_id,
+                DebuggerHostCommand::ResetMachine,
+            )) {
+                Ok(()) => respond_ok(request),
+                Err(e) => respond_error(request, e),
+            }
+        }
+        (Method::Post, "/api/key") => match read_body_json::<KeyBody>(&mut request) {
+            Ok(body) => {
+                let command = DebuggerHostCommand::KeyEvent {
+                    key: body.key,
+                    pressed: body.pressed,
+                };
+                match expect_ack(host_command(host, instance_id, command)) {
+                    Ok(()) => respond_ok(request),
+                    Err(e) => respond_error(request, e),
+                }
+            }
+            Err(e) => respond_error(request, e),
+        },
+        (Method::Post, "/api/set-pc") => match read_body_json::<AddrBody>(&mut request) {
+            Ok(body) => {
+                let command = DebuggerHostCommand::SetPc { address: body.addr };
+                match expect_ack(host_command(host, instance_id, command)) {
+                    Ok(()) => respond_ok(request),
+                    Err(e) => respond_error(request, e),
+                }
+            }
+            Err(e) => respond_error(request, e),
+        },
+        (Method::Post, "/api/port/write") => match read_body_json::<PortWriteBody>(&mut request) {
+            Ok(body) => {
+                let command = DebuggerHostCommand::WritePort {
+                    port: body.port,
+                    value: body.value,
+                };
+                match expect_ack(host_command(host, instance_id, command)) {
+                    Ok(()) => respond_ok(request),
+                    Err(e) => respond_error(request, e),
+                }
+            }
+            Err(e) => respond_error(request, e),
+        },
+        (Method::Get, "/api/timing") => {
+            match host_command(host, instance_id, DebuggerHostCommand::GetTimingCounters) {
+                Ok(DebuggerHostResponse::Bytes(text)) => respond_bytes(request, text),
+                Ok(other) => respond_error(request, format!("unexpected host response: {other:?}")),
+                Err(e) => respond_error(request, e),
+            }
+        }
+        (Method::Post, "/api/timing/reset") => {
+            match expect_ack(host_command(
+                host,
+                instance_id,
+                DebuggerHostCommand::ResetTimingPartial,
+            )) {
+                Ok(()) => respond_ok(request),
+                Err(e) => respond_error(request, e),
+            }
+        }
+        (Method::Get, "/api/overlay") => {
+            match host_command(host, instance_id, DebuggerHostCommand::GetOverlaySnapshot) {
+                Ok(DebuggerHostResponse::Bytes(text)) => respond_bytes(request, text),
+                Ok(other) => respond_error(request, format!("unexpected host response: {other:?}")),
+                Err(e) => respond_error(request, e),
+            }
+        }
         (Method::Post, "/api/poke") => match read_body_json::<PokeBody>(&mut request) {
             Ok(body) => {
                 let result = host_command(

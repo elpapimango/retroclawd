@@ -19,7 +19,7 @@ Two executables come out of the build:
 | | |
 |---|---|
 | `rcd` | **Play.** Every machine, no debugging code at all. |
-| `rcdd` | **Develop.** The same program built with the `debug` feature: the browser debugger, the ZRCP command interface, the log sink, `--show-overlay`, `--symbols`, port and memory watch points, instruction history, stepping backwards (`backstep`, `reverse-continue`: [docs/reverse-debugging.md](docs/reverse-debugging.md)) and the diagnostic reports. |
+| `rcdd` | **Develop.** The same program built with the `debug` feature: the browser debugger, the GDB stub, the log sink, `--show-overlay`, `--symbols`, port and memory watch points, instruction history, stepping backwards (`backstep`, `reverse-continue`: [docs/reverse-debugging.md](docs/reverse-debugging.md)) and the diagnostic reports. |
 
 Machines:
 
@@ -275,10 +275,10 @@ batch mode means it spins forever) -- `--max-cycles` caps it, or Ctrl+C.
   options)
 - `--debugger <selector>` -- repeatable family selector; supported forms:
   `debug-ui[:OPT[:OPT...]]`, `debug-log[:OPT[:OPT...]]`,
-  `debug-zrcp[:OPT[:OPT...]]` (legacy alias `debug-tcp[:OPT[:OPT...]]`),
+  `debug-gdb[:port=N]`,
   `debugger[:OPT[:OPT...]]` (legacy alias for `debug-ui`), `machine=<path>`, or plain `<path>` (the debuggers take options, never a path: they are built in)
 - Every machine is linked into the program (since 2026-11-22 there are no family libraries and no `families/` folder):
-  `rcd` is the player with every machine, `rcdd` the same program with the debuggers (`debug-ui`, `debug-zrcp`,
+  `rcd` is the player with every machine, `rcdd` the same program with the debuggers (`debug-ui`, `debug-gdb`,
   `debug-log`), `--symbols` and the diagnostic reports. Cargo features choose the machines (`home`, `console`, `arcade`,
   or one family); `tools/build_all.sh` builds both executables. "Family" in the options below means a machine family's
   options and, for `--debugger debug-ui` and the like, a built-in debugger.
@@ -751,7 +751,7 @@ still double as the Spectrum/CPC joystick as before.
   `engine_level=debug` to see them. Like every debugger it attaches to
   the GUI's emulation thread -- with `--headless` it is ignored (with a
   warning).
-- `--debugger debug-zrcp[:port=<N>]` (legacy alias `debug-tcp`) -- line-oriented TCP debugger interface
+- `--debugger debug-gdb[:port=<N>]` -- GDB remote serial protocol stub
 - You can load several at once, e.g.:
   `--debugger debug-log:stdout:file=.\\output.log:level=debug --debugger debug-ui:port=9090`
 
@@ -906,8 +906,7 @@ See the Commodore Family README for fidelity limits and real-time media settings
 ### Current debugger and family status
 
 Debugger UI now supports reverse stepping, watches, conditional breakpoints, step-over, typed
-register editing, `.POK` trainer import, machine-provided Bitmap Explorer palettes/defaults, and
-ZRCP transport. Disassembly and the single-instruction assembler follow the CPU that runs (Z80 or
+register editing, `.POK` trainer import, machine-provided Bitmap Explorer palettes/defaults. Disassembly and the single-instruction assembler follow the CPU that runs (Z80 or
 6502, the C128 switches with its running CPU), with symbol names (see **Debugger symbols**). Machines run through `adapter-api`'s typed protocol and are linked into the program (no
 libraries are loaded). See `TODO.md` for what is open and what is parked.
 

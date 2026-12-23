@@ -14,10 +14,7 @@ pub mod debug_source;
 pub mod debug_symbols;
 #[cfg(feature = "debug")]
 pub mod debug_timeline;
-#[cfg_attr(
-    not(any(feature = "debug-ui", feature = "debug-zrcp")),
-    allow(dead_code)
-)]
+#[cfg_attr(not(feature = "debug-ui"), allow(dead_code))]
 #[cfg(feature = "debug")]
 pub mod debugger;
 #[cfg(feature = "debug")]

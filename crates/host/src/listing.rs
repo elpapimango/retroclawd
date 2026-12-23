@@ -380,7 +380,7 @@ pub fn adapters(
         wrap_into(
             &mut out,
             if cfg!(feature = "debug") {
-                "(none: this build has no debug-ui, debug-zrcp or debug-log feature)"
+                "(none: this build has no debug-ui, debug-gdb or debug-log feature)"
             } else {
                 "(none: debuggers are only in rcdd, the debug build)"
             },

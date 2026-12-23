@@ -1,5 +1,4 @@
-//! The debuggers: a browser UI (`debug-ui`), a ZRCP-style TCP command interface
-//! (`debug-zrcp`) and the `tracing` log sink (`debug-log`).
+//! The debuggers: a browser UI (`debug-ui`), a GDB remote stub (`debug-gdb`) and the `tracing` log sink (`debug-log`).
 //!
 //! They are ordinary modules of the application, each behind a cargo feature of
 //! the same name (all on by default), not adapters: there is no library to load,
@@ -11,7 +10,7 @@
 
 // A build with every debugger feature off keeps the machinery but uses none of it.
 #![cfg_attr(
-    not(any(feature = "debug-ui", feature = "debug-zrcp", feature = "debug-gdb")),
+    not(any(feature = "debug-ui", feature = "debug-gdb")),
     allow(dead_code, unused_imports)
 )]
 
@@ -23,8 +22,6 @@ mod host;
 mod log;
 #[cfg(feature = "debug-ui")]
 mod ui;
-#[cfg(feature = "debug-zrcp")]
-mod zrcp;
 
 use std::sync::Arc;
 
@@ -106,8 +103,6 @@ fn built_in_infos() -> Vec<DebuggerInfo> {
     infos.push(log::describe());
     #[cfg(feature = "debug-ui")]
     infos.push(ui::describe());
-    #[cfg(feature = "debug-zrcp")]
-    infos.push(zrcp::describe());
     #[cfg(feature = "debug-gdb")]
     infos.push(gdb::describe());
     infos.sort_by(|a, b| a.selector.cmp(&b.selector));
@@ -128,10 +123,6 @@ pub fn canonical_selector(selector: &str) -> Option<&'static str> {
         Some("debug-log")
     } else if selector.eq_ignore_ascii_case("debug-gdb") {
         Some("debug-gdb")
-    } else if selector.eq_ignore_ascii_case("debug-zrcp")
-        || selector.eq_ignore_ascii_case("debug-tcp")
-    {
-        Some("debug-zrcp")
     } else {
         None
     }
@@ -146,8 +137,6 @@ fn start_one(selector: &str, options: &[NamedValue], host: &HostBridge) -> Resul
         "debug-log" => log::start(options, instance),
         #[cfg(feature = "debug-ui")]
         "debug-ui" => ui::start(options, instance, host),
-        #[cfg(feature = "debug-zrcp")]
-        "debug-zrcp" => zrcp::start(options, instance, host),
         #[cfg(feature = "debug-gdb")]
         "debug-gdb" => gdb::start(options, instance, host),
         other => Err(format!(
@@ -171,7 +160,7 @@ pub fn start_debuggers(
     for selection in options.selections {
         let Some(selector) = canonical_selector(&selection.selector) else {
             return Err(format!(
-                "unsupported debugger selector {:?}; expected one of debug-ui, debug-log, debug-zrcp, debug-gdb (or legacy debug-tcp)",
+                "unsupported debugger selector {:?}; expected one of debug-ui, debug-log, debug-gdb",
                 selection.selector
             ));
         };
@@ -197,8 +186,7 @@ mod tests {
 
     #[test]
     fn selector_normalization_maps_the_aliases() {
-        assert_eq!(canonical_selector("debug-zrcp"), Some("debug-zrcp"));
-        assert_eq!(canonical_selector("debug-tcp"), Some("debug-zrcp"));
+        assert_eq!(canonical_selector("debug-gdb"), Some("debug-gdb"));
         assert_eq!(canonical_selector("debugger"), Some("debug-ui"));
         assert_eq!(canonical_selector("debug-ui"), Some("debug-ui"));
         assert_eq!(canonical_selector("debug-log"), Some("debug-log"));
