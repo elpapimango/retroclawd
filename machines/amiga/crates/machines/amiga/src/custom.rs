@@ -478,6 +478,7 @@ impl Bus {
         }
         // a blit with priority leaves the CPU no cycle
         taken |= self.blit_end.is_some() && self.dmacon.enabled(agnus::dmacon::bit::BLTPRI);
+        self.cc_taken = taken;
         if taken {
             let h = usize::from(hpos);
             self.slots[usize::from(self.slot_line)][h / 64] |= 1 << (h % 64);
