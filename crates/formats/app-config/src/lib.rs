@@ -7,6 +7,8 @@
 //! resolves them against the real adapter key names.
 
 use std::collections::HashMap;
+use std::ffi::OsString;
+use std::path::PathBuf;
 
 use serde::Deserialize;
 
@@ -288,6 +290,26 @@ pub fn parse(text: &str) -> Result<AppConfig, toml::de::Error> {
     let mut config: AppConfig = toml::from_str(text)?;
     rename_machine_sections(&mut config.machines);
     Ok(config)
+}
+
+/// The per-user folder `retroclawd.toml` is looked for in: `RETROCLAWD_CONFIG_DIR` when set, else `%APPDATA%\retroclawd`
+/// (Windows), `~/Library/Application Support/retroclawd` (macOS), or `$XDG_CONFIG_HOME/retroclawd`, else
+/// `~/.config/retroclawd`. `env` reads an environment variable and `os` is `std::env::consts::OS`.
+#[must_use]
+pub fn user_config_dir(env: impl Fn(&str) -> Option<OsString>, os: &str) -> Option<PathBuf> {
+    let var = |name: &str| env(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+    if let Some(dir) = var("RETROCLAWD_CONFIG_DIR") {
+        return Some(dir);
+    }
+    let base = match os {
+        "windows" => var("APPDATA"),
+        "macos" => var("HOME").map(|home| home.join("Library").join("Application Support")),
+        // the XDG rule: a relative XDG_CONFIG_HOME is ignored
+        _ => var("XDG_CONFIG_HOME")
+            .filter(|dir| dir.has_root())
+            .or_else(|| var("HOME").map(|home| home.join(".config"))),
+    };
+    base.map(|dir| dir.join("retroclawd"))
 }
 
 #[cfg(test)]
@@ -677,5 +699,49 @@ mod tests {
         parses_global_and_machine_key_bindings();
         parses_global_and_machine_pads();
         parses_input_sections_and_keymap_files();
+    }
+
+    #[test]
+    fn the_config_folder_follows_the_platform() {
+        let env = |set: &'static [(&str, &str)]| {
+            move |name: &str| {
+                set.iter()
+                    .find(|(n, _)| *n == name)
+                    .map(|(_, v)| OsString::from(v))
+            }
+        };
+        let dir = |set, os| user_config_dir(env(set), os);
+        let under = |base: &str, parts: &[&str]| {
+            parts
+                .iter()
+                .fold(PathBuf::from(base), |p, part| p.join(part))
+        };
+        assert_eq!(
+            dir(&[("APPDATA", "/roaming"), ("HOME", "/h")], "windows"),
+            Some(under("/roaming", &["retroclawd"]))
+        );
+        assert_eq!(
+            dir(&[("HOME", "/h")], "macos"),
+            Some(under(
+                "/h",
+                &["Library", "Application Support", "retroclawd"]
+            ))
+        );
+        assert_eq!(
+            dir(&[("XDG_CONFIG_HOME", "/x"), ("HOME", "/h")], "linux"),
+            Some(under("/x", &["retroclawd"]))
+        );
+        assert_eq!(
+            dir(&[("XDG_CONFIG_HOME", "rel"), ("HOME", "/h")], "linux"),
+            Some(under("/h", &[".config", "retroclawd"]))
+        );
+        assert_eq!(
+            dir(
+                &[("RETROCLAWD_CONFIG_DIR", "/own"), ("APPDATA", "/roaming")],
+                "windows"
+            ),
+            Some(PathBuf::from("/own"))
+        );
+        assert_eq!(dir(&[("APPDATA", "")], "windows"), None);
     }
 }

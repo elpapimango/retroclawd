@@ -1,7 +1,11 @@
 # Persistent RetroClawd GUI settings.
 #
-# This file is loaded automatically from the current directory. Pass
-# `--config <path>` to use a different file. Command-line flags override the
+# `retroclawd.toml` is loaded automatically from the current directory, else
+# from your config folder: %APPDATA%\retroclawd (Windows),
+# ~/Library/Application Support/retroclawd (macOS) or ~/.config/retroclawd
+# (Linux). Relative ROM paths are relative to the current directory, so use
+# absolute ones in the config folder. Pass `--config <path>` to use a different
+# file. Command-line flags override the
 # corresponding values here.
 #
 # Bundled shader names: "passthrough", "crt", "scanlines", "sharp-bilinear",
