@@ -33,3 +33,5 @@ its bus cycles one by one (`blitter_cycle`); check with `scenarios/slot_check.py
 
 Super-hires and the BEAMCON0 PAL bit (2026-12-23, #128; facts V14, V20): picture probes `p81`-`p83` with `run_probe.py --model A500PLUS --ks kick37175.A500
 --chip 2` (or `--model A1200`), replayed by `picture_vs_puae.rs` with `KS204`. The programmable screen modes are issue 238.
+
+Scan doubling (FMODE bits 15-14, facts A11, A12; `p84`, `p85`) and the A1200's clocks inside an instruction (fact CT7), 2026-12-23, #130.

@@ -117,6 +117,16 @@ impl Denise {
         Ok(())
     }
 
+    /// FMODE (AGA): bit 15 (SSCAN2) takes SPRxPOS bit 7 out of the sprites' horizontal position (fact A12).
+    pub fn write_fmode(&mut self, v: u16) {
+        self.sprites.set_scan_double(v & 0x8000 != 0);
+    }
+
+    #[must_use]
+    pub fn sprite_positions(&self) -> [u16; 8] {
+        self.sprites.positions()
+    }
+
     pub fn set_aga(&mut self, aga: bool) {
         self.aga = aga;
     }

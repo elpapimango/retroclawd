@@ -50,6 +50,11 @@ pub struct SpriteDma {
     vstop: [u16; 8],
     /// Words a sprite fetches at once: 1, 2 or 4 (FMODE bits 3-2, fact A10).
     words: u8,
+    /// FMODE bit 15 (AGA SSCAN2), and the sprites whose SPRxPOS asks for doubling (bit 7, fact A12). Not saved: see `restore_scan`.
+    #[serde(skip)]
+    scan_enable: bool,
+    #[serde(skip)]
+    doubled: [bool; 8],
 }
 
 impl Default for SpriteDma {
@@ -67,6 +72,8 @@ impl SpriteDma {
             vstart: [0; 8],
             vstop: [0; 8],
             words: 1,
+            scan_enable: false,
+            doubled: [false; 8],
         }
     }
 
@@ -81,11 +88,18 @@ impl SpriteDma {
 
     /// FMODE (AGA, fact A10): bits 3-2 (SPAGEM, SPR32) give the width: 00 is 16 bits, 01 and 10 are 32, 11 is 64.
     pub fn write_fmode(&mut self, v: u16) {
+        self.scan_enable = v & 0x8000 != 0;
         self.words = match (v >> 2) & 3 {
             0 => 1,
             3 => 4,
             _ => 2,
         };
+    }
+
+    /// After a restore: the doubling enables again, from FMODE and each sprite's SPRxPOS.
+    pub fn restore_scan(&mut self, fmode: u16, pos: [u16; 8]) {
+        self.scan_enable = fmode & 0x8000 != 0;
+        self.doubled = pos.map(|p| p & 0x80 != 0);
     }
 
     /// Refuses a restored width that is not 1, 2 or 4 words.
@@ -145,6 +159,7 @@ impl SpriteDma {
                 }
                 self.vstart[n] = pos >> 8 | (ctl & 4) << 6;
                 self.vstop[n] = ctl >> 8 | (ctl & 2) << 7;
+                self.doubled[n] = pos & 0x80 != 0;
                 self.state[n] = State::Wait;
                 Some(SpriteWrite::Control {
                     sprite: n as u8,
@@ -153,6 +168,14 @@ impl SpriteDma {
                 })
             }
             State::Wait => None,
+            // a doubled sprite's line repeats: nothing is fetched on every second one
+            State::Data
+                if self.scan_enable
+                    && self.doubled[n]
+                    && (vpos.wrapping_sub(self.vstart[n])) & 1 != 0 =>
+            {
+                None
+            }
             State::Data if self.words > 1 => {
                 let k = usize::from(self.words);
                 let mut a = [0u16; 4];
