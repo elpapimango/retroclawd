@@ -1,7 +1,8 @@
 //! Save states: the `RCST` envelope around a bincode payload of what changes while the machine runs. The ROM and BIOS are
 //! not saved: a state carries the cartridge's CRC and loads only into the same cartridge. The host's buttons stay as they
 //! are. The input is untrusted: the envelope is checked completely and the payload decoded and checked before anything is
-//! applied, so a bad state leaves the machine as it was. A cartridge with an EEPROM has the chip after the payload.
+//! applied, so a bad state leaves the machine as it was. A cartridge with an EEPROM has the chip after the payload;
+//! the Game Gear's link registers are the last three bytes.
 
 use crate::{Sms, cart::CartState, eeprom::Eeprom, sound::Sound};
 use serde::{Deserialize, Serialize};
@@ -12,7 +13,8 @@ use z80::Cpu;
 const MAGIC: &[u8; 4] = b"RCST";
 const MACHINE_ID: &[u8] = b"sega-master-system";
 /// The payload layout: bump when a field is added, removed or reordered.
-const SCHEMA: u16 = 1;
+/// 2 adds three bytes at the end of the payload, the Game Gear's link registers; 1 is still read.
+const SCHEMA: u16 = 2;
 pub const MAX_STATE_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Serialize)]
@@ -85,6 +87,7 @@ pub fn save(m: &Sms) -> Vec<u8> {
     if let Some(ext) = s.cart.ext_state() {
         body.extend_from_slice(&ext);
     }
+    body.extend_from_slice(&s.gg_link);
     let mut out = Vec::with_capacity(body.len() + 32);
     out.extend_from_slice(MAGIC);
     out.push(MACHINE_ID.len() as u8);
@@ -114,7 +117,7 @@ pub fn load(m: &mut Sms, bytes: &[u8]) -> Result<(), String> {
         return Err("the state is from another machine".to_string());
     }
     let schema = u16::from_le_bytes(take(2)?.try_into().unwrap());
-    if schema != SCHEMA {
+    if schema != SCHEMA && schema != 1 {
         return Err(format!(
             "the state has layout {schema}, this build reads layout {SCHEMA}"
         ));
@@ -133,6 +136,14 @@ pub fn load(m: &mut Sms, bytes: &[u8]) -> Result<(), String> {
     if crc32fast::hash(body) != crc {
         return Err("the state file is damaged (checksum)".to_string());
     }
+    let (body, gg_link) = if schema == SCHEMA {
+        let (rest, link) = body
+            .split_last_chunk::<3>()
+            .ok_or_else(|| "the state file is cut short".to_string())?;
+        (rest, *link)
+    } else {
+        (body, [0x7F, 0xFF, 0])
+    };
     let limit = bincode::config::standard().with_limit::<{ MAX_STATE_BYTES }>();
     let (p, used): (Payload, usize) = bincode::serde::decode_from_slice(body, limit)
         .map_err(|e| format!("the state file is damaged: {e}"))?;
@@ -187,6 +198,7 @@ pub fn load(m: &mut Sms, bytes: &[u8]) -> Result<(), String> {
     s.mem_ctrl = b.mem_ctrl;
     s.io_ctrl = b.io_ctrl;
     s.gg_stereo = b.gg_stereo;
+    s.gg_link = [gg_link[0], gg_link[1], gg_link[2] & 0xF8];
     s.h_latch = b.h_latch;
     s.line = b.line;
     s.line_cycle = b.line_cycle;
