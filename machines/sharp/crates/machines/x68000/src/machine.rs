@@ -111,8 +111,7 @@ impl X68000 {
             }
             let n = self.cpu.step(&mut self.bus);
             if let Processor::M68k(c) = &self.cpu {
-                let exact = self.cfg.execution == Execution::Accurate && !c.stopped && !c.halted;
-                self.bus.now += u64::from(if exact {
+                self.bus.now += u64::from(if !c.stopped && !c.halted {
                     self.bus.clock030.finish(c.pc)
                 } else {
                     n

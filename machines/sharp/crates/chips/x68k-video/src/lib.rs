@@ -493,4 +493,69 @@ mod tests {
         assert_eq!(v.operation(), 0);
         assert_eq!(v.read_graphic(5), 0xFF00);
     }
+
+    #[test]
+    fn the_codes_lowest_bit_chooses_the_area_and_is_not_part_of_the_colour() {
+        let mut v = high();
+        for c in 0..16 {
+            v.write_palette(c, 0x1000 + 2 * c as u16, ALL);
+        }
+        // page 0 has codes 1, 2 and 3, page 1 below it code 6
+        for x in 0..4 {
+            v.write_graphic(x, x as u16, ALL);
+            v.write_graphic(0x4_0000 + x, 6, ALL);
+        }
+        v.write_control(1, 0x06E4, ALL);
+        let mut dots = |shown: u16| {
+            v.write_control(2, shown, ALL);
+            v.render_line(0);
+            v.line(0)[..4].to_vec()
+        };
+        assert_eq!(dots(0x000F), [0x100C, 0x1002, 0x1004, 0x1006]);
+        assert_eq!(dots(0x140F), [0x100C, 0x100C, 0x1004, 0x1004]);
+        // by the palette colour's lowest bit: none is set
+        assert_eq!(dots(0x100F), [0x100C, 0x1002, 0x1004, 0x1006]);
+        // translucent with the second page
+        assert_eq!(dots(0x1E0F), [0x100C, 0x100C, 0x1004, 0x1008]);
+    }
+
+    #[test]
+    fn a_sprite_behind_the_background_still_hides_the_sprites_after_it() {
+        let mut v = high();
+        v.write_crtc(reg::MODE, 0x0015, ALL);
+        for w in 0..3 * 64 {
+            v.write_sprite(0x4000 + 64 + w, 0x1111 * (1 + w as u16 / 64), ALL);
+        }
+        for c in 1..4 {
+            v.write_palette(256 + 16 + c, 0x100 * c as u16, ALL);
+        }
+        // a background of pattern 3 everywhere, sprites 1 and 2 on the same place
+        for w in 0..4096 {
+            v.write_sprite(0x6000 + w, 0x0103, ALL);
+        }
+        v.write_sprite(0x408, 1, ALL);
+        v.write_sprite(0x404, 0x0201, ALL);
+        v.write_control(1, 0x06E4, ALL);
+        v.write_control(2, 0x0040, ALL);
+        let left = 16 + 8 * (28 + 4);
+        let mut dot = |first: u16, second: u16| {
+            for (n, level) in [first, second].into_iter().enumerate() {
+                for (w, x) in [left, 16 + 40, 0x0101 + n as u16, level]
+                    .into_iter()
+                    .enumerate()
+                {
+                    v.write_sprite(4 * n + w, x, ALL);
+                }
+            }
+            v.render_line(0);
+            v.line(0)[0]
+        };
+        assert_eq!(dot(3, 3), 0x100);
+        assert_eq!(dot(0, 3), 0x200);
+        assert_eq!(
+            dot(1, 3),
+            0x300,
+            "the first sprite is behind the background and hides the second"
+        );
+    }
 }

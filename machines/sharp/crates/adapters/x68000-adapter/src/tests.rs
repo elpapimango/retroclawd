@@ -318,7 +318,20 @@ fn a_state_and_a_copy_run_on_as_the_original_does() {
 
 #[test]
 fn a_frame_ends_after_the_clocks_the_machine_names() {
-    let i = create(vec![]);
+    frames_are_as_long_as_named(create(vec![]), 10_000_000);
+    // MOVEQ #1,D0; MOVEC D0,CACR; then MOVEQ and BRA.S back to it: from the X68030's cache a MOVEQ takes two clocks
+    let mut r = request(SHARP_X68030, vec![]);
+    r.roms[0].bytes[0x1_0010..0x1_001A]
+        .copy_from_slice(&[0x70, 0x01, 0x4E, 0x7B, 0x00, 0x02, 0x70, 0x01, 0x60, 0xFC]);
+    let created = adapter_create_instance(r).expect("create");
+    assert_eq!(created.metadata.audio_channels, 2);
+    let i = created.instance;
+    let fastest = (0..1000).map(|_| adapter_step(i)).min();
+    assert!(fastest < Some(4), "{fastest:?}");
+    frames_are_as_long_as_named(i, 25_000_000);
+}
+
+fn frames_are_as_long_as_named(i: MachineInstanceHandle, clock_hz: u32) {
     let to_end = |i| {
         let mut clocks = 0u64;
         loop {
@@ -334,7 +347,7 @@ fn a_frame_ends_after_the_clocks_the_machine_names() {
     let MachineResponse::FrameRate(hz, clocks) = call(i, MachineCommand::GetFrameRate) else {
         panic!()
     };
-    assert_eq!(hz, 10_000_000);
+    assert_eq!(hz, clock_hz);
     assert!(
         frames.abs_diff(10 * u64::from(clocks)) < 100,
         "{frames} against ten of {clocks}"

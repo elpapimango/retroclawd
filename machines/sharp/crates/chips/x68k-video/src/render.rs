@@ -16,6 +16,8 @@ pub(super) struct Rows {
     behind: Vec<u32>,
     sprite: Vec<u32>,
     codes: Vec<u8>,
+    /// The colour code and the priority of the sprites' dots.
+    sprites: Vec<(u8, u8)>,
 }
 
 impl Default for Rows {
@@ -26,6 +28,7 @@ impl Default for Rows {
             behind: vec![0; MAX_WIDTH],
             sprite: vec![0; MAX_WIDTH],
             codes: vec![0; MAX_WIDTH],
+            sprites: vec![(0, 0); MAX_WIDTH],
         }
     }
 }
@@ -220,7 +223,7 @@ impl Video {
     fn graphic_row(&self, y: usize, width: usize, rows: &mut Rows) {
         let on = self.control[2];
         let exon = on & 0x1000 != 0;
-        let by_colour = on & 0x0400 != 0;
+        let by_colour = on & 0x0400 == 0;
         rows.graphic[..width].fill(0);
         rows.behind[..width].fill(0);
         let mut dots = [0u16; MAX_WIDTH];
@@ -264,7 +267,8 @@ impl Video {
                     }
                     self.dots(y, page..page + step, dots);
                     for (x, &c) in dots.iter().enumerate() {
-                        if c == 0 {
+                        // with the area in the code's lowest bit, code 1 is code 0 of the chosen area: clear (fact V11)
+                        if c == 0 || first && exon && !by_colour && c == 1 {
                             continue;
                         }
                         let g = &mut rows.graphic[x];
@@ -330,6 +334,8 @@ impl Video {
         let wide = res & 3 != 0;
         let codes = &mut rows.codes[..width];
         codes.fill(0);
+        let sprites = &mut rows.sprites[..width];
+        sprites.fill((0, 0));
         let mut on_line = [(0u8, 0u16); 32];
         let mut count = 0;
         for (n, s) in self.sprites.as_chunks::<4>().0.iter().enumerate() {
@@ -342,17 +348,26 @@ impl Video {
                 count += 1;
             }
         }
-        let on_line = &on_line[..count];
+        // the sprites meet each other first, the lower number in front; only the dot that wins has its priority compared with the
+        // backgrounds' (fact S6)
+        self.paint_sprites(&on_line[..count], dx, sprites);
+        let put = |level: u8, codes: &mut [u8]| {
+            for (o, &(c, l)) in codes.iter_mut().zip(sprites.iter()) {
+                if l == level {
+                    *o = c;
+                }
+            }
+        };
         let control = self.bg[4];
-        self.paint_sprites(on_line, 1, dx, codes);
+        put(1, codes);
         if control & 8 != 0 && !wide {
             self.paint_background(y, control >> 4 & 3, self.bg[2], self.bg[3], dx, wide, codes);
         }
-        self.paint_sprites(on_line, 2, dx, codes);
+        put(2, codes);
         if control & 1 != 0 {
             self.paint_background(y, control >> 1 & 3, self.bg[0], self.bg[1], dx, wide, codes);
         }
-        self.paint_sprites(on_line, 3, dx, codes);
+        put(3, codes);
         for (o, &c) in rows.sprite.iter_mut().zip(codes.iter()) {
             *o = if c == 0 {
                 0
@@ -362,12 +377,11 @@ impl Video {
         }
     }
 
-    fn paint_sprites(&self, on_line: &[(u8, u16)], level: u16, dx: i32, codes: &mut [u8]) {
+    /// The colour code and the priority of the sprites' dots of a line; priority 0 is no dot.
+    fn paint_sprites(&self, on_line: &[(u8, u16)], dx: i32, out: &mut [(u8, u8)]) {
         for &(n, row) in on_line.iter().rev() {
             let s = &self.sprites[4 * usize::from(n)..][..4];
-            if s[3] & 3 != level {
-                continue;
-            }
+            let level = (s[3] & 3) as u8;
             let row = if s[2] & 0x8000 != 0 { 15 - row } else { row };
             let at = usize::from(s[2] & 0xFF) * 64 + 2 * usize::from(row);
             // the left half's rows come first, then the right half's
@@ -390,9 +404,9 @@ impl Video {
                 };
                 let c = (dots >> shift & 15) as u8;
                 if c != 0
-                    && let Some(o) = usize::try_from(x).ok().and_then(|x| codes.get_mut(x))
+                    && let Some(o) = usize::try_from(x).ok().and_then(|x| out.get_mut(x))
                 {
-                    *o = block | c;
+                    *o = (block | c, level);
                 }
             }
         }

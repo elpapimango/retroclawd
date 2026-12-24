@@ -281,10 +281,13 @@ fn profile_for(model: Model) -> MachineProfile {
             Some(DebugValue::U64(RTC_DEFAULT)),
             "The clock's start time, Unix seconds (default 2000-01-01 00:00:00)",
         ),
-        adapter_api::ExecutionMode::option(
-            "accurate (the default): wait states, and the X68030's cache; fast: neither",
-        ),
     ]);
+    // the X68030 is timed one way only
+    if model == Model::X68000 {
+        options.push(adapter_api::ExecutionMode::option(
+            "accurate (the default): with the wait states; fast: without",
+        ));
+    }
     MachineProfile {
         machine_id: id_of(model).to_string(),
         display_name: match model {
@@ -353,6 +356,8 @@ fn metadata_for(m: &X68000) -> MachineMetadata {
             "Runs Human68k and boots floppy disks (XDF, DIM, D88); no hard disk".to_string(),
         ],
         frame_rate: (m.clock_hz(), m.frame_clocks()),
+        audio_channels: 2,
+        audio_sample_rate: machine::AUDIO_SAMPLE_RATE,
         ..MachineMetadata::default()
     }
 }
@@ -819,10 +824,8 @@ fn adapter_step_frame(i: MachineInstanceHandle) -> (u32, bool) {
         let Ok(mut st) = lock() else {
             return (0, false);
         };
-        // a stopped machine still advances the host's clock, so that a stalled run is not a busy loop
         st.instances.get_mut(&i).map_or((0, false), |r| {
-            let clocks = r.machine.step().max(4);
-            (clocks, r.machine.take_frame_end())
+            (r.machine.step(), r.machine.take_frame_end())
         })
     })
 }
