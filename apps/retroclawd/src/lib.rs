@@ -2434,68 +2434,6 @@ fn resolve_app_settings(
     })
 }
 
-#[cfg(test)]
-mod mouse_tests {
-    use super::*;
-
-    #[test]
-    fn only_a_machine_with_a_mouse_captures_it() {
-        let none = HashMap::new();
-        for id in ["atari-st", "atari-mega-st", "atari-ste", "amiga-1200"] {
-            assert!(uses_mouse(id, &none), "{id}");
-        }
-        for id in ["atari-800", "sega-genesis", "commodore-c64"] {
-            assert!(!uses_mouse(id, &none), "{id}");
-        }
-        let option = |key: &str, value: DebugValue| HashMap::from([(key.to_string(), value)]);
-        let text = |v: &str| DebugValue::Text(v.to_string());
-        assert!(uses_mouse(
-            "commodore-c64",
-            &option("mouse", text("1351-port1"))
-        ));
-        assert!(!uses_mouse("commodore-c64", &option("mouse", text("off"))));
-        assert!(uses_mouse("sega-genesis", &option("port1", text("mouse"))));
-        assert!(uses_mouse(
-            "amstrad-cpc6128",
-            &option("amx_mouse", DebugValue::Bool(true))
-        ));
-    }
-}
-
-#[cfg(test)]
-mod value_name_tests {
-    use super::*;
-
-    #[test]
-    fn every_option_names_its_value() {
-        let cmd = <CommonArgs as clap::CommandFactory>::command();
-        for arg in cmd
-            .get_arguments()
-            .filter(|a| a.get_action().takes_values())
-        {
-            let named = arg.get_value_names().is_some() || !arg.get_possible_values().is_empty();
-            assert!(named, "--{} has no value name", arg.get_id());
-        }
-    }
-
-    #[test]
-    fn machine_option_hints_use_the_same_words_as_the_global_options() {
-        assert_eq!(machine_option_value_hint(&MachineOptionKind::File), "FILE");
-        assert_eq!(
-            machine_option_value_hint(&MachineOptionKind::Bool),
-            "true|false"
-        );
-        let set = MachineOptionKind::FileSet {
-            min_index: 1,
-            max_index: 15,
-        };
-        assert_eq!(
-            machine_option_value_hint(&set),
-            "N=FILE, N=1-15, repeatable"
-        );
-    }
-}
-
 /// One line of the machine list: the id and, when it has any, the other names it answers to.
 fn listing_line(id: &str) -> String {
     match app_config::names_of(id).as_slice() {
@@ -5641,5 +5579,67 @@ mod tests {
             None
         );
         std::fs::remove_dir_all(&dir).ok();
+    }
+}
+
+#[cfg(test)]
+mod mouse_tests {
+    use super::*;
+
+    #[test]
+    fn only_a_machine_with_a_mouse_captures_it() {
+        let none = HashMap::new();
+        for id in ["atari-st", "atari-mega-st", "atari-ste", "amiga-1200"] {
+            assert!(uses_mouse(id, &none), "{id}");
+        }
+        for id in ["atari-800", "sega-genesis", "commodore-c64"] {
+            assert!(!uses_mouse(id, &none), "{id}");
+        }
+        let option = |key: &str, value: DebugValue| HashMap::from([(key.to_string(), value)]);
+        let text = |v: &str| DebugValue::Text(v.to_string());
+        assert!(uses_mouse(
+            "commodore-c64",
+            &option("mouse", text("1351-port1"))
+        ));
+        assert!(!uses_mouse("commodore-c64", &option("mouse", text("off"))));
+        assert!(uses_mouse("sega-genesis", &option("port1", text("mouse"))));
+        assert!(uses_mouse(
+            "amstrad-cpc6128",
+            &option("amx_mouse", DebugValue::Bool(true))
+        ));
+    }
+}
+
+#[cfg(test)]
+mod value_name_tests {
+    use super::*;
+
+    #[test]
+    fn every_option_names_its_value() {
+        let cmd = <CommonArgs as clap::CommandFactory>::command();
+        for arg in cmd
+            .get_arguments()
+            .filter(|a| a.get_action().takes_values())
+        {
+            let named = arg.get_value_names().is_some() || !arg.get_possible_values().is_empty();
+            assert!(named, "--{} has no value name", arg.get_id());
+        }
+    }
+
+    #[test]
+    fn machine_option_hints_use_the_same_words_as_the_global_options() {
+        assert_eq!(machine_option_value_hint(&MachineOptionKind::File), "FILE");
+        assert_eq!(
+            machine_option_value_hint(&MachineOptionKind::Bool),
+            "true|false"
+        );
+        let set = MachineOptionKind::FileSet {
+            min_index: 1,
+            max_index: 15,
+        };
+        assert_eq!(
+            machine_option_value_hint(&set),
+            "N=FILE, N=1-15, repeatable"
+        );
     }
 }
