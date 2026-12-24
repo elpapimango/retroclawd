@@ -522,6 +522,8 @@ impl Bus {
                 Some(self.z80.read_bus_request(self.now))
             }
             0xA1_1200 => Some(self.z80.read_reset()),
+            // the cartridge registers read 0 (fact M11b)
+            0xA1_30F0..=0xA1_30FF => Some(0),
             0xA1_0000..=0xA1_001F => Some(self.io.read(((addr >> 1) & 0xF) as usize, self.now)),
             0xE0_0000..=0xFF_FFFF => Some(self.ram[(addr & 0xFFFF) as usize]),
             _ => None,

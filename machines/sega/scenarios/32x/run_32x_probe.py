@@ -8,7 +8,7 @@ longs the master sends in work RAM from $FF0000. The results of each emulator ar
 The cartridge needs Sega's initial program ($3F0-$7FF), which the BIOS checks: it is read from a cartridge of the owner's
 (RC_32X_DONOR, default the first *.32x in software/32x) and, like everything built here, never committed. MAME needs its three
 BIOS files in software/32x/mame/32x, PicoDrive in software/32x/bios.
-Paths: RCASM, RC_MAME, RC_ORACLE_CORES, RC_SEGA_SOFTWARE, RETROCLAWD_BIN."""
+Paths: RCASM, RC_MAME, RC_ORACLE_CORES, RC_SEGA_SOFTWARE, RETROCLAWD_BIN (or RC_32X_PROBE, the example of the sega32x crate)."""
 import argparse
 import os
 import re
@@ -26,6 +26,7 @@ RCASM = os.environ.get("RCASM", "rcasm")
 MAME = Path(os.environ.get("RC_MAME", r"C:\Users\matti\Workspace\Emulators\Mame"))
 CORES = Path(os.environ.get("RC_ORACLE_CORES", r"C:\Users\matti\Workspace\Emulators\RetroArch-Win64\cores"))
 RCDD = os.environ.get("RETROCLAWD_BIN", str(REPO / "target" / "release" / "rcdd.exe"))
+QUICK = os.environ.get("RC_32X_PROBE")  # the crate's own example `probe`, which builds in seconds
 SDRAM_SOURCE = 0x20000  # where the SH-2 programs stand in the cartridge
 
 
@@ -55,7 +56,7 @@ def build(name, work):
     main = work / f"{name}_main.s"
     tail = own.read_text() if own.exists() else "setup:  rts\nfinish: rts\n"
     main.write_text((HERE / "main_copy.s").read_text() + tail)
-    code, _ = assemble("68000", main, work / f"{name}_main.bin")
+    code, _ = assemble("68000", with_includes(main, work), work / f"{name}_main.bin")
     sh2 += bytes(-len(sh2) % 4)
     rom = bytearray(b"\xFF" * 0x80000)
     rom[0:8] = struct.pack(">II", 0x01000000, 0x3F0)
@@ -113,6 +114,10 @@ def pico(rom, frames, work):
 def ours(rom, frames, work):
     out = work / "ours.ram"
     bios = SOFT / "bios"
+    if QUICK:
+        subprocess.run([QUICK, str(rom), "--bios", str(bios), "--frames", str(frames), "--out", str(work / "ours"), "--ram", str(out)],
+                       check=True)
+        return out.read_bytes()
     subprocess.run([RCDD, "sega-32x", "--rom", str(rom), "--headless", "--frames", str(frames), "--rom-bios-68k",
                     str(bios / "32X_G_BIOS.BIN"), "--rom-bios-master", str(bios / "32X_M_BIOS.BIN"), "--rom-bios-slave",
                     str(bios / "32X_S_BIOS.BIN"), "--dump-memory", "main@0xFF0000:0x10000", "--dump-memory-out", str(out)],
@@ -144,8 +149,10 @@ if __name__ == "__main__":
         res[k], done = words(ram)
         print(f"{k}: {len(res[k])} longs, {'complete' if done else 'NOT FINISHED'}")
         (work / f"{a.name}.{k}.txt").write_text("\n".join(f"{v:08X}" for v in res[k]) + "\n")
+    made = work / f"{a.name}s.inc"
+    names = re.findall(r"^;#(.*)", made.read_text(), re.M) if made.exists() else []
     top = max(map(len, res.values()))
     for i in range(top):
         row = [r[i] if i < len(r) else None for r in res.values()]
         if a.all or len(set(row)) > 1:
-            print(f"{i:4}", *("--------" if v is None else f"{v:08X}" for v in row))
+            print(f"{names[i] if i < len(names) else i:42}", *("--------" if v is None else f"{v:08X}" for v in row))

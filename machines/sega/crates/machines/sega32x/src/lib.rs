@@ -7,12 +7,14 @@
 //! of the master clock, and everything here counts in it.
 
 mod hardware;
+mod idle;
 pub mod pwm;
 pub mod video;
 
 use genesis::m68k::Size;
 use genesis::{Cart, Config, Expansion, Genesis};
 use hardware::{Hardware, Port};
+use idle::Wait;
 use serde::{Deserialize, Serialize};
 use sh2::Cpu;
 use std::any::Any;
@@ -27,6 +29,8 @@ pub const SDRAM_SIZE: usize = 0x4_0000;
 
 /// SH-2 clocks the two processors may stay behind the 68000 when it does not look.
 const SLICE: u64 = 512;
+/// Clocks one of them runs in one go while the other only waits.
+const TURN: u64 = 32;
 
 #[derive(Clone)]
 pub struct Bios {
@@ -60,6 +64,7 @@ impl Bios {
 #[derive(Clone)]
 pub struct Sega32x {
     pub cpus: [Cpu; 2],
+    wait: [Wait; 2],
     hw: Hardware,
     /// The clock both processors have reached.
     done: u64,
@@ -72,6 +77,7 @@ pub struct Sega32x {
 struct Saved {
     bios: [u32; 3],
     cpus: [Cpu; 2],
+    wait: [Wait; 2],
     hw: Hardware,
     done: u64,
 }
@@ -87,9 +93,10 @@ impl Sega32x {
         bios.check()?;
         Ok(Self {
             cpus: [Cpu::new(false), Cpu::new(true)],
+            wait: Default::default(),
             hw: Hardware::new(bios, pal, exact),
             done: 0,
-            slack: if exact { 8 } else { 48 },
+            slack: if exact { 16 } else { 48 },
         })
     }
 
@@ -100,8 +107,9 @@ impl Sega32x {
             let limit = target.min(event).max(self.done);
             self.run_cpus(limit, cart);
             self.done = limit;
-            if limit == event {
+            if event <= limit {
                 self.hw.event();
+                self.registers_changed();
             }
         }
     }
@@ -114,18 +122,62 @@ impl Sega32x {
             }
         }
         loop {
-            let i = usize::from(self.cpus[1].t < self.cpus[0].t);
+            // a parked processor is wherever the other one needs it to be
+            let i = match (self.wait[0].parked(), self.wait[1].parked()) {
+                (true, true) => return,
+                (true, false) => 1,
+                (false, true) => 0,
+                _ => usize::from(self.cpus[1].t < self.cpus[0].t),
+            };
             if self.cpus[i].t >= limit || self.hw.stopped() {
                 return;
             }
-            let until = limit.min(self.cpus[i ^ 1].t + self.slack);
+            let other = i ^ 1;
+            let load = self.wait[other].load();
+            self.hw.other_parked = load.is_some();
+            let until = match load {
+                Some(load) => {
+                    self.hw.load = load;
+                    limit
+                }
+                None => limit.min(self.cpus[other].t + self.slack),
+            };
             let mut port = Port {
                 hw: &mut self.hw,
                 cart,
                 cpu: i,
+                seen: &mut self.wait[i].seen,
             };
+            // a turn is short enough for `Wait` to see a loop close
+            let until = until.min(port.hw.limit.min(self.cpus[i].t + TURN));
             self.cpus[i].run_until(&mut port, until);
+            if !self.hw.stalled[i] {
+                self.wait[i].look(&self.cpus[i]);
+            }
+            if let Some((place, now)) = self.hw.changed.take() {
+                self.wait[other].changed(&mut self.cpus[other], place, now);
+                if place == idle::place(0x4000) {
+                    self.interrupt(now);
+                }
+            }
         }
+    }
+
+    /// Lets a parked processor go on that an interrupt has come for.
+    fn interrupt(&mut self, now: u64) {
+        for i in 0..2 {
+            if self.wait[i].parked() && u32::from(self.hw.level(i)) > self.cpus[i].sr() >> 4 & 15 {
+                self.wait[i].interrupt(&mut self.cpus[i], now);
+            }
+        }
+    }
+
+    /// The registers show something else from clock `done` on.
+    fn registers_changed(&mut self) {
+        for i in 0..2 {
+            self.wait[i].registers_changed(&mut self.cpus[i], self.done);
+        }
+        self.interrupt(self.done);
     }
 
     fn sync_to(&mut self, now: u64, cart: &mut Cart) {
@@ -138,12 +190,14 @@ impl Sega32x {
             return;
         }
         for i in 0..2 {
+            self.wait[i] = Wait::default();
             self.cpus[i] = Cpu::new(i == 1);
             self.cpus[i].t = self.done;
             let mut port = Port {
                 hw: &mut self.hw,
                 cart,
                 cpu: i,
+                seen: &mut self.wait[i].seen,
             };
             self.cpus[i].reset(&mut port);
         }
@@ -238,6 +292,9 @@ impl Expansion for Sega32x {
             }
         };
         self.apply_reset(cart);
+        if hardware::shared(addr) {
+            self.registers_changed();
+        }
         ok
     }
 
@@ -316,6 +373,7 @@ impl Expansion for Sega32x {
         let saved = Saved {
             bios: self.hw.bios.crcs(),
             cpus: self.cpus.clone(),
+            wait: self.wait.clone(),
             hw: self.hw.clone(),
             done: self.done,
         };
@@ -338,11 +396,15 @@ impl Expansion for Sega32x {
         if saved.done > clocks(now).saturating_add(SLICE) {
             return Err("the 32X state has its clocks out of order".to_string());
         }
-        if !saved.cpus.iter().all(Cpu::is_consistent) || !saved.hw.is_consistent(saved.done) {
+        if !saved.cpus.iter().all(Cpu::is_consistent)
+            || !saved.wait.iter().all(Wait::is_consistent)
+            || !saved.hw.is_consistent(saved.done)
+        {
             return Err("the 32X state is damaged".to_string());
         }
         saved.hw.take_fixed_parts(&self.hw)?;
         self.cpus = saved.cpus;
+        self.wait = saved.wait;
         self.hw = saved.hw;
         self.done = saved.done;
         Ok(())

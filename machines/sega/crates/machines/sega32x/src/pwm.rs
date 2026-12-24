@@ -72,7 +72,8 @@ impl Pwm {
     }
 
     fn on(&self) -> bool {
-        self.control & 0x0F != 0
+        // a cycle of 1 leaves no length to count (fact X42)
+        self.control & 0x0F != 0 && self.cycle != 1
     }
 
     /// Clocks from one pulse to the next (fact X42).
@@ -109,8 +110,8 @@ impl Pwm {
             0x2 => self.cycle,
             0x4 => state(0),
             0x6 => state(1),
-            // the mono register shows both queues: full when one is, empty when both are
-            0x8 => (state(0) | state(1)) & FULL | state(0) & state(1) & EMPTY,
+            // the mono register shows what both queues are
+            0x8 => state(0) & state(1),
             _ => 0,
         }
     }
@@ -120,17 +121,14 @@ impl Pwm {
         let put = |old: u16, keep: u16| old & !(mask & keep) | value & mask & keep;
         match offset & !1 {
             0x0 => {
-                let was_on = self.on();
                 self.control = put(self.control, if sh2 { 0x0F8F } else { 0x000F });
-                if !was_on && self.on() {
-                    self.timer = self.interval();
-                    self.next = Some(now + self.period());
-                } else if !self.on() {
-                    self.next = None;
-                }
+                self.start(now);
                 self.set_level(now);
             }
-            0x2 => self.cycle = put(self.cycle, 0xFFF),
+            0x2 => {
+                self.cycle = put(self.cycle, 0xFFF);
+                self.start(now);
+            }
             0x4 => self.push(0, value),
             0x6 => self.push(1, value),
             0x8 => {
@@ -138,6 +136,16 @@ impl Pwm {
                 self.push(1, value);
             }
             _ => {}
+        }
+    }
+
+    /// The counter starts and stops with the channels.
+    fn start(&mut self, now: u64) {
+        if !self.on() {
+            self.next = None;
+        } else if self.next.is_none() {
+            self.timer = self.interval();
+            self.next = Some(now + self.period());
         }
     }
 

@@ -88,6 +88,27 @@ fn main() {
     show(&m);
     let bytes: Vec<u8> = audio.iter().flat_map(|s| s.to_le_bytes()).collect();
     fs::write(format!("{out}.f32"), bytes).expect("the sound");
+    // instructions of an SH-2: CPU:ADDRESS:COUNT
+    for at in value("--dis")
+        .unwrap_or("")
+        .split(',')
+        .filter(|a| !a.is_empty())
+    {
+        let part: Vec<&str> = at.split(':').collect();
+        let cpu = part[0].parse().expect("0 or 1");
+        let start = u32::from_str_radix(part[1], 16).expect("an address");
+        let e = m.bus().expansion().expect("the 32X");
+        let x = e.as_any().downcast_ref::<Sega32x>().expect("the 32X");
+        for a in (0..part[2].parse().expect("a count")).map(|i| start + 2 * i) {
+            let code = [a, a + 1].map(|a| x.peek_sh2(cpu, a, &m.bus().cart));
+            println!(
+                "{a:08X} {:02X}{:02X} {}",
+                code[0],
+                code[1],
+                sega32x::sh2::disassemble::disassemble(&code, a).0
+            );
+        }
+    }
     if let Some(file) = value("--ram") {
         let ram: Vec<u8> = (0..0x1_0000)
             .map(|a| m.read_memory(0xFF_0000 + a))

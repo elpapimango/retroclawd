@@ -1,6 +1,7 @@
 //! What the three processors share: the memories, the registers of both sides, the interrupts, the queue from the 68000 and the
 //! scheduler of the lines and pulses. Clocks are SH-2 clocks.
 
+use crate::idle::{Seen, place};
 use crate::pwm::Pwm;
 use crate::video::{FRAME_SIZE, Video};
 use crate::{Bios, SDRAM_SIZE};
@@ -109,6 +110,8 @@ pub struct Hardware {
 
     mask: [u8; 2],
     pending: [u8; 2],
+    /// What `find_level` gives, for every instruction to ask.
+    level: [u8; 2],
     /// H interrupts in the vertical blank as well.
     hen: bool,
     h_interval: u8,
@@ -123,6 +126,12 @@ pub struct Hardware {
 
     /// The last access of the shared bus.
     bus: (u64, u64),
+    /// The place the running processor changed that the parked other one may look at, and when.
+    pub changed: Option<(u32, u64)>,
+    pub other_parked: bool,
+    /// How much a parked processor's loop slows the running one (`Wait::load`), and the part of a clock left over.
+    pub load: (u64, u64),
+    load_rest: u64,
     /// The SH-2 waits for a cartridge the 68000 has taken.
     pub stalled: [bool; 2],
     pub start_cpus: bool,
@@ -174,6 +183,7 @@ impl Hardware {
             ready: 0,
             mask: [0; 2],
             pending: [0; 2],
+            level: [0; 2],
             hen: false,
             h_interval: 0,
             h_counter: 0,
@@ -183,6 +193,10 @@ impl Hardware {
             line_base: 0,
             line_event: LineEvent::PaletteOpens,
             bus: (0, 0),
+            changed: None,
+            other_parked: false,
+            load: (0, 1),
+            load_rest: 0,
             stalled: [false; 2],
             start_cpus: false,
             limit: 0,
@@ -211,6 +225,8 @@ impl Hardware {
             && self.bank < 4
             && self.line < lines(self.pal)
             && self.line_base < u64::MAX / 8
+            && self.load.1 > 0
+            && [0, 1].map(|i| self.find_level(i)) == self.level
             && self.next_event().saturating_add(LINE_CLOCKS) >= now
     }
 
@@ -332,9 +348,10 @@ impl Hardware {
         for (p, m) in self.pending.iter_mut().zip(self.mask) {
             *p |= source & m;
         }
+        self.set_levels();
     }
 
-    fn level(&self, cpu: usize) -> u8 {
+    fn find_level(&self, cpu: usize) -> u8 {
         let active = self.pending[cpu] & (self.mask[cpu] | VRES);
         if active == 0 {
             return 0;
@@ -343,6 +360,15 @@ impl Hardware {
             .iter()
             .find(|(source, _)| active & source != 0)
             .map_or(0, |&(_, level)| level)
+    }
+
+    /// The interrupt level a processor sees. Everything that changes `pending` or `mask` calls `set_levels`.
+    pub fn level(&self, cpu: usize) -> u8 {
+        self.level[cpu]
+    }
+
+    fn set_levels(&mut self) {
+        self.level = [self.find_level(0), self.find_level(1)];
     }
 
     // ---- the queue from the 68000 ----
@@ -375,12 +401,8 @@ impl Hardware {
             Side::M68k => None,
         };
         Some(match offset {
-            0x100..0x110 => {
-                if self.fm != sh2.is_some() {
-                    return Some(0);
-                }
-                return self.video.read_register(offset & 0xF, now);
-            }
+            // the access right does not matter for reading them (fact X21)
+            0x100..0x110 => return self.video.read_register(offset & 0xF, now),
             0x200..0x400 => {
                 if self.fm != sh2.is_some() {
                     return Some(0);
@@ -485,6 +507,7 @@ impl Hardware {
                     for (cpu, p) in self.pending.iter_mut().enumerate() {
                         *p = *p & !CMD | if value >> cpu & 1 != 0 { CMD } else { 0 };
                     }
+                    self.set_levels();
                 }
             }
             0x04 => {
@@ -539,6 +562,7 @@ impl Hardware {
                 if mask & 0xFF != 0 {
                     self.hen = value & 0x80 != 0;
                     self.mask[cpu] = (value & 0xF) as u8;
+                    self.set_levels();
                 }
                 return true;
             }
@@ -563,6 +587,7 @@ impl Hardware {
             _ => return self.write_shared(Side::Sh2(cpu), offset, value, mask, now),
         };
         self.pending[cpu] &= !clear;
+        self.set_levels();
         true
     }
 
@@ -571,7 +596,7 @@ impl Hardware {
     /// The address in the cartridge behind an address of the 68000, where the 32X shows it.
     fn cart_address(&self, addr: u32) -> Option<u32> {
         match addr {
-            0x100..0x40_0000 if self.rv => Some(addr),
+            0x100..0x40_0000 => Some(addr),
             0x88_0000..0x90_0000 => Some(addr - 0x88_0000),
             0x90_0000..0xA0_0000 => Some((addr - 0x90_0000) | (u32::from(self.bank) << 20)),
             _ => None,
@@ -586,7 +611,6 @@ impl Hardware {
         Some(match addr {
             0x70 | 0x72 => self.hint_vector[(addr >> 1 & 1) as usize],
             0..0x100 => word(&self.bios.m68k, addr as usize),
-            0x100..0x40_0000 => 0xFFFF,
             0x84_0000..0x88_0000 if self.fm => 0,
             0x84_0000..0x88_0000 => self.video.read_frame(addr),
             0xA1_30EC => 0x4D41,
@@ -651,13 +675,22 @@ impl Hardware {
     // ---- the SH-2s' map ----
 
     /// The clocks at which an access that asks for the bus at `now` and holds it `length` begins and ends.
-    fn take_bus(&mut self, now: u64, length: u64) -> u64 {
+    fn take_bus(&mut self, now: u64, length: u64, seen: &mut Seen) -> u64 {
+        if !self.exact {
+            return now + length;
+        }
+        seen.bus(length);
         // the other processor has it
-        let start = if self.exact && (self.bus.0..self.bus.1).contains(&now) {
+        let mut start = if (self.bus.0..self.bus.1).contains(&now) {
             self.bus.1
         } else {
             now
         };
+        if self.other_parked {
+            self.load_rest += self.load.0;
+            start += self.load_rest / self.load.1;
+            self.load_rest %= self.load.1;
+        }
         self.bus = (start, start + length);
         start + length
     }
@@ -751,15 +784,26 @@ pub struct Port<'a> {
     pub hw: &'a mut Hardware,
     pub cart: &'a mut Cart,
     pub cpu: usize,
+    /// What the processor reads, for `idle`.
+    pub seen: &'a mut Seen,
 }
 
 impl Port<'_> {
+    /// This processor changes something the other may wait for.
+    #[inline]
+    fn change(&mut self, addr: u32, now: u64) {
+        if self.hw.other_parked && self.hw.changed.is_none() {
+            self.hw.changed = Some((place(addr), now));
+        }
+    }
+
     /// Reads a word from anything but the memories.
     fn read_word(&mut self, addr: u32, now: u64) -> u16 {
         let hw = &mut *self.hw;
         let offset = addr & 0x3FE;
         if offset == 0x12 {
-            return hw.unqueue_word();
+            self.change(addr, now);
+            return self.hw.unqueue_word();
         }
         match hw.peek_register(Side::Sh2(self.cpu), offset, now) {
             Some(v) => v,
@@ -773,11 +817,11 @@ impl Port<'_> {
     /// The clock at which `words` accesses to the register or palette at `addr` are over.
     fn register_time(&mut self, addr: u32, words: u64, now: u64) -> u64 {
         match addr & 0x3FF {
-            0..0x100 => self.hw.take_bus(now, SYSTEM_REGISTER * words),
-            0x100..0x200 => self.hw.take_bus(now, VIDEO_ACCESS * words),
+            0..0x100 => self.hw.take_bus(now, SYSTEM_REGISTER * words, self.seen),
+            0x100..0x200 => self.hw.take_bus(now, VIDEO_ACCESS * words, self.seen),
             _ => {
                 let free = self.hw.palette_wait(now);
-                self.hw.take_bus(free, VIDEO_ACCESS * words)
+                self.hw.take_bus(free, VIDEO_ACCESS * words, self.seen)
             }
         }
     }
@@ -788,7 +832,7 @@ impl Port<'_> {
             self.hw.stalled[self.cpu] = true;
             return self.hw.limit.max(now + 1);
         }
-        self.hw.take_bus(now, CART * words)
+        self.hw.take_bus(now, CART * words, self.seen)
     }
 }
 
@@ -808,11 +852,12 @@ fn fetch(data: &[u8], addr: u32, size: Size) -> u32 {
 
 impl sh2::Bus for Port<'_> {
     fn read(&mut self, addr: u32, size: Size, now: u64) -> (u32, u64) {
+        self.seen.read(addr);
         let n = words(size);
         match addr {
             0x0600_0000..0x0604_0000 => (
                 fetch(&self.hw.sdram, addr, size),
-                self.hw.take_bus(now, SDRAM_READ),
+                self.hw.take_bus(now, SDRAM_READ, self.seen),
             ),
             0x0200_0000..0x0240_0000 => {
                 let v = (0..size.bytes()).fold(0, |v, i| {
@@ -822,7 +867,7 @@ impl sh2::Bus for Port<'_> {
             }
             0x0400_0000..0x0404_0000 => {
                 let start = self.hw.video.frame_free_at(now);
-                let end = self.hw.take_bus(start, VIDEO_ACCESS * n);
+                let end = self.hw.take_bus(start, VIDEO_ACCESS * n, self.seen);
                 if !self.hw.fm {
                     return (0, end);
                 }
@@ -836,7 +881,7 @@ impl sh2::Bus for Port<'_> {
             }
             0..0x4000 => (
                 fetch(self.hw.boot_rom(self.cpu), addr, size),
-                self.hw.take_bus(now, BOOT_ROM * n),
+                self.hw.take_bus(now, BOOT_ROM * n, self.seen),
             ),
             0x4000..0x4400 => {
                 let end = self.register_time(addr, n, now);
@@ -860,6 +905,7 @@ impl sh2::Bus for Port<'_> {
     }
 
     fn write(&mut self, addr: u32, size: Size, value: u32, now: u64) -> u64 {
+        self.change(addr, now);
         let n = words(size);
         // each word with the bits written and its address
         let parts = match size {
@@ -879,7 +925,7 @@ impl sh2::Bus for Port<'_> {
                 let at = addr as usize & (SDRAM_SIZE - 1);
                 let bytes = size.bytes() as usize;
                 self.hw.sdram[at..at + bytes].copy_from_slice(&value.to_be_bytes()[4 - bytes..]);
-                self.hw.take_bus(now, SDRAM_WRITE * n)
+                self.hw.take_bus(now, SDRAM_WRITE * n, self.seen)
             }
             0x0400_0000..0x0404_0000 => {
                 let start = self.hw.video.frame_free_at(now);
@@ -890,7 +936,7 @@ impl sh2::Bus for Port<'_> {
                     }
                     end = self.hw.video.queue_write(end);
                 }
-                self.hw.take_bus(start, end - start)
+                self.hw.take_bus(start, end - start, self.seen)
             }
             0x4000..0x4400 => {
                 let end = self.register_time(addr, n, now);
@@ -921,6 +967,7 @@ impl sh2::Bus for Port<'_> {
 
     fn read_line(&mut self, addr: u32, now: u64) -> ([u32; 4], u64) {
         if let 0x0600_0000..0x0604_0000 = addr {
+            self.seen.read(addr);
             let at = addr as usize & (SDRAM_SIZE - 16);
             let mut line = [0; 4];
             for (v, b) in line
@@ -929,7 +976,7 @@ impl sh2::Bus for Port<'_> {
             {
                 *v = u32::from_be_bytes(*b);
             }
-            return (line, self.hw.take_bus(now, SDRAM_READ));
+            return (line, self.hw.take_bus(now, SDRAM_READ, self.seen));
         }
         let mut line = [0; 4];
         let mut t = now;
@@ -941,6 +988,16 @@ impl sh2::Bus for Port<'_> {
 
     fn irl(&mut self) -> u8 {
         self.hw.level(self.cpu)
+    }
+
+    /// Interrupts come from the lines, the pulses and the 68000: not before the limit.
+    fn alone_until(&mut self) -> u64 {
+        self.hw.limit
+    }
+
+    /// The other processor stopped waiting: it is behind now.
+    fn yields(&mut self) -> bool {
+        self.hw.changed.is_some()
     }
 
     fn dreq(&mut self, channel: usize, _now: u64) -> bool {
