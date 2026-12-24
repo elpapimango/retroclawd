@@ -24,3 +24,6 @@ __pycache__/
 # screenshots and videos made while playing or debugging
 /screenshots/
 /videos/
+
+# battery saves and backup memory written by runs from the repo root
+/saves/
