@@ -13,8 +13,8 @@ Goal: one run produces a bootable, validated, debuggable, benchmarked machine. N
 3. Pin every reference emulator by name, version and file hash in the decisions log.
 4. When our output disagrees with a reference, decide using the test ROM's expected result or the hardware documentation. A reference can be wrong.
 5. Never commit ROMs, firmware, emulator binaries or secrets. Tests read paths from environment variables and skip when they are unset. Commit only hashes and expected outputs.
-6. Order is fixed: shared CPU and format crates, then publish, then the tools, then the machine plugin, then debugging, then the bench.
-7. Publishing is permanent. Dry-run on a clean tree first, and publish only after tests, clippy and fmt pass. Use semver.
+6. Order is fixed: shared CPU and format crates, then their publish dry-run, then the tools, then the machine plugin, then debugging, then the bench.
+7. Publishing is permanent, so a run never publishes. It bumps the version (semver), passes tests, clippy and fmt, does the dry-run on a clean tree and lists the crates that wait for the owner to publish them. Until then the other repos use a changed crate through a local, uncommitted `[patch.crates-io]`.
 8. Debugging lives only in the debug-enabled executable, behind a feature flag. Debug features must not change emulation output when off.
 9. The bench lives in its own tool, runs in release builds only, and uses a fixed workload. Record the machine and build with every result. Never lower a target to pass it.
 10. Each validation stage must pass before the next begins.
@@ -28,7 +28,7 @@ Goal: one run produces a bootable, validated, debuggable, benchmarked machine. N
 1. **Survey.** Read the repo's guidance files, the README and TODO, the closest existing family under the machines directory, and the build and smoke-test scripts. Confirm which shared crate repo is current. Inventory the existing debugger and any existing bench before adding anything. Inventory the input too: list every control the machine exposes (keys, pads, sticks, mouse, console switches) and where each is mapped (the adapter's default keys, `assets/keymaps/`, `assets/controllers/layouts.toml`, the symbolic layout). Mark each one mapped, unmapped or mapped but unused, and flag mappings to controls that do not exist and keys bound twice. Record the result in the input-mapping column of `docs/coverage.md` in retroclawd-tools; if the column is not there yet, add it with a cell for every machine and raise the column count in `crates/rc-common/tests/coverage.rs`, which the coverage test checks.
 2. **Reference harness.** Build a harness that drives a reference emulator through its public interface. It records per-frame video hashes, per-frame audio hashes and memory dumps for a given media file and input script, and can replay that script against our emulator. Check it against a test with a known result before relying on it.
 3. **Crates.** Add or confirm the CPU, chip and format crates the machine needs. Unit-test each, run its instruction test suites. Then run the hash check of rule 14, and after it `cargo publish --dry-run` for each changed crate in dependency order. The dry-run is the only publishing step in a run.
-4. **Tools.** Update the toolchain to the new crate versions so it can assemble, disassemble, package and inspect the new machine's code and media. Add round-trip tests against local media. Point dependencies at published versions. Find the machine's media (disk, tape, snapshot, cartridge, CD, ROM, executable) from its manifests, CLAUDE.md and docs, then check each tool's coverage of it in retroclawd-tools:
+4. **Tools.** Update the toolchain to the new crate versions so it can assemble, disassemble, package and inspect the new machine's code and media. Add round-trip tests against local media. Committed dependencies name published versions only. Find the machine's media (disk, tape, snapshot, cartridge, CD, ROM, executable) from its manifests, CLAUDE.md and docs, then check each tool's coverage of it in retroclawd-tools:
    - `rcb`: a template in `crates/rcb/src/templates.rs`, a hardware kit, and the emulator id in `rcb::machines()`.
    - `rcasm` and `rcdis`: the machine's CPU (and its model or variant).
    - `rcld`: a layout target (`Machine`, `cpu_of`, `can_make` and `emit` in `crates/rcld/src`) for every image the machine loads.
@@ -53,7 +53,7 @@ Goal: one run produces a bootable, validated, debuggable, benchmarked machine. N
 - Reference comparisons are recorded with versions and divergence points.
 - The debug-enabled executable builds, and its debug features do not change output when disabled.
 - The bench runs and its results are recorded against the targets.
-- Every changed crate is published and the tools use the published versions.
+- Every changed crate passes its publish dry-run and is listed in `STATUS.md` as waiting for the owner to publish it.
 - The input mapping matrix is complete: every control of the machine has a status.
 - The hash check of rule 14 has passed for every existing machine.
 - Every hardware-only item is listed as `SKIPPED (hardware-only)` with its reason.
