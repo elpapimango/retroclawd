@@ -1,6 +1,8 @@
 //! The coprocessor on the cartridge, and where each one answers on the SNES bus.
 
-use crate::{gsu, gsu::Gsu, sa1, sa1::Sa1, upd7725::Dsp};
+use crate::upd7725::Dsp;
+use gsu::Gsu;
+use sa1::Sa1;
 use serde::{Deserialize, Serialize};
 use sfc::{Coprocessor, Mapping, Sfc};
 
