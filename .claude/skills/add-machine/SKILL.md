@@ -54,4 +54,7 @@ Goal: one run produces a bootable, validated, debuggable, benchmarked machine. N
 - The debug-enabled executable builds, and its debug features do not change output when disabled.
 - The bench runs and its results are recorded against the targets.
 - Every changed crate is published and the tools use the published versions.
+- The input mapping matrix is complete: every control of the machine has a status.
+- The hash check of rule 14 has passed for every existing machine.
+- Every hardware-only item is listed as `SKIPPED (hardware-only)` with its reason.
 - The decisions log, bench record and `STATUS.md` are current.
