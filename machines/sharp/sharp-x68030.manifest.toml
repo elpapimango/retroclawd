@@ -1,4 +1,4 @@
-# The Sharp X68030 (68EC030 at 25 MHz, 4 MiB). Neither reference runs it here (MAME's x68030 stops in its self test, PX68k has none), so S1 is
+# The Sharp X68030 (68EC030 at 25 MHz, 4 MiB). Neither reference runs it here (MAME's x68030 wants a SCSI ROM that is not at hand, PX68k has none), so S1 is
 # the picture of the X68000, whose message is the same. Its chips are the X68000's: see sharp-x68000.manifest.toml, also for how to run it.
 machine = "sharp-x68030"
 args = ["--firmware", "auto", "--sram-file", "none"]
@@ -6,7 +6,7 @@ args = ["--firmware", "auto", "--sram-file", "none"]
 [reference]
 emulator = "mame"
 version = "0.289"
-command = "machines/sharp/scenarios/capture_refs.sh"
+command = "machines/sharp/scenarios/capture_refs.sh goldens MAME.EXE RETROARCH_DIR GOLDENS"
 
 [[scenario]]
 id = "S1"

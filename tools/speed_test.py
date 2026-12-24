@@ -27,7 +27,7 @@ CASES = {
         "commodore-vic20", "commodore-c64", "commodore-c128", "sega-cd",
     )},
     "sharp-x68000": ["--sram-file", "none", "--disk", "romm:8871"],
-    "sharp-x68030": ["--sram-file", "none", "--disk", "romm:8871"],
+    "sharp-x68030": ["--sram-file", "none", "--disk", "romm:8815"],
     "amiga-500plus": ["--rom-kickstart", "romm:fw/281"],
     "atari-800": ["--rom-os", f"{ATARI8}/atari800/altirraos_800.rom", "--rom-basic", f"{ATARI8}/atari800/altirra_basic.rom"],
     **{m: ["--rom-os", f"{ATARI8}/atarixl/altirraos_xl.rom", "--rom-basic", f"{ATARI8}/atarixl/altirra_basic.rom"]

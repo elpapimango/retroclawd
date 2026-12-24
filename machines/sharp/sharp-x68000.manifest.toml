@@ -3,15 +3,15 @@
 #   RETROCLAWD_BIN=target/release/rcdd RC_ROMS=machines RC_GOLDENS=<folder> rc-scenarios run machines/sharp/sharp-x68000.manifest.toml
 #
 # The pictures come from MAME where both references agree and from PX68k for the layer scenes, because MAME draws the sprite layer one line
-# higher and takes the 65536-colour palette the other way (docs/x68000-gaps.md). S2, S2J and S2M are our own pictures, looked at: PX68k's
-# frontend types no kana keyboard and MAME's names of the letter keys differ from run to run of its layout.
+# higher and takes the 65536-colour palette the other way (docs/x68000-gaps.md). S2, S2J and S2M are our own pictures, looked at: they
+# check our key names, joystick and mouse, which the references do not share.
 machine = "sharp-x68000"
 args = ["--firmware", "auto", "--sram-file", "none"]
 
 [reference]
 emulator = "mame"
 version = "0.289"
-command = "machines/sharp/scenarios/capture_refs.sh (run_mame.py for MAME; rctools/scripts/libretro_run.py for px68k_libretro)"
+command = "machines/sharp/scenarios/capture_refs.sh goldens MAME.EXE RETROARCH_DIR GOLDENS"
 
 [[scenario]]
 id = "S1"

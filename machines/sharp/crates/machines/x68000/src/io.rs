@@ -80,7 +80,7 @@ impl Bus {
             0xEB_0000..0xEC_0000 => Some(self.video.read_sprite(i >> 1 & 0x7FFF).unwrap_or(0xFFFF)),
             0xED_0000..0xED_4000 => rom(&self.sram, i & 0x3FFE),
             0xF0_0000..0xFC_0000 => rom(&self.cg, i - 0xF0_0000),
-            // the SCSI ROM's place: none is fitted, so nothing answers and the IPL ROM moves on to the next drive (fact R3)
+            // the SCSI ROM's place: none is fitted, so nothing answers and the IPL ROM moves on to the next drive (fact R4)
             0xFC_0000..0xFE_0000 => None,
             0xFE_0000.. => rom(&self.ipl, i & 0x1_FFFE),
             _ => None,

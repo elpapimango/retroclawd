@@ -1,9 +1,29 @@
 #!/usr/bin/env bash
-# Captures MAME's pictures and memory for the comparison set, all cases at once (each is one MAME process, about twice real speed).
+# The reference emulators' pictures.
+#
+#   capture_refs.sh goldens MAME.EXE RETROARCH_DIR GOLDENS
+#       the reference pictures the manifests compare with, into GOLDENS/sharp-x68000 and GOLDENS/sharp-x68030 (3 minutes; build the disks with
+#       build.sh first). S2, S2J and S2M are not made here: they are this program's own pictures, looked at.
+#
+#   Otherwise: MAME's pictures and memory for the comparison set, all cases at once (each is one MAME process, about twice real speed).
 #   capture_refs.sh MAME.EXE OUT [case ...]      cases: boot chour drac fz boot030 (default all)
 # A case whose log ends with "done" is kept and not run again.
 set -u
 cd "$(dirname "$0")/../../.."
+if [ "${1:-}" = goldens ]; then
+  MAME="$2"; RA="$3"; G="$4"; S=machines/sharp/software/scenarios; W=target/x68k/goldens; mkdir -p "$W" "$G/sharp-x68000" "$G/sharp-x68030"
+  px() { local disk="$1"; shift; python rctools/scripts/libretro_run.py "$RA/cores/px68k_libretro.dll" "$S/$disk" --system-dir "$RA/system" "$@" > "$W/$disk.log" 2>&1; }
+  at() { printf -- '--frame-at %s:%s ' "$1" "$W/$2-px68k.png"; }
+  python machines/sharp/scenarios/run_mame.py --mame "$MAME" --roms machines/sharp/roms --timeout 280 --out "$W/boot" --frames 400 --shot 400 > "$W/boot.log" 2>&1 &
+  px sprites.xdf --frames 421 $(at 420 V7-sprite-order) &
+  px layers.xdf --frames 1201 $(at 400 V6-graphics-in-front) $(at 500 V1-sprites-text-graphics) $(at 600 V2-page1-first) \
+    $(at 1000 V3-special-priority) $(at 1100 V4-256-colours) $(at 1200 V5-65536-colours) &
+  wait
+  cp "$W"/V?-*-px68k.png "$G/sharp-x68000/"
+  for m in sharp-x68000 sharp-x68030; do cp "$W/boot/frame_400.png" "$G/$m/S1-boot-mame.png"; done
+  sha256sum "$G"/sharp-x68000/*px68k.png "$G"/sharp-x680?0/S1-boot-mame.png
+  exit
+fi
 MAME="$1"; OUT="$2"; shift 2; [ $# -gt 0 ] || set -- boot chour drac fz boot030
 D=machines/sharp/software/disks; mkdir -p "$OUT"
 shots() { for n in "$@"; do printf -- '--shot %s ' "$n"; done; }
