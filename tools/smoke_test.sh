@@ -42,6 +42,9 @@ BASELINE="$ROOT/tools/smoke/baseline.sha256"
 
 sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
 
+# the results must not depend on the config in your user folder
+export RETROCLAWD_CONFIG_DIR="${RETROCLAWD_CONFIG_DIR:-$ROOT/target/no-config}"
+
 S=machines/sinclair/roms; A=machines/amstrad/roms; C=machines/commodore/roms
 # The C128 wants BASIC low and high as one 32K file.
 if [[ -f $C/c128/basiclo-318018-04.bin ]]; then

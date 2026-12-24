@@ -14,6 +14,7 @@ fn said(exe: &Path, args: &[&str], dir: &Path) -> String {
     let out = Command::new(exe)
         .args(args)
         .current_dir(dir)
+        .env("RETROCLAWD_CONFIG_DIR", dir)
         .output()
         .unwrap();
     String::from_utf8_lossy(&[out.stdout, out.stderr].concat()).into_owned()
@@ -58,4 +59,29 @@ fn a_renamed_program_names_itself() {
     assert_names(&said(&copy, &["--help"], &dir), "myemu [MACHINE] [OPTIONS]");
     // Windows can still hold the file for a moment (virus scanner): it is in the temporary folder either way
     let _ = std::fs::remove_file(copy);
+}
+
+/// `rcd romm platforms` reads the config before it does anything else: a broken one is reported with its path.
+#[test]
+fn the_config_folder_is_read_when_the_current_directory_has_no_config() {
+    let dir = scratch("cwd");
+    let user = scratch("user");
+    std::fs::write(user.join("retroclawd.toml"), "not = [toml").unwrap();
+    let run = |cwd: &Path| {
+        let out = Command::new(rcd())
+            .args(["sinclair-zx81", "--headless", "--frames", "1"])
+            .current_dir(cwd)
+            .env("RETROCLAWD_CONFIG_DIR", &user)
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&[out.stdout, out.stderr].concat()).into_owned()
+    };
+    let said = run(&dir);
+    assert!(said.contains("failed to parse"), "{said}");
+    assert!(said.contains("-user"), "{said}");
+    // a file in the current directory wins
+    std::fs::write(dir.join("retroclawd.toml"), "").unwrap();
+    let said = run(&dir);
+    assert!(!said.contains("failed to parse"), "{said}");
+    std::fs::remove_file(dir.join("retroclawd.toml")).unwrap();
 }
