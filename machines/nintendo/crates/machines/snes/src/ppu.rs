@@ -11,7 +11,7 @@ pub const WIDTH: usize = 256;
 pub const STRIDE: usize = 2 * WIDTH;
 pub const MAX_HEIGHT: usize = 478;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq)]
 struct Px {
     /// 15-bit BGR colour, or 0 with `opaque` false.
     color: u16,
@@ -83,6 +83,21 @@ pub struct Ppu {
     #[serde(skip, default = "empty_line")]
     obj_line: [Px; WIDTH],
 }
+
+/// The bits of a byte spread over eight bytes, bit 7 (the leftmost pixel of a character row) in the lowest one.
+const SPREAD: [u64; 256] = {
+    let mut table = [0u64; 256];
+    let mut v = 0;
+    while v < 256 {
+        let mut bit = 0;
+        while bit < 8 {
+            table[v] |= ((v as u64 >> (7 - bit)) & 1) << (8 * bit);
+            bit += 1;
+        }
+        v += 1;
+    }
+    table
+};
 
 fn empty_bg_lines() -> [[Px; STRIDE]; 4] {
     [[Px::default(); STRIDE]; 4]
@@ -552,8 +567,158 @@ impl Ppu {
         }
     }
 
-    #[allow(clippy::needless_range_loop)]
+    /// Draws one line of a background. The eight pixels of a character row share a map entry and a pattern row, so they are
+    /// worked out together (`cell_row`) and reused until the line leaves the cell. `render_bg_reference` is the plain form.
     fn render_bg(&mut self, bg: usize, y: usize) {
+        let mode = self.mode();
+        // a hi-res tile is always 16 of the narrow pixels wide
+        let hires = self.hires_mode();
+        let columns = if hires { STRIDE } else { WIDTH };
+        let scale = columns / WIDTH;
+        let offset_mode = matches!(mode, 2 | 4 | 6) && bg < 2;
+        // a mosaic block covers both halves of a column, and both fields
+        let block = self.mosaic & (1 << bg) != 0;
+        let (_, my) = self.mosaic_xy(bg, 0, y);
+        // an interlaced hi-res layer has a different row in each field
+        let my = if hires && self.interlace {
+            my * 2 + if block { 0 } else { self.field as usize }
+        } else {
+            my
+        };
+        let hofs = self.bg_hofs[bg] as usize;
+        let vofs = self.bg_vofs[bg] as usize;
+        let mask = 0x400 * scale - 1;
+        let mut line = [Px::default(); STRIDE];
+        if !block && !offset_mode {
+            let py = (my + vofs) & 0x3FF;
+            let mut px = (hofs * scale) & mask;
+            let mut x = 0;
+            while x < columns {
+                let cell = self.cell_row(bg, px >> 3, py);
+                let from = px & 7;
+                let n = (8 - from).min(columns - x);
+                line[x..x + n].copy_from_slice(&cell[from..from + n]);
+                x += n;
+                px = (px + n) & mask;
+            }
+        } else {
+            let mut key = (usize::MAX, 0);
+            let mut cell = [Px::default(); 8];
+            for (x, out) in line.iter_mut().enumerate().take(columns) {
+                let (mx, _) = self.mosaic_xy(bg, x / scale, y);
+                let half = if block { 0 } else { x % scale };
+                let (mut hofs, mut vofs) = (hofs, vofs);
+                if offset_mode {
+                    let col = (mx + (hofs & 7)) / 8;
+                    if col >= 1 {
+                        let (oh, ov) = self.offset_entry(bg, mode, col - 1);
+                        if let Some(h) = oh {
+                            hofs = (hofs & 7) | (h as usize & 0x3F8);
+                        }
+                        if let Some(v) = ov {
+                            vofs = v as usize & 0x3FF;
+                        }
+                    }
+                }
+                let px = ((mx + hofs) * scale + half) & mask;
+                let py = (my + vofs) & 0x3FF;
+                if key != (px >> 3, py) {
+                    key = (px >> 3, py);
+                    cell = self.cell_row(bg, px >> 3, py);
+                }
+                *out = cell[px & 7];
+            }
+        }
+        self.bg_line[bg] = line;
+    }
+
+    /// The eight pixels of row `py` of a background in its eight-pixel column `cx`, flips applied.
+    fn cell_row(&self, bg: usize, cx: usize, py: usize) -> [Px; 8] {
+        let mut out = [Px::default(); 8];
+        let bpp = self.bpp(bg);
+        let mode = self.mode();
+        let big = self.bgmode & (0x10 << bg) != 0;
+        // the tile's size as shifts: in eight-pixel columns and in rows
+        let wide_tile = usize::from(big || self.hires_mode());
+        let tall_tile = 3 + usize::from(big);
+        let sc = self.bgsc[bg];
+        let (wide, tall) = (sc & 1 != 0, sc & 2 != 0);
+        let map_base = ((sc & 0xFC) as usize) << 8;
+        let tx = (cx >> wide_tile) & if wide { 63 } else { 31 };
+        let ty = (py >> tall_tile) & if tall { 63 } else { 31 };
+        // the second screen beside the first, the lower ones after the upper ones
+        let screen = (tx >> 5) + (ty >> 5) * if wide { 2 } else { 1 };
+        let entry = self.vram[(map_base + screen * 0x400 + (ty & 31) * 32 + (tx & 31)) & 0x7FFF];
+        let hflip = entry & 0x4000 != 0;
+        let mut column = cx & wide_tile;
+        if hflip {
+            column ^= wide_tile;
+        }
+        let mut row = py & ((1 << tall_tile) - 1);
+        if entry & 0x8000 != 0 {
+            row = (1 << tall_tile) - 1 - row;
+        }
+        let words_per_tile = match bpp {
+            2 => 8,
+            4 => 16,
+            _ => 32,
+        };
+        let ch = (entry & 0x3FF) as usize + column + (row / 8) * 16;
+        let base = (((self.bgnba[bg] as usize) << 12) + ch * words_per_tile) & 0x7FFF;
+        let mut pixels = self.chr_row(base, row % 8, bpp);
+        if pixels == 0 {
+            return out;
+        }
+        // the leftmost pixel is in the lowest byte
+        if hflip {
+            pixels = pixels.swap_bytes();
+        }
+        let pal = ((entry >> 10) & 7) as usize;
+        let direct = self.cgwsel & 1 != 0 && bpp == 8 && (mode == 3 || mode == 4);
+        let first = match bpp {
+            2 if mode == 0 => bg * 32 + pal * 4,
+            2 => pal * 4,
+            4 => pal * 16,
+            _ => 0,
+        };
+        let prio = ((entry >> 13) & 1) as u8;
+        for (o, c) in out.iter_mut().zip(pixels.to_le_bytes()) {
+            if c == 0 {
+                continue;
+            }
+            let color = if direct {
+                let (c, pal) = (c as u16, pal as u16);
+                ((c & 7) << 2 | (pal & 1) << 1)
+                    | (((c >> 3) & 7) << 2 | ((pal >> 1) & 1) << 1) << 5
+                    | ((c >> 6) << 3 | ((pal >> 2) & 1) << 2) << 10
+            } else {
+                self.cgram[(first + c as usize) & 255]
+            };
+            *o = Px {
+                color,
+                opaque: true,
+                prio,
+                pal: 0,
+            };
+        }
+        out
+    }
+
+    /// The colour numbers of one row of a character, the leftmost pixel in the lowest byte.
+    fn chr_row(&self, base: usize, fy: usize, bpp: u8) -> u64 {
+        let mut c = 0;
+        for plane_pair in 0..usize::from(bpp) / 2 {
+            let w = self.vram[(base + plane_pair * 8 + fy) & 0x7FFF];
+            c |= (SPREAD[usize::from(w & 0xFF)] | SPREAD[usize::from(w >> 8)] << 1)
+                << (plane_pair * 2);
+        }
+        c
+    }
+
+    /// The plain per-pixel form of `render_bg`, kept as the reference the tests compare it with.
+    #[cfg(test)]
+    #[allow(clippy::needless_range_loop)]
+    fn render_bg_reference(&mut self, bg: usize, y: usize) {
         let bpp = self.bpp(bg);
         let mode = self.mode();
         let big = self.bgmode & (0x10 << bg) != 0;
@@ -1115,5 +1280,59 @@ impl Ppu {
             out[2 * x + 1] = right;
         }
         self.store(y, &out);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A small repeatable random number source.
+    struct Random(u64);
+    impl Random {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0
+        }
+    }
+
+    #[test]
+    fn a_background_line_drawn_by_cells_is_the_one_drawn_pixel_by_pixel() {
+        let mut r = Random(0x1234_5678_9ABC_DEF1);
+        let mut p = Ppu::new();
+        for w in p.vram.iter_mut() {
+            *w = r.next() as u16;
+        }
+        for c in p.cgram.iter_mut() {
+            *c = r.next() as u16 & 0x7FFF;
+        }
+        for n in 0..6000 {
+            // every mode with backgrounds of tiles, every tile size, map size and scroll, with and without mosaic
+            p.bgmode = r.next() as u8 & 0xF8 | (n % 7) as u8;
+            p.mosaic = if n % 3 == 0 { r.next() as u8 } else { 0 };
+            p.cgwsel = r.next() as u8;
+            p.interlace = r.next() & 1 != 0;
+            p.field = r.next() & 1 != 0;
+            for bg in 0..4 {
+                p.bgsc[bg] = r.next() as u8;
+                p.bgnba[bg] = r.next() as u8 & 15;
+                p.bg_hofs[bg] = r.next() as u16 & 0x3FF;
+                p.bg_vofs[bg] = r.next() as u16 & 0x3FF;
+            }
+            // some empty tiles too
+            let at = r.next() as usize & 0x7FF0;
+            p.vram[at..at + 16].fill(0);
+            let (bg, y) = (r.next() as usize & 3, 1 + r.next() as usize % 239);
+            p.render_bg(bg, y);
+            let fast = p.bg_line[bg];
+            p.render_bg_reference(bg, y);
+            assert!(
+                fast == p.bg_line[bg],
+                "case {n}: mode {} bg {bg} line {y}",
+                n % 7
+            );
+        }
     }
 }
