@@ -654,6 +654,16 @@ impl Sid {
             self.voices[i].envelope.tick_one_cycle();
         }
 
+        // A filter at rest with nothing routed to it stays at rest: its input and both integrators are zero, so every
+        // term below is zero too. (The sign bit counts: only a positive zero comes out as it went in.)
+        if self.filter_resonance_routing & 7 == 0
+            && self.filter.low.to_bits() == 0
+            && self.filter.band.to_bits() == 0
+        {
+            self.filter_last_hp = 0.0;
+            return;
+        }
+
         // Feed the filter with this cycle's already-updated voice state --
         // real hardware's filter is a continuous analog circuit fed
         // directly by the voices' own (also continuous) current output, so
@@ -751,6 +761,22 @@ impl Sid {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What the short cut in `tick_one_cycle` relies on.
+    #[test]
+    fn a_filter_at_rest_without_input_stays_at_rest_to_the_bit() {
+        for resonance in 0..16 {
+            for cutoff in [0, 1, 1024, 2047] {
+                for model in [SidModel::Mos6581, SidModel::Mos8580] {
+                    let mut filter = Filter::default();
+                    let w0 = cutoff_coefficient(cutoff, model);
+                    let high = filter.tick(0.0, w0, resonance_q_inv(resonance));
+                    let bits = [high, filter.low, filter.band].map(f32::to_bits);
+                    assert_eq!(bits, [0; 3]);
+                }
+            }
+        }
+    }
 
     fn write_voice(sid: &mut Sid, voice: usize, offset: u8, value: u8) {
         sid.write((voice * 7) as u8 + offset, value);
