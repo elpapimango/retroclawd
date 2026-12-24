@@ -186,6 +186,14 @@ def parse_input(path):
     return sorted(steps)
 
 
+class ControllerDescription(ctypes.Structure):
+    _fields_ = [("name", ctypes.c_char_p), ("ident", ctypes.c_uint)]
+
+
+class ControllerInfo(ctypes.Structure):
+    _fields_ = [("types", ctypes.POINTER(ControllerDescription)), ("count", ctypes.c_uint)]
+
+
 class Frontend:
     def __init__(self, core_path, system_dir, options):
         os.add_dll_directory(os.path.dirname(os.path.abspath(core_path)))
@@ -246,7 +254,15 @@ class Frontend:
                 fn = ctypes.cast(data, ctypes.POINTER(ctypes.c_void_p))[0]
                 self.key_cb = KEYBOARD_CB(fn) if fn else None
                 return True
-            if cmd in (ENV_SET_INPUT_DESCRIPTORS, ENV_SET_CONTROLLER_INFO, ENV_SET_GEOMETRY,
+            if cmd == ENV_SET_CONTROLLER_INFO:
+                if os.environ.get('RC_TRACE_ENV'):  # the device ids --device takes, port by port
+                    ports, port = ctypes.cast(data, ctypes.POINTER(ControllerInfo)), 0
+                    while ports[port].types:
+                        for t in ports[port].types[:ports[port].count]:
+                            print('port', port, 'device', t.ident, (t.name or b'').decode(errors='replace'), file=sys.stderr)
+                        port += 1
+                return True
+            if cmd in (ENV_SET_INPUT_DESCRIPTORS, ENV_SET_GEOMETRY,
                        ENV_SET_SYSTEM_AV_INFO, ENV_SET_PERFORMANCE_LEVEL, ENV_SET_SUPPORT_NO_GAME, ENV_SET_ROTATION,
                        ENV_SET_MESSAGE):
                 return True

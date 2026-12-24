@@ -9,6 +9,8 @@ write-log = { path = "../../../../../shared/crates/write-log", optional = true }
 w65c816 = { package = "rc-w65c816", version = "0.1" }
 spc700 = { package = "rc-spc700", version = "0.1" }
 sfc = { package = "rc-sfc", version = "0.1" }
+gsu = { package = "rc-gsu", version = "0.2" }
+sa1 = { package = "rc-sa1", version = "0.2" }
 serde = { version = "1", features = ["derive"] }
 bincode = { version = "2", features = ["serde"] }
 crc32fast = "1"

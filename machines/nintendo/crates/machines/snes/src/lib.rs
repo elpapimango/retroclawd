@@ -6,9 +6,7 @@
 pub mod apu;
 pub mod chip;
 pub mod dsp;
-pub mod gsu;
 pub mod ppu;
-pub mod sa1;
 pub mod state;
 pub mod upd7725;
 

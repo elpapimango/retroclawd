@@ -1,0 +1,10 @@
+# Fixed input for the CD32 bench with Dangerous Streets (RetroPad names, the reference core's: b is the red button): red four times to pass
+# the logos and the title; the disc's own demo runs on from there.
+700 b
+710
+800 b
+810
+900 b
+910
+1000 b
+1010

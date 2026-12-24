@@ -60,6 +60,7 @@ pub const MACHINE_ALIASES: &[(&str, &str)] = &[
     ("a500", "amiga-500"),
     ("a500plus", "amiga-500plus"),
     ("a1200", "amiga-1200"),
+    ("cd32", "amiga-cd32"),
     ("st", "atari-st"),
     ("ste", "atari-ste"),
     ("megast", "atari-mega-st"),

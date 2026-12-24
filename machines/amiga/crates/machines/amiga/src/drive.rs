@@ -68,6 +68,13 @@ impl Default for Drives {
 
 impl Drives {
     #[must_use]
+    pub fn none() -> Self {
+        let mut d = Self::new();
+        d.units[0].present = false;
+        d
+    }
+
+    #[must_use]
     pub fn new() -> Self {
         let unit = |present| Unit {
             present,

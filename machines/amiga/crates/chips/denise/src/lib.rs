@@ -4,7 +4,7 @@
 pub mod sprite;
 
 use serde::{Deserialize, Serialize};
-use sprite::{SpriteSample, Sprites};
+use sprite::{Look, SpriteSample, Sprites};
 
 /// A colour as the machine outputs it: 8 bits per channel (a 12-bit nibble `n` shows as `n * 17`, fact D1).
 #[must_use]
@@ -234,7 +234,7 @@ impl Denise {
         if self.aga && self.bplcon0 & 0x10 != 0 {
             return 8;
         }
-        (((self.bplcon0 >> 12) & 7) as usize).min(6)
+        (((self.bplcon0 >> 12) & 7) as usize).min(if self.aga { 7 } else { 6 })
     }
 
     /// The start of a line: the pixel counter returns to the left edge.
@@ -274,28 +274,36 @@ impl Denise {
     fn schedule_group(&mut self, cc: u16, shres: bool) {
         let hires = shres || self.hires();
         let scale = if shres { 2 } else { 1 };
-        // A wide fetch delivers its words over as many colour clocks, so the picture starts later: one colour clock a word, none at 16 bits (fact A9,
-        // [O] at 64 bits against Workbench 3.0's hires screen: 16 pixels; the 32-bit figure is [H?] by the same rule).
-        let wide = match self.latch_n.max(1) {
-            1 => 0,
-            n => 4 * i32::from(n),
+        let n = self.latch_n.max(1);
+        let ready = (4 * i32::from(cc) + if hires { HIRES_START } else { 6 }) * scale;
+        let place = |scroll: u16| -> i32 {
+            let low = i32::from(scroll & 15);
+            // The AGA's extra bits are 9-8 (half and quarter lores pixels: a quarter is a super-hires pixel, a half a hires pixel, and what is
+            // finer than the resolution does not show) and 11-10 (16 and 32 lores pixels) of each playfield (fact A13).
+            let (fine, high) = if self.aga {
+                (i32::from(scroll >> 8 & 3), i32::from(scroll >> 10 & 3))
+            } else {
+                (0, 0)
+            };
+            let fine = match (shres, hires) {
+                (true, _) => fine,
+                (false, true) => fine >> 1,
+                (false, false) => 0,
+            };
+            if n == 1 && !shres {
+                let unit = if hires { HIRES_SCROLL_UNIT } else { 2 };
+                return ready + (low & if hires { 7 } else { 15 }) * unit + fine;
+            }
+            // A fetch waits in the latch until the pixel counter reaches the scroll value within the fetch's width (facts A13, V14).
+            let width = i32::from(n) * if hires { 16 } else { 32 };
+            let scroll = (2 * low + 32 * high) * scale + fine;
+            ready + (WIDE_ORIGIN * scale + scroll - ready).rem_euclid(width)
         };
-        let base = 4 * i32::from(cc) + wide + if hires { HIRES_START } else { 6 };
-        let unit = if hires { HIRES_SCROLL_UNIT } else { 2 };
-        // super-hires uses the low two bits only, a lores pixel a step (fact V14)
-        let mask = if shres {
-            3
-        } else if hires {
-            7
-        } else {
-            15
-        };
-        let s_odd = i32::from(self.bplcon1 & mask) * unit * scale;
-        let s_even = i32::from((self.bplcon1 >> 4) & mask) * unit * scale;
-        let base = base * scale;
+        // the even planes' bits are four above the odd planes'
+        let (s_odd, s_even) = (place(self.bplcon1), place(self.bplcon1 >> 4));
         let mut start = [0i32; 8];
         for (i, s) in start.iter_mut().enumerate() {
-            *s = base + if i % 2 == 0 { s_odd } else { s_even };
+            *s = if i % 2 == 0 { s_odd } else { s_even };
         }
         self.pending.push(Pending {
             start,
@@ -544,6 +552,53 @@ impl Denise {
         self.sprites_enabled = open;
     }
 
+    /// The sprites at each of the `N` pixels (4 hires or 8 super-hires) of the colour clock that starts at lores pixel `p0`.
+    fn sprite_pixels<const N: usize>(&self, p0: i32, display: &[bool; N]) -> [SpriteSample; N] {
+        let mut sp = [SpriteSample::default(); N];
+        if !self.sprites_enabled {
+            return sp;
+        }
+        let look = if self.aga {
+            Look::aga(self.bplcon3, self.bplcon4, N == 8)
+        } else {
+            Look::OCS
+        };
+        // pixels that share one sample: those of a lores pixel, or each its own
+        let run = if self.sprites.finer_than_lores(&look) {
+            1
+        } else {
+            N / 2
+        };
+        let clip = self.clip_sprites && !(self.bplcon0 & 1 != 0 && self.bplcon3 & 2 != 0);
+        for i in (0..N).step_by(run) {
+            if !clip || display[i] {
+                let s = self.sprites.sample_at(4 * p0 + (i * 8 / N) as i32, &look);
+                sp[i..i + run].fill(s);
+            }
+        }
+        sp
+    }
+
+    /// Sets CLXDAT for the pixels of a colour clock: once a lores pixel, more often only where a sprite's edge falls between two.
+    fn collide<const N: usize>(
+        &mut self,
+        sp: &[SpriteSample; N],
+        idx: &[usize; N],
+        display: &[bool; N],
+    ) {
+        let dual = self.dual();
+        for i in 0..N {
+            if !i.is_multiple_of(N / 2) && sp[i].present == sp[i - 1].present {
+                continue;
+            }
+            // with no sprite at the pixel only dual playfield mode can collide (`Sprites::collide` returns at once otherwise)
+            if dual || sp[i].present != [false; 4] {
+                let shown = if display[i] { idx[i] } else { 0 };
+                self.sprites.collide(&sp[i], shown, dual);
+            }
+        }
+    }
+
     /// The colours of the four hires pixels of one colour clock (a lores pixel is drawn twice). `display` says per pixel whether the beam is
     /// inside the display window; outside it the border (background) colour shows.
     pub fn colour_clock(&mut self, display: [bool; 4]) -> [[u8; 3]; 4] {
@@ -556,26 +611,8 @@ impl Denise {
         } else {
             self.next_pixel_indices(hires)
         };
-        let mut sp: [SpriteSample; 2] = if self.sprites_enabled {
-            [self.sprites.sample(p0), self.sprites.sample(p0 + 1)]
-        } else {
-            [SpriteSample::default(); 2]
-        };
-        if self.clip_sprites && !(self.bplcon0 & 1 != 0 && self.bplcon3 & 2 != 0) {
-            for k in 0..2 {
-                if !display[2 * k] {
-                    sp[k] = SpriteSample::default();
-                }
-            }
-        }
-        let dual = self.dual();
-        for k in 0..2 {
-            // with no sprite at the pixel only dual playfield mode can collide (`Sprites::collide` returns at once otherwise)
-            if dual || sp[k].present != [false; 4] {
-                let shown = if display[2 * k] { idx[2 * k] } else { 0 };
-                self.sprites.collide(&sp[k], shown, dual);
-            }
-        }
+        let sp = self.sprite_pixels(p0, &display);
+        self.collide(&sp, &idx, &display);
         let mut out = [[0u8; 3]; 4];
         // Without hold-and-modify a pixel's colour depends only on its index, the sprite in front and whether it is in the window, so
         // a neighbour that has all three the same (a lores pixel is drawn twice, a flat area is many) is not worked out again.
@@ -585,13 +622,13 @@ impl Denise {
                 && i > 0
                 && display[i] == display[i - 1]
                 && idx[i] == idx[i - 1]
-                && sp[i / 2].front == sp[(i - 1) / 2].front
+                && sp[i].front == sp[i - 1].front
             {
                 out[i] = out[i - 1];
                 continue;
             }
             let pf = if display[i] { idx[i] } else { 0 };
-            out[i] = self.compose(pf, sp[i / 2].front, display[i]);
+            out[i] = self.compose(pf, sp[i].front, display[i]);
         }
         out
     }
@@ -609,27 +646,13 @@ impl Denise {
                 half.copy_from_slice(&self.next_pixel_indices(true));
             }
         }
-        let mut sp: [SpriteSample; 2] = if self.sprites_enabled {
-            [self.sprites.sample(p0), self.sprites.sample(p0 + 1)]
-        } else {
-            [SpriteSample::default(); 2]
-        };
-        let clip = self.clip_sprites && !(self.bplcon0 & 1 != 0 && self.bplcon3 & 2 != 0);
-        let dual = self.dual();
-        for k in 0..2 {
-            if clip && !display[4 * k] {
-                sp[k] = SpriteSample::default();
-            }
-            if dual || sp[k].present != [false; 4] {
-                let shown = if display[4 * k] { idx[4 * k] } else { 0 };
-                self.sprites.collide(&sp[k], shown, dual);
-            }
-        }
+        let sp = self.sprite_pixels(p0, &display);
+        self.collide(&sp, &idx, &display);
         let mut out = [[0u8; 3]; 8];
         if self.aga {
             for i in 0..8 {
                 let pf = if display[i] { idx[i] } else { 0 };
-                out[i] = self.compose(pf, sp[i / 4].front, display[i]);
+                out[i] = self.compose(pf, sp[i].front, display[i]);
             }
             return out;
         }
@@ -644,7 +667,7 @@ impl Denise {
                 } else {
                     self.rgb(0)
                 };
-                if let Some((reg, group)) = sp[n / 4].front
+                if let Some((reg, group)) = sp[n].front
                     && (!display[n] || a | b == 0 || group < pf1p)
                 {
                     out[n] = self.rgb(usize::from(reg));
@@ -693,6 +716,8 @@ impl Denise {
 /// Where a hires group starts, in hires pixels after four times its colour clock (fact V1; fitted against the reference).
 const HIRES_START: i32 = 6;
 
+/// The hires pixel a wide fetch with no scroll starts on, modulo its width (fact A13).
+const WIDE_ORIGIN: i32 = 2;
 /// Hires pixels a BPLCON1 scroll unit moves a hires plane (fact V1).
 const HIRES_SCROLL_UNIT: i32 = 2;
 

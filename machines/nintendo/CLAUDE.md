@@ -39,7 +39,8 @@ with a test ROM or the hardware documentation, the test ROM or documentation dec
   frame weaves its fields. The adapter doubles a frame that is hi-res in one direction only, to keep its shape. `dsp.rs` is the S-DSP (BRR, envelopes, noise, pitch modulation, echo with FIR); its Gaussian
   interpolation uses the documented 512-entry table (`GAUSS`, Fullsnes). `apu.rs` has the SPC700's 64 KB, ports, timers and the documented 64-byte IPL.
 - Cartridge chips (`chip.rs`): DSP-1 (`upd7725.rs`, runs the chip's own firmware: option `rom_dsp`, `dsp1b.rom`), Super FX
-  (`gsu.rs`) and SA-1 (`sa1.rs`); no DSP-2/3/4, S-DD1, SPC7110, CX4 or OBC1. General DMA moves with the beam and loses a
+  (`rc-gsu`) and SA-1 (`rc-sa1`), both retroclawd-core crates since 2026-12-24: this machine's own code, moved there (a change
+  to a saved field is a new version of the crate and a new `SCHEMA` here); no DSP-2/3/4, S-DD1, SPC7110, CX4 or OBC1. General DMA moves with the beam and loses a
   channel to HDMA. Save states (2026-12-11, `state.rs`, schema 2 since the chips): `RCST` envelope, bincode payload, ROM CRC check, fuzz test; the ROM and the host's buttons are not saved.
 - Dev examples in `crates/machines/snes/examples/` (`regs`, `where`, `pcs`, `spctrace`, `spchist`, `ports`, `inidisp`, `snes-probe`, `dump`) print
   register state, the loops a game is stuck in, sound-CPU traces and port traffic. `Snes::record_spc` and `Apu::trace_ports` feed them.

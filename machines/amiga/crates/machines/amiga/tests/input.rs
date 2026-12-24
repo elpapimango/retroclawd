@@ -151,4 +151,10 @@ fn the_right_button_reads_in_potgor_bit_10() {
     assert_eq!(rd16(&mut b, 0x16) & 0x0400, 0);
     b.mouse_button(2, true);
     assert_eq!(rd16(&mut b, 0x16) & 0x0100, 0, "middle is bit 8");
+    // probe p86: the buttons win over pins the machine drives high
+    b.write(DFF + 0x34, Size::Word, 0xFF00, FC).unwrap();
+    assert_eq!(rd16(&mut b, 0x16), 0x5000);
+    b.mouse_button(1, false);
+    b.mouse_button(2, false);
+    assert_eq!(rd16(&mut b, 0x16), 0x5500);
 }

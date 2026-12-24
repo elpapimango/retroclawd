@@ -3,6 +3,7 @@ resolver = "2"
 members = [
   "shared/crates/adapter-api",
   "shared/crates/write-log",
+  "machines/amiga/crates/chips/akiko",
   "machines/amiga/crates/chips/cia-8520",
   "machines/amiga/crates/chips/paula",
   "machines/amiga/crates/chips/agnus",
