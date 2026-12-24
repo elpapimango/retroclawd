@@ -6,6 +6,8 @@
 //! `SAMPLE_RATE`. Facts: `machines/nec/docs/hardware-facts.md`, rows P1-P14.
 #![forbid(unsafe_code)]
 
+use std::sync::LazyLock;
+
 use serde::{Deserialize, Serialize};
 
 pub const SAMPLE_RATE: u32 = 44_100;
@@ -72,6 +74,11 @@ impl Default for Psg {
         Self::new()
     }
 }
+
+/// The gains of `gain` in steps of 1.5 dB, the unit every level of the chip is a multiple of: 31 steps of the channel's
+/// own level, 30 of its pan and 30 of the master.
+static GAINS: LazyLock<[f32; 92]> =
+    LazyLock::new(|| std::array::from_fn(|steps| gain(1.5 * steps as f32)));
 
 /// Linear gain for an attenuation in decibels.
 fn gain(db: f32) -> f32 {
@@ -242,31 +249,72 @@ impl Psg {
         }
     }
 
+    /// `n` ticks. Without the LFO a channel only counts down between the steps of its waveform, so it goes from one step to
+    /// the next; with it (or with both noise channels on, which share one shift register) the ticks are done one by one.
+    fn ticks(&mut self, n: u32) {
+        let noise = |c: &Channel| c.noise & 0x80 != 0;
+        if self.lfo_ctrl & 3 != 0 || (noise(&self.ch[4]) && noise(&self.ch[5])) {
+            for _ in 0..n {
+                self.tick();
+            }
+            return;
+        }
+        for c in &mut self.ch {
+            let period = if c.freq == 0 { 4096 } else { u32::from(c.freq) };
+            let mut left = n;
+            // the tick that finds the counter at 1 (or 0) reloads it
+            while left > 0 {
+                let run = c.counter.saturating_sub(1);
+                if run >= left {
+                    c.counter -= left;
+                    break;
+                }
+                left -= run + 1;
+                c.counter = period;
+                c.index = (c.index + 1) & 31;
+            }
+        }
+        for c in &mut self.ch[4..6] {
+            if !noise(c) {
+                continue;
+            }
+            let mut left = n;
+            while left > 0 {
+                let run = c.noise_counter.saturating_sub(1);
+                if run >= left {
+                    c.noise_counter -= left;
+                    break;
+                }
+                left -= run + 1;
+                c.noise_counter = 64 * (32 - u32::from(c.noise & 0x1F));
+                let bit = (self.lfsr ^ (self.lfsr >> 1)) & 1;
+                self.lfsr = (self.lfsr >> 1) | (bit << 14);
+                c.noise_out = self.lfsr & 1 != 0;
+            }
+        }
+    }
+
     fn mix(&self) -> (f32, f32) {
         let mut l = 0.0f32;
         let mut r = 0.0f32;
-        let master_l = f32::from(self.balance >> 4);
-        let master_r = f32::from(self.balance & 15);
+        let gains = &*GAINS;
         for i in 0..6 {
             let c = &self.ch[i];
             if (!c.enabled() && !c.dda_mode()) || (i == 0 && self.lfo_ctrl & 3 != 0) {
                 continue;
             }
-            let vol = f32::from(c.control & 0x1F);
             let s = self.sample_value(i) as f32 / 16.0;
-            let base = 1.5 * (31.0 - vol);
-            let gl = gain(base + 3.0 * (15.0 - f32::from(c.pan >> 4)) + 3.0 * (15.0 - master_l));
-            let gr = gain(base + 3.0 * (15.0 - f32::from(c.pan & 15)) + 3.0 * (15.0 - master_r));
-            l += s * if c.pan >> 4 == 0 || master_l == 0.0 {
-                0.0
-            } else {
-                gl
+            let level = |pan: u8, master: u8| {
+                if pan == 0 || master == 0 {
+                    0.0
+                } else {
+                    gains[usize::from(
+                        (31 - (c.control & 0x1F)) + 2 * (15 - pan) + 2 * (15 - master),
+                    )]
+                }
             };
-            r += s * if c.pan & 15 == 0 || master_r == 0.0 {
-                0.0
-            } else {
-                gr
-            };
+            l += s * level(c.pan >> 4, self.balance >> 4);
+            r += s * level(c.pan & 15, self.balance & 15);
         }
         (l * 0.1655, r * 0.1655)
     }
@@ -280,9 +328,7 @@ impl Psg {
             self.tick_carry += MASTER_HZ / 6;
             let ticks = self.tick_carry / u64::from(SAMPLE_RATE);
             self.tick_carry %= u64::from(SAMPLE_RATE);
-            for _ in 0..ticks {
-                self.tick();
-            }
+            self.ticks(ticks as u32);
             let (l, r) = self.mix();
             // the output is AC coupled: a channel parked at a non-zero level does not leave an offset
             for (i, v) in [l, r].into_iter().enumerate() {
@@ -315,6 +361,51 @@ mod tests {
         psg.write(3, (freq >> 8) as u8);
         psg.write(5, 0xFF);
         psg.write(4, 0x9F);
+    }
+
+    #[test]
+    fn many_ticks_at_once_are_the_same_as_one_by_one() {
+        let mut seed = 0x1234_5678_9ABC_DEF1u64;
+        let mut random = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        let mut fast = Psg::new();
+        for n in 0..20_000 {
+            // short periods too, so that a channel steps several times in a batch
+            let mask = if n % 2 == 0 { 0x0F } else { 0xFF };
+            let (port, v) = ((random() % 10) as u8, random() as u8);
+            fast.write(port, if port == 3 { v & 1 } else { v & (mask | 0xE0) });
+            let mut plain = fast.clone();
+            let ticks = (random() % 200) as u32;
+            fast.ticks(ticks);
+            for _ in 0..ticks {
+                plain.tick();
+            }
+            let state = |p: &Psg| {
+                let ch =
+                    p.ch.map(|c| (c.counter, c.index, c.noise_counter, c.noise_out));
+                (ch, p.lfsr)
+            };
+            assert_eq!(state(&fast), state(&plain), "case {n}, {ticks} ticks");
+        }
+    }
+
+    #[test]
+    fn the_table_of_gains_holds_what_the_formula_gives() {
+        for vol in 0..32u8 {
+            for pan in 0..16u8 {
+                for master in 0..16u8 {
+                    let f = f32::from;
+                    let db =
+                        1.5 * (31.0 - f(vol)) + 3.0 * (15.0 - f(pan)) + 3.0 * (15.0 - f(master));
+                    let steps = usize::from((31 - vol) + 2 * (15 - pan) + 2 * (15 - master));
+                    assert_eq!(GAINS[steps].to_bits(), gain(db).to_bits());
+                }
+            }
+        }
     }
 
     #[test]
