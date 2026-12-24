@@ -1,0 +1,22 @@
+[package]
+name = "x68000-adapter"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "x68000_adapter_impl"
+
+[dependencies]
+build-info = { path = "../../../../../shared/crates/build-info" }
+adapter-api = { path = "../../../../../shared/crates/adapter-api" }
+x68000 = { path = "../../machines/x68000" }
+serde = { version = "1", features = ["derive"] }
+machine = { package = "rc-machine", version = "0.1" }
+
+[build-dependencies]
+build-info = { path = "../../../../../shared/crates/build-info" }
+
+[features]
+# Reserved: the debug build forwards its feature here like the other families.
+debug = ["adapter-api/debug", "x68000/debug"]

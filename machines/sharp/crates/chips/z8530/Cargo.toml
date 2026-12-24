@@ -1,0 +1,11 @@
+[package]
+name = "z8530"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "Zilog Z8530 SCC: the part of it the X68000's mouse and RS-232C ports use"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+

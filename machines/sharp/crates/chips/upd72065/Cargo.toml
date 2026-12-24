@@ -1,0 +1,12 @@
+[package]
+name = "upd72065"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "NEC uPD72065 floppy disk controller with DMA transfers"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+x68k-floppy = { path = "../../formats/x68k-floppy" }
+

@@ -1,0 +1,11 @@
+[package]
+name = "x68k-video"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "Sharp X68000 picture: CRTC, video controller, text, graphics, sprites and backgrounds"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+

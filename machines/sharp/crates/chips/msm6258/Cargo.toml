@@ -1,0 +1,11 @@
+[package]
+name = "msm6258"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "OKI MSM6258 ADPCM speech processor (playback)"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+
