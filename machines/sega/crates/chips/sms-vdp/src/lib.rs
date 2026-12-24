@@ -15,6 +15,21 @@ pub const VRAM_SIZE: usize = 0x4000;
 pub const MAX_WIDTH: usize = 256;
 pub const MAX_HEIGHT: usize = 240;
 
+/// The bits of a byte spread over eight bytes, bit 7 (the leftmost pixel of a pattern row) in the lowest one.
+const SPREAD: [u64; 256] = {
+    let mut table = [0u64; 256];
+    let mut v = 0;
+    while v < 256 {
+        let mut bit = 0;
+        while bit < 8 {
+            table[v] |= ((v as u64 >> (7 - bit)) & 1) << (8 * bit);
+            bit += 1;
+        }
+        v += 1;
+    }
+    table
+};
+
 /// Which chip: the Master System's original, its revision (the one with the 224- and 240-line modes) or the Game Gear's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Model {
@@ -322,14 +337,73 @@ impl Vdp {
                 pixels[..8].fill(backdrop as u8);
             }
         }
+        let colours: [[u8; 3]; 32] = std::array::from_fn(|i| self.colour(i));
         let base = y * MAX_WIDTH * 3;
-        for (x, p) in pixels.iter().enumerate() {
-            let rgb = self.colour(usize::from(*p));
-            self.frame[base + x * 3..base + x * 3 + 3].copy_from_slice(&rgb);
+        let out = &mut self.frame[base..base + MAX_WIDTH * 3];
+        for (rgb, p) in out.as_chunks_mut::<3>().0.iter_mut().zip(&pixels) {
+            *rgb = colours[usize::from(*p & 31)];
         }
     }
 
+    /// Draws the background's line a tile at a time: the eight pixels of a tile share a name table entry and a pattern row.
+    /// `render_background_reference` is the plain form.
     fn render_background(&self, y: usize, pixels: &mut [u8; 256], prio: &mut [bool; 256]) {
+        let r = &self.regs;
+        let tall = self.height != 192;
+        let nt = if tall {
+            usize::from(r[2] & 0x0C) << 10 | 0x0700
+        } else {
+            usize::from(r[2] & 0x0E) << 10
+        };
+        let rows = if tall { 256 } else { 224 };
+        let hscroll = if y < 16 && r[0] & 0x40 != 0 { 0 } else { r[8] };
+        let mut x = 0;
+        while x < 256 {
+            // the right eight columns can stay out of the vertical scroll
+            let fixed = x >= 192 && r[0] & 0x80 != 0;
+            let vs = if fixed { 0 } else { usize::from(self.vscroll) };
+            let sx = usize::from((x as u8).wrapping_sub(hscroll));
+            let ty = (y + vs) % rows;
+            let entry_addr = (nt + ((ty >> 3) * 32 + (sx >> 3)) * 2) & 0x3FFF;
+            let entry = u16::from(self.vram[entry_addr])
+                | u16::from(self.vram[(entry_addr + 1) & 0x3FFF]) << 8;
+            let row = if entry & 0x400 != 0 {
+                7 - (ty & 7)
+            } else {
+                ty & 7
+            };
+            let a = usize::from(entry & 0x1FF) * 32 + row * 4;
+            let mut tile = 0u64;
+            for plane in 0..4 {
+                tile |= SPREAD[usize::from(self.vram[(a + plane) & 0x3FFF])] << plane;
+            }
+            // the leftmost pixel is in the lowest byte
+            if entry & 0x200 != 0 {
+                tile = tile.swap_bytes();
+            }
+            let tile = tile.to_le_bytes();
+            let palette = if entry & 0x800 != 0 { 16 } else { 0 };
+            let high = entry & 0x1000 != 0;
+            let from = sx & 7;
+            // to the end of the tile, or to the column where the vertical scroll stops
+            let end = (x + 8 - from).min(if x < 192 { 192 } else { 256 });
+            for (i, at) in (x..end).enumerate() {
+                let c = tile[from + i];
+                pixels[at] = c | palette;
+                prio[at] = high && c != 0;
+            }
+            x = end;
+        }
+    }
+
+    /// The plain per-pixel form of `render_background`, kept as the reference the tests compare it with.
+    #[cfg(test)]
+    fn render_background_reference(
+        &self,
+        y: usize,
+        pixels: &mut [u8; 256],
+        prio: &mut [bool; 256],
+    ) {
         let r = &self.regs;
         let tall = self.height != 192;
         let nt = if tall {
@@ -501,6 +575,33 @@ mod tests {
         let (_, _, f) = v.frame();
         let i = (y * MAX_WIDTH + x) * 3;
         [f[i], f[i + 1], f[i + 2]]
+    }
+
+    #[test]
+    fn a_background_line_drawn_by_tiles_is_the_one_drawn_pixel_by_pixel() {
+        let mut seed = 0x1234_5678_9ABC_DEF1u64;
+        let mut random = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        let mut v = mode4();
+        for b in v.vram.iter_mut() {
+            *b = random() as u8;
+        }
+        for n in 0..6000 {
+            for reg in [0, 1, 2, 8] {
+                v.regs[reg] = random() as u8;
+            }
+            v.vscroll = random() as u8;
+            v.height = [192, 224, 240][n % 3];
+            let y = random() as usize % usize::from(v.height);
+            let (mut fast, mut plain) = (([0; 256], [false; 256]), ([0; 256], [false; 256]));
+            v.render_background(y, &mut fast.0, &mut fast.1);
+            v.render_background_reference(y, &mut plain.0, &mut plain.1);
+            assert!(fast == plain, "case {n}: line {y}");
+        }
     }
 
     #[test]
