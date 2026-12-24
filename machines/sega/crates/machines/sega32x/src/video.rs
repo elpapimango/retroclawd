@@ -9,6 +9,9 @@ pub const MAX_LINES: usize = 240;
 /// How far from the machine's clock those of a loaded state may be: far more than any fill or wait takes.
 pub const NEAR: u64 = 1 << 20;
 
+/// FEN stays up this long when the display chip refreshes the frame buffer.
+const REFRESH: u64 = 40;
+
 const PRI: u16 = 0x80;
 const LINES_240: u16 = 0x40;
 
@@ -32,6 +35,7 @@ pub struct Video {
     fill_data: u16,
     /// The fill is over at this clock.
     fill_end: u64,
+    refresh_end: u64,
     /// The frame buffer on the screen, and the one asked for.
     shown: u8,
     wanted: u8,
@@ -76,6 +80,7 @@ impl Video {
             fill_addr: 0,
             fill_data: 0,
             fill_end: 0,
+            refresh_end: 0,
             shown: 0,
             wanted: 0,
             in_vblank: true,
@@ -94,7 +99,7 @@ impl Video {
             && self.palette.len() == 256
             && self.shown < 2
             && self.wanted < 2
-            && self.fill_end.max(self.queue_end) < now + NEAR
+            && self.fill_end.max(self.queue_end).max(self.refresh_end) < now + NEAR
             && picture(&self.drawn)
             && picture(&self.complete)
     }
@@ -112,8 +117,14 @@ impl Video {
         self.in_vblank || self.palette_open || matches!(self.line_mode & 3, BLANK | DIRECT)
     }
 
-    fn fill_busy(&self, now: u64) -> bool {
-        now < self.fill_end
+    /// The display chip refreshes the frame buffer from clock `now` on (fact X29).
+    pub fn refresh(&mut self, now: u64) {
+        self.refresh_end = now + REFRESH;
+    }
+
+    /// FEN: the display chip has the frame buffer, for a fill or for its refresh.
+    pub fn frame_busy(&self, now: u64) -> bool {
+        now < self.fill_end.max(self.refresh_end)
     }
 
     /// A register, by its offset from the first (bitmap mode).
@@ -128,7 +139,7 @@ impl Video {
                 u16::from(self.in_vblank) << 15
                     | u16::from(self.in_hblank) << 14
                     | u16::from(self.palette_free()) << 13
-                    | u16::from(self.fill_busy(now)) << 1
+                    | u16::from(self.frame_busy(now)) << 1
                     | u16::from(self.shown)
             }
             0xC | 0xE => 0,
@@ -365,6 +376,15 @@ mod tests {
         });
         assert_eq!((runs[2], runs[3], runs[258], runs[259]), (5, 6, 6, 5));
         assert_eq!(runs.len(), WIDTH);
+    }
+
+    #[test]
+    fn the_refresh_shows_in_the_status_for_forty_clocks() {
+        let mut v = Video::new(false);
+        v.refresh(1000);
+        assert_eq!(v.read_register(0xA, 1039).unwrap() & 2, 2);
+        assert_eq!(v.read_register(0xA, 1040).unwrap() & 2, 0);
+        assert_eq!(v.frame_free_at(1000), 1000, "the processors can use it");
     }
 
     #[test]

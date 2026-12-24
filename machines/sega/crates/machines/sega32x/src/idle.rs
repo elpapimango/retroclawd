@@ -49,6 +49,11 @@ impl Seen {
         self.count += 1;
     }
 
+    /// It read something that ends by itself: the loop is not one to park.
+    pub fn passing(&mut self) {
+        self.too_many = true;
+    }
+
     #[inline]
     pub fn bus(&mut self, length: u64) {
         self.squares += length * length;

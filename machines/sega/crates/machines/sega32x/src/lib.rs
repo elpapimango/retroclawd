@@ -130,7 +130,7 @@ impl Sega32x {
                 (false, true) => 0,
                 _ => usize::from(self.cpus[1].t < self.cpus[0].t),
             };
-            if self.cpus[i].t >= limit || self.hw.stopped() {
+            if self.cpus[i].t >= limit {
                 return;
             }
             let other = i ^ 1;
@@ -241,7 +241,7 @@ impl Sega32x {
     /// Writes a byte of the SDRAM or the frame buffer as the debugger does.
     pub fn poke_sh2(&mut self, cpu: usize, addr: u32, value: u8) -> bool {
         let a = addr & 0x1FFF_FFFF;
-        if !self.hw.poke(a, value) {
+        if addr >> 29 > 1 || !self.hw.poke(a, value) {
             return false;
         }
         self.cpus[cpu].poke_cached(addr, value);
@@ -426,7 +426,8 @@ impl Expansion for Sega32x {
     }
 
     fn stop_report(&self) -> Option<String> {
-        self.hw.stop.clone()
+        // every address has a fact (X30): nothing stops it
+        None
     }
 
     fn clone_box(&self) -> Option<Box<dyn Expansion>> {
@@ -574,16 +575,16 @@ mod tests {
     }
 
     #[test]
-    fn an_address_without_a_fact_stops_the_machine_with_a_report() {
-        // mov.l @($210,pc),r1; mov.l @r1,r0; bra self
-        let master = [0xD103, 0x6012, 0xAFFE, 9, 9, 9, 9, 9, 0x2000, 0x4080];
+    fn the_memories_repeat_and_the_rest_reads_zero() {
+        // mov.l @($210,pc),r1; mov.l @($214,pc),r2; mov #5,r3; mov.l @r1,r0; mov.l @r2,r3; bra self
+        let master = [
+            0xD103, 0xD204, 0xE305, 0x6012, 0x6322, 0xAFFE, 9, 9, 0x2604, 0x0100, 0x2800, 0,
+        ];
         let (mut x, mut c) = started(bios(&master, &[0xAFFE, 9]), true);
+        assert!(x.poke_sh2(0, 0x0600_0103, 7));
         x.sync(100_000, &mut c);
-        let report = x.stop_report().expect("a stop");
-        assert!(
-            report.contains("master SH-2 reads at $00004080"),
-            "{report}"
-        );
+        assert_eq!((x.cpu(0).r[0], x.cpu(0).r[3]), (7, 0));
+        assert_eq!(x.peek_sh2(1, 0x0604_0103, &c), 7);
     }
 
     #[test]

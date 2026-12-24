@@ -46,6 +46,14 @@ fn main() {
         .collect();
     let mut audio = Vec::new();
     let mut worst = 0.0f64;
+    // stops where the 68000 comes to an address, and says how it got there
+    // ADDRESS or ADDRESS:TIMES
+    let (until, mut times) = value("--until").map_or((None, 1), |a| {
+        let (a, n) = a.split_once(':').unwrap_or((a, "1"));
+        let at = u64::from_str_radix(a, 16).expect("an address");
+        (Some(at), n.parse::<u32>().expect("a count"))
+    });
+    let mut last = std::collections::VecDeque::new();
     let start = Instant::now();
     for frame in 1..=frames {
         for &(f, b) in &press {
@@ -56,6 +64,25 @@ fn main() {
         let t = Instant::now();
         let done = m.bus().vdp.frames();
         while m.bus().vdp.frames() == done {
+            if let Some(at) = until {
+                let pc = m.pc();
+                let new = last.back() != Some(&pc);
+                if new {
+                    last.push_back(pc);
+                }
+                if last.len() > 60 {
+                    last.pop_front();
+                }
+                times -= u32::from(new && pc == at);
+                if times == 0 {
+                    println!("frame {frame}: the 68000 is at {at:06X}");
+                    println!("{:?}", m.registers());
+                    let way: Vec<String> = last.iter().map(|a| format!("{a:06X}")).collect();
+                    println!("{}", way.join(" "));
+                    show(&m);
+                    return;
+                }
+            }
             m.step();
             if let Some(report) = m.take_stop_report() {
                 println!("frame {frame}: {report}");
@@ -88,15 +115,38 @@ fn main() {
     show(&m);
     let bytes: Vec<u8> = audio.iter().flat_map(|s| s.to_le_bytes()).collect();
     fs::write(format!("{out}.f32"), bytes).expect("the sound");
-    // instructions of an SH-2: CPU:ADDRESS:COUNT
+    if flag("--sram")
+        && let Some((data, _)) = m.sram()
+    {
+        let used: Vec<usize> = (0..data.len()).filter(|&i| data[i] != 0xFF).collect();
+        println!(
+            "save memory: {} of {} bytes used, {:?} to {:?}",
+            used.len(),
+            data.len(),
+            used.first(),
+            used.last()
+        );
+    }
+    // instructions: CPU:ADDRESS:COUNT, the CPU 0 or 1 for an SH-2, m for the 68000
     for at in value("--dis")
         .unwrap_or("")
         .split(',')
         .filter(|a| !a.is_empty())
     {
         let part: Vec<&str> = at.split(':').collect();
-        let cpu = part[0].parse().expect("0 or 1");
         let start = u32::from_str_radix(part[1], 16).expect("an address");
+        if part[0] == "m" {
+            let mut a = start;
+            for _ in 0..part[2].parse().expect("a count") {
+                let code: Vec<u8> = (0..10).map(|i| m.read_memory(u64::from(a + i))).collect();
+                let (text, len) =
+                    genesis::m68k::disassemble::disassemble(&code, a, genesis::m68k::Model::M68000);
+                println!("{a:06X} {text}");
+                a += len as u32;
+            }
+            continue;
+        }
+        let cpu = part[0].parse().expect("0, 1 or m");
         let e = m.bus().expansion().expect("the 32X");
         let x = e.as_any().downcast_ref::<Sega32x>().expect("the 32X");
         for a in (0..part[2].parse().expect("a count")).map(|i| start + 2 * i) {
@@ -135,4 +185,17 @@ fn show(m: &genesis::Genesis) {
         x.video().fields()[0].1,
         fields.join(" ")
     );
+    for (i, name) in ["master", "slave"].iter().enumerate() {
+        let c = x.cpu(i);
+        let r: Vec<String> = c.r.iter().map(|r| format!("{r:X}")).collect();
+        println!(
+            "{name}: sr={:X} pr={:X} gbr={:X} vbr={:X} r={}",
+            c.sr(),
+            c.pr,
+            c.gbr,
+            c.vbr,
+            r.join(" ")
+        );
+    }
+    println!("pwm {:X?}", x.pwm().fields());
 }

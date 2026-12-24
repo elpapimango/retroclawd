@@ -79,7 +79,6 @@ pub struct Hardware {
     #[serde(skip)]
     exact: bool,
     #[serde(skip)]
-    pub stop: Option<String>,
     pal: bool,
     pub sdram: Vec<u8>,
     pub video: Video,
@@ -162,7 +161,6 @@ impl Hardware {
             hint_vector: [word(&bios.m68k, 0x70), word(&bios.m68k, 0x72)],
             bios,
             exact,
-            stop: None,
             pal,
             sdram: vec![0; SDRAM_SIZE],
             video: Video::new(pal),
@@ -254,20 +252,6 @@ impl Hardware {
         self.res
     }
 
-    pub fn stopped(&self) -> bool {
-        self.stop.is_some()
-    }
-
-    fn fail(&mut self, side: Side, kind: &str, addr: u32) {
-        let who = match side {
-            Side::M68k => "68000",
-            Side::Sh2(0) => "master SH-2",
-            Side::Sh2(_) => "slave SH-2",
-        };
-        self.stop
-            .get_or_insert_with(|| format!("32X: {who} {kind} at ${addr:08X}, no fact covers it"));
-    }
-
     // ---- lines and pulses ----
 
     fn line_event_at(&self) -> u64 {
@@ -316,6 +300,7 @@ impl Hardware {
             }
             LineEvent::PaletteOpens => {
                 self.video.palette_open = true;
+                self.video.refresh(line);
                 LineEvent::VBlank
             }
             LineEvent::VBlank => {
@@ -458,11 +443,13 @@ impl Hardware {
             0x14..0x20 | 0x3A..0x40 => 0,
             0x20..0x30 => self.comm[(offset >> 1 & 7) as usize],
             0x30..0x3A => self.pwm.read(offset & 0xF),
+            // nothing there (fact X30)
+            0x40..0x200 => 0,
             _ => return None,
         })
     }
 
-    /// Writes the bits of `mask` of a register that both sides have; `false` when nothing is there.
+    /// Writes the bits of `mask` of a register that both sides have; `false` outside the registers.
     fn write_shared(&mut self, side: Side, offset: u32, value: u16, mask: u16, now: u64) -> bool {
         let sh2 = side != Side::M68k;
         match offset {
@@ -487,7 +474,7 @@ impl Hardware {
                     self.pwm_dma[cpu] = false;
                 }
             }
-            0x3A..0x40 => {}
+            0x3A..0x100 | 0x110..0x200 => {}
             _ => return false,
         }
         true
@@ -552,14 +539,7 @@ impl Hardware {
         true
     }
 
-    fn write_register_sh2(
-        &mut self,
-        cpu: usize,
-        offset: u32,
-        value: u16,
-        mask: u16,
-        now: u64,
-    ) -> bool {
+    fn write_register_sh2(&mut self, cpu: usize, offset: u32, value: u16, mask: u16, now: u64) {
         let clear = match offset {
             0x00 => {
                 if mask & 0x8000 != 0 {
@@ -570,31 +550,33 @@ impl Hardware {
                     self.mask[cpu] = (value & 0xF) as u8;
                     self.set_levels();
                 }
-                return true;
+                return;
             }
             0x02 => {
                 self.standby = self.standby & !mask | value & mask;
-                return true;
+                return;
             }
             0x04 => {
                 if mask & 0xFF != 0 {
                     self.h_interval = (value & 0xFF) as u8;
                 }
-                return true;
+                return;
             }
             // the 68000's
-            0x06..0x14 => return true,
+            0x06..0x14 => return,
             0x14 => VRES,
             0x16 => V,
             0x18 => H,
             0x1A => CMD,
             0x1C => PWM,
             0x1E => 0,
-            _ => return self.write_shared(Side::Sh2(cpu), offset, value, mask, now),
+            _ => {
+                self.write_shared(Side::Sh2(cpu), offset, value, mask, now);
+                return;
+            }
         };
         self.pending[cpu] &= !clear;
         self.set_levels();
-        true
     }
 
     // ---- the 68000's map ----
@@ -711,6 +693,7 @@ impl Hardware {
     }
 
     pub fn peek_sh2(&self, cpu: usize, addr: u32, cart: &Cart) -> u8 {
+        let addr = decode(addr);
         let a = addr as usize;
         match addr {
             0..0x4000 => {
@@ -723,12 +706,12 @@ impl Hardware {
             0x0200_0000..0x0240_0000 => cart.read(addr & 0x3F_FFFF),
             0x0400_0000..0x0404_0000 => self.video.read_frame(addr & 0x1_FFFE).to_be_bytes()[a & 1],
             0x0600_0000..0x0604_0000 => self.sdram[a & (SDRAM_SIZE - 1)],
-            _ => 0xFF,
+            _ => 0,
         }
     }
 
     pub fn poke(&mut self, addr: u32, value: u8) -> bool {
-        match addr {
+        match decode(addr) {
             0x0600_0000..0x0604_0000 => self.sdram[addr as usize & (SDRAM_SIZE - 1)] = value,
             0x0400_0000..0x0404_0000 => {
                 self.video
@@ -811,13 +794,11 @@ impl Port<'_> {
             self.change(addr, now);
             return self.hw.unqueue_word();
         }
-        match hw.peek_register(Side::Sh2(self.cpu), offset, now) {
-            Some(v) => v,
-            None => {
-                hw.fail(Side::Sh2(self.cpu), "reads", addr);
-                0
-            }
+        if offset == 0x10A && hw.video.frame_busy(now) {
+            self.seen.passing();
         }
+        hw.peek_register(Side::Sh2(self.cpu), offset, now)
+            .unwrap_or(0)
     }
 
     /// The clock at which `words` accesses to the register or palette at `addr` are over.
@@ -856,8 +837,19 @@ fn fetch(data: &[u8], addr: u32, size: Size) -> u32 {
     }
 }
 
+/// The first copy of what answers at `addr`: the memories repeat in their areas (fact X30).
+fn decode(addr: u32) -> u32 {
+    match addr >> 25 {
+        1 => addr & 0x023F_FFFF,
+        2 => addr & 0x0403_FFFF,
+        3 => addr & 0x0603_FFFF,
+        _ => addr,
+    }
+}
+
 impl sh2::Bus for Port<'_> {
     fn read(&mut self, addr: u32, size: Size, now: u64) -> (u32, u64) {
+        let addr = decode(addr);
         self.seen.read(addr);
         let n = words(size);
         match addr {
@@ -903,14 +895,13 @@ impl sh2::Bus for Port<'_> {
                 };
                 (v, end)
             }
-            _ => {
-                self.hw.fail(Side::Sh2(self.cpu), "reads", addr);
-                (0, now + 2)
-            }
+            // nothing answers (fact X30)
+            _ => (0, now + 2),
         }
     }
 
     fn write(&mut self, addr: u32, size: Size, value: u32, now: u64) -> u64 {
+        let addr = decode(addr);
         self.change(addr, now);
         let n = words(size);
         // each word with the bits written and its address
@@ -947,12 +938,8 @@ impl sh2::Bus for Port<'_> {
             0x4000..0x4400 => {
                 let end = self.register_time(addr, n, now);
                 for (a, v, mask) in parts.into_iter().flatten() {
-                    if !self
-                        .hw
-                        .write_register_sh2(self.cpu, a & 0x3FE, v, mask, now)
-                    {
-                        self.hw.fail(Side::Sh2(self.cpu), "writes", a);
-                    }
+                    self.hw
+                        .write_register_sh2(self.cpu, a & 0x3FE, v, mask, now);
                 }
                 end
             }
@@ -964,14 +951,12 @@ impl sh2::Bus for Port<'_> {
             }
             // the boot ROM takes no notice
             0..0x4000 => now + BOOT_ROM,
-            _ => {
-                self.hw.fail(Side::Sh2(self.cpu), "writes", addr);
-                now + 2
-            }
+            _ => now + 2,
         }
     }
 
     fn read_line(&mut self, addr: u32, now: u64) -> ([u32; 4], u64) {
+        let addr = decode(addr);
         if let 0x0600_0000..0x0604_0000 = addr {
             self.seen.read(addr);
             let at = addr as usize & (SDRAM_SIZE - 16);
