@@ -5423,9 +5423,9 @@ dependencies = [
 
 [[package]]
 name = "rc-amiga"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "99ffd1535baa23ea7def4015611177dec6614506211a4ae4e0ddf29e8d2d72bc"
+checksum = "18dd441109d73049f802c54de2bc5d7131a4d6c6ec9957b6bd0293688f70a282"
 
 [[package]]
 name = "rc-atari-media"
@@ -5613,9 +5613,9 @@ dependencies = [
 
 [[package]]
 name = "rc-szx-snapshot"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b0d5c072f48925872e0e8909f8ec034d40c75305d705011e53de9af62509e2b4"
+checksum = "d0c4976c38f282d1576d3c9d80c0cb71e745a0fdd5a3da3ef0e837f48008f8c0"
 dependencies = [
  "flate2",
  "rc-z80",
@@ -5648,18 +5648,18 @@ dependencies = [
 
 [[package]]
 name = "rc-z80-snapshot"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee198fde24c624eb50529b559cc6e841b4d88de5650e77c09ec6ba940d88f99d"
+checksum = "a829e7fd55d9045119a716754de6fed08e1806086251556844d283c4e0f87fe1"
 dependencies = [
  "rc-z80",
 ]
 
 [[package]]
 name = "rc-zx-tape"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8da1cdce47f84251c7e593a241f638590f58ceae2eec6679bbb3661cfb426a95"
+checksum = "75efd25155ee9b6b0e26d48195086854d806ae5c7c310361c3e4affd5cd8960b"
 dependencies = [
  "flate2",
  "serde",

@@ -26,4 +26,4 @@ cpc-snapshot = { package = "rc-cpc-snapshot", version = "0.1" }
 rcld = { version = "0.6" }
 rcdisk = { version = "0.6" }
 rcsnap = { version = "0.6" }
-zx-tape = { package = "rc-zx-tape", version = "0.1" }
+zx-tape = { package = "rc-zx-tape", version = "0.2" }
