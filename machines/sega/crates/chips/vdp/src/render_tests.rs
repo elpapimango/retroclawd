@@ -291,3 +291,34 @@ fn shadow_highlight_darkens_unless_a_layer_has_priority_and_sprites_can_highligh
     // shadow over a pixel with priority: darker
     assert_eq!(l[8], v.rgb(3, Brightness::Shadow));
 }
+
+#[test]
+fn planes_drawn_by_tiles_are_the_ones_drawn_pixel_by_pixel() {
+    let mut seed = 0x1234_5678_9ABC_DEF1u64;
+    let mut random = || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed
+    };
+    let mut v = Vdp::new(false);
+    for b in v.vram.iter_mut() {
+        *b = random() as u8;
+    }
+    for n in 0..4000 {
+        // both widths, every plane size, scroll mode and window, interlace mode 2 and its fields
+        for reg in [2, 3, 4, 11, 12, 13, 16, 17, 18] {
+            v.regs[reg] = random() as u8;
+        }
+        for s in v.vsram.iter_mut() {
+            *s = random() as u16;
+        }
+        v.odd_frame = random() & 1 != 0;
+        let line = random() as usize % 240;
+        let width = v.width() as usize;
+        assert!(
+            v.planes_for_test(line, width) == v.planes_reference(line, width),
+            "case {n}: line {line}"
+        );
+    }
+}
