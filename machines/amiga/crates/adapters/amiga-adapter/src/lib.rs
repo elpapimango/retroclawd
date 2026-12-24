@@ -294,6 +294,9 @@ fn metadata_for(region: Region, kind: Kind) -> MachineMetadata {
         frame_rate: if ntsc { (7_159_090, 119_664) } else { (CLOCK_HZ as u32, FRAME_CLOCKS) },
         // The 720 x 287 canvas is hires pixels on non-interlaced lines: a pixel is half as wide as it is tall on a 4:3 monitor (owner's decision 2026-12-04).
         pixel_aspect: (1, 2),
+        // what `DrainAudio` answers with: unset, the host takes the two channels for one and plays them at half speed
+        audio_channels: 2,
+        audio_sample_rate: machine::AUDIO_SAMPLE_RATE,
         ..MachineMetadata::default()
     }
 }
@@ -1480,5 +1483,20 @@ mod tests {
                 .unwrap()
                 .contains("rom_extended")
         );
+    }
+
+    #[test]
+    fn every_amiga_declares_the_stereo_sound_it_drains() {
+        for kind in [Kind::A500, Kind::A500Plus, Kind::A1200, Kind::Cd32] {
+            for region in [Region::Pal, Region::Ntsc] {
+                let m = metadata_for(region, kind);
+                assert_eq!(
+                    (m.audio_channels, m.audio_sample_rate),
+                    (2, machine::AUDIO_SAMPLE_RATE),
+                    "{}",
+                    kind.id()
+                );
+            }
+        }
     }
 }

@@ -1,0 +1,5 @@
+/roms/
+# built by scenarios/build.sh, or your own discs; the small boot disk is committed
+/software/
+/target
+__pycache__/
