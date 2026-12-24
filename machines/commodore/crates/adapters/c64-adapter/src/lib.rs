@@ -474,6 +474,7 @@ fn machine_profile() -> MachineProfile {
         key_names: key_names(),
         cpus: Vec::new(),
         axis_names: Vec::new(),
+        typing_ms: None,
     }
 }
 
@@ -852,6 +853,9 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     })
 }
 
+/// The RESTORE key: not in the keyboard matrix, it pulls the NMI line.
+const RESTORE: &str = "Restore";
+
 /// Every key name this machine's `KeyEvent` accepts -- built from the same
 /// tables the event handler looks names up in, so the list cannot drift.
 fn key_names() -> Vec<adapter_api::MachineKeyInfo> {
@@ -860,6 +864,7 @@ fn key_names() -> Vec<adapter_api::MachineKeyInfo> {
             .iter()
             .map(|(name, _)| *name)
             .chain(c64_combo_table().iter().map(|(name, _)| *name))
+            .chain([RESTORE])
             .chain(c64_joystick_table().iter().map(|(name, _)| *name))
             .chain(c64_paddle_table().iter().map(|(name, _)| *name)),
     );
@@ -1493,6 +1498,10 @@ fn handle_machine_command(
                         pressed.then_some(PaddleDirection::Increase),
                     ),
                 }
+                return Ok(MachineResponse::Ack);
+            }
+            if key == RESTORE {
+                record.machine.restore_key(pressed);
                 return Ok(MachineResponse::Ack);
             }
             let keys = c64_combo_from_name(&key)

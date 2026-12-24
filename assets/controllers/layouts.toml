@@ -333,12 +333,18 @@ KC_LALT = "Commodore"
 KC_RALT = "Commodore"
 KC_PGUP = "Restore"
 
+[[keyboard]]
+machines = ["commodore-c64"]
+[keyboard.keys]
+KC_PGUP = "Restore"
+
 # C128: the keys above the main block that have no PC key of the same name.
 [[keyboard]]
 machines = ["commodore-c128"]
 [keyboard.keys]
 KC_INS = "Alt"
 KC_END = "Display4080"
+KC_PAST = "Restore"
 
 # SC-3000: the letters and the arrows type and steer; the pad's buttons are on Alt, the keyboard's own cursor keys on the
 # numeric pad.

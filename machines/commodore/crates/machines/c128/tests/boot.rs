@@ -99,6 +99,28 @@ fn typed_keys_reach_basic_through_the_matrix() {
     assert!(text.contains("SYNTAX ERROR"), "{text}");
 }
 
+/// Run/Stop with RESTORE is the KERNAL's warm start (the screen is cleared); RESTORE alone does nothing at the prompt.
+#[test]
+#[ignore = "runs the real ROMs; use --release"]
+fn restore_with_run_stop_warm_starts_basic() {
+    let Some(mut m) = machine() else { return };
+    run(&mut m, 8_000_000);
+    m.restore_key(true);
+    run(&mut m, 500_000);
+    m.restore_key(false);
+    assert!(screen_text(&m).contains("COMMODORE BASIC V7.0"));
+    m.press_key(c128::C128Key::RunStop);
+    run(&mut m, 60_000);
+    m.restore_key(true);
+    run(&mut m, 60_000);
+    m.restore_key(false);
+    m.release_key(c128::C128Key::RunStop);
+    run(&mut m, 2_000_000);
+    let text = screen_text(&m);
+    assert!(!text.contains("COMMODORE BASIC"), "{text}");
+    assert!(text.contains("READY."), "{text}");
+}
+
 /// The 80-column screen as text, read straight out of the VDC's RAM.
 fn vdc_text(m: &C128) -> String {
     let ram = m.vdc_ram();

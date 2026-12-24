@@ -1983,6 +1983,7 @@ mod tests {
             key_names: Vec::new(),
             cpus: Vec::new(),
             axis_names: Vec::new(),
+            typing_ms: None,
         }
     }
 

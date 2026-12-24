@@ -228,6 +228,7 @@ fn profile_for(kind: Kind) -> MachineProfile {
         ],
         key_names: key_names(),
         axis_names: Vec::new(),
+        typing_ms: None,
         cpus: Vec::new(),
     }
 }

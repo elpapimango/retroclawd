@@ -175,6 +175,7 @@ fn profile(model: Profile) -> MachineProfile {
             address_space: "cpu".to_string(),
         }],
         axis_names: Vec::new(),
+        typing_ms: None,
     }
 }
 struct Instance {

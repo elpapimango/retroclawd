@@ -63,9 +63,9 @@ vsync = false                 # false = no display VSync (defaults max_fps to 60
 # Uncomment the settings wanted for that machine.
 
 [machines.sinclair-zx81]
-# The ZX81 ROM scans the keyboard once a frame and debounces it, so pasting at the default 60 ms loses keys:
+# Pasted text is typed at 120 ms a key press on the ZX81 and the ZX Spectrum (60 elsewhere), as fast as their ROMs can read:
 # [machines.sinclair-zx81.input]
-# paste_delay_ms = 160
+# paste_delay_ms = 120
 # shader = "crt"
 # shader_intensity = 0.6
 # scanline_intensity = 0.3
@@ -426,10 +426,14 @@ quit = "ctrl+KC_F12"
 # [machines.commodore-c128.keys]
 # KC_END = "Display4080"
 # KC_INS = "Alt"
+# KC_PAST = "Restore"
 
 # [machines.commodore-c128.pads]
 # 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
 # 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire1", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+
+# [machines.commodore-c64.keys]
+# KC_PGUP = "Restore"
 
 # [machines.commodore-c64.pads]
 # 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
