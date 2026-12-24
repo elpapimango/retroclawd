@@ -69,6 +69,8 @@ pause:
 pz: dbra    d7,pz
     rts
 
+; The timers run on between the byte reads, so a borrow can fall between two of them. Each high part is read before and after its low
+; part, and the low part tells which of the two belongs to it. Reading again until it is stable would delay the stamp.
 stamp:
     moveq   #0,d3
     move.b  $700(a5),d3
@@ -79,11 +81,21 @@ stamp:
     lsl.w   #8,d1
     move.b  $400(a5),d1
     moveq   #0,d4
+    move.b  $500(a5),d4
+    tst.b   d1
+    bpl.s   ta_ok           ; low byte small: no borrow before it was read
+    lsl.w   #8,d4
+    move.b  d1,d4
+    move.w  d4,d1
+ta_ok:
+    moveq   #0,d4
     move.b  $700(a5),d4
     lsl.w   #8,d4
     move.b  $600(a5),d4
-    cmp.w   d3,d4
-    bne.s   stamp
+    tst.w   d1
+    bpl.s   tb_ok           ; the same for TB, which counts TA's underflows
+    move.w  d4,d3
+tb_ok:
     move.w  d3,(a2)+
     move.w  d1,(a2)+
     rts
