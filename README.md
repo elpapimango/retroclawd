@@ -396,7 +396,7 @@ of the disk image while the machine runs.
 **Paste**
 
 `shift+KC_INS` (the `paste` hotkey) types the system clipboard's text into the machine, one key at a time
-(`paste_delay_ms`, default 60, per key press and release), using the same character-to-key table as the
+(`paste_delay_ms` per key press and release: 120 on the ZX81 and the ZX Spectrum, whose ROMs miss faster typing, 60 elsewhere), using the same character-to-key table as the
 symbolic layout, so it works on every machine. Line breaks become Enter, tabs and no-break spaces become
 spaces, typographic quotes and dashes become ASCII, and a character the machine has no key for is skipped
 and counted in the message. Pressing it again cancels. It waits while a host Shift/Ctrl/Alt/Super is held.
@@ -634,7 +634,7 @@ still double as the Spectrum/CPC joystick as before.
 - `--type <TEXT>` (needs `--frames`) -- type TEXT on the emulated keyboard, the way the paste hotkey does (the machine's own
   key names, shifts and pacing); `\n` is Enter. `--type-after <FRAMES>` (default 150) is how long to wait for the prompt: a
   C128 with a real drive (`--true-drive`) probes it for a boot sector first and needs about 500. `--type-delay <MS>` sets the time
-  between key events (default: the paste delay, 60); the ZX81 ROM scans keys once a frame and loses them that fast: use 160. For example
+  between key events (default: the machine's paste delay, see **Paste**). For example
   `rcd commodore-c128 ... --headless --frames 400 --type 'PRINT 12*34\n' --dump-memory 0x0400:1000` leaves `408` on the screen
 - `--at <FRAME:ACTION[=FILE]>` (repeatable, needs `--frames`) -- run a hotkey or file-dialog action at the start of a frame
   (`FRAMES` itself means after the last frame, before the dumps): `reset`, `freeze`, `screenshot[=FILE]`, `quick_save`,

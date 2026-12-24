@@ -474,6 +474,7 @@ fn machine_profile() -> MachineProfile {
         key_names: key_names(),
         cpus: Vec::new(),
         axis_names: Vec::new(),
+        typing_ms: None,
     }
 }
 

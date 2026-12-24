@@ -227,6 +227,7 @@ fn machine_profile(id: &str) -> MachineProfile {
             address_space: "main".to_string(),
         }],
         axis_names: Vec::new(),
+        typing_ms: None,
     }
 }
 

@@ -430,6 +430,7 @@ fn machine_profile_for(chipset: Chipset) -> MachineProfile {
             address_space: "main".to_string(),
         }],
         axis_names: Vec::new(),
+        typing_ms: None,
     }
 }
 

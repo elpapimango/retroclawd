@@ -63,9 +63,9 @@ vsync = false                 # false = no display VSync (defaults max_fps to 60
 # Uncomment the settings wanted for that machine.
 
 [machines.sinclair-zx81]
-# The ZX81 ROM scans the keyboard once a frame and debounces it, so pasting at the default 60 ms loses keys:
+# Pasted text is typed at 120 ms a key press on the ZX81 and the ZX Spectrum (60 elsewhere), as fast as their ROMs can read:
 # [machines.sinclair-zx81.input]
-# paste_delay_ms = 160
+# paste_delay_ms = 120
 # shader = "crt"
 # shader_intensity = 0.6
 # scanline_intensity = 0.3

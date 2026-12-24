@@ -136,6 +136,8 @@ pub(crate) struct KeyNames {
     pub(crate) axes: Vec<String>,
     /// Every discovered machine's axis names (same role as `all`).
     pub(crate) all_axes: Vec<String>,
+    /// The selected machine's `MachineProfile::typing_ms`.
+    pub(crate) typing_ms: Option<u32>,
 }
 
 impl KeyNames {

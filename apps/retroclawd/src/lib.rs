@@ -2290,10 +2290,11 @@ fn effective_layout(
 }
 
 /// `paste_case` / `paste_delay_ms` from `[machines.<id>.input]`, else `[input]`,
-/// else the defaults.
+/// else what the machine asks for (`typing_ms`), else the defaults.
 fn resolve_paste_settings(
     config: &AppConfig,
     machine: &str,
+    typing_ms: Option<u32>,
 ) -> Result<(gui::paste::PasteCase, u64), String> {
     let machine_input = config.machines.get(machine).map(|m| &m.input);
     let case = machine_input
@@ -2315,6 +2316,7 @@ fn resolve_paste_settings(
     let delay = machine_input
         .and_then(|i| i.paste_delay_ms)
         .or(config.input.paste_delay_ms)
+        .or(typing_ms.map(u64::from))
         .unwrap_or(gui::paste::DEFAULT_PASTE_DELAY_MS);
     if delay == 0 {
         return Err("paste_delay_ms must be at least 1".to_string());
@@ -2403,7 +2405,8 @@ fn resolve_app_settings(
         gui::keys::KeyBindings::resolve(config, machine, key_names, &hotkeys, keymaps)?;
     let layout = effective_layout(args, config, machine, keymaps)?;
     let symbols = gui::keys::SymbolMap::from_names(&key_names.machine);
-    let (paste_case, paste_delay_ms) = resolve_paste_settings(config, machine)?;
+    let (paste_case, paste_delay_ms) =
+        resolve_paste_settings(config, machine, key_names.typing_ms)?;
     let pad_bindings = gui::pads::PadBindings::resolve(config, machine, key_names)?;
 
     Ok(AppSettings {
@@ -2918,6 +2921,7 @@ pub fn run() -> ExitCode {
                     .collect()
             })
             .unwrap_or_default(),
+        typing_ms: selected_profile.typing_ms,
     };
 
     // `--config` names which file to load; with no flag, a `retroclawd.toml`
@@ -4311,12 +4315,22 @@ mod tests {
 
         let bad = app_config::parse("[input]\npaste_case = \"upper\"").unwrap();
         assert!(
-            resolve_paste_settings(&bad, "commodore-c64")
+            resolve_paste_settings(&bad, "commodore-c64", None)
                 .unwrap_err()
                 .contains("paste_case")
         );
         let zero = app_config::parse("[input]\npaste_delay_ms = 0").unwrap();
-        assert!(resolve_paste_settings(&zero, "commodore-c64").is_err());
+        assert!(resolve_paste_settings(&zero, "commodore-c64", None).is_err());
+
+        // a machine whose keyboard scan is slow says so; the user's own setting still wins
+        let delay = |text: &str| {
+            let config = app_config::parse(text).unwrap();
+            resolve_paste_settings(&config, "sinclair-zx81", Some(120))
+                .unwrap()
+                .1
+        };
+        assert_eq!(delay(""), 120);
+        assert_eq!(delay("[input]\npaste_delay_ms = 90"), 90);
     }
 
     fn window_and_pacing_settings_default_to_vsync_windowed() {
