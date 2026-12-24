@@ -517,7 +517,46 @@ impl Vdc {
         }
     }
 
+    /// Draws the background's line a tile at a time: the eight pixels of a tile share a map entry and a pattern row.
+    /// `draw_background_reference` is the plain form.
     fn draw_background(&self, out: &mut [u16], opaque: &mut [bool]) {
+        let mwr = self.reg[9];
+        let vw_tiles = [32usize, 64, 128, 128][usize::from((mwr >> 4) & 3)];
+        let vh_tiles = if mwr & 0x40 != 0 { 64usize } else { 32 };
+        let vy = usize::from(self.bg_y) & (vh_tiles * 8 - 1);
+        let map_row = (vy >> 3) * vw_tiles;
+        let mut vx = usize::from(self.reg[7] & 0x3FF) & (vw_tiles * 8 - 1);
+        let mut x = 0;
+        while x < out.len() {
+            let entry = self.vram[(map_row + (vx >> 3)) & (VRAM_WORDS - 1)];
+            let addr = usize::from(entry & 0x0FFF) * 16 + (vy & 7);
+            let p01 = self.vram[addr & (VRAM_WORDS - 1)];
+            let p23 = self.vram[(addr + 8) & (VRAM_WORDS - 1)];
+            let from = vx & 7;
+            let n = (8 - from).min(out.len() - x);
+            if p01 | p23 != 0 {
+                let pal = (entry >> 12) << 4;
+                let dots = out[x..x + n].iter_mut().zip(&mut opaque[x..x + n]);
+                for (i, (px, opaque)) in dots.enumerate() {
+                    let bit = 7 - (from + i);
+                    let pix = ((p01 >> bit) & 1)
+                        | (((p01 >> (8 + bit)) & 1) << 1)
+                        | (((p23 >> bit) & 1) << 2)
+                        | (((p23 >> (8 + bit)) & 1) << 3);
+                    if pix != 0 {
+                        *px = pal | pix;
+                        *opaque = true;
+                    }
+                }
+            }
+            x += n;
+            vx = (vx + n) & (vw_tiles * 8 - 1);
+        }
+    }
+
+    /// The plain per-pixel form of `draw_background`, kept as the reference the tests compare it with.
+    #[cfg(test)]
+    fn draw_background_reference(&self, out: &mut [u16], opaque: &mut [bool]) {
         let mwr = self.reg[9];
         let vw_tiles = [32usize, 64, 128, 128][usize::from((mwr >> 4) & 3)];
         let vh_tiles = if mwr & 0x40 != 0 { 64usize } else { 32 };
@@ -637,6 +676,36 @@ impl Vdc {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_background_line_drawn_by_tiles_is_the_one_drawn_pixel_by_pixel() {
+        let mut seed = 0x1234_5678_9ABC_DEF1u64;
+        let mut random = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        let mut v = Vdc::new();
+        for w in v.vram.iter_mut() {
+            *w = random() as u16;
+        }
+        for n in 0..3000 {
+            v.reg[7] = random() as u16;
+            v.reg[9] = random() as u16;
+            v.bg_y = random() as u16 & 0x1FF;
+            let at = random() as usize & (VRAM_WORDS - 16);
+            v.vram[at..at + 16].fill(0);
+            let width = 8 * (1 + random() as usize % 64);
+            let (mut fast, mut plain) = (
+                (vec![0; width], vec![false; width]),
+                (vec![0; width], vec![false; width]),
+            );
+            v.draw_background(&mut fast.0, &mut fast.1);
+            v.draw_background_reference(&mut plain.0, &mut plain.1);
+            assert!(fast == plain, "case {n}");
+        }
+    }
 
     fn setup_reg(v: &mut Vdc, r: u8, value: u16) {
         v.write(0, r);
