@@ -193,3 +193,61 @@ impl Backup {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn machine() -> Amiga {
+        let mut kick = vec![0u8; 524_288];
+        kick[4..8].copy_from_slice(&0x00F8_0008u32.to_be_bytes());
+        kick[8..10].copy_from_slice(&0x60FEu16.to_be_bytes());
+        Amiga::new_unhashed(amiga::Config::cd32(kick, vec![1; 524_288])).unwrap()
+    }
+
+    fn backup(path: &str) -> Vec<NamedValue> {
+        vec![NamedValue {
+            key: "backup_ram".to_string(),
+            value: DebugValue::Text(path.to_string()),
+        }]
+    }
+
+    #[test]
+    fn a_pad_holds_several_controls_and_each_pad_its_own() {
+        let mut m = machine();
+        for k in ["Joy1Up", "Joy1Red", "Joy1Play", "Joy2Blue"] {
+            assert!(key(&mut m, k, true), "{k}");
+        }
+        assert_eq!(m.pad_buttons(1), pad::RED | pad::PLAY);
+        assert_eq!(m.joystick_bits(1).0, JoyBits::UP);
+        assert_eq!(m.pad_buttons(0), pad::BLUE);
+        assert!(key(&mut m, "Joy1Red", false));
+        assert_eq!(m.pad_buttons(1), pad::PLAY);
+    }
+
+    #[test]
+    fn the_save_memory_is_written_only_when_it_changed_and_read_back() {
+        let dir = std::env::temp_dir().join(format!("amiga-cd32-{}", std::process::id()));
+        let file = dir.join("new/backup.bin");
+        let _ = std::fs::remove_dir_all(&dir);
+        let options = backup(file.to_str().unwrap());
+
+        let mut m = machine();
+        let b = equip(&mut m, &options).unwrap().unwrap();
+        b.save(&m);
+        assert!(!file.exists(), "nothing changed, nothing written");
+        m.load_nvram(&[0x5A; 1024]).unwrap();
+        b.save(&m);
+        assert_eq!(std::fs::read(&file).unwrap(), [0x5A; 1024]);
+
+        let mut again = machine();
+        equip(&mut again, &options).unwrap();
+        assert_eq!(again.nvram(), Some(&[0x5A; 1024][..]));
+
+        std::fs::write(&file, [0; 7]).unwrap();
+        let e = equip(&mut again, &options).err().unwrap();
+        assert!(e.contains("backup.bin"), "{e}");
+        assert!(equip(&mut again, &backup("none")).unwrap().is_none());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

@@ -79,7 +79,8 @@ impl Bus {
         }
     }
 
-    /// POTGOR: the pot pins. A pin driven by POTGO reads what it was told; the others are pulled up, except DATRX, which was observed low (fact R4).
+    /// POTGOR: the pot pins. A pin driven by POTGO reads what it was told, the others are pulled up, except DATRX, which was observed low (fact R4);
+    /// a pressed button pulls even a pin that is driven high low (fact I11).
     fn potgor(&self) -> u16 {
         let g = self.potgo;
         let mut v = 0u16;
@@ -93,12 +94,12 @@ impl Bus {
             (1 << 13, 1 << 12, 0, p1.middle()),
             (1 << 15, 1 << 14, 1, pin9(1)),
         ] {
-            let bit = if g & out != 0 {
+            let high = if g & out != 0 {
                 g & dat != 0
             } else {
-                default != 0 && !pressed
+                default != 0
             };
-            if bit {
+            if high && !pressed {
                 v |= dat;
             }
         }

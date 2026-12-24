@@ -1169,9 +1169,9 @@ impl Bus {
             0xC0_0000..=0xD7_FFFF if ((a - 0xC0_0000) as usize) < self.slow.len() => {
                 self.slow[(a - 0xC0_0000) as usize]
             }
-            0xB8_0000..=0xB8_7FFF | 0xE0_0000..=0xE7_FFFF if self.cd32.is_some() => {
+            0xA8_0000..=0xB8_7FFF | 0xE0_0000..=0xE7_FFFF if self.cd32.is_some() => {
                 let c = self.cd32.as_ref().expect("a CD32");
-                if a < 0xE0_0000 {
+                if (0xB8_0000..0xE0_0000).contains(&a) {
                     c.akiko.peek(a & 0x3F).to_be_bytes()[a as usize & 3]
                 } else {
                     c.ext[a as usize & (c.ext.len() - 1)]

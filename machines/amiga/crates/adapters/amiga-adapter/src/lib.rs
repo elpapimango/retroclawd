@@ -252,6 +252,7 @@ fn cd32_profile() -> MachineProfile {
         key_names: cd32::key_names(),
         axis_names: Vec::new(),
         cpus: Vec::new(),
+        typing_ms: None,
     }
 }
 
@@ -1383,5 +1384,101 @@ mod tests {
         let mut req = request(vec![]);
         req.region = Some("secam".to_string());
         assert!(create_machine(req, false).unwrap_err().contains("secam"));
+    }
+
+    fn cd32_request(options: Vec<NamedValue>) -> MachineCreateRequest {
+        let mut ext = rom(524_288);
+        ext.key = "rom_extended".to_string();
+        MachineCreateRequest {
+            machine_id: AMIGA_CD32.to_string(),
+            region: None,
+            roms: vec![rom(524_288), ext],
+            options: [("backup_ram", "none")]
+                .map(|(k, v)| text(k, v))
+                .into_iter()
+                .chain(options)
+                .collect(),
+        }
+    }
+
+    fn text(key: &str, v: &str) -> NamedValue {
+        NamedValue {
+            key: key.to_string(),
+            value: DebugValue::Text(v.to_string()),
+        }
+    }
+
+    #[test]
+    fn the_cd32_takes_a_disc_and_pads_and_no_floppy_or_memory_options() {
+        let p = profile_for(Kind::Cd32);
+        assert_eq!(p.machine_id, AMIGA_CD32);
+        assert_eq!(
+            p.media_kinds,
+            [adapter_api::MediaKind::Other("disc-path".to_string())]
+        );
+        let keys: Vec<&str> = p.options.iter().map(|o| o.key.as_str()).collect();
+        assert_eq!(
+            keys,
+            [
+                "disc",
+                "rom_kickstart",
+                "rom_extended",
+                "cd_speed",
+                "backup_ram",
+                "execution_mode"
+            ]
+        );
+        assert_eq!(p.key_names.len(), 22);
+
+        let r = create_machine(cd32_request(vec![]), false).expect("create");
+        let ask =
+            |command| adapter_instance_call(r.instance, MachineInstanceCallRequest { command });
+        for pressed in [true, false] {
+            for key in ["Joy1Red", "joy2play", "Joy1Up"] {
+                assert!(
+                    ask(MachineCommand::KeyEvent {
+                        key: key.to_string(),
+                        pressed
+                    })
+                    .is_ok(),
+                    "{key}"
+                );
+            }
+        }
+        for key in ["Joy1Fire1", "KeyA", "Joy3Red"] {
+            assert!(
+                ask(MachineCommand::KeyEvent {
+                    key: key.to_string(),
+                    pressed: true
+                })
+                .is_err(),
+                "{key}"
+            );
+        }
+        let floppy = MachineCommand::ExportDisk {
+            drive: 0,
+            only_if_modified: false,
+        };
+        assert!(ask(floppy).err().unwrap().contains("no floppy drive"));
+    }
+
+    #[test]
+    fn a_wrong_cd32_option_is_refused_in_words() {
+        for (options, want) in [
+            (vec![opt("chip_ram", 1024)], "2 MiB of chip RAM"),
+            (vec![text("cd_speed", "quad")], "drive or double"),
+            (vec![text("disc", "no/such.cue")], "no/such.cue"),
+        ] {
+            let e = create_machine(cd32_request(options), false).err().unwrap();
+            assert!(e.contains(want), "{e}");
+        }
+        let mut lone = cd32_request(vec![]);
+        lone.roms.pop();
+        assert!(
+            create_machine(lone, false)
+                .err()
+                .unwrap()
+                .contains("rom_extended")
+        );
     }
 }

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """What the CD32's ROM driver (`cd.device`) and the drive say to each other, frame by frame, in the PUAE reference core.
 
-    cd32_trace.py DISC FRAMES [--input script.txt] [--out-dir DIR] [--frame-at N ...] [--ram-at N ...] [--audio F.wav] [--hashes F]
-                  [--no-subcode] [--opt KEY=VALUE ...]
+    cd32_trace.py DISC FRAMES [--input script.txt] [--out-dir DIR] [--frame-at N]... [--ram-at N]... [--audio F.wav] [--hashes F]
+                  [--opt KEY=VALUE]... [--device ID] [--quiet]
 
 The core is a black box: this script runs it frame by frame through its libretro interface and reads the chip RAM, where the ROM driver keeps
 the rings Akiko reads and writes (facts AK1-AK9). One line per frame in which something changed:

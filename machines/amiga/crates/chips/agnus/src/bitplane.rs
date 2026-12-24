@@ -319,4 +319,35 @@ mod validate_tests {
             assert!(b.validate().is_err(), "{bad}");
         }
     }
+
+    /// Fact A14: a fetch group has room for so many planes, and no more are fetched.
+    #[test]
+    fn the_planes_are_as_many_as_a_fetch_group_has_slots_for() {
+        let planes = |aga: bool, fmode: u16, bplcon0: u16| {
+            let mut b = Bitplane::new();
+            b.set_ecs(true);
+            b.set_aga(aga);
+            b.write_fmode(fmode);
+            b.bplcon0 = bplcon0;
+            b.v_active = true;
+            (b.ddfstrt, b.ddfstop) = (0x38, 0xD0);
+            (0x38..0xD8)
+                .filter_map(|h| b.fetch(h, |_| 0))
+                .fold(0u16, |seen, f| seen | 1 << f.plane)
+                .count_ones()
+        };
+        let (seven, eight) = (0x7000, 0x0010);
+        for (mode, by_width) in [(0, [8, 8, 8]), (0x8000, [4, 8, 8]), (0x0040, [2, 4, 8])] {
+            for (fmode, want) in [(0, by_width[0]), (1, by_width[1]), (3, by_width[2])] {
+                assert_eq!(
+                    planes(true, fmode, mode | eight),
+                    want,
+                    "{mode:04x} {fmode}"
+                );
+            }
+        }
+        assert_eq!(planes(true, 0, seven), 7);
+        // the older chips stop at six in lores
+        assert_eq!(planes(false, 0, seven), 6);
+    }
 }
