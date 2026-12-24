@@ -119,6 +119,12 @@ game.dsk` works with no `--rom` flag at all once that machine's ROM path is
 configured in `retroclawd.toml` (copy `retroclawd.example.toml`, which points at `machines/<family>/roms/` for your own dumps; the
 +2A/+3 ROM has no default path, so `sinclair-zx-spectrum-2a3` needs `--rom`).
 
+`rcd` reads `retroclawd.toml` from the current directory; without one there, from your config folder (`%APPDATA%\retroclawd\` on
+Windows, `~/Library/Application Support/retroclawd/` on macOS, `$XDG_CONFIG_HOME/retroclawd/` or `~/.config/retroclawd/` on Linux;
+`RETROCLAWD_CONFIG_DIR` names another). `--config FILE` picks a file. Only one file is read. Relative `[input] keymap` paths are
+relative to the file; relative ROM paths are relative to the current directory, so use absolute ones in the config folder. The
+downloaded firmware and games stay in the cache folder (`%LOCALAPPDATA%\retroclawd\cache` on Windows).
+
 This opens a live window showing the machine's video output, booting
 straight from the ROM's reset vector (same as powering on real hardware).
 The host keyboard types on the emulated one by physical position, or by the character typed

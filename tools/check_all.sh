@@ -19,6 +19,9 @@ cd "$(dirname "$0")/.."
 ROOT="$PWD"
 command -v cygpath >/dev/null 2>&1 && ROOT="$(cygpath -m "$PWD")"
 
+# the results must not depend on the config in your user folder
+export RETROCLAWD_CONFIG_DIR="${RETROCLAWD_CONFIG_DIR:-$ROOT/target/no-config}"
+
 BUILD=1; ACID=0; UNIT=1
 while [[ $# -gt 0 ]]; do
   case "$1" in

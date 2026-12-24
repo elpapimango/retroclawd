@@ -539,12 +539,14 @@ struct CommonArgs {
     #[arg(value_name = "FILE", long)]
     game_config: Option<PathBuf>,
 
-    /// A persistent settings .toml file (default: `retroclawd.toml` in the current directory).
+    /// A persistent settings .toml file (default: `retroclawd.toml` in the current directory, else in your config folder).
     ///
     /// Persistent settings .toml file (shader/window/fullscreen/vsync/max-fps
     /// choices, plus adapter-declared options flat in `[machines.<id>]`),
     /// unlike --game-config's per-game scope. Auto-loaded as
-    /// `retroclawd.toml` from the current directory if present -- this flag
+    /// `retroclawd.toml` from the current directory, else from
+    /// `%APPDATA%\retroclawd` (Windows), `~/Library/Application Support/retroclawd`
+    /// (macOS) or `~/.config/retroclawd` (Linux) -- this flag
     /// only overrides *which* file to load, so it's optional even when a
     /// settings file exists. See `app_config::AppConfig`'s own doc comment
     /// for its `[default]`/`[machines.<name>]` section shape.
@@ -2088,14 +2090,20 @@ fn uses_mouse(machine_id: &str, options: &HashMap<String, DebugValue>) -> bool {
         })
 }
 
-/// Loads `--config`'s file, or `./retroclawd.toml` when it exists, or an
-/// empty config.
+/// The config file to read: `--config`'s, else `./retroclawd.toml`, else the one in the user's config folder
+/// (`app_config::user_config_dir`); `None` when there is none.
+fn config_file(explicit: Option<&PathBuf>) -> Option<PathBuf> {
+    explicit.cloned().or_else(|| {
+        let user = app_config::user_config_dir(|name| std::env::var_os(name), std::env::consts::OS);
+        std::iter::once(PathBuf::from("retroclawd.toml"))
+            .chain(user.map(|dir| dir.join("retroclawd.toml")))
+            .find(|path| path.exists())
+    })
+}
+
+/// Loads the file `config_file` picks, or an empty config.
 fn load_app_config(explicit: Option<&PathBuf>) -> Result<AppConfig, String> {
-    let path = explicit.cloned().or_else(|| {
-        let default_path = PathBuf::from("retroclawd.toml");
-        default_path.exists().then_some(default_path)
-    });
-    let Some(path) = path else {
+    let Some(path) = config_file(explicit) else {
         return Ok(AppConfig::default());
     };
     let text =
@@ -2178,8 +2186,9 @@ fn validate_app_config(config: &AppConfig) -> Result<(), String> {
 /// The directory `retroclawd.toml` was read from (relative keymap paths in it
 /// are relative to this); the working directory when there is no config file.
 fn config_dir(config: Option<&PathBuf>) -> PathBuf {
-    config
-        .and_then(|path| path.parent())
+    config_file(config)
+        .as_deref()
+        .and_then(Path::parent)
         .filter(|dir| !dir.as_os_str().is_empty())
         .map_or_else(|| PathBuf::from("."), Path::to_path_buf)
 }
