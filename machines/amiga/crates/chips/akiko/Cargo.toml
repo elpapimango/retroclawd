@@ -1,0 +1,11 @@
+[package]
+name = "akiko"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "The Amiga CD32's Akiko chip: CD drive link and sector DMA, chunky to planar converter, the save memory's I2C port"
+
+[dependencies]
+crc32fast = "1"
+disc = { path = "../../../../../shared/crates/formats/disc" }
+serde = { version = "1", features = ["derive"] }

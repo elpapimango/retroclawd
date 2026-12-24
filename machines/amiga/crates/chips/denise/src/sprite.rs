@@ -8,10 +8,43 @@ use serde::{Deserialize, Serialize};
 /// The lores pixel of the line at which a sprite with HSTART `h` shows its first (leftmost) pixel is `h + X_OFFSET` (fact S5).
 pub const X_OFFSET: i32 = 1;
 
-/// What the eight sprites show at one lores pixel.
+/// How the sprites look: the colours they use and the size of their pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Look {
+    /// The first colour register of the even sprites, and of the odd and the attached ones.
+    pub banks: [u8; 2],
+    /// Super-hires pixels in a sprite pixel: 4, or 2 or 1 on the AGA chips.
+    pub size: u8,
+    /// SPRxCTL bits 4-3 place the sprite by a half and a quarter lores pixel (AGA).
+    pub fine: bool,
+}
+
+impl Look {
+    pub const OCS: Look = Look {
+        banks: [16, 16],
+        size: 4,
+        fine: false,
+    };
+
+    /// The AGA chips' look from BPLCON3 and BPLCON4 on a screen that is super-hires or not (fact A15).
+    #[must_use]
+    pub fn aga(bplcon3: u16, bplcon4: u16, shres: bool) -> Self {
+        Look {
+            banks: [(bplcon4 & 0xF0) as u8, (bplcon4 << 4) as u8],
+            size: match (bplcon3 >> 6 & 3, shres) {
+                (0, false) | (1, _) => 4,
+                (0, true) | (2, _) => 2,
+                _ => 1,
+            },
+            fine: true,
+        }
+    }
+}
+
+/// What the eight sprites show at one pixel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SpriteSample {
-    /// The colour register (16-31) and priority group (0-3) of the frontmost visible sprite pixel.
+    /// The colour register (16-31, or in the banks of an AGA chip) and priority group (0-3) of the frontmost visible sprite pixel.
     pub front: Option<(u8, u8)>,
     /// Which priority groups have a non-transparent pixel, for collisions (odd sprites only when CLXCON enables them).
     pub present: [bool; 4],
@@ -130,15 +163,20 @@ impl Sprites {
 
     // `max(1).min(4)` and not `clamp(1, 4)`: the generic clamp was not inlined and showed as 3-5 % of the profile (it runs for every sprite at every pixel)
     #[allow(clippy::manual_clamp)]
-    fn value(&self, n: usize, px: i32) -> u8 {
+    fn value(&self, n: usize, at: i32, look: &Look) -> u8 {
         if !self.armed[n] {
             return 0;
         }
-        let mut k = px - self.hstart(n) - X_OFFSET;
-        // with H8 out of the comparison the sprite shows in both halves of the line
-        if self.scan_double && k >= 256 {
-            k -= 256;
+        let mut k = at - 4 * (self.hstart(n) + X_OFFSET);
+        if look.fine {
+            k -= i32::from(self.ctl[n] >> 3 & 3);
         }
+        // with H8 out of the comparison the sprite shows in both halves of the line
+        if self.scan_double && k >= 1024 {
+            k -= 1024;
+        }
+        // the size is 4, 2 or 1; an arithmetic shift keeps what is left of the sprite negative
+        k >>= look.size >> 1;
         if !(0..16 * i32::from(self.width[n].max(1).min(4))).contains(&k) {
             return 0;
         }
@@ -146,29 +184,43 @@ impl Sprites {
         ((self.data[n][w] >> bit) & 1) as u8 | (((self.datb[n][w] >> bit) & 1) as u8) << 1
     }
 
-    /// The eight sprites at lores pixel `px`.
+    /// Whether some sprite has edges between lores pixels, so that each smaller pixel must be sampled.
+    #[must_use]
+    pub fn finer_than_lores(&self, look: &Look) -> bool {
+        self.armed != [false; 8]
+            && (look.size != 4 || look.fine && self.ctl.iter().any(|c| c & 0x18 != 0))
+    }
+
+    /// The eight sprites at lores pixel `px`, as the older chips show them.
     #[must_use]
     pub fn sample(&self, px: i32) -> SpriteSample {
+        self.sample_at(4 * px, &Look::OCS)
+    }
+
+    /// The eight sprites at super-hires pixel `at`.
+    #[must_use]
+    pub fn sample_at(&self, at: i32, look: &Look) -> SpriteSample {
         let mut out = SpriteSample::default();
         // This runs twice a colour clock, and most of the time no sprite is armed or none is at this pixel.
         if self.armed == [false; 8] {
             return out;
         }
-        let values: [u8; 8] = std::array::from_fn(|n| self.value(n, px));
+        let values: [u8; 8] = std::array::from_fn(|n| self.value(n, at, look));
         if values == [0; 8] {
             return out;
         }
+        let [even_bank, odd_bank] = look.banks;
         for g in 0..4 {
             let even = values[2 * g];
             let odd = values[2 * g + 1];
             let attached = self.ctl[2 * g + 1] & 0x80 != 0;
             let (reg, visible) = if attached {
                 let v = odd << 2 | even;
-                (16 + v, v != 0)
+                (odd_bank + v, v != 0)
             } else if even != 0 {
-                (16 + 4 * g as u8 + even, true)
+                (even_bank + 4 * g as u8 + even, true)
             } else {
-                (16 + 4 * g as u8 + odd, odd != 0)
+                (odd_bank + 4 * g as u8 + odd, odd != 0)
             };
             out.present[g] = even != 0 || (self.clxcon & (0x1000 << g) != 0 && odd != 0);
             if visible && out.front.is_none() {

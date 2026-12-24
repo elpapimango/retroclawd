@@ -80,8 +80,8 @@ impl MachineKind {
 pub fn machine_kind(id: &str) -> MachineKind {
     match id {
         "snk-neo-geo" if cfg!(feature = "variant-arcade") => MachineKind::Arcade,
-        "amstrad-gx4000" | "sega-genesis" | "sega-cd" | "sega-master-system" | "sega-game-gear"
-        | "sega-sg-1000" | "sega-sc-3000" | "snk-neo-geo" | "nec-pc-engine"
+        "amiga-cd32" | "amstrad-gx4000" | "sega-genesis" | "sega-cd" | "sega-master-system"
+        | "sega-game-gear" | "sega-sg-1000" | "sega-sc-3000" | "snk-neo-geo" | "nec-pc-engine"
         | "nec-pc-engine-cd" | "nintendo-nes" | "nintendo-snes" => MachineKind::Console,
         _ => MachineKind::Home,
     }

@@ -6,7 +6,7 @@ it but we have not run with it. Preferred files come first; `region` is the cons
 `rcd firmware check <folder>` tells which of these a folder of yours holds, and `--firmware auto` fetches them from a RomM server.
 The last column is the file's path in the [RetroBIOS](https://github.com/Abdess/retrobios) collection, where one exists.
 
-## Start here: 32 files that run everything we have tested
+## Start here: 35 files that run everything we have tested
 
 One file per machine and option, the preferred and tested one. Variants and regions follow in the per-family tables.
 
@@ -44,6 +44,9 @@ One file per machine and option, the preferred and tested one. Variants and regi
 | nec-pc-engine-cd | rom_syscard | syscard3u.pce | 262144 | `d02611d99921986147c753df14c7349b31d71950` |
 | amiga-500 | rom_kickstart | Kickstart-v1.3-rev34.5-1987-Commodore-A500-A1000-A2000-CDTV.rom | 262144 | `891e9a547772fe0c6c19b610baf8bc4ea7fcb785` |
 | amiga-1200 | rom_kickstart | amiga-os-310-a1200.rom | 524288 | `e21545723fe8374e91342617604f1b3d703094f1` |
+| amiga-cd32 | rom_kickstart | amiga-os-310-cd32.rom | 524288 | `3525be8887f79b5929e017b42380a79edfee542d` |
+| amiga-cd32 | rom_extended | amiga-ext-310-cd32.rom | 524288 | `5bef3d628ce59cc02a66e6e4ae0da48f60e78f7f` |
+| nintendo-snes | rom_dsp | dsp1b.rom | 8192 | `78b724811f5f18d8c67669d9390397eb1a47a5e2` |
 
 Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are verified), ParaDOS (the CPC images carry AMSDOS), the Amiga.
 
@@ -165,17 +168,19 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | amiga-500 | rom_kickstart | amiga-os-204.rom | any | alternate | 524288 | `c5839f5cb98a7a8947065c3ed2f14f5f42e334a1` | `d0b70e8a1772614b897f92c33cb299bed3fc8e3de488fc12f67f97fc2486eb79` | accepted | Commodore/Amiga/amiga-os-204.rom |
 | amiga-500 | rom_kickstart | amiga-os-120.rom | any | alternate | 262144 | `11f9e62cf299f72184835b7b2a70a16333fc0d88` | `87cddb1f499e32758de20145e73031a84bab299e3f6e5c8487e76d02b2ee9d16` | accepted | Commodore/Amiga/amiga-os-120.rom |
 | amiga-1200 | rom_kickstart | amiga-os-310-a1200.rom | any | preferred | 524288 | `e21545723fe8374e91342617604f1b3d703094f1` | `6d43840d4099a74170ea0f0425b6257c3891ebcaa39c4d1840075a9ab22b5707` | tested | Commodore/Amiga/amiga-os-310-a1200.rom |
+| amiga-cd32 | rom_kickstart | amiga-os-310-cd32.rom | any | preferred | 524288 | `3525be8887f79b5929e017b42380a79edfee542d` | `3586355514947b5ab48c8755dc004fab94f188b19e7bce491c8f9693499e830b` | tested | - |
+| amiga-cd32 | rom_extended | amiga-ext-310-cd32.rom | any | preferred | 524288 | `5bef3d628ce59cc02a66e6e4ae0da48f60e78f7f` | `d964826432559994ffe329f643fd4e42dbbff313362d9434945725d7119cae87` | tested | - |
 
 ## nintendo
 
 | machines | option | file | region | role | size | SHA-1 | SHA-256 | status | RetroBIOS |
 |---|---|---|---|---|---|---|---|---|---|
-| nintendo-snes | rom_dsp | dsp1b.rom | any | preferred | 8192 | `78b724811f5f18d8c67669d9390397eb1a47a5e2` | `d789cb3c36b05c0b23b6c6f23be7aa37c6e78b6ee9ceac8d2d2aa9d8c4d35fa9` | tested |  |
-| nintendo-snes | rom_dsp | dsp1.rom | any | alternate | 8192 | `188d471fefea71eb53f0ee7064697ff0971b1014` | `91e87d11e1c30d172556bed2211cce2efa94ba595f58c5d264809ef4d363a97b` | accepted |  |
+| nintendo-snes | rom_dsp | dsp1b.rom | any | preferred | 8192 | `78b724811f5f18d8c67669d9390397eb1a47a5e2` | `d789cb3c36b05c0b23b6c6f23be7aa37c6e78b6ee9ceac8d2d2aa9d8c4d35fa9` | tested | - |
+| nintendo-snes | rom_dsp | dsp1.rom | any | alternate | 8192 | `188d471fefea71eb53f0ee7064697ff0971b1014` | `91e87d11e1c30d172556bed2211cce2efa94ba595f58c5d264809ef4d363a97b` | accepted | - |
 
 ## Not yet in RetroBIOS
 
-21 of the 72 distinct files are not in the [RetroBIOS](https://github.com/Abdess/retrobios) collection by hash: candidates to submit (`bios/Manufacturer/Console/filename`, see its CONTRIBUTING.md). EmuTOS and the Altirra OS/BASIC replacements are free software.
+25 of the 76 distinct files are not in the [RetroBIOS](https://github.com/Abdess/retrobios) collection by hash: candidates to submit (`bios/Manufacturer/Console/filename`, see its CONTRIBUTING.md). EmuTOS and the Altirra OS/BASIC replacements are free software.
 
 | file | machines | status | size | SHA-1 |
 |---|---|---|---|---|
@@ -200,3 +205,7 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | altirraos_xl.rom | atari-800xl, atari-65xe, atari-130xe | tested | 16384 | `738b9590a29f424ad2c9d3f9cb1d170de79241f7` |
 | b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72.bin | atari-ste | tested | 262144 | `b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72` |
 | 2e0a0160d14e5340913b330aa7fe817adcf62365.bin | atari-ste | tested | 262144 | `2e0a0160d14e5340913b330aa7fe817adcf62365` |
+| amiga-os-310-cd32.rom | amiga-cd32 | tested | 524288 | `3525be8887f79b5929e017b42380a79edfee542d` |
+| amiga-ext-310-cd32.rom | amiga-cd32 | tested | 524288 | `5bef3d628ce59cc02a66e6e4ae0da48f60e78f7f` |
+| dsp1b.rom | nintendo-snes | tested | 8192 | `78b724811f5f18d8c67669d9390397eb1a47a5e2` |
+| dsp1.rom | nintendo-snes | accepted | 8192 | `188d471fefea71eb53f0ee7064697ff0971b1014` |
