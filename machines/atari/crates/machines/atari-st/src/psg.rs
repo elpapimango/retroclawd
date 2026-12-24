@@ -97,8 +97,7 @@ impl Psg {
     /// The cycle at which sample `n` (from 0) is taken: the end of its period, so `t` cycles hold exactly
     /// `floor(t × 44 100 / clock)` samples.
     fn sample_cycle(&self, n: u64) -> u64 {
-        ((n + 1) as u128 * self.clock_hz as u128).div_ceil(machine::AUDIO_SAMPLE_RATE as u128)
-            as u64
+        crate::mfp_clock::mul_div_ceil(n + 1, self.clock_hz, machine::AUDIO_SAMPLE_RATE.into())
     }
 
     fn tick_to(&mut self, cycle: u64) {

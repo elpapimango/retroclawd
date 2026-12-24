@@ -76,23 +76,6 @@ pub(crate) enum Brightness {
     Highlight,
 }
 
-/// The eight pixels of one row of a plane's tile, as drawn (flips applied), and which tile that was.
-#[derive(Clone, Copy)]
-struct TileRow {
-    /// (column of the tile in plane pixels >> 3, row of the plane in pixels, plane base) the pixels belong to
-    key: (usize, usize, usize),
-    px: [Px; 8],
-}
-
-impl TileRow {
-    fn empty() -> Self {
-        TileRow {
-            key: (usize::MAX, 0, 0),
-            px: [Px::default(); 8],
-        }
-    }
-}
-
 impl Vdp {
     /// Interlace mode 2: tiles are 8x16 (64 bytes) and a field shows every other row of a picture twice as tall (fact V31).
     fn im2(&self) -> bool {
@@ -126,35 +109,23 @@ impl Vdp {
         u16::from(self.vram[a]) << 8 | u16::from(self.vram[a + 1])
     }
 
-    /// The pixel of a plane at plane position (`px`, `py`), through a cache of the tile row it is in: consecutive pixels of
-    /// a tile share a name table entry and a pattern row.
-    fn plane_px_cached(
-        &self,
-        cache: &mut TileRow,
-        base: usize,
-        wc: usize,
-        hc: usize,
-        px: usize,
-        py: usize,
-    ) -> Px {
-        let key = (px >> 3, py, base);
-        if cache.key != key {
-            self.plane_tile_row(cache, base, wc, hc, px & !7, py);
-            cache.key = key;
+    /// The pixels of row `py` of a plane from plane column `px` on (it wraps round), a tile at a time: the pixels of a tile
+    /// share a name table entry and a pattern row.
+    fn plane_run(&self, base: usize, wc: usize, hc: usize, px: usize, py: usize, out: &mut [Px]) {
+        let mut px = px;
+        let mut done = 0;
+        while done < out.len() {
+            let tile = self.plane_tile_row(base, wc, hc, px, py);
+            let from = px & 7;
+            let n = (8 - from).min(out.len() - done);
+            out[done..done + n].copy_from_slice(&tile[from..from + n]);
+            done += n;
+            px = (px + n) & (wc * 8 - 1);
         }
-        cache.px[px & 7]
     }
 
-    /// Fills `cache` with the eight pixels of the tile row of the plane that starts at plane position (`px`, `py`).
-    fn plane_tile_row(
-        &self,
-        cache: &mut TileRow,
-        base: usize,
-        wc: usize,
-        hc: usize,
-        px: usize,
-        py: usize,
-    ) {
+    /// The eight pixels of the tile row of the plane that holds plane position (`px`, `py`), as drawn (flips applied).
+    fn plane_tile_row(&self, base: usize, wc: usize, hc: usize, px: usize, py: usize) -> [Px; 8] {
         let (shift, last) = if self.im2() { (4, 15) } else { (3, 7) };
         let col = (px >> 3) % wc;
         let row = (py >> shift) % hc;
@@ -166,14 +137,14 @@ impl Vdp {
         let pattern = self.pattern_row(usize::from(entry & 0x7FF), y);
         let hi = (((entry >> 13) & 3) as u8) << 4;
         let priority = entry & 0x8000 != 0;
-        for (i, out) in cache.px.iter_mut().enumerate() {
+        std::array::from_fn(|i| {
             let idx = pattern[if entry & 0x0800 != 0 { 7 - i } else { i }];
-            *out = Px {
+            Px {
                 color: hi | idx,
                 opaque: idx != 0,
                 priority,
-            };
-        }
+            }
+        })
     }
 
     fn hscroll(&self, line: usize) -> (usize, usize) {
@@ -320,6 +291,79 @@ impl Vdp {
         out
     }
 
+    /// Picture line `line` of plane A (with the window plane over it) and of plane B. `planes_reference` is the plain form.
+    fn planes(&self, line: usize, width: usize) -> ([Px; 320], [Px; 320]) {
+        let row = self.picture_row(line);
+        let cell_rows = if self.im2() { 16 } else { 8 };
+        let wc = if self.h40() { 64 } else { 32 };
+        let (hs_a, hs_b) = self.hscroll(line);
+        let base_a = usize::from(self.regs[2] & 0x38) << 10;
+        let base_b = usize::from(self.regs[4] & 0x07) << 13;
+        let base_w = usize::from(self.regs[3] & if self.h40() { 0x3C } else { 0x3E }) << 10;
+        let (wa, ha) = (plane_cells(self.regs[16]), plane_cells(self.regs[16] >> 4));
+        let column_scroll = self.regs[11] & 4 != 0;
+        // both planes are drawn whole first, in stretches with one vertical scroll and, for plane A, in or out of the window
+        let (mut line_a, mut line_b) = ([Px::default(); 320], [Px::default(); 320]);
+        let (mut from_a, mut from_b) = (0, 0);
+        for end in (8..=width).step_by(8) {
+            let cell = (end >> 3) - 1;
+            let last = end == width;
+            let new_scroll = last || (column_scroll && end & 15 == 0);
+            let window = self.in_window(cell, line >> 3);
+            if new_scroll || self.in_window(cell + 1, line >> 3) != window {
+                let out = &mut line_a[from_a..end];
+                if window {
+                    self.plane_run(base_w, wc, 32, from_a, row, out);
+                } else {
+                    let px = (from_a + 1024 - hs_a) & (wa * 8 - 1);
+                    let py = (row + self.vscroll(from_a).0) & (ha * cell_rows - 1);
+                    self.plane_run(base_a, wa, ha, px, py, out);
+                }
+                from_a = end;
+            }
+            if new_scroll {
+                let px = (from_b + 1024 - hs_b) & (wa * 8 - 1);
+                let py = (row + self.vscroll(from_b).1) & (ha * cell_rows - 1);
+                self.plane_run(base_b, wa, ha, px, py, &mut line_b[from_b..end]);
+                from_b = end;
+            }
+        }
+        (line_a, line_b)
+    }
+
+    /// `planes` one pixel at a time, kept as the reference the tests compare it with.
+    #[cfg(test)]
+    pub(crate) fn planes_reference(&self, line: usize, width: usize) -> ([Px; 320], [Px; 320]) {
+        let row = self.picture_row(line);
+        let cell_rows = if self.im2() { 16 } else { 8 };
+        let wc = if self.h40() { 64 } else { 32 };
+        let (hs_a, hs_b) = self.hscroll(line);
+        let base_a = usize::from(self.regs[2] & 0x38) << 10;
+        let base_b = usize::from(self.regs[4] & 0x07) << 13;
+        let base_w = usize::from(self.regs[3] & if self.h40() { 0x3C } else { 0x3E }) << 10;
+        let (wa, ha) = (plane_cells(self.regs[16]), plane_cells(self.regs[16] >> 4));
+        let (mut line_a, mut line_b) = ([Px::default(); 320], [Px::default(); 320]);
+        for x in 0..width {
+            let (vs_a, vs_b) = self.vscroll(x);
+            line_a[x] = if self.in_window(x >> 3, line >> 3) {
+                self.plane_tile_row(base_w, wc, 32, x, row)[x & 7]
+            } else {
+                let px = (x + 1024 - hs_a) & (wa * 8 - 1);
+                let py = (row + vs_a) & (ha * cell_rows - 1);
+                self.plane_tile_row(base_a, wa, ha, px, py)[px & 7]
+            };
+            let px = (x + 1024 - hs_b) & (wa * 8 - 1);
+            let py = (row + vs_b) & (ha * cell_rows - 1);
+            line_b[x] = self.plane_tile_row(base_b, wa, ha, px, py)[px & 7];
+        }
+        (line_a, line_b)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn planes_for_test(&self, line: usize, width: usize) -> ([Px; 320], [Px; 320]) {
+        self.planes(line, width)
+    }
+
     #[cfg(test)]
     pub(crate) fn rgb(&self, color: u8, brightness: Brightness) -> [u8; 3] {
         rgb_of(&self.cram, color, brightness)
@@ -359,49 +403,10 @@ impl Vdp {
         }
         let line = line as usize;
         let sprites = self.sprite_line(line, width);
-        let row = self.picture_row(line);
-        let cell_rows = if self.im2() { 16 } else { 8 };
-        let wc = if self.h40() { 64 } else { 32 };
-        let (hs_a, hs_b) = self.hscroll(line);
-        let base_a = usize::from(self.regs[2] & 0x38) << 10;
-        let base_b = usize::from(self.regs[4] & 0x07) << 13;
-        let base_w = usize::from(self.regs[3] & if self.h40() { 0x3C } else { 0x3E }) << 10;
-        let (wa, ha) = (plane_cells(self.regs[16]), plane_cells(self.regs[16] >> 4));
         let blank_left = self.regs[0] & 0x20 != 0;
-        let (mut cache_a, mut cache_b, mut cache_w) =
-            (TileRow::empty(), TileRow::empty(), TileRow::empty());
-        let column_scroll = self.regs[11] & 4 != 0;
-        let (mut vs_a, mut vs_b) = self.vscroll(0);
-        let (wb, hb) = (plane_cells(self.regs[16]), plane_cells(self.regs[16] >> 4));
-        let mut in_window = false;
+        let (line_a, line_b) = self.planes(line, width);
         for x in 0..width {
-            if x & 15 == 0 && column_scroll {
-                (vs_a, vs_b) = self.vscroll(x);
-            }
-            if x & 7 == 0 {
-                in_window = self.in_window(x >> 3, line >> 3);
-            }
-            let a = if in_window {
-                self.plane_px_cached(&mut cache_w, base_w, wc, 32, x, row)
-            } else {
-                self.plane_px_cached(
-                    &mut cache_a,
-                    base_a,
-                    wa,
-                    ha,
-                    (x + 1024 - hs_a) & (wa * 8 - 1),
-                    (row + vs_a) & (ha * cell_rows - 1),
-                )
-            };
-            let b = self.plane_px_cached(
-                &mut cache_b,
-                base_b,
-                wb,
-                hb,
-                (x + 1024 - hs_b) & (wb * 8 - 1),
-                (row + vs_b) & (hb * cell_rows - 1),
-            );
-            let s = sprites[x];
+            let (a, b, s) = (line_a[x], line_b[x], sprites[x]);
             let color = if blank_left && x < 8 {
                 backdrop
             } else if s.px.opaque && s.px.priority {

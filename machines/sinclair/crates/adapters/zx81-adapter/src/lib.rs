@@ -591,6 +591,7 @@ const ZX81_CHARS: &[(&str, &str)] = &[
     ("RightParen", ")"),
     ("LeftParen", "("),
     ("Dollar", "$"),
+    ("Pound", "£"),
     ("Equals", "="),
     ("Plus", "+"),
     ("Minus", "-"),

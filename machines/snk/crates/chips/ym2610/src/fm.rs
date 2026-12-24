@@ -4,6 +4,7 @@
 //! The third channel's separate frequencies are not done.
 
 use std::f32::consts::TAU;
+use std::sync::LazyLock;
 
 /// The detune of an operator in 20-bit phase increments for detune 1, 2 and 3 at key codes 0 to 31 (fact Y9).
 const DETUNE: [[u8; 32]; 3] = [
@@ -27,6 +28,24 @@ const LFO_HZ: [f32; 8] = [3.98, 5.56, 6.02, 6.37, 6.88, 9.63, 48.1, 72.2];
 const AMS_DB: [f32; 4] = [0.0, 1.4, 5.9, 11.8];
 /// The pitch modulation depth of PMS 0-7 (register `$B4` bits 2-0), in cents either way (fact Y12).
 const PMS_CENTS: [f32; 8] = [0.0, 3.4, 6.7, 10.0, 14.0, 20.0, 40.0, 80.0];
+
+/// The amplitude for an attenuation in units of 0.09375 dB, at most 1023 of them.
+fn amplitude(total: f32) -> f32 {
+    10f32.powf(-total.min(1023.0) * 0.09375 / 20.0)
+}
+
+/// `amplitude` of every whole attenuation, which is every one an operator without amplitude modulation has.
+static AMPLITUDES: LazyLock<[f32; 1024]> =
+    LazyLock::new(|| std::array::from_fn(|total| amplitude(total as f32)));
+
+/// The pitch factor for a shift in cents, over 1200.
+fn pitch(octaves: f32) -> f32 {
+    if octaves == 0.0 {
+        1.0
+    } else {
+        2f32.powf(octaves)
+    }
+}
 
 /// The envelope's state (fact Y13).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
@@ -358,8 +377,11 @@ impl Channel {
         };
         // the LFO's attenuation, in the same units of 0.09375 dB, on operators with AM on (fact Y12)
         let am = if op.am { lfo.am_db / 0.09375 } else { 0.0 };
-        let total = f32::from(op.att) + am;
-        let amp = 10f32.powf(-total.min(1023.0) * 0.09375 / 20.0);
+        let amp = if am == 0.0 {
+            AMPLITUDES[usize::from(op.att.min(1023))]
+        } else {
+            amplitude(f32::from(op.att) + am)
+        };
         let v = ((op.pos + modulation) * TAU).sin() * amp;
         op.prev = op.out;
         op.out = v;
@@ -373,7 +395,7 @@ impl Channel {
             self.ops[i].att = self.envelope(i, tick);
         }
         let lfo = Lfo {
-            pitch: 2f32.powf(PMS_CENTS[usize::from(self.pms & 7)] * tri / 1200.0),
+            pitch: pitch(PMS_CENTS[usize::from(self.pms & 7)] * tri / 1200.0),
             am_db: AMS_DB[usize::from(self.ams & 3)] * ramp,
         };
         let fb = if self.feedback == 0 {
@@ -678,6 +700,17 @@ impl Fm {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_table_of_amplitudes_and_the_short_cut_for_the_pitch_change_no_bit() {
+        for total in 0..=1023u16 {
+            let plain = 10f32.powf(-f32::from(total).min(1023.0) * 0.09375 / 20.0);
+            assert_eq!(AMPLITUDES[usize::from(total)].to_bits(), plain.to_bits());
+        }
+        for octaves in [0.0f32, -0.0, 0.01, -0.0667] {
+            assert_eq!(pitch(octaves).to_bits(), 2f32.powf(octaves).to_bits());
+        }
+    }
 
     fn play(fm: &mut Fm, samples: usize) -> Vec<f32> {
         (0..samples).map(|_| fm.sample().0).collect()

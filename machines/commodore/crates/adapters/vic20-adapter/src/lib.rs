@@ -80,6 +80,7 @@ fn key_names() -> Vec<MachineKeyInfo> {
             ("Asterisk", "*"),
             ("UpArrow", "^"),
             ("LeftArrow", "_"),
+            ("Pound", "\\£"),
             ("Exclamation", "!"),
             ("DoubleQuote", "\""),
             ("Hash", "#"),

@@ -37,12 +37,15 @@ CASES = {
     "nintendo-snes": ["--rom", "software/roms/snes/Super Mario World (USA).sfc"],
     "sega-master-system": ["--rom", "romm:9371"],
     "sega-game-gear": ["--rom", "romm:9656"],
+    "sega-sg-1000": ["--rom", "software/roms/sms/Choplifter (SG-1000) [!].sg"],
+    "sega-sc-3000": ["--rom", "software/roms/sms/Wonder Boy (SG-1000) [!].sg"],
     "snk-neo-geo": ["--rom", "romm:7017", "--backup-ram", "none"],
     "nec-pc-engine": ["--rom", "romm:7161"],
     "nec-pc-engine-cd": ["--disc", "romm:8782"],
 }
 # machines no firmware.toml lists: `--firmware auto` refuses them
-NO_FIRMWARE = {"amiga-500plus", "amstrad-gx4000", "nec-pc-engine", "sega-master-system", "sega-game-gear", "nintendo-nes", "nintendo-snes"}
+NO_FIRMWARE = {"amiga-500plus", "amstrad-gx4000", "nec-pc-engine", "sega-master-system", "sega-game-gear", "sega-sg-1000", "sega-sc-3000",
+               "nintendo-nes", "nintendo-snes"}
 
 
 def machine_ids(list_text):

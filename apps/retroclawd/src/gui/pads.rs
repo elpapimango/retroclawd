@@ -8,8 +8,7 @@
 //! `[keys]` takes (`retroclawd <machine> --list-keys`), so a pad drives
 //! joysticks and keyboard keys alike.
 //!
-//! Without any configuration pad 1 drives the machine's `Joy1*` keys and pad
-//! 2 its `Joy2*` keys (D-pad and left stick for directions, South/East for
+//! Without any configuration pad `n` drives the machine's `Joy{n}*` keys (D-pad and left stick for directions, South/East for
 //! `Fire1`, West/North for `Fire2`/`Fire3` where the machine has them) -- for
 //! every machine whose adapter reports those names (ZX Spectrum, CPC, C64).
 //!
@@ -253,7 +252,7 @@ impl PadBindings {
     /// joystick keys (the ZX81), gets none.
     fn defaults(names: &KeyNames) -> HashMap<(u8, PadButton), Vec<String>> {
         let mut map = HashMap::new();
-        for slot in 1..=2u8 {
+        for slot in 1..=MAX_PADS {
             let key = |suffix: &str| {
                 let wanted = format!("Joy{slot}{suffix}");
                 names
@@ -287,7 +286,7 @@ impl PadBindings {
     /// `Joy{n}X`/`Joy{n}Y` when it reports them.
     fn default_axes(names: &KeyNames) -> HashMap<(u8, PadAxis), Option<AxisTarget>> {
         let mut map = HashMap::new();
-        for slot in 1..=2u8 {
+        for slot in 1..=MAX_PADS {
             for (pad_axis, suffix) in [(PadAxis::LeftX, "X"), (PadAxis::LeftY, "Y")] {
                 let wanted = format!("Joy{slot}{suffix}");
                 if let Some(axis) = names.axes.iter().find(|name| **name == wanted) {

@@ -17,7 +17,7 @@ zx-spectrum = { path = "../../machines/zx-spectrum" }
 z80-snapshot = { package = "rc-z80-snapshot", version = "0.1" }
 sna-snapshot = { package = "rc-sna-snapshot", version = "0.1" }
 szx-snapshot = { package = "rc-szx-snapshot", version = "0.1" }
-zx-tape = { package = "rc-zx-tape", version = "0.1" }
+zx-tape = { package = "rc-zx-tape", version = "0.2" }
 dsk = { package = "rc-dsk", version = "0.1.1" }
 [dev-dependencies]
 adapter-api = { path = "../../../../../shared/crates/adapter-api", features = ["testkit"] }

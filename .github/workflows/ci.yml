@@ -24,3 +24,14 @@ jobs:
       # build and pass without it.
       - run: cargo test --workspace --features debug
       - run: cargo test -p retroclawd
+
+  # Beside the tests, so that it adds nothing to the time a pull request waits.
+  clippy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup-rust-linux
+        with:
+          rust-components: clippy
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo clippy --workspace --all-targets --features debug -- -D warnings

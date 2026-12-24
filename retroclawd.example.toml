@@ -213,10 +213,9 @@ quit = "ctrl+KC_F12"
 # layout = "symbolic"
 # keymap = ["keymaps/german.toml"]
 
-# Gamepads: with no configuration pad 1 drives the machine's Joy1* keys and pad
-# 2 its Joy2* keys (D-pad/left stick = directions, south/east = Fire1, west =
-# Fire2, north = Fire3). [pads.N] rebinds a button of pad N to any machine key
-# (same names as [keys]; a list presses several, "none" unbinds).
+# Gamepads: with no configuration pad N drives the machine's JoyN* keys; the end of
+# this file lists every machine's buttons. [pads.N] rebinds a button of pad N to any
+# machine key (same names as [keys]; a list presses several, "none" unbinds).
 # `retroclawd <machine> --list-keys` shows the buttons and the bindings.
 [pads]
 # deadzone = 0.5
@@ -239,3 +238,360 @@ quit = "ctrl+KC_F12"
 # sram = "saves/game.srm"              # battery RAM file (default saves/snes-<hash>.sav); "none" keeps it in memory
 # Keys: arrows, X = A, Z = B, S = X, A = Y, Q = L, W = R, Right Shift = Select, Enter = Start (pad 1). A gamepad's face buttons
 # are the SNES diamond (south B, east A, west Y, north X) and its shoulders L and R. Rebind with [machines.nintendo-snes.keys] / [machines.nintendo-snes.pads.1].
+
+# --- controls of every machine: what works with no configuration ---
+# The keys that press a joystick or gamepad control or a machine key no PC key is named after, and each pad's buttons (south =
+# bottom face button, east = right, west = left, north = top). To change one, take the comment mark off its table's first line and
+# off the line, and edit it; a [machines.<id>.pads] line replaces only the buttons it names. This list is written by a test
+# (RC_UPDATE_EXAMPLE=1 cargo test -p retroclawd the_example_configuration) from assets/controllers/layouts.toml.
+
+# [machines.amiga-1200.keys]
+# KC_END = "NumpadParenLeft"
+# KC_HOME = "MetaRight"
+# KC_INS = "MetaLeft"
+# KC_LGUI = "MetaLeft"
+# KC_PGDN = "IntlHash"
+# KC_PGUP = "Help"
+# KC_RGUI = "MetaRight"
+# "shift+KC_END" = "NumpadParenRight"
+
+# [machines.amiga-1200.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+
+# [machines.amiga-500.keys]
+# KC_END = "NumpadParenLeft"
+# KC_HOME = "MetaRight"
+# KC_INS = "MetaLeft"
+# KC_LGUI = "MetaLeft"
+# KC_PGDN = "IntlHash"
+# KC_PGUP = "Help"
+# KC_RGUI = "MetaRight"
+# "shift+KC_END" = "NumpadParenRight"
+
+# [machines.amiga-500.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+
+# [machines.amiga-500plus.keys]
+# KC_END = "NumpadParenLeft"
+# KC_HOME = "MetaRight"
+# KC_INS = "MetaLeft"
+# KC_LGUI = "MetaLeft"
+# KC_PGDN = "IntlHash"
+# KC_PGUP = "Help"
+# KC_RGUI = "MetaRight"
+# "shift+KC_END" = "NumpadParenRight"
+
+# [machines.amiga-500plus.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+
+# [machines.amstrad-cpc464.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire3", north = "Joy1Fire1", l1 = "Joy1Fire2", r1 = "Joy1Fire3", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire3", north = "Joy2Fire1", l1 = "Joy2Fire2", r1 = "Joy2Fire3", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+
+# [machines.amstrad-cpc464plus.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire3", north = "Joy1Fire1", l1 = "Joy1Fire2", r1 = "Joy1Fire3", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = ["Joy1Up", "AnalogJoy1Up"], stick_down = ["Joy1Down", "AnalogJoy1Down"], stick_left = ["Joy1Left", "AnalogJoy1Left"], stick_right = ["Joy1Right", "AnalogJoy1Right"] }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire3", north = "Joy2Fire1", l1 = "Joy2Fire2", r1 = "Joy2Fire3", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = ["Joy2Up", "AnalogJoy2Up"], stick_down = ["Joy2Down", "AnalogJoy2Down"], stick_left = ["Joy2Left", "AnalogJoy2Left"], stick_right = ["Joy2Right", "AnalogJoy2Right"] }
+
+# [machines.amstrad-cpc6128.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire3", north = "Joy1Fire1", l1 = "Joy1Fire2", r1 = "Joy1Fire3", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire3", north = "Joy2Fire1", l1 = "Joy2Fire2", r1 = "Joy2Fire3", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+
+# [machines.amstrad-cpc6128plus.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire3", north = "Joy1Fire1", l1 = "Joy1Fire2", r1 = "Joy1Fire3", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = ["Joy1Up", "AnalogJoy1Up"], stick_down = ["Joy1Down", "AnalogJoy1Down"], stick_left = ["Joy1Left", "AnalogJoy1Left"], stick_right = ["Joy1Right", "AnalogJoy1Right"] }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire3", north = "Joy2Fire1", l1 = "Joy2Fire2", r1 = "Joy2Fire3", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = ["Joy2Up", "AnalogJoy2Up"], stick_down = ["Joy2Down", "AnalogJoy2Down"], stick_left = ["Joy2Left", "AnalogJoy2Left"], stick_right = ["Joy2Right", "AnalogJoy2Right"] }
+
+# [machines.amstrad-cpc664.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire3", north = "Joy1Fire1", l1 = "Joy1Fire2", r1 = "Joy1Fire3", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire3", north = "Joy2Fire1", l1 = "Joy2Fire2", r1 = "Joy2Fire3", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+
+# [machines.amstrad-gx4000.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire3", north = "Joy1Fire1", l1 = "Joy1Fire2", r1 = "Joy1Fire3", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = ["Joy1Up", "AnalogJoy1Up"], stick_down = ["Joy1Down", "AnalogJoy1Down"], stick_left = ["Joy1Left", "AnalogJoy1Left"], stick_right = ["Joy1Right", "AnalogJoy1Right"] }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire3", north = "Joy2Fire1", l1 = "Joy2Fire2", r1 = "Joy2Fire3", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = ["Joy2Up", "AnalogJoy2Up"], stick_down = ["Joy2Down", "AnalogJoy2Down"], stick_left = ["Joy2Left", "AnalogJoy2Left"], stick_right = ["Joy2Right", "AnalogJoy2Right"] }
+
+# [machines.atari-130xe.keys]
+# KC_F1 = "Help"
+# KC_F2 = "Start"
+# KC_F3 = "Select"
+# KC_F4 = "Option"
+# KC_F5 = "Break"
+# KC_F6 = "Inverse"
+
+# [machines.atari-130xe.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", select = "Select", start = "Start", l3 = "Option", r3 = "Option", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire1", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", select = "Select", start = "Start", l3 = "Option", r3 = "Option", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+# 3 = { select = "Select", start = "Start", l3 = "Option", r3 = "Option" }
+# 4 = { select = "Select", start = "Start", l3 = "Option", r3 = "Option" }
+
+# [machines.atari-65xe.keys]
+# KC_F1 = "Help"
+# KC_F2 = "Start"
+# KC_F3 = "Select"
+# KC_F4 = "Option"
+# KC_F5 = "Break"
+# KC_F6 = "Inverse"
+
+# [machines.atari-65xe.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", select = "Select", start = "Start", l3 = "Option", r3 = "Option", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire1", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", select = "Select", start = "Start", l3 = "Option", r3 = "Option", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+# 3 = { select = "Select", start = "Start", l3 = "Option", r3 = "Option" }
+# 4 = { select = "Select", start = "Start", l3 = "Option", r3 = "Option" }
+
+# [machines.atari-800.keys]
+# KC_F2 = "Start"
+# KC_F3 = "Select"
+# KC_F4 = "Option"
+# KC_F5 = "Break"
+# KC_F6 = "Inverse"
+
+# [machines.atari-800.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", select = "Select", start = "Start", l3 = "Option", r3 = "Option", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire1", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", select = "Select", start = "Start", l3 = "Option", r3 = "Option", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+# 3 = { up = "Joy3Up", down = "Joy3Down", left = "Joy3Left", right = "Joy3Right", south = "Joy3Fire1", east = "Joy3Fire1", west = "Joy3Fire1", north = "Joy3Fire1", l1 = "Joy3Fire1", r1 = "Joy3Fire1", l2 = "Joy3Fire1", r2 = "Joy3Fire1", select = "Select", start = "Start", l3 = "Option", r3 = "Option", stick_up = "Joy3Up", stick_down = "Joy3Down", stick_left = "Joy3Left", stick_right = "Joy3Right" }
+# 4 = { up = "Joy4Up", down = "Joy4Down", left = "Joy4Left", right = "Joy4Right", south = "Joy4Fire1", east = "Joy4Fire1", west = "Joy4Fire1", north = "Joy4Fire1", l1 = "Joy4Fire1", r1 = "Joy4Fire1", l2 = "Joy4Fire1", r2 = "Joy4Fire1", select = "Select", start = "Start", l3 = "Option", r3 = "Option", stick_up = "Joy4Up", stick_down = "Joy4Down", stick_left = "Joy4Left", stick_right = "Joy4Right" }
+
+# [machines.atari-800xl.keys]
+# KC_F1 = "Help"
+# KC_F2 = "Start"
+# KC_F3 = "Select"
+# KC_F4 = "Option"
+# KC_F5 = "Break"
+# KC_F6 = "Inverse"
+
+# [machines.atari-800xl.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", select = "Select", start = "Start", l3 = "Option", r3 = "Option", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire1", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", select = "Select", start = "Start", l3 = "Option", r3 = "Option", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+# 3 = { select = "Select", start = "Start", l3 = "Option", r3 = "Option" }
+# 4 = { select = "Select", start = "Start", l3 = "Option", r3 = "Option" }
+
+# [machines.atari-mega-st.keys]
+# KC_END = "NumpadParenLeft"
+# KC_PGDN = "Undo"
+# KC_PGUP = "Help"
+# "shift+KC_END" = "NumpadParenRight"
+
+# [machines.atari-mega-st.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire1", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+
+# [machines.atari-st.keys]
+# KC_END = "NumpadParenLeft"
+# KC_PGDN = "Undo"
+# KC_PGUP = "Help"
+# "shift+KC_END" = "NumpadParenRight"
+
+# [machines.atari-st.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire1", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+
+# [machines.atari-ste.keys]
+# KC_END = "NumpadParenLeft"
+# KC_PGDN = "Undo"
+# KC_PGUP = "Help"
+# "shift+KC_END" = "NumpadParenRight"
+
+# [machines.atari-ste.pads]
+# 1 = { up = ["Joy1Up", "Joy1PadUp"], down = ["Joy1Down", "Joy1PadDown"], left = ["Joy1Left", "Joy1PadLeft"], right = ["Joy1Right", "Joy1PadRight"], south = ["Joy1Fire1", "Joy1PadA"], east = "Joy1PadB", west = "Joy1PadC", north = "Joy1Fire1", l1 = "Joy1PadA", r1 = "Joy1PadB", select = "Joy1PadOption", start = "Joy1PadPause", stick_up = ["Joy1Up", "Joy1PadUp"], stick_down = ["Joy1Down", "Joy1PadDown"], stick_left = ["Joy1Left", "Joy1PadLeft"], stick_right = ["Joy1Right", "Joy1PadRight"] }
+# 2 = { up = ["Joy2Up", "Joy2PadUp"], down = ["Joy2Down", "Joy2PadDown"], left = ["Joy2Left", "Joy2PadLeft"], right = ["Joy2Right", "Joy2PadRight"], south = ["Joy2Fire1", "Joy2PadA"], east = "Joy2PadB", west = "Joy2PadC", north = "Joy2Fire1", l1 = "Joy2PadA", r1 = "Joy2PadB", select = "Joy2PadOption", start = "Joy2PadPause", stick_up = ["Joy2Up", "Joy2PadUp"], stick_down = ["Joy2Down", "Joy2PadDown"], stick_left = ["Joy2Left", "Joy2PadLeft"], stick_right = ["Joy2Right", "Joy2PadRight"] }
+
+# [machines.commodore-c128.keys]
+# KC_END = "Display4080"
+# KC_INS = "Alt"
+
+# [machines.commodore-c128.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire1", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+
+# [machines.commodore-c64.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire1", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+
+# [machines.commodore-vic20.keys]
+# KC_ESC = "RunStop"
+# KC_LALT = "Commodore"
+# KC_PGUP = "Restore"
+# KC_RALT = "Commodore"
+
+# [machines.commodore-vic20.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+
+# [machines.nec-pc-engine.keys]
+# KC_DOWN = "Joy1Down"
+# KC_ENT = "Joy1Run"
+# KC_LEFT = "Joy1Left"
+# KC_RGHT = "Joy1Right"
+# KC_RSFT = "Joy1Select"
+# KC_UP = "Joy1Up"
+# KC_X = "Joy1I"
+# KC_Z = "Joy1II"
+
+# [machines.nec-pc-engine.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1II", east = "Joy1I", west = "Joy1II", north = "Joy1I", select = "Joy1Select", start = "Joy1Run", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2II", east = "Joy2I", west = "Joy2II", north = "Joy2I", select = "Joy2Select", start = "Joy2Run", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+
+# [machines.nec-pc-engine-cd.keys]
+# KC_DOWN = "Joy1Down"
+# KC_ENT = "Joy1Run"
+# KC_LEFT = "Joy1Left"
+# KC_RGHT = "Joy1Right"
+# KC_RSFT = "Joy1Select"
+# KC_UP = "Joy1Up"
+# KC_X = "Joy1I"
+# KC_Z = "Joy1II"
+
+# [machines.nec-pc-engine-cd.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1II", east = "Joy1I", west = "Joy1II", north = "Joy1I", select = "Joy1Select", start = "Joy1Run", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2II", east = "Joy2I", west = "Joy2II", north = "Joy2I", select = "Joy2Select", start = "Joy2Run", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+
+# [machines.nintendo-nes.keys]
+# KC_DOWN = "Joy1Down"
+# KC_ENT = "Joy1Start"
+# KC_LEFT = "Joy1Left"
+# KC_RGHT = "Joy1Right"
+# KC_RSFT = "Joy1Select"
+# KC_UP = "Joy1Up"
+# KC_X = "Joy1A"
+# KC_Z = "Joy1B"
+
+# [machines.nintendo-nes.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1B", east = "Joy1A", west = "Joy1B", north = "Joy1A", select = "Joy1Select", start = "Joy1Start", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2B", east = "Joy2A", west = "Joy2B", north = "Joy2A", select = "Joy2Select", start = "Joy2Start", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+
+# [machines.nintendo-snes.keys]
+# KC_A = "Joy1Y"
+# KC_DOWN = "Joy1Down"
+# KC_ENT = "Joy1Start"
+# KC_LEFT = "Joy1Left"
+# KC_Q = "Joy1L"
+# KC_RGHT = "Joy1Right"
+# KC_RSFT = "Joy1Select"
+# KC_S = "Joy1X"
+# KC_UP = "Joy1Up"
+# KC_W = "Joy1R"
+# KC_X = "Joy1A"
+# KC_Z = "Joy1B"
+
+# [machines.nintendo-snes.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1B", east = "Joy1A", west = "Joy1Y", north = "Joy1X", l1 = "Joy1L", r1 = "Joy1R", l2 = "Joy1L", r2 = "Joy1R", select = "Joy1Select", start = "Joy1Start", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2B", east = "Joy2A", west = "Joy2Y", north = "Joy2X", l1 = "Joy2L", r1 = "Joy2R", l2 = "Joy2L", r2 = "Joy2R", select = "Joy2Select", start = "Joy2Start", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+
+# [machines.sega-cd.keys]
+# KC_ENT = "Joy1Start"
+# KC_RSFT = "Joy1Mode"
+
+# [machines.sega-cd.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1B", east = "Joy1C", west = "Joy1A", north = "Joy1Y", l1 = "Joy1X", r1 = "Joy1Z", select = "Joy1Mode", start = "Joy1Start", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2B", east = "Joy2C", west = "Joy2A", north = "Joy2Y", l1 = "Joy2X", r1 = "Joy2Z", select = "Joy2Mode", start = "Joy2Start", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+# 3 = { up = "Joy3Up", down = "Joy3Down", left = "Joy3Left", right = "Joy3Right", south = "Joy3B", east = "Joy3C", west = "Joy3A", north = "Joy3Y", l1 = "Joy3X", r1 = "Joy3Z", select = "Joy3Mode", start = "Joy3Start", stick_up = "Joy3Up", stick_down = "Joy3Down", stick_left = "Joy3Left", stick_right = "Joy3Right" }
+# 4 = { up = "Joy4Up", down = "Joy4Down", left = "Joy4Left", right = "Joy4Right", south = "Joy4B", east = "Joy4C", west = "Joy4A", north = "Joy4Y", l1 = "Joy4X", r1 = "Joy4Z", select = "Joy4Mode", start = "Joy4Start", stick_up = "Joy4Up", stick_down = "Joy4Down", stick_left = "Joy4Left", stick_right = "Joy4Right" }
+
+# [machines.sega-game-gear.keys]
+# KC_DOWN = "Joy1Down"
+# KC_ENT = "Joy1Start"
+# KC_LEFT = "Joy1Left"
+# KC_RGHT = "Joy1Right"
+# KC_UP = "Joy1Up"
+# KC_X = "Joy1A"
+# KC_Z = "Joy1B"
+
+# [machines.sega-game-gear.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1A", east = "Joy1B", west = "Joy1A", north = "Joy1B", start = "Joy1Start", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2A", east = "Joy2B", west = "Joy2A", north = "Joy2B", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+
+# [machines.sega-genesis.keys]
+# KC_ENT = "Joy1Start"
+# KC_RSFT = "Joy1Mode"
+
+# [machines.sega-genesis.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1B", east = "Joy1C", west = "Joy1A", north = "Joy1Y", l1 = "Joy1X", r1 = "Joy1Z", select = "Joy1Mode", start = "Joy1Start", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2B", east = "Joy2C", west = "Joy2A", north = "Joy2Y", l1 = "Joy2X", r1 = "Joy2Z", select = "Joy2Mode", start = "Joy2Start", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+# 3 = { up = "Joy3Up", down = "Joy3Down", left = "Joy3Left", right = "Joy3Right", south = "Joy3B", east = "Joy3C", west = "Joy3A", north = "Joy3Y", l1 = "Joy3X", r1 = "Joy3Z", select = "Joy3Mode", start = "Joy3Start", stick_up = "Joy3Up", stick_down = "Joy3Down", stick_left = "Joy3Left", stick_right = "Joy3Right" }
+# 4 = { up = "Joy4Up", down = "Joy4Down", left = "Joy4Left", right = "Joy4Right", south = "Joy4B", east = "Joy4C", west = "Joy4A", north = "Joy4Y", l1 = "Joy4X", r1 = "Joy4Z", select = "Joy4Mode", start = "Joy4Start", stick_up = "Joy4Up", stick_down = "Joy4Down", stick_left = "Joy4Left", stick_right = "Joy4Right" }
+
+# [machines.sega-master-system.keys]
+# KC_DOWN = "Joy1Down"
+# KC_ENT = "Joy1Start"
+# KC_LEFT = "Joy1Left"
+# KC_RGHT = "Joy1Right"
+# KC_UP = "Joy1Up"
+# KC_X = "Joy1A"
+# KC_Z = "Joy1B"
+
+# [machines.sega-master-system.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1A", east = "Joy1B", west = "Joy1A", north = "Joy1B", start = "Joy1Start", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2A", east = "Joy2B", west = "Joy2A", north = "Joy2B", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+
+# [machines.sega-sc-3000.keys]
+# KC_BSLS = "KbdYen"
+# KC_DOWN = "Joy1Down"
+# KC_END = "Joy1Start"
+# KC_EQL = "KbdCaret"
+# KC_F1 = "KbdFunc"
+# KC_F2 = "KbdGraph"
+# KC_F3 = "KbdEnglish"
+# KC_F4 = "KbdPi"
+# KC_GRV = "KbdAt"
+# KC_LALT = "Joy1A"
+# KC_LBRC = "KbdLBracket"
+# KC_LEFT = "Joy1Left"
+# KC_P2 = "KbdDown"
+# KC_P4 = "KbdLeft"
+# KC_P6 = "KbdRight"
+# KC_P8 = "KbdUp"
+# KC_QUOT = "KbdColon"
+# KC_RALT = "Joy1B"
+# KC_RBRC = "KbdRBracket"
+# KC_RGHT = "Joy1Right"
+# KC_UP = "Joy1Up"
+
+# [machines.sega-sc-3000.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1A", east = "Joy1B", west = "Joy1A", north = "Joy1B", start = "Joy1Start", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2A", east = "Joy2B", west = "Joy2A", north = "Joy2B", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+
+# [machines.sega-sg-1000.keys]
+# KC_DOWN = "Joy1Down"
+# KC_ENT = "Joy1Start"
+# KC_LEFT = "Joy1Left"
+# KC_RGHT = "Joy1Right"
+# KC_UP = "Joy1Up"
+# KC_X = "Joy1A"
+# KC_Z = "Joy1B"
+
+# [machines.sega-sg-1000.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1A", east = "Joy1B", west = "Joy1A", north = "Joy1B", start = "Joy1Start", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2A", east = "Joy2B", west = "Joy2A", north = "Joy2B", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+
+# [machines.sinclair-zx-spectrum.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+
+# [machines.sinclair-zx-spectrum-128.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+
+# [machines.sinclair-zx-spectrum-2a3.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+
+# [machines.snk-neo-geo.keys]
+# KC_A = "Joy2Left"
+# KC_C = "Joy1C"
+# KC_D = "Joy2Right"
+# KC_DOWN = "Joy1Down"
+# KC_F = "Joy2A"
+# KC_G = "Joy2B"
+# KC_H = "Joy2C"
+# KC_J = "Joy2D"
+# KC_LEFT = "Joy1Left"
+# KC_RGHT = "Joy1Right"
+# KC_S = "Joy2Down"
+# KC_UP = "Joy1Up"
+# KC_V = "Joy1D"
+# KC_W = "Joy2Up"
+# KC_X = "Joy1B"
+# KC_Z = "Joy1A"
+
+# [machines.snk-neo-geo.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1A", east = "Joy1B", west = "Joy1C", north = "Joy1D", r1 = "Select1", select = "Coin1", start = "Start1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2A", east = "Joy2B", west = "Joy2C", north = "Joy2D", r1 = "Select2", select = "Coin2", start = "Start2", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+
+# --- end of the controls ---

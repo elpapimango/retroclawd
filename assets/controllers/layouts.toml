@@ -1,6 +1,8 @@
-# Ready-made gamepad layouts, one per machine family. They sit underneath `[pads]` / `[machines.<id>.pads]` in
-# retroclawd.toml, so a user's own binding always wins. A layout applies to the machines in `machines`; the entry with
-# "*" is for every machine that has no entry of its own. Pad 1 and pad 2 get the layout (`{n}` is the pad number).
+# Ready-made layouts: gamepads (`[[layout]]`), one per machine family, and keyboard keys (`[[keyboard]]`, at the end). They sit
+# underneath `[pads]` / `[machines.<id>.pads]` and `[keys]` / `[machines.<id>.keys]` in retroclawd.toml, so a user's own binding
+# always wins. A layout applies to the machines in `machines`; the entry with "*" is for every machine that has no entry of its
+# own. Every pad (1 to 4) gets the layout (`{n}` is the pad number).
+# A test (`every_control_of_every_machine_is_reachable`) fails for a machine with a control that no key or pad button presses.
 #
 # Buttons are named by position, like the standard gamepad the app sees whatever the controller (an Xbox pad, an 8BitDo,
 # a DualShock, a Switch pad): south = bottom face button, east = right, west = left, north = top; l1/r1 the shoulder
@@ -29,17 +31,18 @@ start = "Joy{n}Start"
 select = "Joy{n}Mode"
 
 # Atari STE: the joystick fire button on the bottom button, the enhanced pad's A B C and Option/Pause on the rest.
+# The directions go to both ports: a game reads one of them.
 [[layout]]
 machines = ["atari-ste"]
 [layout.buttons]
-up = "Joy{n}Up"
-down = "Joy{n}Down"
-left = "Joy{n}Left"
-right = "Joy{n}Right"
-stick_up = "Joy{n}Up"
-stick_down = "Joy{n}Down"
-stick_left = "Joy{n}Left"
-stick_right = "Joy{n}Right"
+up = ["Joy{n}Up", "Joy{n}PadUp"]
+down = ["Joy{n}Down", "Joy{n}PadDown"]
+left = ["Joy{n}Left", "Joy{n}PadLeft"]
+right = ["Joy{n}Right", "Joy{n}PadRight"]
+stick_up = ["Joy{n}Up", "Joy{n}PadUp"]
+stick_down = ["Joy{n}Down", "Joy{n}PadDown"]
+stick_left = ["Joy{n}Left", "Joy{n}PadLeft"]
+stick_right = ["Joy{n}Right", "Joy{n}PadRight"]
 south = ["Joy{n}Fire1", "Joy{n}PadA"]
 east = "Joy{n}PadB"
 west = "Joy{n}PadC"
@@ -49,9 +52,9 @@ r1 = "Joy{n}PadB"
 select = "Joy{n}PadOption"
 start = "Joy{n}PadPause"
 
-# Amstrad CPC and GX4000: two fire buttons (three on the digital pad of the Plus machines).
+# Amstrad CPC: two fire buttons.
 [[layout]]
-machines = ["amstrad-cpc464", "amstrad-cpc664", "amstrad-cpc6128", "amstrad-cpc464plus", "amstrad-cpc6128plus", "amstrad-gx4000"]
+machines = ["amstrad-cpc464", "amstrad-cpc664", "amstrad-cpc6128"]
 [layout.buttons]
 up = "Joy{n}Up"
 down = "Joy{n}Down"
@@ -61,6 +64,27 @@ stick_up = "Joy{n}Up"
 stick_down = "Joy{n}Down"
 stick_left = "Joy{n}Left"
 stick_right = "Joy{n}Right"
+south = "Joy{n}Fire1"
+east = "Joy{n}Fire2"
+west = "Joy{n}Fire3"
+north = "Joy{n}Fire1"
+l1 = "Joy{n}Fire2"
+r1 = "Joy{n}Fire3"
+l2 = "Joy{n}Fire1"
+r2 = "Joy{n}Fire1"
+
+# Amstrad CPC Plus and GX4000: the same with three fire buttons on the digital pad; the stick also moves the analogue one.
+[[layout]]
+machines = ["amstrad-cpc464plus", "amstrad-cpc6128plus", "amstrad-gx4000"]
+[layout.buttons]
+up = "Joy{n}Up"
+down = "Joy{n}Down"
+left = "Joy{n}Left"
+right = "Joy{n}Right"
+stick_up = ["Joy{n}Up", "AnalogJoy{n}Up"]
+stick_down = ["Joy{n}Down", "AnalogJoy{n}Down"]
+stick_left = ["Joy{n}Left", "AnalogJoy{n}Left"]
+stick_right = ["Joy{n}Right", "AnalogJoy{n}Right"]
 south = "Joy{n}Fire1"
 east = "Joy{n}Fire2"
 west = "Joy{n}Fire3"
@@ -94,7 +118,7 @@ r1 = "Select{n}"
 # PC Engine / TurboGrafx-16: button II on the bottom face button and I on the right, as the two-button pad's II and I sit left to right;
 # Select and Run on the pad's own Select and Start.
 [[layout]]
-machines = ["nec-pc-engine"]
+machines = ["nec-pc-engine", "nec-pc-engine-cd"]
 [layout.buttons]
 up = "Joy{n}Up"
 down = "Joy{n}Down"
@@ -153,6 +177,71 @@ r2 = "Joy{n}R"
 start = "Joy{n}Start"
 select = "Joy{n}Select"
 
+# Sega Master System, Game Gear, SG-1000 and SC-3000: button 1 on the bottom and left face buttons, button 2 on the
+# right and top ones; Start is the console's Pause button, or the Game Gear's Start.
+[[layout]]
+machines = ["sega-master-system", "sega-game-gear", "sega-sg-1000", "sega-sc-3000"]
+[layout.buttons]
+up = "Joy{n}Up"
+down = "Joy{n}Down"
+left = "Joy{n}Left"
+right = "Joy{n}Right"
+stick_up = "Joy{n}Up"
+stick_down = "Joy{n}Down"
+stick_left = "Joy{n}Left"
+stick_right = "Joy{n}Right"
+south = "Joy{n}A"
+west = "Joy{n}A"
+east = "Joy{n}B"
+north = "Joy{n}B"
+start = "Joy{n}Start"
+
+# Commodore Amiga: the second mouse button line (Fire2) on the right face button, the first on every other one.
+[[layout]]
+machines = ["amiga-500", "amiga-500plus", "amiga-1200"]
+[layout.buttons]
+up = "Joy{n}Up"
+down = "Joy{n}Down"
+left = "Joy{n}Left"
+right = "Joy{n}Right"
+stick_up = "Joy{n}Up"
+stick_down = "Joy{n}Down"
+stick_left = "Joy{n}Left"
+stick_right = "Joy{n}Right"
+south = "Joy{n}Fire1"
+east = "Joy{n}Fire2"
+west = "Joy{n}Fire1"
+north = "Joy{n}Fire1"
+l1 = "Joy{n}Fire1"
+r1 = "Joy{n}Fire1"
+l2 = "Joy{n}Fire1"
+r2 = "Joy{n}Fire1"
+
+# Atari 8-bit: one fire button, and the console keys a game is started with on the centre buttons (Option: press a stick).
+[[layout]]
+machines = ["atari-800", "atari-800xl", "atari-65xe", "atari-130xe"]
+[layout.buttons]
+up = "Joy{n}Up"
+down = "Joy{n}Down"
+left = "Joy{n}Left"
+right = "Joy{n}Right"
+stick_up = "Joy{n}Up"
+stick_down = "Joy{n}Down"
+stick_left = "Joy{n}Left"
+stick_right = "Joy{n}Right"
+south = "Joy{n}Fire1"
+east = "Joy{n}Fire1"
+west = "Joy{n}Fire1"
+north = "Joy{n}Fire1"
+l1 = "Joy{n}Fire1"
+r1 = "Joy{n}Fire1"
+l2 = "Joy{n}Fire1"
+r2 = "Joy{n}Fire1"
+start = "Start"
+select = "Select"
+l3 = "Option"
+r3 = "Option"
+
 # Every other machine: a joystick with one fire button, which any face or shoulder button presses.
 [[layout]]
 machines = ["*"]
@@ -173,3 +262,80 @@ l1 = "Joy{n}Fire1"
 r1 = "Joy{n}Fire1"
 l2 = "Joy{n}Fire1"
 r2 = "Joy{n}Fire1"
+
+# Keyboard: machine keys that no PC key names by itself. A host key without a line here is the machine key of the same name or
+# position. Only keys that type nothing are used (a key that types a character would be lost to the symbolic layout), and none
+# that a default hotkey needs (F9 to F12, Pause, Print Screen, Scroll Lock). Written like `[keys]` in retroclawd.toml.
+
+# Atari 8-bit: the console keys, in the order they have on an XL.
+[[keyboard]]
+machines = ["atari-800", "atari-800xl", "atari-65xe", "atari-130xe"]
+[keyboard.keys]
+KC_F1 = "Help"
+KC_F2 = "Start"
+KC_F3 = "Select"
+KC_F4 = "Option"
+KC_F5 = "Break"
+KC_F6 = "Inverse"
+
+# Atari ST: Help and Undo sit above the cursor keys; the numeric pad's brackets.
+[[keyboard]]
+machines = ["atari-st", "atari-mega-st", "atari-ste"]
+[keyboard.keys]
+KC_PGUP = "Help"
+KC_PGDN = "Undo"
+KC_END = "NumpadParenLeft"
+"shift+KC_END" = "NumpadParenRight"
+
+# Amiga: Help, the numeric pad's brackets, the extra key beside Return of the European keyboards, and the two Amiga keys: the
+# Windows keys, and Insert and Home for a system that keeps the Windows keys to itself.
+[[keyboard]]
+machines = ["amiga-500", "amiga-500plus", "amiga-1200"]
+[keyboard.keys]
+KC_PGUP = "Help"
+KC_PGDN = "IntlHash"
+KC_LGUI = "MetaLeft"
+KC_RGUI = "MetaRight"
+KC_INS = "MetaLeft"
+KC_HOME = "MetaRight"
+KC_END = "NumpadParenLeft"
+"shift+KC_END" = "NumpadParenRight"
+
+# VIC-20: as on the C64, where Escape is Run/Stop and Alt the Commodore key.
+[[keyboard]]
+machines = ["commodore-vic20"]
+[keyboard.keys]
+KC_ESC = "RunStop"
+KC_LALT = "Commodore"
+KC_RALT = "Commodore"
+KC_PGUP = "Restore"
+
+# C128: the keys above the main block that have no PC key of the same name.
+[[keyboard]]
+machines = ["commodore-c128"]
+[keyboard.keys]
+KC_INS = "Alt"
+KC_END = "Display4080"
+
+# SC-3000: the letters and the arrows type and steer; the pad's buttons are on Alt, the keyboard's own cursor keys on the
+# numeric pad.
+[[keyboard]]
+machines = ["sega-sc-3000"]
+[keyboard.keys]
+KC_LALT = "Joy1A"
+KC_RALT = "Joy1B"
+KC_END = "Joy1Start"
+KC_P8 = "KbdUp"
+KC_P2 = "KbdDown"
+KC_P4 = "KbdLeft"
+KC_P6 = "KbdRight"
+KC_F1 = "KbdFunc"
+KC_F2 = "KbdGraph"
+KC_F3 = "KbdEnglish"
+KC_F4 = "KbdPi"
+KC_GRV = "KbdAt"
+KC_EQL = "KbdCaret"
+KC_BSLS = "KbdYen"
+KC_QUOT = "KbdColon"
+KC_LBRC = "KbdLBracket"
+KC_RBRC = "KbdRBracket"

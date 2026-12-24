@@ -12,7 +12,7 @@
 pub mod proxy;
 
 use std::fs;
-use std::io::{Cursor, Read};
+use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
@@ -22,6 +22,23 @@ pub const TEMP_PREFIX: &str = "retroclawd-unzip-";
 
 /// Minimum time between two [`Progress::Downloading`] reports.
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
+
+/// The most one zip entry may unpack to: more than a full CD image, far less than what a few MB of zip can be made to hold.
+pub const MAX_ENTRY_BYTES: u64 = 2 << 30;
+
+/// Copies `from` to `to` and stops with an error after `limit` bytes. The bytes really read count: the size a zip entry
+/// declares may be a lie.
+pub fn copy_limited(from: impl Read, to: &mut impl Write, limit: u64) -> Result<u64, String> {
+    let copied =
+        std::io::copy(&mut from.take(limit.saturating_add(1)), to).map_err(|e| e.to_string())?;
+    if copied > limit {
+        return Err(format!(
+            "unpacks to more than {} MiB",
+            limit.div_ceil(1 << 20)
+        ));
+    }
+    Ok(copied)
+}
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct LoaderConfig {
@@ -284,9 +301,15 @@ impl FileLoader {
                 extracted_path.display()
             )
         })?;
-        std::io::copy(&mut zip_file, &mut out)
-            .map_err(|e| format!("failed extracting zip entry {:?}: {e}", zip_file.name()))?;
+        let copied = copy_limited(&mut zip_file, &mut out, MAX_ENTRY_BYTES);
         drop(out);
+        if let Err(e) = copied {
+            let _ = fs::remove_file(&extracted_path);
+            return Err(format!(
+                "failed extracting zip entry {:?}: {e}",
+                zip_file.name()
+            ));
+        }
         let extracted_bytes = fs::read(&extracted_path).map_err(|e| {
             format!(
                 "failed reading extracted file {}: {e}",
@@ -454,6 +477,17 @@ mod tests {
         assert_eq!(split_entry_selector("a/b#1.d64"), ("a/b#1.d64", None));
         assert_eq!(split_entry_selector("a/b.zip#"), ("a/b.zip#", None));
         assert_eq!(split_entry_selector("a/b.zip"), ("a/b.zip", None));
+    }
+
+    #[test]
+    fn a_copy_stops_just_past_its_limit() {
+        let mut out = Vec::new();
+        assert_eq!(copy_limited(&[7u8; 10][..], &mut out, 10), Ok(10));
+        assert_eq!(out, [7; 10]);
+        out.clear();
+        let error = copy_limited(std::io::repeat(0), &mut out, 1 << 20).unwrap_err();
+        assert!(error.contains("more than 1 MiB"), "{error}");
+        assert_eq!(out.len(), (1 << 20) + 1, "an endless entry is not read on");
     }
 
     #[test]
