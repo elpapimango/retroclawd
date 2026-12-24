@@ -201,3 +201,23 @@ fn a_wide_sprite_list_is_read_in_blocks_as_wide_as_the_fetch() {
         }
     }
 }
+
+#[test]
+fn a_doubled_sprite_fetches_a_row_every_second_line() {
+    let mut d = agnus::sprite::SpriteDma::new();
+    d.write_fmode(0x8000);
+    d.write_pt(0, false, 0x1000);
+    // VSTART $40, VSTOP $44, SPRxPOS bit 7 set
+    let read = |a: u32| match a {
+        0x1000 => 0x4080,
+        0x1002 => 0x4400,
+        _ => a as u16,
+    };
+    let hpos = agnus::sprite::slot_hpos(0);
+    d.slot(0x19, hpos, true, read);
+    let fetched: Vec<bool> = (0x40..0x44)
+        .map(|v| d.slot(v, hpos, true, read).is_some())
+        .collect();
+    assert_eq!(fetched, [true, false, true, false]);
+    assert_eq!(d.pointer(0), 0x100C, "a header and two rows");
+}

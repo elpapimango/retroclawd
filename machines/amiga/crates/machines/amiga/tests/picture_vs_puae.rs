@@ -37,6 +37,10 @@ fn compare_on(probe: &str, frames: u64, ks: &str, config: fn(Vec<u8>) -> Config)
     };
     let (w, h, want) = read_ppm(&want);
     let mut m = Amiga::new(config(std::fs::read(ks).unwrap())).unwrap();
+    // the probe's disk, as the reference had it: Kickstart's start-up leaves other display registers behind without one
+    if let Ok(adf) = std::fs::read(root.join(format!("{probe}.adf"))) {
+        m.insert_disk_loaded(0, adf).unwrap();
+    }
     while m.frames() < 250 {
         m.run_frame();
     }
@@ -107,6 +111,18 @@ macro_rules! shres_picture {
 }
 
 shres_picture!(p81_shres1, p81_shres2, p82_shres_scroll, p83_shres_lace);
+
+/// Bitplane scan doubling on the A1200 (fact A11; `KS1200` = the Kickstart 3.1 image, the references made with `--model A1200`).
+macro_rules! scan_double_picture {
+    ($($name:ident),* $(,)?) => {$(
+        #[test]
+        fn $name() {
+            compare_on(stringify!($name), 450, "KS1200", Config::a1200);
+        }
+    )*};
+}
+
+scan_double_picture!(p84_bscan, p84b_bscan);
 
 // Fact V17 (hires with DDFSTRT $38) is closed by V18: the fetch count follows the span DDFSTOP - DDFSTRT rounded up to whole blocks (`p40_h38*`, `p61_h40`).
 

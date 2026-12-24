@@ -84,6 +84,8 @@ pub struct Bus {
     /// 68000 only: clocks the running instruction has taken so far, and how many of them the chip side has already been advanced by.
     pub(crate) instr_clk: u32,
     pub(crate) instr_done: u32,
+    /// The half 68000 clock the instructions before left over (68EC020).
+    pub(crate) half: i32,
     /// Clocks the running instruction has waited for the chip bus (A500; the processor core does not know of them).
     pub(crate) stall: u32,
     /// Whether DMA used the colour clock run last.
@@ -270,6 +272,13 @@ impl Bus {
         if ecs && beamcon0 & 0x8000 != 0 {
             self.beam.set_pal_timing(beamcon0 & 0x20 != 0);
         }
+        if self.model == Model::A1200 {
+            let fmode = self.shadow[0x1FC / 2];
+            self.bitplane.write_fmode(fmode);
+            self.denise.write_fmode(fmode);
+            self.sprite_dma
+                .restore_scan(fmode, self.denise.sprite_positions());
+        }
         self.dmacon = s.dmacon;
         self.slots = s.slots;
         self.slot_line = s.slot_line & 1;
@@ -387,6 +396,7 @@ impl Bus {
             frames: 0,
             instr_clk: 0,
             instr_done: 0,
+            half: 0,
             stall: 0,
             cc_taken: false,
             cpu_waited: 0,
@@ -872,16 +882,28 @@ impl M68kBus for Bus {
     fn access_clocks(&mut self, addr: u32, size: Size, _write: bool, elapsed: u32) -> u32 {
         let long = size == Size::Long;
         let straddles = long && addr & 2 != 0;
-        match self.decode(addr & 0xFF_FFFF) {
+        let target = self.decode(addr & 0xFF_FFFF);
+        // The chip side is brought up to this access, so that what the processor reads is current and what it writes takes effect
+        // where the instruction makes it.
+        if matches!(
+            target,
+            Target::Chip(_) | Target::Slow(_) | Target::Custom(_) | Target::Cia
+        ) {
+            // 68EC020 clocks to 68000 clocks, with the half left from the instructions before
+            let at = (elapsed as i32 + self.half).max(0) as u32 / 2;
+            if at > self.instr_done {
+                self.advance(at - self.instr_done, false);
+                self.instr_done = at;
+            }
+        }
+        match target {
             Target::Fast(_) => FAST_CLOCKS * (1 + u32::from(straddles)),
             Target::Rom(_) => ROM_CLOCKS * (1 + u32::from(straddles)),
             Target::Chip(_) | Target::Slow(_) => {
-                self.blit_yield()
-                    + self.dma_wait(elapsed)
-                    + CHIP_CLOCKS * (1 + u32::from(straddles))
+                self.blit_yield() + self.dma_wait() + CHIP_CLOCKS * (1 + u32::from(straddles))
             }
             Target::Custom(_) => {
-                self.blit_yield() + self.dma_wait(elapsed) + CHIP_CLOCKS * (1 + u32::from(long))
+                self.blit_yield() + self.dma_wait() + CHIP_CLOCKS * (1 + u32::from(long))
             }
             Target::Cia => {
                 // the access ends on an E clock edge, at least `CIA_SYNC` clocks on (fact CT6)
@@ -918,11 +940,11 @@ impl Bus {
         BLIT_YIELD_CLOCKS
     }
 
-    /// 68EC020 clocks until the chip bus has a colour clock free, for an access starting `elapsed` clocks into the
-    /// instruction. The line being run is not known yet, so the one before stands for it; never more than one line.
-    fn dma_wait(&self, elapsed: u32) -> u32 {
+    /// 68EC020 clocks until the chip bus has a colour clock free, from where the beam is (`access_clocks` has brought the chip side to the
+    /// access). The line being run is not fetched yet past that point, so the one before stands for it; never more than one line.
+    fn dma_wait(&self) -> u32 {
         let taken = &self.slots[usize::from(self.slot_line ^ 1)];
-        let start = u32::from(self.beam.hpos()) + elapsed / 4;
+        let start = u32::from(self.beam.hpos());
         let free = (0..227)
             .find(|i| {
                 let h = ((start + i) % 227) as usize;

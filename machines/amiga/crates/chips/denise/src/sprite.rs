@@ -21,6 +21,9 @@ pub struct SpriteSample {
 pub struct Sprites {
     pos: [u16; 8],
     ctl: [u16; 8],
+    /// FMODE bit 15 (AGA SSCAN2): SPRxPOS bit 7 (H8) is then left out of the comparison and is the doubling enable (fact A12). Not saved.
+    #[serde(skip)]
+    scan_double: bool,
     data: [[u16; 4]; 8],
     datb: [[u16; 4]; 8],
     /// Words of each sprite's current line: 1, or 2 or 4 with an AGA sprite width (fact A10).
@@ -35,6 +38,7 @@ impl Default for Sprites {
         Self {
             pos: [0; 8],
             ctl: [0; 8],
+            scan_double: false,
             data: [[0; 4]; 8],
             datb: [[0; 4]; 8],
             width: [1; 8],
@@ -54,7 +58,18 @@ impl Sprites {
     /// The horizontal start: the high 8 bits are SPRxPOS bits 7-0, the low bit is SPRxCTL bit 0.
     #[must_use]
     pub fn hstart(&self, n: usize) -> i32 {
-        i32::from(self.pos[n] & 0xFF) << 1 | i32::from(self.ctl[n] & 1)
+        let mask = if self.scan_double { 0x7F } else { 0xFF };
+        i32::from(self.pos[n] & mask) << 1 | i32::from(self.ctl[n] & 1)
+    }
+
+    pub fn set_scan_double(&mut self, on: bool) {
+        self.scan_double = on;
+    }
+
+    /// SPRxPOS of every sprite.
+    #[must_use]
+    pub fn positions(&self) -> [u16; 8] {
+        self.pos
     }
 
     /// A write to SPRxPOS (`k` 0), SPRxCTL (1, disarms the sprite), SPRxDATA (2, arms it) or SPRxDATB (3) of sprite `n`.
@@ -119,7 +134,11 @@ impl Sprites {
         if !self.armed[n] {
             return 0;
         }
-        let k = px - self.hstart(n) - X_OFFSET;
+        let mut k = px - self.hstart(n) - X_OFFSET;
+        // with H8 out of the comparison the sprite shows in both halves of the line
+        if self.scan_double && k >= 256 {
+            k -= 256;
+        }
         if !(0..16 * i32::from(self.width[n].max(1).min(4))).contains(&k) {
             return 0;
         }

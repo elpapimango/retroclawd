@@ -26,6 +26,7 @@ CHAIN = False
 GAP = 12
 PAD2 = None
 FMODE = 0
+SH10 = False
 
 
 def wide_words(n):
@@ -69,8 +70,9 @@ def sprite_words(n, attach, only=None, geom=None, edge=False):
     vstart = 0x50 + 3 * n
     vstop = vstart + 16
     ctl = ((vstop & 0xFF) << 8) | (0x80 if attach and n % 2 else 0) | ((vstart >> 8) << 2) | ((vstop >> 8) << 1) | (hstart & 1)
-    words = [((vstart & 0xFF) << 8) | (hstart >> 1), ctl]
-    for line in range(16):
+    # --sh10: the top horizontal bit, which FMODE SSCAN2 turns into the sprite's scan-double enable (fact A12)
+    words = [((vstart & 0xFF) << 8) | (hstart >> 1) | (0x80 if SH10 else 0), ctl]
+    for line in range(8 if SH10 else 16):  # a doubled sprite of 16 lines has 8 rows
         a = 0xFF00 if n % 2 == 0 else 0x0FF0
         b = 0xFFFF if line & 1 else 0xF0F0
         words += [a, b]
@@ -150,6 +152,7 @@ def main():
     ap.add_argument("--bplcon0", type=lambda v: int(v, 0), default=0x2200)
     ap.add_argument("--fmode", type=lambda v: int(v, 0), default=0, help="extra FMODE bits ORed in")
     ap.add_argument("--brdsprt", action="store_true")
+    ap.add_argument("--sh10", action="store_true", help="set SPRxPOS bit 7 (scan-double enable with FMODE SSCAN2)")
     ap.add_argument("--gap", type=int, default=12)
     ap.add_argument("--chain", action="store_true")
     ap.add_argument("--hbase", type=lambda v: int(v, 0), default=0x90)
@@ -172,6 +175,8 @@ def main():
     FMODE = {0: 0, 1: 0, 2: 4, 4: 12}[a.wide]
     EDGE2 = a.edge2
     BORDER = a.border
+    global SH10
+    SH10 = a.sh10
     geom = [int(x) for x in a.geom.split(",")] if a.geom else None
     clxcons = [0x0041, 0x0040, 0x0000] if geom else CLXCONS
     cop = []

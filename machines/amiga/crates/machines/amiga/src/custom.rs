@@ -243,6 +243,7 @@ impl Bus {
                 self.shadow[(o / 2) as usize] = w;
                 self.bitplane.write_fmode(w);
                 self.sprite_dma.write_fmode(w);
+                self.denise.write_fmode(w);
             }
             // BEAMCON0 on the ECS and AGA chips: only the PAL bit acts (fact V20); bit 15, unused by the chip, marks the register as written
             // for a restored state. The programmable beam registers are stored (issue 238).

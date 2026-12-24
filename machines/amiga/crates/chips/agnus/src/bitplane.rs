@@ -10,6 +10,11 @@ pub struct Bitplane {
     /// The ECS or AGA chips (super-hires). Not saved: the machine sets it from its model.
     #[serde(skip)]
     ecs: bool,
+    /// FMODE bit 14 (AGA BSCAN2), and whether this line takes BPL2MOD for every plane under it (fact A11).
+    #[serde(skip)]
+    scan_double: bool,
+    #[serde(skip)]
+    second_modulo: bool,
     mod1: i16,
     mod2: i16,
     pub ddfstrt: u16,
@@ -51,6 +56,8 @@ impl Bitplane {
             pt: [0; 8],
             aga: false,
             ecs: false,
+            scan_double: false,
+            second_modulo: false,
             mod1: 0,
             mod2: 0,
             ddfstrt: 0,
@@ -89,6 +96,7 @@ impl Bitplane {
 
     /// FMODE (AGA, fact A9): bits 1-0 give the fetch width, 16 bits (0), 32 (1, 2) or 64 (3).
     pub fn write_fmode(&mut self, v: u16) {
+        self.scan_double = v & 0x4000 != 0;
         self.fetch_words = match v & 3 {
             0 => 1,
             3 => 4,
@@ -172,6 +180,8 @@ impl Bitplane {
     /// The beam is at the start of a line: decides whether the line is inside the vertical window.
     pub fn start_line(&mut self, vpos: u16) {
         let (start, stop) = self.v_window();
+        // the lines alternate from the window's first
+        self.second_modulo = (vpos ^ start) & 1 != 0;
         if vpos == start {
             self.v_active = true;
         }
@@ -271,7 +281,12 @@ impl Bitplane {
         }
         self.fetched = false;
         for i in 0..8 {
-            let m = if i % 2 == 0 { self.mod1 } else { self.mod2 };
+            let first = if self.scan_double {
+                !self.second_modulo
+            } else {
+                i % 2 == 0
+            };
+            let m = if first { self.mod1 } else { self.mod2 };
             self.pt[i] = self.pt[i].wrapping_add(i32::from(m) as u32) & 0x1F_FFFE;
         }
     }
