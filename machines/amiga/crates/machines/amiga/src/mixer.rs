@@ -60,13 +60,14 @@ impl Mixer {
         self.led = on;
     }
 
-    /// One colour clock of output, `(left, right)` before the 16-bit clamp.
-    pub(crate) fn push(&mut self, l: i32, r: i32) {
+    /// One colour clock of output, `(left, right)` before the 16-bit clamp. True when it completed an output sample.
+    pub(crate) fn push(&mut self, l: i32, r: i32) -> bool {
         self.left += i64::from(l);
         self.right += i64::from(r);
         self.count += 1;
         self.phase += RATE;
-        if self.phase >= self.cc_hz {
+        let complete = self.phase >= self.cc_hz;
+        if complete {
             self.phase -= self.cc_hz;
             let n = self.count.max(1);
             let l = self.chain[0].run((self.left / n) as f32, self.led);
@@ -76,6 +77,15 @@ impl Mixer {
             self.left = 0;
             self.right = 0;
             self.count = 0;
+        }
+        complete
+    }
+
+    /// Mixes another source at the output rate (the CD32's CD sound, which no filter of the Amiga touches) into the last sample.
+    pub(crate) fn add_to_last(&mut self, l: i32, r: i32) {
+        if let Some([left, right]) = self.out.last_chunk_mut() {
+            *left = (i32::from(*left) + l).clamp(-32768, 32767) as i16;
+            *right = (i32::from(*right) + r).clamp(-32768, 32767) as i16;
         }
     }
 

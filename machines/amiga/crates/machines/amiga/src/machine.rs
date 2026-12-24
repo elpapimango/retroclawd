@@ -27,7 +27,7 @@ fn new_cpu(model: Model, accurate: bool, bus: &mut Bus) -> Cpu {
             cpu.reset(bus);
             cpu
         }
-        Model::A1200 => {
+        Model::A1200 | Model::Cd32 => {
             let mut cpu = m68k::Cpu::new(m68k::Model::M68020);
             cpu.address_mask = 0x00FF_FFFF;
             // `accurate`: the cache, execution costs and the bus's price for each access; `fast`: the flat estimate.
@@ -81,9 +81,9 @@ impl Amiga {
     /// The chips for the debugger's dumps. `registers` of `custom` are the last words written to the stored-only registers, by
     /// word offset.
     #[allow(clippy::type_complexity)] // name, fields, raw registers
-    pub fn chip_dumps(&self) -> [(&'static str, Vec<(&'static str, u64)>, Vec<u8>); 3] {
+    pub fn chip_dumps(&self) -> Vec<(&'static str, Vec<(&'static str, u64)>, Vec<u8>)> {
         let bus = &self.bus;
-        [
+        let mut chips = vec![
             (
                 "custom",
                 vec![
@@ -99,7 +99,11 @@ impl Amiga {
             ),
             ("cia-a", bus.cia_a.debug_fields(), Vec::new()),
             ("cia-b", bus.cia_b.debug_fields(), Vec::new()),
-        ]
+        ];
+        if let Some(c) = &bus.cd32 {
+            chips.push(("akiko", c.akiko.debug_fields(), Vec::new()));
+        }
+        chips
     }
 
     /// # Errors
@@ -141,9 +145,15 @@ impl Amiga {
     pub fn reset(&mut self) -> Result<(), String> {
         // The disks stay in their drives through a reset; everything else starts again.
         let mut drives = std::mem::take(&mut self.bus.drives);
+        let cd32 = self.bus.cd32.take();
         *self = Self::build(self.cfg.clone(), self.hashed)?;
         drives.power_cycle();
         self.bus.drives = drives;
+        if let (Some(new), Some(mut old)) = (self.bus.cd32.as_mut(), cd32) {
+            old.akiko.power_cycle();
+            new.akiko = old.akiko;
+            new.pads[0].present = old.pads[0].present;
+        }
         Ok(())
     }
 
@@ -266,6 +276,7 @@ impl Amiga {
                 Model::A500 => 0,
                 Model::A500Plus => 1,
                 Model::A1200 => 2,
+                Model::Cd32 => 3,
             },
             region: u8::from(self.cfg.region == crate::Region::Ntsc),
             fast_mode: u8::from(self.cfg.execution == crate::config::Execution::Fast),
@@ -282,7 +293,7 @@ impl Amiga {
         if self.bus.stop.is_some() {
             return Err(crate::state::StateError::Stopped);
         }
-        let payload = crate::state::encode_payload(&MachineState {
+        let state = MachineState {
             cpu: self.cpu.clone(),
             half: self.half,
             clocks: self.bus.clocks,
@@ -290,7 +301,12 @@ impl Amiga {
             cc_acc: self.bus.cc_acc,
             frames: self.bus.frames,
             bus: self.bus.snapshot(),
-        });
+        };
+        // the CD32's payload has its own parts after the rest; the other models' is as it always was
+        let payload = match &self.bus.cd32 {
+            Some(c) => crate::state::encode_payload(&(state, c.snapshot())),
+            None => crate::state::encode_payload(&state),
+        };
         Ok(crate::state::encode(&self.identity(), &payload))
     }
 
@@ -300,7 +316,17 @@ impl Amiga {
     /// The first thing that does not fit, by name (`StateError`).
     pub fn load_state(&mut self, bytes: &[u8]) -> Result<(), crate::state::StateError> {
         let payload = crate::state::decode(bytes, &self.identity())?;
-        let s: MachineState = crate::state::decode_payload(payload)?;
+        let (s, cd32): (MachineState, _) = match &self.bus.cd32 {
+            Some(c) => {
+                let (s, extra): (MachineState, crate::cd32::Cd32State) =
+                    crate::state::decode_payload(payload)?;
+                let c = c
+                    .restored(extra, s.bus.cc_total)
+                    .map_err(crate::state::StateError::Payload)?;
+                (s, Some(Box::new(c)))
+            }
+            None => (crate::state::decode_payload(payload)?, None),
+        };
         if !self.cpu.same_kind(&s.cpu) {
             return Err(crate::state::StateError::Payload(
                 "the processor differs".into(),
@@ -309,6 +335,7 @@ impl Amiga {
         self.bus
             .restore(s.bus)
             .map_err(crate::state::StateError::Payload)?;
+        self.bus.cd32 = cd32;
         self.cpu = s.cpu;
         self.half = s.half;
         self.bus.clocks = s.clocks;
@@ -352,6 +379,79 @@ impl Amiga {
     /// The joystick on a controller port (0 = mouse port, 1 = joystick port).
     pub fn joystick(&mut self, port: u8, bits: crate::input::JoyBits) {
         self.bus.joystick(port, bits);
+    }
+
+    /// Puts a disc in the CD32's drive, or takes it out. Nothing happens on the other models.
+    pub fn set_disc(&mut self, disc: Option<crate::Disc>) {
+        if let Some(c) = self.bus.cd32.as_mut() {
+            c.akiko.drive.set_disc(disc);
+        }
+    }
+
+    #[must_use]
+    pub fn has_disc(&self) -> bool {
+        self.bus
+            .cd32
+            .as_ref()
+            .is_some_and(|c| c.akiko.drive.has_disc())
+    }
+
+    /// The CD32's save memory (1024 bytes).
+    #[must_use]
+    pub fn nvram(&self) -> Option<&[u8]> {
+        self.bus.cd32.as_ref().map(|c| c.akiko.nvram())
+    }
+
+    /// Fills the CD32's save memory from a file.
+    ///
+    /// # Errors
+    /// The file is not 1024 bytes, or the machine has no such memory.
+    pub fn load_nvram(&mut self, bytes: &[u8]) -> Result<(), String> {
+        match self.bus.cd32.as_mut() {
+            Some(c) => c.akiko.load_nvram(bytes),
+            None => Err("only the CD32 has a save memory".into()),
+        }
+    }
+
+    /// The guest has written to the save memory since it was loaded or last saved.
+    #[must_use]
+    pub fn nvram_changed(&self) -> bool {
+        self.bus
+            .cd32
+            .as_ref()
+            .is_some_and(|c| c.akiko.nvram_changed())
+    }
+
+    pub fn mark_nvram_saved(&mut self) {
+        if let Some(c) = self.bus.cd32.as_mut() {
+            c.akiko.mark_nvram_saved();
+        }
+    }
+
+    /// The CD32 pad on a controller port (0 or 1): its directions, and its buttons as `cd32::pad` names them. Using a pad plugs it in.
+    pub fn pad(&mut self, port: u8, directions: crate::input::JoyBits, buttons: u8) {
+        let n = usize::from(port & 1);
+        self.bus.joystick(port, directions);
+        if let Some(c) = self.bus.cd32.as_mut() {
+            c.pads[n].present = true;
+            c.pads[n].buttons = buttons;
+        }
+    }
+
+    /// Takes the pad out of the first port, which is then a mouse port.
+    pub fn unplug_pad(&mut self) {
+        if let Some(c) = self.bus.cd32.as_mut() {
+            c.pads[0] = crate::cd32::Pad::default();
+        }
+    }
+
+    /// The buttons held on a pad.
+    #[must_use]
+    pub fn pad_buttons(&self, port: usize) -> u8 {
+        self.bus
+            .cd32
+            .as_ref()
+            .map_or(0, |c| c.pads[port & 1].buttons)
     }
 
     /// Sets the clock (Unix seconds, UTC).
@@ -538,7 +638,7 @@ impl Amiga {
                     } else {
                         let at = ry * RASTER_W + x + CANVAS_X0;
                         // Past the end of the line the A1200's picture continues on the next line (fact D4); the others wrap on the same line (D1).
-                        let at = if self.bus.model == crate::config::Model::A1200 {
+                        let at = if self.bus.model.is_aga() {
                             at % (RASTER_W * RASTER_H)
                         } else {
                             ry * RASTER_W + (x + CANVAS_X0) % RASTER_W

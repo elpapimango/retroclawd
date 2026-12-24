@@ -1,3 +1,25 @@
+# STATUS: Amiga CD32 (issue 131, branch `amiga-131-cd32`, 2026-12-24)
+
+Decisions: `docs/decisions/amiga-cd32.md`. Facts: `machines/amiga/docs/hardware-facts.md` (AK, CP, A13-A15, CT8). Bench: `docs/bench/amiga-cd32.md`.
+
+**Reference** (a black box): PUAE libretro core, SHA-256 `ff5bd32bda083502332a45651cb21f9dbf5cc7142560a013e6b94eb59c188e1f`.
+
+**Passes**
+- `amiga-cd32.manifest.toml` 9 of 9 (the ROM's CD player, four games' pictures, a pad script, CD sound, states in both modes, frame length); `amiga-1200` 4 of 4, `amiga-500` 7 of 7.
+- `cd32_scroll_check.py` 276 of 276, `cd32_sprite_check.py` 81 of 81, `speed_check.py --dma all` 342 of 342 within 20 %.
+- Smoke test: the 34 older cases unchanged, `amiga-cd32` recorded. `pipe_check.sh` on the four Amigas. `rcd` and `rcdd` give the same picture and sound.
+- Save memory: formatted by the ROM, written to its file, accepted by the next run.
+- retroclawd-tools (branch `amiga-131-cd32`): coverage and input rows; no crate changed there or in retroclawd-core, so nothing waits to be published.
+
+**Found on the way, for every Amiga:** the sound was played at half speed and pitch (the adapter did not say it is stereo); a pressed right or middle button now wins over a pot
+pin the program drives high; AGA sprite colour banks, pixel sizes and fine positions.
+
+**Open**
+- The ROM reads the contents list twice in the reference and once here; cause not found.
+- Not done: the MPEG (FMV) cartridge; the drive's error answers; a disc template in the tools (needs Commodore's trademark file).
+
+**SKIPPED (hardware-only)**: the drive's single-speed rate for reads without the speed flag, and its seek times (the reference shows no rule).
+
 # STATUS: NES and SNES (branch `nes-snes`)
 
 Decisions with their reasons: `docs/decisions/nes-snes.md`. Bench: `docs/bench/nes-snes.md`. Hashes of the media: `machines/nintendo/media.toml`.

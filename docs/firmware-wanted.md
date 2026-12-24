@@ -15,6 +15,9 @@ Everything the A500 and A1200 need is **already on RomM** (platform firmware lis
 | A1200 | 3.1 (40.68) | kick40068.A1200 (286) | 524288 | `e21545723fe8374e91342617604f1b3d703094f1` | `6d43840d4099a741` |
 | A1200 (alternate) | 3.0 (39.106) | kick39106.A1200 (283) | 524288 | `70033828182fffc7ed106e5373a8b89dda76faa5` | `293beea59d7de4ca` |
 
+The CD32's two ROMs are on RomM too since 2026-12 (firmware 388 `amiga-os-310-cd32.rom` and 390 `amiga-ext-310-cd32.rom`); `docs/firmware.md`
+lists them.
+
 The RetroArch folder holds the same files under other names (`kick13.rom`, `amiga-os-130.rom` = kick34005.A500 and so on); the hashes
 are identical. The PUAE core finds them by the `kick*.A500/.A1200` names.
 
@@ -25,8 +28,6 @@ Add these to RomM if the machines below are wanted. SHA-1 and size as read from 
 | file (RetroArch name) | for | size | SHA-1 |
 |---|---|---|---|
 | amiga-os-310-a3000.rom | Amiga 3000, Kickstart 3.1 | 524288 | `f8e210d72b4c4853e0c9b85d223ba20e3d1b36ee` |
-| kick40060.CD32 (= amiga-os-310-cd32.rom) | CD32 | 524288 | `3525be8887f79b5929e017b42380a79edfee542d` |
-| kick40060.CD32.ext (= cd32ext.rom, amiga-ext-310-cd32.rom) | CD32 extended ROM | 524288 | `5bef3d628ce59cc02a66e6e4ae0da48f60e78f7f` |
 | cd32fmv.rom | CD32 FMV cartridge | 262144 | `03ca81c7a7b259cf64bc9582863eca0f6529f435` |
 | kick34005.CDTV | CDTV (1.3) | 262144 | `7ba40ffa17e500ed9fed041f3424bd81d9c907be` |
 | cdtvext.rom (= amiga-ext-130-cdtv.rom) | CDTV extended ROM | 262144 | `7ba40ffa17e500ed9fed041f3424bd81d9c907be` |

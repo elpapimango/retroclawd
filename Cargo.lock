@@ -141,6 +141,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "akiko"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "disc",
+ "serde",
+]
+
+[[package]]
 name = "allocator-api2"
 version = "0.2.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -173,6 +182,7 @@ name = "amiga"
 version = "0.1.0"
 dependencies = [
  "agnus",
+ "akiko",
  "bincode",
  "cia-8520",
  "crc32fast",
@@ -5735,6 +5745,7 @@ dependencies = [
 name = "rcbench"
 version = "0.1.0"
 dependencies = [
+ "amiga",
  "nes",
  "rc-sfc",
  "refharness",

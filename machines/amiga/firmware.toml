@@ -15,3 +15,17 @@ machines = ["amiga-1200"]
 option = "rom_kickstart"
 label = "Kickstart 3.1 (40.68, A1200, 512 KiB)"
 sha1 = ["e21545723fe8374e91342617604f1b3d703094f1"]
+
+# The CD32: Kickstart 3.1 (40.60) and the extended ROM with cd.device, lowlevel.library, nonvolatile.library and the CD player (RomM firmware
+# 388 and 390). The 1 MiB file that holds both in one is not accepted.
+[[rom]]
+machines = ["amiga-cd32"]
+option = "rom_kickstart"
+label = "Kickstart 3.1 (40.60, CD32, 512 KiB)"
+sha1 = ["3525be8887f79b5929e017b42380a79edfee542d"]
+
+[[rom]]
+machines = ["amiga-cd32"]
+option = "rom_extended"
+label = "CD32 extended ROM (40.60, 512 KiB)"
+sha1 = ["5bef3d628ce59cc02a66e6e4ae0da48f60e78f7f"]

@@ -43,6 +43,7 @@ args_for() {
     atari-800xl|atari-65xe|atari-130xe) ARGS=(--rom-os machines/atari/roms/atarixl/altirraos_xl.rom --rom-basic machines/atari/roms/atarixl/altirra_basic.rom) ;;
     amstrad-gx4000) ARGS=(--rom machines/amstrad/software/diagnostics/AmstradDiag.cpr) ;;
     sharp-*) ARGS=(--firmware auto --sram-file none) ;;
+    amiga-cd32) ARGS=(--firmware auto --backup-ram none) ;;
     amiga-500plus) ARGS=(--rom-kickstart romm:fw/281) ;;
     *) ARGS=(--firmware auto) ;;
   esac

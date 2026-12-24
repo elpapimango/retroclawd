@@ -2,9 +2,10 @@
 //!
 //!   rcbench nes|snes|sms|gg ROM [--frames N] [--input SCRIPT] [--oracle CORE.dll --system-dir DIR]
 //!   rcbench x68000|x68030 DISK --ipl FILE --cg FILE [--frames N] [--input SCRIPT] [--fast]
+//!   rcbench cd32 DISC --kickstart FILE --extended FILE [--fast] [the same options]
 //!
 //! Prints one line of `key=value` pairs: frames, seconds, fps, real-time factor (against the machine's own frame rate),
-//! mean and worst frame time, and the peak heap in bytes (a counting allocator: the emulator's data, not the process's
+//! mean and worst frame time, which frame that was, how many took over 16 ms, and the peak heap in bytes (a counting allocator: the emulator's data, not the process's
 //! working set). With `--oracle` the reference core runs the same media and script and its time is reported for context
 //! only (it includes the harness's per-frame hashing).
 
@@ -85,11 +86,38 @@ fn x68000_pad(m: &mut x68000::X68000, mask: u16) {
     );
 }
 
+/// Applies a RetroPad mask to the CD32 pad in port 2, with the reference core's names: B red, A blue, Y green, X yellow, L and R the front
+/// buttons, Start play.
+fn cd32_pad(m: &mut amiga::Amiga, mask: u16) {
+    use amiga::{JoyBits, cd32::pad};
+    let pick = |map: &[(u16, u8)]| {
+        map.iter()
+            .filter(|(bit, _)| mask >> bit & 1 != 0)
+            .fold(0, |v, (_, b)| v | b)
+    };
+    let directions = pick(&[
+        (4, JoyBits::UP),
+        (5, JoyBits::DOWN),
+        (6, JoyBits::LEFT),
+        (7, JoyBits::RIGHT),
+    ]);
+    let buttons = pick(&[
+        (0, pad::RED),
+        (8, pad::BLUE),
+        (1, pad::GREEN),
+        (9, pad::YELLOW),
+        (10, pad::REVERSE),
+        (11, pad::FORWARD),
+        (3, pad::PLAY),
+    ]);
+    m.pad(1, JoyBits(directions), buttons);
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     if a.len() < 2 {
         eprintln!(
-            "usage: rcbench nes|snes|sms|gg ROM [--frames N] [--input SCRIPT] [--oracle CORE --system-dir DIR]\n       rcbench x68000|x68030 DISK --ipl FILE --cg FILE [--frames N] [--input SCRIPT] [--fast]"
+            "usage: rcbench nes|snes|sms|gg ROM [--frames N] [--input SCRIPT] [--oracle CORE --system-dir DIR]\n       rcbench x68000|x68030 DISK --ipl FILE --cg FILE [--frames N] [--input SCRIPT] [--fast]\n       rcbench cd32 DISC --kickstart FILE --extended FILE [--fast] [the same options]"
         );
         std::process::exit(2);
     }
@@ -103,13 +131,19 @@ fn main() {
     let script = opt("--input")
         .map(|p| InputScript::parse(&std::fs::read_to_string(p).unwrap()).unwrap())
         .unwrap_or_default();
-    let rom = std::fs::read(&a[1]).unwrap();
+    // a disc is read by the drive as it goes, not held in memory
+    let rom = if a[0] == "cd32" {
+        Vec::new()
+    } else {
+        std::fs::read(&a[1]).unwrap()
+    };
     let mut times = Vec::with_capacity(frames as usize);
-    // the machine's own frame rate: 60.0988 Hz for the NTSC NES and SNES, 59.9227 Hz for the NTSC Master System and Game Gear,
-    // 55.46 Hz for the X68000's 31 kHz modes
+    // the machine's own frame rate: 60.0988 Hz for the NTSC NES and SNES, 59.9227 Hz for the NTSC Master System and Game Gear, 49.92 Hz for
+    // the PAL CD32, 55.46 Hz for the X68000's 31 kHz modes
     let hz = match a[0].as_str() {
         "sms" | "gg" => 59.9227,
         "x68000" | "x68030" => 55.46,
+        "cd32" => 7_093_790.0 / 142_102.0,
         _ => 60.0988,
     };
     let start = Instant::now();
@@ -188,6 +222,25 @@ fn main() {
                 times.push(t.elapsed().as_secs_f64());
             }
         }
+        "cd32" => {
+            let file = |name: &str| std::fs::read(opt(name).expect(name)).unwrap();
+            let mut cfg = amiga::Config::cd32(file("--kickstart"), file("--extended"));
+            if a.iter().any(|x| x == "--fast") {
+                cfg.execution = amiga::Execution::Fast;
+            }
+            let mut m = amiga::Amiga::new(cfg).unwrap();
+            m.set_disc(Some(
+                amiga::Disc::open(std::path::Path::new(&a[1])).unwrap(),
+            ));
+            for f in 1..=frames {
+                cd32_pad(&mut m, script.mask_at(f));
+                let t = Instant::now();
+                m.run_frame();
+                m.drain_audio();
+                times.push(t.elapsed().as_secs_f64());
+            }
+            assert!(m.stopped().is_none(), "{:?}", m.stopped());
+        }
         other => {
             eprintln!("unknown machine {other}");
             std::process::exit(2);
@@ -196,8 +249,10 @@ fn main() {
     let secs = start.elapsed().as_secs_f64();
     let busy: f64 = times.iter().sum();
     let worst = times.iter().cloned().fold(0.0, f64::max);
+    let worst_at = times.iter().position(|t| *t == worst).map_or(0, |i| i + 1);
+    let over = times.iter().filter(|t| **t > 0.016).count();
     println!(
-        "machine={} frames={frames} seconds={secs:.3} fps={:.1} realtime={:.2}x mean_ms={:.3} worst_ms={:.3} peak_heap_bytes={}",
+        "machine={} frames={frames} seconds={secs:.3} fps={:.1} realtime={:.2}x mean_ms={:.3} worst_ms={:.3} worst_frame={worst_at} over_16ms={over} peak_heap_bytes={}",
         a[0],
         frames as f64 / busy,
         frames as f64 / busy / hz,

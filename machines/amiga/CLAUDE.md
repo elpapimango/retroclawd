@@ -35,3 +35,12 @@ Super-hires and the BEAMCON0 PAL bit (2026-12-23, #128; facts V14, V20): picture
 --chip 2` (or `--model A1200`), replayed by `picture_vs_puae.rs` with `KS204`. The programmable screen modes are issue 238.
 
 Scan doubling (FMODE bits 15-14, facts A11, A12; `p84`, `p85`) and the A1200's clocks inside an instruction (fact CT7), 2026-12-23, #130.
+
+CD32 (2026-12-24, #131; facts AK1-AK14, CP1-CP4, A13-A15, CT8; `docs/decisions/amiga-cd32.md`): `amiga-cd32` is the A1200's chips with Akiko (`crates/chips/akiko`: chunky to planar,
+save memory, CD transfers, the drive; discs through the shared `disc` crate) and `src/cd32.rs` (pads, CD sound); the adapter side is `amiga-adapter/src/cd32.rs`. No keyboard, no floppy.
+Run: `rcd amiga-cd32 --firmware auto --disc game.chd` (or `romm:<id>`); options `cd_speed` (`drive`, or `double` as the reference always reads) and `backup_ram`.
+Compare with PUAE: `scenarios/cd32_trace.py` (needs `RC_CD32_ROMS`, a folder with `kick40060.CD32` and `kick40060.CD32.ext`, and `RC_RETROARCH`) and our side,
+`cargo run --release -p amiga --example cd32-probe`; both print the drive's packets, take `FRAME button` scripts and write frames. `cd32_scroll_check.py` (276 cases) and `cd32_sprite_check.py` (81)
+must stay at 0 differing; both need `RC_CD32_DISC` and `RCASM`. Manifest `amiga-cd32.manifest.toml`; `scenarios/build.sh` makes its audio disc. Tests: `tests/cd32.rs`.
+Pitfalls: check that a compared frame is not blank (three "equal" games were black there); the reference takes 2-34 frames to seek and ours none, so a game may be hundreds of frames ahead.
+The tests that compare with PUAE skip silently without `target/amiga/*.puae.*`: run them with `-- --nocapture` and look for "skipped". An adapter must set `audio_channels` in its metadata.

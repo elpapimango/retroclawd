@@ -5,6 +5,7 @@ pub mod adf;
 pub mod autoconfig;
 pub mod blitter;
 pub mod bus;
+pub mod cd32;
 pub use bus::LOG_CHIPS;
 pub mod config;
 pub mod custom;
@@ -19,6 +20,7 @@ pub mod regnames;
 pub mod rtc;
 pub mod state;
 
+pub use akiko::{Disc, NVRAM_SIZE};
 pub use bus::Bus;
 pub use config::{Config, Execution, Model, Region};
 pub use input::JoyBits;

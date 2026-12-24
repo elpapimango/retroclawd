@@ -226,6 +226,16 @@ quit = "ctrl+KC_F12"
 # [machines.commodore-c64.pads.1]
 # west = "Joy2Fire1"
 
+# Amiga CD32: `--firmware auto` finds both ROMs by hash (docs/firmware.md).
+[machines.amiga-cd32]
+# rom_kickstart = "machines/amiga/roms/kick40060.CD32"
+# rom_extended = "machines/amiga/roms/kick40060.CD32.ext"
+# disc = "software/roms/cd32/game.chd"  # .chd, .cue, .iso, or "romm:<id>"; without one the CD player starts
+# cd_speed = "drive"                    # "double": always read at double speed
+# backup_ram = "saves/amiga-cd32-backup.bin"  # save memory file (this is the default); "none" keeps it in memory
+# Keys: arrows, X = red, Z = blue, S = yellow, A = green, Q = reverse, W = forward, Enter = play (pad 1). A gamepad's face buttons are
+# the CD32 diamond (south red, east blue, west green, north yellow), its shoulders reverse and forward. The host mouse is the Amiga mouse in port 1.
+
 # Nintendo: no firmware. The cartridge image comes from --rom or here.
 [machines.nintendo-nes]
 # rom = "software/roms/nes/game.nes"   # iNES / NES 2.0, mappers 0, 1, 2, 3, 4
@@ -286,6 +296,23 @@ quit = "ctrl+KC_F12"
 # [machines.amiga-500plus.pads]
 # 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
 # 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+
+# [machines.amiga-cd32.keys]
+# KC_A = "Joy1Green"
+# KC_DOWN = "Joy1Down"
+# KC_ENT = "Joy1Play"
+# KC_LEFT = "Joy1Left"
+# KC_Q = "Joy1Reverse"
+# KC_RGHT = "Joy1Right"
+# KC_S = "Joy1Yellow"
+# KC_UP = "Joy1Up"
+# KC_W = "Joy1Forward"
+# KC_X = "Joy1Red"
+# KC_Z = "Joy1Blue"
+
+# [machines.amiga-cd32.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Red", east = "Joy1Blue", west = "Joy1Green", north = "Joy1Yellow", l1 = "Joy1Reverse", r1 = "Joy1Forward", l2 = "Joy1Reverse", r2 = "Joy1Forward", select = "Joy1Play", start = "Joy1Play", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Red", east = "Joy2Blue", west = "Joy2Green", north = "Joy2Yellow", l1 = "Joy2Reverse", r1 = "Joy2Forward", l2 = "Joy2Reverse", r2 = "Joy2Forward", select = "Joy2Play", start = "Joy2Play", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
 
 # [machines.amstrad-cpc464.pads]
 # 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire3", north = "Joy1Fire1", l1 = "Joy1Fire2", r1 = "Joy1Fire3", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }

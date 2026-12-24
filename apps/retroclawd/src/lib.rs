@@ -4046,6 +4046,7 @@ mod tests {
             ("amiga-500", vec![Disk]),
             ("amiga-500plus", vec![Disk]),
             ("amiga-1200", vec![Disk]),
+            ("amiga-cd32", vec![other()]),
             ("sharp-x68000", vec![Disk]),
             ("sharp-x68030", vec![Disk]),
             ("atari-800", vec![Program, Disk, Tape, Cartridge]),

@@ -29,7 +29,7 @@ Machines:
 | Amstrad | CPC464, CPC664, CPC6128, CPC464+/6128+, GX4000 | Z80 |
 | Commodore | VIC-20; C64, C128 (8502 and Z80, 40/80 columns), 1541/1570/1571/1581 drives | 6502, 6510/8502, Z80 |
 | Atari | 800/800XL/65XE/130XE; ST, Mega ST, STE (floppies, ACSI hard disks, Blitter, DMA sound) | 6502, 68000 |
-| Amiga | Amiga 500 and 1200 (early: Kickstart 1.3 boots to the insert-disk screen; no disk DMA, sound, keyboard or mouse yet, see `machines/amiga/README.md`) | 68000 |
+| Amiga | Amiga 500, 500 Plus and 1200 (four floppy drives, `.adf`/`.adz`); Amiga CD32 (`.chd`/`.cue`/`.iso` discs, two pads, save memory) | 68000, 68EC020 |
 | Sega | Mega Drive / Genesis (cartridges, lock-on, J-Cart, EEPROM); Mega-CD (real BIOS, `.cue`/`.iso`/`.chd` discs); Master System and Game Gear (cartridges, optional BIOS) | 68000, Z80 |
 | SNK | Neo Geo (MVS and AES sets, memory card, backup RAM) | 68000, Z80 |
 | NEC | PC Engine / TurboGrafx-16 (HuCards, backup unit, SuperGrafx); CD-ROM² and Super CD-ROM² (no Arcade Card) | HuC6280 |
@@ -112,7 +112,7 @@ cpc6128 --rom machines/amstrad/roms/cpc/cpc6128.rom`), the same convention `git`
 for their own leading subcommand-like argument. Machine ids are the machines linked into the
 program (`rcd -lm` prints the list): `sinclair-zx81`, `sinclair-zx-spectrum`, `sinclair-zx-spectrum-128`, `sinclair-zx-spectrum-2a3`, `amstrad-cpc464`,
 `amstrad-cpc664`, `amstrad-cpc6128`, `amstrad-cpc464plus`, `amstrad-cpc6128plus`, `amstrad-gx4000`, `commodore-c64`, `commodore-c128`, `commodore-vic20`, `atari-800`, `atari-800xl`,
-`atari-65xe`, `atari-130xe`, `amiga-500`, `amiga-1200`, `atari-st`, `atari-mega-st`, `atari-ste`, `sharp-x68000`, `sharp-x68030`, `sega-genesis`, `sega-cd`, `snk-neo-geo`, `nec-pc-engine`,
+`atari-65xe`, `atari-130xe`, `amiga-500`, `amiga-500plus`, `amiga-1200`, `amiga-cd32`, `atari-st`, `atari-mega-st`, `atari-ste`, `sharp-x68000`, `sharp-x68030`, `sega-genesis`, `sega-cd`, `snk-neo-geo`, `nec-pc-engine`,
 `nec-pc-engine-cd`, `nintendo-nes`, `nintendo-snes`. Ids start with the maker, and every machine also answers to short names: `genesis`, `sms`, `gg`, `c64`, `nes`, `snes`, `pce`, `a1200`, `st` and so on (any letter case; `rcd -lm` shows them beside each id). The machine (and every other setting)
 can also come entirely from `--game-config`/`retroclawd.toml` -- see
 **Machine-specific options** below -- so `rcd amstrad-cpc6128 --disk
@@ -576,6 +576,7 @@ Buttons are named by position: bottom, right, left and top face button, shoulder
 | SNES | the pad's own diamond (bottom B, right A, left Y, top X), shoulders L and R, Start and Select |
 | Neo Geo | bottom = A, right = B, left = C, top = D, Start = Start, Select = coin, right shoulder = Select |
 | Amiga | right = the second fire button, every other one the first |
+| Amiga CD32 | the pad's own diamond (bottom red, right blue, left green, top yellow), shoulders and triggers = reverse and forward, Start and Select = Play |
 | X68000, X68030 | bottom and top = Fire1, right and left = Fire2 |
 | Atari 8-bit | every face button, shoulder and trigger is fire; Start and Select are the console keys, a stick press is Option |
 | every other machine | every face button, shoulder and trigger is the one fire button |
@@ -586,7 +587,7 @@ Buttons are named by position: bottom, right, left and top face button, shoulder
 |---|---|
 | Atari 8-bit | F1 Help, F2 Start, F3 Select, F4 Option, F5 Break, F6 Inverse |
 | Atari ST, Mega ST, STE | Page Up Help, Page Down Undo, End and Shift+End the numeric pad's `(` and `)` |
-| Amiga | Page Up Help, Page Down the European key beside Return, End and Shift+End the numeric pad's `(` and `)`, the Windows keys (or Insert and Home) the Amiga keys |
+| Amiga | Page Up Help, Page Down the European key beside Return, End and Shift+End the numeric pad's `(` and `)`, the Windows keys (or Insert and Home) the Amiga keys (the CD32 has no keyboard) |
 | X68000, X68030 | the Alt keys Opt.1 and Opt.2; with Ctrl: F1-F5 XF1-XF5, F6 Kana, F7 Romaji, F8 Code Input, Home Help, End Break, Insert Copy, Delete Register, Backspace Symbol, Page Up Hiragana, Page Down Full Width, numeric Enter and `.` the numeric `=` and `,`, Num Lock the front INTERRUPT switch; Shift+End `_` |
 | VIC-20 | Escape Run/Stop, Alt Commodore, Page Up Restore |
 | C64 | Page Up Restore |

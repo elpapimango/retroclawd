@@ -121,11 +121,16 @@ impl Bitplane {
         if self.aga && self.bplcon0 & 0x10 != 0 {
             return 8;
         }
+        // as many as there are slots in a fetch group: the AGA's wider fetches leave room for more (fact A14)
         if self.shres() {
-            // two planes at the 16-bit fetch; the AGA's wider fetches leave room for more
-            return n.min((2 * self.fetch_words).min(8));
+            n.min((2 * self.fetch_words).min(8))
+        } else if self.hires() {
+            n.min((4 * self.fetch_words).min(8))
+        } else if self.aga {
+            n
+        } else {
+            n.min(6)
         }
-        if self.hires() { n.min(4) } else { n.min(6) }
     }
 
     #[must_use]
@@ -225,36 +230,16 @@ impl Bitplane {
         if g_start > last_start {
             return None;
         }
-        // The planes' slots come in the first eight (lores) or four (hires) colour clocks of a group.
+        // The planes' slots come in the first eight colour clocks of a group, or in all of a shorter one: two in super-hires and four in hires
+        // at the 16-bit width (fact A14).
         let off = rel % group;
         // The slot of each plane within a group (HRM figures 6-11 and 6-12): lores slots 0..7 -> -,4,6,2,-,3,5,1; hires 0..3 -> 4,2,3,1.
-        let plane = if self.shres() {
-            match off {
-                0 => 1u8,
-                1 => 0,
-                _ => return None,
-            }
-        } else if self.hires() {
-            match off {
-                0 => 3u8,
-                1 => 1,
-                2 => 2,
-                3 => 0,
-                _ => return None,
-            }
-        } else {
-            match off {
-                0 => 6,
-                1 => 3,
-                2 => 5,
-                3 => 1,
-                4 => 7,
-                5 => 2,
-                6 => 4,
-                7 => 0,
-                _ => return None,
-            }
+        let order: &[u8] = match group {
+            2 => &[1, 0],
+            4 => &[3, 1, 2, 0],
+            _ => &[6, 3, 5, 1, 7, 2, 4, 0],
         };
+        let plane = *order.get(usize::from(off))?;
         if plane >= n {
             return None;
         }
@@ -333,5 +318,36 @@ mod validate_tests {
             b.fetch_words = bad;
             assert!(b.validate().is_err(), "{bad}");
         }
+    }
+
+    /// Fact A14: a fetch group has room for so many planes, and no more are fetched.
+    #[test]
+    fn the_planes_are_as_many_as_a_fetch_group_has_slots_for() {
+        let planes = |aga: bool, fmode: u16, bplcon0: u16| {
+            let mut b = Bitplane::new();
+            b.set_ecs(true);
+            b.set_aga(aga);
+            b.write_fmode(fmode);
+            b.bplcon0 = bplcon0;
+            b.v_active = true;
+            (b.ddfstrt, b.ddfstop) = (0x38, 0xD0);
+            (0x38..0xD8)
+                .filter_map(|h| b.fetch(h, |_| 0))
+                .fold(0u16, |seen, f| seen | 1 << f.plane)
+                .count_ones()
+        };
+        let (seven, eight) = (0x7000, 0x0010);
+        for (mode, by_width) in [(0, [8, 8, 8]), (0x8000, [4, 8, 8]), (0x0040, [2, 4, 8])] {
+            for (fmode, want) in [(0, by_width[0]), (1, by_width[1]), (3, by_width[2])] {
+                assert_eq!(
+                    planes(true, fmode, mode | eight),
+                    want,
+                    "{mode:04x} {fmode}"
+                );
+            }
+        }
+        assert_eq!(planes(true, 0, seven), 7);
+        // the older chips stop at six in lores
+        assert_eq!(planes(false, 0, seven), 6);
     }
 }

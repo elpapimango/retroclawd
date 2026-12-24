@@ -6,6 +6,7 @@ license = "GPL-3.0-or-later"
 publish = false
 
 [dependencies]
+amiga = { path = "../../machines/amiga/crates/machines/amiga" }
 nes = { path = "../../machines/nintendo/crates/machines/nes" }
 sms = { path = "../../machines/sega/crates/machines/sms" }
 snes = { path = "../../machines/nintendo/crates/machines/snes" }

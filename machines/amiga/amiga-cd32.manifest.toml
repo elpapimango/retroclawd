@@ -1,0 +1,101 @@
+machine = "amiga-cd32"
+# Kickstart 3.1 (40.60) and the extended ROM from `--firmware auto` (RomM firmware 388 and 390, or the cache), the games from RomM (`romm:<id>`),
+# the audio disc from `scenarios/build.sh`; none of them committed. The drive runs at double speed, as the reference's always does.
+args = ["--firmware", "auto", "--backup-ram", "none", "--cd-speed", "double"]
+
+[reference]
+emulator = "PUAE (libretro core in RetroArch)"
+version = "puae_libretro.dll, SHA-256 ff5bd32bda083502332a45651cb21f9dbf5cc7142560a013e6b94eb59c188e1f"
+command = "machines/amiga/scenarios/cd32_trace.py DISC FRAMES --quiet --frame-at N --out-dir DIR [--input SCRIPT]   (RC_CD32_ROMS, RC_RETROARCH)"
+
+# S1: an audio disc starts the ROM's own CD player: its panel, the track list and the clock.
+[[scenario]]
+id = "S1-cd-player"
+kind = "screen"
+frames = 700
+files = { disc = "amiga/software/scenarios/tones.cue" }
+golden = "amiga-cd32/S1-player.png"
+golden_sha256 = "1ec0caba5f5ab0bac50916df5296ec91ea517e6e49f013be5fd1aab920d9a1e7"
+compare = { mode = "similarity", max_mad = 1.5, reason = "the reference converts the 4-bit colours with its own curve; pixel by pixel no channel differs by more than 8" }
+
+# S2 and S3: a game from its disc, moved on to its title by the red button four times (the reference: `700 b`, `710 -` and so on).
+[[scenario]]
+id = "S2-S3-dangerous-streets"
+kind = "screen"
+frames = 1400
+args = ["--disc", "romm:9903"]
+actions = [
+    "700:key_down=Joy1Red", "710:key_up=Joy1Red",
+    "800:key_down=Joy1Red", "810:key_up=Joy1Red",
+    "900:key_down=Joy1Red", "910:key_up=Joy1Red",
+    "1000:key_down=Joy1Red", "1010:key_up=Joy1Red",
+]
+golden = "amiga-cd32/S2-dangerous-streets.png"
+golden_sha256 = "ea4d90672512f8fcc50c7741e67048924816aa4e390ab76ac329b1096f983480"
+compare = { mode = "similarity", max_mad = 1.5, reason = "the reference converts the 4-bit colours with its own curve; pixel by pixel no channel differs by more than 8" }
+
+# S3: a game that polls INTREQR and hangs when a custom register is read too early in the cycle (fact CT8).
+[[scenario]]
+id = "S3-alien-breed-3d"
+kind = "screen"
+frames = 900
+args = ["--disc", "romm:9896"]
+golden = "amiga-cd32/S3-alien-breed.png"
+golden_sha256 = "eb449dcddb01c0a9eab662f7bbae4feadc97bc5aa02a50c65b6f1e1298e90063"
+compare = { mode = "similarity", max_mad = 1.5, reason = "the reference converts the 4-bit colours with its own curve; pixel by pixel no channel differs by more than 8" }
+
+# S3: the 21st Century Entertainment logo.
+[[scenario]]
+id = "S3-pinball-illusions"
+kind = "screen"
+frames = 700
+args = ["--disc", "romm:9909"]
+golden = "amiga-cd32/S3-pinball.png"
+golden_sha256 = "e169d7d3dfc3e42d34d63cf604b8c87fec9734708a25f0d28e8dcf1d5f08170c"
+compare = { mode = "similarity", max_mad = 1.5, reason = "the reference converts the 4-bit colours with its own curve; pixel by pixel no channel differs by more than 8" }
+
+# S3: the title. The golden is the reference's frame 1500: its drive takes time to seek (4 to 34 frames a read, by no rule found), ours none, so
+# this game is 260 frames ahead here. The picture stands still in both.
+[[scenario]]
+id = "S3-simon"
+kind = "screen"
+frames = 1240
+args = ["--disc", "romm:9911"]
+golden = "amiga-cd32/S3-simon.png"
+golden_sha256 = "0f616a0e926677117b01eb1d1791ec4937c9da2ca75e901f7462eea467272e3f"
+compare = { mode = "similarity", max_mad = 1.5, reason = "the reference converts the 4-bit colours with its own curve; pixel by pixel no channel differs by more than 8" }
+
+# S4: the ROM's player plays track 1 (440 Hz) at Play and track 2 (1000 Hz) at Forward; the window is inside track 2.
+[[scenario]]
+id = "S4-cd-audio"
+kind = "audio"
+frames = 850
+files = { disc = "amiga/software/scenarios/tones.cue" }
+actions = [
+    "500:key_down=Joy1Play", "510:key_up=Joy1Play",
+    "650:key_down=Joy1Forward", "660:key_up=Joy1Forward",
+]
+audio = { from_s = 14.5, to_s = 16.5, tone_hz = 1000.0, tone_tolerance_pct = 0.5, min_amplitude = 0.1 }
+
+# S5: a state saved while the game reads its disc goes on as a fresh run does (Akiko, the drive, the pads' shift registers and the save memory are in it).
+[[scenario]]
+id = "S5-state-round-trip"
+kind = "state"
+args = ["--disc", "romm:9903"]
+frames = 470
+more_frames = 200
+
+[[scenario]]
+id = "S5F-state-round-trip-fast"
+kind = "state"
+args = ["--execution-mode", "fast", "--disc", "romm:9903"]
+frames = 470
+more_frames = 200
+
+# S6: a PAL frame is 313 lines of 227 colour clocks (fact B1); the tolerance is the longest instruction, as for the A1200.
+[[scenario]]
+id = "S6-frame-length"
+kind = "timing"
+frames = 100
+cycles_per_frame = 142102
+cycles_tolerance = 400
