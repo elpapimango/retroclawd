@@ -6,7 +6,7 @@ it but we have not run with it. Preferred files come first; `region` is the cons
 `rcd firmware check <folder>` tells which of these a folder of yours holds, and `--firmware auto` fetches them from a RomM server.
 The last column is the file's path in the [RetroBIOS](https://github.com/Abdess/retrobios) collection, where one exists.
 
-## Start here: 32 files that run everything we have tested
+## Start here: 35 files that run everything we have tested
 
 One file per machine and option, the preferred and tested one. Variants and regions follow in the per-family tables.
 
@@ -39,6 +39,9 @@ One file per machine and option, the preferred and tested one. Variants and regi
 | atari-ste | rom | b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72.bin | 262144 | `b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72` |
 | atari-ste | rom | 2e0a0160d14e5340913b330aa7fe817adcf62365.bin | 262144 | `2e0a0160d14e5340913b330aa7fe817adcf62365` |
 | sega-cd | rom_bios | us_scd2_9306.bin | 131072 | `5adb6c3af218c60868e6b723ec47e36bbdf5e6f0` |
+| sega-32x | rom_bios_68k | 32X_G_BIOS.BIN | 256 | `dbebd76a448447cb6e524ac3cb0fd19fc065d944` |
+| sega-32x | rom_bios_master | 32X_M_BIOS.BIN | 2048 | `1e5b0b2441a4979b6966d942b20cc76c413b8c5e` |
+| sega-32x | rom_bios_slave | 32X_S_BIOS.BIN | 1024 | `4103668c1bbd66c5e24558e73d4f3f92061a109a` |
 | snk-neo-geo | rom_bios | neogeo.zip | 2438734 | `420194cc1171adb1920d2ff05e3b7b9ae2b73942` |
 | nec-pc-engine-cd | rom_syscard | syscard3.pce | 262144 | `79f5ff55dd10187c7fd7b8daab0b3ffbd1f56a2c` |
 | nec-pc-engine-cd | rom_syscard | syscard3u.pce | 262144 | `d02611d99921986147c753df14c7349b31d71950` |
@@ -139,6 +142,9 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | sega-master-system | rom_bios | SMS_us_1.3.sms | bios=on, console_region=export | preferred | 8192 | `c315672807d8ddb8d91443729405c766dd95cae7` | `477617917a12a30f9f43844909dc2de6e6a617430f5c9a36306c86414a670d50` | accepted | Sega/Master System/SMS_us_1.3.sms |
 | sega-master-system | rom_bios | japanese-bios.sms | bios=on, console_region=japan | preferred | 8192 | `a8c1b39a2e41137835eda6a5de6d46dd9fadbaf2` | `67846e26764bd862f19179294347f7353a4166b62ac4198a5ec32933b7da486e` | accepted | Sega/Master System/MasterSystem/japanese-bios.sms |
 | sega-game-gear | rom_bios | GG_majesco.gg | bios=on | preferred | 1024 | `914aa165e3d879f060be77870d345b60cfeb4ede` | `8c8a21335038285cfa03dc076100c1f0bfadf3e4ff70796f11f3dfaaab60eee2` | accepted | Sega/Game Gear/GG_majesco.gg |
+| sega-32x | rom_bios_68k | 32X_G_BIOS.BIN | any | preferred | 256 | `dbebd76a448447cb6e524ac3cb0fd19fc065d944` | `a2d6b6e1544467e27d404634de6e6b0a54ed4b3babb6b71739a260e1be04ebfc` | tested | - |
+| sega-32x | rom_bios_master | 32X_M_BIOS.BIN | any | preferred | 2048 | `1e5b0b2441a4979b6966d942b20cc76c413b8c5e` | `4c6128229bd24dae5f11d3f569ca592665f141bef26cef937e2ce4d9b548cc3b` | tested | - |
+| sega-32x | rom_bios_slave | 32X_S_BIOS.BIN | any | preferred | 1024 | `4103668c1bbd66c5e24558e73d4f3f92061a109a` | `7bde4245ce00c51a23a1ce73a881752e7b14dc12416e175352a3807338e04745` | tested | - |
 
 ## snk
 
@@ -175,7 +181,7 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 
 ## Not yet in RetroBIOS
 
-21 of the 72 distinct files are not in the [RetroBIOS](https://github.com/Abdess/retrobios) collection by hash: candidates to submit (`bios/Manufacturer/Console/filename`, see its CONTRIBUTING.md). EmuTOS and the Altirra OS/BASIC replacements are free software.
+24 of the 75 distinct files are not in the [RetroBIOS](https://github.com/Abdess/retrobios) collection by hash: candidates to submit (`bios/Manufacturer/Console/filename`, see its CONTRIBUTING.md). EmuTOS and the Altirra OS/BASIC replacements are free software.
 
 | file | machines | status | size | SHA-1 |
 |---|---|---|---|---|

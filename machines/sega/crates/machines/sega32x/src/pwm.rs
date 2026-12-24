@@ -1,6 +1,7 @@
 //! The pulse width sound of the 32X (facts X40-X46): two channels of pulses as long as the program says, one a cycle, each fed
 //! from a queue of three. Times are SH-2 clocks.
 
+use crate::video::NEAR;
 use genesis::SAMPLE_MASTER_CLOCKS;
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -60,8 +61,9 @@ impl Pwm {
         }
     }
 
-    pub fn is_consistent(&self) -> bool {
-        self.fifo.iter().all(|f| f.len() <= 3)
+    pub fn is_consistent(&self, now: u64) -> bool {
+        self.done.abs_diff(now) < NEAR
+            && self.fifo.iter().all(|f| f.len() <= 3)
             && self.out.len() <= MAX_QUEUE
             && self
                 .level
@@ -234,5 +236,69 @@ impl Pwm {
             ("right_queue", self.fifo[1].len() as u64),
             ("timer", self.timer.into()),
         ]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn playing(cycle: u16, control: u16) -> Pwm {
+        let mut p = Pwm::new();
+        p.write(2, cycle, 0xFFFF, true, 0);
+        p.write(0, control, 0xFFFF, true, 0);
+        p
+    }
+
+    #[test]
+    fn a_cycle_lasts_one_clock_less_than_its_register_says() {
+        assert_eq!(playing(1046, 5).next_event(), Some(1045));
+        assert_eq!(playing(0, 5).next_event(), Some(4095));
+        assert_eq!(playing(1, 5).next_event(), None, "nothing to count");
+        assert_eq!(playing(1046, 0).next_event(), None, "both channels off");
+    }
+
+    #[test]
+    fn the_queues_hold_three_and_lose_the_oldest() {
+        let mut p = playing(100, 5);
+        assert_eq!((p.read(4), p.read(8)), (EMPTY, EMPTY));
+        for v in 1..=4 {
+            p.write(4, v, 0xFFFF, true, 0);
+        }
+        assert_eq!((p.read(4), p.read(6), p.read(8)), (FULL, EMPTY, 0));
+        let mut widths = Vec::new();
+        for _ in 0..4 {
+            p.cycle_starts(p.next_event().unwrap());
+            widths.push(p.width[0]);
+        }
+        assert_eq!(widths, [2, 3, 4, 4], "an empty queue repeats the last");
+    }
+
+    #[test]
+    fn the_timer_counts_cycles_and_only_an_sh2_sets_it() {
+        let mut p = playing(100, 0x0305);
+        let due: Vec<bool> = (0..6)
+            .map(|_| p.cycle_starts(p.next_event().unwrap()))
+            .collect();
+        assert_eq!(due, [false, false, true, false, false, true]);
+        p.write(0, 0xFFFF, 0xFFFF, false, 1000);
+        assert_eq!(p.read(0), 0x030F);
+    }
+
+    #[test]
+    fn a_wider_pulse_is_louder_and_the_steady_part_goes() {
+        let mut p = playing(1001, 5);
+        p.write(4, 1000, 0xFFFF, true, 0);
+        p.write(6, 500, 0xFFFF, true, 0);
+        p.cycle_starts(1000);
+        p.run_to(1000 + SAMPLE_CLOCKS * 20_000);
+        let mut out = vec![0.0; 2 * 20_000];
+        p.mix(&mut out);
+        let (left, right) = (out[2 * 10], out[2 * 10 + 1]);
+        assert!(
+            left > 0.9 && (left / right - 2.0).abs() < 0.01,
+            "{left} {right}"
+        );
+        assert!(out[39_998].abs() < 0.001, "the coupling takes it back to 0");
     }
 }

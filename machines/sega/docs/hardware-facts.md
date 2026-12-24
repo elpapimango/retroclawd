@@ -40,6 +40,7 @@ Document copies live in `software/docs/` (git-ignored); this file cites them by 
 | M9 | `$A11100` | Z80 bus request | [H] | SR-MAP, PD-Z80 |
 | M10 | `$A11200` | Z80 reset | [H] | SR-MAP, PD-Z80 |
 | M11 | `$A130F1` SRAM access; `$A130F3..FF` bank registers (SSF2 mapper) | [H] | SR-MAP |
+| M11b | `$A130F0-$A130FF` read 0 with a plain mapper cartridge (the registers are written only) | [O] probe `regs` (2026-12-24): MAME 0.289 and PicoDrive 2.05 agree on `$A130F0/1` | probe |
 | M12 | `$A14000-$A14003` TMSS "SEGA"; `$A14101` TMSS/cartridge register | [H] | SR-MAP |
 | M13 | `$C00000/2` VDP data; `$C00004/6` VDP control; `$C00008-$C0000F` HV counter; `$C00011-$C00017` PSG; `$C0001C/E` debug register | [H] | SR-MAP |
 | M14 | `$FF0000-$FFFFFF` 64 KB work RAM, repeated over `$E00000-$FFFFFF` | [H] | SR-MAP; SR-TECH "Main RAM: 64 KB (repeated over the upper 2 MB)" |
@@ -255,3 +256,51 @@ Source `MCD-HW` sections 3-7 and 3-8 (pp. 34-54). The unit works on word RAM in 
 | G9 | The busy bit is set from the write of the trace vector register until the operation ends, then a level 1 interrupt (if enabled) follows. The manual gives a formula for the time that could not be read in the scan; a line takes 3 x (4 + 2 x dots + (dots + (low two bits of `$FF8060`) + 3) / 4) sub-CPU clocks: 3 clocks for each word RAM access (four reads of the trace vector, two reads of each dot, one read-modify-write for each group of four dots) | [H] MCD-HW p41, p53; [O] Genesis Plus GX's timing, which cites logs of a real unit (AC3: Thunderhawk, Thunderstrike, Night Striker need it); [O] probe `asictime` (2026-12-01, eight sizes from 16x16 to 128x64 dots, offset 0 and 3): Genesis Plus GX's busy time per line is 124 clocks at 16 dots and 880 at 128, the formula's 120 and 876, its totals within about one main-CPU line (its update step) of ours; PicoDrive takes about a third of the time (not modelled there) | `mcd-asic` |
 | O2 | The real BIOS (US 1993) now draws its Sega CD screen (earth, moon, the SEGA CD logo, SEGA, "PRESS THE START BUTTON") on our machine, frame 3000 of a boot with no disc: 25830 of 71680 pixels differ from Genesis Plus GX with a mean difference of 0.5 per channel (fade timing). The BIOS draws the two logos with the graphics unit at 1:1 (step 1.0, 304 x 40 dots, 5-cell buffers, 4096 map of 16x16 stamps), without flip or rotation | [O] `scenarios/` comparison, `pngdiff.py` | |
 
+## 15. Sega 32X (2026-12-24)
+
+Sources: `32X-HW` is the 32X Hardware Manual (sections as numbered there), `32X-INFO` the 32X Hardware Information bulletins, `SH7604` the processor's manual.
+`[O]` rows come from our own probe cartridges (`scenarios/32x/`: `regs`, `insn`, `mac`) run in MAME 0.289 (driver `32x`) and PicoDrive libretro 2.05.
+Times are SH-2 clocks unless a row says otherwise. Each rule is checked by the unit tests of `crates/machines/sega32x`.
+
+| Id | Fact | Tag, source |
+|---|---|---|
+| X1 | Two SH7604s ("SH2") run at 3/7 of the master clock (23.01 MHz NTSC), one as master and one as slave; both start when the 68000 sets RES | [H] 32X-HW 2.2, 3.2.1 |
+| X2 | The 68000 sees the adapter's registers at `$A15100-$A1512F`, PWM at `$A15130`, the video registers at `$A15180`, the palette at `$A15200-$A153FF`, and the ID `MARS` at `$A130EC`; an SH-2 the same parts at `$4000`, `$4030`, `$4100`, `$4200` | [H] 32X-HW 3.1, 3.2 |
+| X3 | With ADEN = 1 the 68000 has the boot vectors at `$0-$FF`, the frame buffer at `$840000`, its overwrite image at `$860000`, the first 512 KB of the cartridge at `$880000` and a 1 MB bank at `$900000` | [H] 32X-HW 3.1 |
+| X4 | An SH-2 has its boot ROM at 0 (2 KB master, 1 KB slave), the cartridge at `$02000000` (4 MB), the frame buffer at `$04000000` with the overwrite image `$20000` above it, 256 KB of SDRAM at `$06000000`; adding `$20000000` goes past the cache | [H] 32X-HW 3.1 |
+| X5 | The H interrupt vector `$70-$73` of the boot vectors is RAM; the rest is not | [H] 32X-HW 3.1; [O] `regs`: both references write `$70` and not `$74` |
+| X6 | The cartridge is also at `$100-$3FFFFF` for the 68000 with RV = 0 | [O] `regs`: both references, against 32X-HW 3.2.1, which gives it only for RV = 1 |
+| X7 | While RV = 1 an SH-2 that reads the cartridge waits until RV = 0 | [H] 32X-HW 3.1 |
+| X8 | The Interrupt Control Register: bits 0 and 1 raise CMD at the master and the slave and read 1 until cleared; the Bank Set Register keeps 2 bits | [H] 32X-HW 3.2.1; [O] `regs`: PicoDrive keeps 2 bits, MAME reads back `$FFFF` |
+| X9 | The SEGA TV Register keeps bit 0 (CM) | [H] 32X-HW 3.2.1; [O] `regs`, both references |
+| X10 | The eight communication words are RAM both sides read and write | [H] 32X-HW 3.2.1, 3.3 |
+| X13 | The SH-2 side's Interrupt Mask Register holds FM, ADEN, the cartridge bit (0 when one is in), HEN and the masks V H CMD PWM in bits 3-0; each SH-2 has its own masks | [H] 32X-HW 3.2.2; [O] `regs`: `$0280` read back after `$7FF0` |
+| X14 | Interrupt levels: VRES 14, V 12, H 10, CMD 8, PWM 6 | [H] 32X-HW 3.2.2 |
+| X15 | An interrupt raised while its mask is 0 is lost, but CMD, which stays until it is cleared | [H] 32X-HW 3.2.2 says CMD stays; for V the references disagree ([O] `regs`: PicoDrive loses it, MAME keeps it), so the manual's contrast decides |
+| X16 | DREQ: with 68S set the 68000's words enter a queue of two halves of four; a complete half asks channel 0 of the DMA controller; each write counts the length down and 68S falls at 0; source high and destination high keep 8 bits, source low has bit 0 = 0, the length bits 1-0 = 0 | [H] 32X-HW 3.2.1; [O] `regs`, both references on the bits kept |
+| X17 | A word written to the full queue is dropped, and the queue register reads `$FFFF` at the 68000 | [H?] MAME's 68000 waits for ever on a ninth word; the read is `$FFFF` in MAME and 0 in PicoDrive |
+| X18 | H interrupts come every (H Count + 1) lines; in the vertical blank only with HEN = 1: 224 a frame for a count of 0 and HEN = 0 | [H] 32X-HW 3.2.2; [O] `regs`: MAME 224, PicoDrive 225 |
+| X20 | Two frame buffers of 128 KB; the processors see the one that is not displayed; a line table of 256 words at the start gives each line's first word | [H] 32X-HW 2.2, 3.2 |
+| X21 | FM gives the video registers, frame buffer and palette to one side. For the other side the video registers can be read, the frame buffer and palette read 0 (68000), writes do nothing; an SH-2 that has not the right reads the same | [H] 32X-HW 3.4; [O] `regs`, both references read 0; an SH-2 "waits" in the manual, which neither reference does |
+| X22 | A line uses the mode and the shift bit as they stand in the horizontal blank before it | [H] 32X-HW 3.2.3 |
+| X23 | FS changes the buffers at the start of the vertical blank, at once inside it or while the mode is blank | [H] 32X-HW 3.2.3; [O] `regs` |
+| X24 | PEN: the palette can be used in both blanks, and at any time in the direct colour and blank modes; an access at another time waits for the next blank | [H] 32X-HW 3.2.3, 4.1 |
+| X25 | Packed pixel: a byte per dot, the shift bit moves the picture one dot left. Direct: a word per dot. Run length: the high byte is the length less one, the low byte the colour | [H] 32X-HW 2.2, 3.2.3 |
+| X26 | A byte of 0 written to the frame buffer is dropped, and so is each zero byte of a word written to the overwrite image | [H] 32X-HW 3.1; [O] `regs` |
+| X27 | An SH-2's frame buffer writes go through a queue of four words: 3 clocks while there is room, then the 5 the buffer takes for each | [H] 32X-HW 4.1 gives 1 to 3 waits; the drain time is `[H?]` |
+| X28 | The fill writes length + 1 words and stays in its page of 256 words; the address register is left after the last one; it takes 7 + 3 clocks a word, with FEN = 1 meanwhile | [H] 32X-HW 3.2.3; [O] `regs`: `$0F03` after 5 words from `$0FFE`, both references |
+| X29 | The refresh of the frame buffer, which also raises FEN once a line, is not modelled | [H] 32X-HW 3.2.3 |
+| X30 | Bitmap Mode Register: PRI is bit 7, the 240-line bit is bit 6 (PAL only), bits 1-0 the mode; bit 15 reads 1 on an NTSC console. A colour whose bit 15 equals PRI is behind the console's picture, else in front; behind, it shows where the console shows its backdrop | [H] 32X-HW 2.2; the bit places are smudged there, [O] `regs`: both references |
+| X31 | A line is as long as the console's: 3420 master clocks, 262 or 313 lines | [H] section 1; [O] `regs`: 60 frames of the free-running timer equal MAME's |
+| X32 | Within a line (master clocks from the console's line start): the blank and the H interrupt at -80, the palette opens at -56, the vertical blank and its interrupt at 144, the registers are taken at 588, the display starts at 780 | [H?] the order is the manual's, the places are set from the console's own H and V interrupts (section 9) and not measured |
+| X34 | Clocks of an SH-2's access, with the two of the shortest bus cycle: registers 3, boot ROM 3, video registers, palette and frame buffer reads 7, cartridge 8, SDRAM 12 for a line of 16 bytes and 2 for a write | [H] 32X-HW 4.1 (least values) |
+| X35 | The 68000 waits 2 cycles to read the video registers, frame buffer and palette, 3 to write the palette | [H] 32X-HW 4.1 |
+| X36 | The two SH-2s share one bus: an access waits for the other's to end. The 68000's competition for the cartridge is not modelled | [H] 32X-HW 3.4 |
+| X40 | PWM: two channels; every cycle each gives one pulse as long as the next value of its queue of three; an empty queue repeats the last pulse | [H] 32X-HW 3.2.1 |
+| X41 | The timer (bits 11-8, 0 stands for 16), RTP (bit 7) and the output selection (bits 3-0); the 68000 may write only bits 3-0 | [H] 32X-HW 3.2.1; [O] `regs`: `$0F8F` after `$FFFF` by the SH-2 (both references read back `$FFFF`) |
+| X42 | A cycle lasts (register - 1) clocks; 0 gives 4095, 1 none at all | [H] 32X-HW 3.2.1; [O] `regs`: MAME's interrupt count over 60 frames is exactly this |
+| X43 | A write to a full queue drops the oldest value | [H?] 32X-HW does not say; games poll the full bit |
+| X44 | The mono register writes both queues and reads the AND of their full and empty bits | [H] 32X-HW 3.2.1; [O] `regs` |
+| X45 | RTP asks channel 1 of both DMA controllers for a transfer with the timer's interrupt | [H] 32X-HW 3.2.1, 32X-INFO |
+| X46 | Loudness against the console's own sound | [O] set by comparison with PicoDrive's output (`docs/decisions/sega-32x.md`) |
+| X50 | The boot program of the 68000, the two boot ROMs and the cartridge's security block (`$3F0-$7FF`) are Sega's: read from the owner's files, never committed | [H] 32X-HW 5.1, 5.2 |

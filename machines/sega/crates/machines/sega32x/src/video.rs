@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 pub const FRAME_SIZE: usize = 0x2_0000;
 pub const WIDTH: usize = 320;
 pub const MAX_LINES: usize = 240;
+/// How far from the machine's clock those of a loaded state may be: far more than any fill or wait takes.
+pub const NEAR: u64 = 1 << 20;
 
 const PRI: u16 = 0x80;
 const LINES_240: u16 = 0x40;
@@ -86,12 +88,13 @@ impl Video {
     }
 
     /// Whether the values of a loaded state are ones the chip can have.
-    pub fn is_consistent(&self) -> bool {
+    pub fn is_consistent(&self, now: u64) -> bool {
         let picture = |p: &Picture| p.colors.len() == WIDTH * MAX_LINES && p.on.len() == MAX_LINES;
         self.frames.iter().all(|f| f.len() == FRAME_SIZE)
             && self.palette.len() == 256
             && self.shown < 2
             && self.wanted < 2
+            && self.fill_end.max(self.queue_end) < now + NEAR
             && picture(&self.drawn)
             && picture(&self.complete)
     }
@@ -306,5 +309,115 @@ impl Video {
             ("vblank", self.in_vblank.into()),
             ("hblank", self.in_hblank.into()),
         ]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Draws line 0 of the frame buffer `write` fills, in the mode given.
+    fn draw(mode: u16, shift: u16, write: impl Fn(&mut Video)) -> Vec<u16> {
+        let mut v = Video::new(false);
+        write(&mut v);
+        v.write_register(0xA, 1, 0xFFFF, 0);
+        v.start_vblank();
+        v.write_register(0, mode, 0xFFFF, 0);
+        v.write_register(2, shift, 0xFFFF, 0);
+        v.latch();
+        v.draw_line(0);
+        v.finish_picture();
+        v.line(0).map(<[u16]>::to_vec).unwrap_or_default()
+    }
+
+    fn word(v: &mut Video, at: u32, value: u16) {
+        v.write_frame(at * 2, value, 0xFFFF);
+    }
+
+    #[test]
+    fn each_mode_draws_its_line_from_the_line_table() {
+        assert!(draw(0, 0, |_| {}).is_empty(), "the 32X shows nothing");
+        let packed = |v: &mut Video| {
+            (v.palette[1], v.palette[2], v.palette[3]) = (0x001F, 0x83E0, 0x7C00);
+            word(v, 0, 0x100);
+            word(v, 0x100, 0x0102);
+            word(v, 0x101, 0x0300);
+        };
+        assert_eq!(draw(1, 0, packed)[..4], [0x001F, 0x83E0, 0x7C00, 0]);
+        assert_eq!(draw(1, 1, packed)[..3], [0x83E0, 0x7C00, 0], "one dot left");
+        assert_eq!(
+            draw(0x81, 0, packed)[..2],
+            [0x801F, 0x03E0],
+            "the priority bit turns that of each colour round"
+        );
+        let direct = draw(2, 0, |v| {
+            word(v, 0, 0x200);
+            word(v, 0x200, 0x1234);
+            word(v, 0x201, 0x9234);
+        });
+        assert_eq!(direct[..3], [0x1234, 0x9234, 0]);
+        let runs = draw(3, 0, |v| {
+            (v.palette[1], v.palette[2]) = (5, 6);
+            word(v, 0, 0x300);
+            word(v, 0x300, 0x0201); // three dots of colour 1
+            word(v, 0x301, 0xFF02); // 256 of colour 2
+            word(v, 0x302, 0xFF01); // more than the line holds
+        });
+        assert_eq!((runs[2], runs[3], runs[258], runs[259]), (5, 6, 6, 5));
+        assert_eq!(runs.len(), WIDTH);
+    }
+
+    #[test]
+    fn a_fill_stays_in_its_page_and_is_busy_for_its_length() {
+        let mut v = Video::new(false);
+        v.write_register(4, 3, 0xFFFF, 0);
+        v.write_register(6, 0x0FFE, 0xFFFF, 0);
+        v.write_register(8, 0xABCD, 0xFFFF, 100);
+        let at = |a: u32| v.read_frame(a * 2);
+        assert_eq!([0xFFE, 0xFFF, 0xF00, 0xF01].map(at), [0xABCD; 4]);
+        assert_eq!([0xF02, 0x1000].map(at), [0; 2]);
+        assert_eq!(v.read_register(6, 0), Some(0x0F02));
+        let end = 100 + 7 + 3 * 4;
+        assert_eq!(v.read_register(0xA, end - 1).unwrap() & 2, 2);
+        assert_eq!(v.read_register(0xA, end).unwrap() & 2, 0);
+        assert_eq!(v.frame_free_at(101), end);
+    }
+
+    #[test]
+    fn zero_bytes_are_skipped_in_the_overwrite_image_and_as_single_bytes() {
+        let mut v = Video::new(false);
+        word(&mut v, 0, 0x1122);
+        v.write_frame(0x2_0000, 0x3300, 0xFFFF);
+        assert_eq!(v.read_frame(0), 0x3322);
+        v.write_frame(0, 0x0000, 0xFF00);
+        assert_eq!(v.read_frame(0), 0x3322, "a byte of 0");
+        v.write_frame(0, 0x0044, 0xFFFF);
+        assert_eq!(v.read_frame(0), 0x0044, "a word with a zero byte");
+    }
+
+    #[test]
+    fn the_frame_buffers_change_places_in_the_vertical_blank() {
+        let mut v = Video::new(false);
+        v.write_register(0, 1, 0xFFFF, 0);
+        v.in_vblank = false;
+        v.write_register(0xA, 1, 0xFFFF, 0);
+        assert_eq!(v.read_register(0xA, 0).unwrap() & 1, 0, "not yet");
+        v.start_vblank();
+        assert_eq!(v.read_register(0xA, 0).unwrap() & 1, 1);
+        // with nothing on the screen they change at once
+        v.in_vblank = false;
+        v.write_register(0, 0, 0xFFFF, 0);
+        v.write_register(0xA, 0, 0xFFFF, 0);
+        assert_eq!(v.read_register(0xA, 0).unwrap() & 1, 0);
+    }
+
+    #[test]
+    fn the_tall_picture_is_for_pal() {
+        for (pal, lines) in [(false, 224), (true, 240)] {
+            let mut v = Video::new(pal);
+            v.write_register(0, 0x40, 0xFFFF, 0);
+            assert_eq!(v.active_lines(), lines);
+            assert_eq!(v.read_register(0, 0).unwrap() >> 15 == 0, pal);
+        }
     }
 }

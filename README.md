@@ -30,7 +30,7 @@ Machines:
 | Commodore | VIC-20; C64, C128 (8502 and Z80, 40/80 columns), 1541/1570/1571/1581 drives | 6502, 6510/8502, Z80 |
 | Atari | 800/800XL/65XE/130XE; ST, Mega ST, STE (floppies, ACSI hard disks, Blitter, DMA sound) | 6502, 68000 |
 | Amiga | Amiga 500 and 1200 (early: Kickstart 1.3 boots to the insert-disk screen; no disk DMA, sound, keyboard or mouse yet, see `machines/amiga/README.md`) | 68000 |
-| Sega | Mega Drive / Genesis (cartridges, lock-on, J-Cart, EEPROM); Mega-CD (real BIOS, `.cue`/`.iso`/`.chd` discs); Master System and Game Gear (cartridges, optional BIOS) | 68000, Z80 |
+| Sega | Mega Drive / Genesis (cartridges, lock-on, J-Cart, EEPROM); Mega-CD (real BIOS, `.cue`/`.iso`/`.chd` discs); 32X (cartridges, the three boot programs); Master System and Game Gear (cartridges, optional BIOS) | 68000, Z80, SH-2 |
 | SNK | Neo Geo (MVS and AES sets, memory card, backup RAM) | 68000, Z80 |
 | NEC | PC Engine / TurboGrafx-16 (HuCards, backup unit, SuperGrafx); CD-ROM² and Super CD-ROM² (no Arcade Card) | HuC6280 |
 | Nintendo | NES / Famicom (mappers 0-5, 7, 9-11, 34, 66, 69, 71, 79, 87); Super Nintendo / Super Famicom (LoROM, HiROM, no coprocessor chips) | 2A03, 65C816 + SPC700 |
@@ -111,7 +111,7 @@ cpc6128 --rom machines/amstrad/roms/cpc/cpc6128.rom`), the same convention `git`
 for their own leading subcommand-like argument. Machine ids are the machines linked into the
 program (`rcd -lm` prints the list): `sinclair-zx81`, `sinclair-zx-spectrum`, `sinclair-zx-spectrum-128`, `sinclair-zx-spectrum-2a3`, `amstrad-cpc464`,
 `amstrad-cpc664`, `amstrad-cpc6128`, `amstrad-cpc464plus`, `amstrad-cpc6128plus`, `amstrad-gx4000`, `commodore-c64`, `commodore-c128`, `commodore-vic20`, `atari-800`, `atari-800xl`,
-`atari-65xe`, `atari-130xe`, `amiga-500`, `amiga-1200`, `atari-st`, `atari-mega-st`, `atari-ste`, `sega-genesis`, `sega-cd`, `snk-neo-geo`, `nec-pc-engine`,
+`atari-65xe`, `atari-130xe`, `amiga-500`, `amiga-1200`, `atari-st`, `atari-mega-st`, `atari-ste`, `sega-genesis`, `sega-cd`, `sega-32x`, `snk-neo-geo`, `nec-pc-engine`,
 `nec-pc-engine-cd`, `nintendo-nes`, `nintendo-snes`. Ids start with the maker, and every machine also answers to short names: `genesis`, `sms`, `gg`, `c64`, `nes`, `snes`, `pce`, `a1200`, `st` and so on (any letter case; `rcd -lm` shows them beside each id). The machine (and every other setting)
 can also come entirely from `--game-config`/`retroclawd.toml` -- see
 **Machine-specific options** below -- so `rcd amstrad-cpc6128 --disk
@@ -198,6 +198,7 @@ Each family's `CLAUDE.md` and `docs/` hold the detail; these are the entry point
 rcd atari-st --firmware auto --disk game.st            # also atari-mega-st, atari-ste; EmuTOS by --firmware auto; --acsi0 hd.img, --program x.prg
 rcd genesis --rom game.md                              # region from the header (--console-region overrides); --cheats, --lock-on
 rcd segacd --firmware auto --disc game.cue             # the real Mega-CD BIOS; .cue, .iso or .chd, or romm:<id>; backup RAM in a file
+rcd 32x --firmware auto --rom game.32x                 # the 32X with its three boot programs; battery RAM in a file
 rcd snk-neo-geo --firmware auto --rom romm:7017             # a set as .zip or romm:<id>; the system set neogeo.zip by --firmware auto
 rcd nec-pc-engine --rom game.pce                            # HuCards, no firmware; --supergrafx, --backup-ram
 rcd nec-pc-engine-cd --firmware auto --disc game.chd        # System Card by --firmware auto (--system-card 1|2|3); press Run to start
@@ -565,7 +566,7 @@ Buttons are named by position: bottom, right, left and top face button, shoulder
 
 | Machine | Layout |
 |---|---|
-| Mega Drive / Genesis, Sega CD | left face button = A, bottom = B, right = C, left shoulder = X, top = Y, right shoulder = Z, Start = Start, Select = Mode |
+| Mega Drive / Genesis, Sega CD, 32X | left face button = A, bottom = B, right = C, left shoulder = X, top = Y, right shoulder = Z, Start = Start, Select = Mode |
 | Atari STE | bottom button = joystick fire and pad A, right = pad B, left = pad C, Select = Option, Start = Pause |
 | Amstrad CPC / CPC+ / GX4000 | bottom = Fire1, right = Fire2, left = Fire3 (shoulders and triggers too); on a CPC+ and GX4000 the left stick also moves the analogue joystick |
 | Master System, Game Gear, SG-1000, SC-3000 | bottom and left = button 1, right and top = button 2, Start = Pause (Start on the Game Gear) |

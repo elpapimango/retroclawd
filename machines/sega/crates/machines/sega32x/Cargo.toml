@@ -13,4 +13,5 @@ genesis = { path = "../genesis" }
 sh2 = { package = "rc-sh2", version = "0.1" }
 
 [dev-dependencies]
+md-cart = { path = "../../formats/md-cart" }
 machine = { package = "rc-machine", version = "0.1" }

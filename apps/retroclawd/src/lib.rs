@@ -4067,6 +4067,7 @@ mod tests {
             ("nec-pc-engine-cd", vec![other()]),
             ("sega-genesis", vec![Cartridge]),
             ("sega-cd", vec![other()]),
+            ("sega-32x", vec![Cartridge]),
             ("sega-master-system", vec![Cartridge]),
             ("sega-game-gear", vec![Cartridge]),
             ("sega-sg-1000", vec![Cartridge]),

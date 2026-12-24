@@ -1090,6 +1090,54 @@ machines = ["sega-game-gear"]
 size = 1024
 
 [[file]]
+family = "sega"
+option = "rom_bios_68k"
+label = "32X 68000 boot program (32X_G_BIOS.BIN)"
+region = "any"
+role = "preferred"
+name = "32X_G_BIOS.BIN"
+md5 = "6a5433f6a132a2b683635819a6dcf085"
+sha1 = "dbebd76a448447cb6e524ac3cb0fd19fc065d944"
+sha256 = "a2d6b6e1544467e27d404634de6e6b0a54ed4b3babb6b71739a260e1be04ebfc"
+crc32 = "5c12eae8"
+status = "tested"
+retrobios = ""
+machines = ["sega-32x"]
+size = 256
+
+[[file]]
+family = "sega"
+option = "rom_bios_master"
+label = "32X master SH-2 boot ROM (32X_M_BIOS.BIN)"
+region = "any"
+role = "preferred"
+name = "32X_M_BIOS.BIN"
+md5 = "f88354ec482be09aeccd76a97bb75868"
+sha1 = "1e5b0b2441a4979b6966d942b20cc76c413b8c5e"
+sha256 = "4c6128229bd24dae5f11d3f569ca592665f141bef26cef937e2ce4d9b548cc3b"
+crc32 = "dd9c46b8"
+status = "tested"
+retrobios = ""
+machines = ["sega-32x"]
+size = 2048
+
+[[file]]
+family = "sega"
+option = "rom_bios_slave"
+label = "32X slave SH-2 boot ROM (32X_S_BIOS.BIN)"
+region = "any"
+role = "preferred"
+name = "32X_S_BIOS.BIN"
+md5 = "7f041b6a55cd7423a6c08a219335269e"
+sha1 = "4103668c1bbd66c5e24558e73d4f3f92061a109a"
+sha256 = "7bde4245ce00c51a23a1ce73a881752e7b14dc12416e175352a3807338e04745"
+crc32 = "bfda1fe5"
+status = "tested"
+retrobios = ""
+machines = ["sega-32x"]
+size = 1024
+
+[[file]]
 family = "snk"
 option = "rom_bios"
 label = "Neo Geo system ROM set (neogeo.zip)"

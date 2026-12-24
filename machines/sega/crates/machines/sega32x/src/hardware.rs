@@ -3,7 +3,7 @@
 
 use crate::idle::{Seen, place};
 use crate::pwm::Pwm;
-use crate::video::{FRAME_SIZE, Video};
+use crate::video::{FRAME_SIZE, NEAR, Video};
 use crate::{Bios, SDRAM_SIZE};
 use genesis::{Cart, LINE_CLOCKS};
 use serde::{Deserialize, Serialize};
@@ -218,8 +218,14 @@ impl Hardware {
 
     pub fn is_consistent(&self, now: u64) -> bool {
         self.sdram.len() == SDRAM_SIZE
-            && self.video.is_consistent()
-            && self.pwm.is_consistent()
+            && now < 1 << 60
+            && self.video.is_consistent(now)
+            && self.pwm.is_consistent(now)
+            && self.bus.0.max(self.bus.1) < now + NEAR
+            && self.limit < now + NEAR
+            && self.wait_68k < NEAR
+            && self.changed.is_none_or(|c| c.1 < now + NEAR)
+            && self.load.0.max(self.load.1).max(self.load_rest) < 1 << 40
             && self.queue.len() <= QUEUE
             && usize::from(self.ready) <= self.queue.len()
             && self.bank < 4

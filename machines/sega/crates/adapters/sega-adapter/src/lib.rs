@@ -23,8 +23,12 @@ use machine::Machine;
 
 const MACHINE_ID: &str = "sega-genesis";
 const SEGACD_ID: &str = "sega-cd";
+const S32X_ID: &str = "sega-32x";
 const ADAPTER_ID: &str = "retroclawd.genesis.machine";
 const ADAPTER_VERSION: &str = build_info::version_tag!();
+
+#[cfg(feature = "debug")]
+mod s32x_debug;
 
 static STATE: OnceLock<Mutex<AdapterState>> = OnceLock::new();
 
@@ -380,6 +384,86 @@ fn segacd_profile() -> MachineProfile {
 }
 
 /// The host keyboard names a pad 1 button answers to by default (arrows, Z X C, A S D, Enter, Right Shift).
+/// The 32X: the Genesis profile without what belongs to its other cartridges, with the three boot programs and the SH-2s.
+fn s32x_profile() -> MachineProfile {
+    let mut profile = machine_profile();
+    profile.machine_id = S32X_ID.to_string();
+    profile.display_name = "Sega 32X".to_string();
+    profile.options.retain(|o| {
+        !matches!(
+            o.key.as_str(),
+            "lock_on" | "lock_on_chip" | "rom_tmss" | "tmss" | "interlace_output"
+        )
+    });
+    for o in &mut profile.options {
+        match o.key.as_str() {
+            "rom" => o.description = "ROM image (.32x, .bin)".to_string(),
+            "execution_mode" => {
+                o.description = "Execution policy: accurate (the default: the 68000 as on the Genesis, and the SH-2s wait for each other on the bus they share) or fast (neither: faster, and the processors take longer turns)".to_string();
+            }
+            _ => {}
+        }
+    }
+    let boot = [
+        (
+            "rom_bios_68k",
+            "The 68000's boot program of the 32X (32X_G_BIOS.BIN, 256 bytes)",
+        ),
+        (
+            "rom_bios_master",
+            "The boot ROM of the master SH-2 (32X_M_BIOS.BIN, 2048 bytes)",
+        ),
+        (
+            "rom_bios_slave",
+            "The boot ROM of the slave SH-2 (32X_S_BIOS.BIN, 1024 bytes)",
+        ),
+    ];
+    for (i, (key, text)) in boot.into_iter().enumerate() {
+        profile.options.insert(
+            1 + i,
+            MachineOptionInfo {
+                required: true,
+                ..option(key, MachineOptionKind::File, None, text)
+            },
+        );
+    }
+    for (i, (id, name)) in [("sh2m", "SH-2 (master)"), ("sh2s", "SH-2 (slave)")]
+        .into_iter()
+        .enumerate()
+    {
+        profile.cpus.insert(
+            1 + i,
+            CpuInfo {
+                id: id.to_string(),
+                name: name.to_string(),
+                family: CpuFamily::Other("SH-2".to_string()),
+                address_space: id.to_string(),
+            },
+        );
+    }
+    profile
+}
+
+/// The boot programs of a 32X from the files of a request.
+fn s32x_bios(req: &MachineCreateRequest) -> Result<sega32x::Bios, String> {
+    let file = |key: &str, size: usize| {
+        let bytes =
+            blob(&req.roms, key).ok_or_else(|| format!("missing required binary blob: {key}"))?;
+        if bytes.len() != size {
+            return Err(format!(
+                "option \"{key}\": this boot program is {size} bytes, the file has {}",
+                bytes.len()
+            ));
+        }
+        Ok(bytes.to_vec())
+    };
+    Ok(sega32x::Bios {
+        m68k: file("rom_bios_68k", 256)?,
+        master: file("rom_bios_master", 2048)?,
+        slave: file("rom_bios_slave", 1024)?,
+    })
+}
+
 const PAD1_KEYBOARD: [(&str, &[&str]); 12] = [
     ("Up", &["up"]),
     ("Down", &["down"]),
@@ -466,12 +550,15 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     if req.machine_id == SEGACD_ID {
         return create_segacd(req);
     }
-    if req.machine_id != MACHINE_ID {
-        return Err(format!(
-            "unsupported machine id \"{}\" (adapter supports genesis and segacd)",
-            req.machine_id
-        ));
-    }
+    let machine_id = match req.machine_id.as_str() {
+        MACHINE_ID => MACHINE_ID,
+        S32X_ID => S32X_ID,
+        other => {
+            return Err(format!(
+                "unsupported machine id \"{other}\" (adapter supports {MACHINE_ID}, {SEGACD_ID} and {S32X_ID})"
+            ));
+        }
+    };
     let rom =
         blob(&req.roms, "rom").ok_or_else(|| "missing required binary blob: rom".to_string())?;
     let cartridge = md_cart::Cartridge::parse(rom).map_err(|e| e.to_string())?;
@@ -485,7 +572,9 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     let mut pads = [genesis::PadKind::Six; 2];
     for option in &req.options {
         match (option.key.as_str(), &option.value) {
-            ("tmss", DebugValue::Text(v)) if matches!(v.as_str(), "auto" | "off" | "on") => {
+            ("tmss", DebugValue::Text(v))
+                if machine_id == MACHINE_ID && matches!(v.as_str(), "auto" | "off" | "on") =>
+            {
                 tmss_choice = v.clone();
             }
             ("console_region", DebugValue::Text(v)) if v == "auto" => {}
@@ -502,13 +591,15 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
                     .ok_or_else(|| format!("option \"{}\": unknown device \"{v}\"", option.key))?;
                 pads[usize::from(option.key == "port2")] = kind;
             }
-            ("interlace_output", DebugValue::Text(v)) => weave = v == "weave",
+            ("interlace_output", DebugValue::Text(v)) if machine_id == MACHINE_ID => {
+                weave = v == "weave"
+            }
             ("cheats", DebugValue::Text(v)) => cheats = crate_cheats(v)?,
             ("sram_file", DebugValue::Text(v)) => sram_file = Some(std::path::PathBuf::from(v)),
             ("execution_mode", _) => {}
             (key, _) => {
                 return Err(format!(
-                    "unsupported machine-create option \"{key}\" for {MACHINE_ID}"
+                    "unsupported machine-create option \"{key}\" for {machine_id}"
                 ));
             }
         }
@@ -552,7 +643,11 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         "auto" if boot_rom.is_some() => Some(Tmss { boot_rom }),
         _ => None,
     };
-    let mut machine = Genesis::new(config)?;
+    let mut machine = if machine_id == S32X_ID {
+        sega32x::machine(config, s32x_bios(&req)?)?
+    } else {
+        Genesis::new(config)?
+    };
     let sram_path = machine
         .sram()
         .is_some_and(|(_, battery)| battery)
@@ -570,7 +665,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         }
         machine.load_sram(&std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?);
     }
-    let metadata = metadata(&machine, MACHINE_ID);
+    let metadata = metadata(&machine, machine_id);
     let mut state = state()
         .lock()
         .map_err(|_| "adapter state mutex poisoned".to_string())?;
@@ -579,7 +674,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         instance,
         InstanceRecord {
             machine,
-            machine_id: MACHINE_ID,
+            machine_id,
             breakpoints: Vec::new(),
             diag_file,
             sram_path,
@@ -926,6 +1021,7 @@ fn handle_debug_command(
                         false => chip.with_blob("registers", registers),
                     }
                 })
+                .chain(s32x_debug::chips(&record.machine))
                 .collect(),
         )),
         #[cfg(feature = "debug")]
@@ -944,36 +1040,42 @@ fn handle_debug_command(
         DebugCommand::WriteLogChips => Ok(DebugResponse::Names(
             genesis::LOG_CHIPS.map(str::to_string).to_vec(),
         )),
-        DebugCommand::GetAddressSpaces => Ok(DebugResponse::AddressSpaces(vec![
-            AddressSpaceInfo {
-                name: "main".to_string(),
-                addr_width_bits: 24,
-                bank_context: Vec::new(),
-            },
-            AddressSpaceInfo {
-                name: "z80".to_string(),
-                addr_width_bits: 16,
-                bank_context: Vec::new(),
-            },
-            #[cfg(feature = "debug")]
-            AddressSpaceInfo {
-                name: "vram".to_string(),
-                addr_width_bits: 16,
-                bank_context: Vec::new(),
-            },
-            #[cfg(feature = "debug")]
-            AddressSpaceInfo {
-                name: "cram".to_string(),
-                addr_width_bits: 7,
-                bank_context: Vec::new(),
-            },
-            #[cfg(feature = "debug")]
-            AddressSpaceInfo {
-                name: "vsram".to_string(),
-                addr_width_bits: 7,
-                bank_context: Vec::new(),
-            },
-        ])),
+        DebugCommand::GetAddressSpaces => Ok(DebugResponse::AddressSpaces(
+            [
+                vec![
+                    AddressSpaceInfo {
+                        name: "main".to_string(),
+                        addr_width_bits: 24,
+                        bank_context: Vec::new(),
+                    },
+                    AddressSpaceInfo {
+                        name: "z80".to_string(),
+                        addr_width_bits: 16,
+                        bank_context: Vec::new(),
+                    },
+                    #[cfg(feature = "debug")]
+                    AddressSpaceInfo {
+                        name: "vram".to_string(),
+                        addr_width_bits: 16,
+                        bank_context: Vec::new(),
+                    },
+                    #[cfg(feature = "debug")]
+                    AddressSpaceInfo {
+                        name: "cram".to_string(),
+                        addr_width_bits: 7,
+                        bank_context: Vec::new(),
+                    },
+                    #[cfg(feature = "debug")]
+                    AddressSpaceInfo {
+                        name: "vsram".to_string(),
+                        addr_width_bits: 7,
+                        bank_context: Vec::new(),
+                    },
+                ],
+                s32x_debug::spaces(&record.machine),
+            ]
+            .concat(),
+        )),
         DebugCommand::ReadMemory {
             address,
             len,
@@ -989,9 +1091,10 @@ fn handle_debug_command(
                     (cfg!(feature = "debug") || space == "z80")
                         .then(|| record.machine.debug_space(space, at))
                         .flatten()
+                        .or_else(|| s32x_debug::read_space(&record.machine, space, at))
                         .ok_or_else(|| {
                             format!(
-                                "unknown memory space \"{space}\" (main, z80, vram, cram, vsram)"
+                                "unknown memory space \"{space}\" (main, z80, vram, cram, vsram; the 32X: sdram, frame0, frame1, palette)"
                             )
                         })
                 })
@@ -1008,13 +1111,15 @@ fn handle_debug_command(
                 handle_z80_debug(record, *command)
             } else if cpu == "sub" && record.machine_id == SEGACD_ID {
                 handle_sub_debug(record, *command)
+            } else if let Some(index) = s32x_debug::cpu_index(record.machine_id, &cpu) {
+                s32x_debug::handle(record, index, *command)
             } else {
                 Err(format!(
                     "unknown cpu \"{cpu}\" (this machine has \"main\", \"z80\"{})",
-                    if record.machine_id == SEGACD_ID {
-                        " and \"sub\""
-                    } else {
-                        ""
+                    match record.machine_id {
+                        SEGACD_ID => " and \"sub\"",
+                        S32X_ID => ", \"sh2m\" and \"sh2s\"",
+                        _ => "",
                     }
                 ))
             }
@@ -1139,7 +1244,7 @@ fn handle_instance_call(
 fn adapter_list_profiles(_request: ListProfilesRequest) -> Result<ListProfilesResponse, String> {
     adapter_api::guard::guarded_call("list_profiles", || {
         Ok(ListProfilesResponse {
-            profiles: vec![machine_profile(), segacd_profile()],
+            profiles: vec![machine_profile(), segacd_profile(), s32x_profile()],
         })
     })
 }
@@ -1758,5 +1863,137 @@ mod tests {
         let rom = p.options.iter().find(|o| o.key == "rom").unwrap();
         assert!(rom.required);
         assert_eq!(rom.kind, MachineOptionKind::File);
+    }
+
+    fn s32x_request(options: Vec<adapter_api::NamedValue>) -> MachineCreateRequest {
+        let blob = |key: &str, bytes: Vec<u8>| adapter_api::BinaryBlob {
+            key: key.to_string(),
+            bytes,
+        };
+        let mut request = request(options);
+        request.machine_id = S32X_ID.to_string();
+        // both SH-2s: PC $200, SP $6000400, then `bra self; nop`
+        let sh2 = |size: usize| {
+            let mut b = vec![0u8; size];
+            b[..8].copy_from_slice(&[0, 0, 2, 0, 6, 0, 4, 0]);
+            b[0x200..0x204].copy_from_slice(&[0xAF, 0xFE, 0, 9]);
+            b
+        };
+        request.roms.extend([
+            blob("rom_bios_68k", vec![0; 256]),
+            blob("rom_bios_master", sh2(2048)),
+            blob("rom_bios_slave", sh2(1024)),
+        ]);
+        request
+    }
+
+    #[test]
+    fn the_32x_asks_for_a_game_and_its_three_boot_programs() {
+        let p = s32x_profile();
+        assert_eq!(p.machine_id, "sega-32x");
+        let cpus: Vec<&str> = p.cpus.iter().map(|c| c.id.as_str()).collect();
+        assert_eq!(cpus, ["main", "sh2m", "sh2s", "z80"]);
+        let required: Vec<&str> = p
+            .options
+            .iter()
+            .filter(|o| o.required)
+            .map(|o| o.key.as_str())
+            .collect();
+        assert_eq!(
+            required,
+            ["rom", "rom_bios_68k", "rom_bios_master", "rom_bios_slave"]
+        );
+        assert!(p.options.iter().all(|o| !o.key.contains("tmss")));
+    }
+
+    #[test]
+    fn a_32x_runs_saves_and_loads_and_refuses_wrong_boot_programs() {
+        let created = create_machine(s32x_request(Vec::new())).unwrap();
+        assert_eq!(created.metadata.machine_id, "sega-32x");
+        for _ in 0..50 {
+            assert!(adapter_step_inner(created.instance) > 0);
+        }
+        let mut state = state().lock().unwrap();
+        let record = state.record_mut(created.instance).unwrap();
+        let Ok(MachineResponse::StateBlob(bytes)) =
+            handle_machine_command(record, MachineCommand::SaveState)
+        else {
+            panic!("no state");
+        };
+        handle_machine_command(record, MachineCommand::LoadState { bytes }).unwrap();
+        drop(state);
+        for key in ["rom_bios_68k", "rom_bios_master", "rom_bios_slave"] {
+            let mut bad = s32x_request(Vec::new());
+            bad.roms
+                .iter_mut()
+                .find(|b| b.key == key)
+                .unwrap()
+                .bytes
+                .truncate(100);
+            assert!(create_machine(bad).unwrap_err().contains(key));
+        }
+        let err = create_machine(s32x_request(vec![adapter_api::NamedValue {
+            key: "tmss".to_string(),
+            value: DebugValue::Text("on".to_string()),
+        }]))
+        .unwrap_err();
+        assert!(err.contains("tmss"), "{err}");
+    }
+
+    #[cfg(feature = "debug")]
+    #[test]
+    fn the_sh2s_answer_the_debugger() {
+        let created = create_machine(s32x_request(Vec::new())).unwrap();
+        let mut state = state().lock().unwrap();
+        let record = state.record_mut(created.instance).unwrap();
+        for cpu in ["sh2m", "sh2s"] {
+            let mut ask = |c| {
+                handle_debug_command(
+                    record,
+                    DebugCommand::OnCpu {
+                        cpu: cpu.to_string(),
+                        command: Box::new(c),
+                    },
+                )
+            };
+            let Ok(DebugResponse::Registers(regs)) = ask(DebugCommand::GetRegisters) else {
+                panic!("no registers");
+            };
+            assert_eq!((regs.registers.len(), &*regs.registers[0].bank), (23, cpu));
+            let Ok(DebugResponse::Disassembly(lines)) = ask(DebugCommand::GetDisassembly {
+                start: Some(0x200),
+                lines: 2,
+            }) else {
+                panic!("no disassembly");
+            };
+            assert_eq!(lines[0].text, "bra $00000200");
+            ask(DebugCommand::WriteMemory {
+                address: 0x2600_0010,
+                bytes: vec![0x5A],
+                space: None,
+            })
+            .unwrap();
+            let read = ask(DebugCommand::ReadMemory {
+                address: 0x0600_0010,
+                len: 1,
+                space: None,
+            });
+            assert!(matches!(read, Ok(DebugResponse::Memory(b)) if b == [0x5A]));
+        }
+        let sdram = handle_debug_command(
+            record,
+            DebugCommand::ReadMemory {
+                address: 0x10,
+                len: 1,
+                space: Some("sdram".to_string()),
+            },
+        );
+        assert!(matches!(sdram, Ok(DebugResponse::Memory(b)) if b == [0x5A]));
+        let Ok(DebugResponse::ChipSnapshots(chips)) =
+            handle_debug_command(record, DebugCommand::GetChipSnapshots)
+        else {
+            panic!("no chips");
+        };
+        assert!(chips.iter().any(|c| c.chip_id == "pwm"));
     }
 }

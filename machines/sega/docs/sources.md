@@ -22,6 +22,10 @@ Short ids used in `hardware-facts.md`. Copies are fetched into `software/docs/<i
 | KABUTO | SEGA Mega Drive / Genesis hardware notes, Kabuto of TiTAN, v1.5 | https://plutiedev.com/mirror/kabuto-hardware-notes | bus, VDP ports, HV counter, sprites, DMA/FIFO |
 | MD-PRM | MC68000 Programmer's Reference Manual | (already used by the Atari work) | |
 | MCD-HW | Mega-CD Hardware Manual, Sega, version 1.0, 14 Oct 1991 (confidential scan) | https://segaretro.org/images/5/51/Mega-CD_Hardware_Manual.pdf | maps, gate array registers, CDC, RF5C164 appendix; read as page images into `software/docs/segacd/` (git-ignored). Sega Retro's article pages need a browser (proof-of-work gate), the image host does not |
+| 32X-HW | 32X Hardware Manual, Sega, MAR-32-R4-072294 (22 Jul 1994), as transcribed in the 32XDK documents | https://github.com/viciious/32XDK (docs, commit 7e92989) | registers, maps, access times, boot; only the transcribed Sega documents were read, not the kit's code |
+| 32X-INFO | 32X Hardware Information (technical bulletins), Sega | same place | PWM with DMA, restrictions |
+| SH7604 | SH7604 Hardware Manual, Hitachi, revision 4.0 | same place | cache, DMA controller, divider, timers, bus |
+| SH-PM | SH7000/SH7600 Series Programming Manual, Hitachi, 1994 | same place | the instruction set |
 | MCD-BIOS | Mega-CD BIOS manual (confidential scan) | https://segaretro.org/images/4/44/MCDBios.pdf | sub-CPU system structure, BIOS calls; not read yet |
 | LC8950 | Sanyo LC8950/LC8951 real-time error correction and host interface processor, application note E89 and design manual | https://segaretro.org/images/5/55/Sanyo_LC8950_%26_LC8951.pdf, https://www.mirrorservice.org/sites/www.bitsavers.org/pdf/sony/cdrom/CDU535-88_SLCD/LC8950_LC8951_Design_Manual.pdf | register tables, interface, data transfer; the Sega copy is a clean scan, the bitsavers copy has a (noisy) text layer (`pdftotext`) |
 | CDD-INF | SegaCd CDD documentation v2.0, Stef and Gerrie, 2001 | quoted in https://gendev.spritesmind.net/forum/viewtopic.php?t=2061 | CDD packet layout and command list (community reverse engineering) |

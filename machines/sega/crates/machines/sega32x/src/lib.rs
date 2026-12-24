@@ -18,6 +18,7 @@ use idle::Wait;
 use serde::{Deserialize, Serialize};
 use sh2::Cpu;
 use std::any::Any;
+use video::NEAR;
 
 pub use sh2;
 
@@ -208,6 +209,11 @@ impl Sega32x {
         self.hw.running()
     }
 
+    /// An SH-2: 0 the master, 1 the slave.
+    pub fn cpu(&self, index: usize) -> &Cpu {
+        &self.cpus[index]
+    }
+
     pub fn video(&self) -> &video::Video {
         &self.hw.video
     }
@@ -239,6 +245,9 @@ impl Sega32x {
             return false;
         }
         self.cpus[cpu].poke_cached(addr, value);
+        for i in 0..2 {
+            self.wait[i].changed(&mut self.cpus[i], idle::place(a), self.done);
+        }
         true
     }
 
@@ -370,11 +379,14 @@ impl Expansion for Sega32x {
     }
 
     fn save_state(&self) -> Option<Vec<u8>> {
+        let mut hw = self.hw.clone();
+        // nobody may have asked for the sound yet
+        hw.pwm.run_to(self.done);
         let saved = Saved {
             bios: self.hw.bios.crcs(),
             cpus: self.cpus.clone(),
             wait: self.wait.clone(),
-            hw: self.hw.clone(),
+            hw,
             done: self.done,
         };
         Some(
@@ -393,7 +405,10 @@ impl Expansion for Sega32x {
         if saved.bios != self.hw.bios.crcs() {
             return Err("the state was saved with other 32X boot ROMs".to_string());
         }
-        if saved.done > clocks(now).saturating_add(SLICE) {
+        if saved.done.abs_diff(clocks(now)) > NEAR
+            || (0..2)
+                .any(|i| saved.cpus[i].t.abs_diff(saved.done) > NEAR && !saved.wait[i].parked())
+        {
             return Err("the 32X state has its clocks out of order".to_string());
         }
         if !saved.cpus.iter().all(Cpu::is_consistent)
@@ -431,4 +446,273 @@ impl Expansion for Sega32x {
 pub fn machine(config: Config, bios: Bios) -> Result<Genesis, String> {
     let exp = Sega32x::new(bios, config.region.is_pal(), config.exact_timing)?;
     Genesis::with_expansion(config, Some(Box::new(exp)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use genesis::Region;
+    use machine::Machine;
+
+    const CODE: usize = 0x200;
+
+    /// A boot ROM that starts `code` at $200 with the stack in the SDRAM.
+    fn rom(size: usize, code: &[u16]) -> Vec<u8> {
+        let mut rom = vec![0; size];
+        rom[..8].copy_from_slice(&[0, 0, 2, 0, 6, 4, 0, 0]);
+        for (at, w) in rom[CODE..].as_chunks_mut::<2>().0.iter_mut().zip(code) {
+            *at = w.to_be_bytes();
+        }
+        rom
+    }
+
+    /// Counts in the SDRAM at $100 and in a communication register: the longword at `long`, the register at `comm`.
+    fn counter(long: u16, comm: u16) -> [u16; 14] {
+        [
+            0xD104, // mov.l @($214,pc),r1
+            0xD205, // mov.l @($218,pc),r2
+            0xE000, // mov #0,r0
+            0x7001, // loop: add #1,r0
+            0x2102, // mov.l r0,@r1
+            0x2201, // mov.w r0,@r2
+            0xAFFB, // bra loop
+            0x0009, // nop
+            0x0009, 0x0009, //
+            0x2600, long, // $214
+            0x2000, comm, // $218
+        ]
+    }
+
+    fn bios(master: &[u16], slave: &[u16]) -> Bios {
+        Bios {
+            m68k: vec![0; BIOS_68K_SIZE],
+            master: rom(BIOS_MASTER_SIZE, master),
+            slave: rom(BIOS_SLAVE_SIZE, slave),
+        }
+    }
+
+    fn cart() -> Cart {
+        let data: Vec<u8> = (0..0x10_0000u32).map(|i| (i >> 8 ^ i) as u8).collect();
+        let c = genesis_cart(data);
+        let header = c.header.clone();
+        Cart::new(c.rom, &header)
+    }
+
+    fn genesis_cart(mut data: Vec<u8>) -> md_cart::Cartridge {
+        data[0x100..0x110].copy_from_slice(b"SEGA 32X        ");
+        md_cart::Cartridge::parse(&data).unwrap()
+    }
+
+    /// Out of reset, with the adapter on.
+    fn started(bios: Bios, exact: bool) -> (Sega32x, Cart) {
+        let (mut x, mut c) = (Sega32x::new(bios, false, exact).unwrap(), cart());
+        assert!(x.write(0xA1_5100, Size::Word, 3, &mut c, 0));
+        (x, c)
+    }
+
+    fn counting(exact: bool) -> (Sega32x, Cart) {
+        started(
+            bios(&counter(0x100, 0x4020), &counter(0x104, 0x4022)),
+            exact,
+        )
+    }
+
+    fn long(x: &Sega32x, at: usize) -> u32 {
+        u32::from_be_bytes(x.sdram()[at..at + 4].try_into().unwrap())
+    }
+
+    #[test]
+    fn boot_roms_of_a_wrong_size_are_refused() {
+        let mut b = bios(&[], &[]);
+        b.slave.pop();
+        assert!(
+            Sega32x::new(b, false, true)
+                .err()
+                .unwrap()
+                .contains("slave")
+        );
+    }
+
+    #[test]
+    fn both_processors_run_from_their_boot_roms_and_talk_to_the_68000() {
+        for exact in [false, true] {
+            let (mut x, mut c) = counting(exact);
+            x.sync(1_000_000, &mut c);
+            let counts = [long(&x, 0x100), long(&x, 0x104)];
+            assert!(counts.iter().all(|&n| n > 1000), "{counts:?}");
+            assert!(counts[0].abs_diff(counts[1]) < 100, "{counts:?}");
+            let seen = x.read(0xA1_5120, Size::Long, &mut c, 1_000_000).unwrap();
+            assert!((seen >> 16).abs_diff(counts[0] & 0xFFFF) < 3);
+            assert!((seen & 0xFFFF).abs_diff(counts[1] & 0xFFFF) < 3);
+        }
+    }
+
+    #[test]
+    fn a_processor_that_waits_is_parked_and_goes_on_when_the_other_writes() {
+        // the slave waits for the register the 68000 writes and copies it to the next one
+        let slave = [
+            0xD204, // mov.l @($214,pc),r2
+            0x6021, // loop: mov.w @r2,r0
+            0x2008, // tst r0,r0
+            0x89FC, // bt loop
+            0x8121, // mov.w r0,@(2,r2)
+            0xAFFE, // bra self
+            0x0009, 0x0009, 0x0009, 0x0009, //
+            0x2000, 0x4028, // $214
+        ];
+        let idle = [0xAFFE, 0x0009];
+        let (mut x, mut c) = started(bios(&idle, &slave), true);
+        x.sync(1_000_000, &mut c);
+        assert!(x.wait.iter().all(Wait::parked));
+        assert_eq!(x.read(0xA1_512A, Size::Word, &mut c, 1_000_000), Some(0));
+        x.write(0xA1_5128, Size::Word, 0x1234, &mut c, 1_000_100);
+        x.sync(1_001_000, &mut c);
+        assert_eq!(
+            x.read(0xA1_512A, Size::Word, &mut c, 1_001_000),
+            Some(0x1234)
+        );
+    }
+
+    #[test]
+    fn an_address_without_a_fact_stops_the_machine_with_a_report() {
+        // mov.l @($210,pc),r1; mov.l @r1,r0; bra self
+        let master = [0xD103, 0x6012, 0xAFFE, 9, 9, 9, 9, 9, 0x2000, 0x4080];
+        let (mut x, mut c) = started(bios(&master, &[0xAFFE, 9]), true);
+        x.sync(100_000, &mut c);
+        let report = x.stop_report().expect("a stop");
+        assert!(
+            report.contains("master SH-2 reads at $00004080"),
+            "{report}"
+        );
+    }
+
+    #[test]
+    fn the_video_right_belongs_to_one_side() {
+        let (mut x, mut c) = started(bios(&[0xAFFE, 9], &[0xAFFE, 9]), true);
+        x.write(0x84_0000, Size::Word, 0xBEEF, &mut c, 1000);
+        assert_eq!(x.read(0x84_0000, Size::Word, &mut c, 2000), Some(0xBEEF));
+        x.write(0xA1_5200, Size::Word, 0x7FFF, &mut c, 3000);
+        assert_eq!(x.video().palette[0], 0x7FFF);
+        // to the SH-2s: the 68000 reads 0 and writes nothing
+        x.write(0xA1_5100, Size::Word, 0x8003, &mut c, 4000);
+        assert_eq!(x.read(0x84_0000, Size::Word, &mut c, 5000), Some(0));
+        x.write(0xA1_5200, Size::Word, 0x1111, &mut c, 6000);
+        x.write(0x84_0000, Size::Word, 0x1111, &mut c, 7000);
+        x.write(0xA1_5100, Size::Word, 0x0003, &mut c, 8000);
+        assert_eq!(x.video().palette[0], 0x7FFF);
+        assert_eq!(x.read(0x84_0000, Size::Word, &mut c, 9000), Some(0xBEEF));
+    }
+
+    #[test]
+    fn the_picture_goes_over_or_under_the_consoles() {
+        let (mut x, mut c) = started(bios(&[0xAFFE, 9], &[0xAFFE, 9]), true);
+        let mut at = 1000;
+        let mut write = |x: &mut Sega32x, c: &mut Cart, addr, value| {
+            at += 100;
+            assert!(x.write(addr, Size::Word, value, c, at));
+        };
+        for line in 0..224 {
+            write(&mut x, &mut c, 0x84_0000 + 2 * line, 0x100);
+        }
+        write(&mut x, &mut c, 0x84_0200, 0x801F); // red in front
+        write(&mut x, &mut c, 0x84_0202, 0x03E0); // green behind
+        write(&mut x, &mut c, 0x84_0204, 0x03E0);
+        write(&mut x, &mut c, 0xA1_5180, 2);
+        write(&mut x, &mut c, 0xA1_518A, 1);
+        x.sync(3 * 896_040, &mut c);
+        let mut rgb = vec![9; 320 * 224 * 3];
+        let mut backdrop = vec![false; 320 * 224];
+        backdrop[1] = true;
+        assert_eq!(x.compose(320, 224, &mut rgb, &backdrop), 320);
+        assert_eq!(rgb[..9], [255, 0, 0, 0, 255, 0, 9, 9, 9]);
+        // a picture of 256 columns is brought to the 32X's width
+        let mut narrow = vec![9; 256 * 224 * 3];
+        assert_eq!(
+            x.compose(256, 224, &mut narrow, &vec![false; 256 * 224]),
+            320
+        );
+        assert_eq!(narrow.len(), 320 * 224 * 3);
+    }
+
+    #[test]
+    fn a_saved_state_resumes_exactly_and_fits_only_its_machine() {
+        let (mut a, mut c) = counting(true);
+        a.sync(1_000_000, &mut c);
+        let blob = a.save_state().unwrap();
+        let mut b = counting(true).0;
+        b.load_state(&blob, 1_000_000).unwrap();
+        assert_eq!(b.save_state().unwrap(), blob);
+        a.sync(3_000_000, &mut c);
+        b.sync(3_000_000, &mut c);
+        assert_eq!(a.save_state().unwrap(), b.save_state().unwrap());
+
+        let other = bios(&[1], &[2]);
+        let mut x = Sega32x::new(other, false, true).unwrap();
+        assert!(x.load_state(&blob, 1_000_000).unwrap_err().contains("boot"));
+        let mut x = Sega32x::new(a.hw.bios.clone(), true, true).unwrap();
+        assert!(
+            x.load_state(&blob, 1_000_000)
+                .unwrap_err()
+                .contains("region")
+        );
+        assert!(
+            b.load_state(&blob, 9_000_000)
+                .unwrap_err()
+                .contains("clocks")
+        );
+    }
+
+    #[test]
+    fn damaged_states_never_panic_and_never_half_load() {
+        let (mut a, mut c) = counting(true);
+        a.sync(300_000, &mut c);
+        let blob = a.save_state().unwrap();
+        let mut target = Sega32x::new(a.hw.bios.clone(), false, true).unwrap();
+        let before = target.save_state().unwrap();
+        for len in (0..blob.len()).step_by(blob.len() / 60) {
+            assert!(target.load_state(&blob[..len], 300_000).is_err(), "{len}");
+        }
+        assert_eq!(target.save_state().unwrap(), before);
+        // the memories are most of a state: the fields around them get their own share of the damage
+        let mut seed = 0x1234_5678u32;
+        for turn in 0..200 {
+            let mut bad = blob.clone();
+            for _ in 0..3 {
+                seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                let span = [bad.len(), 6000][turn & 1];
+                let at = (seed >> 8) as usize % span;
+                let at = if turn & 2 == 0 {
+                    at
+                } else {
+                    bad.len() - 1 - at
+                };
+                bad[at] ^= 1 << (seed & 7);
+            }
+            let mut t = target.clone();
+            if t.load_state(&bad, 300_000).is_ok() {
+                t.sync(330_000, &mut c);
+                t.mix_audio(&mut [0.0; 64], 0);
+            }
+        }
+    }
+
+    #[test]
+    fn a_whole_machine_draws_the_32xs_size_and_resumes() {
+        let new = || {
+            let rom = genesis_cart(vec![0x4E; 0x1_0000]).rom;
+            let b = bios(&counter(0x100, 0x4020), &counter(0x104, 0x4022));
+            machine(Config::new(rom, Region::Usa), b).unwrap()
+        };
+        let mut a = new();
+        for _ in 0..2000 {
+            a.step();
+        }
+        let state = a.save_state();
+        let mut b = new();
+        b.load_state(&state).unwrap();
+        assert_eq!(b.save_state(), state);
+        assert!(a.render_frame().is_some());
+        let mut plain = Genesis::new(Config::new(vec![0u8; 0x400], Region::Usa)).unwrap();
+        assert!(plain.load_state(&state).is_err());
+    }
 }
