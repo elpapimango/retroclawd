@@ -5546,6 +5546,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rc-gsu"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4431c65d558cd97819d3eb5bb46631320f4efe3ac61ad59fdc4ee48baa1f24d6"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "rc-huc6280"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5592,6 +5601,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "42b8c9bd3af050ed8e73bc12ad4f771615d290cb427740b90ab0e686a167775b"
 dependencies = [
  "rc-m68k",
+]
+
+[[package]]
+name = "rc-sa1"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8c752780aee80b0506318de0e87db03d3f68c26f8f4652ee8174552c72f2b451"
+dependencies = [
+ "rc-w65c816",
+ "serde",
 ]
 
 [[package]]
@@ -6592,6 +6611,8 @@ version = "0.1.0"
 dependencies = [
  "bincode",
  "crc32fast",
+ "rc-gsu",
+ "rc-sa1",
  "rc-sfc",
  "rc-spc700",
  "rc-w65c816",
