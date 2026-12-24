@@ -139,7 +139,7 @@ Run: `rcd sega-32x --firmware auto --rom game.32x`.
 - **Games**: all 33 on hand run to their title or attract mode over 1500 frames. Still screens equal PicoDrive's; moving ones drift by some frames.
 - **States**: saved and loaded every frame, five games and a PAL one give the same pictures and sound.
 - **Input**: the Genesis pads (3 and 6 buttons), no key of its own; `machine_tests` pass.
-- **Every other machine** (rule 14, `rc-m68k` changed): the smoke test gives the recorded hash for all 34 other machine ids. Machines on
+- **Every other machine** (rule 14, `rc-m68k` changed): the smoke test gives the recorded hash for all 34 other machine ids, and `sega-32x` has its own now (Doom's title menu). Machines on
   branches of their own (X68000, CD32) are not in this branch and are unchecked.
 
 ## Waiting for the owner
