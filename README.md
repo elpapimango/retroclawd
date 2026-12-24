@@ -401,7 +401,7 @@ symbolic layout, so it works on every machine. Line breaks become Enter, tabs an
 spaces, typographic quotes and dashes become ASCII, and a character the machine has no key for is skipped
 and counted in the message. Pressing it again cancels. It waits while a host Shift/Ctrl/Alt/Super is held.
 `[input] paste_case` (or per machine) is `"fold"` (default; every letter is the plain key -- an uppercase
-BASIC listing on the C64) or `"exact"` (a capital holds the machine's Shift -- right for Spectrum/CPC text).
+BASIC listing on the C64, and on the SC-3000, whose Shift gives the small letters) or `"exact"` (a capital holds the machine's Shift -- right for Spectrum/CPC text).
 
 **Zip and URL inputs**
 
