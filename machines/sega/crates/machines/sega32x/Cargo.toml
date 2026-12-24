@@ -1,0 +1,16 @@
+[package]
+name = "sega32x"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Sega 32X: two SH-2s, a frame buffer video chip and pulse width sound between the Genesis and its cartridge"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+bincode = { version = "2", features = ["serde"] }
+crc32fast = "1"
+genesis = { path = "../genesis" }
+sh2 = { package = "rc-sh2", version = "0.1" }
+
+[dev-dependencies]
+machine = { package = "rc-machine", version = "0.1" }

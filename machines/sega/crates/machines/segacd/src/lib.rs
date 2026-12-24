@@ -10,7 +10,7 @@ pub mod drive;
 
 use genesis::m68k::m68000::Cpu;
 use genesis::m68k::{Bus as M68kBus, BusFault, FunctionCode, IackResponse, Size};
-use genesis::{Config, Expansion, Genesis, Region};
+use genesis::{Cart, Config, Expansion, Genesis, Region};
 use mcd_gate_array::{GateArray, WordRamOwner};
 use serde::{Deserialize, Serialize};
 use std::any::Any;
@@ -817,16 +817,9 @@ fn alias(addr: u32) -> u32 {
     }
 }
 
-impl Expansion for SegaCdExp {
-    fn clone_box(&self) -> Option<Box<dyn Expansion>> {
-        Some(Box::new(self.clone()))
-    }
-
-    fn claims(&self, addr: u32) -> bool {
-        addr < 0x80_0000 || (0xA1_2000..=0xA1_20FF).contains(&addr)
-    }
-
-    fn read(&mut self, addr: u32, size: Size, now: u64) -> Option<u32> {
+/// The main CPU's side (no cartridge: the BIOS answers the whole cartridge area).
+impl SegaCdExp {
+    pub fn read(&mut self, addr: u32, size: Size, now: u64) -> Option<u32> {
         self.advance(now);
         let value = if (0xA1_2000..=0xA1_20FF).contains(&addr) && size == Size::Word {
             self.side
@@ -855,7 +848,7 @@ impl Expansion for SegaCdExp {
         value
     }
 
-    fn write(&mut self, addr: u32, size: Size, value: u32, now: u64) -> bool {
+    pub fn write(&mut self, addr: u32, size: Size, value: u32, now: u64) -> bool {
         self.advance(now);
         if (0xA1_2000..=0xA1_20FF).contains(&addr)
             && let Some(log) = self.main_log.as_mut()
@@ -881,7 +874,7 @@ impl Expansion for SegaCdExp {
         }
     }
 
-    fn dma_read_word(&mut self, addr: u32) -> Option<u16> {
+    pub fn dma_read_word(&mut self, addr: u32) -> Option<u16> {
         // A VDP DMA from word RAM gets each word one cycle late: the word it delivers is the one before the address it asked
         // for, which is why software starts such a transfer one word further on (fact C17).
         let mut addr = addr;
@@ -893,7 +886,7 @@ impl Expansion for SegaCdExp {
         Some(u16::from(hi) << 8 | u16::from(lo))
     }
 
-    fn peek(&self, addr: u32) -> u8 {
+    pub fn peek(&self, addr: u32) -> u8 {
         let copy_free = |a: u32| -> u8 {
             let a = alias(a);
             match a {
@@ -910,7 +903,7 @@ impl Expansion for SegaCdExp {
         copy_free(addr)
     }
 
-    fn advance(&mut self, now: u64) {
+    pub fn advance(&mut self, now: u64) {
         if now <= self.last_master {
             return;
         }
@@ -935,6 +928,36 @@ impl Expansion for SegaCdExp {
             self.cd_audio
                 .push(f32::from(lr[0]) / 32768.0, f32::from(lr[1]) / 32768.0);
         }
+    }
+}
+
+impl Expansion for SegaCdExp {
+    fn clone_box(&self) -> Option<Box<dyn Expansion>> {
+        Some(Box::new(self.clone()))
+    }
+
+    fn claims(&self, addr: u32) -> bool {
+        addr < 0x80_0000 || (0xA1_2000..=0xA1_20FF).contains(&addr)
+    }
+
+    fn read(&mut self, addr: u32, size: Size, _cart: &mut Cart, now: u64) -> Option<u32> {
+        SegaCdExp::read(self, addr, size, now)
+    }
+
+    fn write(&mut self, addr: u32, size: Size, value: u32, _cart: &mut Cart, now: u64) -> bool {
+        SegaCdExp::write(self, addr, size, value, now)
+    }
+
+    fn dma_read_word(&mut self, addr: u32, _cart: &Cart) -> Option<u16> {
+        SegaCdExp::dma_read_word(self, addr)
+    }
+
+    fn peek(&self, addr: u32, _cart: &Cart) -> u8 {
+        SegaCdExp::peek(self, addr)
+    }
+
+    fn advance(&mut self, now: u64, _cart: &mut Cart) {
+        SegaCdExp::advance(self, now);
     }
 
     fn mix_audio(&mut self, out: &mut [f32], frame_clocks: u64) {
@@ -1066,7 +1089,10 @@ mod tests {
         run_master(&mut e, 100_000);
         let mut copy = e.clone_box().expect("the Mega-CD copies");
         run_master(&mut e, 100_000);
-        copy.advance(e.last_master);
+        copy.as_any_mut()
+            .downcast_mut::<SegaCdExp>()
+            .unwrap()
+            .advance(e.last_master);
         assert_eq!(copy.save_state(), e.save_state());
     }
 

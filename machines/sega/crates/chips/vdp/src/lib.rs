@@ -90,6 +90,13 @@ pub struct Vdp {
     pub(crate) frame_buf: Vec<u8>,
     pub(crate) shown: Vec<u8>,
     pub(crate) shown_size: (u32, u32),
+    /// For hardware that mixes its own picture into this one: where only the backdrop shows (`keep_backdrop`).
+    #[serde(skip)]
+    pub(crate) keep_backdrop: bool,
+    #[serde(skip)]
+    pub(crate) backdrop_buf: Vec<bool>,
+    #[serde(skip)]
+    pub(crate) shown_backdrop: Vec<bool>,
     pub(crate) frames: u64,
 }
 
@@ -146,6 +153,9 @@ impl Vdp {
             frame_buf: frame::blank_frame(),
             shown: Vec::new(),
             shown_size: (0, 0),
+            keep_backdrop: false,
+            backdrop_buf: Vec::new(),
+            shown_backdrop: Vec::new(),
             frames: 0,
         }
     }
