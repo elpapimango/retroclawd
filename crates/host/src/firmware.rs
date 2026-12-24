@@ -16,7 +16,9 @@
 //! ST, free firmware a machine needs without a RomM server. Such a file is
 //! downloaded, checked against both hashes and kept in the cache folder
 //! (`<cache>/firmware/<sha1>.bin`, verified again on every use), so a later run
-//! needs no network. Lookup order per option: the cache, RomM, the URL.
+//! needs no network. Without a `url` the entry names a zip that only a RomM
+//! server holds (the 32X boot programs). Lookup order per option: the cache,
+//! the file on RomM, the zip on RomM, the URL.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
@@ -58,10 +60,10 @@ struct RawEntry {
     entry: Option<String>,
 }
 
-/// Where a firmware is published: a zip at `url` with SHA-1 `archive_sha1`, holding `entry`.
+/// A zip with SHA-1 `archive_sha1` that holds the firmware as `entry`: published at `url`, or on a RomM server only.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UrlSource {
-    pub url: String,
+    pub url: Option<String>,
     pub archive_sha1: String,
     pub entry: String,
 }
@@ -157,10 +159,10 @@ pub fn parse(text: &str, origin: &str) -> Result<Vec<Entry>, String> {
             };
             let source = match (raw.url, raw.archive_sha1, raw.entry) {
                 (None, None, None) => None,
-                (Some(url), Some(archive_sha1), Some(entry)) => {
+                (url, Some(archive_sha1), Some(entry)) => {
                     if !matches!(&wants, Wants::Any(h) if h.len() == 1) {
                         return Err(format!(
-                            "{origin}: \"{}\" with a url needs exactly one sha1 (the file inside the zip)",
+                            "{origin}: \"{}\" with a zip needs exactly one sha1 (the file inside the zip)",
                             raw.label
                         ));
                     }
@@ -172,7 +174,7 @@ pub fn parse(text: &str, origin: &str) -> Result<Vec<Entry>, String> {
                 }
                 _ => {
                     return Err(format!(
-                        "{origin}: \"{}\" needs all of url, archive_sha1 and entry, or none",
+                        "{origin}: \"{}\" needs all of url, archive_sha1 and entry, the last two, or none",
                         raw.label
                     ));
                 }
@@ -426,28 +428,28 @@ fn store(cache: &std::path::Path, sha1: &str, bytes: &[u8]) {
     }
 }
 
-/// Downloads `source`, checks the zip's SHA-1, takes `source.entry` out of it and
-/// checks that against `want`.
-fn fetch_url(source: &UrlSource, want: &str, fetcher: &dyn Fetcher) -> Result<Vec<u8>, String> {
-    let url = &source.url;
-    let archive = fetcher
-        .get(url)
-        .map_err(|e| format!("{url}: {e} (wanted SHA-1 {want})"))?;
+/// Takes `source.entry` out of the zip `archive`, which came from `origin`; the zip and the file must have the pinned SHA-1s.
+fn unpack(
+    archive: Vec<u8>,
+    origin: &str,
+    source: &UrlSource,
+    want: &str,
+) -> Result<Vec<u8>, String> {
     let actual = sha1_hex(&archive);
     if actual != source.archive_sha1 {
         return Err(format!(
-            "{url} has SHA-1 {actual} but firmware.toml pins {}",
+            "{origin} has SHA-1 {actual} but firmware.toml pins {}",
             source.archive_sha1
         ));
     }
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(archive))
-        .map_err(|e| format!("{url}: not a zip: {e}"))?;
+        .map_err(|e| format!("{origin}: not a zip: {e}"))?;
     let file = zip
         .by_name(&source.entry)
-        .map_err(|e| format!("{url}: no {}: {e}", source.entry))?;
+        .map_err(|e| format!("{origin}: no {}: {e}", source.entry))?;
     if file.size() > MAX_DOWNLOAD {
         return Err(format!(
-            "{url}#{}: larger than {} MiB",
+            "{origin}#{}: larger than {} MiB",
             source.entry,
             MAX_DOWNLOAD >> 20
         ));
@@ -455,15 +457,25 @@ fn fetch_url(source: &UrlSource, want: &str, fetcher: &dyn Fetcher) -> Result<Ve
     let mut bytes = Vec::new();
     file.take(MAX_DOWNLOAD)
         .read_to_end(&mut bytes)
-        .map_err(|e| format!("{url}#{}: {e}", source.entry))?;
+        .map_err(|e| format!("{origin}#{}: {e}", source.entry))?;
     let actual = sha1_hex(&bytes);
     if actual != want {
         return Err(format!(
-            "{url}#{} has SHA-1 {actual} but firmware.toml pins {want}",
+            "{origin}#{} has SHA-1 {actual} but firmware.toml pins {want}",
             source.entry
         ));
     }
     Ok(bytes)
+}
+
+/// The zip of `entry`, when the server holds it.
+fn find_zip<'a>(
+    entry: &Entry,
+    remote: &'a [RemoteFirmware],
+) -> Option<(&'a RemoteFirmware, String)> {
+    let hash = &entry.source.as_ref()?.archive_sha1;
+    let file = remote.iter().find(|f| f.sha1 == *hash)?;
+    Some((file, hash.clone()))
 }
 
 /// The image `entry` yields from the cache, RomM or its URL, in that order.
@@ -485,14 +497,23 @@ fn obtain(
         }
         return Ok(Some(bytes));
     }
-    match (&entry.source, &entry.wants) {
-        (Some(source), Wants::Any(hashes)) => {
-            let bytes = fetch_url(source, &hashes[0], fetcher)?;
-            store(cache, &hashes[0], &bytes);
-            Ok(Some(bytes))
-        }
-        _ => Ok(None),
-    }
+    let (Some(source), Wants::Any(hashes)) = (&entry.source, &entry.wants) else {
+        return Ok(None);
+    };
+    let want = &hashes[0];
+    let bytes = if let Some(file) = find_zip(entry, remote) {
+        let origin = format!("romm:fw/{} ({})", file.0.id, file.0.name);
+        unpack(realize(&[file])?, &origin, source, want)?
+    } else if let Some(url) = &source.url {
+        let archive = fetcher
+            .get(url)
+            .map_err(|e| format!("{url}: {e} (wanted SHA-1 {want})"))?;
+        unpack(archive, url, source, want)?
+    } else {
+        return Ok(None);
+    };
+    store(cache, want, &bytes);
+    Ok(Some(bytes))
 }
 
 /// `--firmware auto` with its inputs given: fills every `have`-less file option
@@ -667,7 +688,9 @@ pub fn print_matches(machine: Option<&str>, out: &mut impl Write) -> Result<(), 
                 .iter()
                 .find(|p| p.machine_id == *id)
                 .map(|p| p.options.as_slice());
-            let status = match find(&entry.wants, &remote) {
+            let files =
+                find(&entry.wants, &remote).or_else(|| find_zip(entry, &remote).map(|f| vec![f]));
+            let status = match files {
                 _ if declared.is_some_and(|d| names_undeclared_option(entry, d)) => format!(
                     "OPTION NOT DECLARED by the adapter (file options: {})",
                     declared_file_keys(declared.unwrap_or_default())
@@ -1006,7 +1029,7 @@ sha1 = ["01228eae6f066bd9b7b2b6a7fa3f667e41dad393"]
             wants: Wants::Any(vec![rom_sha1.into()]),
             when: BTreeMap::from([("region".to_string(), region.to_string())]),
             source: Some(UrlSource {
-                url: format!("https://example.invalid/emutos-{region}.zip"),
+                url: Some(format!("https://example.invalid/emutos-{region}.zip")),
                 archive_sha1: archive_sha1.into(),
                 entry: format!("emutos/{region}.img"),
             }),
@@ -1054,6 +1077,33 @@ url=\"https://x/e.zip\"
 ";
         let err = parse(partial, "t").unwrap_err();
         assert!(err.contains("url, archive_sha1 and entry"), "{err}");
+    }
+
+    /// The 32X boot programs: the server lists the zips, not the files inside.
+    #[test]
+    fn a_zip_on_the_server_is_found_by_its_own_hash() {
+        let mut entry = url_entry("pal", H1, H2);
+        entry.source.as_mut().unwrap().url = None;
+        let zips = [remote(1, "other.zip", H2), remote(7, "bios.zip", H1)];
+        assert_eq!(find_zip(&entry, &zips).unwrap().0.id, 7);
+        assert!(find_zip(&entry, &zips[..1]).is_none());
+        entry.source.as_mut().unwrap().entry = "a.bin".into();
+        entry.source.as_mut().unwrap().archive_sha1 = sha1_hex(&zip_with("a.bin", ROM));
+        let source = entry.source.as_ref().unwrap();
+        let zip = zip_with("a.bin", ROM);
+        assert_eq!(
+            unpack(zip.clone(), "z", source, &sha1_hex(ROM)).unwrap(),
+            ROM
+        );
+        assert!(unpack(zip, "z", source, H2).unwrap_err().contains(H2));
+        // nothing to download it from, and no server: not found, and no error
+        let cache = tempfile::tempdir().unwrap();
+        let fetcher = FakeFetcher {
+            body: Err("not asked".into()),
+            calls: Default::default(),
+        };
+        assert_eq!(obtain(&entry, &[], &fetcher, cache.path()), Ok(None));
+        assert_eq!(fetcher.calls.get(), 0);
     }
 
     #[test]

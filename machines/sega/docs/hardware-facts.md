@@ -136,6 +136,7 @@ Rows are added in Tasks 16 and 17 from PD-YM, PD-PSG, the SpritesMind research a
 
 | Id | Fact | Class / source | Used in |
 |---|---|---|---|
+| M18 | A division by zero stacks the address of the next instruction, whatever the operand's length, and clears N, Z, V and C | [H] M68000 User's Manual 6.3.5; [O] probe `p51_div_zero`: Genesis Plus GX, PicoDrive, BlastEm, clownmdemu and MAME agree on the address, BlastEm and clownmdemu on the flags | `rc-m68k` |
 | M16 | The 68000 loses 2 CPU cycles at the start of an external bus cycle every 128 CPU cycles (the bus refresh); the refresh interval restarts when the delay is taken, so one in 130 cycles is lost (1.5%) | [O] probe `p22_line_cycles`: 229 iterations of the loop in 20 lines on Genesis Plus GX, PicoDrive and BlastEm against 232 without; source reading: Genesis Plus GX and BlastEm both model it (128 cycles, 2 cycles) | `genesis/src/bus.rs` `bus_cycle` |
 | V20 | The V counter changes between H = $A2 and $AE of the previous line (ours: $A5); the H counter advances one step per 16 master clocks in H40 within the picture (probes `p27_hv_hint`, `p28_v_increment`: four cores agree with ours within 3 steps) | [O] probes p23, p27, p28 | `vdp/src/frame.rs` `read_hv` |
 | V21 | Open: loops that write the VDP or RAM in a tight loop measured with the H counter (`p20_fifo_stall`, `p25_loop_forms`) differ from Genesis Plus GX, BlastEm and clownmdemu by up to 15 H steps for some code alignments while matching PicoDrive; the cause is not found (not the H counter scale, not instruction timing: `p23`, `p24` agree). Ecco's and Sonic 2's title animation phases drift from Genesis Plus GX for this or a related reason; PicoDrive drifts from Genesis Plus GX more than we do | [H?] | |
@@ -153,6 +154,7 @@ Rows are added in Tasks 16 and 17 from PD-YM, PD-PSG, the SpritesMind research a
 | H7 | Sega boards: SCL on D1, SDA on D0 (in and out) | [H] same | `Board::Sega` |
 | H8 | Acclaim 2 MB boards (NBA Jam): any write sets SCL from D1 and SDA from D0 (a word write is one write), SDA is read on D1 | [H] same | `Board::Acclaim16` |
 | H9 | Acclaim 4 MB boards: an odd byte write sets SDA from D0, an even one SCL from D0; a word write with D0 low shows the chip in `$200000-$2FFFFF` for reads, with D0 high the ROM; reset shows the ROM again | [H] same | `Board::Acclaim32` |
+| H14 | The 32X games NBA Jam TE (T-8104B) and NFL Quarterback Club (T-8102B) are Acclaim boards as H9 with a chip whose device byte takes address bits 10-8 (24C16) | [O] the games' own access routine, disassembled with the probe: `CLR.W ($200000)`, clock to `$200000`, data to `$200001`; both ended in their error screen without it | `eeprom::lookup` |
 | H10 | Not done: the Codemasters J-Cart boards (Micro Machines, Brian Lara Cricket) | | |
 | V31 | Interlace (register 12 bit 1) alternates a field flag (status bit 4) every frame, starting with the even field when it is switched on; mode 2 (bits 2 and 1) uses 8x16 tiles (64 bytes each), scroll and sprite coordinates in rows twice as dense (sprite Y 10 bits from 256) and shows the rows `2 * line + field` of the double-height picture, one field per frame (the single-field output of Genesis Plus GX; weaving two fields is not done); the V counter shifts left by one in mode 2 and bit 0 takes the value of bit 8 in both modes | [O] probes `p40_im2`, `p41_im1` (pictures identical to Genesis Plus GX on four frames), `p42_interlace_counter` (Genesis Plus GX and BlastEm identical to the byte) | `vdp/src/render.rs`, `frame.rs` |
 | H11 | Sonic & Knuckles lock-on: a second cartridge plugged into the top of a Sonic & Knuckles cartridge shows its ROM from `$200000` (mirrored by its own size) and brings its own battery RAM (mapped over `$200000` by `$A130F1` bit 0 as usual); Sonic 3 does not have it mapped at power on although its ROM ends below it. The 256 KB chip Sonic 2 needs at `$300000` is not emulated (no dump) | [O] `scenarios/compare_lockon.py`: Sonic 3 locked onto Sonic & Knuckles matches Genesis Plus GX (`sk.bin`/`sk2chip.bin` stand-ins) at frames 200, 1400, 2000 and 3000 with Start/C presses, within animation phase at the others; [H] Genesis Plus GX source reading | `genesis/src/cart.rs` `lock_on` |
@@ -259,7 +261,7 @@ Source `MCD-HW` sections 3-7 and 3-8 (pp. 34-54). The unit works on word RAM in 
 ## 15. Sega 32X (2026-12-24)
 
 Sources: `32X-HW` is the 32X Hardware Manual (sections as numbered there), `32X-INFO` the 32X Hardware Information bulletins, `SH7604` the processor's manual.
-`[O]` rows come from our own probe cartridges (`scenarios/32x/`: `regs`, `insn`, `mac`) run in MAME 0.289 (driver `32x`) and PicoDrive libretro 2.05.
+`[O]` rows come from our own probe cartridges (`scenarios/32x/`: `regs`, `insn`, `mac`, `open`, `tone`) run in MAME 0.289 (driver `32x`) and PicoDrive libretro 2.05.
 Times are SH-2 clocks unless a row says otherwise. Each rule is checked by the unit tests of `crates/machines/sega32x`.
 
 | Id | Fact | Tag, source |
@@ -274,6 +276,8 @@ Times are SH-2 clocks unless a row says otherwise. Each rule is checked by the u
 | X8 | The Interrupt Control Register: bits 0 and 1 raise CMD at the master and the slave and read 1 until cleared; the Bank Set Register keeps 2 bits | [H] 32X-HW 3.2.1; [O] `regs`: PicoDrive keeps 2 bits, MAME reads back `$FFFF` |
 | X9 | The SEGA TV Register keeps bit 0 (CM) | [H] 32X-HW 3.2.1; [O] `regs`, both references |
 | X10 | The eight communication words are RAM both sides read and write | [H] 32X-HW 3.2.1, 3.3 |
+| X11 | The chips repeat in their areas of an SH-2's map: the cartridge every 4 MB of `$02000000-$03FFFFFF`, the frame buffer every 256 KB of `$04000000-$05FFFFFF`, the SDRAM every 256 KB of `$06000000-$07FFFFFF`. Pitfall writes at `$06040000` | [O] `open`: PicoDrive throughout, MAME only the frame buffer's second copy (else 0) |
+| X12 | Everywhere else an SH-2 reads 0 and a write does nothing: `$4400-$01FFFFFF`, `$08000000-$1FFFFFFF`, and the unused registers (`$4040-$40FF`, `$4110-$41FF`; `$A15140-$A1517F`, `$A15190-$A151FF` for the 68000). Motocross reads `$08000000`, FIFA 96 writes `$412C` | [O] `open`: both references for the registers and the first area; above `$08000000` PicoDrive, where MAME repeats the map |
 | X13 | The SH-2 side's Interrupt Mask Register holds FM, ADEN, the cartridge bit (0 when one is in), HEN and the masks V H CMD PWM in bits 3-0; each SH-2 has its own masks | [H] 32X-HW 3.2.2; [O] `regs`: `$0280` read back after `$7FF0` |
 | X14 | Interrupt levels: VRES 14, V 12, H 10, CMD 8, PWM 6 | [H] 32X-HW 3.2.2 |
 | X15 | An interrupt raised while its mask is 0 is lost, but CMD, which stays until it is cleared | [H] 32X-HW 3.2.2 says CMD stays; for V the references disagree ([O] `regs`: PicoDrive loses it, MAME keeps it), so the manual's contrast decides |
@@ -289,7 +293,7 @@ Times are SH-2 clocks unless a row says otherwise. Each rule is checked by the u
 | X26 | A byte of 0 written to the frame buffer is dropped, and so is each zero byte of a word written to the overwrite image | [H] 32X-HW 3.1; [O] `regs` |
 | X27 | An SH-2's frame buffer writes go through a queue of four words: 3 clocks while there is room, then the 5 the buffer takes for each | [H] 32X-HW 4.1 gives 1 to 3 waits; the drain time is `[H?]` |
 | X28 | The fill writes length + 1 words and stays in its page of 256 words; the address register is left after the last one; it takes 7 + 3 clocks a word, with FEN = 1 meanwhile | [H] 32X-HW 3.2.3; [O] `regs`: `$0F03` after 5 words from `$0FFE`, both references |
-| X29 | The refresh of the frame buffer, which also raises FEN once a line, is not modelled | [H] 32X-HW 3.2.3 |
+| X29 | FEN goes up once a line, in the horizontal blank, for 40 clocks while the display chip refreshes the frame buffer; the processors can use the buffer meanwhile. Metal Head waits for it | [H] 32X-HW 3.3 "VDP Register Latch Timing"; its place, with the opening of the palette, is [H?]; [O] `open`: PicoDrive shows pulses in the picture and in the vertical blank, MAME none |
 | X30 | Bitmap Mode Register: PRI is bit 7, the 240-line bit is bit 6 (PAL only), bits 1-0 the mode; bit 15 reads 1 on an NTSC console. A colour whose bit 15 equals PRI is behind the console's picture, else in front; behind, it shows where the console shows its backdrop | [H] 32X-HW 2.2; the bit places are smudged there, [O] `regs`: both references |
 | X31 | A line is as long as the console's: 3420 master clocks, 262 or 313 lines | [H] section 1; [O] `regs`: 60 frames of the free-running timer equal MAME's |
 | X32 | Within a line (master clocks from the console's line start): the blank and the H interrupt at -80, the palette opens at -56, the vertical blank and its interrupt at 144, the registers are taken at 588, the display starts at 780 | [H?] the order is the manual's, the places are set from the console's own H and V interrupts (section 9) and not measured |
@@ -302,5 +306,5 @@ Times are SH-2 clocks unless a row says otherwise. Each rule is checked by the u
 | X43 | A write to a full queue drops the oldest value | [H?] 32X-HW does not say; games poll the full bit |
 | X44 | The mono register writes both queues and reads the AND of their full and empty bits | [H] 32X-HW 3.2.1; [O] `regs` |
 | X45 | RTP asks channel 1 of both DMA controllers for a transfer with the timer's interrupt | [H] 32X-HW 3.2.1, 32X-INFO |
-| X46 | Loudness against the console's own sound | [O] set by comparison with PicoDrive's output (`docs/decisions/sega-32x.md`) |
+| X46 | Loudness against the console's own sound: a square of 57 % of the pulse's full swing is 4.5 times a full-volume PSG channel | [H?] `tone`: MAME 1.9, PicoDrive 8.2, here 4.5, near the middle of the two; the pitch is 440 Hz in all three |
 | X50 | The boot program of the 68000, the two boot ROMs and the cartridge's security block (`$3F0-$7FF`) are Sega's: read from the owner's files, never committed | [H] 32X-HW 5.1, 5.2 |

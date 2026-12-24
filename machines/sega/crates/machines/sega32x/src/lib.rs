@@ -426,7 +426,7 @@ impl Expansion for Sega32x {
     }
 
     fn stop_report(&self) -> Option<String> {
-        // every address has a fact (X30): nothing stops it
+        // every address has a fact (X12): nothing stops it
         None
     }
 

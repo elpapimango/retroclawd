@@ -91,6 +91,7 @@ CASES=(
   "amiga-1200|amiga|400f|amiga-1200 --firmware auto"
   "genesis|sega|600f|sega-genesis --firmware auto --rom romm:6761"
   "segacd|sega|3000f|sega-cd --firmware auto"
+  "sega-32x|sega|900f|sega-32x --firmware auto --rom romm:7579"
   "sms-alexkidd|sega|300f|sega-master-system --rom romm:9371"
   "gg-axbattler|sega|300f|sega-game-gear --rom romm:9656"
   "sg1000-choplifter|sega|300f|sega-sg-1000 --rom $OUT/choplifter.sg"

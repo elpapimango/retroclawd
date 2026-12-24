@@ -1,0 +1,95 @@
+machine = "sega-32x"
+# The three BIOS files (RomM firmware 407, 408, 406) go in machines/sega/software/32x/bios/ and the games (RomM platform 108) in
+# machines/sega/software/32x/ (none of them committed). The goldens are PicoDrive's pictures (scenarios/capture_32x_goldens.py prints their
+# hashes), never committed. They are of screens that stand still: the two emulators do not take the same time to boot.
+
+[reference]
+emulator = "picodrive"
+version = "2.05 1890c29"
+command = "machines/sega/scenarios/capture_32x_goldens.py (libretro_run.py with the 32X BIOS files in the system folder)"
+
+[files]
+rom-bios-68k = "sega/software/32x/bios/32X_G_BIOS.BIN"
+rom-bios-master = "sega/software/32x/bios/32X_M_BIOS.BIN"
+rom-bios-slave = "sega/software/32x/bios/32X_S_BIOS.BIN"
+
+# S1: the 32X boots: BIOS, security check, both SH-2s, and Virtua Racing's Sega logo.
+[[scenario]]
+id = "S1"
+kind = "screen"
+frames = 240
+files = { rom = "sega/software/32x/Virtua Racing Deluxe (USA).32x" }
+golden = "sega-32x/S1-vracing-240.png"
+golden_sha256 = "954f7732f507b153f92e9e33552072a0dc6d6d1b4a0a50d2097131daf962e2ae"
+compare = { mode = "similarity", max_mad = 1.5, reason = "another emulator's colour levels" }
+
+# S3: commercial games at their title or licence screens.
+[[scenario]]
+id = "S3-doom"
+kind = "screen"
+frames = 540
+files = { rom = "sega/software/32x/Doom (Japan, USA).32x" }
+golden = "sega-32x/S3-doom-540.png"
+golden_sha256 = "b799a83cfacb9a8096f1bc2b32cad2eb1a546d7725d73763ece9edfa532eb59f"
+compare = { mode = "similarity", max_mad = 1.5, reason = "another emulator's colour levels" }
+
+[[scenario]]
+id = "S3-blackthorne"
+kind = "screen"
+frames = 540
+files = { rom = "sega/software/32x/more/Blackthorne (USA).32x" }
+golden = "sega-32x/S3-blackthorne-540.png"
+golden_sha256 = "8b61247df92ac06500b20e54bbee684f41b65681c8bce5d4dbcff5bb5902dc78"
+compare = { mode = "similarity", max_mad = 1.5, reason = "another emulator's colour levels" }
+
+[[scenario]]
+id = "S3-primalrage"
+kind = "screen"
+frames = 360
+files = { rom = "sega/software/32x/more/Primal Rage (USA, Europe).32x" }
+golden = "sega-32x/S3-primalrage-360.png"
+golden_sha256 = "a8e41fc3578b883f3cfb3833c2f26c4bcc0ca01515ac24b3d4fd1909c0135e3b"
+compare = { mode = "similarity", max_mad = 1.5, reason = "another emulator's colour levels" }
+
+[[scenario]]
+id = "S3-kolibri"
+kind = "screen"
+frames = 1020
+files = { rom = "sega/software/32x/Kolibri (USA, Europe).32x" }
+golden = "sega-32x/S3-kolibri-1020.png"
+golden_sha256 = "569102df2eb80b34ee5bde9e77d42ae42a39b3d1712497b659c0c5e8966ef072"
+compare = { mode = "similarity", max_mad = 1.5, reason = "another emulator's colour levels" }
+
+# S4: two seconds of the 32X's pulses, a square of 23.01 MHz / 1046 / 50 = 440 Hz. The cartridge is our own probe with Sega's security
+# block: `scenarios/32x/run_32x_probe.py tone` builds it.
+[[scenario]]
+id = "S4"
+kind = "audio"
+frames = 150
+files = { rom = "sega/software/32x/work/tone.32x" }
+audio = { from_s = 0.8, to_s = 1.8, tone_hz = 440.0, tone_tolerance_pct = 1.0, min_amplitude = 0.05 }
+
+# S5: the saved state is deterministic and a reload goes on identically (SH-2s, caches, SDRAM, frame buffers, pulses, and Doom's demo running).
+[[scenario]]
+id = "S5"
+kind = "state"
+frames = 900
+more_frames = 100
+files = { rom = "sega/software/32x/Doom (Japan, USA).32x" }
+
+# S6: the NTSC frame is 262 lines of 3420 master clocks, the PAL one 313.
+[[scenario]]
+id = "S6"
+kind = "timing"
+frames = 100
+files = { rom = "sega/software/32x/Doom (Japan, USA).32x" }
+cycles_per_frame = 896040
+cycles_tolerance = 100
+
+[[scenario]]
+id = "S6-pal"
+kind = "timing"
+frames = 100
+files = { rom = "sega/software/32x/more/Darxide (Europe) (En,Fr,De,Es).32x" }
+cycles_per_frame = 1070460
+cycles_tolerance = 100

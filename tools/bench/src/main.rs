@@ -1,12 +1,16 @@
 //! Headless speed measurement of the machines in release mode, without the window or the host's pacing.
 //!
-//!   rcbench nes|snes|sms|gg ROM [--frames N] [--input SCRIPT] [--oracle CORE.dll --system-dir DIR]
+//!   rcbench nes|snes|sms|gg|32x ROM [--frames N] [--input SCRIPT] [--oracle CORE.dll] [--system-dir DIR] [--fast]
+//!
+//! The 32X takes its BIOS files (`32X_G_BIOS.BIN`, `32X_M_BIOS.BIN`, `32X_S_BIOS.BIN`) from the system directory; `--fast` is its fast
+//! execution mode.
 //!
 //! Prints one line of `key=value` pairs: frames, seconds, fps, real-time factor (against the machine's own frame rate),
 //! mean and worst frame time, and the peak heap in bytes (a counting allocator: the emulator's data, not the process's
 //! working set). With `--oracle` the reference core runs the same media and script and its time is reported for context
 //! only (it includes the harness's per-frame hashing).
 
+use machine::Machine;
 use refharness::InputScript;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -68,11 +72,27 @@ fn sms_pad(m: &mut sms::Sms, mask: u16) {
     }
 }
 
+/// A RetroPad mask on a Mega Drive pad: Y is A, B is B, A is C, as the cores have them; Start and the directions.
+fn genesis_pad(m: &mut genesis::Genesis, mask: u16) {
+    for (bit, button) in [
+        (1, "A"),
+        (0, "B"),
+        (8, "C"),
+        (3, "Start"),
+        (4, "Up"),
+        (5, "Down"),
+        (6, "Left"),
+        (7, "Right"),
+    ] {
+        m.set_pad_button(0, button, mask >> bit & 1 != 0).unwrap();
+    }
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     if a.len() < 2 {
         eprintln!(
-            "usage: rcbench nes|snes|sms|gg ROM [--frames N] [--input SCRIPT] [--oracle CORE --system-dir DIR]"
+            "usage: rcbench nes|snes|sms|gg|32x ROM [--frames N] [--input SCRIPT] [--oracle CORE] [--system-dir DIR] [--fast]"
         );
         std::process::exit(2);
     }
@@ -88,8 +108,9 @@ fn main() {
         .unwrap_or_default();
     let rom = std::fs::read(&a[1]).unwrap();
     let mut times = Vec::with_capacity(frames as usize);
-    // the machine's own frame rate: 60.0988 Hz for the NTSC NES and SNES, 59.9227 Hz for the NTSC Master System and Game Gear
-    let hz = if matches!(a[0].as_str(), "sms" | "gg") {
+    // the machine's own frame rate: 60.0988 Hz for the NTSC NES and SNES, 59.9227 Hz for the
+    // NTSC Master System, Game Gear and Mega Drive
+    let hz = if matches!(a[0].as_str(), "sms" | "gg" | "32x") {
         59.9227
     } else {
         60.0988
@@ -135,6 +156,29 @@ fn main() {
                 let t = Instant::now();
                 m.run_frame();
                 m.take_audio();
+                times.push(t.elapsed().as_secs_f64());
+            }
+        }
+        "32x" => {
+            let dir = opt("--system-dir").expect("--system-dir with the BIOS files");
+            let bios = |n: &str| std::fs::read(format!("{dir}/32X_{n}_BIOS.BIN")).unwrap();
+            let mut config = genesis::Config::new(rom, genesis::Region::Usa);
+            config.exact_timing = !a.iter().any(|x| x == "--fast");
+            let bios = sega32x::Bios {
+                m68k: bios("G"),
+                master: bios("M"),
+                slave: bios("S"),
+            };
+            let mut m = sega32x::machine(config, bios).unwrap();
+            for f in 1..=frames {
+                genesis_pad(&mut m, script.mask_at(f));
+                let t = Instant::now();
+                let done = m.bus().vdp.frames();
+                while m.bus().vdp.frames() == done {
+                    m.step();
+                }
+                std::hint::black_box(m.render_frame());
+                m.drain_audio();
                 times.push(t.elapsed().as_secs_f64());
             }
         }

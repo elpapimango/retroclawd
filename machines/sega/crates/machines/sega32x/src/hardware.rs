@@ -442,7 +442,7 @@ impl Hardware {
             0x14..0x20 | 0x3A..0x40 => 0,
             0x20..0x30 => self.comm[(offset >> 1 & 7) as usize],
             0x30..0x3A => self.pwm.read(offset & 0xF),
-            // nothing there (fact X30)
+            // nothing there (fact X12)
             0x40..0x200 => 0,
             _ => return None,
         })
@@ -836,7 +836,7 @@ fn fetch(data: &[u8], addr: u32, size: Size) -> u32 {
     }
 }
 
-/// The first copy of what answers at `addr`: the memories repeat in their areas (fact X30).
+/// The first copy of what answers at `addr`: the memories repeat in their areas (fact X11).
 fn decode(addr: u32) -> u32 {
     match addr >> 25 {
         1 => addr & 0x023F_FFFF,
@@ -894,7 +894,7 @@ impl sh2::Bus for Port<'_> {
                 };
                 (v, end)
             }
-            // nothing answers (fact X30)
+            // nothing answers (fact X12)
             _ => (0, now + 2),
         }
     }
