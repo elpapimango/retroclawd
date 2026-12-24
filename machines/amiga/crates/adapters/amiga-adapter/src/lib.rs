@@ -1,8 +1,9 @@
 //! The Amiga machine adapter: profile, options and commands over the `amiga` crate. Linked into the program and answering the
 //! host through `adapter_api::MachineAdapter`.
 //!
-//! Slices 1-3 of the Amiga plan: the A500 runs Kickstart to the insert-disk screen. No disk, audio, keyboard or sprites yet; the commands for
-//! those answer "unsupported" with the slice that brings them.
+//! Four machines: the Amiga 500, 500 Plus and 1200 with floppies, keyboard and joysticks, and the CD32 console (`cd32.rs`).
+
+mod cd32;
 
 use std::sync::{Mutex, OnceLock};
 
@@ -30,6 +31,8 @@ pub const AMIGA_500: &str = "amiga-500";
 pub const AMIGA_500_PLUS: &str = "amiga-500plus";
 /// The A1200: the AGA chip set, a 68EC020 and 2 MiB of chip RAM (facts A1-A6).
 pub const AMIGA_1200: &str = "amiga-1200";
+/// The CD32: the A1200's chips with Akiko and a CD drive (facts AK1-AK13, CP1-CP4).
+pub const AMIGA_CD32: &str = "amiga-cd32";
 
 /// Which of the machines the adapter offers.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -37,19 +40,23 @@ enum Kind {
     A500,
     A500Plus,
     A1200,
+    Cd32,
 }
 
 impl Kind {
+    const ALL: [Kind; 4] = [Kind::A500, Kind::A500Plus, Kind::A1200, Kind::Cd32];
+
     fn id(self) -> &'static str {
         match self {
             Kind::A500 => AMIGA_500,
             Kind::A500Plus => AMIGA_500_PLUS,
             Kind::A1200 => AMIGA_1200,
+            Kind::Cd32 => AMIGA_CD32,
         }
     }
 
     fn from_id(id: &str) -> Option<Kind> {
-        [Kind::A500, Kind::A500Plus, Kind::A1200]
+        Self::ALL
             .into_iter()
             .find(|k| id.eq_ignore_ascii_case(k.id()))
     }
@@ -60,6 +67,7 @@ impl Kind {
             amiga::Model::A500 => Kind::A500,
             amiga::Model::A500Plus => Kind::A500Plus,
             amiga::Model::A1200 => Kind::A1200,
+            amiga::Model::Cd32 => Kind::Cd32,
         }
     }
 }
@@ -76,8 +84,18 @@ struct InstanceRecord {
     joy: [u8; 2],
     /// The file the serial port's output goes to (option `serial_out`).
     serial_out: Option<std::path::PathBuf>,
+    /// The CD32's save memory file, written when the machine goes.
+    backup: Option<cd32::Backup>,
     paused: bool,
     breakpoints: Vec<u64>,
+}
+
+impl Drop for InstanceRecord {
+    fn drop(&mut self) {
+        if let Some(b) = &self.backup {
+            b.save(&self.machine);
+        }
+    }
 }
 
 struct AdapterState {
@@ -122,6 +140,7 @@ fn profile_for(kind: Kind) -> MachineProfile {
         Kind::A500 => (512, 512, 1024, 1024),
         Kind::A500Plus => (1024, 1024, 0, 1024),
         Kind::A1200 => (2048, 2048, 0, 2048),
+        Kind::Cd32 => return cd32_profile(),
     };
     MachineProfile {
         machine_id: kind.id().to_string(),
@@ -129,6 +148,7 @@ fn profile_for(kind: Kind) -> MachineProfile {
             Kind::A500 => "Commodore Amiga 500",
             Kind::A500Plus => "Commodore Amiga 500 Plus",
             Kind::A1200 => "Commodore Amiga 1200",
+            Kind::Cd32 => unreachable!("has its own profile"),
         }
         .to_string(),
         cpu_family: CpuFamily::M68k,
@@ -162,7 +182,7 @@ fn profile_for(kind: Kind) -> MachineProfile {
                 match kind {
                     Kind::A500 => "Chip RAM in KiB (OCS: 512)",
                     Kind::A500Plus => "Chip RAM in KiB (ECS: 512 or 1024)",
-                    Kind::A1200 => "Chip RAM in KiB (AGA: 512, 1024 or 2048)",
+                    Kind::A1200 | Kind::Cd32 => "Chip RAM in KiB (AGA: 512, 1024 or 2048)",
                 },
             ),
             option(
@@ -212,6 +232,28 @@ fn profile_for(kind: Kind) -> MachineProfile {
     }
 }
 
+fn cd32_profile() -> MachineProfile {
+    MachineProfile {
+        machine_id: AMIGA_CD32.to_string(),
+        display_name: "Commodore Amiga CD32".to_string(),
+        cpu_family: CpuFamily::M68k,
+        default_region: Some("pal".to_string()),
+        contract_version: MACHINE_PROFILE_CONTRACT_VERSION,
+        debug_capabilities: REQUIRED_MACHINE_DEBUG_CAPABILITIES.to_vec(),
+        capabilities: vec![
+            MachineCapability::Video,
+            MachineCapability::Audio,
+            MachineCapability::SaveState,
+            MachineCapability::Debug,
+        ],
+        media_kinds: cd32::media_kinds(),
+        options: cd32::options(),
+        key_names: cd32::key_names(),
+        axis_names: Vec::new(),
+        cpus: Vec::new(),
+    }
+}
+
 fn key_names() -> Vec<MachineKeyInfo> {
     let mut keys: Vec<MachineKeyInfo> = amiga::keycodes::KEYS
         .iter()
@@ -236,11 +278,17 @@ fn metadata_for(region: Region, kind: Kind) -> MachineMetadata {
                 Kind::A500 => "A500 (OCS)",
                 Kind::A500Plus => "A500 Plus (ECS)",
                 Kind::A1200 => "A1200 (AGA, 68EC020)",
+                Kind::Cd32 => "CD32 (AGA, 68EC020, Akiko)",
             }
             .to_string(),
         ),
         region: Some(if ntsc { "ntsc" } else { "pal" }.to_string()),
-        notes: vec!["Runs Kickstart and boots ADF disks (read and write, DF0-DF3); audio and sprites; keyboard, mouse, joystick, clock, PAL and NTSC".to_string()],
+        notes: vec![if kind == Kind::Cd32 {
+            "Boots CD32 discs and plays audio CDs; two CD32 pads, a mouse in port 1, save memory, PAL and NTSC"
+        } else {
+            "Runs Kickstart and boots ADF disks (read and write, DF0-DF3); audio and sprites; keyboard, mouse, joystick, clock, PAL and NTSC"
+        }
+        .to_string()],
         frame_rate: if ntsc { (7_159_090, 119_664) } else { (CLOCK_HZ as u32, FRAME_CLOCKS) },
         // The 720 x 287 canvas is hires pixels on non-interlaced lines: a pixel is half as wide as it is tall on a 4:3 monitor (owner's decision 2026-12-04).
         pixel_aspect: (1, 2),
@@ -258,7 +306,7 @@ fn blob<'a>(roms: &'a [BinaryBlob], key: &str) -> Option<&'a [u8]> {
 fn config_from(req: &MachineCreateRequest, hashed: bool) -> Result<Config, String> {
     let Some(kind) = Kind::from_id(&req.machine_id) else {
         return Err(format!(
-            "unsupported machine id \"{}\" (this adapter supports {AMIGA_500}, {AMIGA_500_PLUS} and {AMIGA_1200})",
+            "unsupported machine id \"{}\" (this adapter supports {AMIGA_500}, {AMIGA_500_PLUS}, {AMIGA_1200} and {AMIGA_CD32})",
             req.machine_id
         ));
     };
@@ -275,6 +323,13 @@ fn config_from(req: &MachineCreateRequest, hashed: bool) -> Result<Config, Strin
         Kind::A500 => Config::a500(kickstart.to_vec()),
         Kind::A500Plus => Config::a500_plus(kickstart.to_vec()),
         Kind::A1200 => Config::a1200(kickstart.to_vec()),
+        Kind::Cd32 => {
+            let ext = blob(&req.roms, "rom_extended")
+                .ok_or_else(|| "missing required binary blob: rom_extended".to_string())?;
+            let mut cfg = Config::cd32(kickstart.to_vec(), ext.to_vec());
+            cfg.cd_double = cd32::always_double(&req.options)?;
+            cfg
+        }
     };
     cfg.region = region;
     cfg.execution = match adapter_api::ExecutionMode::from_options(&req.options)? {
@@ -283,6 +338,12 @@ fn config_from(req: &MachineCreateRequest, hashed: bool) -> Result<Config, Strin
     };
     for NamedValue { key, value } in &req.options {
         match (key.as_str(), value) {
+            // the CD32's memory is soldered in
+            ("chip_ram" | "slow_ram" | "fast_ram", _) if kind == Kind::Cd32 => {
+                return Err(format!(
+                    "option {key}: the CD32 has 2 MiB of chip RAM and no other"
+                ));
+            }
             ("chip_ram", DebugValue::U64(v)) => {
                 cfg.chip_kib =
                     u32::try_from(*v).map_err(|_| format!("chip_ram {v}: out of range"))?
@@ -341,10 +402,15 @@ fn create_machine(
     let serial_out = serial_out_path(&req.options);
     let region = cfg.region;
     let kind = Kind::from_id(&req.machine_id).unwrap_or(Kind::A500);
-    let machine = if hashed {
+    let mut machine = if hashed {
         Amiga::new(cfg)?
     } else {
         Amiga::new_unhashed(cfg)?
+    };
+    let backup = if kind == Kind::Cd32 {
+        cd32::equip(&mut machine, &req.options)?
+    } else {
+        None
     };
     let mut st = state()
         .lock()
@@ -357,6 +423,7 @@ fn create_machine(
             machine,
             joy: [0; 2],
             serial_out,
+            backup,
             paused: false,
             breakpoints: Vec::new(),
         },
@@ -471,7 +538,7 @@ fn adf_bytes(name: Option<&str>, bytes: Vec<u8>) -> Result<Vec<u8>, String> {
 }
 
 fn unsupported(what: &str) -> String {
-    format!("unsupported: {what} (not in the Amiga's slices 1-3)")
+    format!("unsupported: {what} (not on the Amiga)")
 }
 
 fn handle_machine_command(
@@ -479,6 +546,7 @@ fn handle_machine_command(
     command: MachineCommand,
 ) -> Result<MachineResponse, String> {
     let m = &mut record.machine;
+    let cd32 = m.model() == amiga::Model::Cd32;
     match command {
         MachineCommand::GetClockHz => {
             Ok(MachineResponse::ClockHz(u64::from(m.clock_and_frame().0)))
@@ -545,6 +613,13 @@ fn handle_machine_command(
                     .collect(),
             })
         }
+        MachineCommand::KeyEvent { key, pressed } if cd32 => {
+            if cd32::key(m, &key, pressed) {
+                Ok(MachineResponse::Ack)
+            } else {
+                Err(format!("unknown key name \"{key}\" (see --list-keys)"))
+            }
+        }
         MachineCommand::KeyEvent { key, pressed } => {
             if let Some(&(_, port, bit)) = amiga::keycodes::JOYSTICK_KEYS
                 .iter()
@@ -605,6 +680,14 @@ fn handle_machine_command(
             Ok(MachineResponse::Ack)
         }
         MachineCommand::SaveSnapshot { .. } => Err(unsupported("snapshots")),
+        MachineCommand::AttachMedia { .. }
+        | MachineCommand::DetachMedia { .. }
+        | MachineCommand::ExportDisk { .. }
+        | MachineCommand::MarkDiskSaved { .. }
+            if cd32 =>
+        {
+            Err("unsupported: the CD32 has no floppy drive (the CD is the option disc)".to_string())
+        }
         MachineCommand::AttachMedia {
             slot: MediaSlot::Disk { drive },
             bytes,
@@ -787,11 +870,7 @@ fn handle_debug_command(
 fn adapter_list_profiles(_req: ListProfilesRequest) -> Result<ListProfilesResponse, String> {
     adapter_api::guard::guarded_call("list_profiles", || {
         Ok(ListProfilesResponse {
-            profiles: vec![
-                profile_for(Kind::A500),
-                profile_for(Kind::A500Plus),
-                profile_for(Kind::A1200),
-            ],
+            profiles: Kind::ALL.map(profile_for).to_vec(),
         })
     })
 }
@@ -866,7 +945,7 @@ fn adapter_pc(i: MachineInstanceHandle) -> u64 {
     })
 }
 
-/// A copy for run-ahead. It owns no file: `serial_out` stays with the original.
+/// A copy for run-ahead. It owns no file: `serial_out` and the save memory's stay with the original.
 fn adapter_clone_instance(
     instance: MachineInstanceHandle,
 ) -> Option<Result<MachineInstanceHandle, String>> {
@@ -876,6 +955,7 @@ fn adapter_clone_instance(
         machine: record.machine.clone(),
         joy: record.joy,
         serial_out: None,
+        backup: None,
         paused: record.paused,
         breakpoints: record.breakpoints.clone(),
     };

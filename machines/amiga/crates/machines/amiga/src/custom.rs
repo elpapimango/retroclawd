@@ -31,7 +31,7 @@ impl Bus {
         let w = match o {
             0x02 => self.dmacon.read(self.blit_end.is_some(), self.blitter.zero),
             // The AGA Alice: chip identification $23 (PAL) in bits 14-8, fact X14 [O] p24.
-            0x04 if self.model == Model::A1200 => (self.beam.vposr() & 0x8001) | 0x2300,
+            0x04 if self.model.is_aga() => (self.beam.vposr() & 0x8001) | 0x2300,
             // The ECS Agnus (8372A): identification $20 (PAL) or $30 (NTSC) in bits 14-8, fact V11 [O] p45.
             0x04 if self.model == Model::A500Plus => {
                 let id = if self.beam.region() == crate::Region::Pal {
@@ -45,7 +45,7 @@ impl Bus {
             // DENISEID: the ECS Denise reads $FC (fact V11 [O] p45).
             0x7C if self.model == Model::A500Plus => 0xFFFC,
             // DENISEID: the AGA Lisa reads $F8 (fact X14 [O] p24).
-            0x7C if self.model == Model::A1200 => 0x00F8,
+            0x7C if self.model.is_aga() => 0x00F8,
             0x06 => self.beam.vhposr(),
             // The mouse/joystick counters and the pot counters read 0 with nothing moving (fact R2, observed).
             0x0A => self.ports[0].dat(),
@@ -85,11 +85,13 @@ impl Bus {
         let mut v = 0u16;
         // Buttons pull their pin low: port 0 middle (bit 8) and right (bit 10), port 1 middle (bit 12) and right (bit 14) (fact I11).
         let (p0, p1) = (&self.ports[0], &self.ports[1]);
+        // A CD32 pad's pin 9 is its blue button or its shift register's output (fact CP2).
+        let pin9 = |n: usize| self.pad_pins(n).map_or(self.ports[n].right(), |p| p.1);
         for (out, dat, default, pressed) in [
             (1u16 << 9, 1u16 << 8, 1u16, p0.middle()),
-            (1 << 11, 1 << 10, 1, p0.right()),
+            (1 << 11, 1 << 10, 1, pin9(0)),
             (1 << 13, 1 << 12, 0, p1.middle()),
-            (1 << 15, 1 << 14, 1, p1.right()),
+            (1 << 15, 1 << 14, 1, pin9(1)),
         ] {
             let bit = if g & out != 0 {
                 g & dat != 0
@@ -125,7 +127,10 @@ impl Bus {
             0x2A => self.beam.write_vposw(w),
             0x2C => self.beam.write_vhposw(w),
             0x2E => self.copper.write_copcon(w),
-            0x34 => self.potgo = w,
+            0x34 => {
+                self.potgo = w;
+                self.cd32_lines();
+            }
             0x40 => self.blitter.con0 = w,
             0x42 => self.blitter.con1 = w,
             0x44 => self.blitter.afwm = w,
@@ -220,26 +225,26 @@ impl Bus {
             0x104 => self.denise.write_bplcon2(w),
             0x108 => self.bitplane.write_bplmod(true, w),
             0x10A => self.bitplane.write_bplmod(false, w),
-            0xE0..=0xF6 | 0xF8..=0xFE if o <= 0xF6 || self.model == Model::A1200 => {
+            0xE0..=0xF6 | 0xF8..=0xFE if o <= 0xF6 || self.model.is_aga() => {
                 let plane = ((o - 0xE0) / 4) as usize;
                 self.bitplane.write_bplpt(plane, o & 2 == 0, w);
             }
             // The AGA registers (BPLCON3/4, the ECS/AGA beam registers, DIWHIGH, FMODE) are stored on the A1200 until slice 11 gives them an effect.
             // BPLCON3's BRDSPRT shows sprites in the border with ECSENA on the AGA chip only (fact S12); the rest is AGA's.
-            0x106 if self.model == Model::A1200 => {
+            0x106 if self.model.is_aga() => {
                 self.shadow[(o / 2) as usize] = w;
                 self.denise.write_bplcon3(w);
             }
-            0x10C if self.model == Model::A1200 => {
+            0x10C if self.model.is_aga() => {
                 self.shadow[(o / 2) as usize] = w;
                 self.denise.write_bplcon4(w);
             }
             // DIWHIGH takes effect on the ECS and AGA chips (fact V19, [O]: the A1200's Kickstart 3.1 blanks the window with it).
-            0x1E4 if matches!(self.model, Model::A500Plus | Model::A1200) => {
+            0x1E4 if self.model != Model::A500 => {
                 self.shadow[(o / 2) as usize] = w;
                 self.bitplane.write_diwhigh(w);
             }
-            0x1FC if self.model == Model::A1200 => {
+            0x1FC if self.model.is_aga() => {
                 self.shadow[(o / 2) as usize] = w;
                 self.bitplane.write_fmode(w);
                 self.sprite_dma.write_fmode(w);
@@ -254,7 +259,7 @@ impl Bus {
             0x1C0..=0x1EE if self.model != Model::A500 => {
                 self.shadow[(o / 2) as usize] = w;
             }
-            0x11C..=0x11E if self.model == Model::A1200 => {
+            0x11C..=0x11E if self.model.is_aga() => {
                 self.shadow[(o / 2) as usize] = w;
             }
             // The OCS Agnus has no BEAMCON0: Kickstart 2.04 writes it anyway and the write goes nowhere (fact I20, [O]: 2.04 reaches its
@@ -475,7 +480,10 @@ impl Bus {
         let (level, driven) = self.cia_a.port_a_output();
         // the power LED, and with it the second filter, is lit while PA1 is driven low or not driven at all (fact Y9)
         self.mixer.set_led(driven & 2 == 0 || level & 2 == 0);
-        self.mixer.push(l, r);
+        if self.mixer.push(l, r) && self.cd32.is_some() {
+            let (l, r) = self.cd_sample();
+            self.mixer.add_to_last(l, r);
+        }
         // The disks turn; disk DMA moves the words that pass the head (facts F2, F4-F7)
         let t = self.drives.tick();
         if t.index {

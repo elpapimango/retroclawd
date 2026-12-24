@@ -121,11 +121,16 @@ impl Bitplane {
         if self.aga && self.bplcon0 & 0x10 != 0 {
             return 8;
         }
+        // as many as there are slots in a fetch group: the AGA's wider fetches leave room for more (fact A14)
         if self.shres() {
-            // two planes at the 16-bit fetch; the AGA's wider fetches leave room for more
-            return n.min((2 * self.fetch_words).min(8));
+            n.min((2 * self.fetch_words).min(8))
+        } else if self.hires() {
+            n.min((4 * self.fetch_words).min(8))
+        } else if self.aga {
+            n
+        } else {
+            n.min(6)
         }
-        if self.hires() { n.min(4) } else { n.min(6) }
     }
 
     #[must_use]
@@ -225,36 +230,16 @@ impl Bitplane {
         if g_start > last_start {
             return None;
         }
-        // The planes' slots come in the first eight (lores) or four (hires) colour clocks of a group.
+        // The planes' slots come in the first eight colour clocks of a group, or in all of a shorter one: two in super-hires and four in hires
+        // at the 16-bit width (fact A14).
         let off = rel % group;
         // The slot of each plane within a group (HRM figures 6-11 and 6-12): lores slots 0..7 -> -,4,6,2,-,3,5,1; hires 0..3 -> 4,2,3,1.
-        let plane = if self.shres() {
-            match off {
-                0 => 1u8,
-                1 => 0,
-                _ => return None,
-            }
-        } else if self.hires() {
-            match off {
-                0 => 3u8,
-                1 => 1,
-                2 => 2,
-                3 => 0,
-                _ => return None,
-            }
-        } else {
-            match off {
-                0 => 6,
-                1 => 3,
-                2 => 5,
-                3 => 1,
-                4 => 7,
-                5 => 2,
-                6 => 4,
-                7 => 0,
-                _ => return None,
-            }
+        let order: &[u8] = match group {
+            2 => &[1, 0],
+            4 => &[3, 1, 2, 0],
+            _ => &[6, 3, 5, 1, 7, 2, 4, 0],
         };
+        let plane = *order.get(usize::from(off))?;
         if plane >= n {
             return None;
         }

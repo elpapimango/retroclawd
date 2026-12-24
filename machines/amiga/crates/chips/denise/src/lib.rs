@@ -234,7 +234,7 @@ impl Denise {
         if self.aga && self.bplcon0 & 0x10 != 0 {
             return 8;
         }
-        (((self.bplcon0 >> 12) & 7) as usize).min(6)
+        (((self.bplcon0 >> 12) & 7) as usize).min(if self.aga { 7 } else { 6 })
     }
 
     /// The start of a line: the pixel counter returns to the left edge.
@@ -274,28 +274,36 @@ impl Denise {
     fn schedule_group(&mut self, cc: u16, shres: bool) {
         let hires = shres || self.hires();
         let scale = if shres { 2 } else { 1 };
-        // A wide fetch delivers its words over as many colour clocks, so the picture starts later: one colour clock a word, none at 16 bits (fact A9,
-        // [O] at 64 bits against Workbench 3.0's hires screen: 16 pixels; the 32-bit figure is [H?] by the same rule).
-        let wide = match self.latch_n.max(1) {
-            1 => 0,
-            n => 4 * i32::from(n),
+        let n = self.latch_n.max(1);
+        let ready = (4 * i32::from(cc) + if hires { HIRES_START } else { 6 }) * scale;
+        let place = |scroll: u16| -> i32 {
+            let low = i32::from(scroll & 15);
+            // The AGA's extra bits are 9-8 (half and quarter lores pixels: a quarter is a super-hires pixel, a half a hires pixel, and what is
+            // finer than the resolution does not show) and 11-10 (16 and 32 lores pixels) of each playfield (fact A13).
+            let (fine, high) = if self.aga {
+                (i32::from(scroll >> 8 & 3), i32::from(scroll >> 10 & 3))
+            } else {
+                (0, 0)
+            };
+            let fine = match (shres, hires) {
+                (true, _) => fine,
+                (false, true) => fine >> 1,
+                (false, false) => 0,
+            };
+            if n == 1 && !shres {
+                let unit = if hires { HIRES_SCROLL_UNIT } else { 2 };
+                return ready + (low & if hires { 7 } else { 15 }) * unit + fine;
+            }
+            // A fetch waits in the latch until the pixel counter reaches the scroll value within the fetch's width (facts A13, V14).
+            let width = i32::from(n) * if hires { 16 } else { 32 };
+            let scroll = (2 * low + 32 * high) * scale + fine;
+            ready + (WIDE_ORIGIN * scale + scroll - ready).rem_euclid(width)
         };
-        let base = 4 * i32::from(cc) + wide + if hires { HIRES_START } else { 6 };
-        let unit = if hires { HIRES_SCROLL_UNIT } else { 2 };
-        // super-hires uses the low two bits only, a lores pixel a step (fact V14)
-        let mask = if shres {
-            3
-        } else if hires {
-            7
-        } else {
-            15
-        };
-        let s_odd = i32::from(self.bplcon1 & mask) * unit * scale;
-        let s_even = i32::from((self.bplcon1 >> 4) & mask) * unit * scale;
-        let base = base * scale;
+        // the even planes' bits are four above the odd planes'
+        let (s_odd, s_even) = (place(self.bplcon1), place(self.bplcon1 >> 4));
         let mut start = [0i32; 8];
         for (i, s) in start.iter_mut().enumerate() {
-            *s = base + if i % 2 == 0 { s_odd } else { s_even };
+            *s = if i % 2 == 0 { s_odd } else { s_even };
         }
         self.pending.push(Pending {
             start,
@@ -693,6 +701,8 @@ impl Denise {
 /// Where a hires group starts, in hires pixels after four times its colour clock (fact V1; fitted against the reference).
 const HIRES_START: i32 = 6;
 
+/// The hires pixel a wide fetch with no scroll starts on, modulo its width (fact A13).
+const WIDE_ORIGIN: i32 = 2;
 /// Hires pixels a BPLCON1 scroll unit moves a hires plane (fact V1).
 const HIRES_SCROLL_UNIT: i32 = 2;
 

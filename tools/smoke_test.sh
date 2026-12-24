@@ -89,6 +89,7 @@ CASES=(
   "amiga-500|amiga|4000000|amiga-500 --firmware auto"
   "amiga-500plus|amiga|400f|amiga-500plus --rom-kickstart romm:fw/281"
   "amiga-1200|amiga|400f|amiga-1200 --firmware auto"
+  "amiga-cd32|amiga|800f|amiga-cd32 --firmware auto --disc romm:9903 --backup-ram none"
   "genesis|sega|600f|sega-genesis --firmware auto --rom romm:6761"
   "segacd|sega|3000f|sega-cd --firmware auto"
   "sms-alexkidd|sega|300f|sega-master-system --rom romm:9371"

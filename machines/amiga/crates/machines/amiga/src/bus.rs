@@ -12,13 +12,15 @@ const CHIP_WINDOW: u32 = 0x20_0000;
 
 /// The machine's memory and devices as the 68000 sees them.
 /// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
-pub const LOG_CHIPS: [&str; 3] = ["custom", "cia-a", "cia-b"];
+pub const LOG_CHIPS: [&str; 4] = ["custom", "cia-a", "cia-b", "akiko"];
 #[cfg(feature = "debug")]
 pub(crate) const LOG_CUSTOM: u8 = 0;
 #[cfg(feature = "debug")]
 const LOG_CIA_A: u8 = 1;
 #[cfg(feature = "debug")]
 const LOG_CIA_B: u8 = 2;
+#[cfg(feature = "debug")]
+const LOG_AKIKO: u8 = 3;
 
 #[derive(Clone)]
 pub struct Bus {
@@ -30,6 +32,8 @@ pub struct Bus {
     /// The A1200's Gayle: the position in its identification byte (fact X15).
     pub(crate) gayle_id_pos: u8,
     pub(crate) rom: Vec<u8>,
+    /// The CD32's own parts.
+    pub(crate) cd32: Option<Box<crate::cd32::Cd32>>,
     pub(crate) chip: Vec<u8>,
     pub(crate) slow: Vec<u8>,
     pub(crate) fast: Vec<u8>,
@@ -127,7 +131,7 @@ pub(crate) struct BusState {
     beam: Beam,
     copper: Copper,
     blitter: crate::blitter::Blitter,
-    cc_total: u64,
+    pub(crate) cc_total: u64,
     blit_end: Option<u64>,
     bitplane: Bitplane,
     denise: Denise,
@@ -272,7 +276,7 @@ impl Bus {
         if ecs && beamcon0 & 0x8000 != 0 {
             self.beam.set_pal_timing(beamcon0 & 0x20 != 0);
         }
-        if self.model == Model::A1200 {
+        if self.model.is_aga() {
             let fmode = self.shadow[0x1FC / 2];
             self.bitplane.write_fmode(fmode);
             self.denise.write_fmode(fmode);
@@ -302,8 +306,13 @@ enum Target {
     Autoconfig(u32),
     /// The A1200's Gayle window `$D80000-$DEFFFF` (observed in PUAE, probes p24 and p25).
     Gayle(u32),
+    /// The CD32's Akiko (the offset in its 64 bytes) and extended ROM (facts AK1, AK12).
+    Akiko(u32),
+    Extended(u32),
     /// Reads as all ones (fact G10).
     Ones,
+    /// Reads as zeros (the CD32's empty windows, fact AK12).
+    Zeros,
     Floating,
 }
 
@@ -339,7 +348,8 @@ impl Bus {
             agnus::Region::Pal => 3_546_895,
             agnus::Region::Ntsc => 3_579_545,
         };
-        let aga = cfg.model == Model::A1200;
+        let aga = cfg.model.is_aga();
+        let cd32 = cfg.model == Model::Cd32;
         let mut bitplane = Bitplane::new();
         bitplane.set_aga(aga);
         bitplane.set_ecs(cfg.model != Model::A500);
@@ -353,6 +363,14 @@ impl Bus {
             fast_mode: cfg.execution == crate::config::Execution::Fast,
             gayle_id_pos: 0,
             rom: cfg.kickstart.clone(),
+            cd32: cd32.then(|| {
+                let double = cfg.cd_double || cfg.execution == crate::config::Execution::Fast;
+                Box::new(crate::cd32::Cd32::new(
+                    cfg.extended_rom.clone(),
+                    cc_hz,
+                    double,
+                ))
+            }),
             chip: vec![0; cfg.chip_kib as usize * 1024],
             slow: vec![0; cfg.slow_kib as usize * 1024],
             fast: vec![0; cfg.fast_kib as usize * 1024],
@@ -360,7 +378,11 @@ impl Bus {
             cia_a,
             cia_b,
             ints: Interrupts::new(),
-            drives: crate::drive::Drives::new(),
+            drives: if cd32 {
+                crate::drive::Drives::none()
+            } else {
+                crate::drive::Drives::new()
+            },
             beam: Beam::new(cfg.region),
             copper: Copper::new(),
             blitter: crate::blitter::Blitter::new(),
@@ -400,7 +422,7 @@ impl Bus {
             stall: 0,
             cc_taken: false,
             cpu_waited: 0,
-            catch_up: cfg.model != Model::A1200,
+            catch_up: !aga,
             ipl_seen: 0,
             ipl_hold: None,
             last_word: 0,
@@ -476,11 +498,10 @@ impl Bus {
     /// CIA-A port A as the pins show it: the fire buttons (low when pressed, PA6 port 0, PA7 port 1) and the drive status lines (facts C17, D1-D3, I10).
     fn pra_inputs(&self) -> u8 {
         let mut v = 0xC3 | self.drives.status_pins();
-        if self.ports[0].fire() {
-            v &= !0x40;
-        }
-        if self.ports[1].fire() {
-            v &= !0x80;
+        for n in 0..2 {
+            if self.pad_pins(n).map_or(self.ports[n].fire(), |p| p.0) {
+                v &= !(0x40 << n);
+            }
         }
         v
     }
@@ -488,6 +509,9 @@ impl Bus {
     /// The level of the overlay pin: PA0 of CIA-A, an output driven by the system or the pull-up (fact G2).
     #[must_use]
     pub fn overlay(&self) -> bool {
+        if self.cd32.as_ref().is_some_and(|c| c.overlay_done) {
+            return false;
+        }
         let (level, driven) = self.cia_a.port_a_output();
         if driven & 1 != 0 {
             level & 1 != 0
@@ -509,6 +533,20 @@ impl Bus {
                 0xA0_0000..=0xBE_FFFF => return Target::Ones,
                 0xF0_0000..=0xF7_FFFF => return Target::Ones,
                 0xD8_0000..=0xDB_FFFF | 0xDD_0000..=0xDE_FFFF => return Target::Gayle(a),
+                _ => {}
+            }
+        }
+        if self.model == Model::Cd32 {
+            match a {
+                0xB8_0000..=0xB8_7FFF => return Target::Akiko(a & 0x3F),
+                0xA8_0000..=0xB7_FFFF | 0xE0_0000..=0xE7_FFFF => {
+                    return Target::Extended(a & 0x7_FFFF);
+                }
+                0xE8_0000..=0xE8_FFFF if self.fast.is_empty() => return Target::Ones,
+                0xA0_0000..=0xA7_FFFF
+                | 0xB8_8000..=0xBE_FFFF
+                | 0xC0_0000..=0xDE_FFFF
+                | 0xF0_0000..=0xF7_FFFF => return Target::Zeros,
                 _ => {}
             }
         }
@@ -636,6 +674,9 @@ impl Bus {
             let ev = self.beam.advance(1);
             if ev.new_line > 0 {
                 self.cia_b.tod_pulse();
+                if let Some(c) = self.cd32.as_mut() {
+                    c.line(self.cc_total, &mut self.chip);
+                }
             }
             if ev.frame_start > 0 {
                 self.frames += 1;
@@ -644,7 +685,7 @@ impl Bus {
             }
         }
         // The CIA interrupt pins are level sensitive: INT2 (CIA-A) and INT6 (CIA-B) (fact C18).
-        if self.cia_a.irq() {
+        if self.cia_a.irq() || self.cd32.as_ref().is_some_and(|c| c.akiko.irq()) {
             self.ints.raise(paula::bit::PORTS);
         }
         if self.cia_b.irq() {
@@ -697,6 +738,9 @@ const ACCESS_AT: u32 = 4;
 
 impl M68kBus for Bus {
     fn read(&mut self, addr: u32, size: Size, _fc: FunctionCode) -> Result<u32, BusFault> {
+        if let Target::Akiko(o) = self.decode(addr) {
+            return Ok(self.akiko_read(o, size));
+        }
         // A long is the 68020's: two word cycles of the same 16-bit decode (the chip RAM of the A1200 is 32 bits wide,
         // its timing is in `access_clocks`; the registers are the same).
         if size == Size::Long {
@@ -745,6 +789,14 @@ impl M68kBus for Bus {
             Target::Rtc(o) => self.rtc_read(o, size),
             Target::Custom(o) => self.custom_read(o, size),
             Target::Gayle(a) => self.gayle_read(a, size),
+            Target::Extended(i) => {
+                Self::ram_read(self.cd32.as_ref().map_or(&[], |c| &c.ext), i, size)
+            }
+            Target::Zeros => {
+                self.unmapped_reads += 1;
+                0
+            }
+            Target::Akiko(_) => unreachable!("answered before this"),
             Target::Autoconfig(o) => match self.zorro.read_word(o & 0xFFFE) {
                 Some(w) => match size {
                     Size::Word => u32::from(w),
@@ -779,6 +831,10 @@ impl M68kBus for Bus {
         value: u32,
         _fc: FunctionCode,
     ) -> Result<(), BusFault> {
+        if let Target::Akiko(o) = self.decode(addr) {
+            self.akiko_write(o, size, value);
+            return Ok(());
+        }
         if size == Size::Long {
             self.write(addr, Size::Word, value >> 16, _fc)?;
             return self.write(addr.wrapping_add(2), Size::Word, value & 0xFFFF, _fc);
@@ -800,7 +856,7 @@ impl M68kBus for Bus {
             self.catch_up_to_access();
         }
         match target {
-            Target::Rom(_) => {}
+            Target::Rom(_) | Target::Extended(_) => {}
             Target::Chip(i) => {
                 let m = self.chip.len() as u32 - 1;
                 Self::ram_write(&mut self.chip, i & m, size, value);
@@ -828,6 +884,10 @@ impl M68kBus for Bus {
                     #[cfg(feature = "debug")]
                     self.log_write(LOG_CIA_A, r.into(), value & 0xFF);
                     self.cia_a.write(r, value as u8);
+                    if self.cd32.is_some() && matches!(r, cia_8520::reg::PRA | cia_8520::reg::DDRA)
+                    {
+                        self.cd32_lines();
+                    }
                 }
                 if let Some(r) = cb {
                     let b = if size == Size::Word {
@@ -863,7 +923,8 @@ impl M68kBus for Bus {
                     let _ = base;
                 }
             }
-            Target::Ones | Target::Floating => self.unmapped_writes += 1,
+            Target::Ones | Target::Zeros | Target::Floating => self.unmapped_writes += 1,
+            Target::Akiko(_) => unreachable!("taken before this"),
         }
         self.instr_clk += 4;
         Ok(())
@@ -879,7 +940,7 @@ impl M68kBus for Bus {
 
     /// 68EC020 clocks of one access (facts CT4): a longword on the 32-bit memories, twice for one that straddles a longword
     /// or goes to the 16-bit chips.
-    fn access_clocks(&mut self, addr: u32, size: Size, _write: bool, elapsed: u32) -> u32 {
+    fn access_clocks(&mut self, addr: u32, size: Size, write: bool, elapsed: u32) -> u32 {
         let long = size == Size::Long;
         let straddles = long && addr & 2 != 0;
         let target = self.decode(addr & 0xFF_FFFF);
@@ -889,21 +950,29 @@ impl M68kBus for Bus {
             target,
             Target::Chip(_) | Target::Slow(_) | Target::Custom(_) | Target::Cia
         ) {
-            // 68EC020 clocks to 68000 clocks, with the half left from the instructions before
-            let at = (elapsed as i32 + self.half).max(0) as u32 / 2;
-            if at > self.instr_done {
-                self.advance(at - self.instr_done, false);
-                self.instr_done = at;
-            }
+            self.catch_up_020(elapsed);
         }
         match target {
-            Target::Fast(_) => FAST_CLOCKS * (1 + u32::from(straddles)),
-            Target::Rom(_) => ROM_CLOCKS * (1 + u32::from(straddles)),
+            // Akiko answers as fast as 32-bit RAM (fact AK13)
+            Target::Fast(_) | Target::Akiko(_) => FAST_CLOCKS * (1 + u32::from(straddles)),
+            Target::Rom(_) | Target::Extended(_) => {
+                let one = if self.cd32.is_some() {
+                    CD32_ROM_CLOCKS
+                } else {
+                    ROM_CLOCKS
+                };
+                one * (1 + u32::from(straddles))
+            }
             Target::Chip(_) | Target::Slow(_) => {
                 self.blit_yield() + self.dma_wait() + CHIP_CLOCKS * (1 + u32::from(straddles))
             }
             Target::Custom(_) => {
-                self.blit_yield() + self.dma_wait() + CHIP_CLOCKS * (1 + u32::from(long))
+                let first = self.blit_yield() + self.dma_wait() + CHIP_CLOCKS;
+                if !write {
+                    // a read takes the register at the end of its cycle (fact CT8)
+                    self.catch_up_020(elapsed + first);
+                }
+                first + CHIP_CLOCKS * u32::from(long)
             }
             Target::Cia => {
                 // the access ends on an E clock edge, at least `CIA_SYNC` clocks on (fact CT6)
@@ -918,12 +987,24 @@ impl M68kBus for Bus {
 /// 68EC020 clocks of a longword access on the A1200 (facts CT4).
 const FAST_CLOCKS: u32 = 3;
 const ROM_CLOCKS: u32 = 4;
+/// The CD32's ROMs (fact AK13).
+const CD32_ROM_CLOCKS: u32 = 6;
 const CHIP_CLOCKS: u32 = 8;
 const CIA_SYNC: u32 = 30;
 /// 68EC020 clocks an access waits before a blit without priority gives up a bus cycle: three colour clocks (fact T12).
 const BLIT_YIELD_CLOCKS: u32 = 12;
 
 impl Bus {
+    /// Brings the chip side up to `elapsed` 68EC020 clocks into the running instruction.
+    fn catch_up_020(&mut self, elapsed: u32) {
+        // 68EC020 clocks to 68000 clocks, with the half left from the instructions before
+        let at = (elapsed as i32 + self.half).max(0) as u32 / 2;
+        if at > self.instr_done {
+            self.advance(at - self.instr_done, false);
+            self.instr_done = at;
+        }
+    }
+
     /// The A1200's processor wants the chip bus while a blit without priority uses every cycle of it (channel A with C or D):
     /// it waits, then takes one, and the blit ends a colour clock later (fact T12). Blits with a cycle to spare lose nothing.
     /// The 68EC020's clocks the wait costs.
@@ -955,7 +1036,43 @@ impl Bus {
     }
 }
 
+/// The part of a longword that an access of `size` at byte `o` covers, and how far left of bit 0 it is.
+fn lane(o: u32, size: Size) -> (u32, u32) {
+    let shift = match size {
+        Size::Long => 0,
+        Size::Word => 16 - 8 * (o & 2),
+        Size::Byte => 24 - 8 * (o & 3),
+    };
+    (size.mask() << shift, shift)
+}
+
 impl Bus {
+    /// Akiko's registers are longwords; a longword access at a multiple of four is one access, others are taken apart.
+    fn akiko_read(&mut self, o: u32, size: Size) -> u32 {
+        if size == Size::Long && o & 3 != 0 {
+            return self.akiko_read(o, Size::Word) << 16
+                | self.akiko_read((o + 2) & 0x3F, Size::Word);
+        }
+        self.instr_clk += 4;
+        let (mask, shift) = lane(o, size);
+        let c = self.cd32.as_mut().expect("only a CD32 decodes Akiko");
+        (c.akiko.read(o, mask) & mask) >> shift
+    }
+
+    fn akiko_write(&mut self, o: u32, size: Size, value: u32) {
+        if size == Size::Long && o & 3 != 0 {
+            self.akiko_write(o, Size::Word, value >> 16);
+            self.akiko_write((o + 2) & 0x3F, Size::Word, value);
+            return;
+        }
+        self.instr_clk += 4;
+        #[cfg(feature = "debug")]
+        self.log_write(LOG_AKIKO, 0xB8_0000 + o, value & size.mask());
+        let (mask, shift) = lane(o, size);
+        let c = self.cd32.as_mut().expect("only a CD32 decodes Akiko");
+        c.akiko.write(o, (value & size.mask()) << shift, mask);
+    }
+
     /// A read in the Gayle window. Observed points (facts X15): `$D80000-$DBFFFF` and `$DD0000` words read ones, bytes at
     /// `$DA0000-$DA3FFF` too; the IDE and PCMCIA register bytes read 0 except `$DAA000` ($6C); `$DE1000` is the identification
     /// byte, one bit a read in bit 7, most significant first ($D1 as PUAE shows it), 0 after the eighth.
@@ -1051,6 +1168,14 @@ impl Bus {
             },
             0xC0_0000..=0xD7_FFFF if ((a - 0xC0_0000) as usize) < self.slow.len() => {
                 self.slow[(a - 0xC0_0000) as usize]
+            }
+            0xB8_0000..=0xB8_7FFF | 0xE0_0000..=0xE7_FFFF if self.cd32.is_some() => {
+                let c = self.cd32.as_ref().expect("a CD32");
+                if a < 0xE0_0000 {
+                    c.akiko.peek(a & 0x3F).to_be_bytes()[a as usize & 3]
+                } else {
+                    c.ext[a as usize & (c.ext.len() - 1)]
+                }
             }
             0xE0_0000..=0xE7_FFFF | 0xF8_0000..=0xFF_FFFF => {
                 self.rom[a as usize & (self.rom.len() - 1)]
