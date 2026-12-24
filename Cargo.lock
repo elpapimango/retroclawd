@@ -5469,9 +5469,9 @@ dependencies = [
 
 [[package]]
 name = "rc-common"
-version = "0.6.5"
+version = "0.6.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c70f2c6fa7199f9b24c44e3f5a791804dd0480291a64a589cb607aad6d48d61d"
+checksum = "048872dd8e5ffc4c1039cd0cecced38425188743d028ae4d8da1a05aaa7ef011"
 
 [[package]]
 name = "rc-cpc-cartridge"
@@ -5673,9 +5673,9 @@ checksum = "acdc748316044913fa9d97c98772e4c21ef9a166a0bc14511a840fb6bb1bb463"
 
 [[package]]
 name = "rcasm"
-version = "0.6.5"
+version = "0.6.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "461673c425f604bc5a98b0f143af5322a259480b8e8ec07fab7853dadf71e2e8"
+checksum = "a87404dd8b922c98429a12ec622c84e26bce8b98660b10ac2cca050f90fdad9e"
 dependencies = [
  "clap",
  "rc-common",
@@ -5701,11 +5701,13 @@ dependencies = [
 
 [[package]]
 name = "rcdisk"
-version = "0.6.5"
+version = "0.6.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c2ee5a7ce59d756cc15f2517d8a4c3514f4250752455048a1813c66f9e9f96ef"
+checksum = "cc397d76e0e95cdae09a215abd6d3a4b85dcab740b0198605d664f7b7eec2a88"
 dependencies = [
  "clap",
+ "flate2",
+ "rc-amiga",
  "rc-atari-media",
  "rc-cbm-dos",
  "rc-common",
@@ -5718,9 +5720,9 @@ dependencies = [
 
 [[package]]
 name = "rcld"
-version = "0.6.5"
+version = "0.6.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "41ed1f88cfc5139c731c94721af6466a0320bf89a19b146e5eb755b633d47700"
+checksum = "d8e4a6b552f14311784d7890c24635cd59145a354828234099679501d2b0b9fd"
 dependencies = [
  "clap",
  "rc-amiga",
@@ -5740,11 +5742,12 @@ dependencies = [
 
 [[package]]
 name = "rcsnap"
-version = "0.6.5"
+version = "0.6.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "80d524b6955e90382bc7d5e33c48f9931befd78874841f8d125fe0ca74a26b0b"
+checksum = "bd651db227243e4e959e27d3c18fab0cb8542275ae34a408df8eace1d8e17d87"
 dependencies = [
  "clap",
+ "rc-atari-media",
  "rc-c64-cartridge",
  "rc-common",
  "rc-cpc-cartridge",
@@ -5758,13 +5761,15 @@ dependencies = [
 
 [[package]]
 name = "rctape"
-version = "0.6.5"
+version = "0.6.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8258b31fcda0aa56c7a228951ffc241cf021364c59f7d5426b7056b396ea3488"
+checksum = "cd918e5c32961dc2680c934933ce44f1ada904873400362c7a1b046ddbe890cf"
 dependencies = [
  "clap",
+ "rc-atari-media",
  "rc-c64-tape",
  "rc-common",
+ "rcsnap",
 ]
 
 [[package]]
