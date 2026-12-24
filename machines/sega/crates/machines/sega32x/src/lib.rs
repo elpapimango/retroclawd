@@ -698,6 +698,15 @@ mod tests {
     }
 
     #[test]
+    fn a_state_belongs_to_its_region() {
+        let idle = [0xAFFE, 9];
+        let new = |pal| Sega32x::new(bios(&idle, &idle), pal, true).unwrap();
+        let state = new(true).save_state().unwrap();
+        new(true).load_state(&state, 0).expect("the same region");
+        assert!(new(false).load_state(&state, 0).is_err());
+    }
+
+    #[test]
     fn a_whole_machine_draws_the_32xs_size_and_resumes() {
         let new = || {
             let rom = genesis_cart(vec![0x4E; 0x1_0000]).rom;

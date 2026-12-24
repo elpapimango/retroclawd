@@ -78,7 +78,6 @@ pub struct Hardware {
     pub bios: Bios,
     #[serde(skip)]
     exact: bool,
-    #[serde(skip)]
     pal: bool,
     pub sdram: Vec<u8>,
     pub video: Video,
