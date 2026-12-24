@@ -57,7 +57,10 @@ impl Video {
         let (y, out) = match scan {
             Scan::Single => (line, line),
             Scan::Double => (line / 2, line),
-            Scan::Interlaced => (2 * line + usize::from(self.field), 2 * line + usize::from(self.field)),
+            Scan::Interlaced => (
+                2 * line + usize::from(self.field),
+                2 * line + usize::from(self.field),
+            ),
         };
         if out >= MAX_HEIGHT {
             return;
@@ -79,10 +82,18 @@ impl Video {
             self.sprite_row(line, y, width, &mut rows);
         }
         let row = &mut self.frame[out * MAX_WIDTH..out * MAX_WIDTH + width];
-        let backdrop = if on & 0x60 != 0 { u32::from(self.palette[256]) } else { 0 };
+        let backdrop = if on & 0x60 != 0 {
+            u32::from(self.palette[256])
+        } else {
+            0
+        };
         // the layers from front to back: priority 0 is in front (fact V9)
         let prio = self.control[1];
-        let mut order = [(prio >> 12 & 3, 0u8, sprite), (prio >> 10 & 3, 1, text), (prio >> 8 & 3, 2, graphic)];
+        let mut order = [
+            (prio >> 12 & 3, 0u8, sprite),
+            (prio >> 10 & 3, 1, text),
+            (prio >> 8 & 3, 2, graphic),
+        ];
         order.sort_by_key(|o| (o.0, o.1));
         let special = graphic && on & 0x1000 != 0;
         let layer = |which: u8, x: usize| match which {
@@ -94,16 +105,25 @@ impl Video {
         if special {
             for (x, dot) in row.iter_mut().enumerate() {
                 let g = rows.graphic[x];
-                let mut v = shown.iter().map(|&w| layer(w, x)).find(|&v| v != 0).unwrap_or(OPAQUE | backdrop);
+                let mut v = shown
+                    .iter()
+                    .map(|&w| layer(w, x))
+                    .find(|&v| v != 0)
+                    .unwrap_or(OPAQUE | backdrop);
                 if g & CHOSEN != 0 {
                     if on & 0x0800 == 0 {
                         v = g;
                     } else {
                         // translucent: the page mixes with the next page or with what text and sprites show (fact V12)
-                        let other = shown.iter().filter(|&&w| w != 2).map(|&w| layer(w, x)).find(|&v| v != 0);
+                        let other = shown
+                            .iter()
+                            .filter(|&&w| w != 2)
+                            .map(|&w| layer(w, x))
+                            .find(|&v| v != 0);
                         let over = rows.behind[x];
                         if on & 0x0100 != 0 {
-                            v = OPAQUE | mix(g & 0xFFFF, other.unwrap_or(OPAQUE | backdrop) & 0xFFFF);
+                            v = OPAQUE
+                                | mix(g & 0xFFFF, other.unwrap_or(OPAQUE | backdrop) & 0xFFFF);
                         } else if on & 0x0200 != 0 && v == g && over != 0 {
                             v = OPAQUE | mix(g & 0xFFFF, over & 0xFFFF);
                         }
@@ -134,7 +154,7 @@ impl Video {
 
     fn text_row(&self, y: usize, out: &mut [u32]) {
         let sx = usize::from(self.crtc[reg::TEXT_X]);
-        let line = (y + usize::from(self.crtc[reg::TEXT_Y]) & 1023) << 6;
+        let line = ((y + usize::from(self.crtc[reg::TEXT_Y])) & 1023) << 6;
         let mut colours = [0u32; 16];
         for (c, p) in colours.iter_mut().zip(&self.palette[256..272]).skip(1) {
             *c = OPAQUE | u32::from(*p);
@@ -168,13 +188,17 @@ impl Video {
     fn dots(&self, y: usize, planes: std::ops::Range<usize>, out: &mut [u16]) {
         let first = self.scroll(planes.start);
         let same = planes.clone().all(|n| self.scroll(n) == first);
-        let groups = if same { vec![(first, planes.clone())] } else { planes.clone().map(|n| (self.scroll(n), n..n + 1)).collect() };
+        let groups = if same {
+            vec![(first, planes.clone())]
+        } else {
+            planes.clone().map(|n| (self.scroll(n), n..n + 1)).collect()
+        };
         out.fill(0);
         for ((sx, sy), group) in groups {
-            let row = (y + sy & 511) << 9;
+            let row = ((y + sy) & 511) << 9;
             let mask = group.fold(0u16, |m, n| m | 0xF << (4 * n));
             for (x, o) in out.iter_mut().enumerate() {
-                *o |= self.gvram[row | x + sx & 511] & mask;
+                *o |= self.gvram[row | (x + sx) & 511] & mask;
             }
         }
         let shift = 4 * planes.start;
@@ -212,9 +236,9 @@ impl Video {
                 return;
             }
             let (sx, sy) = self.scroll(0);
-            let y = y + sy & 1023;
+            let y = (y + sy) & 1023;
             for (x, o) in rows.graphic[..width].iter_mut().enumerate() {
-                let x = x + sx & 1023;
+                let x = (x + sx) & 1023;
                 let page = x >> 9 | (y >> 9) << 1;
                 let c = self.gvram[(y & 511) << 9 | x & 511] >> (4 * page) & 15;
                 if c != 0 {
@@ -227,7 +251,11 @@ impl Video {
         let order = self.control[1];
         match self.control[0] & 3 {
             0 | 1 => {
-                let (step, pages) = if self.control[0] & 3 == 0 { (1, 4) } else { (2, 2) };
+                let (step, pages) = if self.control[0] & 3 == 0 {
+                    (1, 4)
+                } else {
+                    (2, 2)
+                };
                 let mut first = true;
                 for slot in 0..pages {
                     let page = usize::from(order >> (2 * slot * step) & 3) / step * step;
@@ -280,9 +308,9 @@ impl Video {
                 continue;
             }
             let (sx, sy) = self.scroll(n);
-            let row = (y + sy & 511) << 9;
+            let row = ((y + sy) & 511) << 9;
             for x in 0..width.min(512) {
-                self.gvram[row | x + sx & 511] &= !(0xF << (4 * n));
+                self.gvram[row | (x + sx) & 511] &= !(0xF << (4 * n));
             }
         }
     }
@@ -304,7 +332,7 @@ impl Video {
         codes.fill(0);
         let mut on_line = [(0u8, 0u16); 32];
         let mut count = 0;
-        for (n, s) in self.sprites.chunks_exact(4).enumerate() {
+        for (n, s) in self.sprites.as_chunks::<4>().0.iter().enumerate() {
             let row = y + 16 - i32::from(s[1]);
             if s[3] & 3 != 0 && (0..16).contains(&row) {
                 if count == on_line.len() {
@@ -326,7 +354,11 @@ impl Video {
         }
         self.paint_sprites(on_line, 3, dx, codes);
         for (o, &c) in rows.sprite.iter_mut().zip(codes.iter()) {
-            *o = if c == 0 { 0 } else { OPAQUE | u32::from(self.palette[256 + usize::from(c)]) };
+            *o = if c == 0 {
+                0
+            } else {
+                OPAQUE | u32::from(self.palette[256 + usize::from(c)])
+            };
         }
     }
 
@@ -339,14 +371,23 @@ impl Video {
             let row = if s[2] & 0x8000 != 0 { 15 - row } else { row };
             let at = usize::from(s[2] & 0xFF) * 64 + 2 * usize::from(row);
             // the left half's rows come first, then the right half's
-            let dots = [self.pcg[at], self.pcg[at + 1], self.pcg[at + 32], self.pcg[at + 33]]
-                .iter()
-                .fold(0u64, |v, w| v << 16 | u64::from(*w));
+            let dots = [
+                self.pcg[at],
+                self.pcg[at + 1],
+                self.pcg[at + 32],
+                self.pcg[at + 33],
+            ]
+            .iter()
+            .fold(0u64, |v, w| v << 16 | u64::from(*w));
             let block = (s[2] >> 4 & 0xF0) as u8;
             let left = i32::from(s[0]) - 16 + dx;
             for i in 0..16 {
                 let x = left + i;
-                let shift = if s[2] & 0x4000 != 0 { 4 * i } else { 60 - 4 * i };
+                let shift = if s[2] & 0x4000 != 0 {
+                    4 * i
+                } else {
+                    60 - 4 * i
+                };
                 let c = (dots >> shift & 15) as u8;
                 if c != 0
                     && let Some(o) = usize::try_from(x).ok().and_then(|x| codes.get_mut(x))
@@ -358,15 +399,24 @@ impl Video {
     }
 
     #[allow(clippy::too_many_arguments)] // the registers of one background, passed as they are
-    fn paint_background(&self, y: i32, map: u16, sx: u16, sy: u16, dx: i32, wide: bool, codes: &mut [u8]) {
+    fn paint_background(
+        &self,
+        y: i32,
+        map: u16,
+        sx: u16,
+        sy: u16,
+        dx: i32,
+        wide: bool,
+        codes: &mut [u8],
+    ) {
         let map = if map & 1 != 0 { 0x3000 } else { 0x2000 };
         let size = if wide { 16 } else { 8 };
         let area = 64 * size - 1;
-        let y = y + i32::from(sy) & area;
-        let mut x = i32::from(sx) - dx & area;
+        let y = (y + i32::from(sy)) & area;
+        let mut x = (i32::from(sx) - dx) & area;
         let mut at = 0;
         while at < codes.len() {
-            let tile = self.pcg[map + ((y / size) << 6 | x / size) as usize];
+            let tile = self.pcg[map + (((y / size) << 6) | (x / size)) as usize];
             let mut row = y % size;
             if tile & 0x8000 != 0 {
                 row = size - 1 - row;
@@ -374,17 +424,34 @@ impl Video {
             let n = usize::from(tile & 0xFF);
             let (dots, bits) = if wide {
                 let p = n * 64 + 2 * row as usize;
-                ([self.pcg[p], self.pcg[p + 1], self.pcg[p + 32], self.pcg[p + 33]].iter().fold(0u64, |v, w| v << 16 | u64::from(*w)), 60)
+                (
+                    [
+                        self.pcg[p],
+                        self.pcg[p + 1],
+                        self.pcg[p + 32],
+                        self.pcg[p + 33],
+                    ]
+                    .iter()
+                    .fold(0u64, |v, w| v << 16 | u64::from(*w)),
+                    60,
+                )
             } else {
                 let p = n * 16 + 2 * row as usize;
-                (u64::from(self.pcg[p]) << 16 | u64::from(self.pcg[p + 1]), 28)
+                (
+                    u64::from(self.pcg[p]) << 16 | u64::from(self.pcg[p + 1]),
+                    28,
+                )
             };
             let block = (tile >> 4 & 0xF0) as u8;
             for i in x % size..size {
                 if at >= codes.len() {
                     break;
                 }
-                let shift = if tile & 0x4000 != 0 { 4 * i } else { bits - 4 * i };
+                let shift = if tile & 0x4000 != 0 {
+                    4 * i
+                } else {
+                    bits - 4 * i
+                };
                 let c = (dots >> shift & 15) as u8;
                 if c != 0 {
                     codes[at] = block | c;

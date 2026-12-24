@@ -51,13 +51,16 @@ fn tables() -> &'static Tables {
 const DT1: [[u8; 32]; 4] = [
     [0; 32],
     [
-        0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 6, 6, 7, 8, 8, 8, 8,
+        0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 6, 6, 7, 8, 8,
+        8, 8,
     ],
     [
-        1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 6, 6, 7, 8, 8, 9, 10, 11, 12, 13, 14, 16, 16, 16, 16,
+        1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 6, 6, 7, 8, 8, 9, 10, 11, 12, 13, 14,
+        16, 16, 16, 16,
     ],
     [
-        2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 6, 6, 7, 8, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 20, 22, 22, 22, 22,
+        2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 6, 6, 7, 8, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19,
+        20, 22, 22, 22, 22,
     ],
 ];
 /// Detune 2 in 1/64 semitones: 0, 600, 781 and 950 cents.
@@ -127,7 +130,11 @@ impl Op {
         if self.stage == Stage::Attack && self.att == 0 {
             self.stage = Stage::Decay;
         }
-        let sustain = if self.d1l == 15 { 31 } else { u32::from(self.d1l) } * 32;
+        let sustain = if self.d1l == 15 {
+            31
+        } else {
+            u32::from(self.d1l)
+        } * 32;
         if self.stage == Stage::Decay && self.att >= sustain {
             self.stage = Stage::Sustain;
         }
@@ -145,7 +152,9 @@ impl Op {
         } else if group == 15 {
             8
         } else {
-            (1 + u32::from(rate & 3 != 0 && EG_STEP_HIGH[(rate & 3) as usize][(counter & 7) as usize])) << (group - 12)
+            (1 + u32::from(
+                rate & 3 != 0 && EG_STEP_HIGH[(rate & 3) as usize][(counter & 7) as usize],
+            )) << (group - 12)
         };
         if self.stage == Stage::Attack {
             if rate < 62 {
@@ -218,12 +227,27 @@ impl Ym2151 {
     #[must_use]
     pub fn valid(&self) -> bool {
         let channel = |c: &Channel| {
-            c.fb < 8 && c.con < 8 && c.kc < 128 && c.kf < 64 && c.pms < 8 && c.ams < 4
+            c.fb < 8
+                && c.con < 8
+                && c.kc < 128
+                && c.kf < 64
+                && c.pms < 8
+                && c.ams < 4
                 && c.hist.iter().all(|h| h.unsigned_abs() < 1 << 20)
         };
         let op = |o: &Op| {
-            o.dt1 < 8 && o.mul < 16 && o.tl < 128 && o.ks < 4 && o.ar < 32 && o.d1r < 32 && o.dt2 < 4 && o.d2r < 32
-                && o.d1l < 16 && o.rr < 16 && o.att <= MAX_ATT && o.phase < 1 << 20
+            o.dt1 < 8
+                && o.mul < 16
+                && o.tl < 128
+                && o.ks < 4
+                && o.ar < 32
+                && o.d1r < 32
+                && o.dt2 < 4
+                && o.d2r < 32
+                && o.d1l < 16
+                && o.rr < 16
+                && o.att <= MAX_ATT
+                && o.phase < 1 << 20
         };
         self.regs.len() == Self::new().regs.len()
             && self.eg_div < 3
@@ -482,7 +506,10 @@ impl Ym2151 {
                 (u32::from(self.lfo_noise), i32::from(self.lfo_noise as i8))
             }
         };
-        (am * u32::from(self.amd) >> 7, pm * i32::from(self.pmd) >> 7)
+        (
+            (am * u32::from(self.amd)) >> 7,
+            (pm * i32::from(self.pmd)) >> 7,
+        )
     }
 
     fn phase_step(ch: &Channel, op: &Op, pm: i32) -> u32 {
@@ -493,12 +520,24 @@ impl Ym2151 {
             n @ 1..=5 => pm >> (6 - n),
             n => pm << (n - 5),
         };
-        let x = (i32::from(ch.kc >> 4) * 768 + semitone * 64 + i32::from(ch.kf) + vib + DT2[usize::from(op.dt2)])
-            .clamp(0, 8 * 768 - 1) as usize;
+        let x = (i32::from(ch.kc >> 4) * 768
+            + semitone * 64
+            + i32::from(ch.kf)
+            + vib
+            + DT2[usize::from(op.dt2)])
+        .clamp(0, 8 * 768 - 1) as usize;
         let mut step = (tables().freq[x % 768] << (x / 768)) >> 2;
         let detune = u32::from(DT1[usize::from(op.dt1 & 3)][usize::from(ch.kc >> 2)]);
-        step = if op.dt1 & 4 != 0 { step.wrapping_sub(detune) } else { step + detune } & 0xF_FFFF;
-        if op.mul == 0 { step >> 1 } else { step * u32::from(op.mul) }
+        step = if op.dt1 & 4 != 0 {
+            step.wrapping_sub(detune)
+        } else {
+            step + detune
+        } & 0xF_FFFF;
+        if op.mul == 0 {
+            step >> 1
+        } else {
+            step * u32::from(op.mul)
+        }
     }
 
     fn wave(phase: u32, modulation: i32, att: u32) -> i32 {
@@ -507,7 +546,11 @@ impl Ym2151 {
         let t = tables();
         let l = u32::from(t.logsin[i as usize]) + (att << 2);
         let shift = l >> 8;
-        let v = if shift > 12 { 0 } else { (i32::from(t.exp[(l & 0xFF) as usize]) << 2) >> shift };
+        let v = if shift > 12 {
+            0
+        } else {
+            (i32::from(t.exp[(l & 0xFF) as usize]) << 2) >> shift
+        };
         if p & 0x200 != 0 { -v } else { v }
     }
 
@@ -547,9 +590,17 @@ impl Ym2151 {
             let run = |slot: usize, modulation: i32| {
                 let op: &Op = &ops[slot];
                 let att = op.att + (u32::from(op.tl) << 3) + if op.am { am_shift } else { 0 };
-                if att >= MAX_ATT { 0 } else { Self::wave(op.phase, modulation, att) }
+                if att >= MAX_ATT {
+                    0
+                } else {
+                    Self::wave(op.phase, modulation, att)
+                }
             };
-            let fb = if ch.fb == 0 { 0 } else { (ch.hist[0] + ch.hist[1]) >> (10 - ch.fb) };
+            let fb = if ch.fb == 0 {
+                0
+            } else {
+                (ch.hist[0] + ch.hist[1]) >> (10 - ch.fb)
+            };
             let m1 = run(M1, fb);
             ch.hist = [ch.hist[1], m1];
             let c2 = |modulation: i32| {
@@ -614,7 +665,9 @@ mod tests {
     }
 
     fn frequency(v: &[i32], rate: f64) -> f64 {
-        let ups: Vec<usize> = (1..v.len()).filter(|&i| v[i - 1] < 0 && v[i] >= 0).collect();
+        let ups: Vec<usize> = (1..v.len())
+            .filter(|&i| v[i - 1] < 0 && v[i] >= 0)
+            .collect();
         (ups.len() - 1) as f64 * rate / (ups[ups.len() - 1] - ups[0]) as f64
     }
 
@@ -690,6 +743,12 @@ mod tests {
             run(&mut c, 6000);
             *run(&mut c, 400).iter().max().unwrap()
         };
-        assert!(level(10) > level(16) && level(16) > level(22), "{} {} {}", level(10), level(16), level(22));
+        assert!(
+            level(10) > level(16) && level(16) > level(22),
+            "{} {} {}",
+            level(10),
+            level(16),
+            level(22)
+        );
     }
 }

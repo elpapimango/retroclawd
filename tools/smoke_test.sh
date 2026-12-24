@@ -20,7 +20,7 @@ ROOT="$PWD"
 # Git Bash on Windows: hand native programs (cargo, the app) C:/... style paths.
 command -v cygpath >/dev/null 2>&1 && ROOT="$(cygpath -m "$PWD")"
 
-PROFILE=release; BUILD=1; UPDATE=0; FAMILIES="sinclair,amstrad,commodore,nintendo,atari,amiga,sega,snk,nec"; BUILD_FLAGS=()
+PROFILE=release; BUILD=1; UPDATE=0; FAMILIES="sinclair,amstrad,commodore,nintendo,atari,amiga,sharp,sega,snk,nec"; BUILD_FLAGS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dev) PROFILE=debug; BUILD_FLAGS+=(--dev); shift ;;
@@ -89,6 +89,8 @@ CASES=(
   "amiga-500|amiga|4000000|amiga-500 --firmware auto"
   "amiga-500plus|amiga|400f|amiga-500plus --rom-kickstart romm:fw/281"
   "amiga-1200|amiga|400f|amiga-1200 --firmware auto"
+  "x68000|sharp|400f|sharp-x68000 --firmware auto --sram-file none"
+  "x68030|sharp|400f|sharp-x68030 --firmware auto --sram-file none"
   "genesis|sega|600f|sega-genesis --firmware auto --rom romm:6761"
   "segacd|sega|3000f|sega-cd --firmware auto"
   "sms-alexkidd|sega|300f|sega-master-system --rom romm:9371"

@@ -5,6 +5,7 @@
 mod audio;
 pub mod bus;
 mod clock;
+mod clock030;
 pub mod config;
 mod io;
 pub mod keyboard;

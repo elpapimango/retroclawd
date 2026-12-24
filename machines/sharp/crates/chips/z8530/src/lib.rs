@@ -115,7 +115,11 @@ impl Scc {
         if !self.irq() {
             return None;
         }
-        let v = if self.control & 1 != 0 { self.modified_vector() } else { self.vector };
+        let v = if self.control & 1 != 0 {
+            self.modified_vector()
+        } else {
+            self.vector
+        };
         if let Some(n) = self.highest() {
             self.under_service |= 1 << n;
         }
@@ -160,10 +164,8 @@ impl Scc {
                 1 => p.pointer |= 8,
                 5 => p.tx_pending = false,
                 6 => p.overrun = false,
-                7 => {
-                    if self.under_service != 0 {
-                        self.under_service &= !(1 << (7 - self.under_service.leading_zeros()));
-                    }
+                7 if self.under_service != 0 => {
+                    self.under_service &= !(1 << (7 - self.under_service.leading_zeros()));
                 }
                 _ => {}
             }

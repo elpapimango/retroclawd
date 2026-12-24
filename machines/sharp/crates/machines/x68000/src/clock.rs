@@ -28,7 +28,9 @@ impl Ticker {
 
     /// Whether a deserialized ticker runs at the rate of `like` and is about as far as `now`.
     pub(crate) fn valid(&self, like: &Self, now: u64) -> bool {
-        (self.num, self.den) == (like.num, like.den) && self.rest < self.den && self.at.abs_diff(now) < 50_000_000
+        (self.num, self.den) == (like.num, like.den)
+            && self.rest < self.den
+            && self.at.abs_diff(now) < 50_000_000
     }
 
     /// The chip clocks from the last call to CPU clock `now`.
@@ -41,7 +43,10 @@ impl Ticker {
 
     /// The first CPU clock at which `clocks` more chip clocks have passed.
     pub(crate) fn when(&self, clocks: u32) -> u64 {
-        self.at + (u64::from(clocks) * self.den).saturating_sub(self.rest).div_ceil(self.num)
+        self.at
+            + (u64::from(clocks) * self.den)
+                .saturating_sub(self.rest)
+                .div_ceil(self.num)
     }
 }
 

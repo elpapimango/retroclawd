@@ -5586,6 +5586,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rc-pmmu"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "42b8c9bd3af050ed8e73bc12ad4f771615d290cb427740b90ab0e686a167775b"
+dependencies = [
+ "rc-m68k",
+]
+
+[[package]]
 name = "rc-sfc"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6012,6 +6021,7 @@ dependencies = [
  "vic20-adapter",
  "widestring",
  "windows-sys 0.61.2",
+ "x68000-adapter",
  "zip",
  "zx-spectrum-adapter",
  "zx81-adapter",
@@ -8421,6 +8431,7 @@ dependencies = [
  "mc68901",
  "msm6258",
  "rc-m68k",
+ "rc-pmmu",
  "rp5c15",
  "serde",
  "sha1",

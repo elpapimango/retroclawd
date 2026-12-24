@@ -49,7 +49,6 @@ fn new_cpu(cfg: &Config, bus: &mut Bus) -> Processor {
             // the 68EC030: no memory management, and the machine decodes 24 address lines (fact C2)
             let mut c = m68k::Cpu::new(m68k::Model::M68030);
             c.address_mask = 0x00FF_FFFF;
-            c.timing = cfg.execution == Execution::Accurate;
             Processor::M68k(Box::new(c))
         }
     };
@@ -66,7 +65,12 @@ impl X68000 {
         cfg.check()?;
         let mut bus = Bus::new(&cfg);
         let cpu = new_cpu(&cfg, &mut bus);
-        Ok(Self { cpu, bus, cfg, turn: 0 })
+        Ok(Self {
+            cpu,
+            bus,
+            cfg,
+            turn: 0,
+        })
     }
 
     /// Power off and on. The disks stay in their drives and the battery-backed memory keeps its contents.
@@ -77,7 +81,10 @@ impl X68000 {
         std::mem::swap(&mut bus.fdc, &mut self.bus.fdc);
         std::mem::swap(&mut bus.ejected, &mut self.bus.ejected);
         bus.fdc.reset();
-        let seconds = self.bus.rtc.seconds(self.bus.now, u64::from(self.bus.cpu_hz));
+        let seconds = self
+            .bus
+            .rtc
+            .seconds(self.bus.now, u64::from(self.bus.cpu_hz));
         bus.rtc.set_time(seconds, 0, true);
         #[cfg(feature = "debug")]
         {
@@ -99,9 +106,17 @@ impl X68000 {
         self.turn = self.turn.wrapping_add(1);
         if !self.bus.own_dma(self.turn) {
             self.cpu.set_ipl(self.bus.interrupt_level());
+            if let Processor::M68k(c) = &self.cpu {
+                self.bus.clock030.begin(c.cacr);
+            }
             let n = self.cpu.step(&mut self.bus);
-            if self.bus.x68030 {
-                self.bus.now += u64::from(n);
+            if let Processor::M68k(c) = &self.cpu {
+                let exact = self.cfg.execution == Execution::Accurate && !c.stopped && !c.halted;
+                self.bus.now += u64::from(if exact {
+                    self.bus.clock030.finish(c.pc)
+                } else {
+                    n
+                });
             }
         }
         if self.bus.now == start {
@@ -191,7 +206,10 @@ impl X68000 {
 
     pub fn joystick(&mut self, port: usize, j: Joystick) {
         let bits = [j.up, j.down, j.left, j.right, false, j.a, j.b];
-        self.bus.joy[port & 1] = bits.iter().enumerate().fold(0xFF, |v, (i, on)| v & !(u8::from(*on) << i));
+        self.bus.joy[port & 1] = bits
+            .iter()
+            .enumerate()
+            .fold(0xFF, |v, (i, on)| v & !(u8::from(*on) << i));
     }
 
     #[must_use]
@@ -235,7 +253,13 @@ impl X68000 {
     ///
     /// # Errors
     /// The file is no disk image this machine reads.
-    pub fn insert_disk(&mut self, unit: usize, name: Option<&str>, bytes: &[u8], changed: bool) -> Result<(), String> {
+    pub fn insert_disk(
+        &mut self,
+        unit: usize,
+        name: Option<&str>,
+        bytes: &[u8],
+        changed: bool,
+    ) -> Result<(), String> {
         if unit >= upd72065::UNITS {
             return Err(format!("there is no drive {unit}"));
         }
@@ -258,7 +282,10 @@ impl X68000 {
     }
 
     fn disk(&self, unit: usize) -> Option<&Floppy> {
-        self.bus.fdc.disk(unit).or(self.bus.ejected.get(unit)?.as_ref())
+        self.bus
+            .fdc
+            .disk(unit)
+            .or(self.bus.ejected.get(unit)?.as_ref())
     }
 
     /// The disk's image as its file would be now.
@@ -333,7 +360,10 @@ impl X68000 {
             self.set_pc(value);
             return true;
         }
-        let (kind, n) = match (name.get(..1), name.get(1..).and_then(|n| n.parse::<usize>().ok())) {
+        let (kind, n) = match (
+            name.get(..1),
+            name.get(1..).and_then(|n| n.parse::<usize>().ok()),
+        ) {
             (Some(k), Some(n)) if n < 8 => (k, n),
             _ => return false,
         };
@@ -365,7 +395,11 @@ impl X68000 {
             0xE8_2400..0xE8_2700 => part(self.bus.video.control((i >> 8 & 7) - 4)),
             0xE8_4000..0xE8_4100 => self.bus.dmac.read(a as u8),
             0xE8_8000..0xE8_8030 if a & 1 == 1 => self.bus.mfp.peek((a >> 1 & 31) as u8),
-            0xEB_0000..0xEC_0000 => self.bus.video.read_sprite(i >> 1 & 0x7FFF).map_or(0xFF, part),
+            0xEB_0000..0xEC_0000 => self
+                .bus
+                .video
+                .read_sprite(i >> 1 & 0x7FFF)
+                .map_or(0xFF, part),
             0xED_0000..0xED_4000 => self.bus.sram[i & 0x3FFF],
             0xF0_0000..0xFC_0000 => self.bus.cg[i - 0xF0_0000],
             0xFE_0000.. => self.bus.ipl[i & 0x1_FFFF],
@@ -377,7 +411,11 @@ impl X68000 {
     pub fn poke(&mut self, a: u32, v: u8) -> bool {
         let a = a & 0xFF_FFFF;
         let i = a as usize;
-        let (w, lanes) = if a & 1 == 0 { (u16::from(v) << 8, 0xFF00) } else { (u16::from(v), 0xFF) };
+        let (w, lanes) = if a & 1 == 0 {
+            (u16::from(v) << 8, 0xFF00)
+        } else {
+            (u16::from(v), 0xFF)
+        };
         match a {
             0..0xC0_0000 => match self.bus.ram.get_mut(i) {
                 Some(b) => *b = v,
@@ -413,7 +451,8 @@ impl X68000 {
     #[must_use]
     pub fn chip_dumps(&self) -> Vec<(&'static str, Vec<(&'static str, u64)>, Vec<u8>)> {
         let b = &self.bus;
-        let words = |w: &mut dyn Iterator<Item = u16>| w.flat_map(u16::to_be_bytes).collect::<Vec<u8>>();
+        let words =
+            |w: &mut dyn Iterator<Item = u16>| w.flat_map(u16::to_be_bytes).collect::<Vec<u8>>();
         let (w, h) = b.video.size();
         let (line, clock) = b.beam();
         vec![
@@ -433,18 +472,41 @@ impl X68000 {
                 vec![("contrast", b.contrast.into())],
                 words(&mut (0..3).map(|n| b.video.control(n))),
             ),
-            ("palette", Vec::new(), words(&mut (0..512).map(|n| b.video.read_palette(n)))),
+            (
+                "palette",
+                Vec::new(),
+                words(&mut (0..512).map(|n| b.video.read_palette(n))),
+            ),
             (
                 "sprites",
                 vec![("control", b.video.read_sprite(0x404).unwrap_or(0).into())],
-                words(&mut (0..0x200).chain(0x400..0x409).map(|n| b.video.read_sprite(n).unwrap_or(0))),
+                words(
+                    &mut (0..0x200)
+                        .chain(0x400..0x409)
+                        .map(|n| b.video.read_sprite(n).unwrap_or(0)),
+                ),
             ),
-            ("dmac", Vec::new(), (0..=255).map(|n| b.dmac.read(n)).collect()),
-            ("mfp", vec![("irq", b.mfp.irq().into())], (0..24).map(|n| b.mfp.peek(n)).collect()),
-            ("opm", vec![("irq", b.opm.irq().into())], b.opm.registers().to_vec()),
+            (
+                "dmac",
+                Vec::new(),
+                (0..=255).map(|n| b.dmac.read(n)).collect(),
+            ),
+            (
+                "mfp",
+                vec![("irq", b.mfp.irq().into())],
+                (0..24).map(|n| b.mfp.peek(n)).collect(),
+            ),
+            (
+                "opm",
+                vec![("irq", b.opm.irq().into())],
+                b.opm.registers().to_vec(),
+            ),
             (
                 "adpcm",
-                vec![("playing", b.adpcm.playing().into()), ("level", b.adpcm.output() as i64 as u64)],
+                vec![
+                    ("playing", b.adpcm.playing().into()),
+                    ("level", b.adpcm.output() as i64 as u64),
+                ],
                 Vec::new(),
             ),
             (
@@ -457,7 +519,11 @@ impl X68000 {
                 ],
                 Vec::new(),
             ),
-            ("ppi", Vec::new(), vec![b.joy[0], b.joy[1], b.ppi_c, b.ppi_mode]),
+            (
+                "ppi",
+                Vec::new(),
+                vec![b.joy[0], b.joy[1], b.ppi_c, b.ppi_mode],
+            ),
         ]
     }
 

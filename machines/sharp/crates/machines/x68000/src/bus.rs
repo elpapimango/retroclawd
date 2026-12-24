@@ -4,7 +4,7 @@ use crate::audio::Mixer;
 use crate::clock::Ticker;
 use crate::config::{Config, Execution, Model, SRAM_BYTES};
 use crate::keyboard::Keyboard;
-use hd63450::{Auto, Dmac, DmaBus};
+use hd63450::{Auto, DmaBus, Dmac};
 use m68k::{BusFault, FunctionCode, IackResponse, Size};
 use mc68901::{Mfp, TimerAb};
 use msm6258::Msm6258;
@@ -90,6 +90,10 @@ pub struct Bus {
     pub(crate) cpu_hz: u32,
     /// The first reads of a reset come from the ROM.
     pub(crate) booting: bool,
+    /// The 68EC030's access control registers and status register (fact C2).
+    #[serde(with = "access_control")]
+    mmu: pmmu::Pmmu,
+    pub(crate) clock030: crate::clock030::Clock030,
     /// Below this address only the supervisor may go.
     pub(crate) protected: u32,
 
@@ -156,6 +160,8 @@ impl Bus {
             sram_dirty: false,
             fit_ram: cfg.fit_ram,
             x68030: cfg.model == Model::X68030,
+            mmu: pmmu::Pmmu::new(),
+            clock030: crate::clock030::Clock030::default(),
             waits: cfg.execution == Execution::Accurate,
             cpu_hz: hz,
             booting: true,
@@ -202,7 +208,14 @@ impl Bus {
             write_log: write_log::WriteLog::default(),
         };
         bus.fit_ram_setting();
-        for (line, level) in [(0, true), (1, true), (gpip::POWER, false), (gpip::OPM, true), (5, true), (gpip::RASTER, true)] {
+        for (line, level) in [
+            (0, true),
+            (1, true),
+            (gpip::POWER, false),
+            (gpip::OPM, true),
+            (5, true),
+            (gpip::RASTER, true),
+        ] {
             bus.mfp.set_input(line, level);
         }
         bus.begin_line();
@@ -211,7 +224,10 @@ impl Bus {
 
     /// Checks a deserialized state's sizes and takes over what a state does not hold.
     pub(crate) fn adopt(&mut self, old: &mut Self) -> Result<(), String> {
-        if self.ram.len() != old.ram.len() || self.sram.len() != old.sram.len() || !self.video.valid() {
+        if self.ram.len() != old.ram.len()
+            || self.sram.len() != old.sram.len()
+            || !self.video.valid()
+        {
             return Err("a memory has the wrong size".into());
         }
         if self.cpu_hz != old.cpu_hz || self.x68030 != old.x68030 || !self.rtc.is_consistent() {
@@ -224,8 +240,20 @@ impl Bus {
         {
             return Err("the beam's place is impossible".into());
         }
-        let clocks = |b: &Self| [b.mfp_clock, b.opm_clock, b.adpcm_clock[0], b.adpcm_clock[1], b.us_clock];
-        if !clocks(self).iter().zip(clocks(old)).all(|(c, like)| c.valid(&like, self.now)) {
+        let clocks = |b: &Self| {
+            [
+                b.mfp_clock,
+                b.opm_clock,
+                b.adpcm_clock[0],
+                b.adpcm_clock[1],
+                b.us_clock,
+            ]
+        };
+        if !clocks(self)
+            .iter()
+            .zip(clocks(old))
+            .all(|(c, like)| c.valid(&like, self.now))
+        {
             return Err("a chip's clock differs".into());
         }
         if !self.opm.valid() || !self.adpcm.valid() {
@@ -289,7 +317,8 @@ impl Bus {
     /// The CPU clock of the beam's next change.
     fn beam_next(&self) -> u64 {
         let t = self.video.timing();
-        let place = |chars: u32| self.line_at + self.line_len * u64::from(chars) / u64::from(t.chars);
+        let place =
+            |chars: u32| self.line_at + self.line_len * u64::from(chars) / u64::from(t.chars);
         match self.beam {
             Beam::Sync => place(t.sync_end),
             Beam::Blank => place(t.disp_start.max(t.sync_end)),
@@ -312,7 +341,11 @@ impl Bus {
             }
             Beam::Display => {
                 self.begin_line();
-                self.line = if self.line + 1 >= t.lines { 0 } else { self.line + 1 };
+                self.line = if self.line + 1 >= t.lines {
+                    0
+                } else {
+                    self.line + 1
+                };
                 self.mfp.set_input(gpip::H_SYNC, true);
                 let raster = self.line == u32::from(self.video.crtc(reg::RASTER));
                 self.mfp.set_input(gpip::RASTER, !raster);
@@ -367,7 +400,10 @@ impl Bus {
         let mixer = &mut self.mixer;
         self.opm.tick(fm, |l, r| mixer.push((l, r), level, pan));
         let slow = self.adpcm_slow();
-        let clocks = [self.adpcm_clock[0].advance(self.now), self.adpcm_clock[1].advance(self.now)][slow];
+        let clocks = [
+            self.adpcm_clock[0].advance(self.now),
+            self.adpcm_clock[1].advance(self.now),
+        ][slow];
         let divider = self.adpcm_divider();
         self.adpcm.tick(clocks, divider);
         self.mfp.set_input(gpip::OPM, !self.opm.irq());
@@ -405,7 +441,9 @@ impl Bus {
     }
 
     fn mfp_next(&self) -> u64 {
-        self.mfp.next_timeout().map_or(u64::MAX, |n| self.mfp_clock.when(n.min(1 << 20) as u32))
+        self.mfp
+            .next_timeout()
+            .map_or(u64::MAX, |n| self.mfp_clock.when(n.min(1 << 20) as u32))
     }
 
     pub(crate) fn sync_mfp(&mut self) {
@@ -417,7 +455,7 @@ impl Bus {
         // system port $E8E007 bit 3 lets the keyboard send (fact K2)
         if self.sysport[7] & 8 != 0
             && self.mfp.usart_can_receive()
-            && let Some(v) = self.keyboard.next()
+            && let Some(v) = self.keyboard.take()
         {
             self.mfp.usart_rx_begin(v);
         }
@@ -425,7 +463,10 @@ impl Bus {
 
     /// Clocks to the sound chips' next event: an FM timer or an ADPCM sample.
     fn sound_next(&self) -> u64 {
-        let fm = self.opm.next_timeout().map_or(u64::MAX, |n| self.opm_clock.when(n));
+        let fm = self
+            .opm
+            .next_timeout()
+            .map_or(u64::MAX, |n| self.opm_clock.when(n));
         let voice = self
             .adpcm
             .next_sample(self.adpcm_divider())
@@ -583,7 +624,9 @@ impl Bus {
 
     /// The I/O controller's requests: floppy controller, drives, hard disk, printer (fact I3).
     pub(crate) fn ioc_status(&self) -> u8 {
-        self.ioc_enable & 15 | if self.fdc.irq() { 0x80 } else { 0 } | if self.drives.changed { 0x40 } else { 0 }
+        self.ioc_enable & 15
+            | if self.fdc.irq() { 0x80 } else { 0 }
+            | if self.drives.changed { 0x40 } else { 0 }
     }
 
     fn ioc_request(&self) -> Option<u8> {
@@ -632,47 +675,93 @@ impl Bus {
 
 /// What the DMA controller sees: the same map, its function code giving the privilege.
 impl DmaBus for Bus {
-    fn read8(&mut self, a: u32, fc: u8) -> Result<u8, ()> {
+    fn read8(&mut self, a: u32, fc: u8) -> Result<u8, hd63450::BusError> {
         if a == 0xE9_4003 {
             return Ok(self.fdc.dma_read());
         }
-        self.read_byte(a, fc & 4 != 0).ok_or(())
+        self.read_byte(a, fc & 4 != 0).ok_or(hd63450::BusError)
     }
-    fn write8(&mut self, a: u32, fc: u8, v: u8) -> Result<(), ()> {
+    fn write8(&mut self, a: u32, fc: u8, v: u8) -> Result<(), hd63450::BusError> {
         if a == 0xE9_4003 {
             self.fdc.dma_write(v);
             return Ok(());
         }
-        self.write_byte(a, v, fc & 4 != 0).ok_or(())
+        self.write_byte(a, v, fc & 4 != 0).ok_or(hd63450::BusError)
     }
-    fn read16(&mut self, a: u32, fc: u8) -> Result<u16, ()> {
-        self.read_word(a, fc & 4 != 0).ok_or(())
+    fn read16(&mut self, a: u32, fc: u8) -> Result<u16, hd63450::BusError> {
+        self.read_word(a, fc & 4 != 0).ok_or(hd63450::BusError)
     }
-    fn write16(&mut self, a: u32, fc: u8, v: u16) -> Result<(), ()> {
-        self.write_word(a, v, fc & 4 != 0).ok_or(())
+    fn write16(&mut self, a: u32, fc: u8, v: u16) -> Result<(), hd63450::BusError> {
+        self.write_word(a, v, fc & 4 != 0).ok_or(hd63450::BusError)
+    }
+}
+
+/// The registers of the 68EC030's reduced memory management in a saved state.
+mod access_control {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub(super) fn serialize<S: Serializer>(m: &pmmu::Pmmu, s: S) -> Result<S::Ok, S::Error> {
+        (m.tt0, m.tt1, m.mmusr).serialize(s)
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<pmmu::Pmmu, D::Error> {
+        let mut m = pmmu::Pmmu::new();
+        (m.tt0, m.tt1, m.mmusr) = Deserialize::deserialize(d)?;
+        Ok(m)
+    }
+}
+
+impl pmmu::HasPmmu for Bus {
+    fn pmmu(&mut self) -> &mut pmmu::Pmmu {
+        &mut self.mmu
     }
 }
 
 impl m68k::Bus for Bus {
+    /// The 68EC030 runs the memory management instructions but has no translation to control: a root pointer or a translation
+    /// control register does not keep what is written (fact C2). There is no coprocessor.
+    fn coprocessor(&mut self, cpu: &mut m68k::Cpu, id: u8, opcode: u16) -> m68k::CoprocessorResult {
+        if id != 0 || !self.x68030 {
+            return m68k::CoprocessorResult::NotPresent;
+        }
+        let result = pmmu::execute(cpu, self, opcode);
+        (self.mmu.tc, self.mmu.crp, self.mmu.srp) = (0, 0, 0);
+        result
+    }
+
     fn read(&mut self, a: u32, size: Size, fc: FunctionCode) -> Result<u32, BusFault> {
         let a = a & 0xFF_FFFF;
         if !self.x68030 {
             self.now += u64::from(4 + self.wait(a));
         }
         let sup = fc.is_supervisor();
-        match size {
+        let v = match size {
             Size::Byte => self.read_byte(a, sup).map(u32::from),
             Size::Word => self.read_word(a, sup).map(u32::from),
-            Size::Long => self
-                .read_word(a, sup)
-                .and_then(|h| Some(u32::from(h) << 16 | u32::from(self.read_word(a + 2 & 0xFF_FFFF, sup)?))),
+            Size::Long => self.read_word(a, sup).and_then(|h| {
+                Some(u32::from(h) << 16 | u32::from(self.read_word((a + 2) & 0xFF_FFFF, sup)?))
+            }),
         }
-        .ok_or(BusFault)
+        .ok_or(BusFault)?;
+        if self.x68030 {
+            if matches!(
+                fc,
+                FunctionCode::USER_PROGRAM | FunctionCode::SUPERVISOR_PROGRAM
+            ) {
+                self.clock030
+                    .fetched(a, v as u16, access_clocks(a, Size::Long));
+            } else {
+                self.clock030.accessed(access_clocks(a, size));
+            }
+        }
+        Ok(v)
     }
 
     fn write(&mut self, a: u32, size: Size, v: u32, fc: FunctionCode) -> Result<(), BusFault> {
         let a = a & 0xFF_FFFF;
-        if !self.x68030 {
+        if self.x68030 {
+            self.clock030.accessed(access_clocks(a, size));
+        } else {
             self.now += u64::from(4 + self.wait(a));
         }
         let sup = fc.is_supervisor();
@@ -681,7 +770,7 @@ impl m68k::Bus for Bus {
             Size::Word => self.write_word(a, v as u16, sup),
             Size::Long => self
                 .write_word(a, (v >> 16) as u16, sup)
-                .and_then(|()| self.write_word(a + 2 & 0xFF_FFFF, v as u16, sup)),
+                .and_then(|()| self.write_word((a + 2) & 0xFF_FFFF, v as u16, sup)),
         }
         .ok_or(BusFault)
     }
@@ -714,15 +803,19 @@ impl m68k::Bus for Bus {
     fn reset_devices(&mut self) {
         self.reset_chips();
     }
+}
 
-    /// The X68030's price for an access, in its own clocks (fact T2).
-    fn access_clocks(&mut self, a: u32, size: Size, _write: bool, _elapsed: u32) -> u32 {
-        let (one, narrow) = match (a & 0xFF_FFFF) >> 16 {
-            0x00..0xC0 => (4, false),
-            0xF0.. => (6, true),
-            0xC0..0xE8 => (8, true),
-            _ => (12, true),
-        };
-        if narrow && size == Size::Long { 2 * one } else { one }
+/// The X68030's price for an access, in its own clocks (fact T2).
+fn access_clocks(a: u32, size: Size) -> u32 {
+    let (one, narrow) = match a >> 16 {
+        0x00..0xC0 => (4, false),
+        0xF0.. => (6, true),
+        0xC0..0xE8 => (8, true),
+        _ => (12, true),
+    };
+    if narrow && size == Size::Long {
+        2 * one
+    } else {
+        one
     }
 }

@@ -182,8 +182,8 @@ impl Video {
 
     pub fn write_crtc(&mut self, n: usize, v: u16, lanes: u16) {
         const WIDTH: [u16; 24] = [
-            0xFF, 0xFF, 0xFF, 0xFF, 0x3FF, 0x3FF, 0x3FF, 0x3FF, 0xFF, 0x3FF, 0x3FF, 0x3FF, 0x3FF, 0x3FF, 0x1FF, 0x1FF,
-            0x1FF, 0x1FF, 0x1FF, 0x1FF, 0x1F1F, 0x3FF, 0xFFFF, 0xFFFF,
+            0xFF, 0xFF, 0xFF, 0xFF, 0x3FF, 0x3FF, 0x3FF, 0x3FF, 0xFF, 0x3FF, 0x3FF, 0x3FF, 0x3FF,
+            0x3FF, 0x1FF, 0x1FF, 0x1FF, 0x1FF, 0x1FF, 0x1FF, 0x1F1F, 0x3FF, 0xFFFF, 0xFFFF,
         ];
         if let Some(r) = self.crtc.get_mut(n) {
             *r = merge(*r, v, lanes) & WIDTH[n];
@@ -192,7 +192,12 @@ impl Video {
 
     #[must_use]
     pub fn operation(&self) -> u8 {
-        self.op & OP_RASTER_COPY | if self.clear_waits || self.clearing { OP_FAST_CLEAR } else { 0 }
+        self.op & OP_RASTER_COPY
+            | if self.clear_waits || self.clearing {
+                OP_FAST_CLEAR
+            } else {
+                0
+            }
     }
 
     pub fn write_operation(&mut self, v: u8) {
@@ -234,7 +239,10 @@ impl Video {
 
     pub fn write_sprite(&mut self, word: usize, v: u16, lanes: u16) {
         let (r, width) = match word {
-            0..0x200 => (&mut self.sprites[word], [0x3FF, 0x3FF, 0xCFFF, 0x0003][word & 3]),
+            0..0x200 => (
+                &mut self.sprites[word],
+                [0x3FF, 0x3FF, 0xCFFF, 0x0003][word & 3],
+            ),
             0x400..0x404 => (&mut self.bg[word - 0x400], 0x3FF),
             0x404..0x409 => (&mut self.bg[word - 0x400], 0x3FF),
             0x4000..0x8000 => (&mut self.pcg[word - 0x4000], 0xFFFF),
@@ -264,7 +272,8 @@ impl Video {
     /// Reads word `word` of the 2 MiB graphics window.
     #[must_use]
     pub fn read_graphic(&self, word: usize) -> u16 {
-        self.graphic_place(word).map_or(0, |(at, shift, bits)| self.gvram[at] >> shift & bits)
+        self.graphic_place(word)
+            .map_or(0, |(at, shift, bits)| self.gvram[at] >> shift & bits)
     }
 
     pub fn write_graphic(&mut self, word: usize, v: u16, lanes: u16) {
@@ -282,7 +291,11 @@ impl Video {
     /// A write to text memory, with the bit mask and the write to several planes of R21 and R23 (fact V6).
     pub fn write_text(&mut self, word: usize, v: u16, lanes: u16) {
         let access = self.crtc[reg::TEXT_ACCESS];
-        let lanes = if access & 0x200 != 0 { lanes & !self.crtc[reg::TEXT_MASK] } else { lanes };
+        let lanes = if access & 0x200 != 0 {
+            lanes & !self.crtc[reg::TEXT_MASK]
+        } else {
+            lanes
+        };
         if access & 0x100 != 0 {
             for plane in 0..4 {
                 if access & 0x10 << plane != 0 {
@@ -356,7 +369,8 @@ impl Video {
             for plane in 0..4usize {
                 if self.crtc[reg::TEXT_ACCESS] >> plane & 1 != 0 {
                     let base = plane << 16;
-                    self.tvram.copy_within(base + from..base + from + 256, base + to);
+                    self.tvram
+                        .copy_within(base + from..base + from + 256, base + to);
                 }
             }
         }
@@ -373,7 +387,11 @@ impl Video {
         self.clearing = false;
         let t = self.timing();
         let lines = t.last.saturating_sub(t.first) as usize;
-        let lines = if self.scan() == Scan::Interlaced { 2 * lines } else { lines };
+        let lines = if self.scan() == Scan::Interlaced {
+            2 * lines
+        } else {
+            lines
+        };
         self.size = (self.width(), lines.clamp(1, MAX_HEIGHT));
     }
 

@@ -9,6 +9,7 @@ description = "Sharp X68000 and X68030: memory map, interrupts, scheduler and th
 [dependencies]
 write-log = { path = "../../../../../shared/crates/write-log", optional = true }
 m68k = { package = "rc-m68k", version = "0.4" }
+pmmu = { package = "rc-pmmu", version = "0.4" }
 mc68901 = { path = "../../../../atari/crates/chips/mc68901" }
 ym2151 = { path = "../../chips/ym2151" }
 msm6258 = { path = "../../chips/msm6258" }

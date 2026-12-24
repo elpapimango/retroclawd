@@ -7,7 +7,8 @@ const OPEN: u8 = 0xFF;
 
 /// The chips the write log knows, by index.
 pub const LOG_CHIPS: &[&str] = &[
-    "crtc", "video", "palette", "dmac", "mfp", "opm", "adpcm", "fdc", "scc", "ppi", "sprites", "system",
+    "crtc", "video", "palette", "dmac", "mfp", "opm", "adpcm", "fdc", "scc", "ppi", "sprites",
+    "system",
 ];
 
 fn odd(a: u32) -> bool {
@@ -32,7 +33,9 @@ impl Bus {
         match a >> 13 & 0x3FF {
             // chips with byte registers on the odd addresses, and the DMA controller with both
             0x342..=0x34E => self.read_register(a),
-            _ => self.read_word(a & !1, sup).map(|w| if odd(a) { w as u8 } else { (w >> 8) as u8 }),
+            _ => self
+                .read_word(a & !1, sup)
+                .map(|w| if odd(a) { w as u8 } else { (w >> 8) as u8 }),
         }
     }
 
@@ -40,12 +43,18 @@ impl Bus {
         let i = a as usize;
         if a < 0xC0_0000 {
             if self.booting && a < 8 {
-                return Some(u16::from_be_bytes([self.ipl[0x1_0000 + i], self.ipl[0x1_0001 + i]]));
+                return Some(u16::from_be_bytes([
+                    self.ipl[0x1_0000 + i],
+                    self.ipl[0x1_0001 + i],
+                ]));
             }
             if a < self.protected && !sup {
                 return None;
             }
-            return self.ram.get(i..i + 2).map(|b| u16::from_be_bytes([b[0], b[1]]));
+            return self
+                .ram
+                .get(i..i + 2)
+                .map(|b| u16::from_be_bytes([b[0], b[1]]));
         }
         if !sup {
             return None;
@@ -71,8 +80,8 @@ impl Bus {
             0xEB_0000..0xEC_0000 => Some(self.video.read_sprite(i >> 1 & 0x7FFF).unwrap_or(0xFFFF)),
             0xED_0000..0xED_4000 => rom(&self.sram, i & 0x3FFE),
             0xF0_0000..0xFC_0000 => rom(&self.cg, i - 0xF0_0000),
-            // the SCSI ROM's place; none is fitted
-            0xFC_0000..0xFE_0000 => Some(0xFFFF),
+            // the SCSI ROM's place: none is fitted, so nothing answers and the IPL ROM moves on to the next drive (fact R3)
+            0xFC_0000..0xFE_0000 => None,
             0xFE_0000.. => rom(&self.ipl, i & 0x1_FFFE),
             _ => None,
         }
@@ -94,7 +103,9 @@ impl Bus {
                 self.wake();
                 v
             }
-            0x745 => self.rtc.read_reg(usize::from(n & 15), self.now, u64::from(self.cpu_hz)),
+            0x745 => self
+                .rtc
+                .read_reg(usize::from(n & 15), self.now, u64::from(self.cpu_hz)),
             0x746 => OPEN,
             0x747 => match a & 15 {
                 1 => 0xF0 | self.contrast,
@@ -115,7 +126,11 @@ impl Bus {
             }
             0x749 => {
                 self.sync_sound();
-                if a & 3 == 1 { self.adpcm.status() } else { OPEN }
+                if a & 3 == 1 {
+                    self.adpcm.status()
+                } else {
+                    OPEN
+                }
             }
             0x74A => {
                 self.sync_slow();
@@ -127,7 +142,9 @@ impl Bus {
                         v
                     }
                     5 => {
-                        let there = (0..4).any(|u| self.drives.selected >> u & 1 != 0 && self.fdc.disk(u).is_some());
+                        let there = (0..4).any(|u| {
+                            self.drives.selected >> u & 1 != 0 && self.fdc.disk(u).is_some()
+                        });
                         if there { 0x80 } else { 0 }
                     }
                     _ => OPEN,
@@ -135,7 +152,11 @@ impl Bus {
             }
             // no hard disk: the bus is free and stays so
             0x74B => {
-                if a & 7 == 3 { 0 } else { OPEN }
+                if a & 7 == 3 {
+                    0
+                } else {
+                    OPEN
+                }
             }
             0x74C => {
                 self.sync_slow();
@@ -179,7 +200,11 @@ impl Bus {
                 Some(())
             }
             _ => {
-                let (w, lanes) = if odd(a) { (u16::from(v), 0xFF) } else { (u16::from(v) << 8, 0xFF00) };
+                let (w, lanes) = if odd(a) {
+                    (u16::from(v), 0xFF)
+                } else {
+                    (u16::from(v) << 8, 0xFF00)
+                };
                 self.write_video(a & !1, w, lanes)
             }
         }
@@ -191,7 +216,9 @@ impl Bus {
                 return None;
             }
             let i = a as usize;
-            self.ram.get_mut(i..i + 2)?.copy_from_slice(&v.to_be_bytes());
+            self.ram
+                .get_mut(i..i + 2)?
+                .copy_from_slice(&v.to_be_bytes());
             return Some(());
         }
         if !sup {
@@ -239,7 +266,9 @@ impl Bus {
                 self.log(0, a, v.into());
                 match i & 0x7FF {
                     r @ 0..0x400 => self.video.write_crtc((r & 0x3F) >> 1, v, lanes),
-                    r if r & 0xFE == 0x80 && lanes & 0xFF != 0 => self.video.write_operation(v as u8),
+                    r if r & 0xFE == 0x80 && lanes & 0xFF != 0 => {
+                        self.video.write_operation(v as u8)
+                    }
                     _ => {}
                 }
                 self.wake();
@@ -286,7 +315,9 @@ impl Bus {
                 self.mfp.write(n & 31, v);
                 self.wake();
             }
-            0x745 => self.rtc.write_reg(usize::from(n & 15), v, self.now, u64::from(self.cpu_hz)),
+            0x745 => self
+                .rtc
+                .write_reg(usize::from(n & 15), v, self.now, u64::from(self.cpu_hz)),
             0x746 => {}
             0x747 => self.write_system(a & 15, v),
             0x748 => {
@@ -337,7 +368,11 @@ impl Bus {
                     // the 8255's bit set/reset, or its mode
                     7 if v & 0x80 == 0 => {
                         let bit = 1 << (v >> 1 & 7);
-                        self.ppi_c = if v & 1 != 0 { self.ppi_c | bit } else { self.ppi_c & !bit };
+                        self.ppi_c = if v & 1 != 0 {
+                            self.ppi_c | bit
+                        } else {
+                            self.ppi_c & !bit
+                        };
                     }
                     7 => self.ppi_mode = v,
                     _ => {}

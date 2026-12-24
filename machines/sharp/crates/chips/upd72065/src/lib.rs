@@ -149,7 +149,9 @@ impl Fdc {
     /// A command that was using the drive ends as the ready line falls.
     fn disk_gone(&mut self, unit: usize) {
         match std::mem::take(&mut self.phase) {
-            Phase::Execute(run) if usize::from(run.unit) == unit => self.finish(*run, ST0_ABNORMAL | ST0_NOT_READY),
+            Phase::Execute(run) if usize::from(run.unit) == unit => {
+                self.finish(*run, ST0_ABNORMAL | ST0_NOT_READY)
+            }
             other => self.phase = other,
         }
     }
@@ -159,16 +161,24 @@ impl Fdc {
     pub fn valid(&self) -> bool {
         let phase = match &self.phase {
             Phase::Idle => true,
-            Phase::Command(bytes) => bytes.first().is_some_and(|c| parameters(*c).is_some_and(|n| bytes.len() <= n)),
+            Phase::Command(bytes) => bytes
+                .first()
+                .is_some_and(|c| parameters(*c).is_some_and(|n| bytes.len() <= n)),
             Phase::Result(bytes) => (1..=7).contains(&bytes.len()),
             Phase::Execute(run) => {
-                run.unit < UNITS as u8 && run.head < 2 && run.timer < 4 * TURN_US && run.buffer.len() <= 0x1_0000
+                run.unit < UNITS as u8
+                    && run.head < 2
+                    && run.timer < 4 * TURN_US
+                    && run.buffer.len() <= 0x1_0000
             }
         };
         phase
             && self.angle < TURN_US
             && self.srt < 16
-            && self.drives.iter().all(|d| usize::from(d.cylinder) <= x68k_floppy::MAX_CYLINDERS)
+            && self
+                .drives
+                .iter()
+                .all(|d| usize::from(d.cylinder) <= x68k_floppy::MAX_CYLINDERS)
             && self.disks.iter().flatten().all(Floppy::valid)
     }
 
@@ -315,8 +325,14 @@ impl Fdc {
 
     fn take_byte(&mut self) -> u8 {
         self.drq = false;
-        let Phase::Execute(run) = &self.phase else { return 0xFF };
-        run.pos.checked_sub(1).and_then(|p| run.buffer.get(p)).copied().unwrap_or(0xFF)
+        let Phase::Execute(run) = &self.phase else {
+            return 0xFF;
+        };
+        run.pos
+            .checked_sub(1)
+            .and_then(|p| run.buffer.get(p))
+            .copied()
+            .unwrap_or(0xFF)
     }
 
     fn give_byte(&mut self, v: u8) {
@@ -371,7 +387,12 @@ impl Fdc {
                 }
             }
             0x08 => {
-                let found = (0..UNITS).find_map(|u| self.drives[u].done.take().map(|st0| (st0, self.drives[u].pcn)));
+                let found = (0..UNITS).find_map(|u| {
+                    self.drives[u]
+                        .done
+                        .take()
+                        .map(|st0| (st0, self.drives[u].pcn))
+                });
                 self.int = self.drives.iter().any(|d| d.done.is_some());
                 self.phase = Phase::Result(found.map_or(vec![0x80], |(st0, pcn)| vec![st0, pcn]));
             }
@@ -426,7 +447,11 @@ impl Fdc {
                     run.stage = Stage::Search(Some(0));
                 } else {
                     // HLT counts 2 ms steps and only when the head was up
-                    let settle = if self.loaded.is_some_and(|l| l.0 == unit) { 0 } else { u32::from(self.hlt) * 2000 };
+                    let settle = if self.loaded.is_some_and(|l| l.0 == unit) {
+                        0
+                    } else {
+                        u32::from(self.hlt) * 2000
+                    };
                     self.search(&mut run, settle);
                 }
                 self.phase = Phase::Execute(Box::new(run));
@@ -440,17 +465,23 @@ impl Fdc {
 
     fn sectors(&self, run: &Run) -> &[Sector] {
         let u = usize::from(run.unit);
-        self.disks[u]
-            .as_ref()
-            .map_or(&[], |f| f.track(usize::from(self.drives[u].cylinder), usize::from(run.head)))
+        self.disks[u].as_ref().map_or(&[], |f| {
+            f.track(usize::from(self.drives[u].cylinder), usize::from(run.head))
+        })
     }
 
     /// Microseconds from the index hole to the ID field of sector `index`.
     fn id_at(sectors: &[Sector], index: usize) -> u32 {
         let track = TURN_US / BYTE_US;
-        let used: u32 = sectors.iter().map(|s| s.data.len() as u32 + ID_TO_DATA + CRC).sum();
+        let used: u32 = sectors
+            .iter()
+            .map(|s| s.data.len() as u32 + ID_TO_DATA + CRC)
+            .sum();
         let gap = track.saturating_sub(GAP_INDEX + used) / (sectors.len() as u32 + 1);
-        let before: u32 = sectors[..index].iter().map(|s| s.data.len() as u32 + ID_TO_DATA + CRC + gap).sum();
+        let before: u32 = sectors[..index]
+            .iter()
+            .map(|s| s.data.len() as u32 + ID_TO_DATA + CRC + gap)
+            .sum();
         (GAP_INDEX + before) * BYTE_US % TURN_US
     }
 
@@ -461,8 +492,12 @@ impl Fdc {
         let wait = |index: usize| delay + (Self::id_at(sectors, index) + TURN_US - from) % TURN_US;
         let found = match run.kind {
             Kind::ReadId => (0..sectors.len()).min_by_key(|&i| wait(i)),
-            Kind::ReadTrack => (usize::from(run.index) < sectors.len()).then_some(usize::from(run.index)),
-            _ => sectors.iter().position(|s| (s.c, s.h, s.r, s.n) == (run.c, run.h, run.r, run.n)),
+            Kind::ReadTrack => {
+                (usize::from(run.index) < sectors.len()).then_some(usize::from(run.index))
+            }
+            _ => sectors
+                .iter()
+                .position(|s| (s.c, s.h, s.r, s.n) == (run.c, run.h, run.r, run.n)),
         };
         run.stage = Stage::Search(found.map(|i| i as u8));
         run.timer = match found {
@@ -480,7 +515,11 @@ impl Fdc {
             Phase::Execute(run) => Some(run.timer),
             _ => None,
         };
-        self.drives.iter().filter_map(|d| d.target.map(|t| t.1)).chain(run).min()
+        self.drives
+            .iter()
+            .filter_map(|d| d.target.map(|t| t.1))
+            .chain(run)
+            .min()
     }
 
     pub fn tick(&mut self, mut us: u32) {
@@ -500,7 +539,9 @@ impl Fdc {
             if let Phase::Execute(run) = &mut self.phase {
                 run.timer = run.timer.saturating_sub(step);
                 if run.timer == 0 {
-                    let Phase::Execute(run) = std::mem::take(&mut self.phase) else { continue };
+                    let Phase::Execute(run) = std::mem::take(&mut self.phase) else {
+                        continue;
+                    };
                     self.advance(*run);
                 }
             }
@@ -510,7 +551,9 @@ impl Fdc {
     fn tick_seek(&mut self, u: usize, step: u32) {
         let step_us = self.step_us();
         let d = &mut self.drives[u];
-        let Some((target, left)) = &mut d.target else { return };
+        let Some((target, left)) = &mut d.target else {
+            return;
+        };
         *left = left.saturating_sub(step);
         if *left > 0 {
             return;
@@ -523,7 +566,11 @@ impl Fdc {
         } else if d.pcn != target {
             let up = d.pcn < target;
             d.pcn = if up { d.pcn + 1 } else { d.pcn - 1 };
-            d.cylinder = if up { (d.cylinder + 1).min(x68k_floppy::MAX_CYLINDERS as u8) } else { d.cylinder.saturating_sub(1) };
+            d.cylinder = if up {
+                (d.cylinder + 1).min(x68k_floppy::MAX_CYLINDERS as u8)
+            } else {
+                d.cylinder.saturating_sub(1)
+            };
         }
         if d.pcn == target {
             d.target = None;
@@ -536,7 +583,11 @@ impl Fdc {
     fn advance(&mut self, mut run: Run) {
         match run.stage {
             Stage::Search(None) => {
-                run.st1 |= if self.sectors(&run).is_empty() { ST1_MISSING_MARK } else { ST1_NO_DATA };
+                run.st1 |= if self.sectors(&run).is_empty() {
+                    ST1_MISSING_MARK
+                } else {
+                    ST1_NO_DATA
+                };
                 self.finish(run, ST0_ABNORMAL);
                 return;
             }
@@ -565,8 +616,11 @@ impl Fdc {
                     Kind::Format => {}
                     Kind::Write { .. } => run.buffer = vec![0; sector.data.len()],
                     Kind::Read { .. } | Kind::ReadTrack => {
-                        let Sector { data, bad, deleted, .. } = sector;
-                        let wrong_mark = matches!(run.kind, Kind::Read { deleted: d } if d != deleted);
+                        let Sector {
+                            data, bad, deleted, ..
+                        } = sector;
+                        let wrong_mark =
+                            matches!(run.kind, Kind::Read { deleted: d } if d != deleted);
                         if wrong_mark && run.skip {
                             run.buffer = data;
                             run.timer = run.buffer.len() as u32 * BYTE_US;
@@ -639,7 +693,7 @@ impl Fdc {
                 }
             }
             Kind::Format => {
-                let ids = run.buffer.chunks_exact(4).map(|id| Sector {
+                let ids = run.buffer.as_chunks::<4>().0.iter().map(|id| Sector {
                     c: id[0],
                     h: id[1],
                     r: id[2],
@@ -651,7 +705,10 @@ impl Fdc {
                 // the index hole ends the track: sectors past it are not laid down
                 let fits = (TURN_US / BYTE_US) as usize / (128 << run.n.min(7));
                 let ids: Vec<Sector> = ids.take(fits).collect();
-                if let Some(t) = self.disks[u].as_mut().and_then(|f| f.track_mut(cylinder, usize::from(run.head))) {
+                if let Some(t) = self.disks[u]
+                    .as_mut()
+                    .and_then(|f| f.track_mut(cylinder, usize::from(run.head)))
+                {
                     *t = ids;
                     self.dirty[u] = true;
                 }
@@ -697,7 +754,11 @@ impl Fdc {
 
     fn finish(&mut self, run: Run, st0: u8) {
         // HUT counts 16 ms steps, 0 being the longest time
-        let hut = if self.hut == 0 { 16 } else { u32::from(self.hut) };
+        let hut = if self.hut == 0 {
+            16
+        } else {
+            u32::from(self.hut)
+        };
         self.loaded = Some((run.unit, hut * 16_000));
         self.drq = false;
         self.int = true;
@@ -718,7 +779,9 @@ mod tests {
     use super::*;
 
     fn disk() -> Floppy {
-        let bytes: Vec<u8> = (0..1_261_568usize).map(|i| (i / 1024 % 251) as u8).collect();
+        let bytes: Vec<u8> = (0..1_261_568usize)
+            .map(|i| (i / 1024 % 251) as u8)
+            .collect();
         Floppy::parse(Some("a.xdf"), &bytes).unwrap()
     }
 
@@ -861,7 +924,12 @@ mod tests {
             }
         }
         assert_eq!(f.disk(0).unwrap().track(0, 0)[7].r, 8);
-        assert!(f.disk(0).unwrap().track(0, 0)[0].data.iter().all(|&b| b == 0xE5));
+        assert!(
+            f.disk(0).unwrap().track(0, 0)[0]
+                .data
+                .iter()
+                .all(|&b| b == 0xE5)
+        );
     }
 
     #[test]
@@ -883,8 +951,14 @@ mod tests {
             n
         };
         f.tick(TURN_US - 1000);
-        assert!(time(&mut f, 1) > TURN_US, "sector 1 passes while the head loads");
-        assert!(time(&mut f, 2) < 25_000, "the next sector is read as it comes");
+        assert!(
+            time(&mut f, 1) > TURN_US,
+            "sector 1 passes while the head loads"
+        );
+        assert!(
+            time(&mut f, 2) < 25_000,
+            "the next sector is read as it comes"
+        );
     }
 
     #[test]

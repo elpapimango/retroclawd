@@ -10,7 +10,10 @@ fn roms() -> Vec<BinaryBlob> {
         key: key.to_string(),
         bytes,
     };
-    vec![blob("rom_ipl", ipl), blob("rom_cg", vec![0; x68000::config::CG_BYTES])]
+    vec![
+        blob("rom_ipl", ipl),
+        blob("rom_cg", vec![0; x68000::config::CG_BYTES]),
+    ]
 }
 
 fn text(key: &str, v: &str) -> NamedValue {
@@ -41,7 +44,9 @@ fn request(id: &str, mut options: Vec<NamedValue>) -> MachineCreateRequest {
 }
 
 fn create(options: Vec<NamedValue>) -> MachineInstanceHandle {
-    adapter_create_instance(request(SHARP_X68000, options)).expect("create").instance
+    adapter_create_instance(request(SHARP_X68000, options))
+        .expect("create")
+        .instance
 }
 
 fn try_call(i: MachineInstanceHandle, command: MachineCommand) -> Result<MachineResponse, String> {
@@ -69,7 +74,12 @@ fn saved(i: MachineInstanceHandle) -> Vec<u8> {
     }
 }
 
-fn attach(i: MachineInstanceHandle, drive: u8, name: &str, bytes: Vec<u8>) -> Result<MachineResponse, String> {
+fn attach(
+    i: MachineInstanceHandle,
+    drive: u8,
+    name: &str,
+    bytes: Vec<u8>,
+) -> Result<MachineResponse, String> {
     try_call(
         i,
         MachineCommand::AttachMedia {
@@ -103,7 +113,12 @@ fn both_machines_have_a_profile_and_only_the_x68000_a_clock_option() {
     assert_eq!(ids, [SHARP_X68000, SHARP_X68030]);
     let has_clock = |p: &MachineProfile| p.options.iter().any(|o| o.key == "clock");
     assert!(has_clock(&profiles[0]) && !has_clock(&profiles[1]));
-    let required: Vec<_> = profiles[0].options.iter().filter(|o| o.required).map(|o| &o.key).collect();
+    let required: Vec<_> = profiles[0]
+        .options
+        .iter()
+        .filter(|o| o.required)
+        .map(|o| &o.key)
+        .collect();
     assert_eq!(required, ["rom_ipl", "rom_cg"]);
 }
 
@@ -125,8 +140,17 @@ fn every_named_key_is_accepted_and_names_are_unique() {
     let i = create(vec![]);
     let mut seen = std::collections::HashSet::new();
     for info in key_names() {
-        assert!(seen.insert(adapter_api::normalize_key_name(&info.name)), "{} twice", info.name);
-        for name in info.aliases.iter().filter(|a| a.len() > 1).chain([&info.name]) {
+        assert!(
+            seen.insert(adapter_api::normalize_key_name(&info.name)),
+            "{} twice",
+            info.name
+        );
+        for name in info
+            .aliases
+            .iter()
+            .filter(|a| a.len() > 1)
+            .chain([&info.name])
+        {
             if keyboard::code(name).is_some() || !info.aliases.contains(name) {
                 key(i, name, true);
                 key(i, name, false);
@@ -193,10 +217,18 @@ fn a_bad_configuration_is_refused_by_name() {
     assert!(err(SHARP_X68000, vec![number("rtc_time", 5)]).contains("1980"));
     let mut short = request(SHARP_X68000, vec![]);
     short.roms[1].bytes.truncate(1000);
-    assert!(adapter_create_instance(short).unwrap_err().contains("1000 bytes"));
+    assert!(
+        adapter_create_instance(short)
+            .unwrap_err()
+            .contains("1000 bytes")
+    );
     let mut none = request(SHARP_X68000, vec![]);
     none.roms.clear();
-    assert!(adapter_create_instance(none).unwrap_err().contains("rom_ipl"));
+    assert!(
+        adapter_create_instance(none)
+            .unwrap_err()
+            .contains("rom_ipl")
+    );
 }
 
 #[test]
@@ -239,7 +271,11 @@ fn a_disk_goes_in_and_comes_out_unchanged() {
     attach(i, 0, "game.xdf", disk.clone()).unwrap();
     assert_eq!(export(i, true), None, "nothing was written");
     assert_eq!(export(i, false), Some(disk));
-    assert!(attach(i, 2, "game.xdf", vec![0; XDF]).unwrap_err().contains("not 2"));
+    assert!(
+        attach(i, 2, "game.xdf", vec![0; XDF])
+            .unwrap_err()
+            .contains("not 2")
+    );
     assert!(attach(i, 1, "game.xdf", vec![0; 100]).is_err());
     let eject = MachineCommand::DetachMedia {
         slot: MediaSlot::Disk { drive: 0 },
@@ -251,15 +287,25 @@ fn a_disk_goes_in_and_comes_out_unchanged() {
 #[test]
 fn a_state_and_a_copy_run_on_as_the_original_does() {
     for id in [SHARP_X68000, SHARP_X68030] {
-        let i = adapter_create_instance(request(id, vec![])).unwrap().instance;
+        let i = adapter_create_instance(request(id, vec![]))
+            .unwrap()
+            .instance;
         let run = |i| (0..20_000).for_each(|_| _ = adapter_step(i));
         run(i);
-        let copy = ADAPTER.clone_instance(i).expect("the adapter copies").expect("copy");
+        let copy = ADAPTER
+            .clone_instance(i)
+            .expect("the adapter copies")
+            .expect("copy");
         let state = saved(i);
         run(i);
         run(copy);
         assert_eq!(saved(copy), saved(i), "{id}: the copy");
-        call(copy, MachineCommand::LoadState { bytes: state.clone() });
+        call(
+            copy,
+            MachineCommand::LoadState {
+                bytes: state.clone(),
+            },
+        );
         run(copy);
         assert_eq!(saved(copy), saved(i), "{id}: the state");
         let mut bad = state;
@@ -289,7 +335,10 @@ fn a_frame_ends_after_the_clocks_the_machine_names() {
         panic!()
     };
     assert_eq!(hz, 10_000_000);
-    assert!(frames.abs_diff(10 * u64::from(clocks)) < 100, "{frames} against ten of {clocks}");
+    assert!(
+        frames.abs_diff(10 * u64::from(clocks)) < 100,
+        "{frames} against ten of {clocks}"
+    );
     let MachineResponse::Frame { width, height, rgb } = call(i, MachineCommand::RenderFrame) else {
         panic!()
     };
@@ -314,9 +363,15 @@ fn the_debugger_reads_and_sets_registers_and_disassembles() {
     };
     let value = |n: &str| r.registers.iter().find(|f| f.name == n).unwrap().value;
     assert_eq!((value("D3"), value("PC")), (0x1234_5678, 0xFF_0010));
-    let DebugResponse::Disassembly(lines) = debug(DebugCommand::GetDisassembly { start: None, lines: 2 }) else {
+    let DebugResponse::Disassembly(lines) = debug(DebugCommand::GetDisassembly {
+        start: None,
+        lines: 2,
+    }) else {
         panic!()
     };
-    assert_eq!((lines[0].text.as_str(), lines[1].address), ("bra.s $ff0010", 0xFF_0012));
+    assert_eq!(
+        (lines[0].text.as_str(), lines[1].address),
+        ("bra.s $ff0010", 0xFF_0012)
+    );
     adapter_destroy_instance(i).unwrap();
 }

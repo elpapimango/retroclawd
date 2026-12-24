@@ -9,7 +9,10 @@ use x68000::machine::Joystick;
 use x68000::{Config, Execution, Model, X68000};
 
 fn num(s: &str) -> u32 {
-    s.strip_prefix("0x").or(s.strip_prefix('$')).map_or_else(|| s.parse().unwrap(), |h| u32::from_str_radix(h, 16).unwrap())
+    s.strip_prefix("0x").or(s.strip_prefix('$')).map_or_else(
+        || s.parse().unwrap(),
+        |h| u32::from_str_radix(h, 16).unwrap(),
+    )
 }
 
 fn main() {
@@ -18,18 +21,30 @@ fn main() {
         args.windows(2)
             .filter(|w| w[0] == name)
             // a drive letter's colon is not a separator
-            .map(|w| w[1].replace(":/", "\u{1}/").replace(":\\", "\u{1}\\").split(':').map(|p| p.replace('\u{1}', ":")).collect())
+            .map(|w| {
+                w[1].replace(":/", "\u{1}/")
+                    .replace(":\\", "\u{1}\\")
+                    .split(':')
+                    .map(|p| p.replace('\u{1}', ":"))
+                    .collect()
+            })
             .collect()
     };
     let one = |name: &str| args.windows(2).find(|w| w[0] == name).map(|w| w[1].clone());
     let flag = |name: &str| args.iter().any(|a| a == name);
-    let file = |name: &str| std::fs::read(one(name).unwrap_or_else(|| panic!("{name} FILE is needed"))).unwrap();
+    let file = |name: &str| {
+        std::fs::read(one(name).unwrap_or_else(|| panic!("{name} FILE is needed"))).unwrap()
+    };
     let x030 = one("--model").as_deref() == Some("030");
     let mut m = X68000::new(Config {
         model: if x030 { Model::X68030 } else { Model::X68000 },
         cpu_hz: one("--hz").map_or(if x030 { 25_000_000 } else { 10_000_000 }, |s| num(&s)),
         ram_mib: one("--ram").map_or(4, |s| num(&s)),
-        execution: if flag("--fast") { Execution::Fast } else { Execution::Accurate },
+        execution: if flag("--fast") {
+            Execution::Fast
+        } else {
+            Execution::Accurate
+        },
         ipl: file("--ipl"),
         cg: file("--cg"),
         sram: one("--sram").map(|p| std::fs::read(p).unwrap()),
@@ -39,7 +54,8 @@ fn main() {
     .unwrap();
     for (unit, name) in ["--disk0", "--disk1"].iter().enumerate() {
         if let Some(p) = one(name) {
-            m.insert_disk(unit, Some(&p), &std::fs::read(&p).unwrap(), false).unwrap();
+            m.insert_disk(unit, Some(&p), &std::fs::read(&p).unwrap(), false)
+                .unwrap();
         }
     }
     let out = one("--out").unwrap_or_else(|| ".".into());
@@ -49,16 +65,27 @@ fn main() {
     #[cfg(feature = "debug")]
     let logs = all("--log");
     let trace = all("--trace").pop();
-    let mut hashes = one("--hashes").map(|p| std::io::BufWriter::new(std::fs::File::create(p).unwrap()));
+    let mut hashes =
+        one("--hashes").map(|p| std::io::BufWriter::new(std::fs::File::create(p).unwrap()));
     let mut wav = Vec::new();
     let start = std::time::Instant::now();
     for f in 1..=frames {
         for k in keys.iter().filter(|k| num(&k[0]) == f) {
-            m.key(x68000::keyboard::code(&k[1]).expect("a key name"), k[2] == "1");
+            m.key(
+                x68000::keyboard::code(&k[1]).expect("a key name"),
+                k[2] == "1",
+            );
         }
         for j in joys.iter().filter(|j| num(&j[0]) == f) {
             let on = |c: char| j.get(1).is_some_and(|s| s.contains(c));
-            let j = Joystick { up: on('u'), down: on('d'), left: on('l'), right: on('r'), a: on('a'), b: on('b') };
+            let j = Joystick {
+                up: on('u'),
+                down: on('d'),
+                left: on('l'),
+                right: on('r'),
+                a: on('a'),
+                b: on('b'),
+            };
             m.joystick(0, j);
         }
         for p in pokes.iter().filter(|p| num(&p[0]) == f) {
@@ -77,7 +104,11 @@ fn main() {
             for _ in 0..num(&t[1]) {
                 let (d, a, sr, pc) = m.registers();
                 let bytes: Vec<u8> = (0..10).map(|i| m.peek(pc + i)).collect();
-                let model = if x030 { m68k::Model::M68030 } else { m68k::Model::M68000 };
+                let model = if x030 {
+                    m68k::Model::M68030
+                } else {
+                    m68k::Model::M68000
+                };
                 let text = m68k::disassemble::disassemble(&bytes, pc, model).0;
                 writeln!(w, "{pc:06X} {sr:04X} {text:32} D {d:08X?} A {a:08X?}").unwrap();
                 m.step();
@@ -86,11 +117,20 @@ fn main() {
         #[cfg(feature = "debug")]
         for l in &logs {
             if num(&l[1]) == f {
-                m.write_log_mut().enable(x68000::machine::LOG_CHIPS, &[l[0].clone()]).unwrap();
+                m.write_log_mut()
+                    .enable(x68000::machine::LOG_CHIPS, &[l[0].clone()])
+                    .unwrap();
             }
             if (num(&l[1])..num(&l[2])).contains(&(f - 1)) {
                 for e in m.write_log_mut().take() {
-                    println!("{} {}:{} {:06X}={:02X}", f - 1, e.line.unwrap(), e.cycle.unwrap(), e.address, e.value);
+                    println!(
+                        "{} {}:{} {:06X}={:02X}",
+                        f - 1,
+                        e.line.unwrap(),
+                        e.cycle.unwrap(),
+                        e.address,
+                        e.value
+                    );
                 }
             }
         }
@@ -107,8 +147,20 @@ fn main() {
         if shots.iter().any(|s| num(&s[0]) == f) {
             let (w, h) = m.frame_size();
             let path = format!("{out}/frame_{f}.png");
-            image::save_buffer(&path, &m.frame_rgb(), w as u32, h as u32, image::ColorType::Rgb8).unwrap();
-            println!("SHOT {f} {w}x{h} {:.3} Hz pc {:06X}{}", f64::from(m.clock_hz()) / f64::from(m.frame_clocks()), m.pc(), if m.halted() { " HALTED" } else { "" });
+            image::save_buffer(
+                &path,
+                &m.frame_rgb(),
+                w as u32,
+                h as u32,
+                image::ColorType::Rgb8,
+            )
+            .unwrap();
+            println!(
+                "SHOT {f} {w}x{h} {:.3} Hz pc {:06X}{}",
+                f64::from(m.clock_hz()) / f64::from(m.frame_clocks()),
+                m.pc(),
+                if m.halted() { " HALTED" } else { "" }
+            );
         }
         for r in mems.iter().filter(|r| num(&r[0]) == f) {
             let bytes: Vec<u8> = (0..num(&r[2])).map(|i| m.peek(num(&r[1]) + i)).collect();
@@ -117,7 +169,10 @@ fn main() {
     }
     if flag("--time") {
         let t = start.elapsed().as_secs_f64();
-        println!("{frames} frames in {t:.2} s: {:.1} a second", f64::from(frames) / t);
+        println!(
+            "{frames} frames in {t:.2} s: {:.1} a second",
+            f64::from(frames) / t
+        );
     }
     if flag("--chips") {
         for (name, fields, raw) in m.chip_dumps() {

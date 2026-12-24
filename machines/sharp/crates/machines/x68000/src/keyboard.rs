@@ -189,9 +189,15 @@ pub const SHIFT: u8 = 0x70;
 /// The code of the key called `name`, here or on a PC, whatever its case.
 #[must_use]
 pub fn code(name: &str) -> Option<u8> {
-    let own = |n: &str| KEYS.iter().find(|k| k.1.eq_ignore_ascii_case(n)).map(|k| k.0);
+    let own = |n: &str| {
+        KEYS.iter()
+            .find(|k| k.1.eq_ignore_ascii_case(n))
+            .map(|k| k.0)
+    };
     own(name).or_else(|| {
-        let alias = ALIASES.iter().find(|(_, pc)| pc.iter().any(|p| p.eq_ignore_ascii_case(name)));
+        let alias = ALIASES
+            .iter()
+            .find(|(_, pc)| pc.iter().any(|p| p.eq_ignore_ascii_case(name)));
         alias.and_then(|(n, _)| own(n))
     })
 }
@@ -271,7 +277,7 @@ impl Keyboard {
     }
 
     /// The next byte for the computer.
-    pub fn next(&mut self) -> Option<u8> {
+    pub fn take(&mut self) -> Option<u8> {
         self.queue.pop_front()
     }
 
@@ -292,23 +298,27 @@ mod tests {
         k.command(0x70);
         k.key(0x1E, true);
         k.key(0x1E, true);
-        assert_eq!((k.next(), k.next()), (Some(0x1E), None));
+        assert_eq!((k.take(), k.take()), (Some(0x1E), None));
         (0..199).for_each(|_| k.tick_ms());
-        assert_eq!(k.next(), None);
+        assert_eq!(k.take(), None);
         k.tick_ms();
-        assert_eq!(k.next(), Some(0x1E));
+        assert_eq!(k.take(), Some(0x1E));
         (0..30).for_each(|_| k.tick_ms());
-        assert_eq!(k.next(), Some(0x1E));
+        assert_eq!(k.take(), Some(0x1E));
         k.key(0x1E, false);
-        assert_eq!(k.next(), Some(0x9E));
+        assert_eq!(k.take(), Some(0x9E));
         (0..1000).for_each(|_| k.tick_ms());
-        assert_eq!(k.next(), None);
+        assert_eq!(k.take(), None);
     }
 
     #[test]
     fn codes_and_names_are_unique() {
         for (i, a) in KEYS.iter().enumerate() {
-            assert!(KEYS[i + 1..].iter().all(|b| a.0 != b.0 && a.1 != b.1), "{}", a.1);
+            assert!(
+                KEYS[i + 1..].iter().all(|b| a.0 != b.0 && a.1 != b.1),
+                "{}",
+                a.1
+            );
         }
         assert_eq!(code("opt.1"), None);
         assert_eq!(code("opt1"), Some(0x72));
@@ -320,8 +330,15 @@ mod tests {
 
     #[test]
     fn every_character_of_a_shifted_key_has_a_name() {
-        for k in KEYS.iter().filter(|k| k.3 != '\0' && !k.3.is_ascii_alphabetic()) {
-            let name = SHIFTED.iter().find(|s| s.1 == k.3).unwrap_or_else(|| panic!("{}", k.3)).0;
+        for k in KEYS
+            .iter()
+            .filter(|k| k.3 != '\0' && !k.3.is_ascii_alphabetic())
+        {
+            let name = SHIFTED
+                .iter()
+                .find(|s| s.1 == k.3)
+                .unwrap_or_else(|| panic!("{}", k.3))
+                .0;
             assert_eq!(shifted(name), Some(k.0));
             assert_eq!(code(name), None, "{name} is a key of its own");
         }

@@ -329,8 +329,7 @@ impl Rtc {
         now: u64,
         clock_hz: u64,
     ) -> u32 {
-        let reg_at =
-            |a: u32| -> Option<usize> { (a & 1 == 1).then_some((a >> 1 & 15) as usize) };
+        let reg_at = |a: u32| -> Option<usize> { (a & 1 == 1).then_some((a >> 1 & 15) as usize) };
         if word {
             // The even byte reads open; the odd byte is the register.
             let odd = addr + 1;

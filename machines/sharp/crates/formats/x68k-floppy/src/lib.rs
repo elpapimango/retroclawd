@@ -157,7 +157,8 @@ impl Floppy {
             return Err("the DIM image is shorter than its header".into());
         }
         let media = data[0];
-        let g = dim_geometry(media).ok_or_else(|| format!("DIM medium type {media} is not known"))?;
+        let g =
+            dim_geometry(media).ok_or_else(|| format!("DIM medium type {media} is not known"))?;
         let mut f = Self::unformatted();
         f.format = Format::Dim;
         f.header = data[..DIM_HEADER].to_vec();
@@ -193,7 +194,7 @@ impl Floppy {
         f.write_protected = data[0x1A] != 0;
         // tracks that overlap could make a small file a huge disk
         let mut total = 0;
-        for t in 0..D88_TRACKS {
+        for (t, place) in f.tracks.iter_mut().enumerate().take(D88_TRACKS) {
             let mut at = long(0x20 + 4 * t).unwrap_or(0);
             if at == 0 {
                 continue;
@@ -228,7 +229,7 @@ impl Floppy {
                 at += 16 + size;
                 left -= 1;
             }
-            f.tracks[t] = track;
+            *place = track;
         }
         Ok(f)
     }
@@ -241,12 +242,16 @@ impl Floppy {
             Format::Dim => self.header.len() == DIM_HEADER,
             Format::D88 => self.header.len() == 0x20,
         };
-        header && self.tracks.len() == 2 * MAX_CYLINDERS && self.tracks.iter().all(|t| t.len() <= MAX_SECTORS)
+        header
+            && self.tracks.len() == 2 * MAX_CYLINDERS
+            && self.tracks.iter().all(|t| t.len() <= MAX_SECTORS)
     }
 
     #[must_use]
     pub fn track(&self, cylinder: usize, head: usize) -> &[Sector] {
-        self.tracks.get(cylinder * 2 + head).map_or(&[], Vec::as_slice)
+        self.tracks
+            .get(cylinder * 2 + head)
+            .map_or(&[], Vec::as_slice)
     }
 
     pub fn track_mut(&mut self, cylinder: usize, head: usize) -> Option<&mut Vec<Sector>> {
@@ -283,7 +288,10 @@ impl Floppy {
 
     fn to_plain(&self) -> Result<Vec<u8>, String> {
         let first = self.tracks.iter().flatten().next();
-        let media = match (first.map(|s| s.n), self.tracks.iter().map(Vec::len).max().unwrap_or(0)) {
+        let media = match (
+            first.map(|s| s.n),
+            self.tracks.iter().map(Vec::len).max().unwrap_or(0),
+        ) {
             (Some(3), 9) => 1,
             (Some(2), 15) => 2,
             (Some(2), 18) => 9,
@@ -324,7 +332,11 @@ impl Floppy {
             for s in track {
                 out.extend_from_slice(&[s.c, s.h, s.r, s.n]);
                 out.extend_from_slice(&(track.len() as u16).to_le_bytes());
-                out.extend_from_slice(&[0, if s.deleted { 0x10 } else { 0 }, if s.bad { 0xB0 } else { 0 }]);
+                out.extend_from_slice(&[
+                    0,
+                    if s.deleted { 0x10 } else { 0 },
+                    if s.bad { 0xB0 } else { 0 },
+                ]);
                 out.extend_from_slice(&[0; 5]);
                 out.extend_from_slice(&(s.data.len() as u16).to_le_bytes());
                 out.extend_from_slice(&s.data);
@@ -344,7 +356,11 @@ mod tests {
     fn damaged_images_are_refused_in_words() {
         let mut dim = vec![0u8; DIM_SIGNATURE_AT + 13];
         dim[DIM_SIGNATURE_AT..].copy_from_slice(DIM_SIGNATURE);
-        assert!(Floppy::parse(Some("x.dim"), &dim).unwrap_err().contains("shorter"));
+        assert!(
+            Floppy::parse(Some("x.dim"), &dim)
+                .unwrap_err()
+                .contains("shorter")
+        );
         // every track of a D88 at the same place, with one sector of nearly the whole file
         let mut d88 = vec![0u8; D88_HEADER + 16 + 0xF000];
         for t in 0..D88_TRACKS {
@@ -352,11 +368,17 @@ mod tests {
         }
         d88[D88_HEADER + 4] = 1;
         d88[D88_HEADER + 14..][..2].copy_from_slice(&0xF000u16.to_le_bytes());
-        assert!(Floppy::parse(Some("x.d88"), &d88).unwrap_err().contains("overlap"));
+        assert!(
+            Floppy::parse(Some("x.d88"), &d88)
+                .unwrap_err()
+                .contains("overlap")
+        );
     }
 
     fn xdf() -> Vec<u8> {
-        (0..1_261_568usize).map(|i| (i / 1024 % 251) as u8).collect()
+        (0..1_261_568usize)
+            .map(|i| (i / 1024 % 251) as u8)
+            .collect()
     }
 
     fn dim(tracks: usize) -> Vec<u8> {
@@ -410,10 +432,26 @@ mod tests {
 
     #[test]
     fn damaged_files_are_refused_in_words() {
-        assert!(Floppy::parse(Some("a.xdf"), &[0; 1000]).unwrap_err().contains("1000 bytes"));
-        assert!(Floppy::parse(Some("a.dim"), &[0; 1000]).unwrap_err().contains("DIFC"));
-        assert!(Floppy::parse(Some("a.dim"), &dim(154)[..5000]).unwrap_err().contains("cut short"));
-        assert!(Floppy::parse(Some("a.d88"), &[1; 0x300]).unwrap_err().contains("cut short"));
+        assert!(
+            Floppy::parse(Some("a.xdf"), &[0; 1000])
+                .unwrap_err()
+                .contains("1000 bytes")
+        );
+        assert!(
+            Floppy::parse(Some("a.dim"), &[0; 1000])
+                .unwrap_err()
+                .contains("DIFC")
+        );
+        assert!(
+            Floppy::parse(Some("a.dim"), &dim(154)[..5000])
+                .unwrap_err()
+                .contains("cut short")
+        );
+        assert!(
+            Floppy::parse(Some("a.d88"), &[1; 0x300])
+                .unwrap_err()
+                .contains("cut short")
+        );
         let mut d = dim(154);
         d[0] = 77;
         assert!(Floppy::parse(None, &d).unwrap_err().contains("77"));

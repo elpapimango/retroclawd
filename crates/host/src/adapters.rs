@@ -10,6 +10,7 @@ use adapter_api::MachineAdapter;
         feature = "commodore",
         feature = "atari",
         feature = "amiga",
+        feature = "sharp",
         feature = "sega",
         feature = "nec",
         feature = "nintendo"
@@ -25,7 +26,8 @@ compile_error!(
         feature = "amstrad",
         feature = "commodore",
         feature = "atari",
-        feature = "amiga"
+        feature = "amiga",
+        feature = "sharp"
     )
 ))]
 compile_error!(
@@ -130,6 +132,8 @@ pub fn all() -> Vec<&'static dyn MachineAdapter> {
     }
     #[cfg(feature = "amiga")]
     adapters.push(amiga_adapter_impl::adapter());
+    #[cfg(feature = "sharp")]
+    adapters.push(x68000_adapter_impl::adapter());
     #[cfg(feature = "snk")]
     adapters.push(neogeo_adapter_impl::adapter());
     #[cfg(feature = "sega")]
@@ -175,6 +179,11 @@ pub fn firmware_manifests() -> Vec<(&'static str, &'static str)> {
     manifests.push((
         "machines/amiga/firmware.toml",
         include_str!("../../../machines/amiga/firmware.toml"),
+    ));
+    #[cfg(feature = "sharp")]
+    manifests.push((
+        "machines/sharp/firmware.toml",
+        include_str!("../../../machines/sharp/firmware.toml"),
     ));
     #[cfg(feature = "snk")]
     manifests.push((

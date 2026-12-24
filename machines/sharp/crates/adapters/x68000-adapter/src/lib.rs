@@ -67,7 +67,10 @@ impl InstanceRecord {
         };
         match write() {
             Ok(()) => *last = now.to_vec(),
-            Err(e) => eprintln!("x68000: cannot save the battery-backed memory to {}: {e}", path.display()),
+            Err(e) => eprintln!(
+                "x68000: cannot save the battery-backed memory to {}: {e}",
+                path.display()
+            ),
         }
     }
 
@@ -92,7 +95,9 @@ impl InstanceRecord {
             }
             return Ok(());
         }
-        let place = keyboard::SHIFTED.iter().position(|s| s.0.eq_ignore_ascii_case(name));
+        let place = keyboard::SHIFTED
+            .iter()
+            .position(|s| s.0.eq_ignore_ascii_case(name));
         let (Some(place), Some(code)) = (place, keyboard::shifted(name)) else {
             return Err(format!("unknown key name \"{name}\" (see --list-keys)"));
         };
@@ -143,7 +148,10 @@ fn joystick_control(name: &str) -> Option<(usize, Control)> {
         _ => return None,
     };
     let rest = name.get(4..)?;
-    JOYSTICK.iter().find(|(n, _)| n.eq_ignore_ascii_case(rest)).map(|(_, c)| (port, *c))
+    JOYSTICK
+        .iter()
+        .find(|(n, _)| n.eq_ignore_ascii_case(rest))
+        .map(|(_, c)| (port, *c))
 }
 
 struct AdapterState {
@@ -170,7 +178,9 @@ fn state() -> &'static Mutex<AdapterState> {
 }
 
 fn lock() -> Result<std::sync::MutexGuard<'static, AdapterState>, String> {
-    state().lock().map_err(|_| "adapter state mutex poisoned".to_string())
+    state()
+        .lock()
+        .map_err(|_| "adapter state mutex poisoned".to_string())
 }
 
 fn model_of(id: &str) -> Option<Model> {
@@ -190,7 +200,12 @@ fn id_of(model: Model) -> &'static str {
     }
 }
 
-fn option(key: &str, kind: MachineOptionKind, default: Option<DebugValue>, description: &str) -> MachineOptionInfo {
+fn option(
+    key: &str,
+    kind: MachineOptionKind,
+    default: Option<DebugValue>,
+    description: &str,
+) -> MachineOptionInfo {
     MachineOptionInfo {
         key: key.to_string(),
         flag: key.replace('_', "-"),
@@ -208,8 +223,18 @@ fn default_sram(model: Model) -> PathBuf {
 
 fn profile_for(model: Model) -> MachineProfile {
     let mut options = vec![
-        option("rom_ipl", MachineOptionKind::File, None, "IPL and IOCS ROM (128 KiB)"),
-        option("rom_cg", MachineOptionKind::File, None, "Character generator ROM (768 KiB)"),
+        option(
+            "rom_ipl",
+            MachineOptionKind::File,
+            None,
+            "IPL and IOCS ROM (128 KiB)",
+        ),
+        option(
+            "rom_cg",
+            MachineOptionKind::File,
+            None,
+            "Character generator ROM (768 KiB)",
+        ),
         option(
             "ram",
             MachineOptionKind::Int {
@@ -282,13 +307,17 @@ fn profile_for(model: Model) -> MachineProfile {
         options,
         key_names: key_names(),
         axis_names: Vec::new(),
+        typing_ms: None,
         cpus: Vec::new(),
     }
 }
 
 fn key_names() -> Vec<MachineKeyInfo> {
     let keys = keyboard::KEYS.iter().map(|&(_, name, plain, _)| {
-        let pc = keyboard::ALIASES.iter().find(|a| a.0 == name).map_or(&[][..], |a| a.1);
+        let pc = keyboard::ALIASES
+            .iter()
+            .find(|a| a.0 == name)
+            .map_or(&[][..], |a| a.1);
         let info = MachineKeyInfo::with_aliases(name, pc);
         // letters and digits are known by their names, and Tab and Return by the host
         if plain.is_ascii_alphanumeric() || plain.is_ascii_control() {
@@ -300,7 +329,11 @@ fn key_names() -> Vec<MachineKeyInfo> {
     let shifted = keyboard::SHIFTED
         .iter()
         .map(|(name, c)| MachineKeyInfo::new(name).with_chars(&c.to_string()));
-    let sticks = (1..=2).flat_map(|p| JOYSTICK.iter().map(move |(n, _)| MachineKeyInfo::new(&format!("Joy{p}{n}"))));
+    let sticks = (1..=2).flat_map(|p| {
+        JOYSTICK
+            .iter()
+            .map(move |(n, _)| MachineKeyInfo::new(&format!("Joy{p}{n}")))
+    });
     keys.chain(shifted)
         .chain(sticks)
         .chain([MachineKeyInfo::new(INTERRUPT)])
@@ -316,7 +349,9 @@ fn metadata_for(m: &X68000) -> MachineMetadata {
             Model::X68030 => "X68030 (68EC030, 25 MHz)".to_string(),
         }),
         region: None,
-        notes: vec!["Runs Human68k and boots floppy disks (XDF, DIM, D88); no hard disk".to_string()],
+        notes: vec![
+            "Runs Human68k and boots floppy disks (XDF, DIM, D88); no hard disk".to_string(),
+        ],
         frame_rate: (m.clock_hz(), m.frame_clocks()),
         ..MachineMetadata::default()
     }
@@ -362,7 +397,8 @@ fn settings_from(req: &MachineCreateRequest) -> Result<Settings, String> {
     for NamedValue { key, value } in &req.options {
         match (key.as_str(), value) {
             ("ram", DebugValue::U64(v)) => {
-                cfg.ram_mib = u32::try_from(*v).map_err(|_| format!("option \"ram\": {v} is too much"))?;
+                cfg.ram_mib =
+                    u32::try_from(*v).map_err(|_| format!("option \"ram\": {v} is too much"))?;
             }
             ("clock", DebugValue::U64(10)) => cfg.cpu_hz = 10_000_000,
             ("clock", DebugValue::U64(16)) => cfg.cpu_hz = 16_666_667,
@@ -371,9 +407,9 @@ fn settings_from(req: &MachineCreateRequest) -> Result<Settings, String> {
             }
             ("write_protect", DebugValue::Bool(v)) => write_protect = *v,
             ("rtc_time", DebugValue::U64(v)) => {
-                cfg.rtc_time = v
-                    .checked_sub(RTC_EPOCH)
-                    .ok_or_else(|| format!("option \"rtc_time\": {v} is before 1980, where the clock starts"))?;
+                cfg.rtc_time = v.checked_sub(RTC_EPOCH).ok_or_else(|| {
+                    format!("option \"rtc_time\": {v} is before 1980, where the clock starts")
+                })?;
             }
             ("ram" | "clock" | "sram_file" | "write_protect" | "rtc_time", other) => {
                 return Err(format!("option \"{key}\": not {other:?}"));
@@ -417,7 +453,9 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
 }
 
 fn read_memory(m: &X68000, address: u64, len: u32) -> Vec<u8> {
-    (0..u64::from(len)).map(|o| m.peek((address + o) as u32)).collect()
+    (0..u64::from(len))
+        .map(|o| m.peek((address + o) as u32))
+        .collect()
 }
 
 fn write_memory(m: &mut X68000, address: u64, bytes: &[u8]) -> u32 {
@@ -454,15 +492,22 @@ fn stopped(m: &X68000) -> bool {
     m.halted() || m.powered_off()
 }
 
-fn handle_machine_command(record: &mut InstanceRecord, command: MachineCommand) -> Result<MachineResponse, String> {
+fn handle_machine_command(
+    record: &mut InstanceRecord,
+    command: MachineCommand,
+) -> Result<MachineResponse, String> {
     let m = &mut record.machine;
     match command {
         MachineCommand::GetClockHz => Ok(MachineResponse::ClockHz(u64::from(m.clock_hz()))),
         MachineCommand::GetFrameHz => {
             let clocks = m.frame_clocks();
-            Ok(MachineResponse::FrameHz(u64::from((m.clock_hz() + clocks / 2) / clocks)))
+            Ok(MachineResponse::FrameHz(u64::from(
+                (m.clock_hz() + clocks / 2) / clocks,
+            )))
         }
-        MachineCommand::GetFrameRate => Ok(MachineResponse::FrameRate(m.clock_hz(), m.frame_clocks())),
+        MachineCommand::GetFrameRate => {
+            Ok(MachineResponse::FrameRate(m.clock_hz(), m.frame_clocks()))
+        }
         MachineCommand::Step => {
             let cycles = m.step();
             Ok(MachineResponse::Step(StepResult {
@@ -481,10 +526,13 @@ fn handle_machine_command(record: &mut InstanceRecord, command: MachineCommand) 
             m.power_cycle();
             Ok(MachineResponse::Ack)
         }
-        MachineCommand::ReadMemory { address, len, .. } => Ok(MachineResponse::Memory(read_memory(m, address, len))),
-        MachineCommand::WriteMemory { address, bytes, .. } | MachineCommand::LoadBytes { address, bytes } => {
-            Ok(MachineResponse::BytesWritten(write_memory(m, address, &bytes)))
+        MachineCommand::ReadMemory { address, len, .. } => {
+            Ok(MachineResponse::Memory(read_memory(m, address, len)))
         }
+        MachineCommand::WriteMemory { address, bytes, .. }
+        | MachineCommand::LoadBytes { address, bytes } => Ok(MachineResponse::BytesWritten(
+            write_memory(m, address, &bytes),
+        )),
         MachineCommand::RenderFrame => {
             let (width, height) = m.frame_size();
             Ok(MachineResponse::Frame {
@@ -496,9 +544,15 @@ fn handle_machine_command(record: &mut InstanceRecord, command: MachineCommand) 
         MachineCommand::DrainAudio => Ok(MachineResponse::AudioPcm {
             channels: 2,
             sample_rate: machine::AUDIO_SAMPLE_RATE,
-            samples: m.drain_audio().into_iter().map(|v| f32::from(v) / 32768.0).collect(),
+            samples: m
+                .drain_audio()
+                .into_iter()
+                .map(|v| f32::from(v) / 32768.0)
+                .collect(),
         }),
-        MachineCommand::KeyEvent { key, pressed } => record.key(&key, pressed).map(|()| MachineResponse::Ack),
+        MachineCommand::KeyEvent { key, pressed } => {
+            record.key(&key, pressed).map(|()| MachineResponse::Ack)
+        }
         MachineCommand::MouseMotion { dx, dy } => {
             m.mouse_move(dx as i32, dy as i32);
             Ok(MachineResponse::Ack)
@@ -519,17 +573,21 @@ fn handle_machine_command(record: &mut InstanceRecord, command: MachineCommand) 
         MachineCommand::GetMediaSnapshot => Ok(MachineResponse::MediaSnapshot(media(m))),
         #[cfg(feature = "debug")]
         MachineCommand::Debug(c) => handle_debug_command(record, c).map(MachineResponse::Debug),
+        // the host's frame interrupt is for machines without a video chip of their own; the front switch is a key
         MachineCommand::RequestInterrupt => {
-            m.interrupt_switch();
-            Ok(MachineResponse::Ack)
+            Err("unsupported: the video controller makes the interrupts".to_string())
         }
-        MachineCommand::WriteIo { .. } => Err("unsupported: the 68000 has no I/O port space".to_string()),
+        MachineCommand::WriteIo { .. } => {
+            Err("unsupported: the 68000 has no I/O port space".to_string())
+        }
         MachineCommand::SaveState => Ok(MachineResponse::StateBlob(m.save_state())),
         MachineCommand::LoadState { bytes } => {
             m.load_state(&bytes).map_err(|e| e.to_string())?;
             Ok(MachineResponse::Ack)
         }
-        MachineCommand::SaveSnapshot { .. } => Err("unsupported: this machine has no snapshot format".to_string()),
+        MachineCommand::SaveSnapshot { .. } => {
+            Err("unsupported: this machine has no snapshot format".to_string())
+        }
         MachineCommand::AttachMedia {
             slot: MediaSlot::Disk { drive },
             bytes,
@@ -553,7 +611,10 @@ fn handle_machine_command(record: &mut InstanceRecord, command: MachineCommand) 
         MachineCommand::AttachMedia { .. } | MachineCommand::DetachMedia { .. } => {
             Err("unsupported: the X68000 takes floppy disks only (.xdf, .dim, .d88)".to_string())
         }
-        MachineCommand::ExportDisk { drive, only_if_modified } => {
+        MachineCommand::ExportDisk {
+            drive,
+            only_if_modified,
+        } => {
             let unit = unit(drive)?;
             let image = if only_if_modified && !m.disk_dirty(unit) {
                 None
@@ -569,9 +630,9 @@ fn handle_machine_command(record: &mut InstanceRecord, command: MachineCommand) 
         MachineCommand::ExportTape { .. }
         | MachineCommand::Freeze
         | MachineCommand::ExportCartridge
-        | MachineCommand::ExportPrinter => {
-            Err("unsupported: the X68000 has no tape, freezer, cartridge or printer here".to_string())
-        }
+        | MachineCommand::ExportPrinter => Err(
+            "unsupported: the X68000 has no tape, freezer, cartridge or printer here".to_string(),
+        ),
     }
 }
 
@@ -584,28 +645,39 @@ fn registers(m: &X68000) -> RegisterSnapshot {
         value: u64::from(value),
         width_bits,
     };
-    let bank = |letter: char, v: [u32; 8]| (0..8).map(move |i| field(format!("{letter}{i}"), v[i], 32));
+    let bank =
+        |letter: char, v: [u32; 8]| (0..8).map(move |i| field(format!("{letter}{i}"), v[i], 32));
     RegisterSnapshot {
         cpu_family: CpuFamily::M68k,
         registers: bank('D', d)
             .chain(bank('A', a))
-            .chain([field("SR".to_string(), u32::from(sr), 16), field("PC".to_string(), pc, 32)])
+            .chain([
+                field("SR".to_string(), u32::from(sr), 16),
+                field("PC".to_string(), pc, 32),
+            ])
             .collect(),
         flags: Vec::new(),
     }
 }
 
 #[cfg(feature = "debug")]
-fn handle_debug_command(record: &mut InstanceRecord, command: DebugCommand) -> Result<DebugResponse, String> {
+fn handle_debug_command(
+    record: &mut InstanceRecord,
+    command: DebugCommand,
+) -> Result<DebugResponse, String> {
     let m = &mut record.machine;
     match command {
         DebugCommand::SetWriteLog { chips } => {
-            m.write_log_mut().enable(x68000::machine::LOG_CHIPS, &chips)?;
+            m.write_log_mut()
+                .enable(x68000::machine::LOG_CHIPS, &chips)?;
             Ok(DebugResponse::Ack)
         }
         DebugCommand::TakeWriteLog => Ok(DebugResponse::WriteLog(m.write_log_mut().take())),
         DebugCommand::WriteLogChips => Ok(DebugResponse::Names(
-            x68000::machine::LOG_CHIPS.iter().map(ToString::to_string).collect(),
+            x68000::machine::LOG_CHIPS
+                .iter()
+                .map(ToString::to_string)
+                .collect(),
         )),
         // the host stops calling `step` while it is paused
         DebugCommand::Pause | DebugCommand::Resume => Ok(DebugResponse::Ack),
@@ -633,15 +705,21 @@ fn handle_debug_command(record: &mut InstanceRecord, command: DebugCommand) -> R
             if m.set_register(&name, value as u32) {
                 Ok(DebugResponse::Ack)
             } else {
-                Err(format!("register {name} cannot be set (D0-D7, A0-A7 and PC can)"))
+                Err(format!(
+                    "register {name} cannot be set (D0-D7, A0-A7 and PC can)"
+                ))
             }
         }
-        DebugCommand::GetAddressSpaces => Ok(DebugResponse::AddressSpaces(vec![AddressSpaceInfo {
-            name: "main".to_string(),
-            addr_width_bits: 24,
-            bank_context: Vec::new(),
-        }])),
-        DebugCommand::ReadMemory { address, len, .. } => Ok(DebugResponse::Memory(read_memory(m, address, len))),
+        DebugCommand::GetAddressSpaces => {
+            Ok(DebugResponse::AddressSpaces(vec![AddressSpaceInfo {
+                name: "main".to_string(),
+                addr_width_bits: 24,
+                bank_context: Vec::new(),
+            }]))
+        }
+        DebugCommand::ReadMemory { address, len, .. } => {
+            Ok(DebugResponse::Memory(read_memory(m, address, len)))
+        }
         DebugCommand::WriteMemory { address, bytes, .. } => {
             write_memory(m, address, &bytes);
             Ok(DebugResponse::Ack)
@@ -659,7 +737,11 @@ fn handle_debug_command(record: &mut InstanceRecord, command: DebugCommand) -> R
                 let (text, len) = m68k::disassemble::disassemble(&bytes, address as u32, model);
                 bytes.truncate(len.max(2));
                 let next = address + bytes.len() as u64;
-                out.push(DisassemblyLine { address, bytes, text });
+                out.push(DisassemblyLine {
+                    address,
+                    bytes,
+                    text,
+                });
                 address = next;
             }
             Ok(DebugResponse::Disassembly(out))
@@ -682,7 +764,9 @@ fn handle_debug_command(record: &mut InstanceRecord, command: DebugCommand) -> R
             if cpu == "main" {
                 handle_debug_command(record, *command)
             } else {
-                Err(format!("unknown cpu \"{cpu}\" (this machine has only \"main\")"))
+                Err(format!(
+                    "unknown cpu \"{cpu}\" (this machine has only \"main\")"
+                ))
             }
         }
         DebugCommand::GetMachineMetadata => Ok(DebugResponse::MachineMetadata(metadata_for(m))),
@@ -732,7 +816,9 @@ fn adapter_step_frame(i: MachineInstanceHandle) -> (u32, bool) {
         return (4, false);
     }
     adapter_api::guard::guarded("step", (4, false), || {
-        let Ok(mut st) = lock() else { return (0, false) };
+        let Ok(mut st) = lock() else {
+            return (0, false);
+        };
         // a stopped machine still advances the host's clock, so that a stalled run is not a busy loop
         st.instances.get_mut(&i).map_or((0, false), |r| {
             let clocks = r.machine.step().max(4);
@@ -748,18 +834,26 @@ fn adapter_step(i: MachineInstanceHandle) -> u32 {
 fn adapter_halted(i: MachineInstanceHandle) -> bool {
     adapter_api::guard::has_crashed()
         || adapter_api::guard::guarded("halted", true, || {
-            lock().map_or(true, |st| st.instances.get(&i).is_none_or(|r| stopped(&r.machine)))
+            lock().map_or(true, |st| {
+                st.instances.get(&i).is_none_or(|r| stopped(&r.machine))
+            })
         })
 }
 
 fn adapter_pc(i: MachineInstanceHandle) -> u64 {
     adapter_api::guard::guarded("pc", 0, || {
-        lock().map_or(0, |st| st.instances.get(&i).map_or(0, |r| u64::from(r.machine.pc())))
+        lock().map_or(0, |st| {
+            st.instances
+                .get(&i)
+                .map_or(0, |r| u64::from(r.machine.pc()))
+        })
     })
 }
 
 /// A copy for run-ahead. It owns no file: the battery-backed one stays with the original.
-fn adapter_clone_instance(i: MachineInstanceHandle) -> Option<Result<MachineInstanceHandle, String>> {
+fn adapter_clone_instance(
+    i: MachineInstanceHandle,
+) -> Option<Result<MachineInstanceHandle, String>> {
     let mut st = lock().ok()?;
     let record = st.instances.get(&i)?;
     let copy = InstanceRecord {

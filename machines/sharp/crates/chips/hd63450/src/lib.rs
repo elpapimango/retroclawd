@@ -37,12 +37,16 @@ const ERR_ABORT: u8 = 0x11;
 const CYCLE: u32 = 4;
 const OVERHEAD: u32 = 2;
 
+/// Nothing answered at the address.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BusError;
+
 /// The bus as the controller drives it, with the function code of the register set (MFC, DFC, BFC). `Err` is a bus error.
 pub trait DmaBus {
-    fn read8(&mut self, addr: u32, fc: u8) -> Result<u8, ()>;
-    fn write8(&mut self, addr: u32, fc: u8, v: u8) -> Result<(), ()>;
-    fn read16(&mut self, addr: u32, fc: u8) -> Result<u16, ()>;
-    fn write16(&mut self, addr: u32, fc: u8, v: u16) -> Result<(), ()>;
+    fn read8(&mut self, addr: u32, fc: u8) -> Result<u8, BusError>;
+    fn write8(&mut self, addr: u32, fc: u8, v: u8) -> Result<(), BusError>;
+    fn read16(&mut self, addr: u32, fc: u8) -> Result<u16, BusError>;
+    fn write16(&mut self, addr: u32, fc: u8, v: u16) -> Result<(), BusError>;
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
@@ -235,7 +239,11 @@ impl Dmac {
             .min_by_key(|&n| (self.ch[n].cpr, n))
             .map(|n| {
                 let limited = self.ch[n].ocr & 3 == 0;
-                let rate = if limited { Auto::Limited(2 << (self.gcr & 3)) } else { Auto::Maximum };
+                let rate = if limited {
+                    Auto::Limited(2 << (self.gcr & 3))
+                } else {
+                    Auto::Maximum
+                };
                 (n, rate)
             })
     }
@@ -327,7 +335,10 @@ impl Channel {
         if self.bar & 1 != 0 {
             return Err(0x07);
         }
-        let mut word = |at: u32| bus.read16(at & 0xFF_FFFF, self.bfc).map_err(|()| ERR_BUS_BAR);
+        let mut word = |at: u32| {
+            bus.read16(at & 0xFF_FFFF, self.bfc)
+                .map_err(|_| ERR_BUS_BAR)
+        };
         let a = self.bar;
         self.mar = u32::from(word(a)?) << 16 | u32::from(word(a + 2)?);
         self.mtc = word(a + 4)?;
@@ -337,7 +348,11 @@ impl Channel {
             self.bar = a.wrapping_add(6);
             self.btc = self.btc.wrapping_sub(1);
         }
-        if self.mtc == 0 { Err(ERR_COUNT_MTC) } else { Ok(()) }
+        if self.mtc == 0 {
+            Err(ERR_COUNT_MTC)
+        } else {
+            Ok(())
+        }
     }
 
     /// One operand between memory and device; the bus cycles it took.
@@ -359,33 +374,39 @@ impl Channel {
         let mut bytes = [0u8; 4];
         let mut cycles = 0;
         let len = size as usize;
-        let mut access = |bus: &mut B, bytes: &mut [u8; 4], read: bool, memory: bool| -> Result<(), u8> {
-            let (at, fc, code) = if memory { (mar, self.mfc, ERR_BUS_MAR) } else { (dar, self.dfc, ERR_BUS_DAR) };
-            if size > 1 && (memory || wide) {
-                for i in (0..len).step_by(2) {
-                    let a = at + i as u32;
-                    if read {
-                        let w = bus.read16(a, fc).map_err(|()| code)?;
-                        bytes[i..i + 2].copy_from_slice(&w.to_be_bytes());
-                    } else {
-                        bus.write16(a, fc, u16::from_be_bytes([bytes[i], bytes[i + 1]])).map_err(|()| code)?;
+        let mut access =
+            |bus: &mut B, bytes: &mut [u8; 4], read: bool, memory: bool| -> Result<(), u8> {
+                let (at, fc, code) = if memory {
+                    (mar, self.mfc, ERR_BUS_MAR)
+                } else {
+                    (dar, self.dfc, ERR_BUS_DAR)
+                };
+                if size > 1 && (memory || wide) {
+                    for i in (0..len).step_by(2) {
+                        let a = at + i as u32;
+                        if read {
+                            let w = bus.read16(a, fc).map_err(|_| code)?;
+                            bytes[i..i + 2].copy_from_slice(&w.to_be_bytes());
+                        } else {
+                            bus.write16(a, fc, u16::from_be_bytes([bytes[i], bytes[i + 1]]))
+                                .map_err(|_| code)?;
+                        }
+                        cycles += 1;
                     }
-                    cycles += 1;
-                }
-            } else {
-                // an 8-bit device sits on every other address
-                for (i, b) in bytes.iter_mut().enumerate().take(len) {
-                    let a = at + 2 * i as u32;
-                    if read {
-                        *b = bus.read8(a, fc).map_err(|()| code)?;
-                    } else {
-                        bus.write8(a, fc, *b).map_err(|()| code)?;
+                } else {
+                    // an 8-bit device sits on every other address
+                    for (i, b) in bytes.iter_mut().enumerate().take(len) {
+                        let a = at + 2 * i as u32;
+                        if read {
+                            *b = bus.read8(a, fc).map_err(|_| code)?;
+                        } else {
+                            bus.write8(a, fc, *b).map_err(|_| code)?;
+                        }
+                        cycles += 1;
                     }
-                    cycles += 1;
                 }
-            }
-            Ok(())
-        };
+                Ok(())
+            };
         access(bus, &mut bytes, true, !to_memory)?;
         access(bus, &mut bytes, false, to_memory)?;
         let dev = if wide { size } else { size * 2 };
@@ -438,17 +459,17 @@ mod tests {
 
     struct Ram(Vec<u8>);
     impl DmaBus for Ram {
-        fn read8(&mut self, a: u32, _: u8) -> Result<u8, ()> {
-            self.0.get(a as usize).copied().ok_or(())
+        fn read8(&mut self, a: u32, _: u8) -> Result<u8, BusError> {
+            self.0.get(a as usize).copied().ok_or(BusError)
         }
-        fn write8(&mut self, a: u32, _: u8, v: u8) -> Result<(), ()> {
-            *self.0.get_mut(a as usize).ok_or(())? = v;
+        fn write8(&mut self, a: u32, _: u8, v: u8) -> Result<(), BusError> {
+            *self.0.get_mut(a as usize).ok_or(BusError)? = v;
             Ok(())
         }
-        fn read16(&mut self, a: u32, f: u8) -> Result<u16, ()> {
+        fn read16(&mut self, a: u32, f: u8) -> Result<u16, BusError> {
             Ok(u16::from(self.read8(a, f)?) << 8 | u16::from(self.read8(a + 1, f)?))
         }
-        fn write16(&mut self, a: u32, f: u8, v: u16) -> Result<(), ()> {
+        fn write16(&mut self, a: u32, f: u8, v: u16) -> Result<(), BusError> {
             self.write8(a, f, (v >> 8) as u8)?;
             self.write8(a + 1, f, v as u8)
         }

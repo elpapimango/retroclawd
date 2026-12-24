@@ -29,7 +29,8 @@ fn machine() -> X68000 {
         rtc_time: 0,
     })
     .unwrap();
-    m.insert_disk(0, Some("x.xdf"), &vec![0x5A; 1_261_568], false).unwrap();
+    m.insert_disk(0, Some("x.xdf"), &vec![0x5A; 1_261_568], false)
+        .unwrap();
     (0..3).for_each(|_| m.run_frame());
     m
 }
@@ -48,7 +49,9 @@ fn a_damaged_state_never_panics_or_hangs() {
         .collect();
     assert!(places.len() > 1000, "{} places", places.len());
     std::panic::set_hook(Box::new(|info| eprintln!("{info}")));
-    let seeded = std::env::var("X68K_FUZZ_SEED").ok().and_then(|n| n.parse().ok());
+    let seeded = std::env::var("X68K_FUZZ_SEED")
+        .ok()
+        .and_then(|n| n.parse().ok());
     let mut seed: u32 = seeded.unwrap_or(0x1234_5678);
     let mut random = || {
         seed ^= seed << 13;
@@ -56,13 +59,19 @@ fn a_damaged_state_never_panics_or_hangs() {
         seed ^= seed << 5;
         seed as usize
     };
-    let runs = std::env::var("X68K_FUZZ").ok().and_then(|n| n.parse().ok()).unwrap_or(400);
+    let runs = std::env::var("X68K_FUZZ")
+        .ok()
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(400);
     let mut taken = 0;
     for _ in 0..runs {
         let mut bad = payload.to_vec();
         let mut changes = Vec::new();
         for _ in 0..=random() % 3 {
-            let (at, v) = (places[random() % places.len()], [0, 1, 0x7F, 0x80, 0xFF, random() as u8][random() % 6]);
+            let (at, v) = (
+                places[random() % places.len()],
+                [0, 1, 0x7F, 0x80, 0xFF, random() as u8][random() % 6],
+            );
             bad[at] = v;
             changes.push((at, v));
         }
@@ -72,17 +81,28 @@ fn a_damaged_state_never_panics_or_hangs() {
             let ok = m.load_state(&bytes).is_ok();
             if ok {
                 (0..30_000).for_each(|_| _ = m.step());
-                _ = (m.save_state(), m.frame_rgb(), m.drain_audio(), m.disk_image(0));
+                _ = (
+                    m.save_state(),
+                    m.frame_rgb(),
+                    m.drain_audio(),
+                    m.disk_image(0),
+                );
             }
             ok
         }));
         match ran {
             Ok(ok) => taken += u32::from(ok),
             Err(e) => {
-                let why = e.downcast_ref::<String>().cloned().unwrap_or_else(|| format!("{:?}", e.downcast_ref::<&str>()));
+                let why = e
+                    .downcast_ref::<String>()
+                    .cloned()
+                    .unwrap_or_else(|| format!("{:?}", e.downcast_ref::<&str>()));
                 panic!("changes {changes:?} of {}: {why}", payload.len());
             }
         }
     }
-    assert!(taken > runs / 10, "only {taken} of {runs} were taken: the test tests nothing");
+    assert!(
+        taken > runs / 10,
+        "only {taken} of {runs} were taken: the test tests nothing"
+    );
 }

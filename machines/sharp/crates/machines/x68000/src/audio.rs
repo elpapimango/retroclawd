@@ -8,7 +8,7 @@ const FM_RATE: u32 = 62_500;
 
 /// The levels of the two sources in the mix (fact A3).
 const FM_GAIN: i32 = 128;
-const ADPCM_GAIN: i32 = 8 * 256;
+const ADPCM_GAIN: i32 = 2 * 256;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Mixer {

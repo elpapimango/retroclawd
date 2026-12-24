@@ -6,7 +6,7 @@ it but we have not run with it. Preferred files come first; `region` is the cons
 `rcd firmware check <folder>` tells which of these a folder of yours holds, and `--firmware auto` fetches them from a RomM server.
 The last column is the file's path in the [RetroBIOS](https://github.com/Abdess/retrobios) collection, where one exists.
 
-## Start here: 32 files that run everything we have tested
+## Start here: 36 files that run everything we have tested
 
 One file per machine and option, the preferred and tested one. Variants and regions follow in the per-family tables.
 
@@ -44,6 +44,10 @@ One file per machine and option, the preferred and tested one. Variants and regi
 | nec-pc-engine-cd | rom_syscard | syscard3u.pce | 262144 | `d02611d99921986147c753df14c7349b31d71950` |
 | amiga-500 | rom_kickstart | Kickstart-v1.3-rev34.5-1987-Commodore-A500-A1000-A2000-CDTV.rom | 262144 | `891e9a547772fe0c6c19b610baf8bc4ea7fcb785` |
 | amiga-1200 | rom_kickstart | amiga-os-310-a1200.rom | 524288 | `e21545723fe8374e91342617604f1b3d703094f1` |
+| sharp-x68000 | rom_ipl | iplromxv.dat | 131072 | `e33cdcdb69cd257b0b211ef46e7a8b144637db57` |
+| sharp-x68000 | rom_ipl | iplrom.dat | 131072 | `0ed038ed2133b9f78c6e37256807424e0d927560` |
+| sharp-x68030 | rom_ipl | iplrom30.dat | 131072 | `239e9124568c862c31d9ec0605e32373ea74b86a` |
+| sharp-x68000, sharp-x68030 | rom_cg | cgrom.dat | 786432 | `8d72c5b4d63bb14c5dbdac495244d659aa1498b6` |
 
 Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are verified), ParaDOS (the CPC images carry AMSDOS), the Amiga.
 
@@ -200,3 +204,100 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | altirraos_xl.rom | atari-800xl, atari-65xe, atari-130xe | tested | 16384 | `738b9590a29f424ad2c9d3f9cb1d170de79241f7` |
 | b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72.bin | atari-ste | tested | 262144 | `b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72` |
 | 2e0a0160d14e5340913b330aa7fe817adcf62365.bin | atari-ste | tested | 262144 | `2e0a0160d14e5340913b330aa7fe817adcf62365` |
+
+## sharp
+
+| machines | option | file | region | role | size | SHA-1 | SHA-256 | status | RetroBIOS |
+|---|---|---|---|---|---|---|---|---|---|
+| sharp-x68000 | rom_ipl | iplromxv.dat | clock=16 | preferred | 131072 | `e33cdcdb69cd257b0b211ef46e7a8b144637db57` | `743436ba571b73ba7d9e12cde2767d05f2885e1ec275fbc3cd0904994675b79a` | tested | - |
+| sharp-x68000 | rom_ipl | iplrom.dat | any | preferred | 131072 | `0ed038ed2133b9f78c6e37256807424e0d927560` | `8ead1d0f4ebb9c59a7fa118596f819e191c310442a00c56ab5ec5e9e7a189677` | tested | - |
+| sharp-x68000 | rom_ipl | iplromxv.dat | any | alternate | 131072 | `e33cdcdb69cd257b0b211ef46e7a8b144637db57` | `743436ba571b73ba7d9e12cde2767d05f2885e1ec275fbc3cd0904994675b79a` | tested | - |
+| sharp-x68000 | rom_ipl | iplromco.dat | any | alternate | 131072 | `77511fc58798404701f66b6bbc9cbde06596eba7` | `02ee212ef089924e760056dd5a481dc634da614a5c377899f1e379cec87b2e22` | tested | - |
+| sharp-x68030 | rom_ipl | iplrom30.dat | any | preferred | 131072 | `239e9124568c862c31d9ec0605e32373ea74b86a` | `bdba942ab9c633a3172fbf1a8579849df52c0eeb0da8a3411402f4564d035a27` | tested | - |
+| sharp-x68000, sharp-x68030 | rom_cg | cgrom.dat | any | preferred | 786432 | `8d72c5b4d63bb14c5dbdac495244d659aa1498b6` | `c4e47e1480af0b00b330a49650480c8caa34054a6e97db7ae03cbade9890185d` | tested | - |
+
+## Not yet in RetroBIOS
+
+79 of the 79 distinct files are not in the [RetroBIOS](https://github.com/Abdess/retrobios) collection by hash: candidates to submit (`bios/Manufacturer/Console/filename`, see its CONTRIBUTING.md). EmuTOS and the Altirra OS/BASIC replacements are free software.
+
+| file | machines | status | size | SHA-1 |
+|---|---|---|---|---|
+| 7b143ee964e9ada89d1f9e88f0bd48d919184cfc.bin | sinclair-zx81 | tested | 8192 | `7b143ee964e9ada89d1f9e88f0bd48d919184cfc` |
+| ZX81 ROM (edition 2) | sinclair-zx81 | accepted | 0 | `a0ade36540561cc1691bb6f0c42ceae12484a102` |
+| ZX81 ROM (edition 2) | sinclair-zx81 | accepted | 0 | `c6d8e06cb936989f6e1cc7a56d1f092da854a515` |
+| ZX81 ROM (edition 2) | sinclair-zx81 | accepted | 0 | `f6764a81578b0dd8552c079e610826b0ced211ab` |
+| 5ea7c2b824672e914525d1d5c419d71b84a426a2.bin | sinclair-zx-spectrum | tested | 16384 | `5ea7c2b824672e914525d1d5c419d71b84a426a2` |
+| 16375d42ea109b47edded7a16028de7fdb3013a1.bin | sinclair-zx-spectrum-128 | tested | 32768 | `16375d42ea109b47edded7a16028de7fdb3013a1` |
+| ZX Spectrum 128K / +2 ROM (32K) | sinclair-zx-spectrum-128 | accepted | 0 | `8cafb292af58617907b9e6b9093d3588a75849b8` |
+| ZX Spectrum 128K / +2 ROM (32K) | sinclair-zx-spectrum-128 | accepted | 0 | `d60d884a22ea9d607340710175981336dbdaa92e` |
+| ZX Spectrum 128K / +2 ROM (32K) | sinclair-zx-spectrum-128 | accepted | 0 | `12a71560b431462cd877edcdec48a18874befc9a` |
+| 929bf1a5e5687ebd8d7245f9b513a596c0ec21a4.bin | sinclair-zx-spectrum-2a3 | tested | 65536 | `929bf1a5e5687ebd8d7245f9b513a596c0ec21a4` |
+| plus2a.rom | sinclair-zx-spectrum-2a3 | accepted | 65536 | `500c0945760abeefcbd08bc22c0d07b14b336cf0` |
+| ZX Spectrum +2A / +3 ROM (64K: editor, syntax checker, +3DOS, 48K BASIC) | sinclair-zx-spectrum-2a3 | accepted | 0 | `a579f9c3571669294dad37b04dcb889a9c147d94` |
+| ZX Spectrum +2A / +3 ROM (64K: editor, syntax checker, +3DOS, 48K BASIC) | sinclair-zx-spectrum-2a3 | accepted | 0 | `44e98a3dfc966f7c8725c252487a44a2c0b450d6` |
+| ZX Spectrum +2A / +3 ROM (64K: editor, syntax checker, +3DOS, 48K BASIC) | sinclair-zx-spectrum-2a3 | accepted | 0 | `89b6227798a88a6ad0e3b9e58db979694912ee04` |
+| ZX Spectrum +2A / +3 ROM (64K: editor, syntax checker, +3DOS, 48K BASIC) | sinclair-zx-spectrum-2a3 | accepted | 0 | `a5b62b647ccaec4af9989b8fd7857d5f6426ae5d` |
+| 56d39c463da60968d93e58b4ba0e675829412a20.bin | amstrad-cpc464, amstrad-cpc464plus | tested | 32768 | `56d39c463da60968d93e58b4ba0e675829412a20` |
+| CPC664 firmware (48K) | amstrad-cpc664 | accepted | 0 | `4a38f7f5bf7fd0a95cf882433c69e67251a46868` |
+| 29dd0487dc5a96cd00966d074de8700ddd4ee18b.bin | amstrad-cpc6128, amstrad-cpc6128plus | tested | 49152 | `29dd0487dc5a96cd00966d074de8700ddd4ee18b` |
+| 587d1e90950675ab6b12d91248a3f0d640d02e8d.bin | commodore-vic20 | tested | 8192 | `587d1e90950675ab6b12d91248a3f0d640d02e8d` |
+| ce0137ed69f003a299f43538fa9eee27898e621e.bin | commodore-vic20 | tested | 8192 | `ce0137ed69f003a299f43538fa9eee27898e621e` |
+| 06de7ec017a5e78bd6746d89c2ecebb646efeb19.bin | commodore-vic20 | tested | 8192 | `06de7ec017a5e78bd6746d89c2ecebb646efeb19` |
+| 4fd85ab6647ee2ac7ba40f729323f2472d35b9b4.bin | commodore-vic20 | tested | 4096 | `4fd85ab6647ee2ac7ba40f729323f2472d35b9b4` |
+| 1541 DOS for the VIC-20 IEC Drive | commodore-vic20 | accepted | 0 | `ab16f56989b27d89babe5f89c5a8cb3da71a82f0` |
+| 1541 DOS for the VIC-20 IEC Drive | commodore-vic20 | accepted | 0 | `d3b78c3dbac55f5199f33f3fe0036439811f7fb3` |
+| VC1541-C | commodore-vic20 | accepted | 16384 | `38a7a489c7bbc8661cf63476bf1eb07b38b1c704` |
+| 1d503e56df85a62fee696e7618dc5b4e781df1bb.bin | commodore-c64 | tested | 8192 | `1d503e56df85a62fee696e7618dc5b4e781df1bb` |
+| C64 KERNAL | commodore-c64 | accepted | 0 | `0e2e4ee3f2d41f00bed72f9ab588b83e306fdb13` |
+| C64 KERNAL | commodore-c64 | accepted | 0 | `87cc04d61fc748b82df09856847bb5c2754a2033` |
+| 79015323128650c742a3694c9429aa91f355905e.bin | commodore-c64 | tested | 8192 | `79015323128650c742a3694c9429aa91f355905e` |
+| adc7c31e18c7c7413d54802ef2f4193da14711aa.bin | commodore-c64 | tested | 4096 | `adc7c31e18c7c7413d54802ef2f4193da14711aa` |
+| C128 BASIC (318018-04 + 318019-04) | commodore-c128 | accepted | 32768 | `953dcdf5784a6b39ef84dd6fd968c7a03d8d6816` |
+| basiclo-318018-04.bin | commodore-c128 | accepted | 16384 | `d53a7884404f7d18ebd60dd3080c8f8d71067441` |
+| basichi-318019-04.bin | commodore-c128 | accepted | 16384 | `c4fb4a714e48a7bf6c28659de0302183a0e0d6c0` |
+| ceb6e1a1bf7e08eb9cbc651afa29e26adccf38ab.bin | commodore-c128 | tested | 16384 | `ceb6e1a1bf7e08eb9cbc651afa29e26adccf38ab` |
+| C128 KERNAL (editor + Z80 BIOS + kernal) | commodore-c128 | accepted | 0 | `3629b3fa28b6a30bcc027b647f26654929ed1b0f` |
+| 29ed066d513f2d5c09ff26d9166ba23c2afb2b3f.bin | commodore-c128 | tested | 8192 | `29ed066d513f2d5c09ff26d9166ba23c2afb2b3f` |
+| 1570 DOS | commodore-c64, commodore-c128 | accepted | 0 | `5fc06dc82ff6840f183bd43a4d9b8a16956b2f56` |
+| 1571 DOS | commodore-c64, commodore-c128 | accepted | 0 | `f1be619c106641a685f6609e4d43d6fc9eac1e70` |
+| 1581 DOS | commodore-c64, commodore-c128 | accepted | 0 | `01228eae6f066bd9b7b2b6a7fa3f667e41dad393` |
+| 904ea9dc09ff8286f6e0272c12255dfe85beb17a.bin | atari-st, atari-mega-st | tested | 196608 | `904ea9dc09ff8286f6e0272c12255dfe85beb17a` |
+| etos192us.img | atari-st, atari-mega-st | accepted | 196608 | `c03ae6379c88b31303dd6ebe63087054f716cba0` |
+| AltirraOS 800 3.11 replacement (not original Atari firmware) | atari-800 | accepted | 0 | `24b16053b5a11ed2f35f208c9a061d973b8be3e7` |
+| Altirra BASIC 1.59 replacement (not original Atari BASIC) | atari-800, atari-800xl, atari-65xe, atari-130xe | accepted | 0 | `95778af5688ec180baa9db364577d113bfc189ea` |
+| AltirraOS XL/XE 3.11 replacement (not original Atari firmware) | atari-800xl, atari-65xe, atari-130xe | accepted | 0 | `738b9590a29f424ad2c9d3f9cb1d170de79241f7` |
+| b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72.bin | atari-ste | tested | 262144 | `b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72` |
+| 2e0a0160d14e5340913b330aa7fe817adcf62365.bin | atari-ste | tested | 262144 | `2e0a0160d14e5340913b330aa7fe817adcf62365` |
+| Mega Drive TMSS boot ROM (bios_MD.bin) | sega-genesis | accepted | 0 | `3f50b76b0529db7f79c396b5e808cc0786ffc311` |
+| 5adb6c3af218c60868e6b723ec47e36bbdf5e6f0.bin | sega-cd | tested | 131072 | `5adb6c3af218c60868e6b723ec47e36bbdf5e6f0` |
+| Sega CD BIOS (US) | sega-cd | accepted | 0 | `f4f315adcef9b8feb0364c21ab7f0eaf5457f3ed` |
+| Sega CD BIOS (US) | sega-cd | accepted | 0 | `328a3228c29fba244b9db2055adc1ec4f7a87e6b` |
+| Sega CD BIOS (US) | sega-cd | accepted | 0 | `c5c24e6439a148b7f4c7ea269d09b7a23fe25075` |
+| Mega-CD BIOS (Europe) | sega-cd | accepted | 0 | `7063192ae9f6b696c5b81bc8f0a9fe6f0c400e58` |
+| Mega-CD BIOS (Europe) | sega-cd | accepted | 0 | `f5f60f03501908962446ee02fc27d98694dd157d` |
+| Mega-CD BIOS (Europe) | sega-cd | accepted | 0 | `f891e0ea651e2232af0c5c4cb46a0cae2ee8f356` |
+| Mega-CD BIOS (Europe) | sega-cd | accepted | 0 | `9de4eda59f544db2d5fd7e6514601f7b648d8eb4` |
+| Mega-CD BIOS (Japan) | sega-cd | accepted | 0 | `d203cfe22c03ae479dd8ca33840cf8d9776eb3ff` |
+| Mega-CD BIOS (Japan) | sega-cd | accepted | 0 | `e4193c6ae44c3cea002707d2a88f1fbcced664de` |
+| Mega-CD BIOS (Japan) | sega-cd | accepted | 0 | `4846f448160059a7da0215a5df12ca160f26dd69` |
+| Master System BIOS (US / Europe) | sega-master-system | accepted | 0 | `c315672807d8ddb8d91443729405c766dd95cae7` |
+| Master System BIOS (Japan) | sega-master-system | accepted | 0 | `a8c1b39a2e41137835eda6a5de6d46dd9fadbaf2` |
+| Game Gear BIOS | sega-game-gear | accepted | 0 | `914aa165e3d879f060be77870d345b60cfeb4ede` |
+| 420194cc1171adb1920d2ff05e3b7b9ae2b73942.bin | snk-neo-geo | tested | 2438734 | `420194cc1171adb1920d2ff05e3b7b9ae2b73942` |
+| Neo Geo system ROM set (neogeo.zip) | snk-neo-geo | accepted | 0 | `deb62b0074b8cae4f162c257662136733cfc76ad` |
+| CD-ROM System Card 1.0 (syscard1.pce) | nec-pc-engine-cd | accepted | 0 | `a39a66da7de6ba94ab84d04eef7afeec7d4ee66a` |
+| CD-ROM System Card 2.x (syscard2.pce) | nec-pc-engine-cd | accepted | 0 | `88da02e2503f7c32810f5d93a34849d470742b6d` |
+| TurboGrafx-CD System Card 2.x (syscard2u.pce) | nec-pc-engine-cd | accepted | 0 | `2bea3dac98f84b2f2f469fa77ea720b8770d598d` |
+| 79f5ff55dd10187c7fd7b8daab0b3ffbd1f56a2c.bin | nec-pc-engine-cd | tested | 262144 | `79f5ff55dd10187c7fd7b8daab0b3ffbd1f56a2c` |
+| d02611d99921986147c753df14c7349b31d71950.bin | nec-pc-engine-cd | tested | 262144 | `d02611d99921986147c753df14c7349b31d71950` |
+| 891e9a547772fe0c6c19b610baf8bc4ea7fcb785.bin | amiga-500 | tested | 262144 | `891e9a547772fe0c6c19b610baf8bc4ea7fcb785` |
+| kick37175.A500 | amiga-500 | accepted | 524288 | `c5839f5cb98a7a8947065c3ed2f14f5f42e334a1` |
+| Kickstart 1.3 (34.5, 256 KiB) | amiga-500 | accepted | 0 | `11f9e62cf299f72184835b7b2a70a16333fc0d88` |
+| e21545723fe8374e91342617604f1b3d703094f1.bin | amiga-1200 | tested | 524288 | `e21545723fe8374e91342617604f1b3d703094f1` |
+| DSP-1B math chip (dsp1b.rom) | nintendo-snes | accepted | 0 | `78b724811f5f18d8c67669d9390397eb1a47a5e2` |
+| DSP-1B math chip (dsp1b.rom) | nintendo-snes | accepted | 0 | `188d471fefea71eb53f0ee7064697ff0971b1014` |
+| iplromxv.dat | sharp-x68000 | tested | 131072 | `e33cdcdb69cd257b0b211ef46e7a8b144637db57` |
+| iplrom.dat | sharp-x68000 | tested | 131072 | `0ed038ed2133b9f78c6e37256807424e0d927560` |
+| iplromco.dat | sharp-x68000 | tested | 131072 | `77511fc58798404701f66b6bbc9cbde06596eba7` |
+| iplrom30.dat | sharp-x68030 | tested | 131072 | `239e9124568c862c31d9ec0605e32373ea74b86a` |
+| cgrom.dat | sharp-x68000, sharp-x68030 | tested | 786432 | `8d72c5b4d63bb14c5dbdac495244d659aa1498b6` |

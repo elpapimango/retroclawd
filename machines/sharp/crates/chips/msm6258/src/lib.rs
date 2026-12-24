@@ -10,8 +10,9 @@ const STEPS: usize = 49;
 /// Step sizes: 16 times 1.1 to the power n, rounded down (data sheet, table of step sizes).
 fn step_size(n: usize) -> i32 {
     const S: [i32; STEPS] = [
-        16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190,
-        209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552,
+        16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118,
+        130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658,
+        724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552,
     ];
     S[n.min(STEPS - 1)]
 }
@@ -91,7 +92,8 @@ impl Msm6258 {
     /// Master clocks until the next sample; `None` when stopped.
     #[must_use]
     pub fn next_sample(&self, divider: u32) -> Option<u32> {
-        self.playing.then(|| divider.saturating_sub(self.clocks).max(1))
+        self.playing
+            .then(|| divider.saturating_sub(self.clocks).max(1))
     }
 
     /// Lets `clocks` master clocks pass with one sample every `divider` (512, 768 or 1024).
@@ -102,7 +104,11 @@ impl Msm6258 {
         self.clocks += clocks;
         while self.clocks >= divider {
             self.clocks -= divider;
-            let nibble = if self.high { self.data >> 4 } else { self.data & 15 };
+            let nibble = if self.high {
+                self.data >> 4
+            } else {
+                self.data & 15
+            };
             self.decode(nibble);
             if self.high {
                 self.request = true;
@@ -145,7 +151,7 @@ mod tests {
         c.write_data(0x07);
         assert!(!c.request());
         c.tick(512, 512);
-        assert_eq!(c.output(), -2 + 2 + 16 + 8 + 4);
+        assert_eq!(c.output(), 16 + 8 + 4);
         assert!(!c.request());
         c.tick(512, 512);
         assert!(c.request());
