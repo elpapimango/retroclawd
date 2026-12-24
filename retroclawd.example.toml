@@ -481,6 +481,16 @@ quit = "ctrl+KC_F12"
 # 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1B", east = "Joy1A", west = "Joy1Y", north = "Joy1X", l1 = "Joy1L", r1 = "Joy1R", l2 = "Joy1L", r2 = "Joy1R", select = "Joy1Select", start = "Joy1Start", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
 # 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2B", east = "Joy2A", west = "Joy2Y", north = "Joy2X", l1 = "Joy2L", r1 = "Joy2R", l2 = "Joy2L", r2 = "Joy2R", select = "Joy2Select", start = "Joy2Start", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
 
+# [machines.sega-32x.keys]
+# KC_ENT = "Joy1Start"
+# KC_RSFT = "Joy1Mode"
+
+# [machines.sega-32x.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1B", east = "Joy1C", west = "Joy1A", north = "Joy1Y", l1 = "Joy1X", r1 = "Joy1Z", select = "Joy1Mode", start = "Joy1Start", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2B", east = "Joy2C", west = "Joy2A", north = "Joy2Y", l1 = "Joy2X", r1 = "Joy2Z", select = "Joy2Mode", start = "Joy2Start", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+# 3 = { up = "Joy3Up", down = "Joy3Down", left = "Joy3Left", right = "Joy3Right", south = "Joy3B", east = "Joy3C", west = "Joy3A", north = "Joy3Y", l1 = "Joy3X", r1 = "Joy3Z", select = "Joy3Mode", start = "Joy3Start", stick_up = "Joy3Up", stick_down = "Joy3Down", stick_left = "Joy3Left", stick_right = "Joy3Right" }
+# 4 = { up = "Joy4Up", down = "Joy4Down", left = "Joy4Left", right = "Joy4Right", south = "Joy4B", east = "Joy4C", west = "Joy4A", north = "Joy4Y", l1 = "Joy4X", r1 = "Joy4Z", select = "Joy4Mode", start = "Joy4Start", stick_up = "Joy4Up", stick_down = "Joy4Down", stick_left = "Joy4Left", stick_right = "Joy4Right" }
+
 # [machines.sega-cd.keys]
 # KC_ENT = "Joy1Start"
 # KC_RSFT = "Joy1Mode"

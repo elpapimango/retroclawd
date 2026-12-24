@@ -116,3 +116,41 @@ Scripts: `machines/sega/scenarios/sms/`. Ids: `sega-master-system`, `sega-game-g
 - BIOS boot is not compared (a first try differed at frame 120).
 - retroclawd-tools (`rcld` layout target, `rcrom` header, `rcasset` tiles, `rcb` template, coverage row) is not changed: recorded as follow-ups, not done.
 - No debug features were added beyond the family's registers, disassembly and memory spaces; the `rcdd` inventory already provides stepping, breakpoints and trace for any machine.
+
+# STATUS: Sega 32X (issue 132, branch `sega-132-32x` in all three repositories, 2026-12-24)
+
+Decisions with their reasons: `docs/decisions/sega-32x.md`. Bench: `docs/bench/sega-32x.md`. Facts: section 15 of `machines/sega/docs/hardware-facts.md`.
+Run: `rcd sega-32x --firmware auto --rom game.32x`.
+
+## References (black boxes; never read, decompiled or copied)
+
+| Reference | Version | File SHA-256 |
+|---|---|---|
+| PicoDrive (libretro) | 2.05 `1890c29` | `86e453c2f417a1a5f6e11a85c44e0880755ede85383f5e4af1ff0c512aa40359` |
+| MAME, driver `32x` | 0.289 | `af6966108d9b52c22465c6d50f4e5d50cc371b50f2d27dc443935f287aad37a3` |
+
+## What passes
+
+- **Processor** `rc-sh2` 0.1.0 (new): unit tests, and the probe cartridge `insn` equal to MAME but for seven saturating MAC rows, where the two references
+  disagree with each other and the programming manual decides.
+- **Tools**: `rcasm`, `rcdis` for the SH-2, an `rcld` target and an `rcb` template for `.32x`; coverage row and test.
+- **Machine**: 20 unit tests; the probes `regs`, `open`, `tone` against both references; `sega-32x.manifest.toml` 9 of 9 (five pictures against PicoDrive, a 440 Hz
+  tone, states, both frame lengths).
+- **Games**: all 33 on hand run to their title or attract mode over 1500 frames. Still screens equal PicoDrive's; moving ones drift by some frames.
+- **States**: saved and loaded every frame, five games and a PAL one give the same pictures and sound.
+- **Input**: the Genesis pads (3 and 6 buttons), no key of its own; `machine_tests` pass.
+- **Every other machine** (rule 14, `rc-m68k` changed): the smoke test gives the recorded hash for all 34 other machine ids. Machines on
+  branches of their own (X68000, CD32) are not in this branch and are unchecked.
+
+## Waiting for the owner
+
+- Publish, in this order: `rc-m68k` 0.4.4, `rc-sh2` 0.1.0 (retroclawd-core), then the tools. Both dry-runs pass. Until then the
+  retroclawd and tools branches build only with the uncommitted `.cargo/config.toml` patch, and `Cargo.lock` is left uncommitted in both.
+- Nothing is pushed and no pull request is open.
+
+## Open
+
+- Loudness of the 32X against the console: the references differ fourfold, ours lies between them (X46).
+- `[H?]` rows X17, X27, X29, X32, X43: places and times the manuals do not give.
+- The 68000's competition with the SH-2s for the cartridge is not modelled (X36).
+- A Mega-CD with a 32X (the 32X CD games) is not supported.
