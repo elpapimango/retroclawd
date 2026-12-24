@@ -28,8 +28,10 @@ __pycache__/
 # battery saves and backup memory written by runs from the repo root
 /saves/
 
-# rule folders of other coding tools: only Claude Code is used here
+# rule files of other coding tools: only Claude Code is used here
 /.clinerules/
 /.cursor/
 /.opencode/
 /.windsurf/
+/AGENTS.md
+/.github/copilot-instructions.md
