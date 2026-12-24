@@ -412,6 +412,7 @@ inside the zip (else the URL's file name) decides the format, so `Game.zip` hold
 A zip with one file just works; `archive.zip#entry` (also on URLs) picks one file of a zip with several,
 and without `#entry` such a zip is an error listing its entries. Unpacked files live in a temporary folder
 that is removed when the program exits (a folder left by a killed run is swept at the next start).
+One file of a zip may unpack to 2 GiB and a disc set (below) to 4 GiB in all; a larger one is refused.
 `--progress` prints download and unpack progress on stderr. `--disk-writeback` refuses a URL or zip source
 (use `--disk-save <file>`). `.m3u` entries may be paths, URLs or `zip#entry`.
 

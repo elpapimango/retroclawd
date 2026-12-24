@@ -12,6 +12,9 @@ use std::time::{Duration, SystemTime};
 /// Unpacked sets nobody has used for this long are deleted before the next unpacking.
 const STALE_AFTER: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
+/// The most all files of a set may unpack to together: several full CD images.
+const MAX_SET_BYTES: u64 = 4 << 30;
+
 /// Marks an unpacked folder that was written completely, so an interrupted unpacking is redone.
 const DONE: &str = ".unpacked";
 
@@ -81,14 +84,19 @@ fn unpack_into(archive: &Path, root: &Path) -> Result<PathBuf, String> {
     if !dir.join(DONE).is_file() {
         prune(root, &dir);
         let _ = fs::remove_dir_all(&dir);
-        extract(archive, &dir)?;
+        if let Err(e) = extract(archive, &dir, MAX_SET_BYTES) {
+            // do not leave gigabytes of an oversized or damaged archive behind
+            let _ = fs::remove_dir_all(&dir);
+            return Err(e);
+        }
         fs::write(dir.join(DONE), b"").map_err(|e| format!("{}: {e}", dir.display()))?;
     }
     touch(&dir);
     pick(&dir, archive)
 }
 
-fn extract(archive: &Path, dir: &Path) -> Result<(), String> {
+fn extract(archive: &Path, dir: &Path, limit: u64) -> Result<(), String> {
+    let mut left = limit;
     let name = archive.display();
     let file = fs::File::open(archive).map_err(|e| format!("{name}: {e}"))?;
     let mut zip = zip::ZipArchive::new(io::BufReader::new(file))
@@ -110,7 +118,12 @@ fn extract(archive: &Path, dir: &Path) -> Result<(), String> {
         }
         let mut out =
             fs::File::create(&target).map_err(|e| format!("{}: {e}", target.display()))?;
-        io::copy(&mut entry, &mut out).map_err(|e| format!("{name}: {}: {e}", target.display()))?;
+        left -= file_loader::copy_limited(&mut entry, &mut out, left).map_err(|e| {
+            format!(
+                "{name}: {}: {e} (limit for the whole set)",
+                target.display()
+            )
+        })?;
     }
     Ok(())
 }
@@ -206,6 +219,16 @@ mod tests {
         let disc = dir.join("disc.zip");
         zip_of(&disc, &[("d.cue", b"x"), ("d.bin", b"y")]);
         assert!(holds_disc_set(&disc));
+    }
+
+    #[test]
+    fn the_files_of_a_set_share_one_limit() {
+        let dir = scratch("limit");
+        let zip = dir.join("disc.zip");
+        zip_of(&zip, &[("d.cue", b"1234"), ("d.bin", b"5678")]);
+        extract(&zip, &dir.join("fits"), 8).unwrap();
+        let error = extract(&zip, &dir.join("over"), 7).unwrap_err();
+        assert!(error.contains("d.bin"), "{error}");
     }
 
     #[test]
