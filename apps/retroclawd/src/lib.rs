@@ -2290,10 +2290,11 @@ fn effective_layout(
 }
 
 /// `paste_case` / `paste_delay_ms` from `[machines.<id>.input]`, else `[input]`,
-/// else the defaults.
+/// else what the machine asks for (`typing_ms`), else the defaults.
 fn resolve_paste_settings(
     config: &AppConfig,
     machine: &str,
+    typing_ms: Option<u32>,
 ) -> Result<(gui::paste::PasteCase, u64), String> {
     let machine_input = config.machines.get(machine).map(|m| &m.input);
     let case = machine_input
@@ -2315,6 +2316,7 @@ fn resolve_paste_settings(
     let delay = machine_input
         .and_then(|i| i.paste_delay_ms)
         .or(config.input.paste_delay_ms)
+        .or(typing_ms.map(u64::from))
         .unwrap_or(gui::paste::DEFAULT_PASTE_DELAY_MS);
     if delay == 0 {
         return Err("paste_delay_ms must be at least 1".to_string());
@@ -2403,7 +2405,8 @@ fn resolve_app_settings(
         gui::keys::KeyBindings::resolve(config, machine, key_names, &hotkeys, keymaps)?;
     let layout = effective_layout(args, config, machine, keymaps)?;
     let symbols = gui::keys::SymbolMap::from_names(&key_names.machine);
-    let (paste_case, paste_delay_ms) = resolve_paste_settings(config, machine)?;
+    let (paste_case, paste_delay_ms) =
+        resolve_paste_settings(config, machine, key_names.typing_ms)?;
     let pad_bindings = gui::pads::PadBindings::resolve(config, machine, key_names)?;
 
     Ok(AppSettings {
@@ -2429,68 +2432,6 @@ fn resolve_app_settings(
         present_mode,
         max_fps,
     })
-}
-
-#[cfg(test)]
-mod mouse_tests {
-    use super::*;
-
-    #[test]
-    fn only_a_machine_with_a_mouse_captures_it() {
-        let none = HashMap::new();
-        for id in ["atari-st", "atari-mega-st", "atari-ste", "amiga-1200"] {
-            assert!(uses_mouse(id, &none), "{id}");
-        }
-        for id in ["atari-800", "sega-genesis", "commodore-c64"] {
-            assert!(!uses_mouse(id, &none), "{id}");
-        }
-        let option = |key: &str, value: DebugValue| HashMap::from([(key.to_string(), value)]);
-        let text = |v: &str| DebugValue::Text(v.to_string());
-        assert!(uses_mouse(
-            "commodore-c64",
-            &option("mouse", text("1351-port1"))
-        ));
-        assert!(!uses_mouse("commodore-c64", &option("mouse", text("off"))));
-        assert!(uses_mouse("sega-genesis", &option("port1", text("mouse"))));
-        assert!(uses_mouse(
-            "amstrad-cpc6128",
-            &option("amx_mouse", DebugValue::Bool(true))
-        ));
-    }
-}
-
-#[cfg(test)]
-mod value_name_tests {
-    use super::*;
-
-    #[test]
-    fn every_option_names_its_value() {
-        let cmd = <CommonArgs as clap::CommandFactory>::command();
-        for arg in cmd
-            .get_arguments()
-            .filter(|a| a.get_action().takes_values())
-        {
-            let named = arg.get_value_names().is_some() || !arg.get_possible_values().is_empty();
-            assert!(named, "--{} has no value name", arg.get_id());
-        }
-    }
-
-    #[test]
-    fn machine_option_hints_use_the_same_words_as_the_global_options() {
-        assert_eq!(machine_option_value_hint(&MachineOptionKind::File), "FILE");
-        assert_eq!(
-            machine_option_value_hint(&MachineOptionKind::Bool),
-            "true|false"
-        );
-        let set = MachineOptionKind::FileSet {
-            min_index: 1,
-            max_index: 15,
-        };
-        assert_eq!(
-            machine_option_value_hint(&set),
-            "N=FILE, N=1-15, repeatable"
-        );
-    }
 }
 
 /// One line of the machine list: the id and, when it has any, the other names it answers to.
@@ -2918,6 +2859,7 @@ pub fn run() -> ExitCode {
                     .collect()
             })
             .unwrap_or_default(),
+        typing_ms: selected_profile.typing_ms,
     };
 
     // `--config` names which file to load; with no flag, a `retroclawd.toml`
@@ -4311,12 +4253,22 @@ mod tests {
 
         let bad = app_config::parse("[input]\npaste_case = \"upper\"").unwrap();
         assert!(
-            resolve_paste_settings(&bad, "commodore-c64")
+            resolve_paste_settings(&bad, "commodore-c64", None)
                 .unwrap_err()
                 .contains("paste_case")
         );
         let zero = app_config::parse("[input]\npaste_delay_ms = 0").unwrap();
-        assert!(resolve_paste_settings(&zero, "commodore-c64").is_err());
+        assert!(resolve_paste_settings(&zero, "commodore-c64", None).is_err());
+
+        // a machine whose keyboard scan is slow says so; the user's own setting still wins
+        let delay = |text: &str| {
+            let config = app_config::parse(text).unwrap();
+            resolve_paste_settings(&config, "sinclair-zx81", Some(120))
+                .unwrap()
+                .1
+        };
+        assert_eq!(delay(""), 120);
+        assert_eq!(delay("[input]\npaste_delay_ms = 90"), 90);
     }
 
     fn window_and_pacing_settings_default_to_vsync_windowed() {
@@ -5627,5 +5579,67 @@ mod tests {
             None
         );
         std::fs::remove_dir_all(&dir).ok();
+    }
+}
+
+#[cfg(test)]
+mod mouse_tests {
+    use super::*;
+
+    #[test]
+    fn only_a_machine_with_a_mouse_captures_it() {
+        let none = HashMap::new();
+        for id in ["atari-st", "atari-mega-st", "atari-ste", "amiga-1200"] {
+            assert!(uses_mouse(id, &none), "{id}");
+        }
+        for id in ["atari-800", "sega-genesis", "commodore-c64"] {
+            assert!(!uses_mouse(id, &none), "{id}");
+        }
+        let option = |key: &str, value: DebugValue| HashMap::from([(key.to_string(), value)]);
+        let text = |v: &str| DebugValue::Text(v.to_string());
+        assert!(uses_mouse(
+            "commodore-c64",
+            &option("mouse", text("1351-port1"))
+        ));
+        assert!(!uses_mouse("commodore-c64", &option("mouse", text("off"))));
+        assert!(uses_mouse("sega-genesis", &option("port1", text("mouse"))));
+        assert!(uses_mouse(
+            "amstrad-cpc6128",
+            &option("amx_mouse", DebugValue::Bool(true))
+        ));
+    }
+}
+
+#[cfg(test)]
+mod value_name_tests {
+    use super::*;
+
+    #[test]
+    fn every_option_names_its_value() {
+        let cmd = <CommonArgs as clap::CommandFactory>::command();
+        for arg in cmd
+            .get_arguments()
+            .filter(|a| a.get_action().takes_values())
+        {
+            let named = arg.get_value_names().is_some() || !arg.get_possible_values().is_empty();
+            assert!(named, "--{} has no value name", arg.get_id());
+        }
+    }
+
+    #[test]
+    fn machine_option_hints_use_the_same_words_as_the_global_options() {
+        assert_eq!(machine_option_value_hint(&MachineOptionKind::File), "FILE");
+        assert_eq!(
+            machine_option_value_hint(&MachineOptionKind::Bool),
+            "true|false"
+        );
+        let set = MachineOptionKind::FileSet {
+            min_index: 1,
+            max_index: 15,
+        };
+        assert_eq!(
+            machine_option_value_hint(&set),
+            "N=FILE, N=1-15, repeatable"
+        );
     }
 }

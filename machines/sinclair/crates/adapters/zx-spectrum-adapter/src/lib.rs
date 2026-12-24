@@ -201,6 +201,8 @@ fn machine_profile(kind: SpectrumKind) -> MachineProfile {
         key_names: key_names(),
         cpus: Vec::new(),
         axis_names: Vec::new(),
+        // the ROM takes a key pressed again within 5 frames of its release for the same press
+        typing_ms: Some(120),
     }
 }
 

@@ -53,6 +53,8 @@ pub struct C128 {
     /// on (the 8502 services a disk call and returns to the Z80's next
     /// instruction).
     pub(crate) cpu_started: bool,
+    /// Whether the RESTORE key is down (a repeated press is not a new one). Not saved: it is the user's finger.
+    restore_held: bool,
 }
 
 /// One chip for the debugger's dumps: its name, its values and its register file.
@@ -113,6 +115,7 @@ impl C128 {
             audio_buffer: Vec::new(),
             commodore_hold: 0,
             cpu_started: false,
+            restore_held: false,
         })
     }
 
@@ -163,6 +166,15 @@ impl C128 {
         if let Some(state) = self.bus.joystick.get_mut(usize::from(port.wrapping_sub(1))) {
             *state &= !button.bit();
         }
+    }
+
+    /// The RESTORE key. It is not in the keyboard matrix: a press makes one short low pulse on the NMI line, which CIA2
+    /// shares. So holding the key gives one interrupt, and none at all comes while CIA2 already holds the line low.
+    pub fn restore_key(&mut self, pressed: bool) {
+        if pressed && !self.restore_held && !self.bus.cia2_nmi_active {
+            self.request_nmi();
+        }
+        self.restore_held = pressed;
     }
 
     pub fn press_key(&mut self, key: C128Key) {

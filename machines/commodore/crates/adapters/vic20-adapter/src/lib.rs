@@ -152,6 +152,7 @@ fn profile() -> MachineProfile {
         cpus: vec![CpuInfo { id: "main".to_string(), name: "MOS 6502".to_string(),
             family: CpuFamily::Mos6502, address_space: "cpu".to_string() }],
         axis_names: Vec::new(),
+        typing_ms: None,
     }
 }
 

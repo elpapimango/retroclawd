@@ -101,599 +101,6 @@ pub enum Expansion {
     K35,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    type CurrentState = (
-        State,
-        Option<TapeState>,
-        Option<DriveState>,
-        Option<[u8; 20]>,
-        Option<bool>,
-    );
-
-    fn roms() -> Roms {
-        let mut kernal = vec![0xea; 8192];
-        kernal[..3].copy_from_slice(&[0x4c, 0x00, 0xe0]);
-        kernal[0x100..0x103].copy_from_slice(&[0xe6, 0x20, 0x40]);
-        kernal[0x200..0x203].copy_from_slice(&[0xe6, 0x21, 0x40]);
-        kernal[0x1ffa..].copy_from_slice(&[0x00, 0xe1, 0x00, 0xe0, 0x00, 0xe2]);
-        Roms {
-            basic: vec![0xa5; 8192],
-            kernal,
-            characters: vec![0x3c; 4096],
-        }
-    }
-
-    fn machine(timing: Timing) -> Vic20 {
-        Vic20::new(roms(), Standard::Pal, Expansion::None, timing).unwrap()
-    }
-
-    #[test]
-    fn cartridge_rom_executes_is_read_only_and_survives_reset_and_state() {
-        for timing in [Timing::Fast, Timing::Accurate] {
-            let mut m = machine(timing);
-            let mut cart = vec![0xea; 8192];
-            cart[..7].copy_from_slice(&[0xe6, 0x20, 0x4c, 0x00, 0xa0, 0x00, 0x00]);
-            m.load_cartridge("a0", &cart).unwrap();
-            assert!(m.cartridge_attached());
-            assert_eq!(m.pc(), 0xe000, "attach resets through KERNAL");
-            assert!(!m.can_write(0xa000));
-            assert_eq!(m.load(0xa000, &[0]), 0);
-            assert!(m.load_program(0xa000, &[0]).is_err());
-            assert_eq!(m.read_memory(0xa000), 0xe6);
-            m.set_pc(0xa000);
-            m.step();
-            assert_eq!(m.read_memory(0x20), 1);
-            let saved = m.save_state();
-            for _ in 0..20 {
-                m.step();
-            }
-            let future = m.save_state();
-            m.load_state(&saved).unwrap();
-            for _ in 0..20 {
-                m.step();
-            }
-            assert_eq!(m.save_state(), future);
-            let before = m.save_state();
-            assert!(m.load_cartridge("a0", &[0; 5]).is_err());
-            assert_eq!(m.save_state(), before, "invalid replacement is atomic");
-            m.reset();
-            assert_eq!(m.read_memory(0xa000), 0xe6);
-            let mut other = cart.clone();
-            other[100] ^= 1;
-            m.load_cartridge("a0", &other).unwrap();
-            let before = m.save_state();
-            assert!(m.load_state(&saved).unwrap_err().contains("cartridge"));
-            assert_eq!(m.save_state(), before);
-            m.eject_cartridge();
-            assert!(!m.cartridge_attached());
-            assert_eq!(m.pc(), 0xe000);
-            let before = m.save_state();
-            assert!(m.load_state(&saved).unwrap_err().contains("cartridge"));
-            assert_eq!(m.save_state(), before);
-            let no_cart = before;
-            m.load_cartridge("a0", &cart).unwrap();
-            let before = m.save_state();
-            assert!(m.load_state(&no_cart).unwrap_err().contains("cartridge"));
-            assert_eq!(m.save_state(), before);
-        }
-    }
-
-    #[test]
-    fn cartridge_rejects_ram_expansion_conflicts_before_reset_or_replacement() {
-        for (expansion, extension) in [
-            (Expansion::K8, "20"),
-            (Expansion::K16, "40"),
-            (Expansion::K24, "60"),
-            (Expansion::K32, "a0"),
-            (Expansion::K35, "b0"),
-        ] {
-            let mut m = Vic20::new(roms(), Standard::Pal, expansion, Timing::Fast).unwrap();
-            m.load(0x2000, &[0x55]);
-            let before = m.save_state();
-            assert!(
-                m.load_cartridge(extension, &vec![0; 4096])
-                    .unwrap_err()
-                    .contains("conflicts")
-            );
-            assert_eq!(m.save_state(), before);
-        }
-        let mut m = Vic20::new(roms(), Standard::Pal, Expansion::K24, Timing::Fast).unwrap();
-        m.load_cartridge("a0", &vec![0x33; 4096]).unwrap();
-        assert_eq!(m.load(0x2000, &[0x55]), 1);
-        assert_eq!(m.read_memory(0xa000), 0x33);
-    }
-
-    #[test]
-    fn memory_decode_preserves_cpu_zero_page_and_via_mirrors() {
-        let mut m = machine(Timing::Accurate);
-        assert_eq!(m.pc(), 0xe000);
-        assert_eq!(m.load(0, &[0x53, 0xa7]), 2);
-        assert_eq!((m.read_memory(0), m.read_memory(1)), (0x53, 0xa7));
-        assert_eq!(m.load(0x3ff, &[1, 2]), 1);
-        assert_eq!(m.load(0x8000, &[0]), 0);
-        assert_eq!(m.read_memory(0x8000), 0x3c);
-        assert_eq!(m.read_memory(0xc000), 0xa5);
-        m.bus.write(0x9112, 0xa3);
-        assert_eq!(m.read_memory(0x9012), 0xa3);
-        assert_eq!(m.read_memory(0x93d2), 0xa3);
-        m.bus.write(0x9032, 0x17);
-        assert_eq!(m.read_memory(0x9112), 0x17);
-        assert_eq!(m.read_memory(0x9122), 0x17);
-        m.bus.write(0x9122, 0x71);
-        assert_eq!(m.read_memory(0x9032), 0x11);
-        m.bus.write(0x9400, 0xbe);
-        m.bus.write(0x1000, 0x40);
-        assert_eq!(m.read_memory(0x9400), 0x4e);
-        m.bus.write(0x900f, 0x27);
-        m.bus.write(0x904f, 0x13);
-        assert_eq!(m.read_memory(0x900f), 0x27);
-        assert_eq!(m.read_memory(0x1_0000), 0x53);
-    }
-
-    #[test]
-    fn expansions_map_only_the_selected_physical_blocks() {
-        for (expansion, expected) in [
-            (Expansion::None, [false, false, false, false, false]),
-            (Expansion::K3, [true, false, false, false, false]),
-            (Expansion::K8, [false, true, false, false, false]),
-            (Expansion::K16, [false, true, true, false, false]),
-            (Expansion::K24, [false, true, true, true, false]),
-            (Expansion::K32, [false, true, true, true, true]),
-            (Expansion::K35, [true, true, true, true, true]),
-        ] {
-            let mut m = Vic20::new(roms(), Standard::Pal, expansion, Timing::Fast).unwrap();
-            for (address, accepted) in [0x0400, 0x2000, 0x4000, 0x6000, 0xa000]
-                .into_iter()
-                .zip(expected)
-            {
-                assert_eq!(
-                    m.load(address, &[0x6a]),
-                    usize::from(accepted),
-                    "{expansion:?}: {address:04x}"
-                );
-                if accepted {
-                    assert_eq!(m.read_memory(address), 0x6a);
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn keyboard_uses_vic_matrix_and_scans_in_both_directions() {
-        let mut m = machine(Timing::Fast);
-        m.key("KeyS", true).unwrap();
-        m.bus.write(0x9122, 0xff);
-        m.bus.write(0x9120, !(1 << 5));
-        assert_eq!(m.read_memory(0x9121), !(1 << 1));
-        m.bus.write(0x9122, 0);
-        m.bus.write(0x9123, 0xff);
-        m.bus.write(0x9121, !(1 << 1));
-        assert_eq!(m.read_memory(0x9120), !(1 << 5));
-        m.key("KeyS", false).unwrap();
-        assert_eq!(m.read_memory(0x9120), 0xff);
-        m.key("Joy1Right", true).unwrap();
-        m.key("Joy1Fire1", true).unwrap();
-        assert_eq!(m.read_memory(0x9120), 0x7f);
-        assert_eq!(m.read_memory(0x9111) & 0x20, 0);
-        assert!(m.key("C64OnlyKey", true).is_err());
-    }
-
-    #[test]
-    fn modes_change_timer_visibility_not_elapsed_clocks() {
-        for (timing, expected) in [(Timing::Fast, 20), (Timing::Accurate, 16)] {
-            let mut m = machine(timing);
-            m.load(0x1000, &[0xad, 0x14, 0x91]);
-            m.set_pc(0x1000);
-            m.bus.write(0x9114, 20);
-            m.bus.write(0x9115, 0);
-            assert_eq!(m.step(), 4);
-            assert_eq!(m.cpu.a, expected);
-            assert_eq!(m.cycles(), 4);
-            assert_eq!(m.read_memory(0x9114), 16);
-        }
-    }
-
-    #[test]
-    fn real_cpu_bus_cycles_keep_running_when_jammed() {
-        for timing in [Timing::Fast, Timing::Accurate] {
-            let mut m = machine(timing);
-            m.load(
-                0x1000,
-                &[
-                    0xa9, 1, 0x8d, 0, 1, 0xee, 0, 1, 0xa2, 1, 0xbd, 0xff, 0x10, 0x48, 0x68, 0xea,
-                    0x02,
-                ],
-            );
-            m.set_pc(0x1000);
-            for _ in 0..12 {
-                let before = m.cycles();
-                let cycles = m.step();
-                assert_eq!(m.cycles() - before, u64::from(cycles));
-            }
-            assert!(m.halted());
-            let before = m.cycles();
-            while m.cycles() - before < 22_152 {
-                m.step();
-            }
-            assert!(m.vic().frames() >= 1);
-            assert!(!m.drain_audio().is_empty());
-        }
-    }
-
-    #[test]
-    fn vias_route_distinct_interrupts_and_debug_reads_do_not_acknowledge() {
-        for (via, target, marker) in [(0x9110, 0xe100, 0x20), (0x9120, 0xe200, 0x21)] {
-            let mut m = machine(Timing::Accurate);
-            m.cpu.p &= !4;
-            m.bus.write(via + 14, 0xc0);
-            m.bus.write(via + 4, 4);
-            m.bus.write(via + 5, 0);
-            for _ in 0..10 {
-                m.step();
-                if m.pc() == target {
-                    break;
-                }
-            }
-            assert_eq!(m.pc(), target);
-            assert_ne!(m.read_memory(u64::from(via + 13)) & 0x40, 0);
-            m.read_memory(u64::from(via + 4));
-            assert_ne!(m.read_memory(u64::from(via + 13)) & 0x40, 0);
-            m.bus.read(via + 4);
-            assert_eq!(m.read_memory(u64::from(via + 13)) & 0x40, 0);
-            m.step();
-            assert_eq!(m.read_memory(marker), 1);
-        }
-    }
-
-    #[test]
-    fn state_restore_is_deterministic_and_invalid_states_are_atomic() {
-        for timing in [Timing::Fast, Timing::Accurate] {
-            let mut m = machine(timing);
-            m.bus.write(0x900a, 0xe0);
-            m.bus.write(0x900e, 15);
-            for _ in 0..123 {
-                m.step();
-            }
-            m.drain_audio();
-            let state = m.save_state();
-            for _ in 0..8000 {
-                m.step();
-            }
-            let audio = m.drain_audio();
-            let future = m.save_state();
-            m.load_state(&state).unwrap();
-            for _ in 0..8000 {
-                m.step();
-            }
-            assert_eq!(m.drain_audio(), audio);
-            assert_eq!(m.save_state(), future);
-            let before = m.save_state();
-            let mut trailing = state.clone();
-            trailing.push(0);
-            assert!(m.load_state(&trailing).is_err());
-            assert_eq!(m.save_state(), before);
-            let ((mut malformed, tape, drive, cartridge, poll), _): (CurrentState, usize) =
-                bincode::serde::decode_from_slice(&state, bincode::config::standard()).unwrap();
-            malformed.hardware.ram.pop();
-            let malformed = bincode::serde::encode_to_vec(
-                (malformed, tape, drive, cartridge, poll),
-                bincode::config::standard(),
-            )
-            .unwrap();
-            assert!(
-                m.load_state(&malformed)
-                    .unwrap_err()
-                    .contains("memory or input")
-            );
-            assert_eq!(m.save_state(), before);
-            let other = if timing == Timing::Fast {
-                Timing::Accurate
-            } else {
-                Timing::Fast
-            };
-            assert!(machine(other).load_state(&state).is_err());
-            let mut wrong_roms = roms();
-            wrong_roms.basic[0] ^= 1;
-            assert!(
-                Vic20::new(wrong_roms, Standard::Pal, Expansion::None, timing)
-                    .unwrap()
-                    .load_state(&state)
-                    .is_err()
-            );
-            m.load(0x20, &[0x5a]);
-            m.reset();
-            assert_eq!(m.read_memory(0x20), 0x5a);
-            assert_eq!(m.pc(), 0xe000);
-        }
-    }
-
-    #[test]
-    fn cassette_motor_sense_and_every_read_edge_follow_vias() {
-        let tape = c64_tape::vic20::write(
-            c64_tape::vic20::VideoStandard::Pal,
-            &c64_tape::Tape::from_pulses(vec![8, 8, 8]),
-        )
-        .unwrap();
-        for timing in [Timing::Fast, Timing::Accurate] {
-            let mut m = machine(timing);
-            m.bus.write(0x911c, 0x0e);
-            assert_ne!(m.read_memory(0x9111) & 0x40, 0);
-            m.load_tape(&tape, 1).unwrap();
-            assert_eq!(m.read_memory(0x9111) & 0x40, 0);
-            for _ in 0..10 {
-                m.bus.tick();
-            }
-            assert_eq!(m.tape_status().unwrap().0.position, 0);
-            m.bus.write(0x911c, 0x0c);
-            for position in 1..=3 {
-                m.bus.read(0x9121);
-                assert_eq!(m.read_memory(0x912d) & 2, 0);
-                for _ in 0..8 {
-                    m.bus.tick();
-                }
-                assert_ne!(m.read_memory(0x912d) & 2, 0, "READ edge {position}");
-                assert_eq!(m.tape_status().unwrap().0.position, position);
-            }
-            assert!(m.tape_status().unwrap().0.finished);
-            m.load_tape(&tape, 1).unwrap();
-            for _ in 0..3 {
-                m.bus.tick();
-            }
-            let phase = m.bus.tape.as_ref().unwrap().dump_state();
-            m.reset();
-            assert_eq!(m.bus.tape.as_ref().unwrap().dump_state(), phase);
-            for _ in 0..5 {
-                m.bus.tick();
-            }
-            assert_ne!(m.read_memory(0x912d) & 2, 0, "first READ edge after reset");
-            m.eject_tape();
-            assert_ne!(m.read_memory(0x9111) & 0x40, 0);
-            assert!(m.tape_status().is_none());
-        }
-    }
-
-    #[test]
-    fn cassette_phase_speed_and_state_continue_exactly_and_reject_wrong_media() {
-        use c64_tape::vic20::{VideoStandard, write};
-        let tape = write(
-            VideoStandard::Pal,
-            &c64_tape::Tape::from_pulses(vec![100_000; 10]),
-        )
-        .unwrap();
-        for timing in [Timing::Fast, Timing::Accurate] {
-            let mut m = machine(timing);
-            m.bus.write(0x911c, 0x0c);
-            m.load_tape(&tape, 3).unwrap();
-            let start = m.cycles();
-            for _ in 0..50 {
-                m.step();
-            }
-            let mut expected = c64_tape::TapePlayer::new(c64_tape::vic20::parse(&tape).unwrap().1);
-            expected.set_speed_multiplier(3);
-            expected.play();
-            expected.tick((m.cycles() - start) as u32);
-            assert_eq!(
-                m.bus.tape.as_ref().unwrap().dump_state(),
-                expected.dump_state()
-            );
-            m.bus.write(0x911c, 0x0e);
-            m.step();
-            let paused = m.bus.tape.as_ref().unwrap().dump_state();
-            for _ in 0..20 {
-                m.step();
-            }
-            assert_eq!(m.bus.tape.as_ref().unwrap().dump_state(), paused);
-            m.bus.write(0x911c, 0x0c);
-            let state = m.save_state();
-            for _ in 0..100 {
-                m.step();
-            }
-            let future = m.save_state();
-            m.load_state(&state).unwrap();
-            for _ in 0..100 {
-                m.step();
-            }
-            assert_eq!(m.save_state(), future);
-            let ((core, mut tape_state, drive, cartridge, poll), _): (CurrentState, usize) =
-                bincode::serde::decode_from_slice(&state, bincode::config::standard()).unwrap();
-            // Corrupt the serialized phase; TapePosition's fields are private.
-            let bad_position = bincode::serde::encode_to_vec(
-                (0usize, 100_000u32, true, true, 3u32),
-                bincode::config::standard(),
-            )
-            .unwrap();
-            tape_state.as_mut().unwrap().position =
-                bincode::serde::decode_from_slice(&bad_position, bincode::config::standard())
-                    .unwrap()
-                    .0;
-            let corrupt = bincode::serde::encode_to_vec(
-                (core, tape_state, drive, cartridge, poll),
-                bincode::config::standard(),
-            )
-            .unwrap();
-            assert!(m.load_state(&corrupt).unwrap_err().contains("playback"));
-            assert_eq!(m.save_state(), future);
-            assert!(m.load_tape(&tape, 0).is_err());
-            let other = write(VideoStandard::Pal, &c64_tape::Tape::from_pulses(vec![20])).unwrap();
-            m.load_tape(&other, 1).unwrap();
-            let before = m.save_state();
-            assert!(
-                m.load_state(&state)
-                    .unwrap_err()
-                    .contains("recording differs")
-            );
-            assert_eq!(m.save_state(), before);
-            let ntsc = write(VideoStandard::Ntsc, &c64_tape::Tape::from_pulses(vec![8])).unwrap();
-            assert!(m.load_tape(&ntsc, 1).is_err());
-            assert_eq!(m.save_state(), before);
-            m.eject_tape();
-            assert!(m.load_state(&state).is_err());
-        }
-    }
-
-    #[test]
-    fn iec_buffers_invert_outputs_but_not_clock_and_data_inputs() {
-        let mut m = machine(Timing::Accurate);
-        m.bus.write(0x9113, 0x80);
-        m.bus.write(0x9111, 0);
-        m.bus.write(0x912c, 0xcc);
-        assert_eq!(m.iec_output(), (false, false, false));
-        m.bus.write(0x9111, 0x80);
-        m.bus.write(0x912c, 0xee);
-        assert_eq!(m.iec_output(), (true, true, true));
-        m.set_iec_input(false, true);
-        assert_eq!(m.read_memory(0x9111) & 3, 2);
-        m.set_iec_input(true, false);
-        assert_eq!(m.read_memory(0x9111) & 3, 1);
-    }
-
-    #[test]
-    fn drive_answers_iec_and_disk_checkpoints_continue_atomically_in_both_modes() {
-        let mut rom = vec![0xea; 16_384];
-        let code = [
-            0xa9, 0x1a, 0x8d, 0x02, 0x18, 0xa9, 0x00, 0x8d, 0x00, 0x18, 0xad, 0x00, 0x18, 0x30,
-            0xfb, 0xa9, 0x12, 0x8d, 0x00, 0x18, 0x4c, 0x14, 0xc0,
-        ];
-        rom[..code.len()].copy_from_slice(&code);
-        rom[0x3ffc..0x3ffe].copy_from_slice(&[0, 0xc0]);
-        let disk = vec![0; 174_848];
-        for timing in [Timing::Fast, Timing::Accurate] {
-            let mut m = machine(timing);
-            assert!(m.load_disk(&disk).unwrap_err().contains("--true-drive"));
-            m.enable_1541(rom.clone()).unwrap();
-            m.load_disk(&disk).unwrap();
-            m.bus.write(0x912c, 0xcc);
-            m.bus.write(0x9113, 0x80);
-            m.bus.write(0x9111, 0x80);
-            for _ in 0..2000 {
-                m.step();
-            }
-            assert_eq!(m.read_memory(0x9111) & 2, 0, "Drive answers DATA after ATN");
-            assert_eq!(m.disk_image(false), Some(disk.clone()));
-            m.load_disk(&disk).unwrap();
-            let saved = m.save_state();
-            for _ in 0..2000 {
-                m.step();
-            }
-            let future = m.save_state();
-            m.load_state(&saved).unwrap();
-            for _ in 0..2000 {
-                m.step();
-            }
-            assert_eq!(m.save_state(), future);
-            let ((core, tape, mut drive, cartridge, poll), _): (CurrentState, usize) =
-                bincode::serde::decode_from_slice(&saved, bincode::config::standard()).unwrap();
-            drive.as_mut().unwrap().checkpoint.pop();
-            let corrupt = bincode::serde::encode_to_vec(
-                (core, tape, drive, cartridge, poll),
-                bincode::config::standard(),
-            )
-            .unwrap();
-            assert!(m.load_state(&corrupt).is_err());
-            assert_eq!(m.save_state(), future);
-            let mut other = disk.clone();
-            other[0] = 1;
-            m.load_disk(&other).unwrap();
-            let before = m.save_state();
-            assert!(
-                m.load_state(&saved)
-                    .unwrap_err()
-                    .contains("attachment differs")
-            );
-            assert_eq!(m.save_state(), before);
-            m.reset();
-            assert!(m.disk_status().unwrap().0);
-            m.eject_disk();
-            assert!(!m.disk_status().unwrap().0);
-            assert!(m.disk_image(false).is_none());
-        }
-    }
-
-    #[test]
-    fn irq_latch_continues_after_cli_and_version4_restores_live_i() {
-        for timing in [Timing::Fast, Timing::Accurate] {
-            let mut m = machine(timing);
-            m.load(0x1000, &[0x58, 0x78, 0xea]);
-            m.set_pc(0x1000);
-            m.step();
-            let saved = m.save_state();
-            m.step();
-            let future = m.save_state();
-            m.load_state(&saved).unwrap();
-            assert_eq!(m.cpu.irq_poll_mask(), Some(true));
-            m.step();
-            assert_eq!(m.save_state(), future);
-            let ((mut core, tape, drive, cart, _), _): (CurrentState, usize) =
-                bincode::serde::decode_from_slice(&saved, bincode::config::standard()).unwrap();
-            core.version = 4;
-            let legacy = bincode::serde::encode_to_vec(
-                (core, tape, drive, cart),
-                bincode::config::standard(),
-            )
-            .unwrap();
-            m.load_state(&legacy).unwrap();
-            assert_eq!(m.cpu.irq_poll_mask(), None);
-            let before = m.save_state();
-            assert!(m.load_state(&saved[..saved.len() - 1]).is_err());
-            assert_eq!(m.save_state(), before);
-        }
-    }
-
-    #[test]
-    fn old_state_versions_load_without_a_drive_including_version2_tape_phase() {
-        let mut m = machine(Timing::Accurate);
-        let bytes = m.save_state();
-        let (mut state, _): (State, usize) =
-            bincode::serde::decode_from_slice(&bytes, bincode::config::standard()).unwrap();
-        state.version = 1;
-        let legacy = bincode::serde::encode_to_vec(state, bincode::config::standard()).unwrap();
-        m.step();
-        m.load_state(&legacy).unwrap();
-        assert_eq!(m.save_state(), bytes);
-        let ((mut state, tape, drive, _, _), _): (CurrentState, usize) =
-            bincode::serde::decode_from_slice(&bytes, bincode::config::standard()).unwrap();
-        state.version = 3;
-        let legacy =
-            bincode::serde::encode_to_vec((state, tape, drive), bincode::config::standard())
-                .unwrap();
-        m.step();
-        m.load_state(&legacy).unwrap();
-        assert_eq!(m.save_state(), bytes);
-        let (mut state, _): (State, usize) =
-            bincode::serde::decode_from_slice(&bytes, bincode::config::standard()).unwrap();
-        state.version = 2;
-        let legacy =
-            bincode::serde::encode_to_vec((state, None::<TapeState>), bincode::config::standard())
-                .unwrap();
-        m.step();
-        m.load_state(&legacy).unwrap();
-        assert_eq!(m.save_state(), bytes);
-        let recording = c64_tape::vic20::write(
-            c64_tape::vic20::VideoStandard::Pal,
-            &c64_tape::Tape::from_pulses(vec![1000, 1200]),
-        )
-        .unwrap();
-        m.load_tape(&recording, 1).unwrap();
-        for _ in 0..20 {
-            m.step();
-        }
-        let with_tape = m.save_state();
-        let ((mut state, tape, _drive), _): (
-            (State, Option<TapeState>, Option<DriveState>),
-            usize,
-        ) = bincode::serde::decode_from_slice(&with_tape, bincode::config::standard()).unwrap();
-        state.version = 2;
-        let legacy =
-            bincode::serde::encode_to_vec((state, tape), bincode::config::standard()).unwrap();
-        m.step();
-        m.load_state(&legacy).unwrap();
-        assert_eq!(m.save_state(), with_tape);
-    }
-}
-
 impl Expansion {
     fn maps(self, address: u16) -> bool {
         match address {
@@ -1590,5 +997,598 @@ impl Machine for Vic20 {
         self.bus.hardware = state.hardware;
         self.bus.audio.clear();
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    type CurrentState = (
+        State,
+        Option<TapeState>,
+        Option<DriveState>,
+        Option<[u8; 20]>,
+        Option<bool>,
+    );
+
+    fn roms() -> Roms {
+        let mut kernal = vec![0xea; 8192];
+        kernal[..3].copy_from_slice(&[0x4c, 0x00, 0xe0]);
+        kernal[0x100..0x103].copy_from_slice(&[0xe6, 0x20, 0x40]);
+        kernal[0x200..0x203].copy_from_slice(&[0xe6, 0x21, 0x40]);
+        kernal[0x1ffa..].copy_from_slice(&[0x00, 0xe1, 0x00, 0xe0, 0x00, 0xe2]);
+        Roms {
+            basic: vec![0xa5; 8192],
+            kernal,
+            characters: vec![0x3c; 4096],
+        }
+    }
+
+    fn machine(timing: Timing) -> Vic20 {
+        Vic20::new(roms(), Standard::Pal, Expansion::None, timing).unwrap()
+    }
+
+    #[test]
+    fn cartridge_rom_executes_is_read_only_and_survives_reset_and_state() {
+        for timing in [Timing::Fast, Timing::Accurate] {
+            let mut m = machine(timing);
+            let mut cart = vec![0xea; 8192];
+            cart[..7].copy_from_slice(&[0xe6, 0x20, 0x4c, 0x00, 0xa0, 0x00, 0x00]);
+            m.load_cartridge("a0", &cart).unwrap();
+            assert!(m.cartridge_attached());
+            assert_eq!(m.pc(), 0xe000, "attach resets through KERNAL");
+            assert!(!m.can_write(0xa000));
+            assert_eq!(m.load(0xa000, &[0]), 0);
+            assert!(m.load_program(0xa000, &[0]).is_err());
+            assert_eq!(m.read_memory(0xa000), 0xe6);
+            m.set_pc(0xa000);
+            m.step();
+            assert_eq!(m.read_memory(0x20), 1);
+            let saved = m.save_state();
+            for _ in 0..20 {
+                m.step();
+            }
+            let future = m.save_state();
+            m.load_state(&saved).unwrap();
+            for _ in 0..20 {
+                m.step();
+            }
+            assert_eq!(m.save_state(), future);
+            let before = m.save_state();
+            assert!(m.load_cartridge("a0", &[0; 5]).is_err());
+            assert_eq!(m.save_state(), before, "invalid replacement is atomic");
+            m.reset();
+            assert_eq!(m.read_memory(0xa000), 0xe6);
+            let mut other = cart.clone();
+            other[100] ^= 1;
+            m.load_cartridge("a0", &other).unwrap();
+            let before = m.save_state();
+            assert!(m.load_state(&saved).unwrap_err().contains("cartridge"));
+            assert_eq!(m.save_state(), before);
+            m.eject_cartridge();
+            assert!(!m.cartridge_attached());
+            assert_eq!(m.pc(), 0xe000);
+            let before = m.save_state();
+            assert!(m.load_state(&saved).unwrap_err().contains("cartridge"));
+            assert_eq!(m.save_state(), before);
+            let no_cart = before;
+            m.load_cartridge("a0", &cart).unwrap();
+            let before = m.save_state();
+            assert!(m.load_state(&no_cart).unwrap_err().contains("cartridge"));
+            assert_eq!(m.save_state(), before);
+        }
+    }
+
+    #[test]
+    fn cartridge_rejects_ram_expansion_conflicts_before_reset_or_replacement() {
+        for (expansion, extension) in [
+            (Expansion::K8, "20"),
+            (Expansion::K16, "40"),
+            (Expansion::K24, "60"),
+            (Expansion::K32, "a0"),
+            (Expansion::K35, "b0"),
+        ] {
+            let mut m = Vic20::new(roms(), Standard::Pal, expansion, Timing::Fast).unwrap();
+            m.load(0x2000, &[0x55]);
+            let before = m.save_state();
+            assert!(
+                m.load_cartridge(extension, &vec![0; 4096])
+                    .unwrap_err()
+                    .contains("conflicts")
+            );
+            assert_eq!(m.save_state(), before);
+        }
+        let mut m = Vic20::new(roms(), Standard::Pal, Expansion::K24, Timing::Fast).unwrap();
+        m.load_cartridge("a0", &vec![0x33; 4096]).unwrap();
+        assert_eq!(m.load(0x2000, &[0x55]), 1);
+        assert_eq!(m.read_memory(0xa000), 0x33);
+    }
+
+    #[test]
+    fn memory_decode_preserves_cpu_zero_page_and_via_mirrors() {
+        let mut m = machine(Timing::Accurate);
+        assert_eq!(m.pc(), 0xe000);
+        assert_eq!(m.load(0, &[0x53, 0xa7]), 2);
+        assert_eq!((m.read_memory(0), m.read_memory(1)), (0x53, 0xa7));
+        assert_eq!(m.load(0x3ff, &[1, 2]), 1);
+        assert_eq!(m.load(0x8000, &[0]), 0);
+        assert_eq!(m.read_memory(0x8000), 0x3c);
+        assert_eq!(m.read_memory(0xc000), 0xa5);
+        m.bus.write(0x9112, 0xa3);
+        assert_eq!(m.read_memory(0x9012), 0xa3);
+        assert_eq!(m.read_memory(0x93d2), 0xa3);
+        m.bus.write(0x9032, 0x17);
+        assert_eq!(m.read_memory(0x9112), 0x17);
+        assert_eq!(m.read_memory(0x9122), 0x17);
+        m.bus.write(0x9122, 0x71);
+        assert_eq!(m.read_memory(0x9032), 0x11);
+        m.bus.write(0x9400, 0xbe);
+        m.bus.write(0x1000, 0x40);
+        assert_eq!(m.read_memory(0x9400), 0x4e);
+        m.bus.write(0x900f, 0x27);
+        m.bus.write(0x904f, 0x13);
+        assert_eq!(m.read_memory(0x900f), 0x27);
+        assert_eq!(m.read_memory(0x1_0000), 0x53);
+    }
+
+    #[test]
+    fn expansions_map_only_the_selected_physical_blocks() {
+        for (expansion, expected) in [
+            (Expansion::None, [false, false, false, false, false]),
+            (Expansion::K3, [true, false, false, false, false]),
+            (Expansion::K8, [false, true, false, false, false]),
+            (Expansion::K16, [false, true, true, false, false]),
+            (Expansion::K24, [false, true, true, true, false]),
+            (Expansion::K32, [false, true, true, true, true]),
+            (Expansion::K35, [true, true, true, true, true]),
+        ] {
+            let mut m = Vic20::new(roms(), Standard::Pal, expansion, Timing::Fast).unwrap();
+            for (address, accepted) in [0x0400, 0x2000, 0x4000, 0x6000, 0xa000]
+                .into_iter()
+                .zip(expected)
+            {
+                assert_eq!(
+                    m.load(address, &[0x6a]),
+                    usize::from(accepted),
+                    "{expansion:?}: {address:04x}"
+                );
+                if accepted {
+                    assert_eq!(m.read_memory(address), 0x6a);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn keyboard_uses_vic_matrix_and_scans_in_both_directions() {
+        let mut m = machine(Timing::Fast);
+        m.key("KeyS", true).unwrap();
+        m.bus.write(0x9122, 0xff);
+        m.bus.write(0x9120, !(1 << 5));
+        assert_eq!(m.read_memory(0x9121), !(1 << 1));
+        m.bus.write(0x9122, 0);
+        m.bus.write(0x9123, 0xff);
+        m.bus.write(0x9121, !(1 << 1));
+        assert_eq!(m.read_memory(0x9120), !(1 << 5));
+        m.key("KeyS", false).unwrap();
+        assert_eq!(m.read_memory(0x9120), 0xff);
+        m.key("Joy1Right", true).unwrap();
+        m.key("Joy1Fire1", true).unwrap();
+        assert_eq!(m.read_memory(0x9120), 0x7f);
+        assert_eq!(m.read_memory(0x9111) & 0x20, 0);
+        assert!(m.key("C64OnlyKey", true).is_err());
+    }
+
+    #[test]
+    fn modes_change_timer_visibility_not_elapsed_clocks() {
+        for (timing, expected) in [(Timing::Fast, 20), (Timing::Accurate, 16)] {
+            let mut m = machine(timing);
+            m.load(0x1000, &[0xad, 0x14, 0x91]);
+            m.set_pc(0x1000);
+            m.bus.write(0x9114, 20);
+            m.bus.write(0x9115, 0);
+            assert_eq!(m.step(), 4);
+            assert_eq!(m.cpu.a, expected);
+            assert_eq!(m.cycles(), 4);
+            assert_eq!(m.read_memory(0x9114), 16);
+        }
+    }
+
+    #[test]
+    fn real_cpu_bus_cycles_keep_running_when_jammed() {
+        for timing in [Timing::Fast, Timing::Accurate] {
+            let mut m = machine(timing);
+            m.load(
+                0x1000,
+                &[
+                    0xa9, 1, 0x8d, 0, 1, 0xee, 0, 1, 0xa2, 1, 0xbd, 0xff, 0x10, 0x48, 0x68, 0xea,
+                    0x02,
+                ],
+            );
+            m.set_pc(0x1000);
+            for _ in 0..12 {
+                let before = m.cycles();
+                let cycles = m.step();
+                assert_eq!(m.cycles() - before, u64::from(cycles));
+            }
+            assert!(m.halted());
+            let before = m.cycles();
+            while m.cycles() - before < 22_152 {
+                m.step();
+            }
+            assert!(m.vic().frames() >= 1);
+            assert!(!m.drain_audio().is_empty());
+        }
+    }
+
+    #[test]
+    fn vias_route_distinct_interrupts_and_debug_reads_do_not_acknowledge() {
+        for (via, target, marker) in [(0x9110, 0xe100, 0x20), (0x9120, 0xe200, 0x21)] {
+            let mut m = machine(Timing::Accurate);
+            m.cpu.p &= !4;
+            m.bus.write(via + 14, 0xc0);
+            m.bus.write(via + 4, 4);
+            m.bus.write(via + 5, 0);
+            for _ in 0..10 {
+                m.step();
+                if m.pc() == target {
+                    break;
+                }
+            }
+            assert_eq!(m.pc(), target);
+            assert_ne!(m.read_memory(u64::from(via + 13)) & 0x40, 0);
+            m.read_memory(u64::from(via + 4));
+            assert_ne!(m.read_memory(u64::from(via + 13)) & 0x40, 0);
+            m.bus.read(via + 4);
+            assert_eq!(m.read_memory(u64::from(via + 13)) & 0x40, 0);
+            m.step();
+            assert_eq!(m.read_memory(marker), 1);
+        }
+    }
+
+    #[test]
+    fn state_restore_is_deterministic_and_invalid_states_are_atomic() {
+        for timing in [Timing::Fast, Timing::Accurate] {
+            let mut m = machine(timing);
+            m.bus.write(0x900a, 0xe0);
+            m.bus.write(0x900e, 15);
+            for _ in 0..123 {
+                m.step();
+            }
+            m.drain_audio();
+            let state = m.save_state();
+            for _ in 0..8000 {
+                m.step();
+            }
+            let audio = m.drain_audio();
+            let future = m.save_state();
+            m.load_state(&state).unwrap();
+            for _ in 0..8000 {
+                m.step();
+            }
+            assert_eq!(m.drain_audio(), audio);
+            assert_eq!(m.save_state(), future);
+            let before = m.save_state();
+            let mut trailing = state.clone();
+            trailing.push(0);
+            assert!(m.load_state(&trailing).is_err());
+            assert_eq!(m.save_state(), before);
+            let ((mut malformed, tape, drive, cartridge, poll), _): (CurrentState, usize) =
+                bincode::serde::decode_from_slice(&state, bincode::config::standard()).unwrap();
+            malformed.hardware.ram.pop();
+            let malformed = bincode::serde::encode_to_vec(
+                (malformed, tape, drive, cartridge, poll),
+                bincode::config::standard(),
+            )
+            .unwrap();
+            assert!(
+                m.load_state(&malformed)
+                    .unwrap_err()
+                    .contains("memory or input")
+            );
+            assert_eq!(m.save_state(), before);
+            let other = if timing == Timing::Fast {
+                Timing::Accurate
+            } else {
+                Timing::Fast
+            };
+            assert!(machine(other).load_state(&state).is_err());
+            let mut wrong_roms = roms();
+            wrong_roms.basic[0] ^= 1;
+            assert!(
+                Vic20::new(wrong_roms, Standard::Pal, Expansion::None, timing)
+                    .unwrap()
+                    .load_state(&state)
+                    .is_err()
+            );
+            m.load(0x20, &[0x5a]);
+            m.reset();
+            assert_eq!(m.read_memory(0x20), 0x5a);
+            assert_eq!(m.pc(), 0xe000);
+        }
+    }
+
+    #[test]
+    fn cassette_motor_sense_and_every_read_edge_follow_vias() {
+        let tape = c64_tape::vic20::write(
+            c64_tape::vic20::VideoStandard::Pal,
+            &c64_tape::Tape::from_pulses(vec![8, 8, 8]),
+        )
+        .unwrap();
+        for timing in [Timing::Fast, Timing::Accurate] {
+            let mut m = machine(timing);
+            m.bus.write(0x911c, 0x0e);
+            assert_ne!(m.read_memory(0x9111) & 0x40, 0);
+            m.load_tape(&tape, 1).unwrap();
+            assert_eq!(m.read_memory(0x9111) & 0x40, 0);
+            for _ in 0..10 {
+                m.bus.tick();
+            }
+            assert_eq!(m.tape_status().unwrap().0.position, 0);
+            m.bus.write(0x911c, 0x0c);
+            for position in 1..=3 {
+                m.bus.read(0x9121);
+                assert_eq!(m.read_memory(0x912d) & 2, 0);
+                for _ in 0..8 {
+                    m.bus.tick();
+                }
+                assert_ne!(m.read_memory(0x912d) & 2, 0, "READ edge {position}");
+                assert_eq!(m.tape_status().unwrap().0.position, position);
+            }
+            assert!(m.tape_status().unwrap().0.finished);
+            m.load_tape(&tape, 1).unwrap();
+            for _ in 0..3 {
+                m.bus.tick();
+            }
+            let phase = m.bus.tape.as_ref().unwrap().dump_state();
+            m.reset();
+            assert_eq!(m.bus.tape.as_ref().unwrap().dump_state(), phase);
+            for _ in 0..5 {
+                m.bus.tick();
+            }
+            assert_ne!(m.read_memory(0x912d) & 2, 0, "first READ edge after reset");
+            m.eject_tape();
+            assert_ne!(m.read_memory(0x9111) & 0x40, 0);
+            assert!(m.tape_status().is_none());
+        }
+    }
+
+    #[test]
+    fn cassette_phase_speed_and_state_continue_exactly_and_reject_wrong_media() {
+        use c64_tape::vic20::{VideoStandard, write};
+        let tape = write(
+            VideoStandard::Pal,
+            &c64_tape::Tape::from_pulses(vec![100_000; 10]),
+        )
+        .unwrap();
+        for timing in [Timing::Fast, Timing::Accurate] {
+            let mut m = machine(timing);
+            m.bus.write(0x911c, 0x0c);
+            m.load_tape(&tape, 3).unwrap();
+            let start = m.cycles();
+            for _ in 0..50 {
+                m.step();
+            }
+            let mut expected = c64_tape::TapePlayer::new(c64_tape::vic20::parse(&tape).unwrap().1);
+            expected.set_speed_multiplier(3);
+            expected.play();
+            expected.tick((m.cycles() - start) as u32);
+            assert_eq!(
+                m.bus.tape.as_ref().unwrap().dump_state(),
+                expected.dump_state()
+            );
+            m.bus.write(0x911c, 0x0e);
+            m.step();
+            let paused = m.bus.tape.as_ref().unwrap().dump_state();
+            for _ in 0..20 {
+                m.step();
+            }
+            assert_eq!(m.bus.tape.as_ref().unwrap().dump_state(), paused);
+            m.bus.write(0x911c, 0x0c);
+            let state = m.save_state();
+            for _ in 0..100 {
+                m.step();
+            }
+            let future = m.save_state();
+            m.load_state(&state).unwrap();
+            for _ in 0..100 {
+                m.step();
+            }
+            assert_eq!(m.save_state(), future);
+            let ((core, mut tape_state, drive, cartridge, poll), _): (CurrentState, usize) =
+                bincode::serde::decode_from_slice(&state, bincode::config::standard()).unwrap();
+            // Corrupt the serialized phase; TapePosition's fields are private.
+            let bad_position = bincode::serde::encode_to_vec(
+                (0usize, 100_000u32, true, true, 3u32),
+                bincode::config::standard(),
+            )
+            .unwrap();
+            tape_state.as_mut().unwrap().position =
+                bincode::serde::decode_from_slice(&bad_position, bincode::config::standard())
+                    .unwrap()
+                    .0;
+            let corrupt = bincode::serde::encode_to_vec(
+                (core, tape_state, drive, cartridge, poll),
+                bincode::config::standard(),
+            )
+            .unwrap();
+            assert!(m.load_state(&corrupt).unwrap_err().contains("playback"));
+            assert_eq!(m.save_state(), future);
+            assert!(m.load_tape(&tape, 0).is_err());
+            let other = write(VideoStandard::Pal, &c64_tape::Tape::from_pulses(vec![20])).unwrap();
+            m.load_tape(&other, 1).unwrap();
+            let before = m.save_state();
+            assert!(
+                m.load_state(&state)
+                    .unwrap_err()
+                    .contains("recording differs")
+            );
+            assert_eq!(m.save_state(), before);
+            let ntsc = write(VideoStandard::Ntsc, &c64_tape::Tape::from_pulses(vec![8])).unwrap();
+            assert!(m.load_tape(&ntsc, 1).is_err());
+            assert_eq!(m.save_state(), before);
+            m.eject_tape();
+            assert!(m.load_state(&state).is_err());
+        }
+    }
+
+    #[test]
+    fn iec_buffers_invert_outputs_but_not_clock_and_data_inputs() {
+        let mut m = machine(Timing::Accurate);
+        m.bus.write(0x9113, 0x80);
+        m.bus.write(0x9111, 0);
+        m.bus.write(0x912c, 0xcc);
+        assert_eq!(m.iec_output(), (false, false, false));
+        m.bus.write(0x9111, 0x80);
+        m.bus.write(0x912c, 0xee);
+        assert_eq!(m.iec_output(), (true, true, true));
+        m.set_iec_input(false, true);
+        assert_eq!(m.read_memory(0x9111) & 3, 2);
+        m.set_iec_input(true, false);
+        assert_eq!(m.read_memory(0x9111) & 3, 1);
+    }
+
+    #[test]
+    fn drive_answers_iec_and_disk_checkpoints_continue_atomically_in_both_modes() {
+        let mut rom = vec![0xea; 16_384];
+        let code = [
+            0xa9, 0x1a, 0x8d, 0x02, 0x18, 0xa9, 0x00, 0x8d, 0x00, 0x18, 0xad, 0x00, 0x18, 0x30,
+            0xfb, 0xa9, 0x12, 0x8d, 0x00, 0x18, 0x4c, 0x14, 0xc0,
+        ];
+        rom[..code.len()].copy_from_slice(&code);
+        rom[0x3ffc..0x3ffe].copy_from_slice(&[0, 0xc0]);
+        let disk = vec![0; 174_848];
+        for timing in [Timing::Fast, Timing::Accurate] {
+            let mut m = machine(timing);
+            assert!(m.load_disk(&disk).unwrap_err().contains("--true-drive"));
+            m.enable_1541(rom.clone()).unwrap();
+            m.load_disk(&disk).unwrap();
+            m.bus.write(0x912c, 0xcc);
+            m.bus.write(0x9113, 0x80);
+            m.bus.write(0x9111, 0x80);
+            for _ in 0..2000 {
+                m.step();
+            }
+            assert_eq!(m.read_memory(0x9111) & 2, 0, "Drive answers DATA after ATN");
+            assert_eq!(m.disk_image(false), Some(disk.clone()));
+            m.load_disk(&disk).unwrap();
+            let saved = m.save_state();
+            for _ in 0..2000 {
+                m.step();
+            }
+            let future = m.save_state();
+            m.load_state(&saved).unwrap();
+            for _ in 0..2000 {
+                m.step();
+            }
+            assert_eq!(m.save_state(), future);
+            let ((core, tape, mut drive, cartridge, poll), _): (CurrentState, usize) =
+                bincode::serde::decode_from_slice(&saved, bincode::config::standard()).unwrap();
+            drive.as_mut().unwrap().checkpoint.pop();
+            let corrupt = bincode::serde::encode_to_vec(
+                (core, tape, drive, cartridge, poll),
+                bincode::config::standard(),
+            )
+            .unwrap();
+            assert!(m.load_state(&corrupt).is_err());
+            assert_eq!(m.save_state(), future);
+            let mut other = disk.clone();
+            other[0] = 1;
+            m.load_disk(&other).unwrap();
+            let before = m.save_state();
+            assert!(
+                m.load_state(&saved)
+                    .unwrap_err()
+                    .contains("attachment differs")
+            );
+            assert_eq!(m.save_state(), before);
+            m.reset();
+            assert!(m.disk_status().unwrap().0);
+            m.eject_disk();
+            assert!(!m.disk_status().unwrap().0);
+            assert!(m.disk_image(false).is_none());
+        }
+    }
+
+    #[test]
+    fn irq_latch_continues_after_cli_and_version4_restores_live_i() {
+        for timing in [Timing::Fast, Timing::Accurate] {
+            let mut m = machine(timing);
+            m.load(0x1000, &[0x58, 0x78, 0xea]);
+            m.set_pc(0x1000);
+            m.step();
+            let saved = m.save_state();
+            m.step();
+            let future = m.save_state();
+            m.load_state(&saved).unwrap();
+            assert_eq!(m.cpu.irq_poll_mask(), Some(true));
+            m.step();
+            assert_eq!(m.save_state(), future);
+            let ((mut core, tape, drive, cart, _), _): (CurrentState, usize) =
+                bincode::serde::decode_from_slice(&saved, bincode::config::standard()).unwrap();
+            core.version = 4;
+            let legacy = bincode::serde::encode_to_vec(
+                (core, tape, drive, cart),
+                bincode::config::standard(),
+            )
+            .unwrap();
+            m.load_state(&legacy).unwrap();
+            assert_eq!(m.cpu.irq_poll_mask(), None);
+            let before = m.save_state();
+            assert!(m.load_state(&saved[..saved.len() - 1]).is_err());
+            assert_eq!(m.save_state(), before);
+        }
+    }
+
+    #[test]
+    fn old_state_versions_load_without_a_drive_including_version2_tape_phase() {
+        let mut m = machine(Timing::Accurate);
+        let bytes = m.save_state();
+        let (mut state, _): (State, usize) =
+            bincode::serde::decode_from_slice(&bytes, bincode::config::standard()).unwrap();
+        state.version = 1;
+        let legacy = bincode::serde::encode_to_vec(state, bincode::config::standard()).unwrap();
+        m.step();
+        m.load_state(&legacy).unwrap();
+        assert_eq!(m.save_state(), bytes);
+        let ((mut state, tape, drive, _, _), _): (CurrentState, usize) =
+            bincode::serde::decode_from_slice(&bytes, bincode::config::standard()).unwrap();
+        state.version = 3;
+        let legacy =
+            bincode::serde::encode_to_vec((state, tape, drive), bincode::config::standard())
+                .unwrap();
+        m.step();
+        m.load_state(&legacy).unwrap();
+        assert_eq!(m.save_state(), bytes);
+        let (mut state, _): (State, usize) =
+            bincode::serde::decode_from_slice(&bytes, bincode::config::standard()).unwrap();
+        state.version = 2;
+        let legacy =
+            bincode::serde::encode_to_vec((state, None::<TapeState>), bincode::config::standard())
+                .unwrap();
+        m.step();
+        m.load_state(&legacy).unwrap();
+        assert_eq!(m.save_state(), bytes);
+        let recording = c64_tape::vic20::write(
+            c64_tape::vic20::VideoStandard::Pal,
+            &c64_tape::Tape::from_pulses(vec![1000, 1200]),
+        )
+        .unwrap();
+        m.load_tape(&recording, 1).unwrap();
+        for _ in 0..20 {
+            m.step();
+        }
+        let with_tape = m.save_state();
+        let ((mut state, tape, _drive), _): (
+            (State, Option<TapeState>, Option<DriveState>),
+            usize,
+        ) = bincode::serde::decode_from_slice(&with_tape, bincode::config::standard()).unwrap();
+        state.version = 2;
+        let legacy =
+            bincode::serde::encode_to_vec((state, tape), bincode::config::standard()).unwrap();
+        m.step();
+        m.load_state(&legacy).unwrap();
+        assert_eq!(m.save_state(), with_tape);
     }
 }

@@ -143,6 +143,7 @@ fn machine_profile() -> MachineProfile {
             },
         ],
         axis_names: Vec::new(),
+        typing_ms: None,
     }
 }
 

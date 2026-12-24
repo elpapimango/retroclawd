@@ -189,6 +189,10 @@ pub struct MachineProfile {
     /// (`Joy1X`, `Joy1Y`, `LeftTrigger`); empty when the Machine has none.
     #[serde(default)]
     pub axis_names: Vec<String>,
+    /// How long, in milliseconds, each press and each release must last for the machine's keyboard scan to see every key of
+    /// typed text (paste, `--type`). `None`: the host's default is slow enough. Real key presses are not held back.
+    #[serde(default)]
+    pub typing_ms: Option<u32>,
 }
 
 /// One key name a machine understands, plus friendly spellings the host
