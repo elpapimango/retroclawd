@@ -244,13 +244,21 @@ impl Bus {
                 self.bitplane.write_fmode(w);
                 self.sprite_dma.write_fmode(w);
             }
-            0x11C..=0x11E | 0x1C0..=0x1EE if self.model == Model::A1200 => {
+            // BEAMCON0 on the ECS and AGA chips: only the PAL bit acts (fact V20); bit 15, unused by the chip, marks the register as written
+            // for a restored state. The programmable beam registers are stored (issue 238).
+            0x1DC if self.model != Model::A500 => {
+                self.shadow[(o / 2) as usize] = w | 0x8000;
+                self.beam.set_pal_timing(w & 0x20 != 0);
+            }
+            0x1C0..=0x1EE if self.model != Model::A500 => {
+                self.shadow[(o / 2) as usize] = w;
+            }
+            0x11C..=0x11E if self.model == Model::A1200 => {
                 self.shadow[(o / 2) as usize] = w;
             }
             // The OCS Agnus has no BEAMCON0: Kickstart 2.04 writes it anyway and the write goes nowhere (fact I20, [O]: 2.04 reaches its
             // insert-disk screen in the reference's A500 this way). The other ECS registers still stop the machine.
             0x1DC => self.shadow[(o / 2) as usize] = w,
-            // The ECS Agnus' DIWHIGH and BEAMCON0 are stored (fact V13, [H?]: no effect yet).
             0x180..=0x1BE => self.denise.write_color(((o - 0x180) / 2) as usize, w),
             // Registers whose effect arrives with a later slice are stored; the ones that would change memory or the picture stop the machine
             // when they are used (the blitter and sprite DMA checks are in `blitter_start` and `sprite_check`).
@@ -342,6 +350,31 @@ impl Bus {
         self.blit_end = Some(self.cc_total + busy);
     }
 
+    /// The pixels of a super-hires colour clock: eight into the double-width raster, and their means into the ordinary one.
+    fn shres_pixels(&mut self, vpos: u16, hpos: u16, v_ok: bool, hs: u16, he: u16) {
+        let mut disp = [false; 8];
+        for (i, d) in disp.iter_mut().enumerate() {
+            let lx = 2 * hpos + (i as u16) / 4;
+            *d = v_ok && lx >= hs && lx < he;
+        }
+        self.denise.set_vertical_window(v_ok);
+        let px = self.denise.colour_clock_shres(disp);
+        if (vpos as usize) < RASTER_H && (hpos as usize) < 227 {
+            if self.raster_shres.is_empty() {
+                self.raster_shres = vec![0; 2 * RASTER_W * RASTER_H];
+            }
+            self.shres_lines[usize::from(vpos)] = true;
+            let base = vpos as usize * RASTER_W + hpos as usize * 4;
+            let rgb = |c: [u8; 3]| u32::from(c[0]) << 16 | u32::from(c[1]) << 8 | u32::from(c[2]);
+            for i in 0..4 {
+                let (a, b) = (px[2 * i], px[2 * i + 1]);
+                self.raster_shres[2 * (base + i)] = rgb(a);
+                self.raster_shres[2 * (base + i) + 1] = rgb(b);
+                self.raster[base + i] = rgb([0, 1, 2].map(|g| a[g].midpoint(b[g])));
+            }
+        }
+    }
+
     /// The A500 blitter's part of a colour clock (facts T3, CW5, CW6): `taken` says whether other DMA used it, and the answer
     /// whether it is used now. Each word takes `total` colour clocks of which the last `used` are bus cycles (one for each
     /// channel; a line pixel: two of four, every other one). A blit that cannot go on ends a colour clock later.
@@ -388,6 +421,8 @@ impl Bus {
                 let lace = self.bitplane.bplcon0 & 4 != 0;
                 if lace {
                     self.raster_prev.copy_from_slice(&self.raster);
+                    self.raster_shres_prev.clone_from(&self.raster_shres);
+                    self.shres_lines_prev.copy_from_slice(&self.shres_lines);
                     let lof = self.beam.lof();
                     self.beam.set_lof(!lof);
                 }
@@ -395,6 +430,9 @@ impl Bus {
                 self.bitplane.start_frame();
                 self.copper.vertical_restart();
                 self.sprite_dma.start_frame();
+            }
+            if let Some(line) = self.shres_lines.get_mut(usize::from(vpos)) {
+                *line = false;
             }
             self.bitplane.start_line(vpos);
             self.denise.start_line();
@@ -499,7 +537,11 @@ impl Bus {
                 self.denise
                     .feed_bitplane_words(f.plane, &f.words[..usize::from(f.n).min(4)]);
                 if f.last_of_group {
-                    self.denise.group_complete(hpos);
+                    if self.bitplane.shres() {
+                        self.denise.group_complete_shres(hpos);
+                    } else {
+                        self.denise.group_complete(hpos);
+                    }
                 }
             }
         }
@@ -517,6 +559,10 @@ impl Bus {
         // Pixels: the display window in lores pixels (fact D4).
         let (hs, he) = self.bitplane.h_window();
         let v_ok = self.bitplane.v_active();
+        if self.bitplane.shres() {
+            self.shres_pixels(vpos, hpos, v_ok, hs, he);
+            return;
+        }
         let mut disp = [false; 4];
         for (i, d) in disp.iter_mut().enumerate() {
             let lx = 2 * hpos + (i as u16) / 2;

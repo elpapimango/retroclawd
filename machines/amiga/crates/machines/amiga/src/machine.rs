@@ -460,16 +460,29 @@ impl Amiga {
             crate::Region::Ntsc => (CANVAS_W, CANVAS_H_NTSC),
         };
         // An interlaced picture is woven from the two fields: twice the lines (fact V9).
+        let w = if self.shres_shown() { 2 * w } else { w };
         (w, if self.bus.interlaced { 2 * h } else { h })
+    }
+
+    /// Whether the picture has super-hires lines, and so is twice as wide.
+    fn shres_shown(&self) -> bool {
+        self.bus.shres_lines.contains(&true)
+            || (self.bus.interlaced && self.bus.shres_lines_prev.contains(&true))
     }
 
     /// The 68000 clock in Hz (PAL 7 093 790, NTSC 7 159 090: twice the colour clock) and the clocks of one frame (PAL 142 102, NTSC 119 664: 263 lines, fact I17).
     #[must_use]
     pub fn clock_and_frame(&self) -> (u32, u32) {
-        match self.bus.beam.region() {
-            crate::Region::Pal => (7_093_790, 142_102),
-            crate::Region::Ntsc => (7_159_090, 119_664),
-        }
+        // the clock is the board's; the frame follows the beam's timing, which BEAMCON0 can change
+        let clock = match self.bus.beam.region() {
+            crate::Region::Pal => 7_093_790,
+            crate::Region::Ntsc => 7_159_090,
+        };
+        let frame = match self.bus.beam.timing() {
+            crate::Region::Pal => 142_102,
+            crate::Region::Ntsc => 119_664,
+        };
+        (clock, frame)
     }
 
     /// The picture as the reference core's canvas shows it (facts D1-D3): `CANVAS_W` x `CANVAS_H` pixels of 0x00RRGGBB, the raster cut at
@@ -483,7 +496,8 @@ impl Amiga {
             crate::Region::Ntsc => CANVAS_Y0_NTSC,
         };
         let lace = self.bus.interlaced;
-        let mut out = Vec::with_capacity(CANVAS_W * h);
+        let scale = if self.shres_shown() { 2 } else { 1 };
+        let mut out = Vec::with_capacity(scale * CANVAS_W * h);
         let short_lines = match self.bus.beam.region() {
             crate::Region::Pal => 312,
             crate::Region::Ntsc => 262,
@@ -491,21 +505,30 @@ impl Amiga {
         for y_out in 0..h {
             let y = y_out;
             // The field in `raster` is the one the beam's LOF describes: the long field fills the even output lines.
-            let (r, y) = if lace {
-                let latest_is_long = self.bus.beam.lof();
-                let r = if (y % 2 == 0) == latest_is_long {
-                    &self.bus.raster
-                } else {
-                    &self.bus.raster_prev
-                };
-                (r, y / 2)
+            let latest = !lace || (y % 2 == 0) == self.bus.beam.lof();
+            let (r, wide, wide_lines) = if latest {
+                (
+                    &self.bus.raster,
+                    &self.bus.raster_shres,
+                    &self.bus.shres_lines,
+                )
             } else {
-                (&self.bus.raster, y)
+                (
+                    &self.bus.raster_prev,
+                    &self.bus.raster_shres_prev,
+                    &self.bus.shres_lines_prev,
+                )
             };
+            let y = if lace { y / 2 } else { y };
             let ry = (y + y0) % RASTER_H;
             // The short field has one line less: the last canvas line of the field is blank (fact V9).
             let blank = lace && ry == short_lines && y_out % 2 == 1;
-            for x in 0..CANVAS_W {
+            // NTSC timing on a PAL chip draws fewer lines than the canvas has: the rest stay blank.
+            let past = self.bus.beam.timing() != self.bus.beam.region()
+                && ry >= usize::from(self.bus.beam.frame_lines());
+            let blank = blank || past;
+            for sx in 0..scale * CANVAS_W {
+                let x = sx / scale;
                 // The reference's OCS A500 shows two black right-most columns (fact D3, [O]; its cause is not known); the ECS A500 Plus does not.
                 out.push(
                     if blank || (x >= CANVAS_W - 2 && self.bus.model == crate::config::Model::A500)
@@ -514,10 +537,15 @@ impl Amiga {
                     } else {
                         let at = ry * RASTER_W + x + CANVAS_X0;
                         // Past the end of the line the A1200's picture continues on the next line (fact D4); the others wrap on the same line (D1).
-                        if self.bus.model == crate::config::Model::A1200 {
-                            r[at % (RASTER_W * RASTER_H)]
+                        let at = if self.bus.model == crate::config::Model::A1200 {
+                            at % (RASTER_W * RASTER_H)
                         } else {
-                            r[ry * RASTER_W + (x + CANVAS_X0) % RASTER_W]
+                            ry * RASTER_W + (x + CANVAS_X0) % RASTER_W
+                        };
+                        if scale == 2 && wide_lines[at / RASTER_W] {
+                            wide[2 * at + sx % 2]
+                        } else {
+                            r[at]
                         }
                     },
                 );

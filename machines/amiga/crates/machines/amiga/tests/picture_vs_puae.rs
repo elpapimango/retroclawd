@@ -21,9 +21,14 @@ fn read_ppm(bytes: &[u8]) -> (usize, usize, Vec<u8>) {
 }
 
 fn compare(probe: &str, frames: u64) {
+    compare_on(probe, frames, "KS", Config::a500);
+}
+
+/// `compare` with the Kickstart the variable `ks` names, on the machine `config` builds.
+fn compare_on(probe: &str, frames: u64, ks: &str, config: fn(Vec<u8>) -> Config) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../../target/amiga");
     let (Ok(ks), Ok(want), Ok(code)) = (
-        std::env::var("KS"),
+        std::env::var(ks),
         std::fs::read(root.join(format!("{probe}.puae.ppm"))),
         std::fs::read(root.join(format!("{probe}.payload.bin"))),
     ) else {
@@ -31,7 +36,7 @@ fn compare(probe: &str, frames: u64) {
         return;
     };
     let (w, h, want) = read_ppm(&want);
-    let mut m = Amiga::new(Config::a500(std::fs::read(ks).unwrap())).unwrap();
+    let mut m = Amiga::new(config(std::fs::read(ks).unwrap())).unwrap();
     while m.frames() < 250 {
         m.run_frame();
     }
@@ -90,6 +95,18 @@ picture!(
     p44_interlace,
     p75_right,
 );
+
+/// Super-hires on the A500 Plus (fact V14; `KS204` = the Kickstart 2.04 image, the references made with `--model A500PLUS`).
+macro_rules! shres_picture {
+    ($($name:ident),* $(,)?) => {$(
+        #[test]
+        fn $name() {
+            compare_on(stringify!($name), 450, "KS204", Config::a500_plus);
+        }
+    )*};
+}
+
+shres_picture!(p81_shres1, p81_shres2, p82_shres_scroll, p83_shres_lace);
 
 // Fact V17 (hires with DDFSTRT $38) is closed by V18: the fetch count follows the span DDFSTOP - DDFSTRT rounded up to whole blocks (`p40_h38*`, `p61_h40`).
 

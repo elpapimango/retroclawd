@@ -27,6 +27,10 @@ pub struct Beam {
     hpos: u16,
     vpos: u16,
     lof: bool,
+    /// The line and frame lengths BEAMCON0's PAL bit chose, when an ECS or AGA chip wrote it (fact V20). Not saved: the machine restores it
+    /// from the register.
+    #[serde(skip)]
+    timing: Option<Region>,
 }
 
 impl Beam {
@@ -38,7 +42,19 @@ impl Beam {
             hpos: 0,
             vpos: 0,
             lof: true,
+            timing: None,
         }
+    }
+
+    /// BEAMCON0 bit 5: PAL (313 lines of 227 clocks) or NTSC timing, whatever the chip's own standard.
+    pub fn set_pal_timing(&mut self, pal: bool) {
+        self.timing = Some(if pal { Region::Pal } else { Region::Ntsc });
+    }
+
+    /// The standard the line and frame lengths follow.
+    #[must_use]
+    pub fn timing(&self) -> Region {
+        self.timing.unwrap_or(self.region)
     }
 
     #[must_use]
@@ -64,7 +80,7 @@ impl Beam {
     /// The number of colour clocks of the line the beam is on.
     #[must_use]
     pub fn line_length(&self) -> u16 {
-        match self.region {
+        match self.timing() {
             Region::Pal => 227,
             // 227.5 on average: the odd lines are the long ones (fact B2, [H?]).
             Region::Ntsc => 227 + (self.vpos & 1),
@@ -74,7 +90,7 @@ impl Beam {
     /// The number of lines in the current frame.
     #[must_use]
     pub fn frame_lines(&self) -> u16 {
-        let long = match self.region {
+        let long = match self.timing() {
             Region::Pal => 313,
             Region::Ntsc => 263,
         };
@@ -150,6 +166,16 @@ mod tests {
                 return n;
             }
         }
+    }
+
+    #[test]
+    fn beamcon0s_pal_bit_chooses_the_frame_whatever_the_chip() {
+        let mut b = Beam::new(Region::Pal);
+        b.set_pal_timing(false);
+        assert_eq!((b.frame_lines(), b.timing()), (263, Region::Ntsc));
+        assert_eq!(b.region(), Region::Pal, "the chip stays what it is");
+        b.set_pal_timing(true);
+        assert_eq!(b.frame_lines(), 313);
     }
 
     #[test]
