@@ -22,6 +22,8 @@ References, black boxes: MAME 0.289 (SHA-256 `af696610...`) and PX68k libretro (
 | Smoke test (shared chips changed) | all 34 other machines give their recorded pictures, none skipped; the two here are new in the baseline |
 | Atari manifests (`rp5c15`, `mc68901`) | ST 48 passed, STE 13 and its 2 known gaps, Mega ST 1 |
 | Debugger | `tools/pipe_check.sh` passes for both |
+| Speed (`docs/bench/x68000.md`) | 3.97x real time X68000, 3.37x X68030, worst frame 13.1 ms: targets met |
+| Unit tests, lints, format | 2832 passed with `--features debug`, 0 failed; clippy clean with and without it |
 | Our tools | a program built by `rcb` and put on a system disk by `rcdisk` runs under Human68k 3.01 on both |
 
 ## Not checked or not done
@@ -31,4 +33,3 @@ References, black boxes: MAME 0.289 (SHA-256 `af696610...`) and PX68k libretro (
 - `.d88` is read by unit tests only; no such disk is at hand.
 - Hard disks, expansion cards, and translucency where the references disagree: see the gaps document.
 - `SKIPPED (hardware-only)`: the wait states (fact T1), the X68030's memory prices (T2), the exact effect of translucency by the palette's colour (V12).
-
