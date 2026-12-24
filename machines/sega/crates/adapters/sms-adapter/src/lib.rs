@@ -227,6 +227,7 @@ fn machine_profile(id: &str) -> MachineProfile {
             address_space: "main".to_string(),
         }],
         axis_names: Vec::new(),
+        typing_ms: None,
     }
 }
 
@@ -272,11 +273,63 @@ fn key_names(id: &str) -> Vec<MachineKeyInfo> {
             sms::SC_KEYS
                 .iter()
                 .chain(sms::SC_KEYS_ROW6_B)
-                .map(|(name, ..)| MachineKeyInfo::with_aliases(name, &sc_aliases(name))),
+                .map(|(name, ..)| {
+                    MachineKeyInfo::with_aliases(name, &sc_aliases(name)).with_chars(sc_chars(name))
+                }),
+        );
+        keys.extend(
+            SC_SHIFTED
+                .iter()
+                .map(|(name, _, chars)| MachineKeyInfo::new(name).with_chars(chars)),
         );
     }
     keys
 }
+
+/// What an SC-3000 key types without Shift (fact K2). A letter key types the capital, and Shift gives the small letter.
+fn sc_chars(name: &str) -> &str {
+    match name.strip_prefix("Kbd").unwrap_or(name) {
+        "Comma" => ",",
+        "Period" => ".",
+        "Slash" => "/",
+        "Semicolon" => ";",
+        "Colon" => ":",
+        "At" => "@",
+        "Minus" => "-",
+        "Caret" => "^",
+        "LBracket" => "[",
+        "RBracket" => "]",
+        "Yen" => "\\\u{a5}",
+        "Pi" => "\u{3c0}",
+        "Space" => " ",
+        one if one.len() == 1 => one,
+        _ => "",
+    }
+}
+
+/// The characters an SC-3000 types with Shift held (fact K2): a name, the key pressed with Shift, the characters.
+const SC_SHIFTED: &[(&str, &str, &str)] = &[
+    ("Exclamation", "Kbd1", "!"),
+    ("DoubleQuote", "Kbd2", "\""),
+    ("Hash", "Kbd3", "#"),
+    ("Dollar", "Kbd4", "$"),
+    ("Percent", "Kbd5", "%"),
+    ("Ampersand", "Kbd6", "&"),
+    ("Apostrophe", "Kbd7", "'"),
+    ("LeftParen", "Kbd8", "("),
+    ("RightParen", "Kbd9", ")"),
+    ("Equals", "KbdMinus", "="),
+    ("Tilde", "KbdCaret", "~"),
+    ("Backtick", "KbdAt", "`"),
+    ("LeftBrace", "KbdLBracket", "{"),
+    ("RightBrace", "KbdRBracket", "}"),
+    ("Plus", "KbdSemicolon", "+"),
+    ("Asterisk", "KbdColon", "*"),
+    ("Bar", "KbdYen", "|\u{a6}"),
+    ("LessThan", "KbdComma", "<"),
+    ("GreaterThan", "KbdPeriod", ">"),
+    ("Question", "KbdSlash", "?"),
+];
 
 /// The host key names that press an SC-3000 key by default (letters and digits by their own name; the arrow keys stay on the
 /// joypad).
@@ -775,6 +828,13 @@ fn handle_machine_command(
                 .into_iter()
                 .find(|info| info.matches(&key))
                 .map_or(key.clone(), |info| info.name);
+            if record.id == SC_3000
+                && let Some((_, base, _)) = SC_SHIFTED.iter().find(|(name, ..)| *name == canonical)
+            {
+                record.machine.set_key("KbdShift", pressed);
+                record.machine.set_key(base, pressed);
+                return Ok(MachineResponse::Ack);
+            }
             if record.machine.set_key(&canonical, pressed) {
                 Ok(MachineResponse::Ack)
             } else {
@@ -955,8 +1015,7 @@ pub fn adapter() -> &'static dyn MachineAdapter {
 mod tests {
     use super::*;
 
-    #[cfg(feature = "debug")]
-    fn request(id: &str, options: Vec<NamedValue>) -> MachineCreateRequest {
+    fn request(id: &str, options: Vec<adapter_api::NamedValue>) -> MachineCreateRequest {
         // a 32 KB cartridge: `jr $`
         let mut rom = vec![0u8; 0x8000];
         rom[..2].copy_from_slice(&[0x18, 0xFE]);
@@ -1219,6 +1278,42 @@ mod tests {
             value: DebugValue::Text("phaser".to_string()),
         };
         assert!(create_machine(request(SG_1000, vec![phaser])).is_err());
+    }
+
+    /// Paste and `--type` find a key for every character an SC-3000 BASIC program is made of, once each, and a shifted one
+    /// holds Shift with the key that carries it.
+    #[test]
+    fn the_sc_3000_types_every_printable_character() {
+        let keys = key_names(SC_3000);
+        let typed: String = keys.iter().map(|k| k.chars.as_str()).collect();
+        for c in (' '..='~').filter(|c| !c.is_ascii_lowercase() && *c != '_') {
+            assert_eq!(typed.matches(c).count(), 1, "{c:?}");
+        }
+        assert!(key_names(SG_1000).iter().all(|k| k.chars.is_empty()));
+
+        let created = create_machine(request(SC_3000, Vec::new())).unwrap();
+        let mut state = state().lock().unwrap();
+        let record = state.record_mut(created.instance).unwrap();
+        let place = |name: &str| {
+            let (_, row, col) = *sms::SC_KEYS
+                .iter()
+                .chain(sms::SC_KEYS_ROW6_B)
+                .find(|k| k.0 == name)
+                .unwrap_or_else(|| panic!("{name} is not a key"));
+            (usize::from(row), 1u16 << col)
+        };
+        let shift = place("KbdShift");
+        for (name, base, _) in SC_SHIFTED {
+            let base = place(base);
+            for pressed in [true, false] {
+                let key = name.to_string();
+                handle_machine_command(record, MachineCommand::KeyEvent { key, pressed }).unwrap();
+                for (row, bit) in [shift, base] {
+                    assert_eq!(record.machine.sys.keys[row] & bit != 0, pressed, "{name}");
+                }
+            }
+        }
+        assert!(record.machine.sys.keys.iter().all(|row| *row == 0));
     }
 
     #[cfg(feature = "debug")]

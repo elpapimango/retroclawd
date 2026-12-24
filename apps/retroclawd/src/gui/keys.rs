@@ -136,6 +136,8 @@ pub(crate) struct KeyNames {
     pub(crate) axes: Vec<String>,
     /// Every discovered machine's axis names (same role as `all`).
     pub(crate) all_axes: Vec<String>,
+    /// The selected machine's `MachineProfile::typing_ms`.
+    pub(crate) typing_ms: Option<u32>,
 }
 
 impl KeyNames {
@@ -207,7 +209,8 @@ enum CharKind {
 
 /// Which machine key each typed ASCII character is, built from the key list
 /// the adapter reports: `KeyA`..`KeyZ` for letters, `Digit0`..`Digit9` for
-/// digits, and the `chars` each other key declares.
+/// digits, and the `chars` each other key declares (a capital there is a
+/// letter key).
 #[derive(Debug, Clone, Default)]
 pub(crate) struct SymbolMap {
     map: HashMap<char, (String, CharKind)>,
@@ -231,7 +234,15 @@ impl SymbolMap {
                 put(c, CharKind::Digit);
             }
             for c in info.chars.chars() {
-                put(c, CharKind::Symbol);
+                match c {
+                    // a machine whose letter and digit keys have names of their own (the SC-3000's `KbdA`)
+                    'A'..='Z' => {
+                        put(c, CharKind::Letter);
+                        put(c.to_ascii_lowercase(), CharKind::Letter);
+                    }
+                    '0'..='9' => put(c, CharKind::Digit),
+                    _ => put(c, CharKind::Symbol),
+                }
             }
         }
         SymbolMap { map }

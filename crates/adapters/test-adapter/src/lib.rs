@@ -143,6 +143,7 @@ fn machine_profile() -> MachineProfile {
         key_names: Vec::new(),
         cpus: Vec::new(),
         axis_names: AXIS_NAMES.iter().map(|name| name.to_string()).collect(),
+        typing_ms: None,
     }
 }
 
