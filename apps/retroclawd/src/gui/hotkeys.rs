@@ -442,7 +442,7 @@ impl Chord {
 
 /// Every `KeyCode` a hotkey or key binding may name. Not every Bevy key -- the named,
 /// physical keys people actually bind.
-const BINDABLE_KEYS: &[KeyCode] = &[
+pub(super) const BINDABLE_KEYS: &[KeyCode] = &[
     KeyCode::KeyA,
     KeyCode::KeyB,
     KeyCode::KeyC,

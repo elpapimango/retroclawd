@@ -255,11 +255,11 @@ fn key_names(id: &str) -> Vec<MachineKeyInfo> {
     let mut keys: Vec<MachineKeyInfo> = KEYS
         .iter()
         .chain(std::iter::once(&KEY_2B))
-        // the SC-3000's Enter key is the keyboard's, so the pause button has no default key there
+        // the SC-3000's Enter, X and Z keys are the keyboard's, so the buttons do not take them there
         .map(|(name, aliases)| {
             MachineKeyInfo::with_aliases(
                 name,
-                if sc && *name == "Joy1Start" {
+                if sc && matches!(*name, "Joy1Start" | "Joy1A" | "Joy1B") {
                     &[]
                 } else {
                     aliases

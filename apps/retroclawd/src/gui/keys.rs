@@ -319,7 +319,7 @@ pub(crate) struct KeyBindings {
 }
 
 impl KeyBindings {
-    /// Builds the table from `[keys]` then `[machines.<machine>.keys]`.
+    /// Builds the table from the shipped keys of the machine (`pad_layouts`), `[keys]`, then `[machines.<machine>.keys]`.
     /// `names` is the machine's reported key list; empty means the adapter
     /// does not report names, and values pass through unchecked. A binding on
     /// a chord that is also a (ungated) hotkey is an error -- the hotkey would
@@ -357,7 +357,13 @@ impl KeyBindings {
             false,
         ));
         file_layers(true, &mut layers);
-        let mut map = HashMap::new();
+        // a hotkey on a shipped binding's chord wins: the user chose the hotkey, not the binding
+        let mut map = super::pad_layouts::key_bindings(machine, names);
+        if hotkeys.modifier().is_none() {
+            for (_, chord) in hotkeys.all_chords() {
+                map.remove(&chord);
+            }
+        }
         for (layer, section, shared) in layers {
             let section = section.as_str();
             let Some(layer) = layer else { continue };

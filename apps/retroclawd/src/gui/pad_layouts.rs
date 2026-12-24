@@ -1,22 +1,29 @@
-//! The gamepad layouts that ship with the program (`assets/controllers/layouts.toml`): which machine key each pad button
-//! presses, per machine adapter. They are the bottom layer of `PadBindings::resolve`; `[pads]` and `[machines.<id>.pads]`
-//! in `retroclawd.toml` replace them button by button.
+//! The layouts that ship with the program (`assets/controllers/layouts.toml`): which machine key each pad button presses, per
+//! machine, and the host keys for machine keys no PC key names by itself. They are the bottom layer of `PadBindings::resolve`
+//! and `KeyBindings::resolve`; `[pads]` / `[keys]` and their `[machines.<id>...]` tables in `retroclawd.toml` replace them one
+//! binding at a time.
 
 use std::collections::{BTreeMap, HashMap};
 
 use serde::Deserialize;
 
+use super::hotkeys::{Chord, parse_chord};
 use super::keys::KeyNames;
-use super::pads::PadButton;
+use super::pads::{MAX_PADS, PadButton};
 
 const SHIPPED: &str = include_str!("../../../../assets/controllers/layouts.toml");
-
-/// Pads a layout is applied to.
-const SLOTS: u8 = 2;
 
 #[derive(Deserialize)]
 struct Layouts {
     layout: Vec<Layout>,
+    keyboard: Vec<Keyboard>,
+}
+
+/// Host key or chord -> machine key, for the machines listed.
+#[derive(Deserialize)]
+struct Keyboard {
+    machines: Vec<String>,
+    keys: BTreeMap<String, String>,
 }
 
 #[derive(Deserialize)]
@@ -60,7 +67,7 @@ pub(super) fn bindings(machine: &str, names: &KeyNames) -> HashMap<(u8, PadButto
     let Some(layout) = find(machine).or_else(|| find("*")) else {
         return map;
     };
-    for slot in 1..=SLOTS {
+    for slot in 1..=MAX_PADS {
         for (button_text, targets) in &layout.buttons {
             let Some(button) = PadButton::parse(button_text) else {
                 continue;
@@ -83,6 +90,22 @@ pub(super) fn bindings(machine: &str, names: &KeyNames) -> HashMap<(u8, PadButto
         }
     }
     map
+}
+
+/// The shipped key bindings of `machine`. A key it does not have (or does not report) gets none.
+pub(super) fn key_bindings(machine: &str, names: &KeyNames) -> HashMap<Chord, Vec<String>> {
+    let layouts = parse(SHIPPED).expect("the shipped layouts are valid (tested)");
+    layouts
+        .keyboard
+        .iter()
+        .filter(|k| k.machines.iter().any(|m| m == machine))
+        .flat_map(|k| &k.keys)
+        .filter(|(_, key)| names.machine.iter().any(|info| info.name == **key))
+        .map(|(host, key)| {
+            let chord = parse_chord(host).expect("the shipped layouts are valid (tested)");
+            (chord, vec![key.clone()])
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -113,6 +136,9 @@ mod tests {
         let mut seen = std::collections::HashSet::new();
         for m in layouts.layout.iter().flat_map(|l| &l.machines) {
             assert!(seen.insert(m.clone()), "{m} has two layouts");
+        }
+        for host in layouts.keyboard.iter().flat_map(|k| k.keys.keys()) {
+            parse_chord(host).unwrap();
         }
     }
 
@@ -233,5 +259,220 @@ mod tests {
             ),
             ("Joy1Fire1", "Joy1Fire2", "Joy1Fire3")
         );
+    }
+}
+
+/// Every linked machine against the shipped layouts: is each of its controls on a key or a pad button, and does
+/// `retroclawd.example.toml` say which?
+#[cfg(all(test, feature = "all-machines"))]
+mod machine_tests {
+    use std::collections::BTreeSet;
+    use std::fmt::Write as _;
+
+    use adapter_api::MachineKeyInfo;
+
+    use super::super::hotkeys::{BINDABLE_KEYS, key_display_name};
+    use super::*;
+
+    const EXAMPLE: &str = "../../retroclawd.example.toml";
+    const START: &str = "# --- controls of every machine";
+    const END: &str = "# --- end of the controls";
+
+    /// Controls no default reaches, and why that is right: (machine id prefix, key name prefix, reason).
+    const NOT_BOUND: &[(&str, &str, &str)] = &[
+        ("sinclair-zx-spectrum", "CapsShift", "second name of Shift"),
+        ("sinclair-zx-spectrum", "shift", "second name of Shift"),
+        ("sinclair-zx-spectrum", "Sym", "second names of right Shift"),
+        ("sinclair-zx-spectrum", "LessEqual", "right Shift and Q"),
+        ("sinclair-zx-spectrum", "NotEqual", "right Shift and W"),
+        ("sinclair-zx-spectrum", "GreaterEqual", "right Shift and E"),
+        ("sega-", "Joy1Fire", "second names of A, B and C"),
+        ("sega-", "Joy2Fire", "second names of A, B and C"),
+        ("sega-", "Joy3Fire", "second names of A, B and C"),
+        ("sega-", "Joy4Fire", "second names of A, B and C"),
+        ("commodore-c", "RunStop", "second name of Escape"),
+        ("commodore-c", "Commodore", "second name of Alt"),
+        (
+            "commodore-c",
+            "RightShift",
+            "the PC's right Shift is a Shift",
+        ),
+        ("commodore-c128", "CursorRight", "the arrow keys"),
+        ("commodore-c128", "CursorDown", "the arrow keys"),
+        ("commodore-c128", "Esc", "second name of Backquote"),
+        ("commodore-c128", "Help", "second name of Page Up"),
+        ("commodore-c128", "LineFeed", "second name of Page Down"),
+        ("commodore-c128", "NoScroll", "second name of Scroll Lock"),
+        ("commodore-c64", "Paddle", "the host mouse, option `mouse`"),
+        ("amstrad-cpc464", "AnalogJoy", "only a Plus has the port"),
+        ("amstrad-cpc664", "AnalogJoy", "only a Plus has the port"),
+        ("amstrad-cpc6128", "AnalogJoy", "only a Plus has the port"),
+        ("amstrad", "F0", "second name of Numpad0"),
+        ("amstrad", "FDot", "second name of NumpadDecimal"),
+    ];
+
+    fn machines() -> Vec<(String, KeyNames)> {
+        crate::adapter_bridge::startup_report()
+            .unwrap()
+            .profiles
+            .into_iter()
+            .map(|p| {
+                let names = KeyNames {
+                    machine: p.key_names,
+                    ..KeyNames::default()
+                };
+                (p.machine_id, names)
+            })
+            .collect()
+    }
+
+    /// The machine key a host key presses with no binding: the first one that answers to its name, as in the adapters.
+    fn by_name<'a>(names: &'a KeyNames, host: &str) -> Option<&'a MachineKeyInfo> {
+        names.machine.iter().find(|info| info.matches(host))
+    }
+
+    /// Host key (as config text) -> machine key, for everything the keyboard does without configuration.
+    fn keyboard(machine: &str, names: &KeyNames) -> BTreeMap<String, String> {
+        let mut map: BTreeMap<String, String> = BINDABLE_KEYS
+            .iter()
+            .filter_map(|&key| {
+                let info = by_name(names, &format!("{key:?}"))?;
+                Some((key_display_name(key), info.name.clone()))
+            })
+            .collect();
+        for (chord, keys) in key_bindings(machine, names) {
+            map.insert(chord.to_text(), keys[0].clone());
+        }
+        map
+    }
+
+    #[test]
+    fn every_control_of_every_machine_is_reachable() {
+        let mut missing = Vec::new();
+        for (id, names) in machines() {
+            let mut reached: BTreeSet<String> = keyboard(&id, &names).into_values().collect();
+            reached.extend(bindings(&id, &names).into_values().flatten());
+            for info in &names.machine {
+                // a key that types a character is reached by typing it (`--layout symbolic`, a keymap)
+                let excused = !info.chars.is_empty()
+                    || NOT_BOUND
+                        .iter()
+                        .any(|(m, k, _)| id.starts_with(m) && info.name.starts_with(k));
+                if !reached.contains(&info.name) && !excused {
+                    missing.push(format!("{id}: {}", info.name));
+                }
+            }
+        }
+        assert!(
+            missing.is_empty(),
+            "no key or pad button presses these: add them to assets/controllers/layouts.toml:\n{}",
+            missing.join("\n")
+        );
+    }
+
+    /// A machine's own layout names only keys the machine has: a typing error would silently bind nothing.
+    #[test]
+    fn a_shipped_keyboard_names_only_keys_one_of_its_machines_has() {
+        let all = machines();
+        for k in parse(SHIPPED).unwrap().keyboard {
+            for id in &k.machines {
+                assert!(all.iter().any(|(m, _)| m == id), "no machine {id}");
+            }
+            for key in k.keys.values() {
+                let known = all.iter().any(|(m, n)| {
+                    k.machines.contains(m) && n.machine.iter().any(|i| i.name == *key)
+                });
+                assert!(known, "{:?} has no key {key}", k.machines);
+            }
+        }
+    }
+
+    fn toml_list(keys: &[String]) -> String {
+        match keys {
+            [one] => format!("{one:?}"),
+            many => format!("{many:?}"),
+        }
+    }
+
+    /// The part of the example file between START and END.
+    fn controls() -> String {
+        let mut out = String::new();
+        for (id, names) in machines() {
+            let shipped: BTreeSet<String> = key_bindings(&id, &names)
+                .into_keys()
+                .map(Chord::to_text)
+                .collect();
+            let keys: Vec<(String, String)> = keyboard(&id, &names)
+                .into_iter()
+                .filter(|(host, key)| key.starts_with("Joy") || shipped.contains(host))
+                .collect();
+            if !keys.is_empty() {
+                writeln!(out, "\n# [machines.{id}.keys]").unwrap();
+                for (host, key) in keys {
+                    let host = if host.contains('+') {
+                        format!("{host:?}")
+                    } else {
+                        host
+                    };
+                    writeln!(out, "# {host} = {key:?}").unwrap();
+                }
+            }
+            let pads = bindings(&id, &names);
+            let mut slots: Vec<u8> = pads.keys().map(|(slot, _)| *slot).collect();
+            slots.sort_unstable();
+            slots.dedup();
+            if slots.is_empty() {
+                continue;
+            }
+            writeln!(out, "\n# [machines.{id}.pads]").unwrap();
+            for slot in slots {
+                let list: Vec<String> = PadButton::ALL
+                    .iter()
+                    .filter_map(|b| {
+                        let keys = pads.get(&(slot, *b))?;
+                        Some(format!("{} = {}", b.name(), toml_list(keys)))
+                    })
+                    .collect();
+                writeln!(out, "# {slot} = {{ {} }}", list.join(", ")).unwrap();
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn the_example_configuration_lists_the_controls_of_every_machine() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(EXAMPLE);
+        let text = std::fs::read_to_string(&path).unwrap().replace('\r', "");
+        let start = text.find(START).expect("the start line");
+        let start = start + text[start..].find("\n\n").expect("an empty line") + 1;
+        let end = text.find(END).expect("the end line");
+        let want = controls() + "\n";
+        if text[start..end] != want {
+            if std::env::var_os("RC_UPDATE_EXAMPLE").is_some() {
+                std::fs::write(&path, format!("{}{want}{}", &text[..start], &text[end..])).unwrap();
+                return;
+            }
+            panic!(
+                "retroclawd.example.toml does not list the controls as they are: run this test with RC_UPDATE_EXAMPLE=1"
+            );
+        }
+        // with the comment marks off it is a configuration that changes nothing
+        let active: String = want
+            .lines()
+            .map(|l| format!("{}\n", l.trim_start_matches("# ")))
+            .collect();
+        let config = app_config::parse(&active).unwrap();
+        let hotkeys =
+            super::super::hotkeys::Hotkeys::resolve(&app_config::AppConfig::default(), "x")
+                .unwrap();
+        for (id, names) in machines() {
+            super::super::keys::KeyBindings::resolve(&config, &id, &names, &hotkeys, &[]).unwrap();
+            let resolve = |c| super::super::pads::PadBindings::resolve(c, &id, &names).unwrap();
+            assert_eq!(
+                resolve(&config).describe(),
+                resolve(&app_config::AppConfig::default()).describe(),
+                "{id}"
+            );
+        }
     }
 }

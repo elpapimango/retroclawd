@@ -44,6 +44,12 @@ Work on a branch of each repo and leave it there for the owner. Anything else th
    - `rcc`: the C backend for the machine's CPU and ABI. It is planned and not built: mark the cell *not started* and name the ABI document in `docs/rcc/abi/`.
    Implement each gap, or record a one-line decision (decision, reason) in `docs/decisions/<machine>.md` in retroclawd-tools. No gap is left unrecorded.
 5. **Plugin.** Create the machine plugin as its own workspace depending on published crates by version. Keep the plugin ABI in step with the app. Run the pin-bump script if a shared crate changed.
+5a. **Input mapping.** Every control of the machine works on a PC keyboard or a gamepad with no configuration, and `retroclawd.example.toml` (the tracked template of the owner's `retroclawd.toml`) says how:
+   - Gamepad: the machine's id in a `[[layout]]` of `assets/controllers/layouts.toml`. Give it its own layout when it has more than one fire button; start, select, coin and pause go on the centre buttons.
+   - Keyboard: a machine key that no PC key is named after (console switches, Help, Run/Stop, second Alt) gets a host key in a `[[keyboard]]` entry of the same file. Use only host keys that type no character and no default hotkey needs. No host key may press two controls.
+   - Punctuation: declare the characters each key types (`adapter_api::set_key_chars`), so that the symbolic layout and paste reach it.
+   - Write the machine's `[machines.<id>.keys]` and `[machines.<id>.pads]` lists into the template: `RC_UPDATE_EXAMPLE=1 cargo test -p retroclawd the_example_configuration`. Add the machine to the two tables in the README's gamepad section.
+   - `cargo test -p retroclawd machine_tests` fails for a control nothing presses. A control left out on purpose goes in its `NOT_BOUND` list with the reason. Never edit the owner's own `retroclawd.toml`: it is git-ignored and may hold secrets.
 6. **Test media.** Fetch test media and firmware from the owner's RomM server and nowhere else, into the configured local directories, after checking that git ignores them (`git check-ignore`). If the server cannot be reached, say that validation was skipped. Never change a ROM or firmware file. Record hashes in the test manifest.
 7. **Validation ladder.** CPU instruction tests, then timing and video (compare frame hashes to the reference, reporting the first divergent frame), then audio (compare to the reference), then a commercial title reaching its title screen headless, matching the reference over the boot sequence, then smoke-test hashes.
 8. **Debugging.** Add only the missing debug features to the debug-enabled executable, from this list: execution control (step into, step over, step out, run to cursor, frame-step), breakpoints and watchpoints with conditions, register, memory and video-memory viewers, disassembly with symbols from the link map, call stack, per-instruction trace log, snapshot save and restore, deterministic input replay, and a GDB-style remote stub. Check that the boot test matches with debug features on and off. Use the debugger on every validation failure and record the finding.
@@ -60,7 +66,7 @@ Work on a branch of each repo and leave it there for the owner. Anything else th
 - The debug-enabled executable builds, and its debug features do not change output when disabled.
 - The bench runs and its results are recorded against the targets.
 - Every changed crate passes its publish dry-run and is listed in `STATUS.md` as waiting for the owner to publish it.
-- The input mapping matrix is complete: every control of the machine has a status.
+- The input mapping matrix is complete: every control of the machine has a status, `cargo test -p retroclawd machine_tests` passes, and `retroclawd.example.toml` lists the machine's keys and pads.
 - The hash check of rule 14 has passed for every existing machine.
 - Every hardware-only item is listed as `SKIPPED (hardware-only)` with its reason.
 - The decisions log, bench record and `STATUS.md` are current.

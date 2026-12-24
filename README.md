@@ -542,8 +542,8 @@ last keymap file that names one, else positional. Errors name the file.
 
 Connected gamepads (any pad the OS exposes, via Bevy's gilrs backend) drive
 the machine's joystick with no configuration: pad 1 is `Joy1*`, pad 2 is
-`Joy2*`. D-pad and left stick are the directions, South/East (A/B) are
-`Fire1`, West/North (X/Y) are `Fire2`/`Fire3` where the machine has them.
+`Joy2*`, and so on up to pad 4 on a machine with that many ports. D-pad and
+left stick are the directions; the buttons are in "Ready-made layouts" below.
 
 | Machine | Joystick keys the pads reach |
 |---|---|
@@ -566,8 +566,29 @@ Buttons are named by position: bottom, right, left and top face button, shoulder
 |---|---|
 | Mega Drive / Genesis, Sega CD | left face button = A, bottom = B, right = C, left shoulder = X, top = Y, right shoulder = Z, Start = Start, Select = Mode |
 | Atari STE | bottom button = joystick fire and pad A, right = pad B, left = pad C, Select = Option, Start = Pause |
-| Amstrad CPC / CPC+ / GX4000 | bottom = Fire1, right = Fire2, left = Fire3 (shoulders and triggers too) |
+| Amstrad CPC / CPC+ / GX4000 | bottom = Fire1, right = Fire2, left = Fire3 (shoulders and triggers too); on a CPC+ and GX4000 the left stick also moves the analogue joystick |
+| Master System, Game Gear, SG-1000, SC-3000 | bottom and left = button 1, right and top = button 2, Start = Pause (Start on the Game Gear) |
+| PC Engine / TurboGrafx-16 and the CD unit | bottom and left = II, right and top = I, Start = Run, Select = Select |
+| NES | bottom and left = B, right and top = A, Start and Select |
+| SNES | the pad's own diamond (bottom B, right A, left Y, top X), shoulders L and R, Start and Select |
+| Neo Geo | bottom = A, right = B, left = C, top = D, Start = Start, Select = coin, right shoulder = Select |
+| Amiga | right = the second fire button, every other one the first |
+| Atari 8-bit | every face button, shoulder and trigger is fire; Start and Select are the console keys, a stick press is Option |
 | every other machine | every face button, shoulder and trigger is the one fire button |
+
+**Machine keys with no PC key of their own** have a default too (same file):
+
+| Machine | Keys |
+|---|---|
+| Atari 8-bit | F1 Help, F2 Start, F3 Select, F4 Option, F5 Break, F6 Inverse |
+| Atari ST, Mega ST, STE | Page Up Help, Page Down Undo, End and Shift+End the numeric pad's `(` and `)` |
+| Amiga | Page Up Help, Page Down the European key beside Return, End and Shift+End the numeric pad's `(` and `)`, the Windows keys (or Insert and Home) the Amiga keys |
+| VIC-20 | Escape Run/Stop, Alt Commodore, Page Up Restore |
+| C128 | Insert Alt, End 40/80 Display (Page Up Help, Page Down Line Feed, Scroll Lock No Scroll) |
+| SC-3000 | left and right Alt the pad's two buttons, End Reset, numeric 8 4 6 2 the cursor keys, F1 Func, F2 Graph, F3 Eng, F4 pi |
+
+The end of `retroclawd.example.toml` lists all of it, machine by machine, ready to be edited in your own `retroclawd.toml`. A hotkey
+set on one of these keys wins.
 
 `rcd <machine> --list-keys` prints what each button does. When a pad is plugged in the program prints its slot and name
 (`pad 1: 8bitdo Ultimate Bluetooth Controller`), from the controller list in `assets/controllers/devices.toml`, which
@@ -597,8 +618,8 @@ north = "Joy2Up"
 
 Buttons: `up down left right` (D-pad), `south east west north` (also `a b x y`),
 `l1 r1 l2 r2`, `select start`, `l3 r3`, and `stick_up stick_down stick_left
-stick_right` (left stick past the deadzone). Not done: pad buttons cannot
-trigger hotkeys yet, and the right stick is unused. The arrow keys and Space
+stick_right` (left stick past the deadzone). The right stick is unused
+unless a machine axis is bound to it. The arrow keys and Space
 still double as the Spectrum/CPC joystick as before.
 
 **Batch mode (`--headless` only)**
