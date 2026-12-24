@@ -10,9 +10,9 @@ pub enum Model {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Execution {
-    /// Wait states, and the X68030's cache and access costs.
+    /// The X68000 waits at video memory and the chips.
     Accurate,
-    /// Neither.
+    /// It does not. The X68030 is the same in both.
     Fast,
 }
 

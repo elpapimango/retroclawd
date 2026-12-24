@@ -1,23 +1,34 @@
-# X68000 status (issue 156): in progress, 2026-12-24
+# X68000 and X68030 status (issue 156), 2026-12-24
 
-Decisions: `docs/decisions/x68000.md`. Nothing is pushed or published. The machine is **not yet linked into `rcd`**.
+Branch `x68000-156` in retroclawd and retroclawd-tools, not pushed. retroclawd-core is unchanged, so no core crate waits for publishing; in
+retroclawd-tools `rcdisk`, `rcb` and `rcld` changed and wait for the owner's next release (the dry run of `rcdisk` passes).
+Decisions: `docs/decisions/x68000.md`. Facts: `docs/hardware-facts.md`. Open points: `docs/x68000-gaps.md`.
 
-## Works
-- Chips, floppy images (XDF, DIM, D88), machine, save states and the adapter (`x68000_adapter_impl`), with unit tests.
-- X68000 at 10 MHz against MAME 0.289, by eye on contact sheets: boot screen, Gradius' Visual Shell desktop, Fantasy Zone's attract mode, Chourensha 68K up to its loading.
-- By pixel: the boot screen (frame 700) differs by 1 level in the grey only (234 against 233); the Gradius desktop (frame 2400) the same but for some 35 pixels, not yet explained.
-- Damaged save states: 6000 mutated states (`X68K_FUZZ=1500`, four `X68K_FUZZ_SEED`s) are refused or run.
+References, black boxes: MAME 0.289 (SHA-256 `af696610...`) and PX68k libretro (`a066efcd...`), full hashes in the decisions.
 
-## Differences from MAME, open
-- 31 kHz modes run at 55.46 Hz here, 55.86 Hz in MAME.
-- Fantasy Zone reaches its title 100 to 200 frames later than MAME.
-- The boot message appears at frame 237, in MAME at 227.
+## What passes
 
-## To do
-1. Not run yet: X68030, the XVI clock, sound against MAME, Dracula and the other games, layer priority and translucency probes.
-2. Wire up: `crates/host` (Cargo.toml, `adapters.rs`, `dialogs.rs`, `adapter_bridge.rs`), `apps/retroclawd` (Cargo.toml, `lib.rs`), `app-config` aliases, `tools/*`, README, CLAUDE.md.
-3. Input: a `[[keyboard]]` entry for Help, Break, Copy, Opt1/2, XF1-5, the Japanese keys, Register, Symbol, KeypadEquals, KeypadComma and InterruptSwitch; the ids in a pad layout; the example configuration.
-4. `firmware.toml` and the registry, `docs/hardware-facts.md` for the fact ids the code cites, CLAUDE.md, README, LICENSE, CREDITS, manifests and test media.
-5. retroclawd-tools: media coverage, `rcb::machines()`, the `docs/coverage.md` rows.
-6. Smoke test of every machine (shared crates changed), Atari manifests, benchmark, clippy, fmt, workspace tests with and without `debug`.
-7. Branch `input-fixes` adds a field to `MachineProfile`: whichever branch merges second must add it here.
+| Check | Result |
+|---|---|
+| `sharp-x68000.manifest.toml` | 15 passed, no gap: boot, typed text, joystick, mouse, `.xdf` and `.dim`, tone, state, frame length, seven layer scenes |
+| `sharp-x68030.manifest.toml` | 5 passed, no gap: boot (MAME's picture of the X68000), typed text, tone, state, frame length |
+| `rcd` and `rcdd` | the same results in both manifests |
+| Games on the X68000 | all 14 at hand run; loading takes 1 to 1.5 s longer than in MAME |
+| Games on the X68030 | the four with Human68k 3 run; those with version 1 or 2 stop, taken as the machine's behaviour |
+| ROMs | IPL 1.0, 1.1, 1.2 and 1.3 reach the insert-disk message |
+| Tone | 491.56 Hz here, 491.64 Hz in MAME, 491.68 Hz by calculation; the same level |
+| Games' sound, level ratio and correlation with MAME | Galaga '88 1.000 / 0.995, Fantasy Zone 1.038 / 0.996, Arkanoid 1.12 / 0.920 |
+| Damaged save states | 6000 changed states are refused or run on |
+| Smoke test (shared chips changed) | all 34 other machines give their recorded pictures, none skipped; the two here are new in the baseline |
+| Atari manifests (`rp5c15`, `mc68901`) | ST 48 passed, STE 13 and its 2 known gaps, Mega ST 1 |
+| Debugger | `tools/pipe_check.sh` passes for both |
+| Our tools | a program built by `rcb` and put on a system disk by `rcdisk` runs under Human68k 3.01 on both |
+
+## Not checked or not done
+
+- No reference runs the X68030 (MAME wants a SCSI ROM that is not at hand): its speed is pinned only by what IPL ROM 1.3 measures.
+- S7: no hardware test ROM is known for the machine. S8: no processor trace was compared.
+- `.d88` is read by unit tests only; no such disk is at hand.
+- Hard disks, expansion cards, and translucency where the references disagree: see the gaps document.
+- `SKIPPED (hardware-only)`: the wait states (fact T1), the X68030's memory prices (T2), the exact effect of translucency by the palette's colour (V12).
+

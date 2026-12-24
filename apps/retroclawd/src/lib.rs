@@ -5591,7 +5591,13 @@ mod mouse_tests {
     #[test]
     fn only_a_machine_with_a_mouse_captures_it() {
         let none = HashMap::new();
-        for id in ["atari-st", "atari-mega-st", "atari-ste", "amiga-1200", "sharp-x68000"] {
+        for id in [
+            "atari-st",
+            "atari-mega-st",
+            "atari-ste",
+            "amiga-1200",
+            "sharp-x68000",
+        ] {
             assert!(uses_mouse(id, &none), "{id}");
         }
         for id in ["atari-800", "sega-genesis", "commodore-c64"] {
