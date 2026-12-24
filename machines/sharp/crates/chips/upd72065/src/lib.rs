@@ -146,12 +146,40 @@ impl Fdc {
         }
     }
 
+    /// A command that was using the drive ends as the ready line falls.
+    fn disk_gone(&mut self, unit: usize) {
+        match std::mem::take(&mut self.phase) {
+            Phase::Execute(run) if usize::from(run.unit) == unit => self.finish(*run, ST0_ABNORMAL | ST0_NOT_READY),
+            other => self.phase = other,
+        }
+    }
+
+    /// Whether a deserialized controller is in a state it can reach.
+    #[must_use]
+    pub fn valid(&self) -> bool {
+        let phase = match &self.phase {
+            Phase::Idle => true,
+            Phase::Command(bytes) => bytes.first().is_some_and(|c| parameters(*c).is_some_and(|n| bytes.len() <= n)),
+            Phase::Result(bytes) => (1..=7).contains(&bytes.len()),
+            Phase::Execute(run) => {
+                run.unit < UNITS as u8 && run.head < 2 && run.timer < 4 * TURN_US && run.buffer.len() <= 0x1_0000
+            }
+        };
+        phase
+            && self.angle < TURN_US
+            && self.srt < 16
+            && self.drives.iter().all(|d| usize::from(d.cylinder) <= x68k_floppy::MAX_CYLINDERS)
+            && self.disks.iter().flatten().all(Floppy::valid)
+    }
+
     pub fn insert(&mut self, unit: usize, disk: Floppy) {
+        self.disk_gone(unit);
         self.disks[unit] = Some(disk);
         self.dirty[unit] = false;
     }
 
     pub fn eject(&mut self, unit: usize) -> Option<Floppy> {
+        self.disk_gone(unit);
         self.dirty[unit] = false;
         self.disks[unit].take()
     }
@@ -516,18 +544,28 @@ impl Fdc {
                 run.index = i;
                 run.pos = 0;
                 run.stage = Stage::Data;
+                let sector = self.sectors(&run).get(usize::from(i)).cloned();
+                let sector = match (sector, run.kind) {
+                    (Some(s), _) => s,
+                    (None, Kind::Format) => Sector::default(),
+                    (None, _) => {
+                        // a seek has moved the head away during the search
+                        run.st1 |= ST1_NO_DATA;
+                        self.finish(run, ST0_ABNORMAL);
+                        return;
+                    }
+                };
                 match run.kind {
                     Kind::ReadId => {
-                        let s = &self.sectors(&run)[usize::from(i)];
+                        let s = sector;
                         (run.c, run.h, run.r, run.n) = (s.c, s.h, s.r, s.n);
                         self.finish(run, 0);
                         return;
                     }
                     Kind::Format => {}
-                    Kind::Write { .. } => run.buffer = vec![0; self.sectors(&run)[usize::from(i)].data.len()],
+                    Kind::Write { .. } => run.buffer = vec![0; sector.data.len()],
                     Kind::Read { .. } | Kind::ReadTrack => {
-                        let s = &self.sectors(&run)[usize::from(i)];
-                        let (data, bad, deleted) = (s.data.clone(), s.bad, s.deleted);
+                        let Sector { data, bad, deleted, .. } = sector;
                         let wrong_mark = matches!(run.kind, Kind::Read { deleted: d } if d != deleted);
                         if wrong_mark && run.skip {
                             run.buffer = data;
@@ -592,6 +630,7 @@ impl Fdc {
                     .as_mut()
                     .and_then(|f| f.track_mut(cylinder, usize::from(run.head)))
                     .and_then(|t| t.get_mut(index))
+                    .filter(|s| s.data.len() == run.buffer.len())
                 {
                     s.data.copy_from_slice(&run.buffer);
                     s.deleted = deleted;
@@ -609,7 +648,9 @@ impl Fdc {
                     bad: false,
                     data: vec![run.fill; 128 << run.n.min(7)],
                 });
-                let ids: Vec<Sector> = ids.collect();
+                // the index hole ends the track: sectors past it are not laid down
+                let fits = (TURN_US / BYTE_US) as usize / (128 << run.n.min(7));
+                let ids: Vec<Sector> = ids.take(fits).collect();
                 if let Some(t) = self.disks[u].as_mut().and_then(|f| f.track_mut(cylinder, usize::from(run.head))) {
                     *t = ids;
                     self.dirty[u] = true;

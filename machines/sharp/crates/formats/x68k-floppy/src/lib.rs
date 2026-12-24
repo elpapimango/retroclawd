@@ -7,6 +7,8 @@
 use serde::{Deserialize, Serialize};
 
 pub const MAX_CYLINDERS: usize = 85;
+/// Sectors a track may have: more than fit on one, of the smallest size.
+pub const MAX_SECTORS: usize = 96;
 const DIM_HEADER: usize = 256;
 const DIM_SIGNATURE: &[u8; 13] = b"DIFC HEADER  ";
 const DIM_SIGNATURE_AT: usize = 0xAB;
@@ -14,7 +16,7 @@ const DIM_TRACKS: usize = 170;
 const D88_HEADER: usize = 0x2B0;
 const D88_TRACKS: usize = 164;
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Sector {
     pub c: u8,
     pub h: u8,
@@ -151,6 +153,9 @@ impl Floppy {
     }
 
     fn from_dim(data: &[u8]) -> Result<Self, String> {
+        if data.len() < DIM_HEADER {
+            return Err("the DIM image is shorter than its header".into());
+        }
         let media = data[0];
         let g = dim_geometry(media).ok_or_else(|| format!("DIM medium type {media} is not known"))?;
         let mut f = Self::unformatted();
@@ -186,6 +191,8 @@ impl Floppy {
         f.format = Format::D88;
         f.header = data[..0x20].to_vec();
         f.write_protected = data[0x1A] != 0;
+        // tracks that overlap could make a small file a huge disk
+        let mut total = 0;
         for t in 0..D88_TRACKS {
             let mut at = long(0x20 + 4 * t).unwrap_or(0);
             if at == 0 {
@@ -205,6 +212,10 @@ impl Floppy {
                 }
                 let size = usize::from(u16::from_le_bytes([h[14], h[15]]));
                 let body = data.get(at + 16..at + 16 + size).ok_or_else(cut)?;
+                total += size;
+                if total > data.len() {
+                    return Err(format!("the D88 image's tracks overlap (track {t})"));
+                }
                 track.push(Sector {
                     c: h[0],
                     h: h[1],
@@ -220,6 +231,17 @@ impl Floppy {
             f.tracks[t] = track;
         }
         Ok(f)
+    }
+
+    /// Whether a deserialized disk is one this crate could have made.
+    #[must_use]
+    pub fn valid(&self) -> bool {
+        let header = match self.format {
+            Format::Xdf => self.header.is_empty(),
+            Format::Dim => self.header.len() == DIM_HEADER,
+            Format::D88 => self.header.len() == 0x20,
+        };
+        header && self.tracks.len() == 2 * MAX_CYLINDERS && self.tracks.iter().all(|t| t.len() <= MAX_SECTORS)
     }
 
     #[must_use]
@@ -317,6 +339,21 @@ impl Floppy {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn damaged_images_are_refused_in_words() {
+        let mut dim = vec![0u8; DIM_SIGNATURE_AT + 13];
+        dim[DIM_SIGNATURE_AT..].copy_from_slice(DIM_SIGNATURE);
+        assert!(Floppy::parse(Some("x.dim"), &dim).unwrap_err().contains("shorter"));
+        // every track of a D88 at the same place, with one sector of nearly the whole file
+        let mut d88 = vec![0u8; D88_HEADER + 16 + 0xF000];
+        for t in 0..D88_TRACKS {
+            d88[0x20 + 4 * t..][..4].copy_from_slice(&(D88_HEADER as u32).to_le_bytes());
+        }
+        d88[D88_HEADER + 4] = 1;
+        d88[D88_HEADER + 14..][..2].copy_from_slice(&0xF000u16.to_le_bytes());
+        assert!(Floppy::parse(Some("x.d88"), &d88).unwrap_err().contains("overlap"));
+    }
 
     fn xdf() -> Vec<u8> {
         (0..1_261_568usize).map(|i| (i / 1024 % 251) as u8).collect()

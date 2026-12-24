@@ -217,8 +217,22 @@ impl Bus {
         if self.cpu_hz != old.cpu_hz || self.x68030 != old.x68030 || !self.rtc.is_consistent() {
             return Err("the processor or the clock differs".into());
         }
-        if self.line_len == 0 || self.line_at > self.now.saturating_add(self.line_len) || self.now > 1 << 56 {
+        if self.now > 1 << 56
+            || !(1..=u64::from(self.cpu_hz)).contains(&self.line_len)
+            || self.line_at.abs_diff(self.now) > u64::from(self.cpu_hz)
+            || self.frame_at > self.now
+        {
             return Err("the beam's place is impossible".into());
+        }
+        let clocks = |b: &Self| [b.mfp_clock, b.opm_clock, b.adpcm_clock[0], b.adpcm_clock[1], b.us_clock];
+        if !clocks(self).iter().zip(clocks(old)).all(|(c, like)| c.valid(&like, self.now)) {
+            return Err("a chip's clock differs".into());
+        }
+        if !self.opm.valid() || !self.adpcm.valid() {
+            return Err("a sound chip is damaged".into());
+        }
+        if !self.fdc.valid() || !self.ejected.iter().flatten().all(Floppy::valid) {
+            return Err("a floppy disk or its controller is damaged".into());
         }
         self.ipl = std::mem::take(&mut old.ipl);
         self.cg = std::mem::take(&mut old.cg);
@@ -529,10 +543,9 @@ impl Bus {
 
     /// Moves the bytes the floppy and ADPCM chips ask for.
     fn device_dma(&mut self) {
-        while self.fdc.drq() && self.dmac.wants(DMA_FLOPPY) {
-            if self.dma_operand(DMA_FLOPPY) {
-                self.fdc.terminal_count();
-            }
+        // one operand a request: a channel set to another address leaves the request standing, and the chip overruns
+        if self.fdc.drq() && self.dmac.wants(DMA_FLOPPY) && self.dma_operand(DMA_FLOPPY) {
+            self.fdc.terminal_count();
         }
         if self.adpcm.request() && self.dmac.wants(DMA_ADPCM) {
             self.dma_operand(DMA_ADPCM);

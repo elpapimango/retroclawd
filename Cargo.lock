@@ -8437,8 +8437,8 @@ version = "0.1.0"
 dependencies = [
  "adapter-api",
  "build-info",
+ "rc-m68k",
  "rc-machine",
- "serde",
  "x68000",
 ]
 

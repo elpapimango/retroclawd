@@ -7,53 +7,53 @@ use std::collections::VecDeque;
 /// Every key: its code, its name for the host and the characters it types without and with SHIFT (`\0`: none).
 pub const KEYS: &[(u8, &str, char, char)] = &[
     (0x01, "Escape", '\0', '\0'),
-    (0x02, "1", '1', '!'),
-    (0x03, "2", '2', '"'),
-    (0x04, "3", '3', '#'),
-    (0x05, "4", '4', '$'),
-    (0x06, "5", '5', '%'),
-    (0x07, "6", '6', '&'),
-    (0x08, "7", '7', '\''),
-    (0x09, "8", '8', '('),
-    (0x0A, "9", '9', ')'),
-    (0x0B, "0", '0', '\0'),
+    (0x02, "Digit1", '1', '!'),
+    (0x03, "Digit2", '2', '"'),
+    (0x04, "Digit3", '3', '#'),
+    (0x05, "Digit4", '4', '$'),
+    (0x06, "Digit5", '5', '%'),
+    (0x07, "Digit6", '6', '&'),
+    (0x08, "Digit7", '7', '\''),
+    (0x09, "Digit8", '8', '('),
+    (0x0A, "Digit9", '9', ')'),
+    (0x0B, "Digit0", '0', '\0'),
     (0x0C, "Minus", '-', '='),
     (0x0D, "Caret", '^', '~'),
     (0x0E, "Yen", '\\', '|'),
     (0x0F, "Backspace", '\0', '\0'),
     (0x10, "Tab", '\t', '\0'),
-    (0x11, "Q", 'q', 'Q'),
-    (0x12, "W", 'w', 'W'),
-    (0x13, "E", 'e', 'E'),
-    (0x14, "R", 'r', 'R'),
-    (0x15, "T", 't', 'T'),
-    (0x16, "Y", 'y', 'Y'),
-    (0x17, "U", 'u', 'U'),
-    (0x18, "I", 'i', 'I'),
-    (0x19, "O", 'o', 'O'),
-    (0x1A, "P", 'p', 'P'),
+    (0x11, "KeyQ", 'q', 'Q'),
+    (0x12, "KeyW", 'w', 'W'),
+    (0x13, "KeyE", 'e', 'E'),
+    (0x14, "KeyR", 'r', 'R'),
+    (0x15, "KeyT", 't', 'T'),
+    (0x16, "KeyY", 'y', 'Y'),
+    (0x17, "KeyU", 'u', 'U'),
+    (0x18, "KeyI", 'i', 'I'),
+    (0x19, "KeyO", 'o', 'O'),
+    (0x1A, "KeyP", 'p', 'P'),
     (0x1B, "At", '@', '`'),
     (0x1C, "BracketLeft", '[', '{'),
     (0x1D, "Return", '\n', '\0'),
-    (0x1E, "A", 'a', 'A'),
-    (0x1F, "S", 's', 'S'),
-    (0x20, "D", 'd', 'D'),
-    (0x21, "F", 'f', 'F'),
-    (0x22, "G", 'g', 'G'),
-    (0x23, "H", 'h', 'H'),
-    (0x24, "J", 'j', 'J'),
-    (0x25, "K", 'k', 'K'),
-    (0x26, "L", 'l', 'L'),
+    (0x1E, "KeyA", 'a', 'A'),
+    (0x1F, "KeyS", 's', 'S'),
+    (0x20, "KeyD", 'd', 'D'),
+    (0x21, "KeyF", 'f', 'F'),
+    (0x22, "KeyG", 'g', 'G'),
+    (0x23, "KeyH", 'h', 'H'),
+    (0x24, "KeyJ", 'j', 'J'),
+    (0x25, "KeyK", 'k', 'K'),
+    (0x26, "KeyL", 'l', 'L'),
     (0x27, "Semicolon", ';', '+'),
     (0x28, "Colon", ':', '*'),
     (0x29, "BracketRight", ']', '}'),
-    (0x2A, "Z", 'z', 'Z'),
-    (0x2B, "X", 'x', 'X'),
-    (0x2C, "C", 'c', 'C'),
-    (0x2D, "V", 'v', 'V'),
-    (0x2E, "B", 'b', 'B'),
-    (0x2F, "N", 'n', 'N'),
-    (0x30, "M", 'm', 'M'),
+    (0x2A, "KeyZ", 'z', 'Z'),
+    (0x2B, "KeyX", 'x', 'X'),
+    (0x2C, "KeyC", 'c', 'C'),
+    (0x2D, "KeyV", 'v', 'V'),
+    (0x2E, "KeyB", 'b', 'B'),
+    (0x2F, "KeyN", 'n', 'N'),
+    (0x30, "KeyM", 'm', 'M'),
     (0x31, "Comma", ',', '<'),
     (0x32, "Period", '.', '>'),
     (0x33, "Slash", '/', '?'),
@@ -120,10 +120,87 @@ pub const KEYS: &[(u8, &str, char, char)] = &[
     (0x73, "Opt2", '\0', '\0'),
 ];
 
-/// The code of the key the host calls `name`.
+/// The PC keys (W3C names) that stand for a key of another name: (key here, PC keys).
+pub const ALIASES: &[(&str, &[&str])] = &[
+    ("Caret", &["Equal"]),
+    ("Yen", &["Backslash", "IntlYen"]),
+    ("At", &["Backquote"]),
+    ("Return", &["Enter"]),
+    ("Colon", &["Quote"]),
+    ("Underscore", &["IntlRo"]),
+    ("RollUp", &["PageDown"]),
+    ("RollDown", &["PageUp"]),
+    ("Undo", &["End"]),
+    ("CursorLeft", &["ArrowLeft", "left"]),
+    ("CursorUp", &["ArrowUp", "up"]),
+    ("CursorRight", &["ArrowRight", "right"]),
+    ("CursorDown", &["ArrowDown", "down"]),
+    ("KeypadClear", &["NumLock"]),
+    ("KeypadDivide", &["NumpadDivide"]),
+    ("KeypadMultiply", &["NumpadMultiply"]),
+    ("KeypadMinus", &["NumpadSubtract"]),
+    ("KeypadPlus", &["NumpadAdd"]),
+    ("KeypadEnter", &["NumpadEnter"]),
+    ("KeypadDecimal", &["NumpadDecimal"]),
+    ("KeypadComma", &["NumpadComma"]),
+    ("KeypadEquals", &["NumpadEqual"]),
+    ("Keypad0", &["Numpad0"]),
+    ("Keypad1", &["Numpad1"]),
+    ("Keypad2", &["Numpad2"]),
+    ("Keypad3", &["Numpad3"]),
+    ("Keypad4", &["Numpad4"]),
+    ("Keypad5", &["Numpad5"]),
+    ("Keypad6", &["Numpad6"]),
+    ("Keypad7", &["Numpad7"]),
+    ("Keypad8", &["Numpad8"]),
+    ("Keypad9", &["Numpad9"]),
+    ("Caps", &["CapsLock"]),
+    ("Shift", &["ShiftLeft", "ShiftRight"]),
+    ("Control", &["ControlLeft", "ControlRight"]),
+];
+
+/// Characters that are SHIFT and another key: (name, character).
+pub const SHIFTED: &[(&str, char)] = &[
+    ("Exclamation", '!'),
+    ("DoubleQuote", '"'),
+    ("Hash", '#'),
+    ("Dollar", '$'),
+    ("Percent", '%'),
+    ("Ampersand", '&'),
+    ("Apostrophe", '\''),
+    ("LeftParen", '('),
+    ("RightParen", ')'),
+    ("Equals", '='),
+    ("Tilde", '~'),
+    ("Pipe", '|'),
+    ("Backtick", '`'),
+    ("LeftBrace", '{'),
+    ("Plus", '+'),
+    ("Asterisk", '*'),
+    ("RightBrace", '}'),
+    ("LessThan", '<'),
+    ("GreaterThan", '>'),
+    ("Question", '?'),
+    ("Underline", '_'),
+];
+
+pub const SHIFT: u8 = 0x70;
+
+/// The code of the key called `name`, here or on a PC, whatever its case.
 #[must_use]
 pub fn code(name: &str) -> Option<u8> {
-    KEYS.iter().find(|k| k.1.eq_ignore_ascii_case(name)).map(|k| k.0)
+    let own = |n: &str| KEYS.iter().find(|k| k.1.eq_ignore_ascii_case(n)).map(|k| k.0);
+    own(name).or_else(|| {
+        let alias = ALIASES.iter().find(|(_, pc)| pc.iter().any(|p| p.eq_ignore_ascii_case(name)));
+        alias.and_then(|(n, _)| own(n))
+    })
+}
+
+/// The code of the key that types the character called `name` together with SHIFT.
+#[must_use]
+pub fn shifted(name: &str) -> Option<u8> {
+    let c = SHIFTED.iter().find(|s| s.0.eq_ignore_ascii_case(name))?.1;
+    KEYS.iter().find(|k| k.3 == c).map(|k| k.0)
 }
 
 /// The keys from SHIFT up do not repeat.
@@ -235,5 +312,18 @@ mod tests {
         }
         assert_eq!(code("opt.1"), None);
         assert_eq!(code("opt1"), Some(0x72));
+        for (name, pc) in ALIASES {
+            assert!(KEYS.iter().any(|k| k.1 == *name), "{name}");
+            assert!(pc.iter().all(|p| code(p) == code(name)), "{name}");
+        }
+    }
+
+    #[test]
+    fn every_character_of_a_shifted_key_has_a_name() {
+        for k in KEYS.iter().filter(|k| k.3 != '\0' && !k.3.is_ascii_alphabetic()) {
+            let name = SHIFTED.iter().find(|s| s.1 == k.3).unwrap_or_else(|| panic!("{}", k.3)).0;
+            assert_eq!(shifted(name), Some(k.0));
+            assert_eq!(code(name), None, "{name} is a key of its own");
+        }
     }
 }

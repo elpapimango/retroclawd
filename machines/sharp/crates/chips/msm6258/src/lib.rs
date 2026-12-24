@@ -29,6 +29,12 @@ pub struct Msm6258 {
 }
 
 impl Msm6258 {
+    /// Whether a deserialized chip is in a state it can reach.
+    #[must_use]
+    pub fn valid(&self) -> bool {
+        usize::from(self.step) < STEPS && self.signal.unsigned_abs() <= 1 << 15
+    }
+
     #[must_use]
     pub fn new() -> Self {
         Self::default()

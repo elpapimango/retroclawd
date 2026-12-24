@@ -214,6 +214,25 @@ impl Default for Ym2151 {
 }
 
 impl Ym2151 {
+    /// Whether every field of a deserialized chip is one its registers could have set.
+    #[must_use]
+    pub fn valid(&self) -> bool {
+        let channel = |c: &Channel| {
+            c.fb < 8 && c.con < 8 && c.kc < 128 && c.kf < 64 && c.pms < 8 && c.ams < 4
+                && c.hist.iter().all(|h| h.unsigned_abs() < 1 << 20)
+        };
+        let op = |o: &Op| {
+            o.dt1 < 8 && o.mul < 16 && o.tl < 128 && o.ks < 4 && o.ar < 32 && o.d1r < 32 && o.dt2 < 4 && o.d2r < 32
+                && o.d1l < 16 && o.rr < 16 && o.att <= MAX_ATT && o.phase < 1 << 20
+        };
+        self.regs.len() == Self::new().regs.len()
+            && self.eg_div < 3
+            && self.pmd < 128
+            && self.amd < 128
+            && self.ch.iter().all(channel)
+            && self.op.iter().flatten().all(op)
+    }
+
     #[must_use]
     pub fn new() -> Self {
         let mut c = Self {

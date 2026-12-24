@@ -26,6 +26,11 @@ impl Ticker {
         }
     }
 
+    /// Whether a deserialized ticker runs at the rate of `like` and is about as far as `now`.
+    pub(crate) fn valid(&self, like: &Self, now: u64) -> bool {
+        (self.num, self.den) == (like.num, like.den) && self.rest < self.den && self.at.abs_diff(now) < 50_000_000
+    }
+
     /// The chip clocks from the last call to CPU clock `now`.
     pub(crate) fn advance(&mut self, now: u64) -> u32 {
         let n = now.saturating_sub(self.at) * self.num + self.rest;

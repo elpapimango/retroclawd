@@ -11,12 +11,11 @@ name = "x68000_adapter_impl"
 build-info = { path = "../../../../../shared/crates/build-info" }
 adapter-api = { path = "../../../../../shared/crates/adapter-api" }
 x68000 = { path = "../../machines/x68000" }
-serde = { version = "1", features = ["derive"] }
+m68k = { package = "rc-m68k", version = "0.4" }
 machine = { package = "rc-machine", version = "0.1" }
 
 [build-dependencies]
 build-info = { path = "../../../../../shared/crates/build-info" }
 
 [features]
-# Reserved: the debug build forwards its feature here like the other families.
 debug = ["adapter-api/debug", "x68000/debug"]

@@ -326,6 +326,30 @@ impl X68000 {
         }
     }
 
+    /// Sets a register by its name (D0-D7, A0-A7, PC); false for any other name.
+    pub fn set_register(&mut self, name: &str, value: u32) -> bool {
+        let name = name.to_ascii_uppercase();
+        if name == "PC" {
+            self.set_pc(value);
+            return true;
+        }
+        let (kind, n) = match (name.get(..1), name.get(1..).and_then(|n| n.parse::<usize>().ok())) {
+            (Some(k), Some(n)) if n < 8 => (k, n),
+            _ => return false,
+        };
+        let system = self.cpu.sr() & 0x2000 != 0;
+        match (&mut self.cpu, kind) {
+            (Processor::M68000(c), "D") => c.d[n] = value,
+            (Processor::M68k(c), "D") => c.d[n] = value,
+            (Processor::M68000(c), "A") if n < 7 => c.a[n] = value,
+            (Processor::M68000(c), "A") if system => c.ssp = value,
+            (Processor::M68000(c), "A") => c.usp = value,
+            (Processor::M68k(c), "A") => c.a[n] = value,
+            _ => return false,
+        }
+        true
+    }
+
     /// A byte of the address space without side effects; registers that change when read give $FF.
     #[must_use]
     pub fn peek(&self, a: u32) -> u8 {
@@ -439,7 +463,7 @@ impl X68000 {
 
     // ---- states ----
 
-    fn identity(&self) -> Identity {
+    pub fn identity(&self) -> Identity {
         Identity {
             model: u8::from(self.cfg.model == Model::X68030),
             fast_mode: u8::from(self.cfg.execution == Execution::Fast),
