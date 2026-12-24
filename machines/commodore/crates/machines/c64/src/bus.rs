@@ -1264,6 +1264,8 @@ pub struct C64 {
     /// Samples generated since the last `drain_audio` call, at
     /// `machine::AUDIO_SAMPLE_RATE`.
     pub(crate) audio_buffer: Vec<f32>,
+    /// Whether the RESTORE key is down (a repeated press is not a new one). Not saved: it is the user's finger.
+    restore_held: bool,
 }
 
 /// One chip for the debugger's dumps: its name, its values and its register file.
@@ -1351,6 +1353,7 @@ impl C64 {
             bus,
             audio_cycle_accumulator: 0.0,
             audio_buffer: Vec::new(),
+            restore_held: false,
         })
     }
 
@@ -1367,6 +1370,15 @@ impl C64 {
             u8::from(hiram),
             u8::from(charen)
         ))
+    }
+
+    /// The RESTORE key. It is not in the keyboard matrix: a press makes one short low pulse on the NMI line, which CIA2
+    /// shares. So holding the key gives one interrupt, and none at all comes while CIA2 already holds the line low.
+    pub fn restore_key(&mut self, pressed: bool) {
+        if pressed && !self.restore_held && !self.bus.cia2_nmi_active {
+            self.cpu.request_nmi();
+        }
+        self.restore_held = pressed;
     }
 
     pub fn press_key(&mut self, key: crate::keyboard::C64Key) {
@@ -3307,6 +3319,40 @@ mod tests {
             Some(0x5678),
             "CIA2's own IRQ line must reach the CPU through its NMI input, not IRQ"
         );
+    }
+
+    #[test]
+    fn the_restore_key_is_one_nmi_a_press_and_none_while_cia2_holds_the_line() {
+        let lands = |c64: &mut C64| {
+            (0..4).any(|_| {
+                c64.step();
+                c64.pc() >= 0x5678
+            })
+        };
+        for accuracy in [VicAccuracy::Line, VicAccuracy::Cycle] {
+            let mut c64 = test_c64_with_vectors(0x1234, 0x5678);
+            c64.set_vic_accuracy(accuracy).unwrap();
+            load_nop_loop(&mut c64);
+            c64.restore_key(true);
+            assert!(lands(&mut c64), "{accuracy:?}: a press is an NMI");
+            load_nop_loop(&mut c64);
+            c64.restore_key(true);
+            assert!(!lands(&mut c64), "{accuracy:?}: held, not pressed again");
+            c64.restore_key(false);
+            assert!(!lands(&mut c64), "{accuracy:?}: letting go does nothing");
+            // CIA2 timer A interrupts and is never acknowledged: the line stays low
+            c64.bus.write(0xDD04, 0x02);
+            c64.bus.write(0xDD05, 0x00);
+            c64.bus.write(0xDD0D, 0x81);
+            c64.bus.write(0xDD0E, 0x01);
+            assert!(
+                (0..10).any(|_| lands(&mut c64)),
+                "{accuracy:?}: CIA2's own NMI"
+            );
+            load_nop_loop(&mut c64);
+            c64.restore_key(true);
+            assert!(!lands(&mut c64), "{accuracy:?}: no edge on a low line");
+        }
     }
 
     fn cia1_timer_still_reaches_the_cpu_as_a_real_irq_not_an_nmi() {

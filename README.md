@@ -585,7 +585,8 @@ Buttons are named by position: bottom, right, left and top face button, shoulder
 | Atari ST, Mega ST, STE | Page Up Help, Page Down Undo, End and Shift+End the numeric pad's `(` and `)` |
 | Amiga | Page Up Help, Page Down the European key beside Return, End and Shift+End the numeric pad's `(` and `)`, the Windows keys (or Insert and Home) the Amiga keys |
 | VIC-20 | Escape Run/Stop, Alt Commodore, Page Up Restore |
-| C128 | Insert Alt, End 40/80 Display (Page Up Help, Page Down Line Feed, Scroll Lock No Scroll) |
+| C64 | Page Up Restore |
+| C128 | numeric * Restore, Insert Alt, End 40/80 Display (Page Up Help, Page Down Line Feed, Scroll Lock No Scroll) |
 | SC-3000 | left and right Alt the pad's two buttons, End Reset, numeric 8 4 6 2 the cursor keys, F1 Func, F2 Graph, F3 Eng, F4 pi |
 
 The end of `retroclawd.example.toml` lists all of it, machine by machine, ready to be edited in your own `retroclawd.toml`. A hotkey
