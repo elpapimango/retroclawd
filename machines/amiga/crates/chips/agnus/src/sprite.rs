@@ -135,7 +135,12 @@ impl SpriteDma {
         if !enabled || vpos < FIRST_LINE {
             return None;
         }
-        let n = (0..8).find(|&n| slot_hpos(n) == hpos)?;
+        // the slots are every second colour clock from sprite 0's (`slot_hpos`)
+        let off = hpos.wrapping_sub(slot_hpos(0));
+        if off >= 16 || off & 1 != 0 {
+            return None;
+        }
+        let n = usize::from(off / 2);
         let mut word = |pt: &mut u32| {
             let w = read(*pt);
             *pt = (*pt + 2) & 0x1F_FFFE;

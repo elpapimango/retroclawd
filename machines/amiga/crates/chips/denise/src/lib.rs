@@ -13,6 +13,15 @@ pub fn expand(c12: u16) -> [u8; 3] {
     [n(8), n(4), n(0)]
 }
 
+/// `0xRRGGBB` as red, green, blue.
+fn unpack(c: u32) -> [u8; 3] {
+    [(c >> 16) as u8, (c >> 8) as u8, c as u8]
+}
+
+fn pack(c: [u8; 3]) -> u32 {
+    u32::from(c[0]) << 16 | u32::from(c[1]) << 8 | u32::from(c[2])
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Denise {
     /// The palette as 8-bit RGB packed `0xRRGGBB`: 32 entries used on the OCS/ECS chips, 256 on the AGA Lisa (fact A1).
@@ -50,7 +59,49 @@ pub struct Denise {
     ham: [u8; 3],
     /// The same for HAM8: 8-bit channels.
     ham8: [u8; 3],
+    /// What is shifting out now, worked out from the fields above whenever something changes. Not saved.
+    #[serde(skip)]
+    run: Run,
 }
+
+/// The bitplane data from pixel `from` on, up to `until`: before that pixel no group arrives and no plane's data ends.
+#[derive(Clone, Copy, Debug)]
+struct Run {
+    from: i32,
+    until: i32,
+    hires: bool,
+    /// Each plane's bits, the one for pixel `from` on top; a bit lasts two pixels in lores. Zero for a plane with nothing to show.
+    bits: [u64; 8],
+}
+
+impl Default for Run {
+    /// Out of date at any pixel: it is worked out before the next one.
+    fn default() -> Self {
+        Self {
+            from: 0,
+            until: i32::MIN,
+            hires: false,
+            bits: [0; 8],
+        }
+    }
+}
+
+/// Four pixels' bits of one plane (the first on top) as one byte a pixel, the first lowest.
+const SPREAD: [u32; 16] = {
+    let mut t = [0u32; 16];
+    let mut n = 0;
+    while n < 16 {
+        t[n] = (n as u32 >> 3 & 1)
+            | (n as u32 >> 2 & 1) << 8
+            | (n as u32 >> 1 & 1) << 16
+            | (n as u32 & 1) << 24;
+        n += 1;
+    }
+    t
+};
+
+/// The same for two lores pixels, each two hires pixels wide.
+const SPREAD_LORES: [u32; 4] = [0, 0x0101_0000, 0x0000_0101, 0x0101_0101];
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 struct Pending {
@@ -90,6 +141,7 @@ impl Denise {
             sprites_enabled: true,
             ham: [0; 3],
             ham8: [0; 3],
+            run: Run::default(),
         }
     }
 
@@ -188,8 +240,7 @@ impl Denise {
     }
 
     fn rgb(&self, idx: usize) -> [u8; 3] {
-        let c = self.colors[idx & 255];
-        [(c >> 16) as u8, (c >> 8) as u8, c as u8]
+        unpack(self.colors[idx & 255])
     }
 
     pub fn write_bplcon0(&mut self, v: u16) {
@@ -242,6 +293,8 @@ impl Denise {
         self.px = 0;
         self.pending.clear();
         self.active = [false; 8];
+        self.run.until = i32::MIN;
+        self.sprites.start_line();
         self.ham = self.nib(0);
         self.ham8 = self.rgb(0);
     }
@@ -305,6 +358,7 @@ impl Denise {
         for (i, s) in start.iter_mut().enumerate() {
             *s = if i % 2 == 0 { s_odd } else { s_even };
         }
+        self.run.until = self.run.until.min(s_odd).min(s_even);
         self.pending.push(Pending {
             start,
             words: self.latch,
@@ -317,66 +371,104 @@ impl Denise {
         }
     }
 
-    /// Outputs the next four hires pixels (one colour clock) and advances the counter: each pixel's planes' bits as an index (0-31, 0-63 with six
-    /// planes). In lores a plane's word lasts 32 hires pixels and each bit two of them; in hires 16 and one. The planes do not depend on one another,
-    /// so each is run through the four pixels in turn (a plane with nothing shifting and nothing due is skipped), which gives the same indices as
-    /// four calls of the one-pixel loop (`next_pixel_index_reference`, the test's yardstick).
-    fn next_pixel_indices(&mut self, hires: bool) -> [usize; 4] {
-        let mut out = [0usize; 4];
-        let shift = if hires { 4 } else { 5 };
-        let span = 1i32 << shift;
-        let px0 = self.px;
-        for pl in 0..8 {
-            if !self.pending.iter().any(|p| p.start[pl] <= px0 + 3) {
-                if !self.active[pl] {
-                    continue;
-                }
-                // Nothing arrives for this plane within the four pixels: when all four are inside the data it is shifting, they are four
-                // bits of it (the usual case); a pixel past the end, or before the start, takes the general path below.
-                let k0 = px0 - self.started[pl];
-                let total = i32::from(self.shift_n[pl]) << shift;
-                if k0 >= 0 && k0 + 3 < total {
-                    for (t, slot) in out.iter_mut().enumerate() {
-                        let k = k0 + t as i32;
-                        let (w, k) = (((k >> shift) as usize).min(3), k & (span - 1));
-                        let bit = if hires { k } else { k >> 1 };
-                        *slot |= usize::from(self.shift[pl][w] >> (15 - bit) & 1) << pl;
-                    }
-                    continue;
-                }
+    /// Outputs the next four hires pixels (one colour clock) and advances the counter: each pixel's planes' bits as an index (0-255), one to a
+    /// byte, the first pixel lowest. In lores a plane's word lasts 32 hires pixels and each bit two of them; in hires 16 and one. The pixels are
+    /// cut from the current run, and a new run is worked out where that ends, which gives the same indices as four calls of the one-pixel loop
+    /// (`next_pixel_index_reference`, the test's yardstick).
+    #[inline]
+    fn next_pixel_indices(&mut self, hires: bool) -> u32 {
+        let end = self.px + 4;
+        if end <= self.run.until && self.run.hires == hires {
+            let out = self.run_pixels(self.px);
+            self.px = end;
+            return out;
+        }
+        self.pixels_across_runs(hires)
+    }
+
+    /// The four pixels from `px` on as the current run has them; those past its end mean nothing.
+    #[inline]
+    fn run_pixels(&self, px: i32) -> u32 {
+        let k = (px - self.run.from) as u32;
+        let mut out = 0;
+        if self.run.hires {
+            for (pl, b) in self.run.bits.iter().enumerate() {
+                out |= SPREAD[(b << (k & 63) >> 60) as usize] << pl;
             }
-            for (t, slot) in out.iter_mut().enumerate() {
-                let px = px0 + t as i32;
-                // Take any pending group for this plane whose start has arrived.
-                for p in &mut self.pending {
-                    if p.start[pl] <= px {
-                        if pl < p.planes as usize {
-                            self.shift[pl] = p.words[pl];
-                            self.shift_n[pl] = p.n;
-                            self.started[pl] = p.start[pl];
-                            self.active[pl] = true;
-                        }
-                        // consumed for this plane: mark with a sentinel by moving it far away
-                        p.start[pl] = i32::MAX;
-                    }
+        } else {
+            for (pl, b) in self.run.bits.iter().enumerate() {
+                out |= SPREAD_LORES[(b << (k >> 1 & 63) >> 62) as usize] << pl;
+            }
+        }
+        out
+    }
+
+    fn pixels_across_runs(&mut self, hires: bool) -> u32 {
+        let (first, end) = (self.px, self.px + 4);
+        let mut out = 0;
+        while self.px < end {
+            if self.px >= self.run.until || self.run.hires != hires {
+                self.start_run(hires);
+            }
+            let n = self.run.until.min(end) - self.px;
+            let keep = u32::MAX >> (32 - 8 * n);
+            out |= (self.run_pixels(self.px) & keep) << (8 * (self.px - first));
+            self.px += n;
+        }
+        out
+    }
+
+    /// Works out the run that starts at the current pixel: the groups whose start has arrived are taken, and planes at their end stop.
+    fn start_run(&mut self, hires: bool) {
+        let px = self.px;
+        let mut until = i32::MAX;
+        for p in &mut self.pending {
+            for pl in 0..8 {
+                if p.start[pl] > px {
+                    until = until.min(p.start[pl]);
+                    continue;
                 }
-                if self.active[pl] {
-                    let k = px - self.started[pl];
-                    let total = i32::from(self.shift_n[pl]) << shift;
-                    if (0..total).contains(&k) {
-                        let (w, k) = (((k >> shift) as usize).min(3), k & (span - 1));
-                        let bit = if hires { k } else { k >> 1 };
-                        *slot |= usize::from(self.shift[pl][w] >> (15 - bit) & 1) << pl;
-                    } else if k >= total {
-                        self.active[pl] = false;
-                    }
+                if pl < p.planes as usize {
+                    self.shift[pl] = p.words[pl];
+                    self.shift_n[pl] = p.n;
+                    self.started[pl] = p.start[pl];
+                    self.active[pl] = true;
                 }
+                // consumed for this plane: mark with a sentinel by moving it far away
+                p.start[pl] = i32::MAX;
             }
         }
         self.pending
             .retain(|p| p.start.iter().any(|&s| s != i32::MAX));
-        self.px += 4;
-        out
+        let mut bits = [0; 8];
+        for (pl, b) in bits.iter_mut().enumerate() {
+            if !self.active[pl] {
+                continue;
+            }
+            let k = px - self.started[pl];
+            let total = i32::from(self.shift_n[pl]) << if hires { 4 } else { 5 };
+            if k >= total {
+                self.active[pl] = false;
+            } else if k < 0 {
+                until = until.min(self.started[pl]);
+            } else {
+                until = until.min(self.started[pl] + total);
+                if !hires && (k | px) % 2 != 0 {
+                    // lores pixels that straddle the pairs `run_pixels` cuts (after a change of resolution) go one by one
+                    until = until.min(px + 1);
+                }
+                let words = self.shift[pl]
+                    .iter()
+                    .fold(0u64, |a, w| a << 16 | u64::from(*w));
+                *b = words << if hires { k } else { k >> 1 };
+            }
+        }
+        self.run = Run {
+            from: px,
+            until,
+            hires,
+            bits,
+        };
     }
 
     /// The one-pixel loop `next_pixel_indices` replaced, kept as the test's yardstick.
@@ -554,14 +646,15 @@ impl Denise {
 
     /// The sprites in the colour clock that starts at lores pixel `p0`, which has `N` pixels (4 hires or 8 super-hires), and a shift: pixel `i`
     /// shows sample `i >> shift`. There is one sample a lores pixel, or one a pixel only where a sprite has edges in between.
+    #[inline]
     fn sprite_pixels<const N: usize>(
-        &self,
+        &mut self,
         p0: i32,
         display: &[bool; N],
     ) -> ([SpriteSample; N], usize) {
         let mut sp = [SpriteSample::default(); N];
         let coarse = if N == 8 { 2 } else { 1 };
-        if !self.sprites_enabled || !self.sprites.any_armed() {
+        if !self.sprites_enabled || self.sprites.none_near(4 * p0) {
             return (sp, coarse);
         }
         let look = if self.aga {
@@ -588,7 +681,7 @@ impl Denise {
     fn collide<const N: usize>(
         &mut self,
         (sp, shift): (&[SpriteSample; N], usize),
-        idx: &[usize; N],
+        idx: u64,
         display: &[bool; N],
     ) {
         let dual = self.dual();
@@ -599,27 +692,70 @@ impl Denise {
             }
             // with no sprite at the pixel only dual playfield mode can collide (`Sprites::collide` returns at once otherwise)
             if dual || sp[k].present != [false; 4] {
-                let shown = if display[i] { idx[i] } else { 0 };
-                self.sprites.collide(&sp[k], shown, dual);
+                let shown = if display[i] { idx >> (8 * i) & 255 } else { 0 };
+                self.sprites.collide(&sp[k], shown as usize, dual);
             }
         }
     }
 
-    /// The colours of the four hires pixels of one colour clock (a lores pixel is drawn twice). `display` says per pixel whether the beam is
-    /// inside the display window; outside it the border (background) colour shows.
+    /// The colours of the four hires pixels of one colour clock as red, green, blue (`colour_clock_packed`).
     pub fn colour_clock(&mut self, display: [bool; 4]) -> [[u8; 3]; 4] {
+        self.colour_clock_packed(display).map(unpack)
+    }
+
+    /// The colours, `0xRRGGBB`, of the four hires pixels of one colour clock (a lores pixel is drawn twice). `display` says per pixel whether
+    /// the beam is inside the display window; outside it the border (background) colour shows.
+    #[inline]
+    pub fn colour_clock_packed(&mut self, display: [bool; 4]) -> [u32; 4] {
         let hires = self.hires();
         let p0 = self.px / 2;
         // Nothing is shifting out and nothing is waiting (the border, or a line with no bitplane DMA): the four pixels are background.
-        let idx = if self.pending.is_empty() && !self.active.iter().any(|a| *a) {
+        let idx = if self.pending.is_empty() && self.active == [false; 8] {
             self.px += 4;
-            [0; 4]
+            0
         } else {
             self.next_pixel_indices(hires)
         };
         let (sp, shift) = self.sprite_pixels(p0, &display);
-        self.collide((&sp, shift), &idx, &display);
-        let mut out = [[0u8; 3]; 4];
+        let sprites =
+            sp[0] != SpriteSample::default() || sp[1] != SpriteSample::default() || shift == 0;
+        if sprites || self.dual() {
+            self.collide((&sp, shift), u64::from(idx), &display);
+        }
+        let at = |i: usize| (idx >> (8 * i) & 255) as usize;
+        let border = self.colors[0] & 0xFF_FFFF;
+        if !sprites && display == [false; 4] {
+            return [border; 4];
+        }
+        let ehb = self.planes() == 6 && !(self.aga && self.bplcon2 & 0x200 != 0);
+        if !self.ham_mode() && !self.dual() && !ehb {
+            // Each index is a palette entry (with BPLAM and all eight bits on the AGA chip), and a sprite covers it by PF2P (`compose`).
+            let (flip, mask) = if self.aga {
+                (usize::from(self.bplcon4 >> 8), 255)
+            } else {
+                (0, 31)
+            };
+            let mut out = [0; 4];
+            for (i, o) in out.iter_mut().enumerate() {
+                *o = if display[i] {
+                    self.colors[(at(i) ^ flip) & mask] & 0xFF_FFFF
+                } else {
+                    border
+                };
+            }
+            if sprites {
+                let pf1p = ((self.bplcon2 >> 3) & 7).min(4) as u8;
+                for (i, o) in out.iter_mut().enumerate() {
+                    if let Some((reg, group)) = sp[i >> shift].front
+                        && (!display[i] || at(i) == 0 || group < pf1p)
+                    {
+                        *o = self.colors[usize::from(reg)] & 0xFF_FFFF;
+                    }
+                }
+            }
+            return out;
+        }
+        let mut out = [0; 4];
         // Without hold-and-modify a pixel's colour depends only on its index, the sprite in front and whether it is in the window, so
         // a neighbour that has all three the same (a lores pixel is drawn twice, a flat area is many) is not worked out again.
         let pure = !self.ham_mode();
@@ -627,14 +763,14 @@ impl Denise {
             if pure
                 && i > 0
                 && display[i] == display[i - 1]
-                && idx[i] == idx[i - 1]
+                && at(i) == at(i - 1)
                 && sp[i >> shift].front == sp[(i - 1) >> shift].front
             {
                 out[i] = out[i - 1];
                 continue;
             }
-            let pf = if display[i] { idx[i] } else { 0 };
-            out[i] = self.compose(pf, sp[i >> shift].front, display[i]);
+            let pf = if display[i] { at(i) } else { 0 };
+            out[i] = pack(self.compose(pf, sp[i >> shift].front, display[i]));
         }
         out
     }
@@ -644,16 +780,16 @@ impl Denise {
     /// Lisa looks each pixel up like any other (fact V14). Sprites are drawn in their ordinary colours.
     pub fn colour_clock_shres(&mut self, display: [bool; 8]) -> [[u8; 3]; 8] {
         let p0 = self.px / 4;
-        let mut idx = [0usize; 8];
+        let mut all = 0;
         if self.pending.is_empty() && !self.active.iter().any(|a| *a) {
             self.px += 8;
         } else {
-            for half in idx.chunks_mut(4) {
-                half.copy_from_slice(&self.next_pixel_indices(true));
-            }
+            all = u64::from(self.next_pixel_indices(true));
+            all |= u64::from(self.next_pixel_indices(true)) << 32;
         }
         let (sp, shift) = self.sprite_pixels(p0, &display);
-        self.collide((&sp, shift), &idx, &display);
+        self.collide((&sp, shift), all, &display);
+        let idx = all.to_le_bytes().map(usize::from);
         let mut out = [[0u8; 3]; 8];
         if self.aga {
             for i in 0..8 {
@@ -740,7 +876,7 @@ mod tests {
             seed ^= seed << 17;
             seed
         };
-        for case in 0..300 {
+        for case in 0..600 {
             let mut a = Denise::new();
             a.set_aga(case % 3 == 0);
             let hires = case % 2 == 0;
@@ -763,8 +899,14 @@ mod tests {
                     a.group_complete(cc);
                     b.group_complete(cc);
                 }
+                if case >= 200 && next() % 8 == 0 {
+                    // a change of resolution in the middle of the data
+                    let v = next() as u16 & 0xF010;
+                    a.write_bplcon0(v);
+                    b.write_bplcon0(v);
+                }
                 let h = a.hires();
-                let fast = a.next_pixel_indices(h);
+                let fast = a.next_pixel_indices(h).to_le_bytes().map(usize::from);
                 let slow = [
                     b.next_pixel_index_reference(h),
                     b.next_pixel_index_reference(h),
@@ -797,6 +939,7 @@ mod tests {
             for c in 0..32 {
                 a.write_color(c, next() as u16 & 0xFFF);
             }
+            a.write_clxcon(next() as u16);
             a.start_line();
             let mut b = a.clone();
             for cc in 0..30u16 {
@@ -810,6 +953,18 @@ mod tests {
                     a.group_complete(cc);
                     b.group_complete(cc);
                 }
+                if next() % 6 == 0 {
+                    // a sprite register in the middle of the line, most often one near the beam (whole lores pixels only: the old code
+                    // knew no finer ones)
+                    let (n, k) = ((next() % 8) as usize, (next() % 4) as usize);
+                    let v = match k {
+                        0 => (cc + next() as u16 % 16) | (next() as u16 & 0xFF00),
+                        1 => next() as u16 & !0x18,
+                        _ => next() as u16,
+                    };
+                    a.write_sprite(n, k, v);
+                    b.write_sprite(n, k, v);
+                }
                 let display = [
                     next() % 5 != 0,
                     next() % 5 != 0,
@@ -822,6 +977,7 @@ mod tests {
                     "case {case} clock {cc}"
                 );
             }
+            assert_eq!(a.read_clxdat(), b.read_clxdat(), "case {case}");
         }
     }
 
