@@ -168,9 +168,9 @@ Run: `rcd sega-32x --firmware auto --rom game.32x`.
 - **Debugger**: `rcd` and `rcdd` draw the same picture (Doom, frame 900); `tools/pipe_check.sh` passes; registers of both SH-2s, SDRAM, frame buffers and
   palette can be read. Breakpoints are on the 68000 only.
 - **Bench**: 116 to 192 fps (1.9x to 3.2x real time), median worst frame 8.2 to 14.3 ms: target met.
-- **Every other machine** (rule 14, `rc-m68k` changed): the smoke test gives the recorded hash for all 35 other machine ids, CD32 included; `sega-32x` has its
+- **Every other machine** (rule 14, `rc-m68k` changed): the smoke test gives the recorded hash for all 37 other machine ids, CD32 and the two X68000s included; `sega-32x` has its
   own hash now (Doom's title menu). Scenario manifests with the changed 68000: Genesis 31, Mega-CD 11, Neo Geo 5, Atari ST 48, Mega ST 1, STE 13 (its two known gaps as
-  before), Amiga 500 7, all passed. Amiga 1200's could not run (its golden is not on this computer). The X68000 is on a branch of its own: unchecked.
+  before), Amiga 500 7, all passed. Amiga 1200's could not run (its golden is not on this computer). X68000 15 and X68030 5, all passed.
 - **Workspace**: 2825 unit tests, clippy with and without `debug`, fmt.
 
 ## Waiting for the owner
