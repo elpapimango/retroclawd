@@ -736,16 +736,73 @@ const MAX_WAIT: u32 = 227 * 313;
 /// Clocks into a read cycle at which the data is sampled: its end.
 const ACCESS_AT: u32 = 4;
 
+/// Akiko's window on the CD32 (`Bus::decode`).
+fn is_akiko(addr: u32) -> bool {
+    addr & 0xFF_8000 == 0xB8_0000
+}
+
+/// The four bytes at `i`, when all are inside.
+fn long_at(buf: &[u8], i: u32) -> Option<u32> {
+    let b = buf.get(i as usize..)?.first_chunk::<4>()?;
+    Some(u32::from_be_bytes(*b))
+}
+
+impl Bus {
+    /// A longword from memory as one access, with what the two word cycles leave behind; `None` where they have to be made: on the A500, whose
+    /// words wait for the chip bus, for anything that is not memory, and at the end of a 64 KiB block, past which another device may answer.
+    fn read_long_at_once(&mut self, a: u32) -> Option<u32> {
+        if self.catch_up || a & 0xFFFF > 0xFFFC {
+            return None;
+        }
+        let v = match self.decode(a) {
+            Target::Chip(i) => long_at(&self.chip, i & (self.chip.len() as u32 - 1)),
+            Target::Fast(i) => long_at(&self.fast, i),
+            Target::Rom(a) => long_at(&self.rom, a & (self.rom.len() as u32 - 1)),
+            Target::Extended(i) => long_at(&self.cd32.as_ref()?.ext, i),
+            _ => None,
+        }?;
+        self.last_word = v as u16;
+        self.instr_clk += 8;
+        Some(v)
+    }
+
+    /// The same for a write to RAM; false where the two words have to be written.
+    fn write_long_at_once(&mut self, a: u32, v: u32) -> bool {
+        if self.catch_up || a & 0xFFFF > 0xFFFC {
+            return false;
+        }
+        let (buf, i) = match self.decode(a) {
+            Target::Chip(i) => {
+                let m = self.chip.len() as u32 - 1;
+                (&mut self.chip, i & m)
+            }
+            Target::Fast(i) => (&mut self.fast, i),
+            _ => return false,
+        };
+        let Some(b) = buf
+            .get_mut(i as usize..)
+            .and_then(|b| b.first_chunk_mut::<4>())
+        else {
+            return false;
+        };
+        *b = v.to_be_bytes();
+        self.last_word = v as u16;
+        self.instr_clk += 8;
+        true
+    }
+}
+
 impl M68kBus for Bus {
     fn read(&mut self, addr: u32, size: Size, _fc: FunctionCode) -> Result<u32, BusFault> {
-        if self.cd32.is_some()
-            && let Target::Akiko(o) = self.decode(addr)
-        {
-            return Ok(self.akiko_read(o, size));
+        if self.cd32.is_some() && is_akiko(addr) {
+            return Ok(self.akiko_read(addr & 0x3F, size));
         }
         // A long is the 68020's: two word cycles of the same 16-bit decode (the chip RAM of the A1200 is 32 bits wide,
         // its timing is in `access_clocks`; the registers are the same).
         if size == Size::Long {
+            if let Some(v) = self.read_long_at_once(addr & 0xFF_FFFF) {
+                return Ok(v);
+            }
             let hi = self.read(addr, Size::Word, _fc)?;
             let lo = self.read(addr.wrapping_add(2), Size::Word, _fc)?;
             return Ok(hi << 16 | lo);
@@ -833,13 +890,14 @@ impl M68kBus for Bus {
         value: u32,
         _fc: FunctionCode,
     ) -> Result<(), BusFault> {
-        if self.cd32.is_some()
-            && let Target::Akiko(o) = self.decode(addr)
-        {
-            self.akiko_write(o, size, value);
+        if self.cd32.is_some() && is_akiko(addr) {
+            self.akiko_write(addr & 0x3F, size, value);
             return Ok(());
         }
         if size == Size::Long {
+            if self.write_long_at_once(addr & 0xFF_FFFF, value) {
+                return Ok(());
+            }
             self.write(addr, Size::Word, value >> 16, _fc)?;
             return self.write(addr.wrapping_add(2), Size::Word, value & 0xFFFF, _fc);
         }
@@ -1192,6 +1250,64 @@ impl Bus {
 #[cfg(test)]
 mod timing_tests {
     use super::*;
+
+    /// A longword at once gives the value, the last word on the bus, the clocks and the memory of two word accesses, everywhere.
+    #[test]
+    fn a_longword_equals_its_two_words() {
+        let mut seed = 0x9E37_79B9_7F4A_7C15u64;
+        let mut next = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed as u32
+        };
+        let rom: Vec<u8> = (0..512 * 1024).map(|_| next() as u8).collect();
+        let ext: Vec<u8> = (0..512 * 1024).map(|_| next() as u8).collect();
+        let fc = FunctionCode::SUPERVISOR_DATA;
+        for cfg in [
+            crate::Config::cd32(rom.clone(), ext),
+            crate::Config::a1200(rom.clone()),
+            crate::Config::a500(rom[..256 * 1024].to_vec()),
+        ] {
+            let mut a = Bus::new_unhashed(&cfg).unwrap();
+            let mut b = Bus::new_unhashed(&cfg).unwrap();
+            for bus in [&mut a, &mut b] {
+                // the overlay off, and the A1200's fast RAM where Kickstart puts it
+                bus.write(0xBF_E201, Size::Byte, 3, fc).unwrap();
+                bus.write(0xBF_E001, Size::Byte, 2, fc).unwrap();
+                bus.zorro.write(0x48, 0x2000);
+                assert!(!bus.overlay());
+            }
+            for _ in 0..60_000 {
+                let block = [
+                    0x00, 0x01, 0x1F, 0x20, 0x21, 0x3F, 0xA8, 0xB7, 0xC0, 0xE0, 0xF8, 0xFF,
+                ][next() as usize % 12];
+                let low = match next() % 4 {
+                    0 => 0xFFF8 + next() % 8,
+                    _ => next() & 0xFFFF,
+                };
+                let addr = (block << 16 | low) & !1;
+                if next() % 2 == 0 {
+                    let v = next();
+                    a.write(addr, Size::Long, v, fc).unwrap();
+                    b.write(addr, Size::Word, v >> 16, fc).unwrap();
+                    b.write(addr + 2, Size::Word, v & 0xFFFF, fc).unwrap();
+                }
+                let long = a.read(addr, Size::Long, fc).unwrap();
+                let hi = b.read(addr, Size::Word, fc).unwrap();
+                let lo = b.read(addr + 2, Size::Word, fc).unwrap();
+                assert_eq!(long, hi << 16 | lo, "{addr:06X}");
+                assert_eq!(
+                    (a.last_word, a.instr_clk, a.cc_total),
+                    (b.last_word, b.instr_clk, b.cc_total),
+                    "{addr:06X}"
+                );
+            }
+            assert!(a.chip == b.chip && a.fast == b.fast && a.slow == b.slow);
+            assert_eq!(a.read_long_at_once(0x1000).is_some(), cfg.model.is_aga());
+            assert_eq!(a.write_long_at_once(0x1000, 1), cfg.model.is_aga());
+        }
+    }
 
     #[test]
     fn a_fully_taken_line_bounds_the_wait() {

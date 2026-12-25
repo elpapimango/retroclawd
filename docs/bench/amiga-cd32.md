@@ -82,6 +82,42 @@ So two hardware threads sharing one core, with its caches, are enough to give wh
 core at those moments was not recorded. The machine leaves 16 - 10.3 = 5.7 ms for such moments, less than a doubling needs; a less costly picture (the game's scene is the heaviest
 part, above) is what would help. The target stays as it is.
 
+## A cheaper picture (issue 273)
+
+2026-12-25, branch `amiga-273-cheaper-picture`, the same computer and workload; a run counts under the rule of issue 268 (less than 8 % other load).
+
+The profile of the heavy scene (samply, 4 kHz, the last 1.9 s of 1300 frames) gave Denise about 28 % and the decoding of the processor's addresses about 18 %. Changed, with the same
+output:
+
+- Denise works out a run of pixels, up to where the next group arrives or a plane's data ends, and takes four pixels at a time from it for all planes.
+- Sprites are looked at only near the beam's position, and an ordinary palette pixel goes straight from its index to the packed colour.
+- A longword in memory is one access on the 68EC020 machines, not two decoded words; Akiko's window is a comparison, not a second decode.
+- Small ones: masks for the divisions in the bitplane fetch, the sprite slot from the position, the sound output without modulation, the display window once a lores pixel.
+
+Old and new build in turns, five runs each, least time a frame (some other load): frames 1100-1300 10.23 -> 6.80 ms (-34 %), a black screen 3.26 -> 2.45, all of the 1300 frames 6.35 -> 4.49.
+
+Ten quiet runs of each mode, all with the finished code (4.9-7.7 % other load; two more runs were left out for their load, the `accurate` one with a frame of 20.3 ms):
+
+| | `accurate` median (range) | `fast` median (range) |
+|---|---|---|
+| Frames a second | 189.6 (181.2-195.4), 3.8x real time | 227.2 (216.9-232.9), 4.6x |
+| Mean frame | 5.27 ms (5.12-5.52) | 4.40 ms (4.29-4.61) |
+| Worst frame as measured | 14.7 ms (14.0-25.9) | 9.6 ms (9.1-10.1) |
+| Runs with a frame over 16 ms | 2 of 10 (25.9 ms, one frame; 21.7 ms, two) | 0 of 10 |
+| Worst frame, each frame's least time of the ten runs | 7.2 ms (frame 655) | 5.0 ms (frame 307) |
+
+The goal for the heaviest frame, about 7.3 ms at its least, is met. **Worst frame under 16 ms in every single run: met in `fast`; still not in `accurate`**, but rarer: a set of ten runs just before
+the last small change had none over in `accurate` (worst 15.5 ms) and one in `fast` (16.7 ms), so 2 of 20 runs and 3 frames of 30 000, against 4 of 10 and 10 of 15 000 before. The usual
+worst frame, near 15 ms, is twice the frame's own cost, as when the core is shared. The frames that are still over took three times their cost or more, which sharing the core
+does not explain; they were not looked into. The target stays as it is.
+
+The other Amigas gained as well (260 frames from power-on, six runs in turns, before the last small change): `amiga-500` -19 to -20 %, `amiga-500plus` -21 %, `amiga-1200` -12 to -17 %
+(time a frame).
+
+Pictures, sound and the machine's state did not change: 237 cases (86 probe disks on the A500 and the A1200, 57 of them on the A500 Plus, one in `fast` on the A500 and
+the A1200, three CD32 games in both modes) give
+the same hash of every frame's picture and sound and of the saved state at the end as the code before.
+
 ## A slowdown found by this measurement
 
 The commit that added the CD32 (retroclawd PR 264) made the older Amigas slower as well: about 15 % on the A1200 and 10 % on the A500. Two causes, both removed:

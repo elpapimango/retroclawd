@@ -222,17 +222,18 @@ impl Bitplane {
         } else {
             8 * w
         };
+        // both are powers of two (the fetch width is 1, 2 or 4), so masks do for the remainders
         let block = group.max(8);
         let rel = hpos - self.ddfstrt;
-        let g_start = hpos - rel % block;
+        let g_start = hpos - (rel & (block - 1));
         let last_start =
-            self.ddfstrt + self.ddfstop.saturating_sub(self.ddfstrt).div_ceil(block) * block;
+            self.ddfstrt + ((self.ddfstop.saturating_sub(self.ddfstrt) + block - 1) & !(block - 1));
         if g_start > last_start {
             return None;
         }
         // The planes' slots come in the first eight colour clocks of a group, or in all of a shorter one: two in super-hires and four in hires
         // at the 16-bit width (fact A14).
-        let off = rel % group;
+        let off = rel & (group - 1);
         // The slot of each plane within a group (HRM figures 6-11 and 6-12): lores slots 0..7 -> -,4,6,2,-,3,5,1; hires 0..3 -> 4,2,3,1.
         let order: &[u8] = match group {
             2 => &[1, 0],

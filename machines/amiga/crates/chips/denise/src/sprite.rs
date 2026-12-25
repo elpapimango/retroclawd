@@ -64,6 +64,14 @@ pub struct Sprites {
     armed: [bool; 8],
     clxcon: u16,
     clxdat: u16,
+    /// No sprite shows before this super-hires pixel of the line (`none_near`). Not saved.
+    #[serde(skip, default = "unknown")]
+    clear_until: i32,
+}
+
+/// `clear_until` when it has to be worked out again.
+fn unknown() -> i32 {
+    i32::MIN
 }
 
 impl Default for Sprites {
@@ -78,6 +86,7 @@ impl Default for Sprites {
             armed: [false; 8],
             clxcon: 0,
             clxdat: 0,
+            clear_until: unknown(),
         }
     }
 }
@@ -97,6 +106,7 @@ impl Sprites {
 
     pub fn set_scan_double(&mut self, on: bool) {
         self.scan_double = on;
+        self.clear_until = unknown();
     }
 
     /// SPRxPOS of every sprite.
@@ -107,6 +117,7 @@ impl Sprites {
 
     /// A write to SPRxPOS (`k` 0), SPRxCTL (1, disarms the sprite), SPRxDATA (2, arms it) or SPRxDATB (3) of sprite `n`.
     pub fn write(&mut self, n: usize, k: usize, v: u16) {
+        self.clear_until = unknown();
         match k {
             0 => self.pos[n] = v,
             1 => {
@@ -124,6 +135,7 @@ impl Sprites {
 
     /// Agnus fetched `a` and `b` (2 or 4 words each) for sprite `n` at once (fact A10): the sprite is armed and shows 32 or 64 pixels.
     pub fn write_wide(&mut self, n: usize, a: &[u16], b: &[u16]) {
+        self.clear_until = unknown();
         self.data[n] = [0; 4];
         self.datb[n] = [0; 4];
         let k = a.len().min(b.len()).min(4);
@@ -182,6 +194,43 @@ impl Sprites {
         }
         let (w, bit) = ((k / 16) as usize, 15 - (k % 16) as u32);
         ((self.data[n][w] >> bit) & 1) as u8 | (((self.datb[n][w] >> bit) & 1) as u8) << 1
+    }
+
+    /// The beam is back at the left edge.
+    pub fn start_line(&mut self) {
+        self.clear_until = unknown();
+    }
+
+    /// True when no sprite can show in the colour clock that starts at super-hires pixel `at`. It may say false for one that none shows in.
+    #[inline]
+    pub fn none_near(&mut self, at: i32) -> bool {
+        at + 8 <= self.clear_until || self.look_for_near(at)
+    }
+
+    fn look_for_near(&mut self, at: i32) -> bool {
+        if !self.any_armed() {
+            self.clear_until = i32::MAX;
+            return true;
+        }
+        // a doubled line shows a sprite in both halves
+        if self.scan_double {
+            return false;
+        }
+        let mut next = i32::MAX;
+        for n in (0..8).filter(|&n| self.armed[n]) {
+            // at its widest: four super-hires pixels a pixel, and up to three further on
+            let start = 4 * (self.hstart(n) + X_OFFSET);
+            let end = start + 3 + 64 * i32::from(self.width[n].max(1));
+            if at >= end {
+                continue;
+            }
+            if at + 8 > start {
+                return false;
+            }
+            next = next.min(start);
+        }
+        self.clear_until = next;
+        true
     }
 
     #[must_use]
@@ -284,5 +333,51 @@ impl Sprites {
                 self.clxdat |= 1 << bit;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_colour_clock_said_to_have_no_sprite_near_shows_none() {
+        let mut seed = 0x2545_F491_4F6C_DD1Du64;
+        let mut next = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        let (mut none, mut shown) = (0, 0);
+        for case in 0..2000 {
+            let mut s = Sprites::new();
+            s.set_scan_double(case % 5 == 0);
+            for _ in 0..next() % 12 {
+                s.write((next() % 8) as usize, (next() % 4) as usize, next() as u16);
+            }
+            s.start_line();
+            for cc in 0..227 {
+                match next() % 40 {
+                    0 => s.write((next() % 8) as usize, (next() % 4) as usize, next() as u16),
+                    1 => {
+                        let w = [next() as u16, next() as u16, next() as u16, next() as u16];
+                        let k = [2, 4][(next() % 2) as usize];
+                        s.write_wide((next() % 8) as usize, &w[..k], &w[..k]);
+                    }
+                    _ => {}
+                }
+                let quiet = s.none_near(8 * cc);
+                for look in [Look::OCS, Look::aga(0x40 * (case % 4) as u16, 0x11, true)] {
+                    for at in 8 * cc..8 * cc + 8 {
+                        let blank = s.sample_at(at, &look) == SpriteSample::default();
+                        assert!(blank || !quiet, "case {case} pixel {at}");
+                        shown += u32::from(!blank);
+                    }
+                }
+                none += u32::from(quiet);
+            }
+        }
+        assert!(none > 10_000 && shown > 10_000, "{none} {shown}");
     }
 }

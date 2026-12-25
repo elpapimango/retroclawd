@@ -41,3 +41,5 @@ About 17 % slower, over the 10 % the design allowed: cached code now runs at its
 ## CD32 (2026-12-24, #131)
 
 128 frames a second in `accurate`, 148 in `fast`, on a game; and a slowdown of the older models found and removed: `docs/bench/amiga-cd32.md`.
+
+Drawing in runs of pixels (2026-12-25, #273): CD32 190 / 227 frames a second, the A500 about 20 % and the A1200 12-17 % less time a frame; same file.

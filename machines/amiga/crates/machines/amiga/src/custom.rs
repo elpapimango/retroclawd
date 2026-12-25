@@ -573,19 +573,14 @@ impl Bus {
             self.shres_pixels(vpos, hpos, v_ok, hs, he);
             return;
         }
-        let mut disp = [false; 4];
-        for (i, d) in disp.iter_mut().enumerate() {
-            let lx = 2 * hpos + (i as u16) / 2;
-            *d = v_ok && lx >= hs && lx < he;
-        }
+        let shown = |lx: u16| v_ok && lx >= hs && lx < he;
+        let (a, b) = (shown(2 * hpos), shown(2 * hpos + 1));
+        let disp = [a, a, b, b];
         self.denise.set_vertical_window(v_ok);
-        let px = self.denise.colour_clock(disp);
+        let px = self.denise.colour_clock_packed(disp);
         if (vpos as usize) < RASTER_H && (hpos as usize) < 227 {
             let base = vpos as usize * RASTER_W + hpos as usize * 4;
-            for (i, c) in px.iter().enumerate() {
-                self.raster[base + i] =
-                    u32::from(c[0]) << 16 | u32::from(c[1]) << 8 | u32::from(c[2]);
-            }
+            self.raster[base..base + 4].copy_from_slice(&px);
         }
     }
 }

@@ -242,13 +242,19 @@ impl Audio {
 
     /// The output now: (left, right), the sum of two channels each at most 127 * 64 * 2 in magnitude.
     #[must_use]
+    #[inline]
     pub fn sample(&self) -> (i32, i32) {
+        let plain = |n: usize| i32::from(self.ch[n].out) * i32::from(self.ch[n].vol) * 2;
+        // no channel modulates another (ADKCON bits 7-0): the usual case
+        if self.adkcon & 0xFF == 0 {
+            return (plain(0) + plain(3), plain(1) + plain(2));
+        }
         let v = |n: usize| {
             let (a, b) = self.attached(n);
             if a || b || n == 3 && self.adkcon & 0x88 != 0 {
                 0
             } else {
-                i32::from(self.ch[n].out) * i32::from(self.ch[n].vol) * 2
+                plain(n)
             }
         };
         (v(0) + v(3), v(1) + v(2))
