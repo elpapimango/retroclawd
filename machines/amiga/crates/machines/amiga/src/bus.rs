@@ -738,7 +738,9 @@ const ACCESS_AT: u32 = 4;
 
 impl M68kBus for Bus {
     fn read(&mut self, addr: u32, size: Size, _fc: FunctionCode) -> Result<u32, BusFault> {
-        if let Target::Akiko(o) = self.decode(addr) {
+        if self.cd32.is_some()
+            && let Target::Akiko(o) = self.decode(addr)
+        {
             return Ok(self.akiko_read(o, size));
         }
         // A long is the 68020's: two word cycles of the same 16-bit decode (the chip RAM of the A1200 is 32 bits wide,
@@ -831,7 +833,9 @@ impl M68kBus for Bus {
         value: u32,
         _fc: FunctionCode,
     ) -> Result<(), BusFault> {
-        if let Target::Akiko(o) = self.decode(addr) {
+        if self.cd32.is_some()
+            && let Target::Akiko(o) = self.decode(addr)
+        {
             self.akiko_write(o, size, value);
             return Ok(());
         }

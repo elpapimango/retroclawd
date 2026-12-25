@@ -1,6 +1,6 @@
 //! Headless speed measurement of the machines in release mode, without the window or the host's pacing.
 //!
-//!   rcbench nes|snes|sms|gg|32x ROM [--frames N] [--input SCRIPT] [--oracle CORE.dll] [--system-dir DIR] [--fast]
+//!   rcbench nes|snes|sms|gg|32x ROM [--frames N] [--input SCRIPT] [--oracle CORE.dll] [--system-dir DIR] [--frame-times FILE] [--fast]
 //!   rcbench cd32 DISC --kickstart FILE --extended FILE [--fast] [the same options]
 //!
 //! The 32X takes its BIOS files (`32X_G_BIOS.BIN`, `32X_M_BIOS.BIN`, `32X_S_BIOS.BIN`) from the system directory; `--fast` is its fast
@@ -9,7 +9,8 @@
 //! Prints one line of `key=value` pairs: frames, seconds, fps, real-time factor (against the machine's own frame rate),
 //! mean and worst frame time, which frame that was, how many took over 16 ms, and the peak heap in bytes (a counting allocator: the emulator's data, not the process's
 //! working set). With `--oracle` the reference core runs the same media and script and its time is reported for context
-//! only (it includes the harness's per-frame hashing).
+//! only (it includes the harness's per-frame hashing). `--frame-times` writes each frame's milliseconds, one to a line: the work is the same
+//! in every run, so the least time of a frame over several runs is its cost without what else the computer was doing.
 
 use machine::Machine;
 use refharness::InputScript;
@@ -120,7 +121,7 @@ fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     if a.len() < 2 {
         eprintln!(
-            "usage: rcbench nes|snes|sms|gg|32x ROM [--frames N] [--input SCRIPT] [--oracle CORE --system-dir DIR] [--fast]\n       rcbench cd32 DISC --kickstart FILE --extended FILE [--fast] [the same options]"
+            "usage: rcbench nes|snes|sms|gg|32x ROM [--frames N] [--input SCRIPT] [--oracle CORE --system-dir DIR] [--frame-times FILE] [--fast]\n       rcbench cd32 DISC --kickstart FILE --extended FILE [--fast] [the same options]"
         );
         std::process::exit(2);
     }
@@ -241,6 +242,10 @@ fn main() {
     }
     let secs = start.elapsed().as_secs_f64();
     let busy: f64 = times.iter().sum();
+    if let Some(path) = opt("--frame-times") {
+        let lines: String = times.iter().map(|t| format!("{:.4}\n", t * 1e3)).collect();
+        std::fs::write(path, lines).unwrap();
+    }
     let worst = times.iter().cloned().fold(0.0, f64::max);
     let worst_at = times.iter().position(|t| *t == worst).map_or(0, |i| i + 1);
     let over = times.iter().filter(|t| **t > 0.016).count();
