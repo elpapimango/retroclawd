@@ -10,7 +10,7 @@ second (PAL).
 | Workload | Dangerous Streets (RomM 9903, CHD), 1500 frames from power-on, `tools/bench/scripts/cd32-dangerous-streets.txt` |
 | Other load | 24-30 % of the computer during every run: it was **not idle** (other builds and programs) |
 
-## Results, five runs of each mode, taken in turns
+## First results, five runs of each mode, taken in turns
 
 | | `accurate` median (range) | `fast` median (range) |
 |---|---|---|
@@ -24,7 +24,7 @@ Peak heap 7.0 MB.
 
 Targets: real-time speed and at least 60 frames a second: **met**. Worst frame under 16 ms: **met by the machine's own work** (12.1 ms), **not shown by a
 single run**: each run had some longer frames, at another place each time, which is the other load and not the emulation. The work of a frame is the
-same in every run, so its least time over the runs (`rcbench --frame-times`) is its cost. To be repeated on an idle computer.
+same in every run, so its least time over the runs (`rcbench --frame-times`) is its cost. Repeated on a quiet computer below.
 
 The heaviest part is the game's scene at frames 1100-1300, 11.4 ms a frame against 3.7 for a black screen. It is the picture and not the processor: the
 black frames 901-1000 run the most instructions (65 000 a frame), the scene 48 000.
@@ -34,6 +34,53 @@ Through the program (`tools/speed_test.py --only amiga`, best of 3 runs, 600 fra
 
 The reference, for context only: PUAE takes 9.9-10.2 s for the same disc and number of frames (about 150 a second, without the button script and with the
 comparison script's reading of its memory each frame); ours takes 11.7 s.
+
+## Repeated on a quiet computer (issue 268)
+
+2026-12-24, 22:02-22:05 CT, master `a8a04137`, the same computer and workload, rustc 1.100.0. A run counts only if the rest of the computer used less than 8 % of the
+processor before and during it: the ten runs that count had 3.7-7.7 %. Three more runs were left out for that reason alone (8.8-11.6 %; worst frames 16.3 and 15.8 ms
+`accurate`, 13.3 ms `fast`). This is a desktop with its usual programs open, not an empty computer.
+
+| | `accurate` median (range) | `fast` median (range) |
+|---|---|---|
+| Frames a second | 154.5 (152.5-155.5), 3.1x real time | 177.0 (176.4-177.9), 3.5x |
+| Mean frame | 6.47 ms (6.43-6.56) | 5.65 ms (5.62-5.67) |
+| Worst frame as measured | 15.5 ms (13.7-20.7) | 12.7 ms (10.5-14.2) |
+| Frames over 16 ms | 0 (0-5) | 0 in every run |
+| Worst frame, each frame's least time of the five runs | 10.3 ms (frame 1141) | 7.4 ms (frame 1013) |
+
+**Worst frame under 16 ms in every single run: met in `fast`; not met in `accurate`**, where two of the five runs went over (19.1 ms with 3 frames over, 20.7 ms with 5).
+No frame was over in more than one run.
+
+### A second set, to be sure
+
+22:20-22:22 CT the same evening, same build, the computer left alone: all ten runs counted, with 4.0-5.2 % other load.
+
+| | `accurate` median (range) | `fast` median (range) |
+|---|---|---|
+| Frames a second | 156.4 (155.4-157.0) | 180.0 (178.7-180.3) |
+| Mean frame | 6.39 ms (6.37-6.44) | 5.56 ms (5.55-5.60) |
+| Worst frame as measured | 12.9 ms (11.0-18.0) | 10.8 ms (8.6-12.4) |
+| Frames over 16 ms | 0 (0-1) | 0 in every run |
+| Worst frame, each frame's least time of the five runs | 10.1 ms (frame 1191) | 7.4 ms (frame 939) |
+
+The same verdict: `fast` met; `accurate` not met in two of five runs (18.0 and 16.9 ms, one frame each: 1101 and 1381, neither of them long in the first set).
+Both sets together: `accurate` over in 4 of 10 runs, 10 frames of 15 000; `fast` in none of 10.
+
+### The cause of the long frames
+
+It is not the frame's own work. Measured with a temporary build that also read the thread's processor cycles and, after each frame, timed a fixed calculation that uses no
+memory (three more runs, `accurate`):
+
+- The long frames were almost all processor time (frame 815: 16.1 ms elapsed, 16.1 on the processor, 8.9 at its least), so the thread was mostly not kept waiting: the same work ran
+  slower. One was a wait (frame 669: 17.0 ms elapsed, 11.1 on the processor).
+- The fixed calculation next to them slowed much less (at most about 35 %, against about two times).
+- Provoked on purpose, frames 551-850: with a second program on the other hardware thread of the same core the emulation took 2.19x as long (mean 18.8 ms, 200 of 300
+  frames over 16) and the fixed calculation 1.02x; with that program on another core both took 1.0x.
+
+So two hardware threads sharing one core, with its caches, are enough to give what was seen, and this is the likely cause of the long frames in the quiet runs. Which program shared the
+core at those moments was not recorded. The machine leaves 16 - 10.3 = 5.7 ms for such moments, less than a doubling needs; a less costly picture (the game's scene is the heaviest
+part, above) is what would help. The target stays as it is.
 
 ## A slowdown found by this measurement
 
