@@ -175,10 +175,8 @@ Run: `rcd sega-32x --firmware auto --rom game.32x`.
 
 ## Waiting for the owner
 
-- Publish, in this order: `rc-m68k` 0.4.4, `rc-sh2` 0.1.0 (retroclawd-core), then the tools. Both dry-runs pass. Until then the
-  retroclawd and tools branches build only with the uncommitted `.cargo/config.toml` patch, and `Cargo.lock` is left uncommitted in both.
-- A pull request is open in each of the three repositories. The retroclawd branch has `origin/master` of 2026-12-24 (`b669db3e`) merged in; the
-  other two merge without conflicts.
+- `rc-m68k` 0.4.4 and `rc-sh2` 0.1.0 are published (2026-12-24, retroclawd-core pull request 20, merged). The tools' next release brings the 32X support.
+- Pull requests to merge: retroclawd 269 and retroclawd-tools 27.
 
 ## Skipped or open
 

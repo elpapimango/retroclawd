@@ -5566,9 +5566,9 @@ checksum = "f170f5c625b99b23841b444a864fd040618cc87e999623625f3fd7a47b58982d"
 
 [[package]]
 name = "rc-m68k"
-version = "0.4.3"
+version = "0.4.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "354f4e5dbe9ac8fc60f26cf8fba8331f4b0e9648fa966cb69a5c6192392c3237"
+checksum = "1251b590a52d5694f94fbb9de98016d1d4c720a3235c62c70c65e7acc0251d4e"
 dependencies = [
  "serde",
 ]
@@ -5604,6 +5604,15 @@ name = "rc-sfc"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b51472bfad5fdd4647d490f9327df5e35f139f6ab34bec993eadc6769f06e071"
+
+[[package]]
+name = "rc-sh2"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fb7df4cc811ef759d9b18ee7bfaf307339af5ca7efe6b152da074e0636cb097f"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "rc-sna-snapshot"
@@ -5722,9 +5731,12 @@ name = "rcbench"
 version = "0.1.0"
 dependencies = [
  "amiga",
+ "genesis",
  "nes",
+ "rc-machine",
  "rc-sfc",
  "refharness",
+ "sega32x",
  "sms",
  "snes",
 ]
@@ -6291,7 +6303,21 @@ dependencies = [
  "genesis",
  "md-cart",
  "rc-machine",
+ "sega32x",
  "segacd",
+ "serde",
+]
+
+[[package]]
+name = "sega32x"
+version = "0.1.0"
+dependencies = [
+ "bincode",
+ "crc32fast",
+ "genesis",
+ "md-cart",
+ "rc-machine",
+ "rc-sh2",
  "serde",
 ]
 
