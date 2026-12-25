@@ -1,7 +1,8 @@
 # X68000 and X68030 status (issue 156), 2026-12-24
 
 Branch `x68000-156` in retroclawd and retroclawd-tools, not pushed. retroclawd-core is unchanged, so no core crate waits for publishing; in
-retroclawd-tools `rcdisk`, `rcb` and `rcld` changed and wait for the owner's next release (the dry run of `rcdisk` passes).
+retroclawd-tools `rcdisk`, `rcb` and `rcld` changed and wait for the owner's next release: 0.6.7 is
+on crates.io already, so they need a new version number (dry runs of the three pass).
 Decisions: `docs/decisions/x68000.md`. Facts: `docs/hardware-facts.md`. Open points: `docs/x68000-gaps.md`.
 
 References, black boxes: MAME 0.289 (SHA-256 `af696610...`) and PX68k libretro (`a066efcd...`), full hashes in the decisions.
@@ -19,11 +20,11 @@ References, black boxes: MAME 0.289 (SHA-256 `af696610...`) and PX68k libretro (
 | Tone | 491.56 Hz here, 491.64 Hz in MAME, 491.68 Hz by calculation; the same level |
 | Games' sound, level ratio and correlation with MAME | Galaga '88 1.000 / 0.995, Fantasy Zone 1.038 / 0.996, Arkanoid 1.12 / 0.920 |
 | Damaged save states | 6000 changed states are refused or run on |
-| Smoke test (shared chips changed) | all 34 other machines give their recorded pictures, none skipped; the two here are new in the baseline |
+| Smoke test (shared chips changed) | all 35 other machines give their recorded pictures, none skipped; the two here are new in the baseline |
 | Atari manifests (`rp5c15`, `mc68901`) | ST 48 passed, STE 13 and its 2 known gaps, Mega ST 1 |
 | Debugger | `tools/pipe_check.sh` passes for both |
 | Speed (`docs/bench/x68000.md`) | 3.97x real time X68000, 3.37x X68030, worst frame 13.1 ms: targets met |
-| Unit tests, lints, format | 2832 passed with `--features debug`, 0 failed; clippy clean with and without it |
+| Unit tests, lints, format | 2865 passed, 0 failed with `--features debug`; clippy clean with and without it |
 | Our tools | a program built by `rcb` and put on a system disk by `rcdisk` runs under Human68k 3.01 on both |
 
 ## Not checked or not done
