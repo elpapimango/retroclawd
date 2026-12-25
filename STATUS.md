@@ -175,8 +175,8 @@ Run: `rcd sega-32x --firmware auto --rom game.32x`.
 
 ## Waiting for the owner
 
-- `rc-m68k` 0.4.4 and `rc-sh2` 0.1.0 are published (2026-12-24, retroclawd-core pull request 20, merged). The tools' next release brings the 32X support.
-- Pull requests to merge: retroclawd 269 and retroclawd-tools 27.
+- `rc-m68k` 0.4.4 and `rc-sh2` 0.1.0 are published (2026-12-24, retroclawd-core pull request 20, merged). retroclawd-tools 0.6.9 has the 32X support.
+- Nothing else: all pull requests are merged (retroclawd 269, retroclawd-tools 27).
 
 ## Skipped or open
 
