@@ -45,4 +45,4 @@ Pictures count as equal when no channel of any pixel differs by more than 8. Bla
 Known gap: the ROM reads the contents list twice in the reference and once here, so a disc with many tracks boots up to 40 frames later there. Cause not found.
 Not modelled: the error answers in AK5, the MPEG (FMV) cartridge.
 
-Speed: the worst frame is judged by each frame's least time over five runs, reason: the computer could not be had idle and the work of a frame is the same in every run. The runs as measured are recorded too (`docs/bench/amiga-cd32.md`). Since issue 268 the single runs on a quiet computer are the verdict (`fast` met, `accurate` not in two of five), and the least time only shows the machine's own cost.
+Speed: the worst frame is judged by each frame's least time over five runs, reason: the computer could not be had idle and the work of a frame is the same in every run. The runs as measured are recorded too (`docs/bench/amiga-cd32.md`). Since issue 268 the single runs on a quiet computer are the verdict (`fast` met, `accurate` not in four of ten), and the least time only shows the machine's own cost.

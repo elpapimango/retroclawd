@@ -52,6 +52,21 @@ processor before and during it: the ten runs that count had 3.7-7.7 %. Three mor
 **Worst frame under 16 ms in every single run: met in `fast`; not met in `accurate`**, where two of the five runs went over (19.1 ms with 3 frames over, 20.7 ms with 5).
 No frame was over in more than one run.
 
+### A second set, to be sure
+
+22:20-22:22 CT the same evening, same build, the computer left alone: all ten runs counted, with 4.0-5.2 % other load.
+
+| | `accurate` median (range) | `fast` median (range) |
+|---|---|---|
+| Frames a second | 156.4 (155.4-157.0) | 180.0 (178.7-180.3) |
+| Mean frame | 6.39 ms (6.37-6.44) | 5.56 ms (5.55-5.60) |
+| Worst frame as measured | 12.9 ms (11.0-18.0) | 10.8 ms (8.6-12.4) |
+| Frames over 16 ms | 0 (0-1) | 0 in every run |
+| Worst frame, each frame's least time of the five runs | 10.1 ms (frame 1191) | 7.4 ms (frame 939) |
+
+The same verdict: `fast` met; `accurate` not met in two of five runs (18.0 and 16.9 ms, one frame each: 1101 and 1381, neither of them long in the first set).
+Both sets together: `accurate` over in 4 of 10 runs, 10 frames of 15 000; `fast` in none of 10.
+
 ### The cause of the long frames
 
 It is not the frame's own work. Measured with a temporary build that also read the thread's processor cycles and, after each frame, timed a fixed calculation that uses no
