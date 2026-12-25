@@ -126,6 +126,8 @@ pub fn lookup(serial: &str) -> Option<(Board, Chip)> {
         ("T-081586", Board::Acclaim32, Chip::C24C16),
         ("T-81476", Board::Acclaim32, Chip::C24C65),
         ("T-81576", Board::Acclaim32, Chip::C24C65),
+        ("T-8102B", Board::Acclaim32, Chip::C24C16),
+        ("T-8104B", Board::Acclaim32, Chip::C24C16),
     ];
     GAMES
         .iter()

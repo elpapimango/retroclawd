@@ -125,7 +125,7 @@ impl DmaBus for DmaMemory<'_> {
         if let Some(e) = self.expansion.as_deref_mut()
             && e.claims(addr)
         {
-            return match e.dma_read_word(addr) {
+            return match e.dma_read_word(addr, self.cart) {
                 Some(w) => w,
                 None => {
                     self.unmapped.get_or_insert(addr);
@@ -270,7 +270,7 @@ impl Bus {
         if let Some(e) = self.expansion.as_ref()
             && e.claims(addr)
         {
-            return e.peek(addr);
+            return e.peek(addr, &self.cart);
         }
         match addr {
             0..=0x3F_FFFF => self.rom_byte(addr),
@@ -416,7 +416,41 @@ impl Bus {
         self.now += std::mem::take(&mut self.z80_delay);
         self.vdp.advance(self.now);
         if let Some(e) = self.expansion.as_mut() {
-            e.advance(self.now);
+            e.advance(self.now, &mut self.cart);
+        }
+    }
+
+    /// Brings the whole machine up to the 68000's clock, an expansion that stays behind as well.
+    pub fn bring_up_to_date(&mut self) {
+        self.catch_up();
+        if let Some(e) = self.expansion.as_mut() {
+            e.sync(self.now, &mut self.cart);
+        }
+    }
+
+    /// The Z80 reads from an expansion that answers it; `None` when none does.
+    pub(crate) fn expansion_read_for_z80(&mut self, addr: u32) -> Option<u8> {
+        let t = self.z80_access_clock();
+        let e = self.expansion.as_mut()?;
+        if !e.answers_z80() || !e.claims(addr) {
+            return None;
+        }
+        // an address nothing answers reads as open, as elsewhere in the window
+        let v = e.read(addr, Size::Byte, &mut self.cart, t).unwrap_or(0xFF);
+        e.take_wait();
+        Some(v as u8)
+    }
+
+    /// The Z80 writes to an expansion that answers it; `false` when none does.
+    pub(crate) fn expansion_write_for_z80(&mut self, addr: u32, value: u8) -> bool {
+        let t = self.z80_access_clock();
+        match self.expansion.as_mut() {
+            Some(e) if e.answers_z80() && e.claims(addr) => {
+                e.write(addr, Size::Byte, value.into(), &mut self.cart, t);
+                e.take_wait();
+                true
+            }
+            _ => false,
         }
     }
 
@@ -488,6 +522,8 @@ impl Bus {
                 Some(self.z80.read_bus_request(self.now))
             }
             0xA1_1200 => Some(self.z80.read_reset()),
+            // the cartridge registers read 0 (fact M11b)
+            0xA1_30F0..=0xA1_30FF => Some(0),
             0xA1_0000..=0xA1_001F => Some(self.io.read(((addr >> 1) & 0xF) as usize, self.now)),
             0xE0_0000..=0xFF_FFFF => Some(self.ram[(addr & 0xFFFF) as usize]),
             _ => None,
@@ -554,7 +590,8 @@ impl M68kBus for Bus {
         if let Some(e) = self.expansion.as_mut()
             && e.claims(addr)
         {
-            let value = e.read(addr, size, self.now);
+            let value = e.read(addr, size, &mut self.cart, self.now);
+            self.now += e.take_wait();
             return match value {
                 Some(v) => Ok(v),
                 None => {
@@ -622,7 +659,9 @@ impl M68kBus for Bus {
         if let Some(e) = self.expansion.as_mut()
             && e.claims(addr)
         {
-            if !e.write(addr, size, value, self.now) {
+            let ok = e.write(addr, size, value, &mut self.cart, self.now);
+            self.now += e.take_wait();
+            if !ok {
                 self.fail(true, addr, size, value);
             }
             return Ok(());
@@ -880,7 +919,7 @@ mod expansion_tests {
     }
 
     impl Expansion for Fixed {
-        fn read(&mut self, addr: u32, size: Size, _now: u64) -> Option<u32> {
+        fn read(&mut self, addr: u32, size: Size, _cart: &mut Cart, _now: u64) -> Option<u32> {
             match addr {
                 0..=0xFFFF => Some(match size {
                     Size::Byte => addr & 0xFF,
@@ -891,17 +930,24 @@ mod expansion_tests {
                 _ => None,
             }
         }
-        fn write(&mut self, addr: u32, _size: Size, value: u32, _now: u64) -> bool {
+        fn write(
+            &mut self,
+            addr: u32,
+            _size: Size,
+            value: u32,
+            _cart: &mut Cart,
+            _now: u64,
+        ) -> bool {
             self.writes.push((addr, value));
             addr == 0xA1_2000
         }
-        fn dma_read_word(&mut self, addr: u32) -> Option<u16> {
+        fn dma_read_word(&mut self, addr: u32, _cart: &Cart) -> Option<u16> {
             (addr < 0x1_0000).then_some(0xCAFE)
         }
-        fn peek(&self, addr: u32) -> u8 {
+        fn peek(&self, addr: u32, _cart: &Cart) -> u8 {
             addr as u8
         }
-        fn advance(&mut self, now: u64) {
+        fn advance(&mut self, now: u64, _cart: &mut Cart) {
             self.advanced_to = now;
         }
         fn stop_report(&self) -> Option<String> {

@@ -15,6 +15,7 @@ serde = { version = "1", features = ["derive"] }
 genesis = { path = "../../machines/genesis" }
 md-cart = { path = "../../formats/md-cart" }
 segacd = { path = "../../machines/segacd" }
+sega32x = { path = "../../machines/sega32x" }
 disc = { path = "../../../../../shared/crates/formats/disc" }
 
 [build-dependencies]

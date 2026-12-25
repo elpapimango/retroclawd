@@ -16,6 +16,9 @@ const Z80_WINDOW_68K_DELAY: u64 = 52;
 impl Bus {
     /// What the Z80 reads at a 68000 address through its window. Unmapped places read `$FF` (the data bus floats high).
     fn z80_window_read(&mut self, addr: u32) -> u8 {
+        if let Some(v) = self.expansion_read_for_z80(addr) {
+            return v;
+        }
         match addr {
             0..=0x3F_FFFF => self.rom_byte_for_z80(addr),
             0xC0_0000..=0xC0_000F => {
@@ -31,6 +34,9 @@ impl Bus {
     }
 
     fn z80_window_write(&mut self, addr: u32, value: u8) {
+        if self.expansion_write_for_z80(addr, value) {
+            return;
+        }
         match addr {
             0xC0_0000..=0xC0_0007 => self.vdp_byte_write_for_z80(addr, value),
             0xC0_0011 | 0xC0_0013 | 0xC0_0015 | 0xC0_0017 => {

@@ -5,7 +5,7 @@ Guidance for Claude Code working in this repository.
 ## What this is
 
 The Sega family of [retroclawd](https://github.com/elpapimango/retroclawd), a submodule of the application at
-`machines/sega`: the Mega Drive / Genesis (`sega-genesis`, was `genesis`; the Mega-CD is `sega-cd`, was `segacd`) as the machine family `sega_adapter` (ids `genesis` and `segacd`). The design is
+`machines/sega`: the Mega Drive / Genesis (`sega-genesis`, was `genesis`; the Mega-CD is `sega-cd`, was `segacd`) as the machine family `sega_adapter` (ids `sega-genesis`, `sega-cd`, `sega-32x`). The design is
 `docs/superpowers/specs/2026-10-24-sega-genesis-design.md` and the plan `docs/superpowers/plans/2026-10-24-sega-genesis.md`,
 both in the application repository: read them first.
 
@@ -30,6 +30,7 @@ Rules that apply to every change:
 ```
 crates/machines/genesis/            the machine (Machine impl, bus, scheduler)
 crates/machines/segacd/             the Mega-CD as an Expansion on the Genesis bus: sub-CPU, PRG/word/backup RAM
+crates/machines/sega32x/            the 32X as an Expansion: two SH-2s (`rc-sh2`), SDRAM, video, PWM
 crates/chips/mcd-gate-array/        Mega-CD gate array registers, mailboxes, timers, interrupts
 (shared/crates/formats/disc/        cue/BIN/ISO/CHD discs, sectors, TOC, test-disc builder; moved to shared/ 2026-11-28)
 crates/adapters/sega-adapter/ profile, options, commands (lib `sega_adapter_impl`)
@@ -121,3 +122,18 @@ it: the BIOS leaves word RAM in 1M mode, where the 2M hand-over does nothing; a 
 sub's level 3 vector leads to the jump table entry `$5F82`. Probes: `regs` (C12, E21, C11 read-back), `timer` (C11 period),
 `wram` (C8: found that only a DMNA write of 0 requests a 1M swap), `asic` (G5), `asictime` (G9), `pcm` (P6, `--audio`). The fact
 rows say what each oracle gave; PicoDrive differs on the timer period's n + 1 (no), the graphics unit's time (a third) and the PCM sign.
+
+## Sega 32X (2026-12-24)
+
+Machine id `sega-32x` (`rcd sega-32x --firmware auto --rom game.32x`): the Genesis with `crates/machines/sega32x` as its `Expansion`.
+Facts: section 15 of `docs/hardware-facts.md` (X1-X50), decisions `docs/decisions/sega-32x.md` in the application's `docs`. The clean-room
+rule of the `add-machine` skill applied: no emulator source was read, MAME and PicoDrive are black boxes.
+- `lib.rs` is the scheduler (both SH-2s to the 68000's clock x 3/7, the one behind first), `hardware.rs` the registers, both maps, the lines and
+  the DREQ queue, `video.rs`, `pwm.rs`, and `idle.rs`, which parks an SH-2 in a loop that only waits. A new thing that changes by itself
+  must either be an event (`Hardware::next_event`) or mark the read (`Seen::passing`), or a parked processor misses it.
+- The crate's example `probe` runs a cartridge with pictures, sound, `--trace`, `--state` (save and load every frame), `--dis CPU:ADDR:COUNT`
+  and `--until ADDR[:TIMES]`; build it with `CARGO_PROFILE_RELEASE_LTO=off` in seconds.
+- `scenarios/32x/`: `run_32x_probe.py NAME` builds our own cartridge (`NAME_sh2.s`, optional `NAME_68k.s`, `NAMEs.py`) and runs it in MAME,
+  PicoDrive and here; probes `regs`, `insn`, `mac`, `open`, `tone`. `sweep.py ROM...` compares whole games with PicoDrive by pictures. The security
+  block comes from a cartridge of the owner's.
+- Debugger CPUs `sh2m` and `sh2s`, memory spaces `sdram`, `frame0`, `frame1`, `palette`, chips `32x`, `32x-vdp`, `pwm`.

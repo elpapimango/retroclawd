@@ -204,6 +204,9 @@ impl Vdp {
         let at = self.output_row(p.vl as usize) * MAX_WIDTH * 3;
         if at + p.width * 3 <= self.frame_buf.len() {
             self.frame_buf[at..at + p.width * 3].copy_from_slice(&row[..p.width * 3]);
+            if self.keep_backdrop {
+                self.backdrop_buf[at / 3..at / 3 + p.width].copy_from_slice(&p.backdrop[..p.width]);
+            }
         }
     }
 
@@ -237,6 +240,14 @@ impl Vdp {
             shown.extend_from_slice(&self.frame_buf[at..at + w * 3]);
         }
         self.shown = shown;
+        if self.keep_backdrop {
+            self.shown_backdrop.clear();
+            for y in 0..h {
+                let at = y * MAX_WIDTH;
+                self.shown_backdrop
+                    .extend_from_slice(&self.backdrop_buf[at..at + w]);
+            }
+        }
         self.shown_size = (w as u32, h as u32);
         self.frames += 1;
     }
@@ -244,6 +255,18 @@ impl Vdp {
     /// The last complete picture: width, height and RGB bytes. `None` until the first frame is done.
     pub fn frame(&self) -> Option<(u32, u32, &[u8])> {
         (self.frames > 0).then_some((self.shown_size.0, self.shown_size.1, &self.shown[..]))
+    }
+
+    /// Keeps, beside the picture, where nothing but the backdrop shows: the 32X puts its own picture there.
+    pub fn keep_backdrop(&mut self, on: bool) {
+        self.keep_backdrop = on;
+        let len = if on { MAX_WIDTH * MAX_HEIGHT } else { 0 };
+        self.backdrop_buf.resize(len, true);
+    }
+
+    /// For each pixel of `frame`, whether only the backdrop shows there. Empty unless it is kept and a frame is complete.
+    pub fn backdrop(&self) -> &[bool] {
+        &self.shown_backdrop
     }
 
     /// Complete frames drawn so far.

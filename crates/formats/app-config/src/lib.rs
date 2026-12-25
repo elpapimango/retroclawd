@@ -43,6 +43,7 @@ pub const MACHINE_ALIASES: &[(&str, &str)] = &[
     ("md", "sega-genesis"),
     ("megacd", "sega-cd"),
     ("mega-cd", "sega-cd"),
+    ("32x", "sega-32x"),
     ("sms", "sega-master-system"),
     ("mastersystem", "sega-master-system"),
     ("gg", "sega-game-gear"),

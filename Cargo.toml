@@ -75,6 +75,7 @@ members = [
   "shared/crates/formats/disc",
   "machines/sega/crates/machines/genesis",
   "machines/sega/crates/machines/segacd",
+  "machines/sega/crates/machines/sega32x",
   "machines/sega/crates/machines/sms",
   "machines/sega/crates/adapters/sega-adapter",
   "machines/sega/crates/adapters/sms-adapter",

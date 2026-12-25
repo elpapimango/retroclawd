@@ -9,9 +9,9 @@
 # buttons, l2/r2 the triggers, select/start the two centre buttons. A key a machine does not have is skipped, so one
 # layout can name more than the machine offers.
 
-# Mega Drive / Genesis and Sega CD: A B C along the bottom, X Y Z above them, as on the 6-button pad.
+# Mega Drive / Genesis, Sega CD and 32X: A B C along the bottom, X Y Z above them, as on the 6-button pad.
 [[layout]]
-machines = ["sega-genesis", "sega-cd"]
+machines = ["sega-genesis", "sega-cd", "sega-32x"]
 [layout.buttons]
 up = "Joy{n}Up"
 down = "Joy{n}Down"

@@ -29,6 +29,7 @@ args_for() {
     nintendo-nes) ARGS=(--rom "$nes") ;;
     nintendo-snes) ARGS=(--rom "$snes") ;;
     sega-genesis) ARGS=(--firmware auto --rom romm:6761) ;;
+    sega-32x) ARGS=(--firmware auto --rom romm:7579) ;;
     sega-master-system) ARGS=(--rom romm:9371) ;;
     sega-game-gear) ARGS=(--rom romm:9656) ;;
     sega-sg-1000) ARGS=(--rom "$(ls software/roms/sms/*.sg 2>/dev/null | head -1)") ;;

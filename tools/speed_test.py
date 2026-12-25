@@ -36,6 +36,7 @@ CASES = {
     "amstrad-cpc664": ["--rom", "machines/amstrad/roms/cpc/cpc664.rom"],
     "amstrad-gx4000": ["--rom", "machines/amstrad/software/diagnostics/AmstradDiag.cpr"],
     "sega-genesis": ["--rom", "romm:6759"],
+    "sega-32x": ["--rom", "romm:7579"],
     "nintendo-nes": ["--rom", "software/roms/nes/Super Mario Bros. (World).nes"],
     "nintendo-snes": ["--rom", "software/roms/snes/Super Mario World (USA).sfc"],
     "sega-master-system": ["--rom", "romm:9371"],

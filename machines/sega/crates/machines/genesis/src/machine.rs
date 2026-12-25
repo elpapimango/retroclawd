@@ -102,6 +102,7 @@ impl Genesis {
             }
         }
         if let Some(e) = expansion {
+            machine.bus.vdp.keep_backdrop(e.has_picture());
             machine.bus.attach_expansion(e);
         }
         machine.bus.vdp.set_weave(config.interlace_weave);
@@ -216,7 +217,7 @@ impl Machine for Genesis {
     }
 
     fn drain_audio(&mut self) -> Vec<f32> {
-        self.bus.catch_up();
+        self.bus.bring_up_to_date();
         self.bus.sound.run_to(self.bus.now);
         let mut out = self.bus.sound.drain();
         if let Some(e) = self.bus.expansion_mut() {
@@ -275,7 +276,14 @@ impl Machine for Genesis {
 
     fn render_frame(&self) -> Option<(u32, u32, Vec<u8>)> {
         match self.bus.vdp.frame() {
-            Some((w, h, rgb)) => Some((w, h, rgb.to_vec())),
+            Some((w, h, rgb)) => {
+                let mut rgb = rgb.to_vec();
+                let w = match self.bus.expansion() {
+                    Some(e) => e.compose(w, h, &mut rgb, self.bus.vdp.backdrop()),
+                    None => w,
+                };
+                Some((w, h, rgb))
+            }
             None => Some((
                 BLANK_WIDTH,
                 BLANK_HEIGHT,
@@ -327,6 +335,9 @@ impl Machine for Genesis {
         self.bus.refresh_at = loaded.refresh_at;
         self.bus.ram_mut().copy_from_slice(&loaded.ram);
         self.bus.vdp = loaded.vdp;
+        self.bus
+            .vdp
+            .keep_backdrop(self.bus.expansion().is_some_and(|e| e.has_picture()));
         self.bus.vdp.set_weave(self.weave);
         self.bus.vdp.set_fifo_stalls(self.bus.exact);
         self.bus.io = loaded.io;
@@ -353,6 +364,9 @@ impl Machine for Genesis {
         self.stop_reported = false;
         self.bus.take_stop();
         self.bus.cart.reset();
+        if let Some(e) = self.bus.expansion_mut() {
+            e.reset();
+        }
         self.cpu.reset(&mut self.bus);
     }
 }
