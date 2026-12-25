@@ -134,6 +134,17 @@ fn cd32_pad(m: &mut amiga::Amiga, mask: u16) {
     m.pad(1, JoyBits(directions), buttons);
 }
 
+/// Stops with a message: a file or an option the run needs is missing.
+fn fail(message: String) -> ! {
+    eprintln!("rcbench: {message}");
+    std::process::exit(2);
+}
+
+/// Reads a file, or stops and names it; `what` is the option it came from.
+fn read(what: &str, path: &str) -> Vec<u8> {
+    std::fs::read(path).unwrap_or_else(|e| fail(format!("cannot read {what} file '{path}': {e}")))
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     if a.len() < 2 {
@@ -150,13 +161,27 @@ fn main() {
     };
     let frames: u64 = opt("--frames").and_then(|v| v.parse().ok()).unwrap_or(3000);
     let script = opt("--input")
-        .map(|p| InputScript::parse(&std::fs::read_to_string(p).unwrap()).unwrap())
+        .map(|p| {
+            InputScript::parse(&String::from_utf8_lossy(&read("--input", &p)))
+                .unwrap_or_else(|e| fail(format!("--input file '{p}': {e}")))
+        })
         .unwrap_or_default();
+    // the reference core runs last: a wrong path is reported before the run, not after it (opened, not read: the peak heap is measured)
+    if let Some(core) = opt("--oracle")
+        && let Err(e) = std::fs::File::open(&core)
+    {
+        fail(format!("cannot read --oracle file '{core}': {e}"));
+    }
+    // the file an option names; the option must be there
+    let file = |name: &str| match opt(name) {
+        Some(path) => read(name, &path),
+        None => fail(format!("{} needs {name} FILE", a[0])),
+    };
     // a disc is read by the drive as it goes, not held in memory
     let rom = if a[0] == "cd32" {
         Vec::new()
     } else {
-        std::fs::read(&a[1]).unwrap()
+        read("media", &a[1])
     };
     let mut times = Vec::with_capacity(frames as usize);
     // the machine's own frame rate: 60.0988 Hz for the NTSC NES and SNES, 59.9227 Hz for the NTSC Master System, Game Gear and 32X, 49.92 Hz for
@@ -212,8 +237,10 @@ fn main() {
             }
         }
         "32x" => {
-            let dir = opt("--system-dir").expect("--system-dir with the BIOS files");
-            let bios = |n: &str| std::fs::read(format!("{dir}/32X_{n}_BIOS.BIN")).unwrap();
+            let dir = opt("--system-dir").unwrap_or_else(|| {
+                fail("32x needs --system-dir DIR, the folder with its BIOS files".into())
+            });
+            let bios = |n: &str| read("--system-dir", &format!("{dir}/32X_{n}_BIOS.BIN"));
             let mut config = genesis::Config::new(rom, genesis::Region::Usa);
             config.exact_timing = !a.iter().any(|x| x == "--fast");
             let bios = sega32x::Bios {
@@ -235,7 +262,6 @@ fn main() {
             }
         }
         "x68000" | "x68030" => {
-            let file = |name: &str| std::fs::read(opt(name).unwrap()).unwrap();
             let (model, cpu_hz) = if a[0] == "x68030" {
                 (x68000::Model::X68030, 25_000_000)
             } else {
@@ -267,15 +293,14 @@ fn main() {
             }
         }
         "cd32" => {
-            let file = |name: &str| std::fs::read(opt(name).expect(name)).unwrap();
             let mut cfg = amiga::Config::cd32(file("--kickstart"), file("--extended"));
             if a.iter().any(|x| x == "--fast") {
                 cfg.execution = amiga::Execution::Fast;
             }
+            let disc = amiga::Disc::open(std::path::Path::new(&a[1]))
+                .unwrap_or_else(|e| fail(format!("cannot open disc '{}': {e}", a[1])));
             let mut m = amiga::Amiga::new(cfg).unwrap();
-            m.set_disc(Some(
-                amiga::Disc::open(std::path::Path::new(&a[1])).unwrap(),
-            ));
+            m.set_disc(Some(disc));
             for f in 1..=frames {
                 cd32_pad(&mut m, script.mask_at(f));
                 let t = Instant::now();
@@ -294,7 +319,9 @@ fn main() {
     let busy: f64 = times.iter().sum();
     if let Some(path) = opt("--frame-times") {
         let lines: String = times.iter().map(|t| format!("{:.4}\n", t * 1e3)).collect();
-        std::fs::write(path, lines).unwrap();
+        if let Err(e) = std::fs::write(&path, lines) {
+            fail(format!("cannot write --frame-times file '{path}': {e}"));
+        }
     }
     let worst = times.iter().cloned().fold(0.0, f64::max);
     let worst_at = times.iter().position(|t| *t == worst).map_or(0, |i| i + 1);
