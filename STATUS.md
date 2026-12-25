@@ -9,10 +9,14 @@ Decisions: `docs/decisions/amiga-cd32.md`. Facts: `machines/amiga/docs/hardware-
 - `cd32_scroll_check.py` 276 of 276, `cd32_sprite_check.py` 81 of 81, `speed_check.py --dma all` 342 of 342 within 20 %.
 - Smoke test: the 34 older cases unchanged, `amiga-cd32` recorded. `pipe_check.sh` on the four Amigas. `rcd` and `rcdd` give the same picture and sound.
 - Save memory: formatted by the ROM, written to its file, accepted by the next run.
+- Speed (`docs/bench/amiga-cd32.md`): 128 frames a second (2.6x real time) in `accurate`, 148 in `fast`; the machine's own worst frame 12.1 ms against the target of 16.
+  Single runs show 23-34 ms, as the computer was not idle: repeat it on an idle one.
 - retroclawd-tools (branch `amiga-131-cd32`): coverage and input rows; no crate changed there or in retroclawd-core, so nothing waits to be published.
 
 **Found on the way, for every Amiga:** the sound was played at half speed and pitch (the adapter did not say it is stereo); a pressed right or middle button now wins over a pot
 pin the program drives high; AGA sprite colour banks, pixel sizes and fine positions.
+
+**After the merge (branch `amiga-cd32-bench`):** the CD32 commit had slowed every Amiga (A1200 about 15 %, A500 about 10 %); fixed, details in the bench file.
 
 **Open**
 - The ROM reads the contents list twice in the reference and once here; cause not found.
