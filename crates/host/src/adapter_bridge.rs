@@ -1020,6 +1020,7 @@ impl HostedBackend {
             || lower == "msa"
             || lower == "adf"
             || lower == "adz"
+            || ["xdf", "dim", "hdm", "2hd", "d88"].contains(&lower.as_str())
         {
             self.apply_disk(instance, 0, &lower, bytes)
         } else if lower == "xex" {

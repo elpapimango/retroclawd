@@ -33,6 +33,7 @@ Machines:
 | Sega | Mega Drive / Genesis (cartridges, lock-on, J-Cart, EEPROM); Mega-CD (real BIOS, `.cue`/`.iso`/`.chd` discs); Master System and Game Gear (cartridges, optional BIOS) | 68000, Z80 |
 | SNK | Neo Geo (MVS and AES sets, memory card, backup RAM) | 68000, Z80 |
 | NEC | PC Engine / TurboGrafx-16 (HuCards, backup unit, SuperGrafx); CD-ROM² and Super CD-ROM² (no Arcade Card) | HuC6280 |
+| Sharp | X68000 (10 MHz; XVI with `--clock 16`) and X68030: floppies, FM and ADPCM sound, mouse, two joysticks; no hard disk | 68000, 68EC030 |
 | Nintendo | NES / Famicom (mappers 0-5, 7, 9-11, 34, 66, 69, 71, 79, 87); Super Nintendo / Super Famicom (LoROM, HiROM, no coprocessor chips) | 2A03, 65C816 + SPC700 |
 
 The CPU cores (Z80, validated with ZEXALL/ZEXDOC; NMOS 6502 with the illegal opcodes, validated with Klaus
@@ -68,8 +69,8 @@ cargo build --release -p retroclawd --bin rcdd --features debug --target-dir tar
 ```
 
 Smaller builds pick their machines by cargo feature: `--no-default-features --features home` (Sinclair, Amstrad,
-Commodore, Atari, Amiga), `console` (Sega, SNK, NEC), `arcade` (SNK), or one family (`sinclair`, `amstrad`, `commodore`, `atari`, `amiga`,
-`sega`, `snk`, `nec`). The separate `rcdd` target folder keeps both builds cached. `tools/build_all.sh --variant a|c|h` builds the
+Commodore, Atari, Amiga, Sharp), `console` (Sega, SNK, NEC), `arcade` (SNK), or one family (`sinclair`, `amstrad`, `commodore`, `atari`, `amiga`,
+`sharp`, `sega`, `snk`, `nec`). The separate `rcdd` target folder keeps both builds cached. `tools/build_all.sh --variant a|c|h` builds the
 single-kind programs `rcda` (arcade), `rcdc` (console) and `rcdh` (home computers).
 
 The repository is one cargo workspace:
@@ -78,7 +79,7 @@ The repository is one cargo workspace:
 |---|---|
 | `apps/retroclawd` | the application (`rcd`, `rcdd`) |
 | `shared/` | the shared crates: `machine`, `adapter-api` (the typed machine protocol), the Z80, 6502 and 68000 cores, AY-3-8910, uPD765A, WD1770, `.dsk`, tape formats |
-| `machines/<family>/` | `sinclair`, `amstrad`, `commodore`, `atari`, `amiga`, `sega`, `snk`, `nec`: machines, chips, formats, ROM tables (`firmware.toml`), documentation, scenario manifests; `roms/` and `software/` hold your own, git-ignored dumps |
+| `machines/<family>/` | `sinclair`, `amstrad`, `commodore`, `atari`, `amiga`, `sharp`, `sega`, `snk`, `nec`: machines, chips, formats, ROM tables (`firmware.toml`), documentation, scenario manifests; `roms/` and `software/` hold your own, git-ignored dumps |
 | `crates/` | app-only crates (configuration files, file loading, POK cheats) |
 | `rctools/` | the scenario runner and integration suites that drive `rcdd` (the command-line tools are their own project, see Tools) |
 | `tools/` | build, smoke-test and check scripts |
@@ -111,7 +112,7 @@ cpc6128 --rom machines/amstrad/roms/cpc/cpc6128.rom`), the same convention `git`
 for their own leading subcommand-like argument. Machine ids are the machines linked into the
 program (`rcd -lm` prints the list): `sinclair-zx81`, `sinclair-zx-spectrum`, `sinclair-zx-spectrum-128`, `sinclair-zx-spectrum-2a3`, `amstrad-cpc464`,
 `amstrad-cpc664`, `amstrad-cpc6128`, `amstrad-cpc464plus`, `amstrad-cpc6128plus`, `amstrad-gx4000`, `commodore-c64`, `commodore-c128`, `commodore-vic20`, `atari-800`, `atari-800xl`,
-`atari-65xe`, `atari-130xe`, `amiga-500`, `amiga-500plus`, `amiga-1200`, `amiga-cd32`, `atari-st`, `atari-mega-st`, `atari-ste`, `sega-genesis`, `sega-cd`, `snk-neo-geo`, `nec-pc-engine`,
+`atari-65xe`, `atari-130xe`, `amiga-500`, `amiga-500plus`, `amiga-1200`, `amiga-cd32`, `atari-st`, `atari-mega-st`, `atari-ste`, `sharp-x68000`, `sharp-x68030`, `sega-genesis`, `sega-cd`, `snk-neo-geo`, `nec-pc-engine`,
 `nec-pc-engine-cd`, `nintendo-nes`, `nintendo-snes`. Ids start with the maker, and every machine also answers to short names: `genesis`, `sms`, `gg`, `c64`, `nes`, `snes`, `pce`, `a1200`, `st` and so on (any letter case; `rcd -lm` shows them beside each id). The machine (and every other setting)
 can also come entirely from `--game-config`/`retroclawd.toml` -- see
 **Machine-specific options** below -- so `rcd amstrad-cpc6128 --disk
@@ -196,6 +197,7 @@ Each family's `CLAUDE.md` and `docs/` hold the detail; these are the entry point
 
 ```
 rcd atari-st --firmware auto --disk game.st            # also atari-mega-st, atari-ste; EmuTOS by --firmware auto; --acsi0 hd.img, --program x.prg
+rcd sharp-x68000 --firmware auto --disk game.dim       # also .xdf and .d88; sharp-x68030 needs Human68k 3 disks
 rcd genesis --rom game.md                              # region from the header (--console-region overrides); --cheats, --lock-on
 rcd segacd --firmware auto --disc game.cue             # the real Mega-CD BIOS; .cue, .iso or .chd, or romm:<id>; backup RAM in a file
 rcd snk-neo-geo --firmware auto --rom romm:7017             # a set as .zip or romm:<id>; the system set neogeo.zip by --firmware auto
@@ -575,6 +577,7 @@ Buttons are named by position: bottom, right, left and top face button, shoulder
 | Neo Geo | bottom = A, right = B, left = C, top = D, Start = Start, Select = coin, right shoulder = Select |
 | Amiga | right = the second fire button, every other one the first |
 | Amiga CD32 | the pad's own diamond (bottom red, right blue, left green, top yellow), shoulders and triggers = reverse and forward, Start and Select = Play |
+| X68000, X68030 | bottom and top = Fire1, right and left = Fire2 |
 | Atari 8-bit | every face button, shoulder and trigger is fire; Start and Select are the console keys, a stick press is Option |
 | every other machine | every face button, shoulder and trigger is the one fire button |
 
@@ -585,6 +588,7 @@ Buttons are named by position: bottom, right, left and top face button, shoulder
 | Atari 8-bit | F1 Help, F2 Start, F3 Select, F4 Option, F5 Break, F6 Inverse |
 | Atari ST, Mega ST, STE | Page Up Help, Page Down Undo, End and Shift+End the numeric pad's `(` and `)` |
 | Amiga | Page Up Help, Page Down the European key beside Return, End and Shift+End the numeric pad's `(` and `)`, the Windows keys (or Insert and Home) the Amiga keys (the CD32 has no keyboard) |
+| X68000, X68030 | the Alt keys Opt.1 and Opt.2; with Ctrl: F1-F5 XF1-XF5, F6 Kana, F7 Romaji, F8 Code Input, Home Help, End Break, Insert Copy, Delete Register, Backspace Symbol, Page Up Hiragana, Page Down Full Width, numeric Enter and `.` the numeric `=` and `,`, Num Lock the front INTERRUPT switch; Shift+End `_` |
 | VIC-20 | Escape Run/Stop, Alt Commodore, Page Up Restore |
 | C64 | Page Up Restore |
 | C128 | numeric * Restore, Insert Alt, End 40/80 Display (Page Up Help, Page Down Line Feed, Scroll Lock No Scroll) |

@@ -1,0 +1,29 @@
+# Which firmware satisfies which machine option (see machines/atari/firmware.toml for the format).
+#
+# The ROMs are Sharp's: never committed. `--firmware auto` finds them by SHA-1 on a RomM server (firmware 271 to 275) or in the
+# cache. An X68000 takes any of its three IPL ROMs; the XVI's comes first at that machine's clock.
+
+[[rom]]
+machines = ["sharp-x68000"]
+option = "rom_ipl"
+label = "X68000 XVI IPL ROM 1.1 (128 KiB)"
+sha1 = ["e33cdcdb69cd257b0b211ef46e7a8b144637db57"]
+when = { clock = "16" }
+
+[[rom]]
+machines = ["sharp-x68000"]
+option = "rom_ipl"
+label = "X68000 IPL ROM 1.0 (128 KiB)"
+sha1 = ["0ed038ed2133b9f78c6e37256807424e0d927560", "e33cdcdb69cd257b0b211ef46e7a8b144637db57", "77511fc58798404701f66b6bbc9cbde06596eba7"]
+
+[[rom]]
+machines = ["sharp-x68030"]
+option = "rom_ipl"
+label = "X68030 IPL ROM 1.3 (128 KiB)"
+sha1 = ["239e9124568c862c31d9ec0605e32373ea74b86a"]
+
+[[rom]]
+machines = ["sharp-x68000", "sharp-x68030"]
+option = "rom_cg"
+label = "X68000 character generator ROM (768 KiB)"
+sha1 = ["8d72c5b4d63bb14c5dbdac495244d659aa1498b6"]

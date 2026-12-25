@@ -20,7 +20,7 @@ Build both with `tools/build_all.sh` (`--tools` adds the assemblers and test too
 selects machines; `--dev` is a debug-profile build). `rcdd` is built in `target/<profile>-debug/` and copied next to `rcd`, so
 the two never rebuild each other. `cargo test --workspace --features debug` runs every unit test (the debug hooks have tests);
 `cargo test -p retroclawd` checks the app without them. `cargo clippy --workspace --all-targets -- -D warnings` is clean, with and without `--features debug` (2026-12-11). Cargo features pick the machines: `home` (`sinclair`, `amstrad`,
-`commodore`, `atari`), `console` (`sega`, `snk`, `nec`), `arcade` (`snk`); default `all-machines`. The single-kind programs are `rcda` (arcade: SNK), `rcdc` (console: Sega, SNK, NEC) and `rcdh` (home computers):
+`commodore`, `atari`, `sharp`), `console` (`sega`, `snk`, `nec`), `arcade` (`snk`); default `all-machines`. The single-kind programs are `rcda` (arcade: SNK), `rcdc` (console: Sega, SNK, NEC) and `rcdh` (home computers):
 `tools/build_all.sh --variant a|c|h` (cargo features `variant-arcade|console|home` with `--no-default-features`; a
 variant with a machine of another kind linked in does not compile). They have no debug build.
 
@@ -35,6 +35,7 @@ Layout (every directory is a workspace member crate or holds them):
 | `machines/atari` | Atari ST/STF/STFM/Mega ST/STE (`atari-st`) and the 8-bit Atari 800/XL/XE/130XE (`atari-8bit`) |
 | `machines/snk` | SNK Neo Geo (`neogeo`) |
 | `machines/sega` | Sega Mega Drive / Genesis, Mega-CD, Master System and Game Gear (`sms-vdp`, `sms`, `sms-adapter`) |
+| `machines/sharp` | Sharp X68000 and X68030 (`x68000`), its chips and floppy formats |
 | `machines/nec` | NEC PC Engine / TurboGrafx-16 (HuCards): `huc6270`, `huc6260`, `huc6280-psg`, `pce-card`, `pcengine`; the HuC6280 core is `shared/crates/core/huc6280` |
 | `apps/retroclawd` | The application (`rcd`, `rcdd`): GUI, headless runs, the debuggers. `src/adapters.rs` links the machine adapters (and embeds their `firmware.toml`) by cargo feature |
 | `apps/retroclawd` front ends | Two, picked by cargo feature; `frontend-wgpu` is the default since 2026-12-20 (`gui/wgpu_front/`: `winit` window, `wgpu` 29 on DX12 / Metal / Vulkan, `cpal` sound, `gilrs` pads; the bundled WGSL shaders are preprocessed for plain wgpu in `gfx.rs`; text for toast, REC mark and the debug overlay from `font8x8`; `--present-mode auto\|fifo\|mailbox\|immediate`; `--run` auto-typing in `gui/autorun.rs`; the `variant-*` programs use it too). `frontend-bevy` is the original Bevy GUI, now opt-in: `cargo build --release -p retroclawd --no-default-features --features all-machines,frontend-bevy` (with both features on, Bevy is the one that runs). The shared routing (`keys`, `hotkeys`, `pads`, `paste`, `prompt`, `toast`, `shader`, `bezel`, `layout`, `audio_core`, `overlay_state`, `autorun`) builds with either |
@@ -297,3 +298,10 @@ screen and the picture equals PUAE's (`rc-scenarios run machines/amiga/amiga-500
 
 `amiga-cd32`, a machine id of the Amiga family: `rcd amiga-cd32 --firmware auto --disc game.chd` (`.cue`, `.iso`, `.chd`, `romm:<id>`; Kickstart 40.60 and the extended ROM are RomM firmware 388 and 390). Options `cd_speed`
 (`drive|double`), `backup_ram`, `execution_mode`. Manifest `machines/amiga/amiga-cd32.manifest.toml`; details in `machines/amiga/CLAUDE.md`, decisions in `docs/decisions/amiga-cd32.md`. Not done: the MPEG cartridge, seek times.
+
+## Sharp X68000 and X68030 (2026-12-24, branch `x68000-156`, issue 156)
+
+`machines/sharp` builds `sharp-x68000` (68000 at 10 MHz, `--clock 16` for the XVI) and `sharp-x68030` (68EC030 at 25 MHz). Run: `rcd sharp-x68000 --firmware auto
+--disk game.dim` (`.xdf`, `.dim`, `.d88`). References: MAME 0.289 and PX68k (libretro), black boxes; facts in `machines/sharp/docs/hardware-facts.md`, what is open in
+`machines/sharp/docs/x68000-gaps.md`, state in `machines/sharp/STATUS.md`, notes for working on it in `machines/sharp/CLAUDE.md`. The X68030 runs Human68k 3 disks only.
+No hard disk. The RP5C15 is the shared crate `rp5c15` since then (it was the Atari ST's).

@@ -18,6 +18,7 @@ st-shifter = { path = "../../chips/st-shifter" }
 blitter = { path = "../../chips/blitter" }
 ay-3-8910 = { path = "../../../../../shared/crates/chips/ay-3-8910" }
 mc6850 = { path = "../../../../../shared/crates/chips/mc6850" }
+rp5c15 = { path = "../../../../../shared/crates/chips/rp5c15" }
 ikbd = { path = "../../chips/ikbd" }
 st-floppy = { path = "../../formats/st-floppy" }
 wd1770 = { path = "../../../../../shared/crates/chips/wd1770" }

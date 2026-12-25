@@ -11,7 +11,7 @@ One emulated model the user selects, such as `cpc6128`, declared by a machine pr
 _Avoid_: System, computer, emulator, platform, model
 
 **Family**:
-The maker or product line a group of Machines belongs to (Sinclair, Commodore, Amiga, Atari, Nintendo, Sega, SNK, NEC). It is a folder `machines/<family>/` and a cargo feature, and it stays a Family while it holds one Machine, because more Machines of the same maker may follow. The Amiga is its own Family, not part of Commodore. A CPU's instruction-set family (`CpuFamily`: Z80, 6502, 68000) is a different thing.
+The maker or product line a group of Machines belongs to (Sinclair, Commodore, Amiga, Atari, Nintendo, Sega, SNK, NEC, Sharp). It is a folder `machines/<family>/` and a cargo feature, and it stays a Family while it holds one Machine, because more Machines of the same maker may follow. The Amiga is its own Family, not part of Commodore. A CPU's instruction-set family (`CpuFamily`: Z80, 6502, 68000) is a different thing.
 _Avoid_: Vendor, brand, platform
 
 **Adapter**:

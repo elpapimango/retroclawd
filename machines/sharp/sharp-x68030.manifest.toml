@@ -1,0 +1,49 @@
+# The Sharp X68030 (68EC030 at 25 MHz, 4 MiB). Neither reference runs it here (MAME's x68030 wants a SCSI ROM that is not at hand, PX68k has none), so S1 is
+# the picture of the X68000, whose message is the same. Its chips are the X68000's: see sharp-x68000.manifest.toml, also for how to run it.
+machine = "sharp-x68030"
+args = ["--firmware", "auto", "--sram-file", "none"]
+
+[reference]
+emulator = "mame"
+version = "0.289"
+command = "machines/sharp/scenarios/capture_refs.sh goldens MAME.EXE RETROARCH_DIR GOLDENS"
+
+[[scenario]]
+id = "S1"
+kind = "screen"
+frames = 500
+golden = "sharp-x68030/S1-boot-mame.png"
+golden_sha256 = "fec2847582cf085591ece95652e7b85d913227161ccc90990b0cb4f5e4ed3e93"
+compare = { mode = "similarity", max_mad = 0.2, reason = "another emulator's picture: white is 233 there and 234 here" }
+
+[[scenario]]
+id = "S2"
+kind = "screen"
+frames = 700
+args = ["--type", "aabb Hello", "--type-after", "500"]
+files = { disk = "sharp/software/scenarios/keys.xdf" }
+golden = "sharp-x68030/S2-keys.png"
+golden_sha256 = "bc990cf25012f5b2fa1f41c1dd6a0eeb03acb097d9caf730432be7f9d8d01ca3"
+compare = { mode = "exact" }
+
+[[scenario]]
+id = "S4"
+kind = "audio"
+frames = 600
+files = { disk = "sharp/software/scenarios/tone.xdf" }
+audio = { from_s = 8.0, to_s = 10.0, tone_hz = 491.68, tone_tolerance_pct = 0.5, min_amplitude = 0.02 }
+
+[[scenario]]
+id = "S5"
+kind = "state"
+frames = 600
+more_frames = 100
+files = { disk = "sharp/software/scenarios/layers.xdf" }
+
+# S6: the X68000's frame in clocks of 25 MHz.
+[[scenario]]
+id = "S6"
+kind = "timing"
+frames = 300
+cycles_per_frame = 450791
+cycles_tolerance = 100

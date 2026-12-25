@@ -1,0 +1,35 @@
+[package]
+name = "x68000"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "Sharp X68000 and X68030: memory map, interrupts, scheduler and the chips' glue"
+
+[dependencies]
+write-log = { path = "../../../../../shared/crates/write-log", optional = true }
+m68k = { package = "rc-m68k", version = "0.4" }
+pmmu = { package = "rc-pmmu", version = "0.4" }
+mc68901 = { path = "../../../../atari/crates/chips/mc68901" }
+ym2151 = { path = "../../chips/ym2151" }
+msm6258 = { path = "../../chips/msm6258" }
+rp5c15 = { path = "../../../../../shared/crates/chips/rp5c15" }
+hd63450 = { path = "../../chips/hd63450" }
+upd72065 = { path = "../../chips/upd72065" }
+z8530 = { path = "../../chips/z8530" }
+x68k-video = { path = "../../chips/x68k-video" }
+x68k-floppy = { path = "../../formats/x68k-floppy" }
+serde = { version = "1", features = ["derive"] }
+sha1 = "0.10"
+bincode = { version = "2", features = ["serde"] }
+crc32fast = "1"
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[[example]]
+name = "x68k-probe"
+path = "examples/probe.rs"
+
+[features]
+debug = ["dep:write-log"]

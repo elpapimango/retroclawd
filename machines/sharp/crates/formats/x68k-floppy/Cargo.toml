@@ -1,0 +1,11 @@
+[package]
+name = "x68k-floppy"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "X68000 floppy images: XDF, DIM and D88, read and written back"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+

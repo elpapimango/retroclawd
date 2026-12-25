@@ -518,6 +518,7 @@ dependencies = [
  "mc68901",
  "rc-m68k",
  "rc-machine",
+ "rp5c15",
  "serde",
  "sha1",
  "st-floppy",
@@ -3502,6 +3503,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hd63450"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "heapless"
 version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4268,6 +4276,13 @@ checksum = "c43bc72de2af4ccf9054523f29f90a5d5358c7fa55b10cbed92de2208ba71191"
 dependencies = [
  "num-traits",
  "pxfm",
+]
+
+[[package]]
+name = "msm6258"
+version = "0.1.0"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
@@ -5590,6 +5605,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rc-pmmu"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "42b8c9bd3af050ed8e73bc12ad4f771615d290cb427740b90ab0e686a167775b"
+dependencies = [
+ "rc-m68k",
+]
+
+[[package]]
 name = "rc-sa1"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5727,6 +5751,7 @@ dependencies = [
  "refharness",
  "sms",
  "snes",
+ "x68000",
 ]
 
 [[package]]
@@ -6027,6 +6052,7 @@ dependencies = [
  "vic20-adapter",
  "widestring",
  "windows-sys 0.61.2",
+ "x68000-adapter",
  "zip",
  "zx-spectrum-adapter",
  "zx81-adapter",
@@ -6104,6 +6130,13 @@ dependencies = [
  "serde_derive",
  "typeid",
  "unicode-ident",
+]
+
+[[package]]
+name = "rp5c15"
+version = "0.1.0"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
@@ -7350,6 +7383,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6d49784317cd0d1ee7ec5c716dd598ec5b4483ea832a2dced265471cc0f690ae"
 
 [[package]]
+name = "upd72065"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "x68k-floppy",
+]
+
+[[package]]
 name = "url"
 version = "2.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8413,6 +8454,54 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ea6fc2961e4ef194dcbfe56bb845534d0dc8098940c7e5c012a258bfec6701bd"
 
 [[package]]
+name = "x68000"
+version = "0.1.0"
+dependencies = [
+ "bincode",
+ "crc32fast",
+ "hd63450",
+ "image",
+ "mc68901",
+ "msm6258",
+ "rc-m68k",
+ "rc-pmmu",
+ "rp5c15",
+ "serde",
+ "sha1",
+ "upd72065",
+ "write-log",
+ "x68k-floppy",
+ "x68k-video",
+ "ym2151",
+ "z8530",
+]
+
+[[package]]
+name = "x68000-adapter"
+version = "0.1.0"
+dependencies = [
+ "adapter-api",
+ "build-info",
+ "rc-m68k",
+ "rc-machine",
+ "x68000",
+]
+
+[[package]]
+name = "x68k-floppy"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "x68k-video"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "xcursor"
 version = "0.3.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8448,6 +8537,13 @@ name = "yazi"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac366ea532fa8ee6a992cec9dea525b1dc284e69702f36c2ab5fbebadc81ec86"
+
+[[package]]
+name = "ym2151"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "ym2610"
@@ -8486,6 +8582,13 @@ dependencies = [
  "quote",
  "syn 3.0.10",
  "synstructure",
+]
+
+[[package]]
+name = "z8530"
+version = "0.1.0"
+dependencies = [
+ "serde",
 ]
 
 [[package]]

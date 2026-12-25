@@ -6,7 +6,7 @@ it but we have not run with it. Preferred files come first; `region` is the cons
 `rcd firmware check <folder>` tells which of these a folder of yours holds, and `--firmware auto` fetches them from a RomM server.
 The last column is the file's path in the [RetroBIOS](https://github.com/Abdess/retrobios) collection, where one exists.
 
-## Start here: 35 files that run everything we have tested
+## Start here: 39 files that run everything we have tested
 
 One file per machine and option, the preferred and tested one. Variants and regions follow in the per-family tables.
 
@@ -47,6 +47,10 @@ One file per machine and option, the preferred and tested one. Variants and regi
 | amiga-cd32 | rom_kickstart | amiga-os-310-cd32.rom | 524288 | `3525be8887f79b5929e017b42380a79edfee542d` |
 | amiga-cd32 | rom_extended | amiga-ext-310-cd32.rom | 524288 | `5bef3d628ce59cc02a66e6e4ae0da48f60e78f7f` |
 | nintendo-snes | rom_dsp | dsp1b.rom | 8192 | `78b724811f5f18d8c67669d9390397eb1a47a5e2` |
+| sharp-x68000 | rom_ipl | iplromxv.dat | 131072 | `e33cdcdb69cd257b0b211ef46e7a8b144637db57` |
+| sharp-x68000 | rom_ipl | iplrom.dat | 131072 | `0ed038ed2133b9f78c6e37256807424e0d927560` |
+| sharp-x68030 | rom_ipl | iplrom30.dat | 131072 | `239e9124568c862c31d9ec0605e32373ea74b86a` |
+| sharp-x68000, sharp-x68030 | rom_cg | cgrom.dat | 786432 | `8d72c5b4d63bb14c5dbdac495244d659aa1498b6` |
 
 Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are verified), ParaDOS (the CPC images carry AMSDOS), the Amiga.
 
@@ -178,9 +182,20 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | nintendo-snes | rom_dsp | dsp1b.rom | any | preferred | 8192 | `78b724811f5f18d8c67669d9390397eb1a47a5e2` | `d789cb3c36b05c0b23b6c6f23be7aa37c6e78b6ee9ceac8d2d2aa9d8c4d35fa9` | tested | - |
 | nintendo-snes | rom_dsp | dsp1.rom | any | alternate | 8192 | `188d471fefea71eb53f0ee7064697ff0971b1014` | `91e87d11e1c30d172556bed2211cce2efa94ba595f58c5d264809ef4d363a97b` | accepted | - |
 
+## sharp
+
+| machines | option | file | region | role | size | SHA-1 | SHA-256 | status | RetroBIOS |
+|---|---|---|---|---|---|---|---|---|---|
+| sharp-x68000 | rom_ipl | iplromxv.dat | clock=16 | preferred | 131072 | `e33cdcdb69cd257b0b211ef46e7a8b144637db57` | `743436ba571b73ba7d9e12cde2767d05f2885e1ec275fbc3cd0904994675b79a` | tested | - |
+| sharp-x68000 | rom_ipl | iplrom.dat | any | preferred | 131072 | `0ed038ed2133b9f78c6e37256807424e0d927560` | `8ead1d0f4ebb9c59a7fa118596f819e191c310442a00c56ab5ec5e9e7a189677` | tested | - |
+| sharp-x68000 | rom_ipl | iplromxv.dat | any | alternate | 131072 | `e33cdcdb69cd257b0b211ef46e7a8b144637db57` | `743436ba571b73ba7d9e12cde2767d05f2885e1ec275fbc3cd0904994675b79a` | tested | - |
+| sharp-x68000 | rom_ipl | iplromco.dat | any | alternate | 131072 | `77511fc58798404701f66b6bbc9cbde06596eba7` | `02ee212ef089924e760056dd5a481dc634da614a5c377899f1e379cec87b2e22` | tested | - |
+| sharp-x68030 | rom_ipl | iplrom30.dat | any | preferred | 131072 | `239e9124568c862c31d9ec0605e32373ea74b86a` | `bdba942ab9c633a3172fbf1a8579849df52c0eeb0da8a3411402f4564d035a27` | tested | - |
+| sharp-x68000, sharp-x68030 | rom_cg | cgrom.dat | any | preferred | 786432 | `8d72c5b4d63bb14c5dbdac495244d659aa1498b6` | `c4e47e1480af0b00b330a49650480c8caa34054a6e97db7ae03cbade9890185d` | tested | - |
+
 ## Not yet in RetroBIOS
 
-25 of the 76 distinct files are not in the [RetroBIOS](https://github.com/Abdess/retrobios) collection by hash: candidates to submit (`bios/Manufacturer/Console/filename`, see its CONTRIBUTING.md). EmuTOS and the Altirra OS/BASIC replacements are free software.
+30 of the 81 distinct files are not in the [RetroBIOS](https://github.com/Abdess/retrobios) collection by hash: candidates to submit (`bios/Manufacturer/Console/filename`, see its CONTRIBUTING.md). EmuTOS and the Altirra OS/BASIC replacements are free software.
 
 | file | machines | status | size | SHA-1 |
 |---|---|---|---|---|
@@ -209,3 +224,8 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | amiga-ext-310-cd32.rom | amiga-cd32 | tested | 524288 | `5bef3d628ce59cc02a66e6e4ae0da48f60e78f7f` |
 | dsp1b.rom | nintendo-snes | tested | 8192 | `78b724811f5f18d8c67669d9390397eb1a47a5e2` |
 | dsp1.rom | nintendo-snes | accepted | 8192 | `188d471fefea71eb53f0ee7064697ff0971b1014` |
+| iplromxv.dat | sharp-x68000 | tested | 131072 | `e33cdcdb69cd257b0b211ef46e7a8b144637db57` |
+| iplrom.dat | sharp-x68000 | tested | 131072 | `0ed038ed2133b9f78c6e37256807424e0d927560` |
+| iplromco.dat | sharp-x68000 | tested | 131072 | `77511fc58798404701f66b6bbc9cbde06596eba7` |
+| iplrom30.dat | sharp-x68030 | tested | 131072 | `239e9124568c862c31d9ec0605e32373ea74b86a` |
+| cgrom.dat | sharp-x68000, sharp-x68030 | tested | 786432 | `8d72c5b4d63bb14c5dbdac495244d659aa1498b6` |
