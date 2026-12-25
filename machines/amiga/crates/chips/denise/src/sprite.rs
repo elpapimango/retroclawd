@@ -184,11 +184,15 @@ impl Sprites {
         ((self.data[n][w] >> bit) & 1) as u8 | (((self.datb[n][w] >> bit) & 1) as u8) << 1
     }
 
+    #[must_use]
+    pub fn any_armed(&self) -> bool {
+        self.armed != [false; 8]
+    }
+
     /// Whether some sprite has edges between lores pixels, so that each smaller pixel must be sampled.
     #[must_use]
     pub fn finer_than_lores(&self, look: &Look) -> bool {
-        self.armed != [false; 8]
-            && (look.size != 4 || look.fine && self.ctl.iter().any(|c| c & 0x18 != 0))
+        self.any_armed() && (look.size != 4 || look.fine && self.ctl.iter().any(|c| c & 0x18 != 0))
     }
 
     /// The eight sprites at lores pixel `px`, as the older chips show them.
