@@ -552,49 +552,55 @@ impl Denise {
         self.sprites_enabled = open;
     }
 
-    /// The sprites at each of the `N` pixels (4 hires or 8 super-hires) of the colour clock that starts at lores pixel `p0`.
-    fn sprite_pixels<const N: usize>(&self, p0: i32, display: &[bool; N]) -> [SpriteSample; N] {
+    /// The sprites in the colour clock that starts at lores pixel `p0`, which has `N` pixels (4 hires or 8 super-hires), and a shift: pixel `i`
+    /// shows sample `i >> shift`. There is one sample a lores pixel, or one a pixel only where a sprite has edges in between.
+    fn sprite_pixels<const N: usize>(
+        &self,
+        p0: i32,
+        display: &[bool; N],
+    ) -> ([SpriteSample; N], usize) {
         let mut sp = [SpriteSample::default(); N];
-        if !self.sprites_enabled {
-            return sp;
+        let coarse = if N == 8 { 2 } else { 1 };
+        if !self.sprites_enabled || !self.sprites.any_armed() {
+            return (sp, coarse);
         }
         let look = if self.aga {
             Look::aga(self.bplcon3, self.bplcon4, N == 8)
         } else {
             Look::OCS
         };
-        // pixels that share one sample: those of a lores pixel, or each its own
-        let run = if self.sprites.finer_than_lores(&look) {
-            1
+        let shift = if self.sprites.finer_than_lores(&look) {
+            0
         } else {
-            N / 2
+            coarse
         };
         let clip = self.clip_sprites && !(self.bplcon0 & 1 != 0 && self.bplcon3 & 2 != 0);
-        for i in (0..N).step_by(run) {
+        for (k, s) in sp.iter_mut().enumerate().take(N >> shift) {
+            let i = k << shift;
             if !clip || display[i] {
-                let s = self.sprites.sample_at(4 * p0 + (i * 8 / N) as i32, &look);
-                sp[i..i + run].fill(s);
+                *s = self.sprites.sample_at(4 * p0 + (i * 8 / N) as i32, &look);
             }
         }
-        sp
+        (sp, shift)
     }
 
     /// Sets CLXDAT for the pixels of a colour clock: once a lores pixel, more often only where a sprite's edge falls between two.
     fn collide<const N: usize>(
         &mut self,
-        sp: &[SpriteSample; N],
+        (sp, shift): (&[SpriteSample; N], usize),
         idx: &[usize; N],
         display: &[bool; N],
     ) {
         let dual = self.dual();
-        for i in 0..N {
-            if !i.is_multiple_of(N / 2) && sp[i].present == sp[i - 1].present {
+        for k in 0..N >> shift {
+            let i = k << shift;
+            if !i.is_multiple_of(N / 2) && sp[k].present == sp[k - 1].present {
                 continue;
             }
             // with no sprite at the pixel only dual playfield mode can collide (`Sprites::collide` returns at once otherwise)
-            if dual || sp[i].present != [false; 4] {
+            if dual || sp[k].present != [false; 4] {
                 let shown = if display[i] { idx[i] } else { 0 };
-                self.sprites.collide(&sp[i], shown, dual);
+                self.sprites.collide(&sp[k], shown, dual);
             }
         }
     }
@@ -611,8 +617,8 @@ impl Denise {
         } else {
             self.next_pixel_indices(hires)
         };
-        let sp = self.sprite_pixels(p0, &display);
-        self.collide(&sp, &idx, &display);
+        let (sp, shift) = self.sprite_pixels(p0, &display);
+        self.collide((&sp, shift), &idx, &display);
         let mut out = [[0u8; 3]; 4];
         // Without hold-and-modify a pixel's colour depends only on its index, the sprite in front and whether it is in the window, so
         // a neighbour that has all three the same (a lores pixel is drawn twice, a flat area is many) is not worked out again.
@@ -622,13 +628,13 @@ impl Denise {
                 && i > 0
                 && display[i] == display[i - 1]
                 && idx[i] == idx[i - 1]
-                && sp[i].front == sp[i - 1].front
+                && sp[i >> shift].front == sp[(i - 1) >> shift].front
             {
                 out[i] = out[i - 1];
                 continue;
             }
             let pf = if display[i] { idx[i] } else { 0 };
-            out[i] = self.compose(pf, sp[i].front, display[i]);
+            out[i] = self.compose(pf, sp[i >> shift].front, display[i]);
         }
         out
     }
@@ -646,13 +652,13 @@ impl Denise {
                 half.copy_from_slice(&self.next_pixel_indices(true));
             }
         }
-        let sp = self.sprite_pixels(p0, &display);
-        self.collide(&sp, &idx, &display);
+        let (sp, shift) = self.sprite_pixels(p0, &display);
+        self.collide((&sp, shift), &idx, &display);
         let mut out = [[0u8; 3]; 8];
         if self.aga {
             for i in 0..8 {
                 let pf = if display[i] { idx[i] } else { 0 };
-                out[i] = self.compose(pf, sp[i].front, display[i]);
+                out[i] = self.compose(pf, sp[i >> shift].front, display[i]);
             }
             return out;
         }
@@ -667,7 +673,7 @@ impl Denise {
                 } else {
                     self.rgb(0)
                 };
-                if let Some((reg, group)) = sp[n].front
+                if let Some((reg, group)) = sp[n >> shift].front
                     && (!display[n] || a | b == 0 || group < pf1p)
                 {
                     out[n] = self.rgb(usize::from(reg));

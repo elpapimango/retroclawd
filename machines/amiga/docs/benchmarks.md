@@ -37,3 +37,7 @@ About 17 % slower, over the 10 % the design allowed: cached code now runs at its
 | before (no wait states) | 13.4 s |
 | processor waits for a free slot | 14.0-14.1 s |
 | and the blitter takes its cycles one by one | 14.3-14.5 s |
+
+## CD32 (2026-12-24, #131)
+
+128 frames a second in `accurate`, 148 in `fast`, on a game; and a slowdown of the older models found and removed: `docs/bench/amiga-cd32.md`.
