@@ -24,15 +24,15 @@ five runs, lowest and highest in brackets.
 | Star Wars | accurate | 132.4 (131.2-133.5) | 2.21x | 7.55 ms | 11.9 ms (11.1-14.2) | 7.3 MB | 0 | 5 |
 | Star Wars | fast | 134.2 (133.8-135.2) | 2.24x | 7.45 ms | 11.8 ms (11.1-12.7) | 7.3 MB | 0 | 5 |
 
-**Target** (real time, worst frame under 16 ms): **met**, median worst frame 8.2 to 14.3 ms. Four frames of 44 100 took longer (23.7 to 25.4 ms), each in
-one run only and not again at the same place in the others: the operating system, not the emulator. The four runs of Doom in `accurate` are joined by the
+**Target** (real time, worst frame under 16 ms): **met**, median worst frame 8.2 to 14.3 ms. Four frames of 44 100 took longer (16.8 to 25.4 ms), in four
+different runs; the same frames stayed under 16 ms in the other runs of that game, so other work on the computer is the likely cause (not proven). The four runs of Doom in `accurate` are joined by the
 five made beside the reference (worst frame 7.7 to 11.6 ms).
 
 On a computer busy with other builds (30 % and more) the same frames take up to twice as long: Doom 82 to 122 fps, Metal Head 66 to 97, worst frames 17 to 30 ms.
 
 ## What costs time
 
-- The five games are the heaviest of the 33 and two light ones for scale. Metal Head and After Burner keep both SH-2s busy, so little of their time is parked.
+- Metal Head, After Burner and Star Wars are the heaviest of the 33 in the boot sweep; Doom and Virtua Racing are for scale. Metal Head and After Burner keep both SH-2s busy, so little of their time is parked.
 - `fast` gains at most 2 %: what it leaves out (waits for the shared bus, the finer interleave) costs little. It is kept because the option is common to all
   machines.
 - Reading the cartridge 16 bytes at a time instead of by the byte was tried: no measurable gain (the SH-2's cache takes most reads), not kept.
