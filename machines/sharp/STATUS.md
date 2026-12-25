@@ -1,8 +1,7 @@
 # X68000 and X68030 status (issue 156), 2026-12-24
 
-Branch `x68000-156` in retroclawd and retroclawd-tools, not pushed. retroclawd-core is unchanged, so no core crate waits for publishing; in
-retroclawd-tools `rcdisk`, `rcb` and `rcld` changed and wait for the owner's next release: 0.6.7 is
-on crates.io already, so they need a new version number (dry runs of the three pass).
+Merged into `master` (pull request 267). retroclawd-core is unchanged. The X68000 floppy support of `rcdisk` and `rcb` is in
+retroclawd-tools 0.6.8, on crates.io since 2026-12-24.
 Decisions: `docs/decisions/x68000.md`. Facts: `docs/hardware-facts.md`. Open points: `docs/x68000-gaps.md`.
 
 References, black boxes: MAME 0.289 (SHA-256 `af696610...`) and PX68k libretro (`a066efcd...`), full hashes in the decisions.
