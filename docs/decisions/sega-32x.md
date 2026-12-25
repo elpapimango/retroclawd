@@ -55,6 +55,8 @@ Tools and documents:
 - SH-2 code has no relocatable object form in `rcasm`: programs are assembled to images; `rcld` has no SH-2 relocations.
 - The cartridge's security code is Sega's and is never committed; probes take it from a cartridge of the owner's.
 - `docs/firmware-registry.toml` got its three rows by hand: generating it anew needs every machine's `roms` folder.
+- `--firmware auto` takes a file out of a zip on the RomM server (`archive_sha1`, `entry` without `url`): the server holds the three programs zipped.
+- `origin/master` was merged into the branch at the end: five small conflicts, and CD32 could be checked with the changed 68000.
 - `rcbench` has the workload `32x`, with the picture composed and the sound taken in each frame.
 
 ## Boot sweep against PicoDrive (2026-12-24, 1500 frames, `scenarios/32x/sweep.py`)

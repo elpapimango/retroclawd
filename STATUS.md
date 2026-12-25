@@ -161,17 +161,24 @@ Run: `rcd sega-32x --firmware auto --rom game.32x`.
 - **Games**: all 33 on hand run to their title or attract mode over 1500 frames. Still screens equal PicoDrive's; moving ones drift by some frames.
 - **States**: saved and loaded every frame, five games and a PAL one give the same pictures and sound.
 - **Input**: the Genesis pads (3 and 6 buttons), no key of its own; `machine_tests` pass.
-- **Every other machine** (rule 14, `rc-m68k` changed): the smoke test gives the recorded hash for all 34 other machine ids, and `sega-32x` has its own now (Doom's title menu). Machines on
-  branches of their own (X68000, CD32) are not in this branch and are unchecked.
+- **Debugger**: `rcd` and `rcdd` draw the same picture (Doom, frame 900); `tools/pipe_check.sh` passes; registers of both SH-2s, SDRAM, frame buffers and
+  palette can be read. Breakpoints are on the 68000 only.
+- **Bench**: 116 to 192 fps (1.9x to 3.2x real time), median worst frame 8.2 to 14.3 ms: target met.
+- **Every other machine** (rule 14, `rc-m68k` changed): the smoke test gives the recorded hash for all 35 other machine ids, CD32 included; `sega-32x` has its
+  own hash now (Doom's title menu). Scenario manifests with the changed 68000: Genesis 31, Mega-CD 11, Neo Geo 5, Atari ST 48, Mega ST 1, STE 13 (its two known gaps as
+  before), Amiga 500 7, all passed. Amiga 1200's could not run (its golden is not on this computer). The X68000 is on a branch of its own: unchecked.
+- **Workspace**: 2825 unit tests, clippy with and without `debug`, fmt.
 
 ## Waiting for the owner
 
 - Publish, in this order: `rc-m68k` 0.4.4, `rc-sh2` 0.1.0 (retroclawd-core), then the tools. Both dry-runs pass. Until then the
   retroclawd and tools branches build only with the uncommitted `.cargo/config.toml` patch, and `Cargo.lock` is left uncommitted in both.
-- Nothing is pushed and no pull request is open.
+- Nothing is pushed and no pull request is open. The retroclawd branch has `origin/master` of 2026-12-24 (`22d33dbc`, CD32 and the SNES chips) merged in; the
+  other two merge without conflicts.
 
-## Open
+## Skipped or open
 
+- Hardware-only: nothing is claimed that only a console could show; the `[H?]` rows below are `SKIPPED (hardware-only)`.
 - Loudness of the 32X against the console: the references differ fourfold, ours lies between them (X46).
 - `[H?]` rows X17, X27, X29, X32, X43: places and times the manuals do not give.
 - The 68000's competition with the SH-2s for the cartridge is not modelled (X36).
