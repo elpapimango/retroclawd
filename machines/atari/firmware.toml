@@ -74,3 +74,11 @@ url = "https://downloads.sourceforge.net/project/emutos/emutos/1.4/emutos-256k-1
 archive_sha1 = "3cd44f8a60658859761d86170a0f17a294eba31c"
 entry = "emutos-256k-1.4/etos256us.img"
 when = { region = "ntsc" }
+
+# The 5200's BIOS, 2048 bytes: the four-port console's and the later two-port one (hashes from the Altirra Hardware
+# Reference, appendix F.2). Matched from the cache or RomM.
+[[rom]]
+machines = ["atari-5200"]
+option = "rom_os"
+label = "Atari 5200 BIOS"
+sha1 = ["6ad7a1e8c9fad486fbec9498cb48bf5bc3adc530", "1d2a3f00109d75d2d79fecb565775eb95b7d04d5"]

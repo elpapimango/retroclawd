@@ -13,17 +13,19 @@ use adapter_api::{
     MachineOptionKind, MachineProfile, MachineResponse, MediaKind, MediaSlot, MediaSnapshot,
     NamedValue, REQUIRED_MACHINE_DEBUG_CAPABILITIES, StepResult, TapeStatus,
 };
+use atari_8bit::console::{self, ConsolePorts};
 use atari_8bit::{Atari800, Profile, Roms, Timing};
 use machine::Machine;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, OnceLock};
 
-const PROFILES: [Profile; 4] = [
+const PROFILES: [Profile; 5] = [
     Profile::Atari800,
     Profile::Atari800Xl,
     Profile::Atari65Xe,
     Profile::Atari130Xe,
+    Profile::Atari5200,
 ];
 const COMBOS: &[(&str, &str)] = &[
     ("Exclamation", "Digit1"),
@@ -45,7 +47,43 @@ const COMBOS: &[(&str, &str)] = &[
     ("RightBracket", "Period"),
     ("Question", "Slash"),
 ];
+/// The 5200's four controllers: stick, two buttons, the keypad and Start/Pause/Reset.
+fn console_key_names() -> Vec<MachineKeyInfo> {
+    let all: Vec<_> = (1..=4)
+        .flat_map(|port| {
+            ["Up", "Down", "Left", "Right", "Fire1", "Fire2"]
+                .into_iter()
+                .chain(console::KEYPAD.iter().map(|&(name, _)| name))
+                .map(move |key| format!("Joy{port}{}", pad_name(key)))
+        })
+        .collect();
+    let mut names = adapter_api::key_infos(all.iter().map(String::as_str));
+    let chars: Vec<(String, String)> = console::KEYPAD
+        .iter()
+        .filter_map(|&(name, _)| match name {
+            "Star" => Some((name, "*")),
+            "Hash" => Some((name, "#")),
+            digit if digit.len() == 1 => Some((name, digit)),
+            _ => None,
+        })
+        .map(|(name, text)| (format!("Joy1{}", pad_name(name)), text.to_string()))
+        .collect();
+    let chars: Vec<(&str, &str)> = chars.iter().map(|(n, c)| (n.as_str(), c.as_str())).collect();
+    adapter_api::set_key_chars(&mut names, &chars);
+    names
+}
+/// A keypad digit's key is `Key0`..`Key9`, so that `Joy1Key1` is not mistaken for port 11.
+fn pad_name(key: &str) -> String {
+    if key.len() == 1 {
+        format!("Key{key}")
+    } else {
+        key.to_string()
+    }
+}
 fn key_names(model: Profile) -> Vec<MachineKeyInfo> {
+    if model == Profile::Atari5200 {
+        return console_key_names();
+    }
     let mut names = adapter_api::key_infos(
         atari_8bit::KEYS
             .iter()
@@ -124,13 +162,14 @@ fn profile(model: Profile) -> MachineProfile {
         required,
         description: description.to_string(),
     };
-    MachineProfile {
+    let mut profile = MachineProfile {
         machine_id: model.id().to_string(),
         display_name: match model {
             Profile::Atari800 => "Atari 800",
             Profile::Atari800Xl => "Atari 800XL",
             Profile::Atari65Xe => "Atari 65XE",
             Profile::Atari130Xe => "Atari 130XE",
+            Profile::Atari5200 => "Atari 5200",
         }
         .to_string(),
         cpu_family: CpuFamily::Mos6502,
@@ -176,7 +215,21 @@ fn profile(model: Profile) -> MachineProfile {
         }],
         axis_names: Vec::new(),
         typing_ms: None,
+    };
+    if model == Profile::Atari5200 {
+        // a console: a cartridge is all it takes
+        profile.default_region = Some("ntsc".to_string());
+        profile.capabilities.retain(|c| {
+            !matches!(c, MachineCapability::Disk | MachineCapability::Tape)
+        });
+        profile.media_kinds = vec![MediaKind::Cartridge];
+        profile.options = vec![
+            file("rom", false, "ROM image (.a52, .bin or .car cartridge)"),
+            file("rom_os", true, "5200 BIOS ROM, 2048 bytes"),
+            profile.options.pop().expect("execution mode"),
+        ];
     }
+    profile
 }
 struct Instance {
     machine: Atari800,
@@ -197,7 +250,10 @@ impl Instance {
             .into_iter()
             .find(|model| model.id() == request.machine_id)
             .ok_or_else(|| format!("unknown Machine {:?}", request.machine_id))?;
+        let console = model == Profile::Atari5200;
         let pal = match request.region.as_deref() {
+            // The 5200 is an NTSC console: the player's global default (pal) changes nothing.
+            Some("pal") | None if console => false,
             None | Some("pal") => true,
             Some("ntsc") => false,
             Some(region) => {
@@ -218,13 +274,16 @@ impl Instance {
         }
         let mut roms = BTreeMap::new();
         for blob in request.roms {
-            if !["rom_os", "rom_basic"].contains(&blob.key.as_str())
+            if !["rom_os", "rom_basic", "rom"].contains(&blob.key.as_str())
+                || (!console && blob.key == "rom")
+                || (console && blob.key == "rom_basic")
                 || roms.insert(blob.key.clone(), blob.bytes).is_some()
             {
                 return Err(format!("unknown or duplicate ROM {:?}", blob.key));
             }
         }
-        Ok(Self {
+        let cartridge = roms.remove("rom");
+        let mut instance = Self {
             machine: Atari800::with_profile(
                 model,
                 Roms {
@@ -241,7 +300,12 @@ impl Instance {
             breakpoints: BTreeSet::new(),
             paused: false,
             border: true,
-        })
+        };
+        if let Some(bytes) = cartridge {
+            let extension = if bytes.starts_with(b"CART") { "car" } else { "a52" };
+            instance.machine.attach_cartridge(extension, &bytes)?;
+        }
+        Ok(instance)
     }
     fn step(&mut self) -> u32 {
         if self.paused || self.breakpoints.contains(&self.machine.pc()) {
@@ -264,7 +328,30 @@ impl Instance {
         }
         self.apply_keys()
     }
+    fn apply_console_keys(&mut self) -> Result<(), String> {
+        let mut ports = ConsolePorts::default();
+        let mut fire = [false; 4];
+        for port in 0..4 {
+            let held = |key: &str| self.held.contains(&format!("Joy{}{key}", port + 1));
+            for &(name, code) in console::KEYPAD {
+                ports.keypad[port] |= u16::from(held(&pad_name(name))) << code;
+            }
+            fire[port] = held("Fire1");
+            ports.top[port] = held("Fire2");
+            for (axis, (low, high)) in [("Left", "Right"), ("Up", "Down")].iter().enumerate() {
+                ports.stick[port][axis] = match (held(low), held(high)) {
+                    (true, false) => console::STICK_LOW,
+                    (false, true) => console::STICK_HIGH,
+                    _ => console::STICK_CENTRE,
+                };
+            }
+        }
+        self.machine.set_console_ports(ports, fire)
+    }
     fn apply_keys(&mut self) -> Result<(), String> {
+        if self.machine.profile() == Profile::Atari5200 {
+            return self.apply_console_keys();
+        }
         let mut keys = 0u64;
         let mut shift = self.held.contains("ShiftLeft") || self.held.contains("ShiftRight");
         for name in &self.held {
@@ -309,7 +396,7 @@ impl Instance {
     }
     fn metadata(&self) -> MachineMetadata {
         let rate = self.machine.frame_rate();
-        MachineMetadata {
+        let mut metadata = MachineMetadata {
             machine_id:self.machine.profile().id().to_string(),model:Some(self.machine.profile().id().to_string()),region:Some(if self.machine.pal() {"pal"} else {"ntsc"}.to_string()),
             frame_rate:(rate.num,rate.den),audio_channels:1,audio_sample_rate:machine::AUDIO_SAMPLE_RATE,
             bitmap_palette:gtia::Gtia::palette().into_iter().enumerate().map(|(i,rgb)| BitmapPaletteColor {name:format!("GTIA {i:02x}"),rgb}).collect(),
@@ -322,7 +409,14 @@ impl Instance {
                 "POKEY digital timers/noise and linear mixer; analogue calibration unverified. CPU clock rounded down by 0.5 Hz".to_string(),
             ],
             ..MachineMetadata::default()
+        };
+        if self.machine.profile() == Profile::Atari5200 {
+            metadata.notes = vec![
+                "16 KiB RAM; 2 KiB BIOS; 4, 8, 16 and 32 KiB cartridges, no bank-switched ones".to_string(),
+                "Digital inputs move the analog sticks to their ends; no trackball".to_string(),
+            ];
         }
+        metadata
     }
     fn memory(&self, address: u64, len: u32, space: Option<&str>) -> Result<Vec<u8>, String> {
         check_memory(address, len as usize, space)?;
@@ -384,7 +478,7 @@ impl Instance {
                 cycles_until_next_edge: None,
                 spin_down_cycles: None,
             }),
-            disks: (0..2)
+            disks: (0..if self.machine.profile() == Profile::Atari5200 { 0 } else { 2 })
                 .map(|drive| DiskStatus {
                     attached: self.machine.disk_attached_in(drive),
                     image_id: None,
@@ -410,7 +504,7 @@ impl Instance {
                 .collect(),
             cartridge: self.machine.cartridge().map(|cart| CartridgeStatus {
                 attached: true,
-                mapper: Some(format!("CAR type {}", cart.mapper().car_type())),
+                mapper: Some(format!("CAR type {}", cart.car_type())),
                 active_banks: vec![NamedValue {
                     key: "bank".to_string(),
                     value: DebugValue::U64(u64::from(cart.bank())),
@@ -583,6 +677,13 @@ impl Instance {
         }
     }
     fn command(&mut self, command: MachineCommand) -> Result<MachineResponse, String> {
+        if self.machine.profile() == Profile::Atari5200 {
+            if let MachineCommand::AttachMedia { kind, .. } = &command
+                && *kind != MediaKind::Cartridge
+            {
+                return Err("the Atari 5200 takes cartridges only".to_string());
+            }
+        }
         match command {
             MachineCommand::GetClockHz=>Ok(MachineResponse::ClockHz(self.machine.clock_hz())),
             MachineCommand::GetFrameHz=>Ok(MachineResponse::FrameHz(self.machine.frame_hz())),
@@ -670,6 +771,8 @@ impl Instance {
                 }
                 self.machine.load_state(&state.machine)?;
                 self.held=state.held;
+                // the 5200's controllers are inputs that the machine does not save
+                if self.machine.profile()==Profile::Atari5200 {self.apply_keys()?;}
                 Ok(MachineResponse::Ack)
             }
             MachineCommand::GetMediaSnapshot=>Ok(MachineResponse::MediaSnapshot(self.media())),
@@ -721,12 +824,22 @@ fn with_instance<T>(
         .get_mut(&id)
         .ok_or_else(|| format!("unknown Machine instance {id}"))?)
 }
-fn list_profiles(_request: ListProfilesRequest) -> Result<ListProfilesResponse, String> {
+fn profiles(console: bool) -> Result<ListProfilesResponse, String> {
     adapter_api::guard::guarded_call("list_profiles", || {
         Ok(ListProfilesResponse {
-            profiles: PROFILES.into_iter().map(profile).collect(),
+            profiles: PROFILES
+                .into_iter()
+                .filter(|&model| (model == Profile::Atari5200) == console)
+                .map(profile)
+                .collect(),
         })
     })
+}
+fn list_profiles(_request: ListProfilesRequest) -> Result<ListProfilesResponse, String> {
+    profiles(false)
+}
+fn list_console_profiles(_request: ListProfilesRequest) -> Result<ListProfilesResponse, String> {
+    profiles(true)
 }
 fn create_instance(request: MachineCreateRequest) -> Result<MachineCreateResponse, String> {
     adapter_api::guard::guarded_call("create_instance", || {
@@ -810,7 +923,27 @@ static ADAPTER: FnAdapter = FnAdapter {
     clone_instance: None,
 };
 
-/// The machines of this adapter, for the host to link in.
+static CONSOLE_ADAPTER: FnAdapter = FnAdapter {
+    id: "retroclawd.atari5200.machine",
+    version: build_info::version_tag!(),
+    list_profiles: list_console_profiles,
+    create_instance,
+    destroy_instance,
+    instance_call,
+    step,
+    halted,
+    pc: pc_wide,
+    step_frame: None,
+    clone_instance: None,
+};
+
+/// The 5200, for a program that links consoles.
+#[must_use]
+pub fn console_adapter() -> &'static dyn MachineAdapter {
+    &CONSOLE_ADAPTER
+}
+
+/// The 8-bit computers, for the host to link in.
 #[must_use]
 pub fn adapter() -> &'static dyn MachineAdapter {
     &ADAPTER

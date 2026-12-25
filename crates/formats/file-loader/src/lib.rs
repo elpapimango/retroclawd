@@ -147,6 +147,8 @@ impl FileLoader {
             name = unpacked.name;
             bytes = unpacked.bytes;
             extracted_path = unpacked.extracted_path;
+        } else if !whole && bytes.starts_with(b"7z\xBC\xAF\x27\x1C") {
+            (name, bytes) = self.unpack_7z(base, &bytes)?;
         }
 
         Ok(LoadedBinary {
@@ -207,6 +209,36 @@ impl FileLoader {
             seconds: started.elapsed().as_secs_f64(),
         });
         Ok(bytes)
+    }
+
+    /// A `.7z` holding exactly one file (RomM stores some consoles' games that way). Unpacked in memory.
+    fn unpack_7z(&self, source: &str, bytes: &[u8]) -> Result<(String, Vec<u8>), String> {
+        let bad = |e| format!("{source} looks like 7z but could not be read: {e}");
+        let mut archive =
+            sevenz_rust2::ArchiveReader::new(Cursor::new(bytes), sevenz_rust2::Password::empty())
+                .map_err(bad)?;
+        let files: Vec<(String, u64)> = archive
+            .archive()
+            .files
+            .iter()
+            .filter(|f| !f.is_directory() && f.has_stream())
+            .map(|f| (f.name().to_string(), f.size()))
+            .collect();
+        let [(name, size)] = files.as_slice() else {
+            return Err(format!(
+                "{source} holds {} files; a 7z archive must hold exactly one",
+                files.len()
+            ));
+        };
+        if *size > MAX_ENTRY_BYTES {
+            return Err(format!("{source}: {name} is too large to unpack"));
+        }
+        self.report(&Progress::Extracting {
+            entry: name.clone(),
+        });
+        let data = archive.read_file(name).map_err(bad)?;
+        let name = name.rsplit(['/', '\\']).next().unwrap_or(name).to_string();
+        Ok((name, data))
     }
 
     fn unpack_zip_entry(

@@ -3023,6 +3023,7 @@ name = "file-loader"
 version = "0.1.0"
 dependencies = [
  "reqwest",
+ "sevenz-rust2",
  "tempfile",
  "windows-sys 0.61.2",
  "zip",
@@ -4171,6 +4172,12 @@ name = "lzma-rust2"
 version = "0.24.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "490750560fa7851fbbf5d3ab1a8750f09350ed361ed8aed85b1e1e40587812ee"
+
+[[package]]
+name = "lzma-rust2"
+version = "0.27.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "20067898f0c218545f6e00c366a15d9e266ef4214de13dd68923f4d57a62ce9f"
 
 [[package]]
 name = "mach2"
@@ -5487,7 +5494,7 @@ checksum = "2c43cb4b4d097955bdb01706a29ca4c0f73d254d68bec421268eef3c66647de5"
 dependencies = [
  "claxon",
  "flate2",
- "lzma-rust2",
+ "lzma-rust2 0.24.0",
  "ruzstd",
  "sha1",
 ]
@@ -6455,6 +6462,18 @@ dependencies = [
  "itoa",
  "ryu",
  "serde",
+]
+
+[[package]]
+name = "sevenz-rust2"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "efc3f083f72b3e6eb599b32659a3fad0297d5b0eb36ba219c56c7143c3fc768d"
+dependencies = [
+ "crc32fast",
+ "js-sys",
+ "lzma-rust2 0.27.0",
+ "wasm-bindgen",
 ]
 
 [[package]]

@@ -33,6 +33,10 @@ pub struct Pokey {
     compare: u8,
     key_state: u8,
     pot_counter: u8,
+    /// Where each pot input crosses its threshold (228: never before the end of the scan). An input, so not saved:
+    /// the machine sets it again after a state is loaded.
+    #[serde(skip, default = "open_pots")]
+    pots: [u8; 8],
     serial_pending: Option<u8>,
     serial_bits: u8,
     serial_phase: bool,
@@ -91,6 +95,10 @@ impl Default for SerialState {
     }
 }
 
+fn open_pots() -> [u8; 8] {
+    [228; 8]
+}
+
 impl Default for Pokey {
     fn default() -> Self {
         Self {
@@ -117,6 +125,7 @@ impl Default for Pokey {
             compare: 0,
             key_state: 0,
             pot_counter: 228,
+            pots: open_pots(),
             serial_pending: None,
             serial_bits: 0,
             serial_phase: false,
@@ -139,16 +148,17 @@ impl Pokey {
         self.control = control;
         self.break_down = break_down;
     }
+    /// The pot inputs as the values a finished scan reads (1..=228).
+    pub fn set_pots(&mut self, pots: [u8; 8]) {
+        self.pots = pots.map(|value| value.min(228));
+    }
     pub fn read(&self, offset: u8) -> u8 {
         match offset & 15 {
-            0..=7 => self.pot_counter,
-            8 => {
-                if self.pot_counter < 228 {
-                    0xff
-                } else {
-                    0
-                }
-            }
+            0..=7 => self.pot_counter.min(self.pots[usize::from(offset & 7)]),
+            // ALLPOT: a bit is set while its input is still below the threshold
+            8 => (0..8).fold(0, |bits, n| {
+                bits | (u8::from(self.pot_counter < self.pots[n]) << n)
+            }),
             9 => self.keycode,
             10 => !(self.poly17 >> 8) as u8,
             13 => self.serial.receive,

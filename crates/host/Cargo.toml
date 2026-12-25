@@ -58,7 +58,7 @@ default = []
 all-machines = ["home", "console", "arcade"]
 # The machines, by kind. A family feature links that family's machines into the program.
 home = ["sinclair", "amstrad", "commodore", "atari", "amiga", "sharp"]
-console = ["sega", "snk", "nec", "nintendo"]
+console = ["sega", "snk", "nec", "nintendo", "atari-consoles"]
 arcade = ["snk"]
 # The single-kind programs: rcda (arcade), rcdc (console), rcdh (home). Build each with `--no-default-features`
 # and its own feature (tools/build_all.sh --variant a|c|h does); a variant that finds a machine of another kind
@@ -70,6 +70,8 @@ sinclair = ["dep:zx81-adapter", "dep:zx-spectrum-adapter"]
 amstrad = ["dep:cpc-adapter"]
 commodore = ["dep:c64-adapter", "dep:c128-adapter", "dep:vic20-adapter"]
 atari = ["dep:atari-st-adapter", "dep:atari-8bit-adapter"]
+# The 5200 shares the computers' crates; the console-only program links it without them.
+atari-consoles = ["dep:atari-8bit-adapter"]
 snk = ["dep:neogeo-adapter"]
 sega = ["dep:sega-adapter", "dep:sms-adapter"]
 nec = ["dep:pcengine-adapter"]
