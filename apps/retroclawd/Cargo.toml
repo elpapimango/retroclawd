@@ -52,7 +52,7 @@ frontend-bevy = ["dep:bevy"]
 frontend-wgpu = ["dep:wgpu", "dep:gilrs", "dep:pollster", "dep:font8x8"]
 all-machines = ["home", "console", "arcade"]
 # The machines, by kind. A family feature links that family's machines into the program.
-home = ["sinclair", "amstrad", "commodore", "atari", "amiga"]
+home = ["sinclair", "amstrad", "commodore", "atari", "amiga", "sharp"]
 console = ["sega", "snk", "nec", "nintendo"]
 arcade = ["snk"]
 # The single-kind programs: rcda (arcade), rcdc (console), rcdh (home). Build each with `--no-default-features`
@@ -70,6 +70,7 @@ sega = ["host/sega"]
 nec = ["host/nec"]
 nintendo = ["host/nintendo"]
 amiga = ["host/amiga"]
+sharp = ["host/sharp"]
 # Everything for developing: the debuggers and every trace/diagnostic hook in the program and the machines.
 debug = ["host/debug", "debug-pipe"]
 debug-ui = ["host/debug-ui"]

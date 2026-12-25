@@ -28,7 +28,7 @@ pub use bus::{
 };
 pub mod dac;
 mod dmasound;
-pub mod rtc;
+pub use rp5c15 as rtc;
 pub mod ste;
 pub mod tone;
 pub mod watch;

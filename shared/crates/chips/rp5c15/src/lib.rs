@@ -1,4 +1,5 @@
-//! The Mega ST's real-time clock, an RP5C15 at `$FFFC20-$FFFC3F` (`docs/hardware-facts.md`, "Mega ST real-time clock").
+//! Ricoh RP5C15 real-time clock: the Mega ST's (`$FFFC20-$FFFC3F`, `machines/atari/docs/hardware-facts.md`, "Mega ST real-time clock")
+//! and the X68000's (`$E8A000-$E8A01F`).
 //!
 //! The sixteen four-bit registers sit at the odd addresses `$FFFC21 + 2n`. [O] Hatari 2.6.1 (probe P32 and a scan of the
 //! area): the even addresses read `$FF`, nothing bus-errors; in bank 0 registers 0-12 are the time (seconds, minutes, hours,
@@ -196,7 +197,7 @@ impl Rtc {
     }
 
     /// Register `n` (0-15) as the byte the bus shows.
-    fn read_reg(&self, n: usize, now: u64, clock_hz: u64) -> u8 {
+    pub fn read_reg(&self, n: usize, now: u64, clock_hz: u64) -> u8 {
         let f = fields(self.seconds(now, clock_hz));
         let weekday = ((secs_of(f) / SECS_PER_DAY + 2) % 7) as u8;
         let time = |n: usize| -> u8 {
@@ -230,7 +231,8 @@ impl Rtc {
         }
     }
 
-    fn write_reg(&mut self, n: usize, v: u8, now: u64, clock_hz: u64) {
+    /// Writes register `n` (0-15).
+    pub fn write_reg(&mut self, n: usize, v: u8, now: u64, clock_hz: u64) {
         let v = v & 0x0F;
         match n {
             13 => {
@@ -318,7 +320,7 @@ impl Rtc {
         }
     }
 
-    /// An access at `addr` (`$FFFC20-$FFFC3F`) as a byte or a word; a write returns the value written.
+    /// An access at `addr` (its low five bits count: the registers are on the odd bytes) as a byte or a word; a write returns the value written.
     pub fn access(
         &mut self,
         addr: u32,
@@ -327,8 +329,7 @@ impl Rtc {
         now: u64,
         clock_hz: u64,
     ) -> u32 {
-        let reg_at =
-            |a: u32| -> Option<usize> { (a & 1 == 1).then(|| ((a - 0xFF_FC21) / 2) as usize) };
+        let reg_at = |a: u32| -> Option<usize> { (a & 1 == 1).then_some((a >> 1 & 15) as usize) };
         if word {
             // The even byte reads open; the odd byte is the register.
             let odd = addr + 1;

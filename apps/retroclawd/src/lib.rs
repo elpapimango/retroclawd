@@ -2076,10 +2076,10 @@ pub(crate) struct AppSettings {
     pub(crate) max_fps: Option<u32>,
 }
 
-/// Whether the machine has a mouse (or a paddle, moved by one) plugged in: built in on the Atari ST and the Amiga, an option
+/// Whether the machine has a mouse (or a paddle, moved by one) plugged in: built in on the Atari ST, the Amiga and the X68000, an option
 /// elsewhere.
 fn uses_mouse(machine_id: &str, options: &HashMap<String, DebugValue>) -> bool {
-    let built_in = ["atari-st", "atari-mega-st", "amiga-"]
+    let built_in = ["atari-st", "atari-mega-st", "amiga-", "sharp-"]
         .iter()
         .any(|prefix| machine_id.starts_with(prefix));
     built_in
@@ -4047,6 +4047,8 @@ mod tests {
             ("amiga-500plus", vec![Disk]),
             ("amiga-1200", vec![Disk]),
             ("amiga-cd32", vec![other()]),
+            ("sharp-x68000", vec![Disk]),
+            ("sharp-x68030", vec![Disk]),
             ("atari-800", vec![Program, Disk, Tape, Cartridge]),
             ("atari-800xl", vec![Program, Disk, Tape, Cartridge]),
             ("atari-st", vec![Disk, Cartridge, Program]),
@@ -5591,7 +5593,13 @@ mod mouse_tests {
     #[test]
     fn only_a_machine_with_a_mouse_captures_it() {
         let none = HashMap::new();
-        for id in ["atari-st", "atari-mega-st", "atari-ste", "amiga-1200"] {
+        for id in [
+            "atari-st",
+            "atari-mega-st",
+            "atari-ste",
+            "amiga-1200",
+            "sharp-x68000",
+        ] {
             assert!(uses_mouse(id, &none), "{id}");
         }
         for id in ["atari-800", "sega-genesis", "commodore-c64"] {

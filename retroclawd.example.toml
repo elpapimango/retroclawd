@@ -604,6 +604,60 @@ quit = "ctrl+KC_F12"
 # 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1A", east = "Joy1B", west = "Joy1A", north = "Joy1B", start = "Joy1Start", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
 # 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2A", east = "Joy2B", west = "Joy2A", north = "Joy2B", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
 
+# [machines.sharp-x68000.keys]
+# KC_LALT = "Opt1"
+# KC_RALT = "Opt2"
+# "ctrl+KC_BSPC" = "Symbol"
+# "ctrl+KC_DEL" = "Register"
+# "ctrl+KC_END" = "Break"
+# "ctrl+KC_F1" = "XF1"
+# "ctrl+KC_F2" = "XF2"
+# "ctrl+KC_F3" = "XF3"
+# "ctrl+KC_F4" = "XF4"
+# "ctrl+KC_F5" = "XF5"
+# "ctrl+KC_F6" = "Kana"
+# "ctrl+KC_F7" = "Romaji"
+# "ctrl+KC_F8" = "CodeInput"
+# "ctrl+KC_HOME" = "Help"
+# "ctrl+KC_INS" = "Copy"
+# "ctrl+KC_NUM" = "InterruptSwitch"
+# "ctrl+KC_PDOT" = "KeypadComma"
+# "ctrl+KC_PENT" = "KeypadEquals"
+# "ctrl+KC_PGDN" = "FullWidth"
+# "ctrl+KC_PGUP" = "Hiragana"
+# "shift+KC_END" = "Underscore"
+
+# [machines.sharp-x68000.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire2", north = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire2", north = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+
+# [machines.sharp-x68030.keys]
+# KC_LALT = "Opt1"
+# KC_RALT = "Opt2"
+# "ctrl+KC_BSPC" = "Symbol"
+# "ctrl+KC_DEL" = "Register"
+# "ctrl+KC_END" = "Break"
+# "ctrl+KC_F1" = "XF1"
+# "ctrl+KC_F2" = "XF2"
+# "ctrl+KC_F3" = "XF3"
+# "ctrl+KC_F4" = "XF4"
+# "ctrl+KC_F5" = "XF5"
+# "ctrl+KC_F6" = "Kana"
+# "ctrl+KC_F7" = "Romaji"
+# "ctrl+KC_F8" = "CodeInput"
+# "ctrl+KC_HOME" = "Help"
+# "ctrl+KC_INS" = "Copy"
+# "ctrl+KC_NUM" = "InterruptSwitch"
+# "ctrl+KC_PDOT" = "KeypadComma"
+# "ctrl+KC_PENT" = "KeypadEquals"
+# "ctrl+KC_PGDN" = "FullWidth"
+# "ctrl+KC_PGUP" = "Hiragana"
+# "shift+KC_END" = "Underscore"
+
+# [machines.sharp-x68030.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire2", north = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire2", north = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+
 # [machines.sinclair-zx-spectrum.pads]
 # 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
 

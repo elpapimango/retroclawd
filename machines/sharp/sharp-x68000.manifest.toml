@@ -1,0 +1,157 @@
+# The Sharp X68000 (ACE: 10 MHz, 4 MiB) against MAME 0.289 and PX68k (libretro). Build the disks first: scenarios/build.sh.
+#
+#   RETROCLAWD_BIN=target/release/rcdd RC_ROMS=machines RC_GOLDENS=<folder> rc-scenarios run machines/sharp/sharp-x68000.manifest.toml
+#
+# The pictures come from MAME where both references agree and from PX68k for the layer scenes, because MAME draws the sprite layer one line
+# higher and takes the 65536-colour palette the other way (docs/x68000-gaps.md). S2, S2J and S2M are our own pictures, looked at: they
+# check our key names, joystick and mouse, which the references do not share.
+machine = "sharp-x68000"
+args = ["--firmware", "auto", "--sram-file", "none"]
+
+[reference]
+emulator = "mame"
+version = "0.289"
+command = "machines/sharp/scenarios/capture_refs.sh goldens MAME.EXE RETROARCH_DIR GOLDENS"
+
+[[scenario]]
+id = "S1"
+kind = "screen"
+frames = 400
+golden = "sharp-x68000/S1-boot-mame.png"
+golden_sha256 = "fec2847582cf085591ece95652e7b85d913227161ccc90990b0cb4f5e4ed3e93"
+compare = { mode = "similarity", max_mad = 0.2, reason = "another emulator's picture: white is 233 there and 234 here" }
+
+# S2: typed text, with two equal letters after each other, shifted signs and the machine's own @ and _ keys.
+[[scenario]]
+id = "S2"
+kind = "screen"
+frames = 700
+args = ["--type", "aabb Hello, \"X68000\" @[]_ 1+2=3", "--type-after", "430"]
+files = { disk = "sharp/software/scenarios/keys.xdf" }
+golden = "sharp-x68000/S2-keys.png"
+golden_sha256 = "70b213e41f9c511afcd4fcf7ef942706b184f9266f94d4cd46963554eaff0cc6"
+compare = { mode = "exact" }
+
+# S3: the disk of S2 as a .dim file gives the same picture. (.d88 files are read by unit tests only: none is at hand and our tools make none.)
+[[scenario]]
+id = "S3"
+kind = "screen"
+frames = 700
+args = ["--type", "aabb Hello, \"X68000\" @[]_ 1+2=3", "--type-after", "430"]
+files = { disk = "sharp/software/scenarios/keys.dim" }
+golden = "sharp-x68000/S2-keys.png"
+golden_sha256 = "70b213e41f9c511afcd4fcf7ef942706b184f9266f94d4cd46963554eaff0cc6"
+compare = { mode = "exact" }
+
+[[scenario]]
+id = "S2J"
+kind = "screen"
+frames = 520
+files = { disk = "sharp/software/scenarios/keys.xdf" }
+actions = ["450:key_down=Joy1Fire1", "460:key_down=Joy1Left", "470:key_up=Joy1Left", "480:key_down=Joy1Fire2"]
+golden = "sharp-x68000/S2J-joystick.png"
+golden_sha256 = "da0326c2fdab44e7a9ac7d61ef2ce9e86315604bc5148eaa8e8b1d9ddd16d0e2"
+compare = { mode = "exact" }
+
+[[scenario]]
+id = "S2M"
+kind = "screen"
+frames = 600
+files = { disk = "sharp/software/scenarios/mouse.xdf" }
+actions = ["480:mouse_move=20,10", "520:mouse_down=left", "530:mouse_up=left", "540:mouse_down=right"]
+golden = "sharp-x68000/S2M-mouse.png"
+golden_sha256 = "3371032289b1e4da7d36281ec3ec0a58074027f487224efccc6145aaea1b61c9"
+compare = { mode = "exact" }
+
+# S4: channel 0 of the YM2151, key code $4A: 440 Hz x 4 / 3.579545 on the machine's 4 MHz (MAME: 491.64 Hz, the same level).
+[[scenario]]
+id = "S4"
+kind = "audio"
+frames = 600
+files = { disk = "sharp/software/scenarios/tone.xdf" }
+audio = { from_s = 8.0, to_s = 10.0, tone_hz = 491.68, tone_tolerance_pct = 0.5, min_amplitude = 0.02 }
+
+[[scenario]]
+id = "S5"
+kind = "state"
+frames = 500
+more_frames = 100
+files = { disk = "sharp/software/scenarios/layers.xdf" }
+
+# S6: 568 lines of 1104 dots at 69.551 / 2 MHz are 180 316 clocks of 10 MHz; the first frames after a reset are in another mode.
+[[scenario]]
+id = "S6"
+kind = "timing"
+frames = 300
+cycles_per_frame = 180316
+cycles_tolerance = 40
+
+# V1: text and sprites over two graphic pages.
+[[scenario]]
+id = "V1"
+kind = "screen"
+frames = 580
+files = { disk = "sharp/software/scenarios/layers.xdf" }
+golden = "sharp-x68000/V1-sprites-text-graphics-px68k.png"
+golden_sha256 = "a0e9fede0c4f6f6a00fac2685e8097587ece302aee4958817d6f78fd685575b3"
+compare = { mode = "similarity", max_mad = 3.5, reason = "another emulator's picture: PX68k keeps five bits of red and blue and rounds down" }
+
+# V2: the second graphic page in front.
+[[scenario]]
+id = "V2"
+kind = "screen"
+frames = 680
+files = { disk = "sharp/software/scenarios/layers.xdf" }
+golden = "sharp-x68000/V2-page1-first-px68k.png"
+golden_sha256 = "9817c3df756307da398698881a6f80c8ada77eca1fea48e5366c728cba6d18c3"
+compare = { mode = "similarity", max_mad = 3.5, reason = "another emulator's picture: PX68k keeps five bits of red and blue and rounds down" }
+
+# V3: special priority by the colour code's lowest bit.
+[[scenario]]
+id = "V3"
+kind = "screen"
+frames = 1080
+files = { disk = "sharp/software/scenarios/layers.xdf" }
+golden = "sharp-x68000/V3-special-priority-px68k.png"
+golden_sha256 = "6c0a190236828e05f0d34bbc4d4e90daa5da1c60dc4d3279789d2b4f1d863842"
+compare = { mode = "similarity", max_mad = 3.5, reason = "another emulator's picture: PX68k keeps five bits of red and blue and rounds down" }
+
+# V4: 256 colours.
+[[scenario]]
+id = "V4"
+kind = "screen"
+frames = 1180
+files = { disk = "sharp/software/scenarios/layers.xdf" }
+golden = "sharp-x68000/V4-256-colours-px68k.png"
+golden_sha256 = "d0d85885ca675fd1eb7f514245b5d5e10017b03802dc74a528a0788f0d6540e3"
+compare = { mode = "similarity", max_mad = 3.5, reason = "another emulator's picture: PX68k keeps five bits of red and blue and rounds down" }
+
+# V5: 65536 colours.
+[[scenario]]
+id = "V5"
+kind = "screen"
+frames = 1280
+files = { disk = "sharp/software/scenarios/layers.xdf" }
+golden = "sharp-x68000/V5-65536-colours-px68k.png"
+golden_sha256 = "9586d03d42178f05f36b96a4ccc7c588fe6c793f11a0b5b2cc83398ae3d3e28b"
+compare = { mode = "similarity", max_mad = 3.5, reason = "another emulator's picture: PX68k keeps five bits of red and blue and rounds down" }
+
+# V6: graphics in front of text and sprites.
+[[scenario]]
+id = "V6"
+kind = "screen"
+frames = 480
+files = { disk = "sharp/software/scenarios/layers.xdf" }
+golden = "sharp-x68000/V6-graphics-in-front-px68k.png"
+golden_sha256 = "1056036a63d805581225a7c245115ae20d11d911a7f034ff21b65c878483f966"
+compare = { mode = "similarity", max_mad = 3.5, reason = "another emulator's picture: PX68k keeps five bits of red and blue and rounds down" }
+
+# V7: overlapping sprites and a background in every order of priorities.
+[[scenario]]
+id = "V7"
+kind = "screen"
+frames = 480
+files = { disk = "sharp/software/scenarios/sprites.xdf" }
+golden = "sharp-x68000/V7-sprite-order-px68k.png"
+golden_sha256 = "ac41f8c9df38d280987abdb240d6c78ae1baa090bea6a9b105c93d6a284d0b34"
+compare = { mode = "similarity", max_mad = 0.2, reason = "another emulator's picture: PX68k keeps five bits of red and blue and rounds down" }

@@ -1,6 +1,7 @@
 //! Headless speed measurement of the machines in release mode, without the window or the host's pacing.
 //!
 //!   rcbench nes|snes|sms|gg|32x ROM [--frames N] [--input SCRIPT] [--oracle CORE.dll] [--system-dir DIR] [--frame-times FILE] [--fast]
+//!   rcbench x68000|x68030 DISK --ipl FILE --cg FILE [--frames N] [--input SCRIPT] [--fast]
 //!   rcbench cd32 DISC --kickstart FILE --extended FILE [--fast] [the same options]
 //!
 //! The 32X takes its BIOS files (`32X_G_BIOS.BIN`, `32X_M_BIOS.BIN`, `32X_S_BIOS.BIN`) from the system directory; `--fast` is its fast
@@ -90,6 +91,22 @@ fn genesis_pad(m: &mut genesis::Genesis, mask: u16) {
     }
 }
 
+/// Applies a RetroPad mask to the X68000's first joystick.
+fn x68000_pad(m: &mut x68000::X68000, mask: u16) {
+    let on = |bit: u8| mask >> bit & 1 != 0;
+    m.joystick(
+        0,
+        x68000::machine::Joystick {
+            up: on(4),
+            down: on(5),
+            left: on(6),
+            right: on(7),
+            a: on(0),
+            b: on(8),
+        },
+    );
+}
+
 /// Applies a RetroPad mask to the CD32 pad in port 2, with the reference core's names: B red, A blue, Y green, X yellow, L and R the front
 /// buttons, Start play.
 fn cd32_pad(m: &mut amiga::Amiga, mask: u16) {
@@ -121,7 +138,7 @@ fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     if a.len() < 2 {
         eprintln!(
-            "usage: rcbench nes|snes|sms|gg|32x ROM [--frames N] [--input SCRIPT] [--oracle CORE --system-dir DIR] [--frame-times FILE] [--fast]\n       rcbench cd32 DISC --kickstart FILE --extended FILE [--fast] [the same options]"
+            "usage: rcbench nes|snes|sms|gg|32x ROM [--frames N] [--input SCRIPT] [--oracle CORE --system-dir DIR] [--frame-times FILE] [--fast]\n       rcbench x68000|x68030 DISK --ipl FILE --cg FILE [--frames N] [--input SCRIPT] [--fast]\n       rcbench cd32 DISC --kickstart FILE --extended FILE [--fast] [the same options]"
         );
         std::process::exit(2);
     }
@@ -143,9 +160,10 @@ fn main() {
     };
     let mut times = Vec::with_capacity(frames as usize);
     // the machine's own frame rate: 60.0988 Hz for the NTSC NES and SNES, 59.9227 Hz for the NTSC Master System, Game Gear and 32X, 49.92 Hz for
-    // the PAL CD32
+    // the PAL CD32, 55.46 Hz for the X68000's 31 kHz modes
     let hz = match a[0].as_str() {
         "sms" | "gg" | "32x" => 59.9227,
+        "x68000" | "x68030" => 55.46,
         "cd32" => 7_093_790.0 / 142_102.0,
         _ => 60.0988,
     };
@@ -212,6 +230,38 @@ fn main() {
                     m.step();
                 }
                 std::hint::black_box(m.render_frame());
+                m.drain_audio();
+                times.push(t.elapsed().as_secs_f64());
+            }
+        }
+        "x68000" | "x68030" => {
+            let file = |name: &str| std::fs::read(opt(name).unwrap()).unwrap();
+            let (model, cpu_hz) = if a[0] == "x68030" {
+                (x68000::Model::X68030, 25_000_000)
+            } else {
+                (x68000::Model::X68000, 10_000_000)
+            };
+            let mut m = x68000::X68000::new(x68000::Config {
+                model,
+                cpu_hz,
+                ram_mib: 4,
+                execution: if a.iter().any(|x| x == "--fast") {
+                    x68000::Execution::Fast
+                } else {
+                    x68000::Execution::Accurate
+                },
+                ipl: file("--ipl"),
+                cg: file("--cg"),
+                sram: None,
+                fit_ram: true,
+                rtc_time: 0,
+            })
+            .unwrap();
+            m.insert_disk(0, Some(&a[1]), &rom, false).unwrap();
+            for f in 1..=frames {
+                x68000_pad(&mut m, script.mask_at(f));
+                let t = Instant::now();
+                m.run_frame();
                 m.drain_audio();
                 times.push(t.elapsed().as_secs_f64());
             }

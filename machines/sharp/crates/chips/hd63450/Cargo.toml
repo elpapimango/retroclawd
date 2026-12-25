@@ -1,0 +1,11 @@
+[package]
+name = "hd63450"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "Hitachi HD63450 / Motorola MC68450 DMA controller"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+

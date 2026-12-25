@@ -208,14 +208,19 @@ impl Mfp {
         self.update_detectors();
     }
 
-    /// Lets `clocks` timer clocks pass.
+    /// Lets `clocks` timer clocks pass, with timer D on the USART's clock pins as the ST has it.
     pub fn tick(&mut self, clocks: u64) {
+        self.tick_with_usart_on(TIMER_D, clocks);
+    }
+
+    /// Lets `clocks` timer clocks pass on a board that wires timer `usart_timer` (0-3) to the USART's clock pins.
+    pub fn tick_with_usart_on(&mut self, usart_timer: usize, clocks: u64) {
         for (i, &ch) in CH_TIMER.iter().enumerate() {
             let active = self.aux_active(i);
             let timeouts = self.timers[i].advance(clocks, active);
             if timeouts > 0 {
                 self.request(ch);
-                if i == TIMER_D {
+                if i == usart_timer {
                     let ev = self.usart.clock(timeouts);
                     self.usart_events(ev);
                 }
