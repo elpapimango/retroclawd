@@ -8,15 +8,16 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../../target/amiga")
 }
 
-/// Runs a probe in this machine the way run_probe.py does (the probe's own disk in DF0, code injected after Kickstart start-up).
-fn run_ours(name: &str, frames: u64) -> Option<(Vec<u8>, Vec<u8>)> {
+/// Runs a probe in this machine the way run_probe.py does (the probe's own disk in DF0, code injected after Kickstart start-up, at frame
+/// `start`).
+fn run_ours(name: &str, start: u64, frames: u64) -> Option<(Vec<u8>, Vec<u8>)> {
     let ks = std::env::var("KS").ok()?;
     let code = std::fs::read(root().join(format!("{name}.payload.bin"))).ok()?;
     let adf = std::fs::read(root().join(format!("{name}.adf"))).ok()?;
     let reference = std::fs::read(root().join(format!("{name}.puae.ram"))).ok()?;
     let mut m = Amiga::new(Config::a500(std::fs::read(ks).ok()?)).unwrap();
     m.insert_disk_loaded(0, adf).unwrap();
-    while m.frames() < 250 {
+    while m.frames() < start {
         m.run_frame();
     }
     m.inject_program(0x30000, &code, 0x7_F000);
@@ -37,7 +38,16 @@ fn stamp(r: &[u8], at: usize) -> u64 {
 
 #[test]
 fn drive_timing_matches_the_reference() {
-    let Some((ours, theirs)) = run_ours("p34_disk_timing", 1100) else {
+    // The start frame shifts the probe against the CIA timers: from 252 and 255 a stamp falls on a borrow (issue #236).
+    std::thread::scope(|s| {
+        for start in [250, 252, 255] {
+            s.spawn(move || check_drive_timing(start));
+        }
+    });
+}
+
+fn check_drive_timing(start: u64) {
+    let Some((ours, theirs)) = run_ours("p34_disk_timing", start, 1100) else {
         eprintln!("skipped: no KS or probe artefacts");
         return;
     };
@@ -68,7 +78,7 @@ fn drive_timing_matches_the_reference() {
             let period = (index(r, i + 1) - index(r, i)) * 5;
             assert!(
                 period.abs_diff(709_408) <= 40,
-                "{name}: index period {period}"
+                "{name}, start {start}: index period {period}"
             );
         }
     }
@@ -99,7 +109,7 @@ fn sectors(ram: &[u8]) -> std::collections::BTreeMap<u32, Vec<bool>> {
 
 #[test]
 fn the_raw_track_is_the_references_bit_for_bit() {
-    let Some((ours, theirs)) = run_ours("p32_disk_read", 1100) else {
+    let Some((ours, theirs)) = run_ours("p32_disk_read", 250, 1100) else {
         eprintln!("skipped: no KS or probe artefacts");
         return;
     };
