@@ -160,10 +160,27 @@ code did not change. `rcbench` keeps the normal priority, so its figures stay co
 What it gives without provoking, by the temporary program, normal and +2 in turns under 9-19 % other load: frames that waited over 1 ms 37 in 7 runs against 15 in 6 runs; over 4 ms 3 against 0; the longest
 31.9 ms against 19.8 ms.
 
-**Worst frame under 16 ms in every single run in `accurate`: still not met**, and priority alone cannot meet it: 7.2 ms (the heaviest frame) times 2.5 is 18 ms. The target stays as it is.
+### Ten quiet runs of each mode
 
-**Not shown: ten quiet runs of each mode with the change.** The computer was in use by other programs all evening; no run in two attempts (about 40 minutes) had less than 8 % other load. With
-10-22 % other load, in turns, four runs each:
+2026-12-25, 10:18-10:22 PM Central, the `rcbench` of PR 277 (the Amiga code on `master` has not changed since). The four variants in turns, ten runs each, 2.0-6.4 % other load; all 40 runs
+count, none was left out:
+
+| Median (range) | `accurate` normal | `accurate` raised | `fast` normal | `fast` raised |
+|---|---|---|---|---|
+| Frames a second | 224.5 (223.9-225.6) | 224.4 (219.6-226.2) | 274.7 (273.3-275.7) | 273.3 (270.9-275.2) |
+| Mean frame | 4.45 ms (4.43-4.47) | 4.46 ms (4.42-4.55) | 3.64 ms (3.63-3.66) | 3.66 ms (3.63-3.69) |
+| Worst frame as measured | 12.6 ms (7.3-17.3) | 9.2 ms (8.0-13.9) | 6.4 ms (5.7-8.1) | 6.4 ms (5.2-9.6) |
+| Runs with a frame over 16 ms | 1 of 10 (one frame) | 0 of 10 | 0 of 10 | 0 of 10 |
+| Worst frame, each frame's least time of the ten runs | 6.8 ms | 6.9 ms | 4.8 ms | 4.8 ms |
+
+**Worst frame under 16 ms in every single run: met by this set as the player runs (raised priority), in both modes.** At the normal priority `accurate` missed it in one run (17.3 ms). One run of ten
+against none does not prove that the priority made the difference; the lower median of the worst frame in `accurate` points the same way, and in `fast` there is no difference. It is no
+guarantee on a busy computer: the heaviest frame, 7.2 ms in the earlier set, times 2.5 is 18 ms with the core shared. The runs are faster than the ten of issue 273 (224 frames a second against
+190) with the same machine code; the computer was quieter (2-6 % other load against 5-8 %), and no other reason was looked for.
+
+### Under other load
+
+Before that the computer was in use by other programs all evening. With 10-22 % other load, in turns, four runs each:
 
 | `rcbench` | `accurate` normal | `accurate` raised | `fast` normal | `fast` raised |
 |---|---|---|---|---|
