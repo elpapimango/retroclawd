@@ -1025,10 +1025,12 @@ impl Vic {
         }
         if self.engine.sprites_shifting != 0 || p.sprite_starts != [0; 8] {
             for i in 0..8 {
-                if let Some((color, behind)) = self.shift_sprites(p, i) {
-                    if !border && !(behind && foreground[i]) {
-                        out[i] = palette(color);
-                    }
+                // The registers move on under the border too.
+                if let Some((color, behind)) = self.shift_sprites(p, i)
+                    && !border
+                    && !(behind && foreground[i])
+                {
+                    out[i] = palette(color);
                 }
             }
         }
