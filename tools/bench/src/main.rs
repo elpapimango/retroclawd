@@ -10,7 +10,8 @@
 //! Prints one line of `key=value` pairs: frames, seconds, fps, real-time factor (against the machine's own frame rate),
 //! mean and worst frame time, which frame that was, how many took over 16 ms, and the peak heap in bytes (a counting allocator: the emulator's data, not the process's
 //! working set). With `--oracle` the reference core runs the same media and script and its time is reported for context
-//! only (it includes the harness's per-frame hashing). `--frame-times` writes each frame's milliseconds, one to a line: the work is the same
+//! only (it includes the harness's per-frame hashing). `--raised-priority` runs at the thread priority the player's emulation thread has (Windows).
+//! `--frame-times` writes each frame's milliseconds, one to a line: the work is the same
 //! in every run, so the least time of a frame over several runs is its cost without what else the computer was doing.
 
 use machine::Machine;
@@ -135,6 +136,27 @@ fn cd32_pad(m: &mut amiga::Amiga, mask: u16) {
 }
 
 /// Stops with a message: a file or an option the run needs is missing.
+/// What `host::priority::raise_this_thread` does for the player's emulation thread.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+fn raise_priority() {
+    use windows_sys::Win32::System::Threading::{
+        GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_ABOVE_NORMAL,
+    };
+    // SAFETY: the pseudo handle of the calling thread is always valid.
+    if unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL) } == 0 {
+        fail(format!(
+            "--raised-priority: {}",
+            std::io::Error::last_os_error()
+        ));
+    }
+}
+
+#[cfg(not(windows))]
+fn raise_priority() {
+    fail("--raised-priority works on Windows only".into());
+}
+
 fn fail(message: String) -> ! {
     eprintln!("rcbench: {message}");
     std::process::exit(2);
@@ -149,7 +171,7 @@ fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     if a.len() < 2 {
         eprintln!(
-            "usage: rcbench nes|snes|sms|gg|32x ROM [--frames N] [--input SCRIPT] [--oracle CORE --system-dir DIR] [--frame-times FILE] [--fast]\n       rcbench x68000|x68030 DISK --ipl FILE --cg FILE [--frames N] [--input SCRIPT] [--fast]\n       rcbench cd32 DISC --kickstart FILE --extended FILE [--fast] [the same options]"
+            "usage: rcbench nes|snes|sms|gg|32x ROM [--frames N] [--input SCRIPT] [--oracle CORE --system-dir DIR] [--frame-times FILE] [--fast] [--raised-priority]\n       rcbench x68000|x68030 DISK --ipl FILE --cg FILE [--frames N] [--input SCRIPT] [--fast]\n       rcbench cd32 DISC --kickstart FILE --extended FILE [--fast] [the same options]"
         );
         std::process::exit(2);
     }
@@ -192,6 +214,9 @@ fn main() {
         "cd32" => 7_093_790.0 / 142_102.0,
         _ => 60.0988,
     };
+    if a.iter().any(|x| x == "--raised-priority") {
+        raise_priority();
+    }
     let start = Instant::now();
     match a[0].as_str() {
         "nes" => {

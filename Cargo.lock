@@ -5764,6 +5764,7 @@ dependencies = [
  "sega32x",
  "sms",
  "snes",
+ "windows-sys 0.61.2",
  "x68000",
 ]
 
