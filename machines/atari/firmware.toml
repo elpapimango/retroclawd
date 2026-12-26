@@ -81,4 +81,18 @@ when = { region = "ntsc" }
 machines = ["atari-5200"]
 option = "rom_os"
 label = "Atari 5200 BIOS"
-sha1 = ["6ad7a1e8c9fad486fbec9498cb48bf5bc3adc530", "1d2a3f00109d75d2d79fecb565775eb95b7d04d5"]
+sha1 = ["6ad7a1e8c9fad486fbec9498cb48bf5bc3adc530"]
+
+[[rom]]
+machines = ["atari-7800"]
+option = "rom_bios"
+label = "Atari 7800 BIOS (Europe)"
+when = { bios = "on", tv = "pal" }
+sha1 = ["5a140136a16d1d83e4ff32a19409ca376a8df874"]
+
+[[rom]]
+machines = ["atari-7800"]
+option = "rom_bios"
+label = "Atari 7800 BIOS (USA)"
+when = { bios = "on" }
+sha1 = ["d9d134bb6b36907c615a594cc7688f7bfcef5b43"]

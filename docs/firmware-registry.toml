@@ -818,6 +818,54 @@ machines = ["atari-ste"]
 size = 262144
 
 [[file]]
+family = "atari"
+option = "rom_os"
+label = "Atari 5200 BIOS"
+region = "any"
+role = "preferred"
+name = "atari5200.bin"
+md5 = "281f20ea4320404ec820fb7ec0693b38"
+sha1 = "6ad7a1e8c9fad486fbec9498cb48bf5bc3adc530"
+sha256 = "06b250f18983d058c0f156ce7ee88ae48b6eaf11e6f10f21dccf6ac7ffb6a6af"
+crc32 = "4248d3e3"
+status = "tested"
+retrobios = ""
+machines = ["atari-5200"]
+size = 2048
+
+[[file]]
+family = "atari"
+option = "rom_bios"
+label = "Atari 7800 BIOS (Europe)"
+region = "bios=on, tv=pal"
+role = "preferred"
+name = "atari7800-eu.bin"
+md5 = "397bb566584be7b9764e7a68974c4263"
+sha1 = "5a140136a16d1d83e4ff32a19409ca376a8df874"
+sha256 = "63e1884e27c89d47e968e2c31dd268e17b415be590865739d5b366c76c123c48"
+crc32 = "d5b61170"
+status = "tested"
+retrobios = ""
+machines = ["atari-7800"]
+size = 16384
+
+[[file]]
+family = "atari"
+option = "rom_bios"
+label = "Atari 7800 BIOS (USA)"
+region = "bios=on"
+role = "preferred"
+name = "atari7800-us.bin"
+md5 = "0763f1ffb006ddbe32e52d497ee848ae"
+sha1 = "d9d134bb6b36907c615a594cc7688f7bfcef5b43"
+sha256 = "7d94551defcd8e7b045a34255654d6d169a683f63062d51dee3eedabf2042db0"
+crc32 = "5d13730c"
+status = "tested"
+retrobios = ""
+machines = ["atari-7800"]
+size = 4096
+
+[[file]]
 family = "sega"
 option = "rom_tmss"
 label = "Mega Drive TMSS boot ROM (bios_MD.bin)"

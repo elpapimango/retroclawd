@@ -28,7 +28,7 @@ fn key_names() -> Vec<adapter_api::MachineKeyInfo> {
     keys(&names)
 }
 
-fn text_option(key: &str, choices: &[&str], description: &str) -> MachineOptionInfo {
+pub(crate) fn text_option(key: &str, choices: &[&str], description: &str) -> MachineOptionInfo {
     MachineOptionInfo {
         key: key.to_string(),
         flag: key.to_string(),

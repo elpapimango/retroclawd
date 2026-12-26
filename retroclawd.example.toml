@@ -401,6 +401,25 @@ quit = "ctrl+KC_F12"
 # 3 = { select = "Select", start = "Start", l3 = "Option", r3 = "Option" }
 # 4 = { select = "Select", start = "Start", l3 = "Option", r3 = "Option" }
 
+# [machines.atari-7800.keys]
+# KC_DOWN = "Joy1Down"
+# KC_F2 = "Reset"
+# KC_F3 = "Select"
+# KC_F4 = "Pause"
+# KC_F5 = "LeftDifficulty"
+# KC_F6 = "RightDifficulty"
+# KC_LALT = "Joy1Fire2"
+# KC_LCTL = "Joy1Fire1"
+# KC_LEFT = "Joy1Left"
+# KC_RGHT = "Joy1Right"
+# KC_UP = "Joy1Up"
+
+# [machines.atari-7800.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire1", north = "Joy1Fire2", l1 = "LeftDifficulty", r1 = "RightDifficulty", select = "Select", start = "Pause", l3 = "Reset", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire1", north = "Joy2Fire2", l1 = "LeftDifficulty", r1 = "RightDifficulty", select = "Select", start = "Pause", l3 = "Reset", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+# 3 = { l1 = "LeftDifficulty", r1 = "RightDifficulty", select = "Select", start = "Pause", l3 = "Reset" }
+# 4 = { l1 = "LeftDifficulty", r1 = "RightDifficulty", select = "Select", start = "Pause", l3 = "Reset" }
+
 # [machines.atari-800.keys]
 # KC_F2 = "Start"
 # KC_F3 = "Select"

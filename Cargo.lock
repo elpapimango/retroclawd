@@ -488,6 +488,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "atari-7800"
+version = "0.1.0"
+dependencies = [
+ "atari-2600",
+ "bincode",
+ "maria",
+ "pokey",
+ "rc-machine",
+ "rc-mos6502",
+ "riot-6532",
+ "serde",
+ "sha1",
+ "tia",
+]
+
+[[package]]
 name = "atari-8bit"
 version = "0.1.0"
 dependencies = [
@@ -524,6 +540,7 @@ version = "0.1.0"
 dependencies = [
  "adapter-api",
  "atari-2600",
+ "atari-7800",
  "bincode",
  "build-info",
  "rc-machine",
@@ -4212,6 +4229,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6a1b95cd5421ec55b445b5ae102f5ea0e768de1f82bd3001e11f426c269c3aea"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "maria"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde-big-array",
 ]
 
 [[package]]

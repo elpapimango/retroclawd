@@ -228,11 +228,19 @@ impl FileLoader {
             .filter(|f| !f.is_directory() && f.has_stream())
             .map(|f| (f.name().to_string(), f.size()))
             .collect();
-        let [(name, size)] = files.as_slice() else {
-            return Err(format!(
-                "{source} holds {} files; a 7z archive must hold exactly one",
-                files.len()
-            ));
+        // some 7800 games are stored with and without their header: the headed one says what the cartridge is
+        let mut headed = files
+            .iter()
+            .filter(|(name, _)| name.to_ascii_lowercase().ends_with(".a78"));
+        let (name, size) = match (files.as_slice(), headed.next(), headed.next()) {
+            ([one], ..) => one,
+            (_, Some(one), None) => one,
+            _ => {
+                return Err(format!(
+                    "{source} holds {} files; a 7z archive must hold one",
+                    files.len()
+                ));
+            }
         };
         if *size > MAX_ENTRY_BYTES {
             return Err(format!("{source}: {name} is too large to unpack"));
