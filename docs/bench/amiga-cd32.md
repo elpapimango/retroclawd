@@ -109,7 +109,7 @@ Ten quiet runs of each mode, all with the finished code (4.9-7.7 % other load; t
 The goal for the heaviest frame, about 7.3 ms at its least, is met. **Worst frame under 16 ms in every single run: met in `fast`; still not in `accurate`**, but rarer: a set of ten runs just before
 the last small change had none over in `accurate` (worst 15.5 ms) and one in `fast` (16.7 ms), so 2 of 20 runs and 3 frames of 30 000, against 4 of 10 and 10 of 15 000 before. The usual
 worst frame, near 15 ms, is twice the frame's own cost, as when the core is shared. The frames that are still over took three times their cost or more, which sharing the core
-does not explain; they were not looked into. The target stays as it is.
+does not explain; issue 276, below, found the cause. The target stays as it is.
 
 The other Amigas gained as well (260 frames from power-on, six runs in turns, before the last small change): `amiga-500` -19 to -20 %, `amiga-500plus` -21 %, `amiga-1200` -12 to -17 %
 (time a frame).
@@ -117,6 +117,60 @@ The other Amigas gained as well (260 frames from power-on, six runs in turns, be
 Pictures, sound and the machine's state did not change: 237 cases (86 probe disks on the A500 and the A1200, 57 of them on the A500 Plus, one in `fast` on the A500 and
 the A1200, three CD32 games in both modes) give
 the same hash of every frame's picture and sound and of the saved state at the end as the code before.
+
+## Why a rare frame takes three times its cost (issue 276)
+
+2026-12-25, branch `amiga-276-long-frames`, the same computer, `accurate` unless said. **Two things at once: the processor core is shared, and Windows makes the thread wait.** The first cannot be
+avoided by the emulator and makes a frame at most about 2.5 times as long; everything above that is waiting, which a higher thread priority nearly ends.
+
+Measured with a temporary program (not in the repository) that took the processor's time stamp and core number every 512 instructions, and between frames the thread's processor cycles,
+each hardware thread's idle cycles, page faults, interrupts and every process's cycles. The work is the same in every run, so each slice is compared with its own least time. 13 runs of 1500
+frames, 9-19 % other load:
+
+- 52 frames took more than 2.2 times their least. Their time on the processor was never more than 2.47 times it; the rest was waiting. The longest: 31.9 ms for a frame of 6.7 ms = 16.0 ms on the
+  processor (2.4 times, in 91 % of the slices) and 15.9 ms of waiting.
+- The time on the processor follows how busy the core's other hardware thread is (frames that stayed on one hardware thread):
+
+| Other hardware thread busy | Frames | Median | 95 % below |
+|---|---|---|---|
+| 0-20 % | 13 814 | 1.03 x | 1.17 x |
+| 20-40 % | 741 | 1.21 x | 1.41 x |
+| 40-60 % | 506 | 1.37 x | 1.63 x |
+| 60-80 % | 436 | 1.58 x | 1.87 x |
+| 80-100 % | 1368 | 1.84 x | 2.16 x |
+
+- No page faults in any of the longest frames, and the time was lost over the whole frame and not in one place of the work: it is not an allocation or the disc image.
+- No single program is behind the waiting: in the 17 frames that waited over 2 ms it was mostly Windows Explorer, but others ran too.
+
+Provoked on purpose (the emulation pinned to one hardware thread, endless loops at normal priority beside it, frames 551-850):
+
+| | Median slowdown | Largest | Frames that waited over 1 ms | Frames over 16 ms |
+|---|---|---|---|---|
+| Core shared | 1.97 x | 2.1 x | 0 of 300 | 0 |
+| Another program on the same hardware thread | 2.14 x | 8.7 x | 150 | 150 |
+| Both | 4.18 x | 6.9 x | 218 | 218 |
+| Both, thread priority +2 | 2.00 x | 2.3 x | 0 | 1 |
+| Both, in a second set: +1 / +2 | 1.58 / 1.58 x | 2.3 / 2.3 x | 5 / 4 | 8 / 2 |
+
+(The second set's own base was slower, 8.7 ms a frame against 6.6, so its ratios are lower.)
+
+**Change:** the player's emulation thread runs one step above the normal priority (`host::priority`, Windows only, every machine). It is the smallest step and did nearly as much as two. The machine's
+code did not change. `rcbench` keeps the normal priority, so its figures stay comparable; `--raised-priority` measures as the player runs.
+
+What it gives without provoking, by the temporary program, normal and +2 in turns under 9-19 % other load: frames that waited over 1 ms 37 in 7 runs against 15 in 6 runs; over 4 ms 3 against 0; the longest
+31.9 ms against 19.8 ms.
+
+**Worst frame under 16 ms in every single run in `accurate`: still not met**, and priority alone cannot meet it: 7.2 ms (the heaviest frame) times 2.5 is 18 ms. The target stays as it is.
+
+**Not shown: ten quiet runs of each mode with the change.** The computer was in use by other programs all evening; no run in two attempts (about 40 minutes) had less than 8 % other load. With
+10-22 % other load, in turns, four runs each:
+
+| `rcbench` | `accurate` normal | `accurate` raised | `fast` normal | `fast` raised |
+|---|---|---|---|---|
+| Worst frame, median (range) | 16.4 ms (15.1-21.6) | 15.6 ms (15.1-17.4) | 10.3 ms (9.9-10.6) | 11.1 ms (10.4-11.9) |
+| Runs with a frame over 16 ms | 2 of 4 | 1 of 4 | 0 of 4 | 0 of 4 |
+
+Too few runs under too uneven a load to give the change a figure. One raised run left out for its load (30 %) still had a frame of 30.0 ms; it was not looked into.
 
 ## A slowdown found by this measurement
 

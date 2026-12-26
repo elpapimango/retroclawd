@@ -1490,6 +1490,7 @@ pub fn spawn(
     let join = thread::Builder::new()
         .name("emu".into())
         .spawn(move || {
+            crate::priority::raise_this_thread();
             // the frame's length as the machine reports it; a machine whose frame changes as it runs (a console's video
             // registers) is asked again every tick
             let mut tick_duration = Duration::from_secs_f64(1.0 / machine.frame_rate().hz());
