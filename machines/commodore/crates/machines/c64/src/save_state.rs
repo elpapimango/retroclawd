@@ -47,13 +47,19 @@ struct SaveState {
 }
 
 pub(crate) fn encode(c64: &C64) -> Vec<u8> {
+    let mut cpu = c64.cpu;
+    if c64.bus.pending_nmi {
+        cpu.request_nmi(); // an edge from the last cycle, not handed over yet
+    }
+    let mut vic = c64.bus.vic.clone();
+    vic.draw_pixels();
     let state = SaveState {
-        cpu: c64.cpu,
+        cpu,
         ram: c64.bus.ram.clone(),
         color_ram: c64.bus.color_ram.clone(),
         port_ddr: c64.bus.port_ddr,
         port_data: c64.bus.port_data,
-        vic: c64.bus.vic.clone(),
+        vic,
         cia1: c64.bus.cia1.clone(),
         cia2: c64.bus.cia2.clone(),
         keyboard: c64.bus.keyboard.clone(),
@@ -122,12 +128,7 @@ pub(crate) fn decode(c64: &mut C64, bytes: &[u8]) -> Result<(), String> {
     }
 
     if state.vic.cycle_engine_enabled() != c64.bus.vic.cycle_engine_enabled() {
-        let name = |on: bool| if on { "cycle" } else { "line" };
-        return Err(format!(
-            "save state was made with vic_accuracy={}, this machine runs vic_accuracy={}",
-            name(state.vic.cycle_engine_enabled()),
-            name(c64.bus.vic.cycle_engine_enabled())
-        ));
+        return Err(vic_ii::wrong_accuracy(state.vic.cycle_engine_enabled()));
     }
 
     c64.cpu = state.cpu;

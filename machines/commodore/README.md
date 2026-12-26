@@ -40,13 +40,13 @@ See `vic20.intake.toml`, `vic20.manifest.toml` and `docs/vic20-gaps.md`.
 ## Execution modes
 
 The C64 and C128 Families accept `--execution-mode fast|accurate` (configuration key
-`execution_mode`). Fast is the default and uses the existing line engine:
+`execution_mode`). Accurate is the default (since 2026-12-26). Fast uses the line engine:
 CPU instructions batch raster and peripheral advancement, including approximate
-bad-line cycle stealing. Accurate selects the existing cycle engine: each
+bad-line cycle stealing. Accurate selects the cycle engine: each
 1 MHz 6510/8502 bus access advances the VIC-II/VIC-IIe schedule, including
 mid-line register effects and BA read stalls for bad lines and sprite DMA.
-This changes hardware behavior, not Host pacing. Accurate remains PAL-only;
-requesting it on NTSC is an error.
+This changes hardware behavior, not Host pacing. Both modes run on PAL
+(6569, 63 x 312) and NTSC (6567R8, 65 x 263).
 
 The C128 Z80 and 2 MHz 8502 paths remain instruction-batched and are not stalled
 by BA. The VDC path does not gain additional fidelity from this Option.

@@ -291,15 +291,11 @@ impl C128 {
         }
     }
 
-    /// Chooses line accuracy (default) or the cycle-accurate VIC-II. Cycle
-    /// mode is PAL only and is refused on an NTSC machine.
-    pub fn set_vic_accuracy(&mut self, accuracy: VicAccuracy) -> Result<(), String> {
+    /// Chooses line accuracy or the cycle-accurate VIC-II.
+    pub fn set_vic_accuracy(&mut self, accuracy: VicAccuracy) {
         match accuracy {
             VicAccuracy::Cycle => self.bus.vic.enable_cycle_engine(),
-            VicAccuracy::Line => {
-                self.bus.vic.disable_cycle_engine();
-                Ok(())
-            }
+            VicAccuracy::Line => self.bus.vic.disable_cycle_engine(),
         }
     }
 
@@ -327,20 +323,30 @@ impl C128 {
         let was_64 = self.bus.mmu.c64_mode();
         let was_8502 = self.bus.mmu.cpu_is_8502();
         self.bus.step_cycles = 0;
+        let (irq, nmi);
         if was_8502 && !self.bus.fast {
+            let opcode = self.bus.peek(self.cpu.pc);
+            let stalled = self.bus.stalled_cycles;
             self.bus.in_cpu = true;
             self.cpu.step(&mut self.bus);
             self.bus.in_cpu = false;
+            let cpu_cycles = self.bus.step_cycles - (self.bus.stalled_cycles - stalled) as u32;
+            let poll = self.bus.poll_bit(opcode, cpu_cycles);
+            irq = self.bus.irq_seen & poll != 0;
+            nmi = self.bus.nmi_seen & poll != 0;
         } else {
             let cycles = self.run_cpu();
             for _ in 0..cycles {
                 self.bus.tick_cycle();
             }
+            irq = self.bus.irq_asserted();
+            nmi = self.bus.pending_nmi;
         }
-        if std::mem::take(&mut self.bus.pending_irq) {
+        if irq {
             self.request_irq();
         }
-        if std::mem::take(&mut self.bus.pending_nmi) {
+        if nmi {
+            self.bus.pending_nmi = false;
             self.request_nmi();
         }
         let cycles = self.bus.step_cycles;
@@ -364,22 +370,20 @@ impl C128 {
             return 0;
         }
         let vic = self.bus.vic.tick(cycles);
-        if vic.raster_irq {
-            self.request_irq();
-        }
         if let Some(line) = vic.entered_line {
             let base = self.bus.vic_bank_base();
             let color_bank = self.bus.vic_color_bank();
             let bus = &mut self.bus;
             let chargen = bus.chargen_4k().to_vec();
-            if bus.vic.scan_sprite_collisions(
+            bus.vic.scan_sprite_collisions(
                 line,
                 &bus.ram[base..base + 0x4000],
                 &chargen,
                 &bus.color_ram[color_bank..color_bank + 0x400],
-            ) {
-                self.request_irq();
-            }
+            );
+        }
+        if self.bus.vic.irq_line_asserted() {
+            self.request_irq();
         }
         let total = cycles + vic.stolen_cycles;
         if self.bus.cia1.tick(total as u8) {

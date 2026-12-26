@@ -138,9 +138,11 @@ pub struct C128Bus {
     /// low. The debugger's and the loader's own `read`/`write` calls never
     /// tick the clock.
     pub(crate) in_cpu: bool,
-    /// Interrupt requests raised by a peripheral in the middle of an
-    /// instruction; `C128::step` hands them to the CPU afterwards.
-    pub(crate) pending_irq: bool,
+    /// What the interrupt inputs were at the start of the last CPU cycles, the latest in bit 0 (cycle mode). The 8502 polls
+    /// them in the second to last cycle of an instruction, so a request that comes in the last one waits for the next.
+    pub(crate) irq_seen: u8,
+    pub(crate) nmi_seen: u8,
+    /// An NMI edge the CPU has not taken yet.
     pub(crate) pending_nmi: bool,
     /// Clock cycles run since the current `C128::step` began (the CPU's plus
     /// the ones it spent stalled by BA).
@@ -195,7 +197,8 @@ impl C128Bus {
             cia2_nmi_active: false,
             vdc: vdc8563::Vdc::new(true),
             in_cpu: false,
-            pending_irq: false,
+            irq_seen: 0,
+            nmi_seen: 0,
             pending_nmi: false,
             step_cycles: 0,
             stalled_cycles: 0,
@@ -277,10 +280,25 @@ impl C128Bus {
         self.vic.cycle_engine_enabled()
     }
 
+    /// The level on the CPU's interrupt input: the VIC-II's and CIA1's outputs, wired together.
+    pub(crate) fn irq_asserted(&self) -> bool {
+        self.vic.irq_line_asserted() || self.cia1.interrupt_asserted()
+    }
+
+    /// Which bit of `irq_seen` / `nmi_seen` an instruction with this opcode polled. A branch that is taken without leaving its
+    /// page has a third cycle but no second poll: it goes by the first.
+    pub(crate) fn poll_bit(&self, opcode: u8, cpu_cycles: u32) -> u8 {
+        if opcode & 0x1F == 0x10 && cpu_cycles == 3 {
+            2
+        } else {
+            1
+        }
+    }
+
     /// One clock cycle of everything that runs beside the CPU in cycle mode:
     /// the VIC-II (which owns the raster and the bus arbitration), both
-    /// CIAs, the SID and the VDC. Interrupt requests are parked in
-    /// `pending_irq`/`pending_nmi`.
+    /// CIAs, the SID and the VDC. The interrupt lines are kept in
+    /// `irq_seen`/`nmi_seen`.
     pub(crate) fn tick_cycle(&mut self) {
         let base = self.vic_bank_base();
         let color_bank = self.vic_color_bank();
@@ -299,23 +317,16 @@ impl C128Bus {
             };
             self.vic.cycle(&view)
         };
-        if result.raster_irq {
-            self.pending_irq = true;
-        }
         // Sprite collisions stay a per-line scan, as on the C64.
-        if let Some(line) = result.entered_line
-            && self.vic.scan_sprite_collisions(
+        if let Some(line) = result.entered_line {
+            self.vic.scan_sprite_collisions(
                 line,
                 &self.ram[base..base + 0x4000],
                 chargen,
                 &self.color_ram[color_bank..color_bank + 0x400],
-            )
-        {
-            self.pending_irq = true;
+            );
         }
-        if self.cia1.tick(1) {
-            self.pending_irq = true;
-        }
+        self.cia1.tick(1);
         let cia2_level = self.cia2.tick(1);
         if self.cia2_nmi_edge(cia2_level) {
             self.pending_nmi = true;
@@ -329,8 +340,13 @@ impl C128Bus {
     /// is a read while BA is low, keep running cycles until BA rises -- RDY
     /// halts the CPU on a read, never on a write.
     fn cpu_cycle(&mut self, write: bool) {
+        self.irq_seen = self.irq_seen << 1 | u8::from(self.irq_asserted());
+        self.nmi_seen = self.nmi_seen << 1 | u8::from(self.pending_nmi);
         self.tick_cycle();
         while !write && self.vic.ba_low() {
+            // A held 8502 goes on looking at its interrupt inputs, so the read counts from its last repeat.
+            self.irq_seen = self.irq_seen & !1 | u8::from(self.irq_asserted());
+            self.nmi_seen = self.nmi_seen & !1 | u8::from(self.pending_nmi);
             self.stalled_cycles += 1;
             self.tick_cycle();
         }
@@ -757,9 +773,13 @@ impl vic_ii::VicMemory for VicView<'_> {
 impl Bus for C128Bus {
     // Whichever CPU the MMU's mode register selects drives the bus, so one
     // type serves both maps.
-    fn dummy_cycle(&mut self, _addr: u16, write: bool, _value: u8) {
-        if self.in_cpu {
-            self.cpu_cycle(write);
+    /// A read-modify-write instruction writes the old value back before the new one. Chips see that write: `ASL $D019`
+    /// acknowledges the raster interrupt with it.
+    fn dummy_cycle(&mut self, addr: u16, write: bool, value: u8) {
+        if write {
+            self.write(addr, value);
+        } else if self.in_cpu {
+            self.cpu_cycle(false);
         }
     }
 

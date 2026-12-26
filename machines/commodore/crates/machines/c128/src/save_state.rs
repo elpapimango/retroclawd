@@ -33,15 +33,21 @@ struct SaveState {
 
 pub(crate) fn encode(m: &C128) -> Vec<u8> {
     let b = &m.bus;
+    let mut cpu = m.cpu;
+    if b.pending_nmi {
+        cpu.request_nmi(); // an edge from the last cycle, not handed over yet
+    }
+    let mut vic = b.vic.clone();
+    vic.draw_pixels();
     let state = SaveState {
-        cpu: m.cpu,
+        cpu,
         z80: m.z80,
         ram: b.ram.clone(),
         color_ram: b.color_ram.clone(),
         port_ddr: b.port_ddr,
         port_data: b.port_data,
         mmu: b.mmu.clone(),
-        vic: b.vic.clone(),
+        vic,
         cia1: b.cia1.clone(),
         cia2: b.cia2.clone(),
         sid: b.sid.clone(),
@@ -89,7 +95,7 @@ pub(crate) fn decode(m: &mut C128, bytes: &[u8]) -> Result<(), String> {
         return Err("save state RAM size mismatch".to_string());
     }
     if s.vic.cycle_engine_enabled() != m.bus.vic.cycle_engine_enabled() {
-        return Err("save state was made with a different vic_accuracy".to_string());
+        return Err(vic_ii::wrong_accuracy(s.vic.cycle_engine_enabled()));
     }
     m.cpu = s.cpu;
     m.z80 = s.z80;

@@ -23,7 +23,7 @@ fn machine(accuracy: VicAccuracy) -> Option<C64> {
         rom("chargen-901225-01.bin")?,
     )
     .ok()?;
-    c64.set_vic_accuracy(accuracy).unwrap();
+    c64.set_vic_accuracy(accuracy);
     Some(c64)
 }
 

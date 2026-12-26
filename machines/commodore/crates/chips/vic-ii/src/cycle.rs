@@ -1,4 +1,4 @@
-//! Cycle-accurate VIC-II engine (PAL 6569, 63 cycles x 312 lines).
+//! Cycle-accurate VIC-II engine (PAL 6569, 63 cycles x 312 lines; NTSC 6567R8, 65 x 263).
 //!
 //! The default model (`Vic::tick`) is line accurate: it advances a raster
 //! counter by whole instructions and charges a flat 40-cycle steal per bad
@@ -21,26 +21,21 @@
 //! for all five modes with XSCROLL, the eight sprite shifters with priority
 //! and expansion, and the border unit's two flip flops with CSEL/RSEL
 //! comparisons) into a 384x264 frame ([`Vic::cycle_frame`]), so a register
-//! write in the middle of a line changes the picture from the next
-//! character cell on -- border opening, split screens, FLD and sprite
+//! write in the middle of a line changes the picture where it does on the chip
+//! (`Pixels`) -- border opening, split screens, FLD and sprite
 //! multiplexing show up as they do on a monitor.
 //!
 //! Known simplifications, stated so they are not mistaken for hardware
 //! facts: the c-accesses of a bad line that starts after cycle 15 read the
 //! right data here (real silicon reads whatever the CPU left on the bus for
-//! the first few); a register write takes effect at the next 8-pixel cell
-//! (real colour/mode switches land a pixel or two into the cell, which some
-//! demo effects exploit); sprite pixels wrap at the 504-pixel line but the
+//! the first few); a sprite whose X expansion changes while it is drawn is not shifted out as
+//! the chip does it; sprite pixels wrap at the end of the line but the
 //! sprite-versus-sprite/background collision flags stay the per-line scan
-//! (`Vic::scan_sprite_collisions`); NTSC (65-cycle) schedules are not
-//! implemented. Sprite crunch falls out of the real flip flop rules: MCBASE is a
+//! (`Vic::scan_sprite_collisions`). Sprite crunch falls out of the real flip flop rules: MCBASE is a
 //! 6-bit counter, the Y-expansion flip flop is held set while MxYE is clear and
 //! a write that clears MxYE sets it for good (`Vic::write`), so clearing the
-//! bit around cycles 15/16 advances a row that should have repeated. The vertical border flip flop is also set
-//! when the frame wraps (the comparisons alone would leave it clear after an
-//! opened bottom border and so open the next frame's top border as well); that
-//! is the one rule here that comes from how demos behave, not from the
-//! article.
+//! bit around cycles 15/16 advances a row that should have repeated. Only the comparisons change the vertical
+//! border flip flop, so a bottom border that was opened leaves the top of the next frame open as well.
 
 use super::{
     BMM_BIT, DEN_BIT, ECM_BIT, FIRST_DMA_LINE, IRQ_RASTER, LAST_DMA_LINE, MCM_BIT, PALETTE,
@@ -50,9 +45,42 @@ use super::{
     REG_SPRITE_Y_EXPAND, SPRITE_COUNT, SPRITE_POINTER_OFFSET, Vic,
 };
 
-/// Cycles per PAL raster line, and the schedule's first/last cycles of the
-/// phases below (Bauer's numbering, 1-based).
-const LINE_CYCLES: u32 = 63;
+/// What differs between the chips: everything after the display window of a line, and the number of lines. The numbers
+/// below count cycles as Bauer does, from 1.
+struct Schedule {
+    line_cycles: u32,
+    lines: u32,
+    /// The first of the two cycles that check whether a sprite's DMA starts.
+    sprite_dma_check: u32,
+    /// Sprite MC <- MCBASE and display-on check.
+    sprite_display_check: u32,
+    /// The cycle in which each sprite's pointer is fetched (p-access); the
+    /// three data bytes follow in phi2 of that cycle and both phases of the next.
+    sprite_p: [u32; SPRITE_COUNT],
+    /// Sprite X positions in a line.
+    line_pixels: u32,
+}
+
+const PAL: Schedule = Schedule {
+    line_cycles: 63,
+    lines: 312,
+    sprite_dma_check: 55,
+    sprite_display_check: 58,
+    sprite_p: [58, 60, 62, 1, 3, 5, 7, 9],
+    line_pixels: 504,
+};
+
+/// One of the two extra cycles comes before sprite 0's fetch and one after sprite 7's. The raster X counter repeats eight positions in the blanked part, so a
+/// line of 520 pixels has 512 positions.
+const NTSC: Schedule = Schedule {
+    line_cycles: 65,
+    lines: 263,
+    sprite_dma_check: 56,
+    sprite_display_check: 59,
+    sprite_p: [59, 61, 63, 65, 2, 4, 6, 8],
+    line_pixels: 512,
+};
+
 /// BA goes low for a bad line no earlier than this cycle...
 const BA_CHAR_FIRST: u32 = 12;
 /// ...the first c-access can be done in this cycle (BA + 3, never earlier)...
@@ -62,21 +90,15 @@ const C_ACCESS_LAST: u32 = 54;
 /// g-accesses run in the first phase of cycles 16-55.
 const G_ACCESS_FIRST: u32 = 16;
 const G_ACCESS_LAST: u32 = 55;
+/// The cycle that displays column 39.
+const LAST_COLUMN_CYCLE: u32 = 56;
 /// VC <- VCBASE, VMLI <- 0 (and RC <- 0 on a bad line).
 const VC_LOAD_CYCLE: u32 = 14;
-/// The two cycles that check whether a sprite's DMA starts.
-const SPRITE_DMA_CHECK_FIRST: u32 = 55;
-const SPRITE_DMA_CHECK_LAST: u32 = 56;
-/// Sprite MC <- MCBASE and display-on check.
-const SPRITE_DISPLAY_CHECK: u32 = 58;
 /// RC == 7 check / VCBASE <- VC.
 const RC_CHECK_CYCLE: u32 = 58;
 /// MCBASE += 2 / += 1 (Y-expansion flip flop set).
 const MCBASE_ADVANCE_A: u32 = 15;
 const MCBASE_ADVANCE_B: u32 = 16;
-/// The cycle in which each sprite's pointer is fetched (p-access); the
-/// three data bytes follow in phi2 of that cycle and both phases of the next.
-const SPRITE_P_CYCLE: [u32; SPRITE_COUNT] = [58, 60, 62, 1, 3, 5, 7, 9];
 /// Cycles of BA warning before a sprite's first s-access.
 const BA_WARNING: i32 = 3;
 const CHAR_COLUMNS: usize = 40;
@@ -86,8 +108,6 @@ pub const FRAME_WIDTH: usize = 384;
 pub const FRAME_HEIGHT: usize = 264;
 /// Raster line shown in the frame's first row (display starts at line 51).
 const FRAME_FIRST_LINE: u32 = 19;
-/// Pixels in a PAL raster line.
-const LINE_PIXELS: u32 = 504;
 /// Cycles that cover the frame's columns (x = 496..503 then 0..375).
 const VISIBLE_FIRST_CYCLE: u32 = 13;
 const VISIBLE_LAST_CYCLE: u32 = 60;
@@ -113,6 +133,49 @@ struct Cell {
     g: u8,
     m: u8,
     c: u8,
+}
+
+/// The registers `$D020-$D02E`, the colours.
+const COLOR_REGISTERS: usize = 15;
+
+/// What one pixel shows, before the display mode and the colour registers are applied.
+#[derive(Debug, Clone, Copy, Default)]
+struct Pixel {
+    cell: Cell,
+    /// Pixels of `cell` already shifted out; from 8 on the register is empty and shifts out zeros.
+    bit: u8,
+    /// The colour of the sprite pixel here and whether it is behind the foreground.
+    sprite: Option<(Color, bool)>,
+}
+
+/// A colour: fixed by the cell, or that of a colour register (an index into `$D020-$D02E`).
+#[derive(Debug, Clone, Copy)]
+enum Color {
+    Fixed(u8),
+    Register(u8),
+}
+
+/// The eight pixels of the cycle just run. They are drawn when the next one starts, because a register the CPU writes in a
+/// cycle still changes that cycle's own pixels: a colour from pixel 1; ECM and BMM from pixel 4 when set and
+/// from pixel 6 when cleared; MCM from pixel 4, but the graphics are taken two bits at a time until pixel 6 when it is cleared
+/// (a pair begun is finished) and from pixel 7 when it is set; CSEL at the 38-column border's edges, which are at pixel 7. XSCROLL and the
+/// sprite registers count from the next cycle. Measured in VICE 3.10 (x64sc, 6569) as a black box, with a program that
+/// writes each register in 25 successive cycles.
+#[derive(Debug, Clone, Copy, Default)]
+struct Pixels {
+    /// There are pixels to draw.
+    waiting: bool,
+    line: u32,
+    /// Raster position of pixel 0.
+    x: u32,
+    /// Where pixel 0 goes in the frame; `None` if the line is not visible.
+    row: Option<usize>,
+    column: usize,
+    pixels: [Pixel; 8],
+    /// `$D011`, `$D016` and the colour registers before the write.
+    control1: u8,
+    control2: u8,
+    colors: [u8; COLOR_REGISTERS],
 }
 
 /// The engine's internal state (serialised with the chip).
@@ -148,11 +211,11 @@ pub(crate) struct CycleEngine {
     ba: bool,
 
     /// Graphics sequencer: the cell fetched in the cycle just run (displayed
-    /// from the next cycle), the one being displayed and the one before it
-    /// (its tail shows through when XSCROLL shifts the picture right).
+    /// from the next cycle), the one that is loaded in this cycle at pixel
+    /// XSCROLL, and the one in the shift register.
     cell_pending: Cell,
     cell_cur: Cell,
-    cell_prev: Cell,
+    cell_shift: Cell,
     /// Border unit flip flops.
     border_main: bool,
     border_vertical: bool,
@@ -164,6 +227,20 @@ pub(crate) struct CycleEngine {
     /// transient, so not part of a save state.
     #[serde(skip)]
     frame_building: Vec<u8>,
+    /// Pixels shifted out since the shift register was loaded.
+    #[serde(skip)]
+    shifted: u8,
+    /// The two bits the shift register put out last.
+    #[serde(skip)]
+    pair: u8,
+    /// The next multicolor pixel repeats `pair`.
+    #[serde(skip)]
+    pair_shown: bool,
+    #[serde(skip)]
+    pixels: Pixels,
+    /// `$D011` before the CPU write of the previous cycle: a g-access still sees a BMM bit that was just cleared.
+    #[serde(skip)]
+    control1_before: u8,
     #[serde(skip)]
     frame_complete: Vec<u8>,
 }
@@ -187,6 +264,68 @@ impl CycleEngine {
     }
 }
 
+/// The colour and the foreground flag (does a sprite behind the background
+/// hide here?) of a graphics pixel in the display mode of `ctl1` / `ctl2`
+/// (Bauer 3.7.3). `pair`: the two bits of a multicolor pixel; a hires pixel is 2 or 0.
+fn graphics_pixel(ctl1: u8, ctl2: u8, cell: Cell, pair: u8) -> (Color, bool) {
+    let one = pair & 2 != 0;
+    let multicolor = ctl2 & MCM_BIT != 0;
+    let bg = |n: usize| Color::Register((REG_BACKGROUND_COLOR0 - REG_BORDER_COLOR + n) as u8);
+    match (ctl1 & ECM_BIT != 0, ctl1 & BMM_BIT != 0, multicolor) {
+        (false, false, false) => {
+            if one {
+                (Color::Fixed(cell.c), true)
+            } else {
+                (bg(0), false)
+            }
+        }
+        (false, false, true) => {
+            if cell.c & 8 == 0 {
+                if one {
+                    (Color::Fixed(cell.c), true)
+                } else {
+                    (bg(0), false)
+                }
+            } else {
+                match pair {
+                    0 => (bg(0), false),
+                    1 => (bg(1), false),
+                    2 => (bg(2), true),
+                    _ => (Color::Fixed(cell.c & 7), true),
+                }
+            }
+        }
+        (true, false, false) => {
+            if one {
+                (Color::Fixed(cell.c), true)
+            } else {
+                (bg(usize::from(cell.m >> 6)), false)
+            }
+        }
+        (false, true, false) => {
+            if one {
+                (Color::Fixed(cell.m >> 4), true)
+            } else {
+                (Color::Fixed(cell.m & 0x0F), false)
+            }
+        }
+        (false, true, true) => match pair {
+            0 => (bg(0), false),
+            1 => (Color::Fixed(cell.m >> 4), false),
+            2 => (Color::Fixed(cell.m & 0x0F), true),
+            _ => (Color::Fixed(cell.c), true),
+        },
+        // ECM together with BMM: the chip shows black.
+        _ => (Color::Fixed(0), one),
+    }
+}
+
+/// The picture row a raster line is drawn in.
+fn frame_row(schedule: &Schedule, line: u32) -> Option<usize> {
+    let row = ((line + schedule.lines - FRAME_FIRST_LINE) % schedule.lines) as usize;
+    (row < FRAME_HEIGHT).then_some(row)
+}
+
 /// What one [`Vic::cycle`] call reports.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CycleResult {
@@ -200,16 +339,9 @@ pub struct CycleResult {
 }
 
 impl Vic {
-    /// Switches the chip to the cycle engine. PAL only (the 65-cycle NTSC
-    /// schedule is not implemented). The next [`Vic::cycle`] runs the cycle
+    /// Switches the chip to the cycle engine. The next [`Vic::cycle`] runs the cycle
     /// the raster position currently points at.
-    pub fn enable_cycle_engine(&mut self) -> Result<(), String> {
-        if self.ntsc {
-            return Err(
-                "the cycle-accurate VIC-II implements the PAL 6569 only; use --region pal"
-                    .to_string(),
-            );
-        }
+    pub fn enable_cycle_engine(&mut self) {
         if !self.engine.enabled {
             self.engine.enabled = true;
             self.engine.reset_buffers();
@@ -218,7 +350,10 @@ impl Vic {
             let frame = self.cycles_per_frame();
             self.frame_cycle = (self.frame_cycle + frame - 1) % frame;
         }
-        Ok(())
+    }
+
+    fn schedule(&self) -> &'static Schedule {
+        if self.ntsc { &NTSC } else { &PAL }
     }
 
     /// Back to the per-instruction model.
@@ -254,9 +389,9 @@ impl Vic {
         self.engine.ba
     }
 
-    /// The cycle (1-63) of the line the chip is in.
+    /// The cycle (from 1) of the line the chip is in.
     pub fn line_cycle(&self) -> u32 {
-        self.frame_cycle % LINE_CYCLES + 1
+        self.frame_cycle % self.schedule().line_cycles + 1
     }
 
     /// The 40 character codes and colour nibbles of the current video matrix
@@ -316,8 +451,9 @@ impl Vic {
         debug_assert!(self.engine.enabled, "enable_cycle_engine first");
         let frame = self.cycles_per_frame();
         self.frame_cycle = (self.frame_cycle + 1) % frame;
-        let line = self.frame_cycle / LINE_CYCLES;
-        let cyc = self.frame_cycle % LINE_CYCLES + 1;
+        let line_cycles = self.schedule().line_cycles;
+        let line = self.frame_cycle / line_cycles;
+        let cyc = self.frame_cycle % line_cycles + 1;
 
         let mut result = CycleResult::default();
 
@@ -391,7 +527,9 @@ impl Vic {
             let ecm = self.registers[REG_CONTROL1] & ECM_BIT != 0;
             if self.engine.display {
                 let column = usize::from(self.engine.vmli).min(CHAR_COLUMNS - 1);
-                let addr = if self.registers[REG_CONTROL1] & BMM_BIT != 0 {
+                let addr = if (self.registers[REG_CONTROL1] | self.engine.control1_before) & BMM_BIT
+                    != 0
+                {
                     let a = self.bitmap_base() as u16
                         | ((self.engine.vc & 0x3FF) << 3)
                         | u16::from(self.engine.rc);
@@ -448,6 +586,7 @@ impl Vic {
         let enabled = self.registers[REG_SPRITE_ENABLE];
         let y_expand = self.registers[REG_SPRITE_Y_EXPAND];
         let line_low = (line & 0xFF) as u8;
+        let schedule = self.schedule();
 
         // The flip flop reads as set for any sprite that is not Y-expanded.
         let ff = self.engine.expansion_ff | !y_expand;
@@ -469,12 +608,12 @@ impl Vic {
                 }
             }
         }
-        if cyc == SPRITE_DMA_CHECK_FIRST {
+        if cyc == schedule.sprite_dma_check {
             // The flip flop is held set for sprites that are not Y-expanded
             // and toggles for those that are.
             self.engine.expansion_ff = (self.engine.expansion_ff ^ y_expand) | !y_expand;
         }
-        if cyc == SPRITE_DMA_CHECK_FIRST || cyc == SPRITE_DMA_CHECK_LAST {
+        if cyc == schedule.sprite_dma_check || cyc == schedule.sprite_dma_check + 1 {
             for n in 0..SPRITE_COUNT {
                 let bit = 1u8 << n;
                 if enabled & bit != 0
@@ -489,7 +628,7 @@ impl Vic {
                 }
             }
         }
-        if cyc == SPRITE_DISPLAY_CHECK {
+        if cyc == schedule.sprite_display_check {
             for n in 0..SPRITE_COUNT {
                 let bit = 1u8 << n;
                 self.engine.mc[n] = self.engine.mcbase[n];
@@ -503,8 +642,8 @@ impl Vic {
         }
 
         let vm = self.video_matrix_base() as u16;
-        for (n, &p) in SPRITE_P_CYCLE.iter().enumerate() {
-            let next = p % LINE_CYCLES + 1;
+        for (n, &p) in schedule.sprite_p.iter().enumerate() {
+            let next = p % schedule.line_cycles + 1;
             if cyc == p {
                 // p-access: always done, DMA or not.
                 self.engine.pointer[n] =
@@ -545,43 +684,58 @@ impl Vic {
         if !(G_ACCESS_FIRST..=G_ACCESS_LAST).contains(&cyc) {
             let ecm = self.registers[REG_CONTROL1] & ECM_BIT != 0;
             let g = mem.vic_read(if ecm { IDLE_ADDRESS_ECM } else { IDLE_ADDRESS });
-            self.engine.cell_pending = Cell { g, m: 0, c: 0 };
+            self.engine.cell_pending = if cyc == G_ACCESS_FIRST - 1 && self.engine.display {
+                // XSCROLL shows some of this one before column 0: empty, with the colors last fetched.
+                Cell {
+                    g: 0,
+                    m: self.engine.matrix[CHAR_COLUMNS - 1],
+                    c: self.engine.colors[CHAR_COLUMNS - 1],
+                }
+            } else {
+                Cell { g, m: 0, c: 0 }
+            };
         }
-        if cyc == LINE_CYCLES {
+        let schedule = self.schedule();
+        if cyc == schedule.line_cycles {
             let next = line + 1;
             let rsel = self.registers[REG_CONTROL1] & 0x08 != 0;
             let (top, bottom) = if rsel { (51, 251) } else { (55, 247) };
-            if next == bottom || next >= 312 {
-                // `next >= 312`: the frame wraps with the border closed, so a
-                // bottom border that was opened does not leave the next
-                // frame's top open too (an assumption, see the module docs:
-                // the compare logic alone would leave the flip flop clear).
+            // Nothing closes the border when the frame wraps: a bottom border that was opened leaves the next frame's top
+            // open too, until a comparison with the bottom line succeeds (checked against VICE 3.10).
+            if next == bottom {
                 self.engine.border_vertical = true;
             }
             if next == top && self.registers[REG_CONTROL1] & DEN_BIT != 0 {
                 self.engine.border_vertical = false;
             }
-            if line == FRAME_FIRST_LINE + FRAME_HEIGHT as u32 - 1 {
+            // The picture's last line; an NTSC picture runs on into the first lines of the next frame, and one row is left
+            // over, which repeats the one above.
+            let rows = FRAME_HEIGHT.min(schedule.lines as usize);
+            if frame_row(schedule, line) == Some(rows - 1) {
                 let e = &mut self.engine;
                 if e.frame_building.len() == FRAME_WIDTH * FRAME_HEIGHT {
+                    if rows < FRAME_HEIGHT {
+                        let last = (rows - 1) * FRAME_WIDTH;
+                        e.frame_building
+                            .copy_within(last..last + FRAME_WIDTH, rows * FRAME_WIDTH);
+                    }
                     std::mem::swap(&mut e.frame_building, &mut e.frame_complete);
                 }
             }
         }
     }
 
-    /// The eight pixels of this cycle: border flip flops, graphics, sprites.
+    /// The eight pixels of this cycle: graphics and sprites (`draw_pixels` adds the border).
     fn run_sequencer(&mut self, cyc: u32, line: u32) {
+        self.draw_pixels();
         {
             let e = &mut self.engine;
-            e.cell_prev = e.cell_cur;
             e.cell_cur = e.cell_pending;
             if cyc == 1 {
                 // Sprites 0-2 fetched their row at the end of the previous
                 // line; the rest fetch in cycles 1-10 below.
                 e.line_sprite_display = e.sprite_display;
-                let head: Vec<u8> = e.sprite_data[..9].to_vec();
-                e.sprite_row[..9].copy_from_slice(&head);
+                e.sprite_row[..9].copy_from_slice(&e.sprite_data[..9]);
             }
             if e.frame_building.len() != FRAME_WIDTH * FRAME_HEIGHT {
                 e.frame_building = vec![0; FRAME_WIDTH * FRAME_HEIGHT];
@@ -593,125 +747,147 @@ impl Vic {
 
         let ctl1 = self.registers[REG_CONTROL1];
         let ctl2 = self.registers[REG_CONTROL2];
-        let csel = ctl2 & 0x08 != 0;
-        let (left, right) = if csel { (24, 344) } else { (31, 335) };
-        let rsel = ctl1 & 0x08 != 0;
-        let (top, bottom) = if rsel { (51, 251) } else { (55, 247) };
-        let den = ctl1 & DEN_BIT != 0;
-        let xscroll = i32::from(ctl2 & 7);
-        let border_color = self.registers[REG_BORDER_COLOR] & 0x0F;
-        let row = line.checked_sub(FRAME_FIRST_LINE).map(|r| r as usize);
-        let row = row.filter(|&r| r < FRAME_HEIGHT);
+        self.engine.control1_before = self.engine.pixels.control1;
+        // The last column still takes the XSCROLL of the column before it.
+        let xscroll = u32::from(
+            7 & if cyc == LAST_COLUMN_CYCLE {
+                self.engine.pixels.control2
+            } else {
+                ctl2
+            },
+        );
 
-        let x_start = ((cyc + 49) % LINE_CYCLES) * 8;
-        let (cur, prev) = (self.engine.cell_cur, self.engine.cell_prev);
+        // Cycle 14 starts at X = 0.
+        let schedule = self.schedule();
+        let x_start = if cyc < 14 {
+            schedule.line_pixels - 8
+        } else {
+            (cyc - 14) * 8
+        };
         let sprites = self.engine.line_sprite_display;
+        let mut pixels = Pixels {
+            waiting: true,
+            line,
+            x: x_start,
+            row: frame_row(schedule, line),
+            column: (cyc - VISIBLE_FIRST_CYCLE) as usize * 8,
+            control1: ctl1,
+            control2: ctl2,
+            ..Pixels::default()
+        };
+        pixels
+            .colors
+            .copy_from_slice(&self.registers[REG_BORDER_COLOR..REG_BORDER_COLOR + COLOR_REGISTERS]);
 
         for i in 0..8u32 {
             let x = x_start + i;
+            if i == xscroll {
+                self.engine.cell_shift = self.engine.cell_cur;
+                self.engine.shifted = 0;
+            }
+            let bit = self.engine.shifted;
+            self.engine.shifted = bit.saturating_add(1);
+            pixels.pixels[i as usize] = Pixel {
+                cell: self.engine.cell_shift,
+                bit,
+                sprite: if sprites != 0 && pixels.row.is_some() {
+                    self.sprite_pixel(sprites, x)
+                } else {
+                    None
+                },
+            };
+        }
+        self.engine.pixels = pixels;
+    }
+
+    /// Draws the pixels of the cycle before this one, now that its CPU write is done. A save state calls this too: the
+    /// waiting pixels are not part of it, but the border flip flops they may change are.
+    pub fn draw_pixels(&mut self) {
+        if !std::mem::take(&mut self.engine.pixels.waiting) {
+            return;
+        }
+        let p = self.engine.pixels;
+        let (now1, now2) = (self.registers[REG_CONTROL1], self.registers[REG_CONTROL2]);
+        let mut colors = p.colors;
+        let (mut control1, mut control2) = (p.control1, p.control2);
+        let rsel = p.control1 & 0x08 != 0;
+        let (top, bottom) = if rsel { (51, 251) } else { (55, 247) };
+        for (i, pixel) in p.pixels.iter().enumerate() {
+            match i {
+                1 => colors.copy_from_slice(
+                    &self.registers[REG_BORDER_COLOR..REG_BORDER_COLOR + COLOR_REGISTERS],
+                ),
+                4 => (control1, control2) = (control1 | now1, now2),
+                6 => control1 = now1,
+                _ => {}
+            }
+            // The shift register's output: two bits every other pixel in multicolor, else one bit.
+            if pixel.bit == 0 {
+                self.engine.pair_shown = false;
+            }
+            let second_half = self.engine.pair_shown;
+            let mcm = match i {
+                0..=5 => p.control2 & MCM_BIT != 0,
+                6 => p.control2 & MCM_BIT != 0 && (now2 & MCM_BIT != 0 || second_half),
+                _ => now2 & MCM_BIT != 0,
+            };
+            let multicolor = mcm && (control1 & BMM_BIT != 0 || pixel.cell.c & 8 != 0);
+            let bits = pixel.cell.g.checked_shl(pixel.bit.into()).unwrap_or(0) >> 6;
+            if !multicolor {
+                self.engine.pair = bits & 2;
+            } else if !second_half {
+                self.engine.pair = bits;
+            }
+            // The pairs go on being counted under a hires cell; with MCM off they stand still, so multicolor starts by
+            // repeating a pixel.
+            self.engine.pair_shown = !mcm || !second_half;
             // Border unit (Bauer 3.9, items 1, 4, 5, 6).
+            let csel = if i == 0 { p.control2 } else { now2 } & 0x08 != 0;
+            let (left, right) = if csel { (24, 344) } else { (31, 335) };
+            let x = p.x + i as u32;
             if x == right {
                 self.engine.border_main = true;
             }
             if x == left {
-                if line == bottom {
+                if p.line == bottom {
                     self.engine.border_vertical = true;
-                } else if line == top && den {
+                } else if p.line == top && p.control1 & DEN_BIT != 0 {
                     self.engine.border_vertical = false;
                 }
                 if !self.engine.border_vertical {
                     self.engine.border_main = false;
                 }
             }
-            let Some(row) = row else { continue };
-            let column = if x >= 496 {
-                (x - 496) as usize
-            } else if x <= 375 {
-                (x + 8) as usize
-            } else {
+            let Some(row) = p.row else {
                 continue;
             };
-
             let color = if self.engine.border_main {
-                border_color
+                Color::Register(0)
             } else {
-                let j = i as i32 - xscroll;
-                let (cell, bit) = if j >= 0 {
-                    (cur, j as usize)
-                } else {
-                    (prev, (j + 8) as usize)
-                };
-                let (mut color, foreground) = self.graphics_pixel(cell, bit);
-                if sprites != 0
-                    && let Some((sprite_color, behind)) = self.sprite_pixel(sprites, x)
-                    && !(behind && foreground)
-                {
-                    color = sprite_color;
+                match (
+                    pixel.sprite,
+                    graphics_pixel(control1, control2, pixel.cell, self.engine.pair),
+                ) {
+                    (Some((sprite, behind)), (_, foreground)) if !(behind && foreground) => sprite,
+                    (_, (color, _)) => color,
                 }
-                color
             };
-            self.engine.frame_building[row * FRAME_WIDTH + column] = color;
-        }
-    }
-
-    /// The colour index and the foreground flag (does a sprite behind the
-    /// background hide here?) of pixel `bit` (0-7) of `cell` in the current
-    /// display mode (Bauer 3.7.3).
-    fn graphics_pixel(&self, cell: Cell, bit: usize) -> (u8, bool) {
-        let ctl1 = self.registers[REG_CONTROL1];
-        let multicolor = self.registers[REG_CONTROL2] & MCM_BIT != 0;
-        let bg = |n: usize| self.registers[REG_BACKGROUND_COLOR0 + n] & 0x0F;
-        let one = (cell.g >> (7 - bit)) & 1 != 0;
-        let pair = (cell.g >> (6 - (bit & !1))) & 3;
-        match (ctl1 & ECM_BIT != 0, ctl1 & BMM_BIT != 0, multicolor) {
-            (false, false, false) => {
-                if one {
-                    (cell.c, true)
-                } else {
-                    (bg(0), false)
-                }
+            let column = p.column + i;
+            if column < FRAME_WIDTH {
+                self.engine.frame_building[row * FRAME_WIDTH + column] = match color {
+                    Color::Fixed(c) => c,
+                    Color::Register(r) => colors[usize::from(r)] & 0x0F,
+                };
             }
-            (false, false, true) => {
-                if cell.c & 8 == 0 {
-                    if one { (cell.c, true) } else { (bg(0), false) }
-                } else {
-                    match pair {
-                        0 => (bg(0), false),
-                        1 => (bg(1), false),
-                        2 => (bg(2), true),
-                        _ => (cell.c & 7, true),
-                    }
-                }
-            }
-            (true, false, false) => {
-                if one {
-                    (cell.c, true)
-                } else {
-                    (bg(usize::from(cell.m >> 6)), false)
-                }
-            }
-            (false, true, false) => {
-                if one {
-                    (cell.m >> 4, true)
-                } else {
-                    (cell.m & 0x0F, false)
-                }
-            }
-            (false, true, true) => match pair {
-                0 => (bg(0), false),
-                1 => (cell.m >> 4, false),
-                2 => (cell.m & 0x0F, true),
-                _ => (cell.c, true),
-            },
-            // ECM together with BMM: the chip shows black.
-            _ => (0, one),
         }
     }
 
     /// The colour of the highest-priority opaque sprite pixel at raster
     /// position `x` of this line, and whether that sprite sits behind the
     /// background (`$D01B`).
-    fn sprite_pixel(&self, active: u8, x: u32) -> Option<(u8, bool)> {
+    fn sprite_pixel(&self, active: u8, x: u32) -> Option<(Color, bool)> {
+        let register = |r: usize| Color::Register((r - REG_BORDER_COLOR) as u8);
+        let line_pixels = self.schedule().line_pixels;
         let multicolor_all = self.registers[REG_SPRITE_MULTICOLOR_ENABLE];
         let x_expand_all = self.registers[REG_SPRITE_X_EXPAND];
         for n in 0..SPRITE_COUNT {
@@ -721,11 +897,11 @@ impl Vic {
             }
             let msb = u32::from((self.registers[REG_SPRITE_X_MSB] >> n) & 1);
             let sprite_x = u32::from(self.registers[n * 2]) | (msb << 8);
-            if sprite_x >= LINE_PIXELS {
+            if sprite_x >= line_pixels {
                 continue;
             }
             let scale = if x_expand_all & bit != 0 { 2 } else { 1 };
-            let offset = (x + LINE_PIXELS - sprite_x) % LINE_PIXELS;
+            let offset = (x + line_pixels - sprite_x) % line_pixels;
             if offset >= 24 * scale {
                 continue;
             }
@@ -734,13 +910,13 @@ impl Vic {
             let data = (u32::from(self.engine.sprite_row[base]) << 16)
                 | (u32::from(self.engine.sprite_row[base + 1]) << 8)
                 | u32::from(self.engine.sprite_row[base + 2]);
-            let own = self.registers[REG_SPRITE_COLOR_BASE + n] & 0x0F;
+            let own = register(REG_SPRITE_COLOR_BASE + n);
             let color = if multicolor_all & bit != 0 {
                 match (data >> (22 - (col & !1))) & 3 {
                     0 => continue,
-                    1 => self.registers[REG_SPRITE_MULTICOLOR0] & 0x0F,
+                    1 => register(REG_SPRITE_MULTICOLOR0),
                     2 => own,
-                    _ => self.registers[REG_SPRITE_MULTICOLOR1] & 0x0F,
+                    _ => register(REG_SPRITE_MULTICOLOR1),
                 }
             } else if (data >> (23 - col)) & 1 != 0 {
                 own
@@ -761,14 +937,18 @@ impl Vic {
         if self.engine.char_dma && (BA_CHAR_FIRST..=C_ACCESS_LAST).contains(&cyc) {
             return true;
         }
+        let schedule = self.schedule();
         let here = cyc as i32;
         (0..SPRITE_COUNT).any(|n| {
             if self.engine.sprite_dma & (1 << n) == 0 {
                 return false;
             }
-            let p = SPRITE_P_CYCLE[n] as i32;
+            let p = schedule.sprite_p[n] as i32;
             let (from, to) = (p - BA_WARNING, p + 1);
-            (from..=to).contains(&here) || (from..=to).contains(&(here - LINE_CYCLES as i32))
+            let line = schedule.line_cycles as i32;
+            [here - line, here, here + line]
+                .iter()
+                .any(|c| (from..=to).contains(c))
         })
     }
 }
@@ -776,6 +956,8 @@ impl Vic {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const LINE_CYCLES: u32 = PAL.line_cycles;
 
     /// 16K of RAM plus 1000 colour nibbles.
     struct Mem {
@@ -803,7 +985,7 @@ mod tests {
 
     fn started() -> Vic {
         let mut vic = Vic::new();
-        vic.enable_cycle_engine().unwrap();
+        vic.enable_cycle_engine();
         vic
     }
 
@@ -851,10 +1033,26 @@ mod tests {
     }
 
     #[test]
-    fn ntsc_is_refused() {
+    fn an_ntsc_frame_has_263_lines_of_65_cycles_and_publishes_a_picture() {
+        let mem = Mem::new();
         let mut vic = Vic::new();
         vic.set_ntsc(true);
-        assert!(vic.enable_cycle_engine().is_err());
+        vic.enable_cycle_engine();
+        vic.write(0x20, 2);
+        let mut lines = Vec::new();
+        for i in 0..2 * 263 * 65 {
+            if let Some(line) = vic.cycle(&mem).entered_line {
+                assert_eq!(i % 65, 0);
+                lines.push(line);
+            }
+        }
+        assert_eq!(lines, (0..263).chain(0..263).collect::<Vec<u32>>());
+        let frame = &vic.engine.frame_complete;
+        assert_eq!(frame.len(), FRAME_WIDTH * FRAME_HEIGHT);
+        assert!(
+            frame.iter().all(|&p| p == 2),
+            "all border, down to the last row"
+        );
     }
 
     #[test]
@@ -1302,6 +1500,68 @@ mod tests {
         }
     }
 
+    /// The palette indices of columns `from..from + N` of one line, with registers written at the end of the given cycles.
+    fn line_with_writes<const N: usize>(
+        setup: &[(u8, u8)],
+        mem: &Mem,
+        writes: &[(u32, u8, u8)],
+        from: usize,
+    ) -> [u8; N] {
+        const LINE: u32 = 100;
+        let mut vic = started();
+        for &(reg, value) in setup {
+            vic.write(reg, value);
+        }
+        run_frames(&mut vic, mem, 2, &mut |vic, line, cycle| {
+            if line == LINE {
+                for &(_, reg, value) in writes.iter().filter(|w| w.0 == cycle) {
+                    vic.write(reg, value);
+                }
+            }
+        });
+        let row = (LINE - FRAME_FIRST_LINE) as usize * FRAME_WIDTH;
+        std::array::from_fn(|i| vic.engine.frame_complete[row + from + i])
+    }
+
+    // Column 32 is the window's first pixel, drawn in cycle 17. The positions are VICE's (x64sc, 6569).
+    #[test]
+    fn a_register_write_changes_the_pixels_of_its_own_cycle() {
+        let mut mem = Mem::new();
+        mem.ram[0x3FFF] = 0;
+        // Background colour, written in cycle 20 (columns 56-63): from pixel 1.
+        let setup = [(0x11, 0x1B), (0x16, 0x08), (0x18, 0x1A), (0x21, 6)];
+        let got = line_with_writes::<8>(&setup, &mem, &[(20, 0x21, 2), (30, 0x21, 6)], 56);
+        assert_eq!(got, [6, 2, 2, 2, 2, 2, 2, 2]);
+        // ECM is set from pixel 4 and cleared from pixel 6: matrix byte $40 selects $D022.
+        mem.ram[0x0400..0x0800].fill(0x40);
+        let setup = [
+            (0x11, 0x1B),
+            (0x16, 0x08),
+            (0x18, 0x1A),
+            (0x21, 6),
+            (0x22, 5),
+        ];
+        let got = line_with_writes::<16>(&setup, &mem, &[(20, 0x11, 0x5B), (21, 0x11, 0x1B)], 56);
+        assert_eq!(got, [6, 6, 6, 6, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 6, 6]);
+        // BMM set over one-bit text with MCM on: the pairs were counted all along, so whole ones follow from pixel 4.
+        mem.ram[0x0400..0x0800].fill(0x21);
+        mem.ram[0x2908..0x2910].fill(0b0000_0110);
+        let setup = [(0x11, 0x1B), (0x16, 0x18), (0x18, 0x1A), (0x21, 6)];
+        let got = line_with_writes::<8>(&setup, &mem, &[(20, 0x11, 0x3B), (60, 0x11, 0x1B)], 56);
+        assert_eq!(got, [6, 6, 6, 6, 2, 2, 1, 1]);
+        mem.ram[0x2908..0x2910].fill(0);
+        // CSEL at the right edge: the 38-column border starts at column 343, pixel 7 of cycle 55.
+        let setup = [
+            (0x11, 0x1B),
+            (0x16, 0x08),
+            (0x18, 0x1A),
+            (0x20, 14),
+            (0x21, 6),
+        ];
+        let got = line_with_writes::<4>(&setup, &mem, &[(55, 0x16, 0), (60, 0x16, 8)], 341);
+        assert_eq!(got, [6, 6, 14, 14]);
+    }
+
     #[test]
     fn moving_a_sprite_after_it_is_drawn_shows_it_a_second_time_multiplexing() {
         let (mut vic, mut mem) = random_screen(0x1B, 0x08, 0x1A);
@@ -1467,6 +1727,9 @@ mod tests {
             assert_eq!(pixel(&vic, line, 200), PALETTE[6], "line {line} open");
             assert_eq!(pixel(&vic, line, 10), border, "side border stays");
         }
+        // Only a comparison closes the border, so the top of the next frame is open as well.
+        assert_eq!(pixel(&vic, 40, 200), PALETTE[6], "line 40 open");
+        assert_eq!(pixel(&vic, 40, 10), border, "side border stays");
     }
 
     fn without_the_trick_the_lower_border_is_closed() {
