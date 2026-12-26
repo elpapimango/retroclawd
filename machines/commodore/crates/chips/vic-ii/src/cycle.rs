@@ -97,6 +97,8 @@ const VC_LOAD_CYCLE: u32 = 14;
 /// RC == 7 check / VCBASE <- VC.
 const RC_CHECK_CYCLE: u32 = 58;
 /// MCBASE += 2 / += 1 (Y-expansion flip flop set).
+/// The Y-expansion flip flops toggle here on both chips (a cycle after the first DMA check on PAL).
+const SPRITE_EXPANSION_TOGGLE: u32 = 56;
 const MCBASE_ADVANCE_A: u32 = 15;
 const MCBASE_ADVANCE_B: u32 = 16;
 /// Cycles of BA warning before a sprite's first s-access.
@@ -144,8 +146,26 @@ struct Pixel {
     cell: Cell,
     /// Pixels of `cell` already shifted out; from 8 on the register is empty and shifts out zeros.
     bit: u8,
-    /// The colour of the sprite pixel here and whether it is behind the foreground.
-    sprite: Option<(Color, bool)>,
+    /// The sprites whose X position this is, bit n = sprite n.
+    sprite_starts: u8,
+}
+
+/// A sprite's 24 bits and two zeros: a multicolor pair that begins at the last bit shows its second pixel after it.
+const SPRITE_SHIFTS: u8 = 26;
+
+/// The shift register of one sprite, as it goes through a raster line.
+#[derive(Debug, Clone, Copy, Default)]
+struct SpriteShifter {
+    /// It reached the sprite's X position. The register stays empty after its 24 bits, so a sprite does not show twice.
+    started: bool,
+    /// Bits shifted out.
+    shifted: u8,
+    /// X expansion: the next pixel repeats this one.
+    hold: bool,
+    /// The pixel put out last, two bits (one-bit sprites: 2 or 0).
+    pair: u8,
+    /// The next multicolor bit repeats `pair`.
+    pair_shown: bool,
 }
 
 /// A colour: fixed by the cell, or that of a colour register (an index into `$D020-$D02E`).
@@ -158,13 +178,15 @@ enum Color {
 /// The eight pixels of the cycle just run. They are drawn when the next one starts, because a register the CPU writes in a
 /// cycle still changes that cycle's own pixels: a colour from pixel 1; ECM and BMM from pixel 4 when set and
 /// from pixel 6 when cleared; MCM from pixel 4, but the graphics are taken two bits at a time until pixel 6 when it is cleared
-/// (a pair begun is finished) and from pixel 7 when it is set; CSEL at the 38-column border's edges, which are at pixel 7. XSCROLL and the
-/// sprite registers count from the next cycle. Measured in VICE 3.10 (x64sc, 6569) as a black box, with a program that
+/// (a pair begun is finished) and from pixel 7 when it is set; CSEL at the 38-column border's edges, which are at pixel 7. a sprite's X expansion and
+/// priority from pixel 6 and its multicolor bit from pixel 7. XSCROLL and the sprite positions count from the next cycle. Measured in VICE 3.10 (x64sc, 6569) as a black box, with a program that
 /// writes each register in 25 successive cycles.
 #[derive(Debug, Clone, Copy, Default)]
 struct Pixels {
     /// There are pixels to draw.
     waiting: bool,
+    /// Only the sprites move on: the cycle is left of the picture.
+    hidden: bool,
     line: u32,
     /// Raster position of pixel 0.
     x: u32,
@@ -176,6 +198,10 @@ struct Pixels {
     control1: u8,
     control2: u8,
     colors: [u8; COLOR_REGISTERS],
+    /// The same for `$D01B`, `$D01C` and `$D01D`.
+    sprite_priority: u8,
+    sprite_multicolor: u8,
+    sprite_x_expand: u8,
 }
 
 /// The engine's internal state (serialised with the chip).
@@ -238,6 +264,8 @@ pub(crate) struct CycleEngine {
     pair_shown: bool,
     #[serde(skip)]
     pixels: Pixels,
+    #[serde(skip)]
+    sprite_shifters: [SpriteShifter; SPRITE_COUNT],
     /// `$D011` before the CPU write of the previous cycle: a g-access still sees a BMM bit that was just cleared.
     #[serde(skip)]
     control1_before: u8,
@@ -608,11 +636,6 @@ impl Vic {
                 }
             }
         }
-        if cyc == schedule.sprite_dma_check {
-            // The flip flop is held set for sprites that are not Y-expanded
-            // and toggles for those that are.
-            self.engine.expansion_ff = (self.engine.expansion_ff ^ y_expand) | !y_expand;
-        }
         if cyc == schedule.sprite_dma_check || cyc == schedule.sprite_dma_check + 1 {
             for n in 0..SPRITE_COUNT {
                 let bit = 1u8 << n;
@@ -622,11 +645,14 @@ impl Vic {
                 {
                     self.engine.sprite_dma |= bit;
                     self.engine.mcbase[n] = 0;
-                    if y_expand & bit != 0 {
-                        self.engine.expansion_ff &= !bit;
-                    }
+                    self.engine.expansion_ff |= bit;
                 }
             }
+        }
+        if cyc == SPRITE_EXPANSION_TOGGLE {
+            // The flip flop is held set for sprites that are not Y-expanded and toggles for those that are; a sprite that
+            // has just started has it set, so its first row shows twice.
+            self.engine.expansion_ff = (self.engine.expansion_ff ^ y_expand) | !y_expand;
         }
         if cyc == schedule.sprite_display_check {
             for n in 0..SPRITE_COUNT {
@@ -663,6 +689,10 @@ impl Vic {
                         self.engine.sprite_data[base + 2],
                     ];
                     self.engine.sprite_row[base..base + 3].copy_from_slice(&row);
+                    // The fetch fills an empty register: the sprite can start again in this line.
+                    if self.engine.sprite_shifters[n].shifted >= 24 {
+                        self.engine.sprite_shifters[n] = SpriteShifter::default();
+                    }
                 }
             }
         }
@@ -736,12 +766,45 @@ impl Vic {
                 // line; the rest fetch in cycles 1-10 below.
                 e.line_sprite_display = e.sprite_display;
                 e.sprite_row[..9].copy_from_slice(&e.sprite_data[..9]);
+                e.sprite_shifters = Default::default();
             }
             if e.frame_building.len() != FRAME_WIDTH * FRAME_HEIGHT {
                 e.frame_building = vec![0; FRAME_WIDTH * FRAME_HEIGHT];
             }
         }
-        if !(VISIBLE_FIRST_CYCLE..=VISIBLE_LAST_CYCLE).contains(&cyc) {
+        // Cycle 14 starts at X = 0.
+        let schedule = self.schedule();
+        let x_start = if cyc < 14 {
+            schedule.line_pixels - 8 * (14 - cyc)
+        } else {
+            (cyc - 14) * 8
+        };
+        let sprites = self.engine.line_sprite_display;
+        let hidden = cyc < VISIBLE_FIRST_CYCLE;
+        if cyc > VISIBLE_LAST_CYCLE || (hidden && sprites == 0) {
+            return;
+        }
+        let mut pixels = Pixels {
+            waiting: true,
+            hidden,
+            line,
+            x: x_start,
+            sprite_priority: self.registers[REG_SPRITE_PRIORITY],
+            sprite_multicolor: self.registers[REG_SPRITE_MULTICOLOR_ENABLE],
+            sprite_x_expand: self.registers[REG_SPRITE_X_EXPAND],
+            ..Pixels::default()
+        };
+        for n in 0..SPRITE_COUNT {
+            if sprites & (1 << n) != 0 {
+                let msb = u32::from((self.registers[REG_SPRITE_X_MSB] >> n) & 1);
+                let sprite_x = u32::from(self.registers[n * 2]) | (msb << 8);
+                if (x_start..x_start + 8).contains(&sprite_x) {
+                    pixels.pixels[(sprite_x - x_start) as usize].sprite_starts |= 1 << n;
+                }
+            }
+        }
+        if hidden {
+            self.engine.pixels = pixels;
             return;
         }
 
@@ -757,45 +820,23 @@ impl Vic {
             },
         );
 
-        // Cycle 14 starts at X = 0.
-        let schedule = self.schedule();
-        let x_start = if cyc < 14 {
-            schedule.line_pixels - 8
-        } else {
-            (cyc - 14) * 8
-        };
-        let sprites = self.engine.line_sprite_display;
-        let mut pixels = Pixels {
-            waiting: true,
-            line,
-            x: x_start,
-            row: frame_row(schedule, line),
-            column: (cyc - VISIBLE_FIRST_CYCLE) as usize * 8,
-            control1: ctl1,
-            control2: ctl2,
-            ..Pixels::default()
-        };
+        pixels.row = frame_row(schedule, line);
+        pixels.column = (cyc - VISIBLE_FIRST_CYCLE) as usize * 8;
+        pixels.control1 = ctl1;
+        pixels.control2 = ctl2;
         pixels
             .colors
             .copy_from_slice(&self.registers[REG_BORDER_COLOR..REG_BORDER_COLOR + COLOR_REGISTERS]);
 
         for i in 0..8u32 {
-            let x = x_start + i;
             if i == xscroll {
                 self.engine.cell_shift = self.engine.cell_cur;
                 self.engine.shifted = 0;
             }
             let bit = self.engine.shifted;
             self.engine.shifted = bit.saturating_add(1);
-            pixels.pixels[i as usize] = Pixel {
-                cell: self.engine.cell_shift,
-                bit,
-                sprite: if sprites != 0 && pixels.row.is_some() {
-                    self.sprite_pixel(sprites, x)
-                } else {
-                    None
-                },
-            };
+            pixels.pixels[i as usize].cell = self.engine.cell_shift;
+            pixels.pixels[i as usize].bit = bit;
         }
         self.engine.pixels = pixels;
     }
@@ -807,6 +848,12 @@ impl Vic {
             return;
         }
         let p = self.engine.pixels;
+        if p.hidden {
+            for (i, pixel) in p.pixels.iter().enumerate() {
+                self.shift_sprites(&p, i, pixel.sprite_starts);
+            }
+            return;
+        }
         let (now1, now2) = (self.registers[REG_CONTROL1], self.registers[REG_CONTROL2]);
         let mut colors = p.colors;
         let (mut control1, mut control2) = (p.control1, p.control2);
@@ -821,6 +868,7 @@ impl Vic {
                 6 => control1 = now1,
                 _ => {}
             }
+            let sprite = self.shift_sprites(&p, i, pixel.sprite_starts);
             // The shift register's output: two bits every other pixel in multicolor, else one bit.
             if pixel.bit == 0 {
                 self.engine.pair_shown = false;
@@ -865,7 +913,7 @@ impl Vic {
                 Color::Register(0)
             } else {
                 match (
-                    pixel.sprite,
+                    sprite,
                     graphics_pixel(control1, control2, pixel.cell, self.engine.pair),
                 ) {
                     (Some((sprite, behind)), (_, foreground)) if !(behind && foreground) => sprite,
@@ -882,51 +930,54 @@ impl Vic {
         }
     }
 
-    /// The colour of the highest-priority opaque sprite pixel at raster
-    /// position `x` of this line, and whether that sprite sits behind the
-    /// background (`$D01B`).
-    fn sprite_pixel(&self, active: u8, x: u32) -> Option<(Color, bool)> {
+    /// Moves the sprites' shift registers on by one pixel, the `i`th of `p`, where the sprites `starts` begin. Returns the
+    /// colour of the highest-priority opaque sprite pixel and whether that sprite is behind the foreground (`$D01B`).
+    fn shift_sprites(&mut self, p: &Pixels, i: usize, starts: u8) -> Option<(Color, bool)> {
+        if self.engine.line_sprite_display == 0 {
+            return None;
+        }
         let register = |r: usize| Color::Register((r - REG_BORDER_COLOR) as u8);
-        let line_pixels = self.schedule().line_pixels;
-        let multicolor_all = self.registers[REG_SPRITE_MULTICOLOR_ENABLE];
-        let x_expand_all = self.registers[REG_SPRITE_X_EXPAND];
+        let pick =
+            |from: usize, before: u8, r: usize| if i >= from { self.registers[r] } else { before };
+        let priority = pick(6, p.sprite_priority, REG_SPRITE_PRIORITY);
+        let x_expand = pick(6, p.sprite_x_expand, REG_SPRITE_X_EXPAND);
+        let multicolor = pick(7, p.sprite_multicolor, REG_SPRITE_MULTICOLOR_ENABLE);
+        let mut top = None;
         for n in 0..SPRITE_COUNT {
             let bit = 1u8 << n;
-            if active & bit == 0 {
+            let shifter = &mut self.engine.sprite_shifters[n];
+            shifter.started |= starts & bit != 0;
+            if !shifter.started {
                 continue;
             }
-            let msb = u32::from((self.registers[REG_SPRITE_X_MSB] >> n) & 1);
-            let sprite_x = u32::from(self.registers[n * 2]) | (msb << 8);
-            if sprite_x >= line_pixels {
-                continue;
-            }
-            let scale = if x_expand_all & bit != 0 { 2 } else { 1 };
-            let offset = (x + line_pixels - sprite_x) % line_pixels;
-            if offset >= 24 * scale {
-                continue;
-            }
-            let col = (offset / scale) as usize;
-            let base = n * 3;
-            let data = (u32::from(self.engine.sprite_row[base]) << 16)
-                | (u32::from(self.engine.sprite_row[base + 1]) << 8)
-                | u32::from(self.engine.sprite_row[base + 2]);
-            let own = register(REG_SPRITE_COLOR_BASE + n);
-            let color = if multicolor_all & bit != 0 {
-                match (data >> (22 - (col & !1))) & 3 {
-                    0 => continue,
-                    1 => register(REG_SPRITE_MULTICOLOR0),
-                    2 => own,
-                    _ => register(REG_SPRITE_MULTICOLOR1),
+            if !shifter.hold {
+                if shifter.shifted == SPRITE_SHIFTS {
+                    continue;
                 }
-            } else if (data >> (23 - col)) & 1 != 0 {
-                own
-            } else {
-                continue;
+                let row = &self.engine.sprite_row[n * 3..n * 3 + 3];
+                let data = u32::from_be_bytes([row[0], row[1], row[2], 0]) << shifter.shifted;
+                shifter.shifted += 1;
+                if multicolor & bit == 0 {
+                    // Multicolor starts by repeating a one-bit pixel.
+                    shifter.pair = (data >> 30) as u8 & 2;
+                    shifter.pair_shown = true;
+                } else {
+                    if !shifter.pair_shown {
+                        shifter.pair = (data >> 30) as u8;
+                    }
+                    shifter.pair_shown = !shifter.pair_shown;
+                }
+            }
+            shifter.hold = x_expand & bit != 0 && !shifter.hold;
+            let color = match shifter.pair {
+                0 => continue,
+                1 => register(REG_SPRITE_MULTICOLOR0),
+                2 => register(REG_SPRITE_COLOR_BASE + n),
+                _ => register(REG_SPRITE_MULTICOLOR1),
             };
-            let behind = self.registers[REG_SPRITE_PRIORITY] & bit != 0;
-            return Some((color, behind));
+            top = top.or(Some((color, priority & bit != 0)));
         }
-        None
+        top
     }
 
     /// BA for the cycle just run: low from the cycle a bad line is seen
@@ -1560,6 +1611,60 @@ mod tests {
         ];
         let got = line_with_writes::<4>(&setup, &mem, &[(55, 0x16, 0), (60, 0x16, 8)], 341);
         assert_eq!(got, [6, 6, 14, 14]);
+    }
+
+    // The same for a sprite, solid black screen behind it: its 24 bits are $1B $1B $1B.
+    #[test]
+    fn a_sprite_register_write_changes_the_sprite_while_it_is_drawn() {
+        let mut mem = Mem::new();
+        mem.ram[0x3FFF] = 0;
+        mem.ram[0x07F8] = 0x20;
+        mem.ram[0x0800..0x0800 + 63].fill(0x1B);
+        let setup = |x: u8| {
+            [
+                (0x11, 0x1B),
+                (0x16, 0x08),
+                (0x18, 0x1A),
+                (0x21, 6),
+                (0x15, 1),
+                (0x00, x),
+                (0x01, 90),
+                (0x25, 1),
+                (0x26, 2),
+                (0x27, 7),
+            ]
+        };
+        // It starts at column 56, the first pixel of cycle 20. X expansion counts from pixel 6.
+        let got = line_with_writes::<12>(&setup(48), &mem, &[(20, 0x1D, 1), (40, 0x1D, 0)], 56);
+        assert_eq!(got, [6, 6, 6, 7, 7, 6, 7, 7, 7, 7, 6, 6]);
+        // Multicolor counts from pixel 7, which repeats the one before it.
+        let got = line_with_writes::<12>(&setup(48), &mem, &[(20, 0x1C, 1), (40, 0x1C, 0)], 56);
+        assert_eq!(got, [6, 6, 6, 7, 7, 6, 7, 7, 6, 6, 1, 1]);
+        // A pair that begins at the last bit ends one pixel after the sprite.
+        let got = line_with_writes::<4>(&setup(47), &mem, &[(21, 0x1C, 1), (40, 0x1C, 0)], 77);
+        assert_eq!(got, [1, 7, 7, 6]);
+        // Moved to the right once it is drawn, it does not show again in this line.
+        let got = line_with_writes::<8>(&setup(48), &mem, &[(24, 0x00, 120), (40, 0x00, 48)], 128);
+        assert_eq!(got, [6; 8]);
+    }
+
+    /// The Y-expansion flip flop toggles in cycle 56, so a bit that is back by the end of cycle 55 counts.
+    #[test]
+    fn y_expansion_is_decided_in_cycle_56_of_a_sprites_first_line() {
+        for (back, doubled) in [(55, true), (56, false)] {
+            let mut mem = Mem::new();
+            let mut vic = started();
+            sprite_setup(&mut mem, &mut vic, 0, 40, 0x10);
+            vic.write(0x17, 1);
+            run_to(&mut vic, &mem, 40, 51);
+            vic.write(0x17, 0);
+            run_to(&mut vic, &mem, 40, back);
+            vic.write(0x17, 1);
+            run_to(&mut vic, &mem, 40, 63);
+            let first = vic.sprite_bytes(0);
+            run_to(&mut vic, &mem, 41, 63);
+            assert_eq!(first == vic.sprite_bytes(0), doubled, "set in cycle {back}");
+        }
     }
 
     #[test]
