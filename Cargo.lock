@@ -5841,6 +5841,10 @@ name = "rcbench"
 version = "0.1.0"
 dependencies = [
  "amiga",
+ "atari-2600",
+ "atari-7800",
+ "atari-8bit",
+ "atari-lynx",
  "genesis",
  "nes",
  "rc-machine",
@@ -6138,6 +6142,7 @@ dependencies = [
  "sega-adapter",
  "serde",
  "serde_json",
+ "sevenz-rust2",
  "sha1",
  "sha2",
  "sms-adapter",

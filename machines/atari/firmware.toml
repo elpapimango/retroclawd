@@ -82,6 +82,8 @@ machines = ["atari-5200"]
 option = "rom_os"
 label = "Atari 5200 BIOS"
 sha1 = ["6ad7a1e8c9fad486fbec9498cb48bf5bc3adc530"]
+archive_sha1 = "e2c3340b0e9836dd7bac4308a29eb901600850c0"
+entry = "[BIOS] Atari 5200 (USA).a52"
 
 [[rom]]
 machines = ["atari-7800"]
@@ -89,6 +91,8 @@ option = "rom_bios"
 label = "Atari 7800 BIOS (Europe)"
 when = { bios = "on", tv = "pal" }
 sha1 = ["5a140136a16d1d83e4ff32a19409ca376a8df874"]
+archive_sha1 = "1032320621244a16eafb278102859d851fda1fa5"
+entry = "[BIOS] Atari 7800 (Europe).bin"
 
 [[rom]]
 machines = ["atari-7800"]
@@ -96,6 +100,8 @@ option = "rom_bios"
 label = "Atari 7800 BIOS (USA)"
 when = { bios = "on" }
 sha1 = ["d9d134bb6b36907c615a594cc7688f7bfcef5b43"]
+archive_sha1 = "49230a954245b88fe7bb1a549e47d97da75db3ec"
+entry = "[BIOS] Atari 7800 (USA).bin"
 
 [[rom]]
 machines = ["atari-lynx"]
