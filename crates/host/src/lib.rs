@@ -36,6 +36,7 @@ pub mod inputs;
 pub mod listing;
 pub mod media_set;
 pub mod playlist;
+pub mod priority;
 pub mod program;
 pub mod romm;
 pub mod scripted;
