@@ -100,6 +100,9 @@ mod tests {
         m.set_dips(0x37, 0xDF);
         m.set_key("Joy1A", true);
         m.load_state(&state).unwrap();
-        assert_eq!((m.peek(0xC001), m.peek(0xC003), m.peek(0xC004)), (0xEF, 0x37, 0xDF));
+        assert_eq!(
+            (m.peek(0xC001), m.peek(0xC003), m.peek(0xC004)),
+            (0xEF, 0x37, 0xDF)
+        );
     }
 }
