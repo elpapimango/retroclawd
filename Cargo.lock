@@ -475,6 +475,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "atari-2600"
+version = "0.1.0"
+dependencies = [
+ "bincode",
+ "rc-machine",
+ "rc-mos6502",
+ "riot-6532",
+ "serde",
+ "sha1",
+ "tia",
+]
+
+[[package]]
 name = "atari-8bit"
 version = "0.1.0"
 dependencies = [
@@ -6128,6 +6141,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "riot-6532"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde-big-array",
+]
+
+[[package]]
 name = "rodio"
 version = "0.22.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6399,6 +6420,15 @@ checksum = "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9"
 dependencies = [
  "serde_core",
  "serde_derive",
+]
+
+[[package]]
+name = "serde-big-array"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "11fc7cc2c76d73e0f27ee52abbd64eec84d46f370c88371120433196934e4b7f"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
@@ -6979,6 +7009,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ad99c4c6d32803332c548b1af0540b357b3f5fc0be8f6c6bfe8b2e6ae784070"
 dependencies = [
  "cfg-if",
+]
+
+[[package]]
+name = "tia"
+version = "0.1.0"
+dependencies = [
+ "serde",
 ]
 
 [[package]]

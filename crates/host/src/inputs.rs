@@ -248,6 +248,17 @@ pub fn is_writable_file(source: &str) -> bool {
     let base = file_loader::split_entry_selector(source).0;
     !(base.starts_with("http://") || base.starts_with("https://") || base.starts_with("romm:"))
         && !base.to_ascii_lowercase().ends_with(".zip")
+        && !base.to_ascii_lowercase().ends_with(".7z")
+        && !holds_an_archive(base)
+}
+
+/// An archive under another name is unpacked all the same, so writing the unpacked bytes back would destroy it.
+fn holds_an_archive(path: &str) -> bool {
+    let mut magic = [0; 4];
+    std::fs::File::open(path)
+        .and_then(|mut file| std::io::Read::read_exact(&mut file, &mut magic))
+        .is_ok()
+        && matches!(&magic, b"PK\x03\x04" | b"7z\xBC\xAF")
 }
 
 #[cfg(test)]
@@ -345,6 +356,7 @@ mod tests {
     fn only_local_non_zip_files_can_be_written_back() {
         assert!(is_writable_file("disk.d64"));
         assert!(!is_writable_file("disk.ZIP"));
+        assert!(!is_writable_file("disk.7z"));
         assert!(!is_writable_file("https://example.org/disk.d64"));
     }
 

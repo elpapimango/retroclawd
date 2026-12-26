@@ -214,9 +214,13 @@ impl FileLoader {
     /// A `.7z` holding exactly one file (RomM stores some consoles' games that way). Unpacked in memory.
     fn unpack_7z(&self, source: &str, bytes: &[u8]) -> Result<(String, Vec<u8>), String> {
         let bad = |e| format!("{source} looks like 7z but could not be read: {e}");
-        let mut archive =
-            sevenz_rust2::ArchiveReader::new(Cursor::new(bytes), sevenz_rust2::Password::empty())
-                .map_err(bad)?;
+        // the limit (KiB) bounds what the header and a decoder's dictionary may allocate, before any size is known
+        let mut archive = sevenz_rust2::ArchiveReader::new_with_memory_limit(
+            Cursor::new(bytes),
+            sevenz_rust2::Password::empty(),
+            256 * 1024,
+        )
+        .map_err(bad)?;
         let files: Vec<(String, u64)> = archive
             .archive()
             .files
