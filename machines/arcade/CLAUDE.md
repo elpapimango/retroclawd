@@ -11,6 +11,8 @@ One machine id for every arcade board: `rcd arcade --rom <zip | romm:id> [--dips
 | `crates/boards/<board>` | one crate per board (hardware), not per game. A clone or a game on the same hardware is a table entry |
 | `crates/adapters/arcade-adapter` | the machine: options, DIP switches, save states, debugger (`main`, `sound`) |
 
+Use the `add-arcade-game` skill (`.claude/skills/add-arcade-game/SKILL.md`) to add a game or a board.
+
 **Adding a game on a known board:** regenerate the board's TOML with its name, `RC_UPDATE=1 cargo test -p arcade-set`, compare
 with MAME (`scenarios/capture_mame.py ... --compare target/release/rcd`), then add it to `games/status.toml`.
 
@@ -18,9 +20,9 @@ with MAME (`scenarios/capture_mame.py ... --compare target/release/rcd`), then a
 board choice. The adapter holds one board type today (`Capcom1942`, its DIPs and keys): a second board needs that turned
 into a trait.
 
-**Sources:** facts in `docs/hardware-facts.md`. MAME's driver source for 1942 was read with the owner's approval
-(2026-12-25); reading it for another board is a question for the owner again. Restate facts, copy no code, credit in the
-board's `CREDITS.md`. MAME is also the reference, driven from outside.
+**Sources:** facts in `docs/hardware-facts.md`. MAME's and FBNeo's source may be read for every board (owner, 2026-12-26).
+Restate facts, copy no code (FBNeo's licence is non-commercial), credit in the board's `CREDITS.md`. Both are also
+references, driven from outside; MAME sets the look.
 
 **Tests:** `RC_ARCADE_ROMS=<folder of non-merged zips> cargo test -p arcade-set`; scenarios `arcade.manifest.toml`; smoke case
 `arcade-1942` (`machines/arcade/software/1942.zip`, not committed); coin and fire sounds `scenarios/check_sound.py mame.exe <rom folder> 1942 <out> target/release/rcd`.

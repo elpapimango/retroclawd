@@ -118,7 +118,7 @@ Added: step out, frame step, run to cursor (debug-ui `/api/step-out`, `/api/fram
 
 ## Oracle numbers (2026-12-11, shift 0, 900 frames, bsnes 115 with neutral video options)
 
-Frames equal to bsnes: A Link to the Past 899 (frame 83 differs), Super Mario World 398 (first divergence frame 303), Super Metroid 576 (first divergence 476), HelloWorld 225 of 240 (first divergence frame 5; its fade-in leads by one frame, cause open). Open items and their order: TODO.md, "NES / SNES handoff".
+Frames equal to bsnes: A Link to the Past 899 (frame 83 differs), Super Mario World 398 (first divergence frame 303), Super Metroid 576 (first divergence 476), HelloWorld 225 of 240 (first divergence frame 5; its fade-in leads by one frame, cause open). Open items: GitHub issues.
 
 ## Blockers met
 
@@ -153,7 +153,7 @@ Scripts: `machines/sega/scenarios/sms/`. Ids: `sega-master-system`, `sega-game-g
 
 ## Skipped or open (and why)
 
-- **96 SMS and 52 GG games differ from the reference in a frame, 3 + 9 could not be compared.** Mostly small timing offsets (line and frame interrupt placement is one fixed cycle, which no single value fits for all games: frame flag 24 fixes ten games and breaks four) and boot-timing drift at frame 120. Not chased further: TODO.md "Sega Master System and Game Gear".
+- **96 SMS and 52 GG games differ from the reference in a frame, 3 + 9 could not be compared.** Mostly small timing offsets (line and frame interrupt placement is one fixed cycle, which no single value fits for all games: frame flag 24 fixes ten games and breaks four) and boot-timing drift at frame 120. Not chased further: GitHub issue #135.
 - Audio is not compared with the reference; the mixer gain is not calibrated. YM2413, SG-1000 / SC-3000, exotic mappers, light phaser and paddle are not done.
 - The scenario manifest `machines/sega/sms.manifest.toml` has not been run through `rc-scenarios` (not installed on this machine); the same pictures were compared with `scenarios/sms/compare_frames.py`.
 - BIOS boot is not compared (a first try differed at frame 120).
