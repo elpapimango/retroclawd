@@ -5,7 +5,7 @@ Guidance for Claude Code (claude.ai/code) working in this repo.
 ## Project status
 
 Open items are [GitHub issues](https://github.com/elpapimango/retroclawd/issues), one each (since 2026-12-18); the open issues are the backlog.
-`TODO.md` was removed on 2026-12-26: where this file or a note points at it, look for the issue (`git log -p -- TODO.md` has the old list).
+The `TODO.md` files (root and per family) were removed on 2026-12-26: where this file or a note points at one, look for the issue (`git log -p -- "*TODO.md"` has the old lists).
 
 - **Close open items before adding features** (owner). A new idea becomes an issue.
 - **Labels:** the machine family or `general`; `new emulator`, `debug`, `bug`, `enhancement`, `speed`, `blocked` (a fact or an oracle is missing),
