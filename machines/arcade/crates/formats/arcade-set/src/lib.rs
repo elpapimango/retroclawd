@@ -89,6 +89,50 @@ pub fn games() -> &'static [Game] {
     })
 }
 
+/// How well a game is known to run: set by hand in `games/status.toml` after it was checked.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+pub struct Status {
+    /// `untested`, `working`, `imperfect` or `broken`.
+    pub status: String,
+    /// What was done to check it.
+    #[serde(default)]
+    pub checked: String,
+    #[serde(default)]
+    pub note: String,
+}
+
+/// The games somebody checked.
+pub fn statuses() -> &'static BTreeMap<String, Status> {
+    static STATUSES: OnceLock<BTreeMap<String, Status>> = OnceLock::new();
+    STATUSES.get_or_init(|| {
+        toml::from_str(include_str!("../../../../games/status.toml")).expect("shipped status list")
+    })
+}
+
+pub fn status(game: &str) -> Status {
+    statuses().get(game).cloned().unwrap_or(Status {
+        status: "untested".into(),
+        checked: String::new(),
+        note: String::new(),
+    })
+}
+
+/// The table of every known game, as `machines/arcade/docs/games.md` holds it.
+pub fn list_markdown() -> String {
+    let mut out = String::from(
+        "# Arcade games\n\nWritten by `RC_UPDATE=1 cargo test -p arcade-set` from `games/*.toml`; do not edit by hand.\n\n\
+         | Game | Title | Board | Status | Checked | Note |\n|---|---|---|---|---|---|\n",
+    );
+    for g in games() {
+        let s = status(&g.name);
+        out.push_str(&format!(
+            "| `{}` | {} | {} | {} | {} | {} |\n",
+            g.name, g.title, g.board, s.status, s.checked, s.note
+        ));
+    }
+    out
+}
+
 pub fn load(zip: &[u8]) -> Result<GameSet<'static>, SetError> {
     load_from(games(), zip)
 }
@@ -279,5 +323,25 @@ mod tests {
             let zip = std::fs::read(format!("{dir}/{}.zip", g.name)).unwrap();
             assert_eq!(load(&zip).unwrap().game.name, g.name);
         }
+    }
+
+    #[test]
+    fn a_game_nobody_checked_is_untested_and_every_status_names_a_game() {
+        assert_eq!(status("1942").status, "working");
+        assert_eq!(status("no-such-game").status, "untested");
+        for name in statuses().keys() {
+            assert!(games().iter().any(|g| &g.name == name), "{name}");
+        }
+    }
+
+    /// `RC_UPDATE=1 cargo test -p arcade-set` writes the list.
+    #[test]
+    fn the_list_of_games_is_up_to_date() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../docs/games.md");
+        if std::env::var_os("RC_UPDATE").is_some() {
+            std::fs::write(path, list_markdown()).unwrap();
+        }
+        let written = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
+        assert_eq!(written, list_markdown());
     }
 }

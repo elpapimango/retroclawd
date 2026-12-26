@@ -1,0 +1,28 @@
+machine = "arcade"
+# The set goes in machines/arcade/software/ (never committed). The goldens are MAME's pictures, made by
+# scenarios/capture_mame.py (our frame N equals MAME's frame N-1 or N-2), never committed.
+
+[reference]
+emulator = "mame"
+version = "0.289"
+command = "machines/arcade/scenarios/capture_mame.py mame.exe <rom folder> 1942 <out> 600 1500"
+
+# MAME's frame 598
+[[scenario]]
+id = "S1-1942-600"
+kind = "screen"
+frames = 600
+files = { rom = "arcade/software/1942.zip" }
+golden = "arcade/S1-1942-600.png"
+golden_sha256 = "b13f0943a4c376673a785981da373c68f64f452465b8d2e94c02347d19b4d1ee"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 1499
+[[scenario]]
+id = "S1-1942-1500"
+kind = "screen"
+frames = 1500
+files = { rom = "arcade/software/1942.zip" }
+golden = "arcade/S1-1942-1500.png"
+golden_sha256 = "df113e86cde10382f9dd34fe0da103ff1f15ae8f7656ada138e0928e6f4e4a23"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }

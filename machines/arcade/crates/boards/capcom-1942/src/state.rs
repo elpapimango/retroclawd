@@ -88,4 +88,18 @@ mod tests {
         crafted.next_line_at = crafted.clock.wrapping_add(100);
         assert!(board().load_state(&crafted.save_state()).is_err());
     }
+
+    /// The buttons and switches are the cabinet's, not the game's: a state saved while a direction was held must not
+    /// leave it held.
+    #[test]
+    fn loading_keeps_the_buttons_and_switches_as_they_are() {
+        let mut saved = board();
+        saved.set_key("Joy1Left", true);
+        let state = saved.save_state();
+        let mut m = board();
+        m.set_dips(0x37, 0xDF);
+        m.set_key("Joy1A", true);
+        m.load_state(&state).unwrap();
+        assert_eq!((m.peek(0xC001), m.peek(0xC003), m.peek(0xC004)), (0xEF, 0x37, 0xDF));
+    }
 }

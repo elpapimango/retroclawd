@@ -50,7 +50,7 @@ Bit 7 of a ROM byte is its first pixel. All coordinates are raster coordinates (
 | A20 | Sprite tile: 64 bytes a tile in each half of the region; 2 bytes a row, 4 pixels a byte, the right 8 pixels 32 bytes further. Pixel `j`: bit 3 = second half bit `3 - j`, bit 2 = second half bit `7 - j`, bit 1 = first half bit `3 - j`, bit 0 = first half bit `7 - j`. Value 15 is transparent. | [M] |
 | A21 | On line `y` a sprite shows row `d = (y - b2) mod 256` if `d` is less than its height and `b2 + d < 256`. | [M] |
 | A22 | Entries looked at on line `y`: 0-15, then 16-23 if bit 7 of `y - 1` is 0, else 24-31. The earlier entry wins a pixel. | [M] |
-| A23 | Flip screen turns the whole picture 180 degrees. | [H?] |
+| A23 | Flip screen turns the whole picture 180 degrees. | [O] (pictures equal MAME's with the switch on) |
 
 ## Colour
 | Id | Fact | Source |

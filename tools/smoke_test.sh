@@ -20,7 +20,7 @@ ROOT="$PWD"
 # Git Bash on Windows: hand native programs (cargo, the app) C:/... style paths.
 command -v cygpath >/dev/null 2>&1 && ROOT="$(cygpath -m "$PWD")"
 
-PROFILE=release; BUILD=1; UPDATE=0; FAMILIES="sinclair,amstrad,commodore,nintendo,atari,amiga,sharp,sega,snk,nec"; BUILD_FLAGS=()
+PROFILE=release; BUILD=1; UPDATE=0; FAMILIES="sinclair,amstrad,commodore,nintendo,atari,amiga,sharp,sega,snk,nec,arcade"; BUILD_FLAGS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dev) PROFILE=debug; BUILD_FLAGS+=(--dev); shift ;;
@@ -100,6 +100,7 @@ CASES=(
   "sg1000-choplifter|sega|300f|sega-sg-1000 --rom $OUT/choplifter.sg"
   "sc3000-choplifter|sega|300f|sega-sc-3000 --rom $OUT/choplifter.sg"
   "neogeo|snk|600f|neogeo --firmware auto --rom romm:7017"
+  "arcade-1942|arcade|600f|arcade --rom machines/arcade/software/1942.zip"
   "pcengine|nec|300f|nec-pc-engine --rom romm:7161"
   "pcengine-cd|nec|300f|pcengine-cd --firmware auto --disc machines/nec/software/cd/sfz.chd"
 )

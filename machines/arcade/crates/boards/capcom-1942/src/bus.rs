@@ -53,6 +53,9 @@ impl Bus {
     pub(crate) fn attach(&mut self, other: &Bus) {
         self.rom = other.rom.clone();
         self.irq_prom = other.irq_prom.clone();
+        // the cabinet's buttons and switches, not the game's
+        self.inputs = other.inputs;
+        self.dips = other.dips;
     }
 
     pub(crate) fn irq_prom(&self, line: u16) -> u8 {
