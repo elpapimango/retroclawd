@@ -15,7 +15,7 @@ pub struct Sound {
     pub ay: [Ay3_8910; 2],
     irq: bool,
     /// Main CPU clocks the sound CPU has run to.
-    clock: u64,
+    pub(crate) clock: u64,
     /// Clocks owed to the chips (they run at half the CPU's).
     ay_clocks: u64,
     sample_phase: u64,

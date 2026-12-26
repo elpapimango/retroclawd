@@ -23,7 +23,9 @@ pub struct Bus {
     pub rom_bank: u8,
     irq: bool,
     vector: u8,
-    latch_writes: Vec<(usize, u8)>,
+    /// Empty between instructions, so never part of a state.
+    #[serde(skip)]
+    pub(crate) latch_writes: Vec<(usize, u8)>,
 }
 
 impl Bus {

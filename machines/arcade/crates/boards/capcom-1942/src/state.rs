@@ -32,7 +32,10 @@ impl Capcom1942 {
             && s.ay.iter().all(|ay| ay.check_state().is_ok())
             && s.owes(new.clock, MASTER_HZ)
             && u64::from(new.line) < LINES
-            && new.next_line_at.wrapping_sub(new.clock).wrapping_sub(1) < LINE_CLOCKS;
+            // 2^62 clocks are tens of thousands of years: beyond that the counters could wrap
+            && new.clock < 1 << 62
+            && new.next_line_at > new.clock
+            && new.next_line_at - new.clock <= LINE_CLOCKS;
         if !fits {
             return Err("damaged state: values out of range".to_string());
         }
@@ -41,5 +44,48 @@ impl Capcom1942 {
         new.video = self.video.clone();
         *self = new;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn board() -> Capcom1942 {
+        let regions = [
+            ("maincpu", 0x20000),
+            ("audiocpu", 0x4000),
+            ("gfx1", 0x2000),
+            ("gfx2", 0xC000),
+            ("gfx3", 0x10000),
+            ("palproms", 0x300),
+            ("charprom", 0x100),
+            ("tileprom", 0x100),
+            ("sprprom", 0x100),
+            ("irqprom", 0x100),
+        ]
+        .into_iter()
+        .map(|(n, len)| (n.to_string(), vec![0u8; len]))
+        .collect();
+        Capcom1942::new(&regions).unwrap()
+    }
+
+    #[test]
+    fn a_state_cannot_bring_its_own_latch_writes() {
+        let mut crafted = board();
+        crafted.bus.latch_writes.push((7, 0));
+        let mut m = board();
+        if m.load_state(&crafted.save_state()).is_ok() {
+            m.step();
+        }
+    }
+
+    #[test]
+    fn a_state_with_an_impossible_clock_is_refused() {
+        let mut crafted = board();
+        crafted.clock = u64::MAX - 10;
+        crafted.sound.clock = crafted.clock;
+        crafted.next_line_at = crafted.clock.wrapping_add(100);
+        assert!(board().load_state(&crafted.save_state()).is_err());
     }
 }
