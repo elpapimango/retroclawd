@@ -4,6 +4,7 @@
 
 mod bus;
 mod sound;
+mod video;
 
 pub use bus::Bus;
 pub use sound::Sound;
@@ -22,6 +23,8 @@ pub struct Capcom1942 {
     pub audio_cpu: z80::Cpu,
     pub bus: Bus,
     pub sound: Sound,
+    #[serde(skip)]
+    video: video::Video,
     /// Main CPU clocks since power-on.
     clock: u64,
     /// The clock at which the next scan line starts.
@@ -43,6 +46,15 @@ impl Capcom1942 {
             audio_cpu: z80::Cpu::new(),
             bus: Bus::new(region("maincpu", 0x20000)?, region("irqprom", 0x100)?),
             sound: Sound::new(region("audiocpu", 0x4000)?),
+            video: video::Video::new(
+                region("gfx1", 0x2000)?,
+                region("gfx2", 0xC000)?,
+                region("gfx3", 0x10000)?,
+                &region("palproms", 0x300)?,
+                region("charprom", 0x100)?,
+                region("tileprom", 0x100)?,
+                region("sprprom", 0x100)?,
+            ),
             clock: 0,
             next_line_at: 0,
             line: (LINES - 1) as u16,
@@ -58,6 +70,7 @@ impl Capcom1942 {
             self.line = (self.line + 1) % LINES as u16;
             self.next_line_at += LINE_CLOCKS;
             frame |= self.line == 0;
+            self.video.draw_line(usize::from(self.line), &self.bus);
             let irq = self.bus.irq_prom(self.line);
             if irq & 8 != 0 {
                 self.bus.raise_irq(0xC7 | ((irq << 3) & 0x18));
@@ -103,6 +116,11 @@ impl Capcom1942 {
     /// Presses or releases a cabinet control; `false` for a name the board does not have.
     pub fn set_key(&mut self, key: &str, down: bool) -> bool {
         self.bus.set_key(key, down)
+    }
+
+    /// The picture: width, height and RGB bytes.
+    pub fn render_rgb(&self) -> (u32, u32, Vec<u8>) {
+        self.video.render_rgb(self.bus.control & 0x80 != 0)
     }
 
     pub fn set_dips(&mut self, a: u8, b: u8) {
