@@ -4,8 +4,8 @@ Guidance for Claude Code (claude.ai/code) working in this repo.
 
 ## Project status
 
-Open items and the backlog are GitHub issues (since 2026-12-18; `TODO.md` says how they are labelled). Close open items before adding features: a new
-idea becomes an issue labelled `backlog`. Where this file or an adapter's notes point at a `TODO.md` section, look for the issue.
+Open items are GitHub issues (since 2026-12-18; `TODO.md` says how they are labelled). Close open items before adding features: a new
+idea becomes an issue, with the labels, type and parent `TODO.md` describes. Where this file or an adapter's notes point at a `TODO.md` section, look for the issue.
 
 One repository, one cargo workspace, two executables. Since 2026-11-22 there are no adapter libraries, no C ABI and no
 git submodules: every machine is a normal crate linked into the program. Neither executable loads anything from disk
