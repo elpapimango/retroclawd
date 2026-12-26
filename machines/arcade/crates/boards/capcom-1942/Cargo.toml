@@ -10,3 +10,4 @@ machine = { package = "rc-machine", version = "0.1" }
 z80 = { package = "rc-z80", version = "0.1.1" }
 ay-3-8910 = { path = "../../../../../shared/crates/chips/ay-3-8910" }
 serde = { version = "1", features = ["derive"] }
+bincode = { version = "2", features = ["serde"] }

@@ -66,6 +66,7 @@ members = [
   "machines/snk/crates/adapters/neogeo-adapter",
   "machines/arcade/crates/formats/arcade-set",
   "machines/arcade/crates/boards/capcom-1942",
+    "machines/arcade/crates/adapters/arcade-adapter",
   "machines/sega/crates/chips/ym2612",
   "machines/sega/crates/chips/sn76489",
   "machines/sega/crates/chips/vdp",

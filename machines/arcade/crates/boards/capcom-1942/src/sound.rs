@@ -41,6 +41,17 @@ impl Sound {
         }
     }
 
+    /// Takes the ROM of `other`; a loaded state has none.
+    pub(crate) fn attach(&mut self, other: &Sound) {
+        self.rom = other.rom.clone();
+    }
+
+    /// Whether the counters of a loaded state are ones the board can be in at main clock `clock`: a sound CPU far behind
+    /// would run for ever.
+    pub(crate) fn owes(&self, clock: u64, hz: u64) -> bool {
+        self.clock.abs_diff(clock) < 64 && self.ay_clocks < 2 && self.sample_phase < hz
+    }
+
     pub(crate) fn raise_irq(&mut self) {
         self.irq = true;
     }

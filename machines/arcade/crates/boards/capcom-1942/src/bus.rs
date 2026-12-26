@@ -47,6 +47,12 @@ impl Bus {
         }
     }
 
+    /// Takes the ROMs of `other`; a loaded state has none.
+    pub(crate) fn attach(&mut self, other: &Bus) {
+        self.rom = other.rom.clone();
+        self.irq_prom = other.irq_prom.clone();
+    }
+
     pub(crate) fn irq_prom(&self, line: u16) -> u8 {
         self.irq_prom[usize::from(line & 0xFF)]
     }

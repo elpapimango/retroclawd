@@ -4,10 +4,12 @@
 
 mod bus;
 mod sound;
+mod state;
 mod video;
 
 pub use bus::Bus;
-pub use sound::Sound;
+pub use sound::{RATE, Sound};
+pub use z80::Cpu as Z80;
 
 use std::collections::BTreeMap;
 
