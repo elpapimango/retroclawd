@@ -211,7 +211,7 @@ rcd nintendo-snes --rom game.sfc                                # LoROM / HiROM,
 
 The Atari ST family has save states, floppy and hard-disk writing, an accurate (`--execution-mode accurate`) mode that follows every
 bus cycle, and the Blitter and DMA sound on the STE. The Mega-CD has save states and CHD discs; the Neo Geo a memory card
-and a backup RAM file. Open points and what is parked are in `TODO.md` (older detail: `docs/todo-archive.md`).
+and a backup RAM file. Open points and what is parked are in the [GitHub issues](https://github.com/elpapimango/retroclawd/issues) (older detail: `docs/todo-archive.md`).
 
 ### RomM (firmware and games from your own server)
 
@@ -955,7 +955,7 @@ See the Commodore Family README for fidelity limits and real-time media settings
 Debugger UI now supports reverse stepping, watches, conditional breakpoints, step-over, typed
 register editing, `.POK` trainer import, machine-provided Bitmap Explorer palettes/defaults. Disassembly and the single-instruction assembler follow the CPU that runs (Z80 or
 6502, the C128 switches with its running CPU), with symbol names (see **Debugger symbols**). Machines run through `adapter-api`'s typed protocol and are linked into the program (no
-libraries are loaded). See `TODO.md` for what is open and what is parked.
+libraries are loaded). See the [GitHub issues](https://github.com/elpapimango/retroclawd/issues) for what is open and what is parked.
 
 ## Development
 
@@ -966,8 +966,7 @@ cargo fmt --all
 ```
 
 The app's own tests use `crates/adapters/test-adapter`, a do-nothing machine; each machine has its own unit
-tests. `cargo clippy` is not yet clean workspace-wide: about 135 lints from newer toolchains remain, nearly all
-`unsafe` blocks in old family-glue test modules (see `TODO.md`).
+tests.
 
 ### How the machines are checked
 

@@ -4,8 +4,17 @@ Guidance for Claude Code (claude.ai/code) working in this repo.
 
 ## Project status
 
-Open items are GitHub issues (since 2026-12-18; `TODO.md` says how they are labelled). Close open items before adding features: a new
-idea becomes an issue, with the labels, type and parent `TODO.md` describes. Where this file or an adapter's notes point at a `TODO.md` section, look for the issue.
+Open items are [GitHub issues](https://github.com/elpapimango/retroclawd/issues), one each (since 2026-12-18); the open issues are the backlog.
+`TODO.md` was removed on 2026-12-26: where this file or a note points at it, look for the issue (`git log -p -- TODO.md` has the old list).
+
+- **Close open items before adding features** (owner). A new idea becomes an issue.
+- **Labels:** the machine family or `general`; `new emulator`, `debug`, `bug`, `enhancement`, `speed`, `blocked` (a fact or an oracle is missing),
+  `parked` (on hold until the owner says go, with the reason in the issue). `arcade` is for arcade hardware only. There is no `backlog` label.
+- **Type and parent:** every issue has a type (Feature, Bug or Task) and a parent: a specific one where it fits (#278 arcade boards, #183 debugging
+  dumps), else the family's "all issues" issue (#289-#299). Link "blocked by" where one issue has to come first.
+- **Status:** `In progress` as soon as work on an issue starts, `In review` when its pull request is open, back to `Backlog` if work stops with the
+  issue still open. The status shows this, not a label.
+- A pull request that closes an item says `Closes #N`.
 
 One repository, one cargo workspace, two executables. Since 2026-11-22 there are no adapter libraries, no C ABI and no
 git submodules: every machine is a normal crate linked into the program. Neither executable loads anything from disk
