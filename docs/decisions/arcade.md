@@ -19,4 +19,5 @@
 - `1942` with a coin, start and play: the same pixels as MAME when the coin is pressed one frame later here.
 - Coin and fire sounds (`scenarios/check_sound.py`): same timing as MAME, loudness curves correlate 0.92; ours 1.5-1.7 times louder.
 - Speed: 1500 frames headless in 1.5 s (about 980 frames a second; one run, not a bench).
-- Not done: `tools/bench` case, `romm:<id>` tried, a person playing in the window.
+- Played in the window by the owner (2026-12-25).
+- Not done: a `tools/bench` case; `romm:<id>` (the RomM server holds no arcade ROMs to try it with).

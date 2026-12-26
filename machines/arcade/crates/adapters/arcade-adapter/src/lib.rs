@@ -162,7 +162,7 @@ impl InstanceRecord {
             .map(String::from_utf8_lossy);
         Err(match saved {
             Some(name) => format!(
-                "the state is of {name} and the game is {} , or their ROMs differ",
+                "the state is of {name} and the game is {}, or their ROMs differ",
                 self.game.name
             ),
             None => "not an arcade state".to_string(),
