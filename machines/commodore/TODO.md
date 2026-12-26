@@ -639,9 +639,8 @@ Execute in this order:
    within the cursor cell. Mutation checks: wrong multicolor-bitmap colour source, no right-border compare,
    no X expansion, ignored XSCROLL tail all fail tests. Lorenz/VICE VIC-II programs were **not** run (not
    available here).
-   Limits and open assumptions: a register write lands at the pixel measured in VICE (2026-12-26), except that a sprite's X
-   expansion changed while it is drawn shows differently (as do 1-6 pixels for some other sprite registers on NTSC),
-   and MxYE cleared for four cycles just before a sprite starts costs one line of sprite DMA less than in VICE (PAL); sprite collisions remain the per-line scan;
+   Limits and open assumptions: a register write lands at the pixel measured in VICE (2026-12-26), the
+   sprite registers included (each sprite has a shift register, `SpriteShifter`); sprite collisions remain the per-line scan;
    sprite crunch follows from the flip-flop rules (done).
 
 ### C64 feature-delta checklist vs VICE (2026-10-12, topic closed)
