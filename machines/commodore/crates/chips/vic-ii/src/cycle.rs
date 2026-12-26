@@ -140,25 +140,13 @@ struct Cell {
 /// The registers `$D020-$D02E`, the colours.
 const COLOR_REGISTERS: usize = 15;
 
-/// What one pixel shows, before the display mode and the colour registers are applied.
-#[derive(Debug, Clone, Copy, Default)]
-struct Pixel {
-    cell: Cell,
-    /// Pixels of `cell` already shifted out; from 8 on the register is empty and shifts out zeros.
-    bit: u8,
-    /// The sprites whose X position this is, bit n = sprite n.
-    sprite_starts: u8,
-}
-
 /// A sprite's 24 bits and two zeros: a multicolor pair that begins at the last bit shows its second pixel after it.
 const SPRITE_SHIFTS: u8 = 26;
 
 /// The shift register of one sprite, as it goes through a raster line.
 #[derive(Debug, Clone, Copy, Default)]
 struct SpriteShifter {
-    /// It reached the sprite's X position. The register stays empty after its 24 bits, so a sprite does not show twice.
-    started: bool,
-    /// Bits shifted out.
+    /// Bits shifted out. The register stays empty after its 24 bits, so a sprite does not show twice in a line.
     shifted: u8,
     /// X expansion: the next pixel repeats this one.
     hold: bool,
@@ -193,7 +181,14 @@ struct Pixels {
     /// Where pixel 0 goes in the frame; `None` if the line is not visible.
     row: Option<usize>,
     column: usize,
-    pixels: [Pixel; 8],
+    /// The cell in the graphics shift register at pixel 0 and how many of its pixels are out; from 8 on zeros follow.
+    cell_before: Cell,
+    shifted_before: u8,
+    /// The cell loaded at pixel `xscroll`.
+    cell: Cell,
+    xscroll: u8,
+    /// The sprites whose X position each pixel is, bit n = sprite n.
+    sprite_starts: [u8; 8],
     /// `$D011`, `$D016` and the colour registers before the write.
     control1: u8,
     control2: u8,
@@ -202,6 +197,18 @@ struct Pixels {
     sprite_priority: u8,
     sprite_multicolor: u8,
     sprite_x_expand: u8,
+}
+
+impl Pixels {
+    /// The cell pixel `i` comes from, and which of its pixels it is.
+    fn graphics(&self, i: usize) -> (Cell, u8) {
+        let i = i as u8;
+        if i < self.xscroll {
+            (self.cell_before, self.shifted_before.saturating_add(i))
+        } else {
+            (self.cell, i - self.xscroll)
+        }
+    }
 }
 
 /// The engine's internal state (serialised with the chip).
@@ -266,6 +273,13 @@ pub(crate) struct CycleEngine {
     pixels: Pixels,
     #[serde(skip)]
     sprite_shifters: [SpriteShifter; SPRITE_COUNT],
+    /// The sprites being shifted out: their X position was reached and their register is not empty yet.
+    #[serde(skip)]
+    sprites_shifting: u8,
+    /// Draw every cycle pixel by pixel, to check `draw_quiet_pixels` against.
+    #[cfg(test)]
+    #[serde(skip)]
+    no_quiet_pixels: bool,
     /// `$D011` before the CPU write of the previous cycle: a g-access still sees a BMM bit that was just cleared.
     #[serde(skip)]
     control1_before: u8,
@@ -692,6 +706,7 @@ impl Vic {
                     // The fetch fills an empty register: the sprite can start again in this line.
                     if self.engine.sprite_shifters[n].shifted >= 24 {
                         self.engine.sprite_shifters[n] = SpriteShifter::default();
+                        self.engine.sprites_shifting &= !(1 << n);
                     }
                 }
             }
@@ -767,6 +782,7 @@ impl Vic {
                 e.line_sprite_display = e.sprite_display;
                 e.sprite_row[..9].copy_from_slice(&e.sprite_data[..9]);
                 e.sprite_shifters = Default::default();
+                e.sprites_shifting = 0;
             }
             if e.frame_building.len() != FRAME_WIDTH * FRAME_HEIGHT {
                 e.frame_building = vec![0; FRAME_WIDTH * FRAME_HEIGHT];
@@ -794,12 +810,12 @@ impl Vic {
             sprite_x_expand: self.registers[REG_SPRITE_X_EXPAND],
             ..Pixels::default()
         };
-        for n in 0..SPRITE_COUNT {
-            if sprites & (1 << n) != 0 {
+        if sprites != 0 {
+            for n in (0..SPRITE_COUNT).filter(|n| sprites & (1 << n) != 0) {
                 let msb = u32::from((self.registers[REG_SPRITE_X_MSB] >> n) & 1);
                 let sprite_x = u32::from(self.registers[n * 2]) | (msb << 8);
                 if (x_start..x_start + 8).contains(&sprite_x) {
-                    pixels.pixels[(sprite_x - x_start) as usize].sprite_starts |= 1 << n;
+                    pixels.sprite_starts[(sprite_x - x_start) as usize] |= 1 << n;
                 }
             }
         }
@@ -812,13 +828,11 @@ impl Vic {
         let ctl2 = self.registers[REG_CONTROL2];
         self.engine.control1_before = self.engine.pixels.control1;
         // The last column still takes the XSCROLL of the column before it.
-        let xscroll = u32::from(
-            7 & if cyc == LAST_COLUMN_CYCLE {
-                self.engine.pixels.control2
-            } else {
-                ctl2
-            },
-        );
+        let xscroll = 7 & if cyc == LAST_COLUMN_CYCLE {
+            self.engine.pixels.control2
+        } else {
+            ctl2
+        };
 
         pixels.row = frame_row(schedule, line);
         pixels.column = (cyc - VISIBLE_FIRST_CYCLE) as usize * 8;
@@ -828,16 +842,13 @@ impl Vic {
             .colors
             .copy_from_slice(&self.registers[REG_BORDER_COLOR..REG_BORDER_COLOR + COLOR_REGISTERS]);
 
-        for i in 0..8u32 {
-            if i == xscroll {
-                self.engine.cell_shift = self.engine.cell_cur;
-                self.engine.shifted = 0;
-            }
-            let bit = self.engine.shifted;
-            self.engine.shifted = bit.saturating_add(1);
-            pixels.pixels[i as usize].cell = self.engine.cell_shift;
-            pixels.pixels[i as usize].bit = bit;
-        }
+        let e = &mut self.engine;
+        pixels.cell_before = e.cell_shift;
+        pixels.shifted_before = e.shifted;
+        pixels.cell = e.cell_cur;
+        pixels.xscroll = xscroll;
+        e.cell_shift = e.cell_cur;
+        e.shifted = 8 - xscroll;
         self.engine.pixels = pixels;
     }
 
@@ -849,9 +860,15 @@ impl Vic {
         }
         let p = self.engine.pixels;
         if p.hidden {
-            for (i, pixel) in p.pixels.iter().enumerate() {
-                self.shift_sprites(&p, i, pixel.sprite_starts);
+            if self.engine.sprites_shifting != 0 || p.sprite_starts != [0; 8] {
+                for i in 0..8 {
+                    self.shift_sprites(&p, i);
+                }
             }
+            return;
+        }
+        if self.is_quiet(&p) {
+            self.draw_quiet_pixels(&p);
             return;
         }
         let (now1, now2) = (self.registers[REG_CONTROL1], self.registers[REG_CONTROL2]);
@@ -859,7 +876,7 @@ impl Vic {
         let (mut control1, mut control2) = (p.control1, p.control2);
         let rsel = p.control1 & 0x08 != 0;
         let (top, bottom) = if rsel { (51, 251) } else { (55, 247) };
-        for (i, pixel) in p.pixels.iter().enumerate() {
+        for i in 0..8 {
             match i {
                 1 => colors.copy_from_slice(
                     &self.registers[REG_BORDER_COLOR..REG_BORDER_COLOR + COLOR_REGISTERS],
@@ -868,9 +885,10 @@ impl Vic {
                 6 => control1 = now1,
                 _ => {}
             }
-            let sprite = self.shift_sprites(&p, i, pixel.sprite_starts);
+            let sprite = self.shift_sprites(&p, i);
+            let (cell, bit) = p.graphics(i);
             // The shift register's output: two bits every other pixel in multicolor, else one bit.
-            if pixel.bit == 0 {
+            if bit == 0 {
                 self.engine.pair_shown = false;
             }
             let second_half = self.engine.pair_shown;
@@ -879,8 +897,8 @@ impl Vic {
                 6 => p.control2 & MCM_BIT != 0 && (now2 & MCM_BIT != 0 || second_half),
                 _ => now2 & MCM_BIT != 0,
             };
-            let multicolor = mcm && (control1 & BMM_BIT != 0 || pixel.cell.c & 8 != 0);
-            let bits = pixel.cell.g.checked_shl(pixel.bit.into()).unwrap_or(0) >> 6;
+            let multicolor = mcm && (control1 & BMM_BIT != 0 || cell.c & 8 != 0);
+            let bits = cell.g.checked_shl(bit.into()).unwrap_or(0) >> 6;
             if !multicolor {
                 self.engine.pair = bits & 2;
             } else if !second_half {
@@ -914,7 +932,7 @@ impl Vic {
             } else {
                 match (
                     sprite,
-                    graphics_pixel(control1, control2, pixel.cell, self.engine.pair),
+                    graphics_pixel(control1, control2, cell, self.engine.pair),
                 ) {
                     (Some((sprite, behind)), (_, foreground)) if !(behind && foreground) => sprite,
                     (_, (color, _)) => color,
@@ -930,10 +948,103 @@ impl Vic {
         }
     }
 
-    /// Moves the sprites' shift registers on by one pixel, the `i`th of `p`, where the sprites `starts` begin. Returns the
+    /// Whether the cycle `p` wrote no register that its pixels depend on and the side border does not change in it.
+    fn is_quiet(&self, p: &Pixels) -> bool {
+        #[cfg(test)]
+        if self.engine.no_quiet_pixels {
+            return false;
+        }
+        let r = &self.registers;
+        // The groups of eight pixels that hold a border comparison: 24 and 31, 335, 344.
+        !matches!(p.x, 24 | 328 | 344)
+            && r[REG_CONTROL1] == p.control1
+            && r[REG_CONTROL2] == p.control2
+            && r[REG_BORDER_COLOR..REG_BORDER_COLOR + COLOR_REGISTERS] == p.colors
+            && (self.engine.line_sprite_display == 0
+                || (r[REG_SPRITE_PRIORITY] == p.sprite_priority
+                    && r[REG_SPRITE_X_EXPAND] == p.sprite_x_expand
+                    && r[REG_SPRITE_MULTICOLOR_ENABLE] == p.sprite_multicolor))
+    }
+
+    /// `draw_pixels` for a cycle in which nothing changes (`is_quiet`), as most are: the same pixels, with the display mode
+    /// and the colours worked out once.
+    fn draw_quiet_pixels(&mut self, p: &Pixels) {
+        let palette = |color| match color {
+            Color::Fixed(c) => c,
+            Color::Register(r) => p.colors[usize::from(r)] & 0x0F,
+        };
+        let border = self.engine.border_main;
+        let mut out = [p.colors[0] & 0x0F; 8];
+        let mut foreground = [false; 8];
+        let mcm = p.control2 & MCM_BIT != 0;
+        let xscroll = usize::from(p.xscroll);
+        for (cell, from, to, first_bit) in [
+            (p.cell_before, 0, xscroll, u32::from(p.shifted_before)),
+            (p.cell, xscroll, 8, 0),
+        ] {
+            if from == to {
+                continue;
+            }
+            let data = cell.g.checked_shl(first_bit).unwrap_or(0);
+            let show = |pair| {
+                let (color, foreground) = graphics_pixel(p.control1, p.control2, cell, pair);
+                (palette(color), foreground)
+            };
+            if !mcm {
+                self.engine.pair = (data << (to - from - 1)) >> 6 & 2;
+                self.engine.pair_shown = true;
+                if !border {
+                    let colors = [show(0), show(2)];
+                    for (n, i) in (from..to).enumerate() {
+                        (out[i], foreground[i]) = colors[usize::from((data << n) >> 7)];
+                    }
+                }
+                continue;
+            }
+            let multicolor = p.control1 & BMM_BIT != 0 || cell.c & 8 != 0;
+            let colors = if border {
+                [(0, false); 4]
+            } else {
+                [show(0), show(1), show(2), show(3)]
+            };
+            if first_bit == 0 {
+                self.engine.pair_shown = false;
+            }
+            for (n, i) in (from..to).enumerate() {
+                let bits = (data << n) >> 6;
+                if !multicolor {
+                    self.engine.pair = bits & 2;
+                } else if !self.engine.pair_shown {
+                    self.engine.pair = bits;
+                }
+                self.engine.pair_shown = !self.engine.pair_shown;
+                if !border {
+                    (out[i], foreground[i]) = colors[usize::from(self.engine.pair)];
+                }
+            }
+        }
+        if self.engine.sprites_shifting != 0 || p.sprite_starts != [0; 8] {
+            for i in 0..8 {
+                if let Some((color, behind)) = self.shift_sprites(p, i) {
+                    if !border && !(behind && foreground[i]) {
+                        out[i] = palette(color);
+                    }
+                }
+            }
+        }
+        if let Some(row) = p.row {
+            let width = FRAME_WIDTH.saturating_sub(p.column).min(8);
+            let start = row * FRAME_WIDTH + p.column;
+            self.engine.frame_building[start..start + width].copy_from_slice(&out[..width]);
+        }
+    }
+
+    /// Moves the sprites' shift registers on by one pixel, the `i`th of `p`. Returns the
     /// colour of the highest-priority opaque sprite pixel and whether that sprite is behind the foreground (`$D01B`).
-    fn shift_sprites(&mut self, p: &Pixels, i: usize, starts: u8) -> Option<(Color, bool)> {
-        if self.engine.line_sprite_display == 0 {
+    fn shift_sprites(&mut self, p: &Pixels, i: usize) -> Option<(Color, bool)> {
+        self.engine.sprites_shifting |= p.sprite_starts[i];
+        let mut shifting = self.engine.sprites_shifting;
+        if shifting == 0 {
             return None;
         }
         let register = |r: usize| Color::Register((r - REG_BORDER_COLOR) as u8);
@@ -943,15 +1054,14 @@ impl Vic {
         let x_expand = pick(6, p.sprite_x_expand, REG_SPRITE_X_EXPAND);
         let multicolor = pick(7, p.sprite_multicolor, REG_SPRITE_MULTICOLOR_ENABLE);
         let mut top = None;
-        for n in 0..SPRITE_COUNT {
+        while shifting != 0 {
+            let n = shifting.trailing_zeros() as usize;
             let bit = 1u8 << n;
+            shifting &= !bit;
             let shifter = &mut self.engine.sprite_shifters[n];
-            shifter.started |= starts & bit != 0;
-            if !shifter.started {
-                continue;
-            }
             if !shifter.hold {
                 if shifter.shifted == SPRITE_SHIFTS {
+                    self.engine.sprites_shifting &= !bit;
                     continue;
                 }
                 let row = &self.engine.sprite_row[n * 3..n * 3 + 3];
@@ -1646,6 +1756,76 @@ mod tests {
         // Moved to the right once it is drawn, it does not show again in this line.
         let got = line_with_writes::<8>(&setup(48), &mem, &[(24, 0x00, 120), (40, 0x00, 48)], 128);
         assert_eq!(got, [6; 8]);
+    }
+
+    /// Two chips take the same random register writes; one draws every cycle pixel by pixel. About half the lines have writes.
+    #[test]
+    fn quiet_cycles_draw_the_same_pixels_as_the_general_path() {
+        let mut seed = 0x2545_F491_4F6C_DD1Du64;
+        let mut random = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed >> 24) as u32
+        };
+        let mut mem = Mem::new();
+        mem.ram.iter_mut().for_each(|b| *b = random() as u8);
+        let mut quiet = started();
+        let mut general = started();
+        general.engine.no_quiet_pixels = true;
+        const WRITTEN: [u8; 24] = [
+            0x11, 0x11, 0x16, 0x16, 0x16, 0x18, 0x15, 0x15, 0x17, 0x1B, 0x1C, 0x1D, 0x20, 0x21,
+            0x22, 0x23, 0x24, 0x25, 0x27, 0x2E, 0x10, 0x00, 0x01, 0x03,
+        ];
+        let mut quiet_cycles = 0u32;
+        let mut busy = false;
+        for cycle in 0..60 * 312 * 63u32 {
+            if cycle % 63 == 0 {
+                busy = random() & 1 != 0;
+            }
+            if cycle % (312 * 63) == 0 {
+                // Another scene: sprites over the picture, some of them starting left of it.
+                for n in 0..8u8 {
+                    quiet.write(n * 2, random() as u8);
+                    quiet.write(n * 2 + 1, (50 + random() % 180) as u8);
+                }
+                for reg in 0..16u8 {
+                    general.write(reg, quiet.registers[usize::from(reg)]);
+                }
+                for (reg, value) in [(0x11, 0x18 | random() as u8 & 0x67), (0x15, random() as u8)] {
+                    quiet.write(reg, value);
+                    general.write(reg, value);
+                }
+            }
+            quiet.cycle(&mem);
+            general.cycle(&mem);
+            if busy && random() % 9 == 0 {
+                let reg = WRITTEN[random() as usize % WRITTEN.len()];
+                let value = random() as u8 | if reg == 0x11 { 0x10 } else { 0 };
+                quiet.write(reg, value);
+                general.write(reg, value);
+            }
+            if quiet.engine.pixels.waiting && !quiet.engine.pixels.hidden {
+                quiet_cycles += u32::from(quiet.is_quiet(&quiet.engine.pixels));
+            }
+            let state = |vic: &Vic| {
+                let e = &vic.engine;
+                (
+                    (e.pair, e.pair_shown, e.border_main, e.border_vertical),
+                    (e.sprites_shifting, e.ba),
+                )
+            };
+            assert_eq!(state(&quiet), state(&general), "cycle {cycle}");
+            if cycle % (312 * 63) == 312 * 63 - 1 {
+                assert!(
+                    quiet.engine.frame_building == general.engine.frame_building
+                        && quiet.engine.frame_complete == general.engine.frame_complete,
+                    "frame {}",
+                    cycle / (312 * 63)
+                );
+            }
+        }
+        assert!(quiet_cycles > 200_000, "only {quiet_cycles} quiet cycles");
     }
 
     /// The Y-expansion flip flop toggles in cycle 56, so a bit that is back by the end of cycle 55 counts.
