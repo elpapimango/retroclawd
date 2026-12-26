@@ -328,7 +328,11 @@ fn perform(
             let (extension, bytes) = read(path)?;
             command(
                 control,
-                EmuCommand::Media(MediaOp::AttachTape { extension, bytes }),
+                EmuCommand::Media(MediaOp::AttachTape {
+                    extension,
+                    bytes,
+                    path: path.into(),
+                }),
                 machine,
             )
         }
@@ -345,7 +349,11 @@ fn perform(
             let (extension, bytes) = read(path)?;
             command(
                 control,
-                EmuCommand::Media(MediaOp::LoadSnapshot { extension, bytes }),
+                EmuCommand::Media(MediaOp::LoadSnapshot {
+                    extension,
+                    bytes,
+                    path: path.into(),
+                }),
                 machine,
             )
         }

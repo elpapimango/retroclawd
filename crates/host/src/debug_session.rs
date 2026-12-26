@@ -72,6 +72,7 @@ mod tests {
                 disk_path: None,
                 disk_b_save: None,
                 disk_b_path: None,
+                title: None,
                 record_mp4: false,
                 game: None,
                 rewind_seconds: 0,

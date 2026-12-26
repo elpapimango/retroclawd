@@ -40,6 +40,7 @@ pub mod priority;
 pub mod program;
 pub mod romm;
 pub mod scripted;
+pub mod speed;
 pub mod util;
 pub mod version;
 pub mod video_out;
