@@ -9,7 +9,7 @@ Decisions: `docs/decisions/amiga-cd32.md`. Facts: `machines/amiga/docs/hardware-
 - `cd32_scroll_check.py` 276 of 276, `cd32_sprite_check.py` 81 of 81, `speed_check.py --dma all` 342 of 342 within 20 %.
 - Smoke test: the 34 older cases unchanged, `amiga-cd32` recorded. `pipe_check.sh` on the four Amigas. `rcd` and `rcdd` give the same picture and sound.
 - Save memory: formatted by the ROM, written to its file, accepted by the next run.
-- Speed (`docs/bench/amiga-cd32.md`): on a quiet computer 190 frames a second (3.8x real time) in `accurate`, 227 in `fast` (issue 273; 154-156 and 177-180 before). Worst frame under 16 ms: met by every run in `fast` (at most 10.1); in `accurate` two of ten runs still went over (21.7 and 25.9 ms, 3 frames of 15 000); the machine's own worst frame is 7.2 ms.
+- Speed (`docs/bench/amiga-cd32.md`): on a quiet computer 190 frames a second (3.8x real time) in `accurate`, 227 in `fast` (issue 273; 154-156 and 177-180 before). Worst frame under 16 ms: met by every run in `fast` (at most 10.1); in `accurate` two of ten runs still went over (21.7 and 25.9 ms, 3 frames of 15 000); the machine's own worst frame is 7.2 ms. Those long frames had the core shared and waited for the processor as well (issue 276); the player's emulation thread now runs one step above normal priority, which nearly ends the waiting. Not repeated on a quiet computer since.
   Single runs show 23-34 ms, as the computer was not idle: repeat it on an idle one.
 - retroclawd-tools (branch `amiga-131-cd32`): coverage and input rows; no crate changed there or in retroclawd-core, so nothing waits to be published.
 
