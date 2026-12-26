@@ -384,7 +384,9 @@ has shifted), and the force-load control-register bit reading back as a
 self-clearing strobe rather than stored state -- are the chip's own well-
 documented, widely-published register behavior, same "how the chip works"
 trusted-reference tier as this project's AY-3-8910/SID entries above, not
-independently checked against a datasheet scan in this session.
+independently checked against a datasheet scan in this session. The timers' delays (start, stop, force load, reload, timer B
+counting timer A) and the cycle in which the 6510 polls its interrupt inputs were measured on 2026-12-26 with a probe program run in VICE 3.10
+(x64sc, a black box: only the values the program read were used).
 
 The real, load-bearing hardware fact this pass fixed rather than just
 implemented net-new: **CIA2's own IRQ output is wired to the 6510's NMI
@@ -1262,9 +1264,10 @@ The pixel side of the same engine follows Bauer's sections 3.7.3 (the graphics s
 rules), 3.8 (sprite shifters, priority and expansion) and 3.9 (the border unit's six flip-flop rules and the
 24/31 and 335/344 comparison columns, 51/55 and 247/251 rows), again from memory of the article. The
 raster-X to cycle mapping (cycle 14 starts at x = 0, cycle 17 at x = 24, 8 pixels per cycle, 504 pixels per
-line) is derived from the display starting at x = 24 one cycle after the first g-access. The rule that the
-vertical border flip flop is also set when the frame wraps is this project's own choice (demos that open only
-the bottom border still show a normal top border), not from the article. The static renderer already in this
+line) is derived from the display starting at x = 24 one cycle after the first g-access. Only the
+comparisons change the vertical border flip flop, so an opened bottom border leaves the next frame's top open too
+(until 2026-12-26 the wrap closed it here; VICE 3.10 does not). The pixel at which a write to a colour, mode, XSCROLL
+or CSEL register shows was measured on 2026-12-26 in VICE 3.10 (x64sc, 6569) as a black box, from its pictures of a probe program. The static renderer already in this
 crate was used as the independent oracle for the graphics and sprite output (`cycle::tests`).
 
 ## 1541 DOS ROMs and drive behaviour found by running them (`roms/1541/`, `crates/machines/1541`, 2026-10-12)

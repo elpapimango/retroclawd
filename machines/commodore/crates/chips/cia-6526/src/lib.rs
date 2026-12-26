@@ -85,6 +85,40 @@ const NTSC_CIA_CLOCK_HZ: u32 = 1_022_727;
 const PAL_MAINS_HZ: u32 = 50;
 const NTSC_MAINS_HZ: u32 = 60;
 
+/// The stages between a timer's control register and its counter, one bit each in `Cia::prescaler_and_stages`. All rules
+/// here were measured in VICE 3.10 (x64sc) as a black box (`tests::timers_match_the_reference`):
+/// a timer counts from the third cycle after the write that starts it and two more cycles after the one that stops it; a
+/// force load lands on the second cycle after the write; a counter that reaches 0 while the next cycle would count too is
+/// reloaded at once, so 0 is not seen; and the cycle after any load does not count.
+/// `*_NEXT`: the counter counts in the cycle after the next one. `*_COUNT`: it counts in the next one.
+/// `*_LOAD_NEXT`, `*_LOAD`: the same for a force load.
+const A_NEXT: u16 = 0x0100;
+const A_COUNT: u16 = 0x0200;
+const A_LOAD_NEXT: u16 = 0x0400;
+const A_LOAD: u16 = 0x0800;
+/// Timer B's four stages are timer A's, shifted up by this many bits.
+const B_SHIFT: u32 = 4;
+const STAGES: u16 = 0xFF00;
+
+/// One cycle of a timer's counter. `stages` holds this timer's bits at timer A's positions.
+/// Returns whether the timer underflowed.
+fn clock_timer(counter: &mut u16, latch: u16, stages: &mut u16) -> bool {
+    if *stages & A_COUNT != 0 {
+        *counter = counter.wrapping_sub(1);
+    }
+    let underflow = *counter == 0 && *stages & A_NEXT != 0;
+    if underflow || *stages & A_LOAD != 0 {
+        *counter = latch;
+        *stages &= !A_NEXT;
+    }
+    underflow
+}
+
+/// Moves a timer's stages on by one cycle; `feed` is whether its input counts now.
+fn shift_stages(stages: u16, feed: bool) -> u16 {
+    (stages & A_NEXT) << 1 | (stages & A_LOAD_NEXT) << 1 | if feed { A_NEXT } else { 0 }
+}
+
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct Cia {
     /// NTSC machine clock (1.022727 MHz) for the TOD tenths divider.
@@ -132,9 +166,11 @@ pub struct Cia {
     /// phi2 cycles times the mains frequency since the last mains pulse; a
     /// pulse falls due when it reaches the phi2 clock rate.
     tod_cycle_accumulator: u32,
-    /// Mains pulses since the last tenth (the chip's /5 or /6 prescaler).
+    /// Low byte: mains pulses since the last tenth (the chip's /5 or /6 prescaler, `0..=5`). High byte: the timers' stages
+    /// (`A_NEXT`...). One field because bincode writes a `u16` below 251 as the single byte the prescaler used to be, so
+    /// save states from before the stages existed still load.
     #[serde(default)]
-    tod_prescaler: u8,
+    prescaler_and_stages: u16,
 
     sdr: u8,
     /// Real hardware, output mode only: writing `SDR` loads this with `8`
@@ -237,10 +273,10 @@ impl Cia {
             return;
         }
         self.tod_cycle_accumulator -= clock;
-        self.tod_prescaler += 1;
+        self.prescaler_and_stages += 1;
         let divide = if self.cra & CRA_TODIN_50HZ != 0 { 5 } else { 6 };
-        if self.tod_prescaler >= divide {
-            self.tod_prescaler = 0;
+        if self.prescaler_and_stages & !STAGES >= divide {
+            self.prescaler_and_stages &= STAGES;
             self.tod_tick();
         }
     }
@@ -288,30 +324,27 @@ impl Cia {
     /// "request now, take at the next instruction boundary if not already
     /// pending" shape `mos6502::Cpu`'s own pending-flag already has.
     ///
-    /// Decrements one cycle at a time rather than computing underflow
-    /// counts algebraically -- simple and correct for any `cycles` value
-    /// up to a full instruction's cost, not cycle-exact to the real
-    /// chip's internal phase relationship with the CPU clock, which this
-    /// milestone doesn't need (same accepted tier as the original Timer-
-    /// A-only `tick` already documented).
+    /// The timers run one cycle at a time, through the stages described at
+    /// `A_NEXT`.
     pub fn tick(&mut self, cycles: u8) -> bool {
         for _ in 0..cycles {
-            let mut ta_underflowed = false;
-            if self.timer_a_running() {
-                if self.timer_a_counter == 0 {
-                    ta_underflowed = true;
-                    self.icr_data |= ICR_TIMER_A;
-                    self.timer_a_counter = self.timer_a_latch;
-                    if self.timer_a_one_shot() {
-                        self.cra &= !CRA_START;
-                    }
-                } else {
-                    self.timer_a_counter -= 1;
+            let mut a = self.prescaler_and_stages & STAGES;
+            let mut b = a >> B_SHIFT;
+            let ta_underflowed = clock_timer(&mut self.timer_a_counter, self.timer_a_latch, &mut a);
+            if ta_underflowed {
+                self.icr_data |= ICR_TIMER_A;
+                if self.timer_a_one_shot() {
+                    self.cra &= !CRA_START;
                 }
             }
-
-            if self.timer_b_running() {
-                let should_decrement = match self.crb & CRB_TB_INMODE_MASK {
+            if clock_timer(&mut self.timer_b_counter, self.timer_b_latch, &mut b) {
+                self.icr_data |= ICR_TIMER_B;
+                if self.timer_b_one_shot() {
+                    self.crb &= !CRB_START;
+                }
+            }
+            let feed_b = self.timer_b_running()
+                && match self.crb & CRB_TB_INMODE_MASK {
                     CRB_TB_INMODE_PHI2 => true,
                     CRB_TB_INMODE_TIMER_A => ta_underflowed,
                     // The two CNT-gated modes (`0x20`/`0x60`) need a real
@@ -319,18 +352,9 @@ impl Cia {
                     // -- see this module's own top-level doc comment.
                     _ => false,
                 };
-                if should_decrement {
-                    if self.timer_b_counter == 0 {
-                        self.icr_data |= ICR_TIMER_B;
-                        self.timer_b_counter = self.timer_b_latch;
-                        if self.timer_b_one_shot() {
-                            self.crb &= !CRB_START;
-                        }
-                    } else {
-                        self.timer_b_counter -= 1;
-                    }
-                }
-            }
+            self.prescaler_and_stages = self.prescaler_and_stages & !STAGES
+                | shift_stages(a, self.timer_a_running())
+                | shift_stages(b, feed_b) << B_SHIFT;
 
             if self.cra & CRA_SP_OUTPUT != 0 && self.sdr_shift_count > 0 && ta_underflowed {
                 self.sdr_shift_count -= 1;
@@ -490,13 +514,13 @@ impl Cia {
             0x0E => {
                 self.cra = val & !CRA_FORCE_LOAD;
                 if val & CRA_FORCE_LOAD != 0 {
-                    self.timer_a_counter = self.timer_a_latch;
+                    self.prescaler_and_stages |= A_LOAD_NEXT;
                 }
             }
             0x0F => {
                 self.crb = val & !CRB_FORCE_LOAD;
                 if val & CRB_FORCE_LOAD != 0 {
-                    self.timer_b_counter = self.timer_b_latch;
+                    self.prescaler_and_stages |= A_LOAD_NEXT << B_SHIFT;
                 }
             }
             _ => {}
@@ -553,13 +577,11 @@ mod tests {
         cia.write(0x05, 0x00); // latch high = 0 -> latch = 2, counter loads since stopped
         cia.write(0x0D, 0x81); // enable Timer A interrupt (set bit0, bit7=set)
         cia.write(0x0E, 0x01); // start, continuous mode
+        assert!(!cia.tick(2), "the start takes two cycles");
 
         assert!(!cia.tick(1), "counter 2 -> 1, no underflow yet");
-        assert!(!cia.tick(1), "counter 1 -> 0, no underflow yet");
-        assert!(
-            cia.tick(1),
-            "counter was 0, this cycle underflows and reloads"
-        );
+        assert!(cia.tick(1), "counter 1 -> 0, underflows and reloads");
+        assert_eq!(cia.peek(0x04), 2);
     }
 
     fn timer_a_irq_only_reported_when_enabled_in_icr_mask() {
@@ -567,11 +589,8 @@ mod tests {
         cia.write(0x04, 0x01);
         cia.write(0x05, 0x00);
         cia.write(0x0E, 0x01); // start, but ICR mask never enabled
-        assert!(!cia.tick(1)); // counter 1 -> 0
-        assert!(
-            !cia.tick(1),
-            "underflow happens but isn't reported without the mask bit"
-        );
+        assert!(!cia.tick(3)); // counter 1 -> 0
+        assert_eq!(cia.icr_data, ICR_TIMER_A, "it did underflow");
     }
 
     fn one_shot_mode_stops_after_first_underflow() {
@@ -579,9 +598,11 @@ mod tests {
         cia.write(0x04, 0x01);
         cia.write(0x05, 0x00);
         cia.write(0x0E, 0x01 | 0x08); // start, one-shot
-        cia.tick(1); // -> 0
-        cia.tick(1); // underflow, one-shot stops
-        assert!(!cia.tick(1), "timer should have stopped itself");
+        cia.tick(3); // underflow, one-shot stops
+        assert_eq!(cia.read(0x0D), ICR_TIMER_A);
+        assert_eq!(cia.peek(0x0E) & CRA_START, 0);
+        cia.tick(20);
+        assert_eq!(cia.icr_data, 0, "timer should have stopped itself");
     }
     /// Merged (every check kept): `timer_a_underflows_reloads_and_reports_irq_when_enabled`, `timer_a_irq_only_reported_when_enabled_in_icr_mask`, `one_shot_mode_stops_after_first_underflow`.
     #[test]
@@ -591,6 +612,70 @@ mod tests {
         one_shot_mode_stops_after_first_underflow();
     }
 
+    /// Starts a CIA with latch `ta` (timer B: 3) by writing `writes`, and reads register `reg` 4 cycles after the last write
+    /// and every cycle from there, as `LDA $DC0x` after `STA $DC0x` and a delay does.
+    fn series(ta: u8, writes: &[(u8, u8)], reg: u8, n: usize) -> Vec<u8> {
+        (0..n)
+            .map(|delay| {
+                let mut cia = Cia::new();
+                cia.write(0x04, ta);
+                cia.write(0x05, 0);
+                cia.write(0x06, 3);
+                cia.write(0x07, 0);
+                for (i, &(r, v)) in writes.iter().enumerate() {
+                    cia.tick(if i == 0 { 1 } else { 6 });
+                    cia.write(r, v);
+                }
+                cia.tick(4 + delay as u8);
+                cia.peek(reg)
+            })
+            .collect()
+    }
+
+    /// What VICE 3.10 (x64sc, PAL C64) reads in the same programs.
+    #[test]
+    fn timers_match_the_reference() {
+        let start = [(0x0E, 0x11)];
+        assert_eq!(
+            series(10, &start, 0x04, 14),
+            [9, 8, 7, 6, 5, 4, 3, 2, 1, 10, 10, 9, 8, 7]
+        );
+        assert_eq!(
+            series(10, &start, 0x0D, 11),
+            [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1]
+        );
+        assert_eq!(
+            series(10, &[(0x0E, 0x01)], 0x04, 12),
+            [8, 7, 6, 5, 4, 3, 2, 1, 10, 10, 9, 8]
+        );
+        let one_shot = [(0x0E, 0x19)];
+        assert_eq!(series(10, &one_shot, 0x04, 13)[7..], [2, 1, 10, 10, 10, 10]);
+        assert_eq!(series(10, &one_shot, 0x0E, 11)[7..], [9, 9, 8, 8]);
+        // Stopped 6 cycles after the start: two more counts.
+        assert_eq!(series(10, &[(0x0E, 0x11), (0x0E, 0)], 0x04, 5), [5; 5]);
+        assert_eq!(
+            series(10, &[(0x0E, 0x11), (0x0E, 0x11)], 0x04, 3),
+            [9, 8, 7]
+        );
+        assert_eq!(series(0, &start, 0x04, 8), [0; 8]);
+        assert_eq!(series(1, &start, 0x04, 8), [1; 8]);
+        assert_eq!(
+            series(9, &[(0x0F, 0x11)], 0x06, 9),
+            [2, 1, 3, 3, 2, 1, 3, 3, 2]
+        );
+        // Timer B counting timer A's underflows; it does show 0.
+        let cascade = [(0x0F, 0x51), (0x0E, 0x11)];
+        let b = series(4, &cascade, 0x06, 31);
+        let expect = [(3, 5), (2, 5), (1, 5), (0, 4), (3, 6), (2, 5), (1, 1)];
+        assert_eq!(
+            b,
+            expect
+                .iter()
+                .flat_map(|&(v, n)| vec![v; n])
+                .collect::<Vec<u8>>()
+        );
+    }
+
     #[test]
     fn reading_icr_clears_the_pending_flags() {
         let mut cia = Cia::new();
@@ -598,8 +683,7 @@ mod tests {
         cia.write(0x05, 0x00);
         cia.write(0x0D, 0x81);
         cia.write(0x0E, 0x01);
-        cia.tick(1);
-        cia.tick(1); // underflow, sets icr_data bit0
+        cia.tick(3); // underflow, sets icr_data bit0
         let first = cia.read(0x0D);
         assert_eq!(first & 0x81, 0x81, "bit0 set, bit7 (IRQ summary) set");
         let second = cia.read(0x0D);
@@ -612,6 +696,7 @@ mod tests {
         cia.write(0x04, 0x05);
         cia.write(0x05, 0x00); // latch = 5, counter loads since stopped
         cia.write(0x0E, 0x10); // force-load strobe, timer not started
+        cia.tick(2);
         assert_eq!(
             cia.peek(0x04),
             5,
@@ -631,41 +716,25 @@ mod tests {
         cia.write(0x0D, 0x82); // enable Timer B interrupt
         cia.write(0x0F, 0x01); // start Timer B, phi2 mode (inmode bits clear)
 
-        assert!(!cia.tick(1));
-        assert!(!cia.tick(1));
+        assert!(!cia.tick(3));
         assert!(cia.tick(1), "Timer B should underflow and report its IRQ");
     }
 
     fn timer_b_linked_mode_counts_timer_a_underflows_not_cycles() {
         let mut cia = Cia::new();
-        cia.write(0x04, 0x01);
-        cia.write(0x05, 0x00); // TA latch = 1 -> underflows every other cycle
-        cia.write(0x0E, 0x01); // start Timer A, phi2 mode
-
+        cia.write(0x04, 0x03);
+        cia.write(0x05, 0x00); // TA latch = 3 -> underflows every four cycles
         cia.write(0x06, 0x02);
-        cia.write(0x07, 0x00); // TB latch = 2 -> needs 3 TA-underflow pulses to
-        // first underflow itself (same "latch+1 pulses"
-        // rule Timer A's own phi2-counting already
-        // follows, just clocked by TA underflows instead
-        // of raw cycles)
+        cia.write(0x07, 0x00); // TB latch = 2 -> reloads on the third pulse
         cia.write(0x0D, 0x82); // enable Timer B interrupt
         cia.write(0x0F, 0x01 | 0x40); // start Timer B, INMODE = count TA underflows
+        cia.write(0x0E, 0x01); // start Timer A, phi2 mode
 
-        // TA (latch=1) underflows on ticks 2, 4, 6 -- each one is a single
-        // TB clock pulse. TB (latch=2) needs 3 such pulses before its own
-        // counter (2 -> 1 -> 0 -> underflow-on-next-pulse) rolls over.
-        assert!(!cia.tick(1), "TA: 1->0, no underflow yet");
-        assert!(!cia.tick(1), "TA underflow #1 (TB pulse) -> TB: 2->1");
-        assert!(!cia.tick(1), "TA: 1->0, no underflow yet");
-        assert!(
-            !cia.tick(1),
-            "TA underflow #2 (TB pulse) -> TB: 1->0, no TB underflow yet"
-        );
-        assert!(!cia.tick(1), "TA: 1->0, no underflow yet");
-        assert!(
-            cia.tick(1),
-            "TA underflow #3 (TB pulse) -> TB underflows from 0, reports its IRQ"
-        );
+        // TA underflows on ticks 5, 9 and 13; TB sees the third one a cycle later.
+        for tick in 1..14 {
+            assert!(!cia.tick(1), "tick {tick}");
+        }
+        assert!(cia.tick(1), "TB underflows after TA's third underflow");
     }
 
     fn timer_b_cnt_gated_modes_never_advance_without_a_real_cnt_pin() {

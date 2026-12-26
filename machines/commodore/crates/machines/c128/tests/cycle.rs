@@ -23,7 +23,7 @@ fn machine(accuracy: VicAccuracy) -> Option<C128> {
         c64_kernal: rom("kernal64-901227-03.bin")?,
     };
     let mut m = C128::new(roms).unwrap();
-    m.set_vic_accuracy(accuracy).unwrap();
+    m.set_vic_accuracy(accuracy);
     Some(m)
 }
 

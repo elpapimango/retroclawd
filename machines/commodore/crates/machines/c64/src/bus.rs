@@ -243,11 +243,12 @@ pub struct C64Bus {
     /// True only while `mos6502::Cpu::step` runs, so the debugger's, the
     /// traps' and the REU's own `read`/`write` calls never tick the clock.
     in_cpu: bool,
-    /// Interrupt requests raised by a peripheral in the middle of an
-    /// instruction; `C64::step` hands them to the CPU afterwards (the CPU
-    /// samples its lines at instruction boundaries anyway).
-    pending_irq: bool,
-    pending_nmi: bool,
+    /// What the interrupt inputs were at the start of the last CPU cycles, the latest in bit 0 (cycle mode). The 6510 polls
+    /// them in the second to last cycle of an instruction, so a request that comes in the last one waits for the next.
+    pub(crate) irq_seen: u8,
+    pub(crate) nmi_seen: u8,
+    /// An NMI edge the CPU has not taken yet.
+    pub(crate) pending_nmi: bool,
     /// CIA2's interrupt output as last seen: the 6510's NMI input is edge
     /// triggered, so a level held while the ICR is unacknowledged is one NMI,
     /// not one per instruction (a game that programs a fast CIA2 timer and
@@ -473,7 +474,8 @@ impl C64Bus {
             dma_cycles: 0,
             cycle_mode: false,
             in_cpu: false,
-            pending_irq: false,
+            irq_seen: 0,
+            nmi_seen: 0,
             pending_nmi: false,
             cia2_nmi_active: false,
             step_cycles: 0,
@@ -663,10 +665,6 @@ impl C64Bus {
         }
     }
 
-    /// One clock cycle of everything that runs beside the CPU, in cycle
-    /// mode: the VIC-II (which owns the raster and the bus arbitration),
-    /// tape, cartridge, both CIAs, the SID and the controllers. Interrupt
-    /// requests are parked in `pending_irq`/`pending_nmi`.
     /// Feeds CIA2's interrupt level to the NMI edge detector; `true` on the
     /// transition from released to asserted.
     fn cia2_nmi_edge(&mut self, level: bool) -> bool {
@@ -675,6 +673,25 @@ impl C64Bus {
         edge
     }
 
+    /// The level on the CPU's interrupt input: the VIC-II's and CIA1's outputs, wired together.
+    pub(crate) fn irq_asserted(&self) -> bool {
+        self.vic.irq_line_asserted() || self.cia1.interrupt_asserted()
+    }
+
+    /// Which bit of `irq_seen` / `nmi_seen` an instruction with this opcode polled. A branch that is taken without leaving its
+    /// page has a third cycle but no second poll: it goes by the first.
+    pub(crate) fn poll_bit(&self, opcode: u8, cpu_cycles: u32) -> u8 {
+        if opcode & 0x1F == 0x10 && cpu_cycles == 3 {
+            2
+        } else {
+            1
+        }
+    }
+
+    /// One clock cycle of everything that runs beside the CPU, in cycle
+    /// mode: the VIC-II (which owns the raster and the bus arbitration),
+    /// tape, cartridge, both CIAs, the SID and the controllers. The state of
+    /// the interrupt lines is kept in `irq_seen`/`nmi_seen`.
     fn tick_cycle(&mut self) {
         let base = self.vic_bank_base();
         let result = {
@@ -687,21 +704,14 @@ impl C64Bus {
             };
             self.vic.cycle(&view)
         };
-        if result.raster_irq {
-            self.pending_irq = true;
-        }
         // Sprite collisions stay a per-line scan (see `advance_peripherals`).
         if let Some(line) = result.entered_line {
             let ultimax_copy = self.vic_ultimax_copy();
             let window = ultimax_copy
                 .as_deref()
                 .unwrap_or(&self.ram[base..base + 0x4000]);
-            if self
-                .vic
-                .scan_sprite_collisions(line, window, &self.char_rom, &self.color_ram)
-            {
-                self.pending_irq = true;
-            }
+            self.vic
+                .scan_sprite_collisions(line, window, &self.char_rom, &self.color_ram);
         }
         self.tick_tape(1);
         self.stamp += 1;
@@ -713,9 +723,7 @@ impl C64Bus {
         if let Some(cartridge) = &mut self.cartridge {
             cartridge.tick(1);
         }
-        if self.cia1.tick(1) {
-            self.pending_irq = true;
-        }
+        self.cia1.tick(1);
         let cia2_level = self.cia2.tick(1);
         if self.cia2_nmi_edge(cia2_level) {
             self.pending_nmi = true;
@@ -731,8 +739,13 @@ impl C64Bus {
     /// write, which is why the VIC lowers BA three cycles before it needs
     /// the bus (no instruction writes more than three times in a row).
     fn cpu_cycle(&mut self, write: bool) {
+        self.irq_seen = self.irq_seen << 1 | u8::from(self.irq_asserted());
+        self.nmi_seen = self.nmi_seen << 1 | u8::from(self.pending_nmi);
         self.tick_cycle();
         while !write && self.vic.ba_low() {
+            // A held 6510 goes on looking at its interrupt inputs, so the read counts from its last repeat.
+            self.irq_seen = self.irq_seen & !1 | u8::from(self.irq_asserted());
+            self.nmi_seen = self.nmi_seen & !1 | u8::from(self.pending_nmi);
             self.stalled_cycles += 1;
             self.tick_cycle();
         }
@@ -1095,9 +1108,13 @@ impl Bus for C64Bus {
     // the 6510-port banking logic below is entirely a `C64Bus`-level
     // address-decode concern, `mos6502::Cpu` needs no awareness of it.
 
-    fn dummy_cycle(&mut self, _addr: u16, write: bool, _value: u8) {
-        if self.in_cpu {
-            self.cpu_cycle(write);
+    /// A read-modify-write instruction writes the old value back before the new one. Chips see that write: `ASL $D019`
+    /// acknowledges the raster interrupt with it.
+    fn dummy_cycle(&mut self, addr: u16, write: bool, value: u8) {
+        if write {
+            self.write(addr, value);
+        } else if self.in_cpu {
+            self.cpu_cycle(false);
         }
     }
 
@@ -1517,9 +1534,6 @@ impl C64 {
             self.bus.vic.set_sprite_pointers(p);
         }
         let vic_result = self.bus.vic.tick(cycles);
-        if vic_result.raster_irq {
-            self.cpu.request_irq();
-        }
         // Sprite collisions are a per-raster-line event: scan each line as
         // the raster enters it, against the 16K bank the VIC sees now.
         if let Some(line) = vic_result.entered_line {
@@ -1529,12 +1543,11 @@ impl C64 {
             let window = ultimax_copy
                 .as_deref()
                 .unwrap_or(&bus.ram[bank..bank + 0x4000]);
-            if bus
-                .vic
-                .scan_sprite_collisions(line, window, &bus.char_rom, &bus.color_ram)
-            {
-                self.cpu.request_irq();
-            }
+            bus.vic
+                .scan_sprite_collisions(line, window, &bus.char_rom, &bus.color_ram);
+        }
+        if self.bus.vic.irq_line_asserted() {
+            self.cpu.request_irq();
         }
 
         // Real hardware: a bad line's CPU cycle stealing only stalls the
@@ -1596,12 +1609,11 @@ impl C64 {
         }
     }
 
-    /// Chooses line accuracy (default) or the cycle-accurate VIC-II. Cycle
-    /// mode is PAL only and is refused on an NTSC machine.
-    pub fn set_vic_accuracy(&mut self, accuracy: VicAccuracy) -> Result<(), String> {
+    /// Chooses line accuracy or the cycle-accurate VIC-II.
+    pub fn set_vic_accuracy(&mut self, accuracy: VicAccuracy) {
         match accuracy {
             VicAccuracy::Cycle => {
-                self.bus.vic.enable_cycle_engine()?;
+                self.bus.vic.enable_cycle_engine();
                 self.bus.cycle_mode = true;
             }
             VicAccuracy::Line => {
@@ -1609,7 +1621,6 @@ impl C64 {
                 self.bus.cycle_mode = false;
             }
         }
-        Ok(())
     }
 
     pub fn vic_accuracy(&self) -> VicAccuracy {
@@ -1660,6 +1671,7 @@ impl C64 {
     /// cost is the number of clock cycles that actually passed.
     fn step_cycle_mode(&mut self) -> u32 {
         self.bus.step_cycles = 0;
+        let (mut irq, mut nmi) = (false, false);
         if self.try_fast_kernal_load_trap()
             || self.try_fast_kernal_save_trap()
             || self.try_printer_trap()
@@ -1668,20 +1680,29 @@ impl C64 {
             for _ in 0..6 {
                 self.bus.tick_cycle();
             }
+            irq = self.bus.irq_asserted();
+            nmi = self.bus.pending_nmi;
         } else {
+            let opcode = self.bus.peek(self.cpu.pc);
+            let stalled = self.bus.stalled_cycles;
             self.bus.in_cpu = true;
             self.cpu.step(&mut self.bus);
             self.bus.in_cpu = false;
+            let cpu_cycles = self.bus.step_cycles - (self.bus.stalled_cycles - stalled) as u32;
+            let poll = self.bus.poll_bit(opcode, cpu_cycles);
+            irq |= self.bus.irq_seen & poll != 0;
+            nmi |= self.bus.nmi_seen & poll != 0;
         }
         // An REU transfer holds the CPU off the bus while the rest runs.
         let dma = std::mem::take(&mut self.bus.dma_cycles);
         for _ in 0..dma {
             self.bus.tick_cycle();
         }
-        if std::mem::take(&mut self.bus.pending_irq) {
+        if irq {
             self.cpu.request_irq();
         }
-        if std::mem::take(&mut self.bus.pending_nmi) {
+        if nmi {
+            self.bus.pending_nmi = false;
             self.cpu.request_nmi();
         }
         let cycles = self.bus.step_cycles;
@@ -3331,7 +3352,7 @@ mod tests {
         };
         for accuracy in [VicAccuracy::Line, VicAccuracy::Cycle] {
             let mut c64 = test_c64_with_vectors(0x1234, 0x5678);
-            c64.set_vic_accuracy(accuracy).unwrap();
+            c64.set_vic_accuracy(accuracy);
             load_nop_loop(&mut c64);
             c64.restore_key(true);
             assert!(lands(&mut c64), "{accuracy:?}: a press is an NMI");

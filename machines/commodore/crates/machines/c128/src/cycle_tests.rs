@@ -24,7 +24,7 @@ fn roms() -> Roms {
 /// BIOS had already handed over.
 fn cycle_machine() -> C128 {
     let mut m = C128::new(roms()).unwrap();
-    m.set_vic_accuracy(VicAccuracy::Cycle).unwrap();
+    m.set_vic_accuracy(VicAccuracy::Cycle);
     m.bus.mmu.write(5, 0x01);
     m
 }
@@ -98,7 +98,7 @@ fn the_raster_stays_in_lockstep_with_the_cycles_step_reports() {
 
 fn the_z80_is_not_stalled_but_the_raster_keeps_running() {
     let mut m = C128::new(roms()).unwrap();
-    m.set_vic_accuracy(VicAccuracy::Cycle).unwrap();
+    m.set_vic_accuracy(VicAccuracy::Cycle);
     // The Z80 runs its NOP sled (zeroed BIOS) with the display on.
     m.bus.write(0xD011, 0x1B);
     assert_eq!(m.cpu_name(), "Z80");
@@ -137,15 +137,16 @@ fn cycle_mode_draws_its_own_picture_border_included() {
     assert_eq!(rgb.len(), 384 * 264 * 3);
 }
 
-fn cycle_mode_is_refused_on_ntsc_and_line_mode_comes_back() {
+fn cycle_mode_runs_on_ntsc_and_line_mode_comes_back() {
     let mut m = C128::new(roms()).unwrap();
     m.set_region(machine::Region::Ntsc);
-    assert!(m.set_vic_accuracy(VicAccuracy::Cycle).is_err());
-    assert_eq!(m.vic_accuracy(), VicAccuracy::Line);
+    m.set_vic_accuracy(VicAccuracy::Cycle);
+    assert_eq!(m.vic_accuracy(), VicAccuracy::Cycle);
+    assert_eq!(m.bus.vic.cycles_per_frame(), 65 * 263);
 
     let mut p = cycle_machine();
     assert_eq!(p.vic_accuracy(), VicAccuracy::Cycle);
-    p.set_vic_accuracy(VicAccuracy::Line).unwrap();
+    p.set_vic_accuracy(VicAccuracy::Line);
     assert_eq!(p.vic_accuracy(), VicAccuracy::Line);
 }
 
@@ -175,9 +176,9 @@ fn a_restored_cycle_mode_state_continues_identically() {
     let mut line = C128::new(roms()).unwrap();
     assert!(line.load_state(&saved).is_err());
 }
-/// Merged (every check kept): `cycle_mode_is_refused_on_ntsc_and_line_mode_comes_back`, `a_restored_cycle_mode_state_continues_identically`.
+/// Merged (every check kept): `cycle_mode_runs_on_ntsc_and_line_mode_comes_back`, `a_restored_cycle_mode_state_continues_identically`.
 #[test]
 fn mode_checks() {
-    cycle_mode_is_refused_on_ntsc_and_line_mode_comes_back();
+    cycle_mode_runs_on_ntsc_and_line_mode_comes_back();
     a_restored_cycle_mode_state_continues_identically();
 }

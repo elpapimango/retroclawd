@@ -220,6 +220,18 @@ const TOTAL_RASTER_LINES: u32 = 312;
 const NTSC_CYCLES_PER_LINE: u32 = 65;
 const NTSC_TOTAL_RASTER_LINES: u32 = 263;
 
+/// The error for a save state made with the other engine (`cycle`: the state's).
+pub fn wrong_accuracy(cycle: bool) -> String {
+    let (engine, mode) = if cycle {
+        ("cycle", "accurate")
+    } else {
+        ("line", "fast")
+    };
+    format!(
+        "save state was made with vic_accuracy={engine}: start the machine with --execution-mode {mode} to load it"
+    )
+}
+
 /// How faithfully the VIC-II is modelled (the `vic_accuracy` adapter option of the machines that use it).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum VicAccuracy {
@@ -711,9 +723,12 @@ impl Vic {
 
     pub fn set_ntsc(&mut self, ntsc: bool) {
         self.ntsc = ntsc;
-        self.frame_cycle = 0;
-        // The cycle engine only knows the PAL schedule.
-        self.engine.enabled = false;
+        // The cycle engine advances before it runs a cycle, so it stands one before the first.
+        self.frame_cycle = if self.engine.enabled {
+            self.cycles_per_frame() - 1
+        } else {
+            0
+        };
     }
 
     pub fn is_ntsc(&self) -> bool {
@@ -756,7 +771,8 @@ impl Vic {
     /// `$D01A`. Computed live rather than cached, matching every other
     /// derived-not-stored value this chip already uses (`raster_line`,
     /// `raster_compare_line`).
-    fn irq_line_asserted(&self) -> bool {
+    /// The machine asks after every instruction: the output is a level, so a match the CPU has masked must stay pending.
+    pub fn irq_line_asserted(&self) -> bool {
         self.irq_status & self.irq_enable() & 0x0F != 0
     }
 

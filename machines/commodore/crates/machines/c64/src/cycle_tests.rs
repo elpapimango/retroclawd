@@ -17,7 +17,7 @@ fn cycle_machine() -> C64 {
         vec![0; CHAR_ROM_SIZE],
     )
     .unwrap();
-    c64.set_vic_accuracy(VicAccuracy::Cycle).unwrap();
+    c64.set_vic_accuracy(VicAccuracy::Cycle);
     c64
 }
 
@@ -222,7 +222,7 @@ fn a_program_computes_the_same_result_in_both_modes() {
             vec![0; CHAR_ROM_SIZE],
         )
         .unwrap();
-        c64.set_vic_accuracy(accuracy).unwrap();
+        c64.set_vic_accuracy(accuracy);
         c64.load(0x0200, program);
         c64.set_pc(0x0200);
         let mut spent = 0u64;
@@ -258,7 +258,7 @@ fn the_mode_is_checked_when_a_save_state_is_loaded() {
     other.load_state(&saved).unwrap();
 }
 
-fn cycle_mode_is_refused_on_ntsc() {
+fn cycle_mode_runs_on_ntsc() {
     let mut c64 = C64::new(
         vec![0; KERNAL_ROM_SIZE],
         vec![0; BASIC_ROM_SIZE],
@@ -266,14 +266,105 @@ fn cycle_mode_is_refused_on_ntsc() {
     )
     .unwrap();
     c64.set_region(machine::Region::Ntsc);
-    assert!(c64.set_vic_accuracy(VicAccuracy::Cycle).is_err());
-    assert_eq!(c64.vic_accuracy(), VicAccuracy::Line);
+    c64.set_vic_accuracy(VicAccuracy::Cycle);
+    assert_eq!(c64.vic_accuracy(), VicAccuracy::Cycle);
+    assert_eq!(c64.bus.vic.cycles_per_frame(), 65 * 263);
 }
-/// Merged (every check kept): `the_mode_is_checked_when_a_save_state_is_loaded`, `cycle_mode_is_refused_on_ntsc`.
+/// Merged (every check kept): `the_mode_is_checked_when_a_save_state_is_loaded`, `cycle_mode_runs_on_ntsc`.
 #[test]
 fn mode_checks() {
     the_mode_is_checked_when_a_save_state_is_loaded();
-    cycle_mode_is_refused_on_ntsc();
+    cycle_mode_runs_on_ntsc();
+}
+
+/// The interrupt output of the VIC-II is a level: a raster match while the CPU has interrupts masked waits until they are
+/// allowed again, and one that was acknowledged in the meantime is gone.
+#[test]
+fn a_masked_raster_interrupt_waits_until_it_is_allowed_or_acknowledged() {
+    for accuracy in [VicAccuracy::Line, VicAccuracy::Cycle] {
+        for (acknowledge, expected) in [(false, 1), (true, 0)] {
+            let mut c64 = cycle_machine();
+            c64.set_vic_accuracy(accuracy);
+            let mut code = vec![
+                0x78, // SEI
+                0xA9, 0x2F, 0x85, 0x00, 0xA9, 0x35, 0x85, 0x01, // RAM at $FFFE
+                0xA9, 0x00, 0x85, 0x20, 0x8D, 0xFE, 0xFF, 0xA9, 0x03, 0x8D, 0xFF,
+                0xFF, // handler $0300
+                0xA9, 0x0B, 0x8D, 0x11, 0xD0, 0xA9, 100, 0x8D, 0x12, 0xD0, // compare line 100
+                0xA9, 0x01, 0x8D, 0x19, 0xD0, 0x8D, 0x1A,
+                0xD0, // clear the latch, enable the raster source
+                0xAD, 0x12, 0xD0, 0xC9, 110, 0xD0, 0xF9, // wait for raster 110
+            ];
+            if acknowledge {
+                code.extend_from_slice(&[0xA9, 0x01, 0x8D, 0x19, 0xD0]);
+            }
+            code.push(0x58); // CLI
+            let here = 0x0200 + code.len() as u16;
+            code.extend_from_slice(&[0x4C, here as u8, (here >> 8) as u8]);
+            c64.load(0x0200, &code);
+            // INC $20 : acknowledge : RTI
+            c64.load(0x0300, &[0xE6, 0x20, 0xA9, 0x01, 0x8D, 0x19, 0xD0, 0x40]);
+            c64.set_pc(0x0200);
+            let mut spent = 0u64;
+            while spent < 200 * 63 {
+                spent += u64::from(c64.step());
+            }
+            assert_eq!(c64.bus.read(0x20), expected, "acknowledged: {acknowledge}");
+        }
+    }
+}
+
+/// A read the VIC-II holds up goes on polling: a raster interrupt that arrives while the last read of `LDA $00` waits for the
+/// sprites is taken right after it, not one instruction later (measured in VICE with a timer interrupt at every cycle).
+#[test]
+fn an_interrupt_that_arrives_while_the_last_read_is_held_is_taken_after_it() {
+    let mut c64 = cycle_machine();
+    c64.load(0x0200, &[0x58]); // CLI
+    c64.set_pc(0x0200);
+    c64.step();
+    for sprite in 0..8 {
+        c64.bus.write(0xD001 + 2 * sprite, 100);
+    }
+    c64.bus.write(0xD015, 0xFF);
+    c64.bus.write(0xD011, 0x0B);
+    c64.bus.write(0xD012, 103);
+    c64.bus.write(0xD019, 0x0F);
+    c64.bus.write(0xD01A, 0x01);
+    // The read falls in cycle 55 of line 102 and waits until line 103 is well under way.
+    align(&mut c64, 102, 53);
+    c64.load(0x0310, &[0xA5, 0x00, 0xEA, 0xEA]);
+    c64.set_pc(0x0310);
+    let stalled = c64.ba_stalled_cycles();
+    c64.step();
+    assert!(c64.ba_stalled_cycles() - stalled > 10, "the read was held");
+    c64.step();
+    // The synthetic KERNAL's vector is zero.
+    assert!(c64.cpu.pc < 0x0100, "still at ${:04X}", c64.cpu.pc);
+}
+
+/// `ASL $D019` clears the raster latch (bit 0) with the write of the old value; the shifted one would only clear bit 1.
+#[test]
+fn a_read_modify_write_instruction_acknowledges_the_raster_interrupt() {
+    for accuracy in [VicAccuracy::Line, VicAccuracy::Cycle] {
+        let mut c64 = cycle_machine();
+        c64.set_vic_accuracy(accuracy);
+        c64.bus.write(0xD012, 100);
+        // wait for raster 110 : ASL $D019 : JMP *
+        let code = [
+            0x78, 0xAD, 0x12, 0xD0, 0xC9, 110, 0xD0, 0xF9, 0x0E, 0x19, 0xD0, 0x4C, 0x0B, 0x02,
+        ];
+        c64.load(0x0200, &code);
+        c64.set_pc(0x0200);
+        let mut spent = 0u64;
+        while spent < 105 * 63 {
+            spent += u64::from(c64.step());
+        }
+        assert_eq!(c64.bus.read(0xD019) & 1, 1, "latched");
+        while spent < 200 * 63 {
+            spent += u64::from(c64.step());
+        }
+        assert_eq!(c64.bus.read(0xD019) & 1, 0, "acknowledged");
+    }
 }
 
 /// Sets up a red border / blue background text screen and loops forever; with
@@ -307,7 +398,7 @@ fn frame_after(open_border: bool, accuracy: VicAccuracy) -> Vec<u8> {
         vec![0; CHAR_ROM_SIZE],
     )
     .unwrap();
-    c64.set_vic_accuracy(accuracy).unwrap();
+    c64.set_vic_accuracy(accuracy);
     c64.load(0x0200, &border_program(open_border));
     c64.set_pc(0x0200);
     let mut spent = 0u64;
@@ -343,8 +434,8 @@ fn a_6502_program_opens_the_lower_border_in_cycle_mode_only() {
     }
     // The 24 text rows above it are unaffected: background in the window...
     assert_eq!(at(&opened, 100, 192), blue);
-    // ...and the usual border above and to the sides.
-    assert_eq!(at(&opened, 40, 192), red);
+    // ...the usual border to the sides, and the top is open too: nothing closed the border after the frame wrapped.
+    assert_eq!(at(&opened, 40, 192), blue);
     assert_eq!(at(&opened, 100, 10), red);
 
     // The same program without the write leaves the border closed.
@@ -367,7 +458,7 @@ fn a_restored_cycle_mode_state_draws_the_same_picture_as_the_original() {
             vec![0; CHAR_ROM_SIZE],
         )
         .unwrap();
-        c64.set_vic_accuracy(VicAccuracy::Cycle).unwrap();
+        c64.set_vic_accuracy(VicAccuracy::Cycle);
         c64
     };
     let run = |c64: &mut C64, cycles: u64| {
