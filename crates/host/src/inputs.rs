@@ -254,11 +254,13 @@ pub fn is_writable_file(source: &str) -> bool {
 
 /// An archive under another name is unpacked all the same, so writing the unpacked bytes back would destroy it.
 fn holds_an_archive(path: &str) -> bool {
-    let mut magic = [0; 4];
-    std::fs::File::open(path)
-        .and_then(|mut file| std::io::Read::read_exact(&mut file, &mut magic))
-        .is_ok()
-        && matches!(&magic, b"PK\x03\x04" | b"7z\xBC\xAF")
+    let mut head = Vec::new();
+    match std::fs::File::open(path) {
+        Ok(file) => std::io::Read::read_to_end(&mut std::io::Read::take(file, 8), &mut head)
+            .map_or(true, |_| file_loader::is_archive(&head)),
+        // a file that is not there yet holds nothing; one that cannot be read is left alone
+        Err(e) => e.kind() != std::io::ErrorKind::NotFound,
+    }
 }
 
 #[cfg(test)]

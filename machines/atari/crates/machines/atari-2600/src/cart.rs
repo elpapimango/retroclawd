@@ -250,7 +250,7 @@ impl Cartridge {
             }
             Mapper::ThreeF => {
                 if write && address <= 0x3f {
-                    self.bank[0] = data % (self.rom.len() / 0x800) as u8;
+                    self.bank[0] = (usize::from(data) % (self.rom.len() / 0x800)) as u8;
                 }
                 return;
             }
@@ -359,6 +359,9 @@ mod tests {
             9
         );
         assert!(Cartridge::new(vec![0; 0x1000], Some(Mapper::F8)).is_err());
+        // 256 banks of 2 KiB: the bank number does not fit a byte
+        let mut cart = Cartridge::new(vec![0; 0x80000], Some(Mapper::ThreeF)).unwrap();
+        cart.access(0x3f, 0xff, true);
         assert!(Cartridge::new(Vec::new(), None).is_err());
     }
 }

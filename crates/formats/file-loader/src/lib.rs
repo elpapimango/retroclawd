@@ -147,7 +147,7 @@ impl FileLoader {
             name = unpacked.name;
             bytes = unpacked.bytes;
             extracted_path = unpacked.extracted_path;
-        } else if !whole && bytes.starts_with(b"7z\xBC\xAF\x27\x1C") {
+        } else if !whole && is_7z(&bytes) {
             (name, bytes) = self.unpack_7z(base, &bytes)?;
         }
 
@@ -451,10 +451,23 @@ fn is_remote(source: &str) -> bool {
 }
 
 fn should_unpack_zip(source: &str, bytes: &[u8]) -> bool {
-    source.to_ascii_lowercase().ends_with(".zip")
-        || bytes.starts_with(b"PK\x03\x04")
+    source.to_ascii_lowercase().ends_with(".zip") || is_zip(bytes)
+}
+
+fn is_zip(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"PK\x03\x04")
         || bytes.starts_with(b"PK\x05\x06")
         || bytes.starts_with(b"PK\x07\x08")
+}
+
+fn is_7z(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"7z\xBC\xAF\x27\x1C")
+}
+
+/// Whether a file that begins with `head` is unpacked by [`FileLoader::load_binary`], whatever it is called.
+#[must_use]
+pub fn is_archive(head: &[u8]) -> bool {
+    is_zip(head) || is_7z(head)
 }
 
 fn effective_name(source: &str) -> String {
