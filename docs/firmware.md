@@ -38,6 +38,7 @@ One file per machine and option, the preferred and tested one. Variants and regi
 | atari-800xl, atari-65xe, atari-130xe | rom_os | altirraos_xl.rom | 16384 | `738b9590a29f424ad2c9d3f9cb1d170de79241f7` |
 | atari-ste | rom | b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72.bin | 262144 | `b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72` |
 | atari-ste | rom | 2e0a0160d14e5340913b330aa7fe817adcf62365.bin | 262144 | `2e0a0160d14e5340913b330aa7fe817adcf62365` |
+| atari-lynx | rom_bios | lynxboot.img | 512 | `e4ed47fae31693e016b081c6bda48da5b70d7ccb` |
 | atari-5200 | rom_os | atari5200.bin | 2048 | `6ad7a1e8c9fad486fbec9498cb48bf5bc3adc530` |
 | atari-7800 | rom_bios | atari7800-eu.bin | 16384 | `5a140136a16d1d83e4ff32a19409ca376a8df874` |
 | atari-7800 | rom_bios | atari7800-us.bin | 4096 | `d9d134bb6b36907c615a594cc7688f7bfcef5b43` |
@@ -130,6 +131,7 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | atari-800xl, atari-65xe, atari-130xe | rom_os | altirraos_xl.rom | any | preferred | 16384 | `738b9590a29f424ad2c9d3f9cb1d170de79241f7` | `9de5a313fe3946f04fe236a8d3ceacb471fbed4ec5fc5db009732e1169946ccf` | tested | - |
 | atari-ste | rom | b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72.bin | region=pal | preferred | 262144 | `b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72` | `3bfdc561eb193a8f65aa772169aa2aca241015a2bad9388a2fea3326b1b0aeb0` | tested | - |
 | atari-ste | rom | 2e0a0160d14e5340913b330aa7fe817adcf62365.bin | region=ntsc | preferred | 262144 | `2e0a0160d14e5340913b330aa7fe817adcf62365` | `f1fe68360db345551231791edc6a7769e825edadf3632f59b10f3b2100ed75b3` | tested | - |
+| atari-lynx | rom_bios | lynxboot.img | any | preferred | 512 | `e4ed47fae31693e016b081c6bda48da5b70d7ccb` | `c26a36c1990bcf841155e5a6fea4d2ee1a4d53b3cc772e70f257a962ad43b383` | tested | - |
 | atari-5200 | rom_os | atari5200.bin | any | preferred | 2048 | `6ad7a1e8c9fad486fbec9498cb48bf5bc3adc530` | `06b250f18983d058c0f156ce7ee88ae48b6eaf11e6f10f21dccf6ac7ffb6a6af` | tested | - |
 | atari-7800 | rom_bios | atari7800-eu.bin | bios=on, tv=pal | preferred | 16384 | `5a140136a16d1d83e4ff32a19409ca376a8df874` | `63e1884e27c89d47e968e2c31dd268e17b415be590865739d5b366c76c123c48` | tested | - |
 | atari-7800 | rom_bios | atari7800-us.bin | bios=on | preferred | 4096 | `d9d134bb6b36907c615a594cc7688f7bfcef5b43` | `7d94551defcd8e7b045a34255654d6d169a683f63062d51dee3eedabf2042db0` | tested | - |
@@ -232,6 +234,7 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | altirraos_xl.rom | atari-800xl, atari-65xe, atari-130xe | tested | 16384 | `738b9590a29f424ad2c9d3f9cb1d170de79241f7` |
 | b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72.bin | atari-ste | tested | 262144 | `b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72` |
 | 2e0a0160d14e5340913b330aa7fe817adcf62365.bin | atari-ste | tested | 262144 | `2e0a0160d14e5340913b330aa7fe817adcf62365` |
+| lynxboot.img | atari-lynx | tested | 512 | `e4ed47fae31693e016b081c6bda48da5b70d7ccb` |
 | atari5200.bin | atari-5200 | tested | 2048 | `6ad7a1e8c9fad486fbec9498cb48bf5bc3adc530` |
 | atari7800-eu.bin | atari-7800 | tested | 16384 | `5a140136a16d1d83e4ff32a19409ca376a8df874` |
 | atari7800-us.bin | atari-7800 | tested | 4096 | `d9d134bb6b36907c615a594cc7688f7bfcef5b43` |

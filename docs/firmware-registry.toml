@@ -866,6 +866,22 @@ machines = ["atari-7800"]
 size = 4096
 
 [[file]]
+family = "atari"
+option = "rom_bios"
+label = "Atari Lynx boot ROM"
+region = "any"
+role = "preferred"
+name = "lynxboot.img"
+md5 = "fcd403db69f54290b51035d82f835e7b"
+sha1 = "e4ed47fae31693e016b081c6bda48da5b70d7ccb"
+sha256 = "c26a36c1990bcf841155e5a6fea4d2ee1a4d53b3cc772e70f257a962ad43b383"
+crc32 = "0d973c9d"
+status = "tested"
+retrobios = ""
+machines = ["atari-lynx"]
+size = 512
+
+[[file]]
 family = "sega"
 option = "rom_tmss"
 label = "Mega Drive TMSS boot ROM (bios_MD.bin)"

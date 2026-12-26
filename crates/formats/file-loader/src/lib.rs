@@ -228,10 +228,12 @@ impl FileLoader {
             .filter(|f| !f.is_directory() && f.has_stream())
             .map(|f| (f.name().to_string(), f.size()))
             .collect();
-        // some 7800 games are stored with and without their header: the headed one says what the cartridge is
-        let mut headed = files
-            .iter()
-            .filter(|(name, _)| name.to_ascii_lowercase().ends_with(".a78"));
+        // some 7800 and Lynx games are stored with and without their header: the headed one says what the
+        // cartridge is
+        let mut headed = files.iter().filter(|(name, _)| {
+            let name = name.to_ascii_lowercase();
+            name.ends_with(".a78") || name.ends_with(".lnx")
+        });
         let (name, _) = match (files.as_slice(), headed.next(), headed.next()) {
             ([one], ..) => one,
             (_, Some(one), None) => one,

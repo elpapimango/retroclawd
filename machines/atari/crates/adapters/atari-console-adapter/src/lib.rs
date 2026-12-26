@@ -1,6 +1,7 @@
 //! The Atari consoles with a 6502: the glue between the host's typed requests and the machine crates.
 #![forbid(unsafe_code)]
 
+mod lynx;
 mod pro;
 mod vcs;
 
@@ -116,6 +117,7 @@ impl Instance {
         let console: Box<dyn Console> = match request.machine_id.as_str() {
             vcs::ID => Box::new(vcs::Vcs::new(rom, option)?),
             pro::ID => pro::create(rom, roms.remove("rom_bios"), option)?,
+            lynx::ID => Box::new(lynx::create(rom, roms.remove("rom_bios"), option)?),
             other => return Err(format!("unknown Machine {other:?}")),
         };
         let profile = console.profile();
@@ -544,7 +546,7 @@ fn with_instance<T>(
 fn list_profiles(_request: ListProfilesRequest) -> Result<ListProfilesResponse, String> {
     adapter_api::guard::guarded_call("list_profiles", || {
         Ok(ListProfilesResponse {
-            profiles: vec![vcs::profile(), pro::profile()],
+            profiles: vec![vcs::profile(), pro::profile(), lynx::profile()],
         })
     })
 }

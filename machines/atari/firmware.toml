@@ -96,3 +96,9 @@ option = "rom_bios"
 label = "Atari 7800 BIOS (USA)"
 when = { bios = "on" }
 sha1 = ["d9d134bb6b36907c615a594cc7688f7bfcef5b43"]
+
+[[rom]]
+machines = ["atari-lynx"]
+option = "rom_bios"
+label = "Atari Lynx boot ROM"
+sha1 = ["e4ed47fae31693e016b081c6bda48da5b70d7ccb"]

@@ -447,6 +447,23 @@ quit = "ctrl+KC_F12"
 # 3 = { select = "Select", start = "Start", l3 = "Option", r3 = "Option" }
 # 4 = { select = "Select", start = "Start", l3 = "Option", r3 = "Option" }
 
+# [machines.atari-lynx.keys]
+# KC_DOWN = "Down"
+# KC_F2 = "Option1"
+# KC_F3 = "Option2"
+# KC_F4 = "Pause"
+# KC_LALT = "B"
+# KC_LCTL = "A"
+# KC_LEFT = "Left"
+# KC_RGHT = "Right"
+# KC_UP = "Up"
+
+# [machines.atari-lynx.pads]
+# 1 = { up = "Up", down = "Down", left = "Left", right = "Right", south = "A", east = "B", west = "B", north = "A", l1 = "Option1", r1 = "Option2", select = "Option1", start = "Pause", stick_up = "Up", stick_down = "Down", stick_left = "Left", stick_right = "Right" }
+# 2 = { up = "Up", down = "Down", left = "Left", right = "Right", south = "A", east = "B", west = "B", north = "A", l1 = "Option1", r1 = "Option2", select = "Option1", start = "Pause", stick_up = "Up", stick_down = "Down", stick_left = "Left", stick_right = "Right" }
+# 3 = { up = "Up", down = "Down", left = "Left", right = "Right", south = "A", east = "B", west = "B", north = "A", l1 = "Option1", r1 = "Option2", select = "Option1", start = "Pause", stick_up = "Up", stick_down = "Down", stick_left = "Left", stick_right = "Right" }
+# 4 = { up = "Up", down = "Down", left = "Left", right = "Right", south = "A", east = "B", west = "B", north = "A", l1 = "Option1", r1 = "Option2", select = "Option1", start = "Pause", stick_up = "Up", stick_down = "Down", stick_left = "Left", stick_right = "Right" }
+
 # [machines.atari-mega-st.keys]
 # KC_END = "NumpadParenLeft"
 # KC_PGDN = "Undo"

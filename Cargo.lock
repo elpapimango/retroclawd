@@ -541,11 +541,26 @@ dependencies = [
  "adapter-api",
  "atari-2600",
  "atari-7800",
+ "atari-lynx",
  "bincode",
  "build-info",
+ "cpu-65sc02",
  "rc-machine",
  "rc-mos6502",
  "serde",
+]
+
+[[package]]
+name = "atari-lynx"
+version = "0.1.0"
+dependencies = [
+ "bincode",
+ "cpu-65sc02",
+ "mikey",
+ "rc-machine",
+ "serde",
+ "sha1",
+ "suzy",
 ]
 
 [[package]]
@@ -2684,6 +2699,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "cpu-65sc02"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "cpufeatures"
 version = "0.2.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4293,6 +4315,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6b0ca1155a9ecc25aa12e8313a119f32edf0255fea2f44839c4ac0a12b2ac157"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "mikey"
+version = "0.1.0"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
@@ -6843,6 +6872,13 @@ name = "subtle"
 version = "2.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
+
+[[package]]
+name = "suzy"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "svg_fmt"

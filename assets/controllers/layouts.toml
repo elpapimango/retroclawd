@@ -323,6 +323,27 @@ l3 = "Reset"
 l1 = "LeftDifficulty"
 r1 = "RightDifficulty"
 
+# Atari Lynx: the joypad, A (outside) and B (inside), the two option buttons and Pause.
+[[layout]]
+machines = ["atari-lynx"]
+[layout.buttons]
+up = "Up"
+down = "Down"
+left = "Left"
+right = "Right"
+stick_up = "Up"
+stick_down = "Down"
+stick_left = "Left"
+stick_right = "Right"
+south = "A"
+east = "B"
+west = "B"
+north = "A"
+start = "Pause"
+l1 = "Option1"
+r1 = "Option2"
+select = "Option1"
+
 # Atari 8-bit: one fire button, and the console keys a game is started with on the centre buttons (Option: press a stick).
 [[layout]]
 machines = ["atari-800", "atari-800xl", "atari-65xe", "atari-130xe"]
@@ -428,6 +449,20 @@ KC_F3 = "Select"
 KC_F4 = "Pause"
 KC_F5 = "LeftDifficulty"
 KC_F6 = "RightDifficulty"
+
+# Atari Lynx from the keyboard.
+[[keyboard]]
+machines = ["atari-lynx"]
+[keyboard.keys]
+KC_UP = "Up"
+KC_DOWN = "Down"
+KC_LEFT = "Left"
+KC_RIGHT = "Right"
+KC_LCTL = "A"
+KC_LALT = "B"
+KC_F2 = "Option1"
+KC_F3 = "Option2"
+KC_F4 = "Pause"
 
 # Atari ST: Help and Undo sit above the cursor keys; the numeric pad's brackets.
 [[keyboard]]

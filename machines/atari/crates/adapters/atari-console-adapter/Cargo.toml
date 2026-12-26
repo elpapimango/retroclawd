@@ -10,6 +10,8 @@ name = "atari_console_adapter_impl"
 [dependencies]
 atari-2600 = { path = "../../machines/atari-2600" }
 atari-7800 = { path = "../../machines/atari-7800" }
+atari-lynx = { path = "../../machines/atari-lynx" }
+cpu-65sc02 = { path = "../../chips/cpu-65sc02" }
 machine = { package = "rc-machine", version = "0.1" }
 adapter-api = { path = "../../../../../shared/crates/adapter-api" }
 mos6502 = { package = "rc-mos6502", version = "0.1" }
