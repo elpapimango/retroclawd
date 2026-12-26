@@ -12,7 +12,7 @@ pub(crate) enum AutoRunProfile {
     /// (serviced near-instantly by `c64::C64`'s own IEC-level fast loader
     /// trap regardless of which real disk geometry is attached -- see
     /// `TODO.md`'s "drives and baseline media" section), then, after a
-    /// short follow-up delay, `RUN` + Enter.
+    /// short follow-up delay and once the prompt is back, `RUN` + Enter.
     C64Load,
     /// Type `LOAD` + Enter for an attached `.tap` (serviced near-instantly by
     /// `c64::C64`'s fast tape trap: a bare `LOAD` takes the next program on
@@ -47,7 +47,13 @@ use super::keys::KeyRouter;
 use crate::emu_thread::DebugSnapshotHandle;
 
 const AUTO_RUN_STARTUP_DELAY_MS: u64 = 1_000;
-const AUTO_RUN_KEY_EVENT_MS: u64 = 140;
+/// Time between two key events (a press or a release). The C64 and VIC-20 KERNALs scan the keyboard 60 times a second and
+/// type correctly at 20 ms; the CPC's and the C128's ROMs lose the second of two equal keys at 30 ms and not at 40. The
+/// values leave room for a host that draws a frame late.
+const COMMODORE_KEY_EVENT_MS: u64 = 40;
+const TYPED_KEY_EVENT_MS: u64 = 60;
+/// The CPC tape sequence holds its keys by repeating the press (`CPC_TAPE_KEY_HOLD_REPEATS`), so its events set how long.
+const CPC_TAPE_KEY_EVENT_MS: u64 = 140;
 const CPC_TAPE_AUTORUN_READY_PC: u64 = 0x1A4F;
 /// Real KERNAL "wait for a keypress" idle loop (`$E5CD: LDA $C6 / STA $CC
 /// / STA $0292 / BEQ $E5CD`, confirmed by disassembling this project's
@@ -90,14 +96,9 @@ const CPC_TAPE_AUTORUN_WAIT_TIMEOUT_MS: u64 = 20_000;
 const CPC_TAPE_AUTORUN_WAIT_LOG_MS: u64 = 1_000;
 const CPC_TAPE_AUTORUN_FOLLOWUP_DELAY_MS: u64 = 15_000;
 const CPC_TAPE_KEY_HOLD_REPEATS: usize = 4;
-/// Real, unlike `CPC_TAPE_AUTORUN_FOLLOWUP_DELAY_MS`'s own 15s (a genuine
-/// tape load can take a long time), `C64::try_fast_kernal_load_trap`
-/// completes an entire disk LOAD near-instantly -- this only needs to
-/// comfortably outlast however many real frames BASIC's own command-line
-/// parsing + KERNAL call + return-to-READY takes, an engineering margin
-/// (same epistemic tier as `AUTO_RUN_STARTUP_DELAY_MS` itself), not a
-/// measured minimum.
-const C64_LOAD_AUTORUN_FOLLOWUP_DELAY_MS: u64 = 2_000;
+/// How long after `LOAD` + Enter the prompt is looked for again: only enough for the KERNAL to have left its idle loop. `RUN`
+/// is typed when it is back there, however long the load takes.
+const C64_LOAD_AUTORUN_FOLLOWUP_DELAY_MS: u64 = 300;
 
 /// How a `Timer` ends: once, or over and over.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -182,6 +183,20 @@ pub(crate) struct AutoRunState {
     waiting_timeout: Timer,
     done: bool,
 }
+fn key_event_ms(profile: AutoRunProfile) -> u64 {
+    match profile {
+        AutoRunProfile::CpcTape => CPC_TAPE_KEY_EVENT_MS,
+        AutoRunProfile::C64Load
+        | AutoRunProfile::C64Tape
+        | AutoRunProfile::C64Run
+        | AutoRunProfile::C128C64Disk
+        | AutoRunProfile::Vic20Run => COMMODORE_KEY_EVENT_MS,
+        AutoRunProfile::CpcDisk | AutoRunProfile::C128Disk | AutoRunProfile::C128Run => {
+            TYPED_KEY_EVENT_MS
+        }
+    }
+}
+
 impl AutoRunState {
     pub(crate) fn new(profile: AutoRunProfile) -> Self {
         let (followup_delay, followup_actions) = match profile {
@@ -220,7 +235,7 @@ impl AutoRunState {
                 TimerMode::Once,
             ),
             key_repeat: Timer::new(
-                Duration::from_millis(AUTO_RUN_KEY_EVENT_MS),
+                Duration::from_millis(key_event_ms(profile)),
                 TimerMode::Repeating,
             ),
             actions: auto_run_actions(profile),
@@ -610,7 +625,7 @@ impl AutoRunState {
             tracing::info!(
                 profile = ?self.profile,
                 startup_delay_ms = AUTO_RUN_STARTUP_DELAY_MS,
-                key_event_ms = AUTO_RUN_KEY_EVENT_MS,
+                key_event_ms = key_event_ms(self.profile),
                 events = self.actions.len(),
                 trigger_pc = current_pc(snapshot).map(|pc| format!("0x{pc:04X}")),
                 "auto-run: starting"
@@ -633,10 +648,12 @@ impl AutoRunState {
             delay.tick(dt);
             followup_ready = delay.is_finished();
         }
-        // A real-drive load takes as long as it takes: only type the follow-up once
-        // the prompt is back.
+        // A load takes as long as it takes: only type `RUN` once the prompt is back.
         if followup_ready
-            && matches!(self.profile, AutoRunProfile::C128C64Disk)
+            && matches!(
+                self.profile,
+                AutoRunProfile::C64Load | AutoRunProfile::C64Tape | AutoRunProfile::C128C64Disk
+            )
             && !auto_run_ready(self.profile, snapshot)
         {
             return;
@@ -734,6 +751,18 @@ mod tests {
         }
         // 480 ms of 16 ms ticks at a 140 ms period: 3 firings
         assert_eq!(fired, 3);
+    }
+
+    /// `LOAD"*",8,1` used to take four seconds to type.
+    #[test]
+    fn a_c64_disk_is_loaded_and_run_without_a_long_wait() {
+        let load = AutoRunState::new(AutoRunProfile::C64Load);
+        let typing =
+            (load.actions.len() + load.followup_actions.len()) as u64 * COMMODORE_KEY_EVENT_MS;
+        assert!(typing + C64_LOAD_AUTORUN_FOLLOWUP_DELAY_MS < 2_000);
+        assert_eq!(load.key_repeat.duration, Duration::from_millis(40));
+        let tape = AutoRunState::new(AutoRunProfile::CpcTape);
+        assert_eq!(tape.key_repeat.duration, Duration::from_millis(140));
     }
 
     fn host(key: KeyCode) -> AutoRunKey {

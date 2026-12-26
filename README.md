@@ -936,18 +936,18 @@ for supported headers, size limits and explicit-output behavior.
 
 **Commodore execution modes (`c64`, `c128`)**
 
-`--execution-mode fast|accurate` selects the existing instruction-batched or
-per-bus-cycle VIC-II/VIC-IIe engine. Fast is the default. Accurate is PAL-only
-and improves raster effects and BA stalls; it does not change Host pacing.
+`--execution-mode accurate|fast` selects the per-bus-cycle (default since 2026-12-26,
+PAL and NTSC) or the instruction-batched VIC-II/VIC-IIe engine. Accurate shows raster
+effects and BA stalls as the chip does; fast needs less of the computer.
 The C128 Z80 and 2 MHz CPU paths remain instruction-batched. Media traps and
 true-drive emulation remain independent Options.
 
-Set `execution_mode = "accurate"` under `[machines.commodore-c64]` or `[machines.commodore-c128]`
+Set `execution_mode = "fast"` under `[machines.commodore-c64]` or `[machines.commodore-c128]`
 in application configuration, or under `[options]` in a game configuration.
 Normal CLI > game > application > Family precedence applies per Option key.
 The older `vic_accuracy = "line"|"cycle"` key remains supported; contradictory
 explicit old/new selections are errors, even across configuration layers.
-Save states retain their existing engine check and reject cross-mode loading.
+A save state loads only in the mode it was made in: one from before 2026-12-26 usually needs `--execution-mode fast`.
 See the Commodore Family README for fidelity limits and real-time media settings.
 
 ### Current debugger and family status

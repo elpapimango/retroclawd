@@ -250,9 +250,8 @@ fn machine_profile() -> MachineProfile {
                     .to_string(),
             },
             ExecutionMode::option(
-                "Execution policy: fast (default; instruction-batched raster and DMA) or \
-                 accurate (per-bus-cycle VIC-IIe raster and BA stalls on the 1 MHz 8502; \
-                 PAL only). Z80 and 2 MHz CPU timing remains instruction-batched; \
+                "Execution policy: accurate (default; per-bus-cycle VIC-IIe raster and BA stalls \
+                 on the 1 MHz 8502) or fast (instruction-batched raster and DMA). Z80 and 2 MHz CPU timing remains instruction-batched; \
                  drive emulation is independent",
             ),
             MachineOptionInfo {
@@ -264,11 +263,11 @@ fn machine_profile() -> MachineProfile {
                 },
                 default: None,
                 required: false,
-                description: "VIC-IIe model: line (default; raster and bad-line steal advance \
-                    per CPU instruction, fast) or cycle (the real per-cycle schedule: every \
+                description: "VIC-IIe model: line (raster and bad-line steal advance \
+                    per CPU instruction, fast) or cycle (default; the real per-cycle schedule: every \
                     8502 bus cycle advances the machine one clock, bad lines and sprite DMA \
                     stall the 8502 through BA, mid-line register writes show; the Z80 and 2 MHz \
-                    mode are ticked per instruction and not stalled; PAL only, slower)"
+                    mode are ticked per instruction and not stalled; slower)"
                     .to_string(),
             },
             MachineOptionInfo {
@@ -497,10 +496,12 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
             "options \"execution_mode\" and \"vic_accuracy\" contradict each other".to_string(),
         );
     }
-    machine.set_vic_accuracy(match mode.or(legacy_mode).unwrap_or_default() {
-        ExecutionMode::Fast => VicAccuracy::Line,
-        ExecutionMode::Accurate => VicAccuracy::Cycle,
-    })?;
+    machine.set_vic_accuracy(
+        match mode.or(legacy_mode).unwrap_or(ExecutionMode::Accurate) {
+            ExecutionMode::Fast => VicAccuracy::Line,
+            ExecutionMode::Accurate => VicAccuracy::Cycle,
+        },
+    );
     match option_text(&req.options, "display")?.as_deref() {
         None | Some("40") => {}
         Some("80") => machine.set_80_columns(true),
@@ -1584,27 +1585,38 @@ mod tests {
         assert!({ adapter_destroy_instance_v1(create.instance) }.is_ok());
     }
 
-    fn vic_accuracy_cycle_on_ntsc_and_unknown_values_are_refused() {
-        for (region, value, expect) in [("ntsc", "cycle", "PAL"), ("pal", "exact", "line or cycle")]
-        {
-            let result = create_with(&accuracy_request(region, value));
-            assert_ne!(result.status.code, StatusCode::Ok as u32);
-            // SAFETY: tests consume payload exactly once.
-            let message = String::from_utf8_lossy(&{ result.payload.into_vec() }).to_string();
-            assert!(message.contains(expect), "{message}");
+    fn vic_accuracy_cycle_runs_on_ntsc_and_is_the_default() {
+        for explicit in [true, false] {
+            let mut req = accuracy_request("ntsc", "cycle");
+            if !explicit {
+                req.options.retain(|option| option.key != "vic_accuracy");
+            }
+            let instance = create_machine(req).unwrap().instance;
+            let state = state().lock().unwrap();
+            let machine = &state.instances.get(&instance).unwrap().machine;
+            assert_eq!(machine.vic_accuracy(), VicAccuracy::Cycle);
         }
     }
-    /// Merged (every check kept): `vic_accuracy_cycle_creates_a_machine_that_steps_with_bus_cycles`, `vic_accuracy_cycle_on_ntsc_and_unknown_values_are_refused`.
+
+    fn unknown_vic_accuracy_values_are_refused() {
+        let result = create_with(&accuracy_request("pal", "exact"));
+        assert_ne!(result.status.code, StatusCode::Ok as u32);
+        // SAFETY: tests consume payload exactly once.
+        let message = String::from_utf8_lossy(&{ result.payload.into_vec() }).to_string();
+        assert!(message.contains("line or cycle"), "{message}");
+    }
+    /// Merged (every check kept): `vic_accuracy_cycle_creates_a_machine_that_steps_with_bus_cycles`, `unknown_vic_accuracy_values_are_refused`.
     #[test]
     fn vic_accuracy_option() {
         vic_accuracy_cycle_creates_a_machine_that_steps_with_bus_cycles();
-        vic_accuracy_cycle_on_ntsc_and_unknown_values_are_refused();
+        unknown_vic_accuracy_values_are_refused();
+        vic_accuracy_cycle_runs_on_ntsc_and_is_the_default();
     }
 
     #[test]
     fn execution_modes_select_the_legacy_engines_and_restore_deterministically() {
         for (mode, legacy, expected) in [
-            (None, "line", VicAccuracy::Line),
+            (None, "cycle", VicAccuracy::Cycle),
             (Some("fast"), "line", VicAccuracy::Line),
             (Some("accurate"), "cycle", VicAccuracy::Cycle),
         ] {
@@ -1641,13 +1653,11 @@ mod tests {
                     machine.step();
                 }
                 assert_eq!(machine.save_state(), advanced);
-                machine
-                    .set_vic_accuracy(if expected == VicAccuracy::Line {
-                        VicAccuracy::Cycle
-                    } else {
-                        VicAccuracy::Line
-                    })
-                    .unwrap();
+                machine.set_vic_accuracy(if expected == VicAccuracy::Line {
+                    VicAccuracy::Cycle
+                } else {
+                    VicAccuracy::Line
+                });
                 assert!(
                     machine
                         .load_state(&saved)
@@ -1663,14 +1673,13 @@ mod tests {
 
     #[test]
     fn execution_mode_rejects_invalid_and_contradictory_options() {
-        for (mode, region, legacy, message) in [
-            ("slow", "pal", None, "fast or accurate"),
-            ("accurate", "ntsc", None, "PAL"),
-            ("fast", "pal", Some("cycle"), "contradict"),
-            ("accurate", "pal", Some("line"), "contradict"),
+        for (mode, legacy, message) in [
+            ("slow", None, "fast or accurate"),
+            ("fast", Some("cycle"), "contradict"),
+            ("accurate", Some("line"), "contradict"),
         ] {
             let mut req = request();
-            req.region = Some(region.to_string());
+            req.region = Some("pal".to_string());
             req.options.push(NamedValue {
                 key: "execution_mode".to_string(),
                 value: DebugValue::Text(mode.to_string()),

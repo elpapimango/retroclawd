@@ -67,7 +67,7 @@ now linked in, and those repositories are archived (history is kept in this one)
 **Common execution policy:** `adapter_api::ExecutionMode` declares and parses the
 ordinary `execution_mode` Option (`--execution-mode fast|accurate`). An adapter
 must wire it to real fidelity differences before declaring it. C64/C128 map
-fast (default) to the line engine and accurate to the PAL cycle engine;
+accurate (default since 2026-12-26, PAL and NTSC) to the cycle engine and fast to the line engine;
 media traps and true-drive remain independent. Both the common Option and the
 legacy `vic_accuracy` Option omit a wire default so absence cannot override an
 explicit selection through the other key. Contradictory selections are errors;

@@ -601,7 +601,7 @@ Execute in this order:
    traps and the REU never tick the clock); interrupt requests raised mid-instruction are handed to the
    CPU after it (`pending_irq`/`pending_nmi`); `Machine::step` returns the clock cycles that really
    passed. Line mode is untouched. The mode is part of the save state check (a state saved in the other
-   mode is refused). PAL only: `cycle` on an NTSC machine is a clear error.
+   mode is refused). NTSC since 2026-12-26.
 3. **DONE (2026-10-12)** VIC-II cycle engine (`crates/chips/vic-ii/src/cycle.rs`, `Vic::cycle`,
    `VicMemory`): the PAL 63-cycle schedule with c-/g-/p-/s-accesses against the real 16K view
    (`VicView`: bank, char ROM shadow, Ultimax window), VC/VCBASE/RC/VMLI and display/idle state, the
@@ -616,11 +616,11 @@ Execute in this order:
    read. Mutation-checked (writes stalling, no BA warning, no stalling each fail tests). The real
    KERNAL boots to READY. with a screen identical to line mode (`tests/cycle_boot.rs`) and the headless
    binary shows no measurable slowdown.
-   Known limits of steps 2-4: IRQ/NMI lines are sampled at instruction boundaries, not on the real
-   penultimate cycle; the c-accesses of a bad line that starts after cycle 15 read correct data (real
+   (2026-12-26) IRQ/NMI are sampled in an instruction's second to last cycle and a read-modify-write's
+   write of the old value reaches the chips (`ASL $D019` acknowledges).
+   Known limits of steps 2-4: the c-accesses of a bad line that starts after cycle 15 read correct data (real
    silicon reads bus garbage for the first ones); REU DMA still runs as a block after the instruction;
-   sprite collisions stay the per-line scan; dummy reads have no I/O side effects (so tricks that rely on
-   a read-modify-write's dummy write to a register, e.g. `INC $D019`, do not see the extra write).
+   sprite collisions stay the per-line scan; dummy reads have no I/O side effects.
 5. **DONE (2026-10-12)** Pixel output during the run (`vic-ii/src/cycle.rs`, `Vic::cycle_frame`): every
    cycle emits its eight pixels into a 384x264 frame (the 320x200 window + 32-pixel border, the same shape
    line mode hands out): graphics sequencer for all five modes with XSCROLL (the previous cell's tail shows
@@ -639,10 +639,10 @@ Execute in this order:
    within the cursor cell. Mutation checks: wrong multicolor-bitmap colour source, no right-border compare,
    no X expansion, ignored XSCROLL tail all fail tests. Lorenz/VICE VIC-II programs were **not** run (not
    available here).
-   Limits and open assumptions: a register write lands at the next 8-pixel cell (real chips switch a pixel
-   or two in; demos that exploit sub-cell timing will differ); the vertical flip flop is also set when the
-   frame wraps -- from how demos behave, not from the article; sprite collisions remain the per-line scan;
-   sprite crunch follows from the flip-flop rules (done); PAL only.
+   Limits and open assumptions: a register write lands at the pixel measured in VICE (2026-12-26), except that a sprite's X
+   expansion changed while it is drawn shows differently (as do 1-6 pixels for some other sprite registers on NTSC),
+   and MxYE cleared for four cycles just before a sprite starts costs one line of sprite DMA less than in VICE (PAL); sprite collisions remain the per-line scan;
+   sprite crunch follows from the flip-flop rules (done).
 
 ### C64 feature-delta checklist vs VICE (2026-10-12, topic closed)
 

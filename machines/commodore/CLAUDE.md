@@ -142,6 +142,9 @@ The notes below were written in the host repository before the split and refer t
   `CREDITS.md`'s own entry for the exact functions read. Sprite
   collision bits 1-2 are live (end of this bullet); the light pen bit (3)
   stays inert, no light pen exists.
+  **Level, not edge (2026-12-26)**: the C64 and C128 ask `Vic::irq_line_asserted()` after every instruction, so a match
+  that comes while the CPU has interrupts masked waits for `CLI`/`RTI` (it used to be lost: the CPU core drops a masked
+  request); `TickResult::raster_irq` and `CycleResult::raster_irq` are only reports now.
   **Bad-line cycle stealing** (second item in `TODO.md`'s VIC-II
   coverage sequence): `tick` now returns a small `TickResult` struct
   (`raster_irq: bool` + `stolen_cycles: u32`) instead of a bare `bool` --
@@ -302,7 +305,7 @@ The notes below were written in the host repository before the split and refer t
   files saved before this change no longer load -- they were always
   internal-only).
   **Cycle-accurate engine (2026-10-12)**: `Vic::cycle(&VicMemory)` (`crates/chips/
-  vic-ii/src/cycle.rs`, enabled by `Vic::enable_cycle_engine`, PAL only) runs one clock
+  vic-ii/src/cycle.rs`, enabled by `Vic::enable_cycle_engine`; PAL and, since 2026-12-26, NTSC: `Schedule`; the machines' default since then) runs one clock
   of the real 63-cycle line: it advances the raster itself (`frame_cycle`, so `$D011`/`$D012` stay
   derived), latches the raster IRQ in cycle 1 (cycle 2 of line 0), keeps the DEN latch (set if DEN is
   seen anywhere in line `$30`), and performs every access on its cycle -- p-/s-accesses for sprites
@@ -318,11 +321,15 @@ The notes below were written in the host repository before the split and refer t
   shifters (priority, `$D01B`, multicolor, expansion; rows latched in cycle 1 for sprites 0-2 and as the
   s-accesses finish for 3-7) and the border unit (main and vertical flip flops, CSEL/RSEL comparisons
   at x 24/31, 335/344 and lines 51/55, 247/251, Bauer 3.9 items 1-6, plus the end-of-line vertical
-  check and a set at frame wrap) -- so a mid-line write to `$D011`/`$D016`/colours changes the picture
-  from the next 8-pixel cell: border opening, FLD, split screens and sprite multiplexing show up.
+  check; nothing closes the border at the frame wrap) -- so a mid-line write to `$D011`/`$D016`/colours changes the picture
+  at the pixel it does in VICE (since 2026-12-26; positions and how they were measured are at `Pixels` in `cycle.rs`;
+  a cycle's pixels are drawn when the next cycle starts): border opening, FLD, split screens and sprite multiplexing show up.
   Verified against the static renderer pixel for pixel in every display mode and with sprites. The
   sprite collision flags stay the per-line scan. `Vic::ba_low()` is the per-cycle bus-request line. The
-  line-accurate `tick` model is unchanged and the default.
+  line-accurate `tick` model is `--execution-mode fast`.
+  A read held by BA goes on polling the interrupt inputs (`cpu_cycle` in both `bus.rs`): an interrupt that arrives while an
+  instruction's last read waits is taken right after it. Compare the demo ONE MEGAHERTZ with VICE from a cleared screen in
+  both (`SYS58692:SYS2061`): its title takes the letters it finds on the screen and draws random numbers for each.
   **Sprite gaps closed (2026-10-12)**: (1) **X wrap**: the raster line is 504 pixels (`RASTER_LINE_PIXELS`), so a
   sprite's pixels land at `(MxX + offset) mod 504` (`sprite_canvas_x`) and an `MxX` of 504-511 never starts (the
   chip's X counter never equals it). `render_sprites` therefore shows an X-expanded sprite at `MxX` 503 re-entering
@@ -372,7 +379,9 @@ The notes below were written in the host repository before the split and refer t
   mechanism and alarm compare, the output-mode serial shift register, and
   a self-clearing force-load strobe; CNT/SP-pin-gated modes stay inert,
   no real cassette/IEC/RS-232 line is wired to either CIA yet -- see
-  `CREDITS.md`'s "CIA2 completion" entry) is kept local rather than a
+  `CREDITS.md`'s "CIA2 completion" entry; since 2026-12-26 the timers' start,
+  stop, load and cascade delays are those measured in VICE 3.10 as a black
+  box, `timers_match_the_reference`) is kept local rather than a
   shared `crates/chips/cia-6526` -- CIA1 and CIA2 are both `Cia`
   instances wired differently by this one host bus, not two different
   crate consumers, so extraction still isn't warranted, same "don't
@@ -446,7 +455,7 @@ The notes below were written in the host repository before the split and refer t
   passed (CPU + stalls); interrupt requests raised inside an instruction wait in `pending_irq`/
   `pending_nmi` and reach the CPU after it. `C64::ba_stalled_cycles` counts the waiting. Measured:
   43 cycles per bad line on read-only code, 5 per lone sprite line, 9 for three adjacent sprites;
-  writes overlapping the BA warning proceed. PAL only (refused on NTSC), a save state only loads onto
+  writes overlapping the BA warning proceed. A save state only loads onto
   a machine in the same mode, the REU/traps/debugger never tick the clock. Real KERNAL boots to READY.
   with the same screen as line mode. Tests: `src/cycle_tests.rs` (exact stall counts, alignment-based
   write/read cases, raster lockstep, same results in both modes, save-state/NTSC checks) and
@@ -1154,8 +1163,7 @@ The notes below were written in the host repository before the split and refer t
   2 MHz C128 blanks the VIC-II anyway, and the Z80 has no per-cycle bus hook). `VicView` gives the engine the
   VIC's RAM bank (MMU RCR), the shown colour-RAM bank and the char-ROM shadow (`vic_chargen_shadow`, same rule as
   `sync_vic`: C64 mode banks 0/2, C128 mode 8502 port bit 2); sprite collisions stay the per-line scan. `render_frame`
-  returns the engine's 384x264 picture in cycle mode (80-column VDC output is unaffected). PAL only (refused on
-  NTSC); a state only loads onto a machine in the same mode. Also fixed: the VIC's char-ROM shadow flag was never
+  returns the engine's 384x264 picture in cycle mode (80-column VDC output is unaffected). A state only loads onto a machine in the same mode. Also fixed: the VIC's char-ROM shadow flag was never
   synced at construction, only when the map changed. Real-KERNAL checks (`tests/cycle.rs`, `--ignored`, release):
   BASIC 7 boots to the identical screen as line mode with BA stalls counted, `GO64` and the Commodore-key C64-mode
   boot work, a save state resumes bit-exactly; `src/cycle_tests.rs` has the exact stall counts (25 x 43 per frame on
