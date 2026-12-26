@@ -72,6 +72,9 @@ pub struct Tia {
     /// `INPT0..5` levels (bit 7).
     pub inputs: [bool; 6],
     latched: [bool; 2],
+    /// Paddles: the colour clocks each capacitor takes to charge (0: no paddle) and the clocks since the dump ended.
+    pub paddles: [u32; 4],
+    charge: u32,
 }
 
 impl Default for Tia {
@@ -92,6 +95,8 @@ impl Default for Tia {
             waiting: false,
             inputs: [false, false, false, false, true, true],
             latched: [true; 2],
+            paddles: [0; 4],
+            charge: 0,
         }
     }
 }
@@ -130,6 +135,9 @@ impl Tia {
                 let port = usize::from(n - 8);
                 let mut level = self.inputs[port];
                 let blank = self.register(0x01);
+                if port < 4 && self.paddles[port] != 0 {
+                    level = self.charge >= self.paddles[port];
+                }
                 if port < 4 && blank & 0x80 != 0 {
                     level = false;
                 }
@@ -174,6 +182,9 @@ impl Tia {
             0x1b | 0x1c | ENAM0..=ENABL | REFP0 | REFP1 => self.delay(1, register, value),
             _ => {
                 if register == 0x01 {
+                    if value & 0x80 != 0 {
+                        self.charge = 0;
+                    }
                     if value & 0x40 == 0 {
                         self.latched = [true; 2];
                     }
@@ -431,6 +442,9 @@ impl Tia {
             pixel = Some((x, 0));
         }
 
+        if self.register(0x01) & 0x80 == 0 {
+            self.charge = self.charge.saturating_add(1);
+        }
         self.clock += 1;
         // Two audio clocks a line.
         if self.clock == 9 || self.clock == 81 {
@@ -457,6 +471,20 @@ impl Tia {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_paddle_capacitor_charges_after_the_dump_ends() {
+        let mut tia = Tia::default();
+        tia.paddles[0] = 300;
+        tia.write(0x01, 0x80);
+        line(&mut tia);
+        assert_eq!(tia.read(0x08), 0);
+        tia.write(0x01, 0);
+        line(&mut tia);
+        assert_eq!(tia.read(0x08), 0);
+        line(&mut tia);
+        assert_eq!(tia.read(0x08), 0x80);
+    }
 
     fn line(tia: &mut Tia) -> [u8; WIDTH] {
         let mut out = [0; WIDTH];

@@ -519,6 +519,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "atari-console-adapter"
+version = "0.1.0"
+dependencies = [
+ "adapter-api",
+ "atari-2600",
+ "bincode",
+ "build-info",
+ "rc-machine",
+ "rc-mos6502",
+ "serde",
+]
+
+[[package]]
 name = "atari-st"
 version = "0.1.0"
 dependencies = [
@@ -6049,6 +6062,7 @@ dependencies = [
  "amiga-adapter",
  "app-config",
  "atari-8bit-adapter",
+ "atari-console-adapter",
  "atari-st-adapter",
  "build-info",
  "c128-adapter",

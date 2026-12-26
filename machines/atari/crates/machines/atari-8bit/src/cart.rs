@@ -26,7 +26,10 @@ impl Console {
             _ => return Err(format!("unsupported 5200 CAR type {car_type}")),
         };
         if rom.len() != size {
-            return Err(format!("5200 CAR type {car_type} needs {size} bytes, not {}", rom.len()));
+            return Err(format!(
+                "5200 CAR type {car_type} needs {size} bytes, not {}",
+                rom.len()
+            ));
         }
         Ok(Self {
             rom,
@@ -43,7 +46,10 @@ impl Console {
             let car_type = u32::from_be_bytes(header[4..8].try_into().expect("4 bytes"));
             return Self::from_car_type(bytes[16..].to_vec(), car_type);
         }
-        if !["a52", "bin", "rom"].iter().any(|e| extension.eq_ignore_ascii_case(e)) {
+        if !["a52", "bin", "rom"]
+            .iter()
+            .any(|e| extension.eq_ignore_ascii_case(e))
+        {
             return Err(format!(
                 "unsupported 5200 cartridge format {extension}; expected a52, bin, rom or car"
             ));

@@ -280,6 +280,26 @@ l2 = "Joy{n}Star"
 r2 = "Joy{n}Key0"
 start = "Joy{n}Start"
 select = "Joy{n}Pause"
+l3 = "Joy{n}Reset"
+
+# Atari 2600: one button (or a paddle's), and the console's switches on the other buttons.
+[[layout]]
+machines = ["atari-2600"]
+[layout.buttons]
+up = "Joy{n}Up"
+down = "Joy{n}Down"
+left = "Joy{n}Left"
+right = "Joy{n}Right"
+stick_up = "Joy{n}Up"
+stick_down = "Joy{n}Down"
+stick_left = "Joy{n}Left"
+stick_right = "Joy{n}Right"
+south = "Joy{n}Fire1"
+start = "Reset"
+select = "Select"
+north = "ColorSwitch"
+l1 = "LeftDifficulty"
+r1 = "RightDifficulty"
 
 # Atari 8-bit: one fire button, and the console keys a game is started with on the centre buttons (Option: press a stick).
 [[layout]]
@@ -355,6 +375,21 @@ KC_LALT = "Joy1Fire2"
 KC_F2 = "Joy1Start"
 KC_F3 = "Joy1Pause"
 KC_F4 = "Joy1Reset"
+
+# Atari 2600: the first joystick from the keyboard, and the console's switches.
+[[keyboard]]
+machines = ["atari-2600"]
+[keyboard.keys]
+KC_UP = "Joy1Up"
+KC_DOWN = "Joy1Down"
+KC_LEFT = "Joy1Left"
+KC_RIGHT = "Joy1Right"
+KC_LCTL = "Joy1Fire1"
+KC_F2 = "Reset"
+KC_F3 = "Select"
+KC_F4 = "ColorSwitch"
+KC_F5 = "LeftDifficulty"
+KC_F6 = "RightDifficulty"
 
 # Atari ST: Help and Undo sit above the cursor keys; the numeric pad's brackets.
 [[keyboard]]

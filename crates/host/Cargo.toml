@@ -41,6 +41,7 @@ c128-adapter = { path = "../../machines/commodore/crates/adapters/c128-adapter",
 vic20-adapter = { path = "../../machines/commodore/crates/adapters/vic20-adapter", optional = true }
 atari-st-adapter = { path = "../../machines/atari/crates/adapters/atari-st-adapter", optional = true }
 atari-8bit-adapter = { path = "../../machines/atari/crates/adapters/atari-8bit-adapter", optional = true }
+atari-console-adapter = { path = "../../machines/atari/crates/adapters/atari-console-adapter", optional = true }
 neogeo-adapter = { path = "../../machines/snk/crates/adapters/neogeo-adapter", optional = true }
 sega-adapter = { path = "../../machines/sega/crates/adapters/sega-adapter", optional = true }
 sms-adapter = { path = "../../machines/sega/crates/adapters/sms-adapter", optional = true }
@@ -71,7 +72,7 @@ amstrad = ["dep:cpc-adapter"]
 commodore = ["dep:c64-adapter", "dep:c128-adapter", "dep:vic20-adapter"]
 atari = ["dep:atari-st-adapter", "dep:atari-8bit-adapter"]
 # The 5200 shares the computers' crates; the console-only program links it without them.
-atari-consoles = ["dep:atari-8bit-adapter"]
+atari-consoles = ["dep:atari-8bit-adapter", "dep:atari-console-adapter"]
 snk = ["dep:neogeo-adapter"]
 sega = ["dep:sega-adapter", "dep:sms-adapter"]
 nec = ["dep:pcengine-adapter"]
@@ -81,7 +82,7 @@ sharp = ["dep:x68000-adapter"]
 # Everything for developing: the debuggers and every trace/diagnostic hook in the program and the machines.
 debug = [
     "debug-ui", "debug-gdb", "debug-pipe", "debug-log", "machine/debug", "adapter-api/debug",
-    "zx81-adapter?/debug", "c64-adapter?/debug", "c128-adapter?/debug", "vic20-adapter?/debug", "atari-8bit-adapter?/debug", "zx-spectrum-adapter?/debug", "cpc-adapter?/debug",
+    "zx81-adapter?/debug", "c64-adapter?/debug", "c128-adapter?/debug", "vic20-adapter?/debug", "atari-8bit-adapter?/debug", "atari-console-adapter?/debug", "zx-spectrum-adapter?/debug", "cpc-adapter?/debug",
     "atari-st-adapter?/debug", "sega-adapter?/debug", "sms-adapter?/debug", "neogeo-adapter?/debug", "pcengine-adapter?/debug", "amiga-adapter?/debug", "x68000-adapter?/debug", "nes-adapter?/debug", "snes-adapter?/debug",
 ]
 debug-ui = ["dep:tiny_http", "dep:pok"]

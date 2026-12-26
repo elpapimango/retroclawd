@@ -87,7 +87,7 @@ pub fn machine_kind(id: &str) -> MachineKind {
         "amiga-cd32" | "amstrad-gx4000" | "sega-genesis" | "sega-cd" | "sega-32x"
         | "sega-master-system" | "sega-game-gear" | "sega-sg-1000" | "sega-sc-3000"
         | "snk-neo-geo" | "nec-pc-engine" | "nec-pc-engine-cd" | "nintendo-nes"
-        | "nintendo-snes" | "atari-5200" => MachineKind::Console,
+        | "nintendo-snes" | "atari-5200" | "atari-2600" => MachineKind::Console,
         _ => MachineKind::Home,
     }
 }
@@ -134,7 +134,10 @@ pub fn all() -> Vec<&'static dyn MachineAdapter> {
         adapters.push(atari_8bit_adapter_impl::adapter());
     }
     #[cfg(feature = "atari-consoles")]
-    adapters.push(atari_8bit_adapter_impl::console_adapter());
+    {
+        adapters.push(atari_8bit_adapter_impl::console_adapter());
+        adapters.push(atari_console_adapter_impl::adapter());
+    }
     #[cfg(feature = "amiga")]
     adapters.push(amiga_adapter_impl::adapter());
     #[cfg(feature = "sharp")]

@@ -68,7 +68,10 @@ fn console_key_names() -> Vec<MachineKeyInfo> {
         })
         .map(|(name, text)| (format!("Joy1{}", pad_name(name)), text.to_string()))
         .collect();
-    let chars: Vec<(&str, &str)> = chars.iter().map(|(n, c)| (n.as_str(), c.as_str())).collect();
+    let chars: Vec<(&str, &str)> = chars
+        .iter()
+        .map(|(n, c)| (n.as_str(), c.as_str()))
+        .collect();
     adapter_api::set_key_chars(&mut names, &chars);
     names
 }
@@ -219,9 +222,9 @@ fn profile(model: Profile) -> MachineProfile {
     if model == Profile::Atari5200 {
         // a console: a cartridge is all it takes
         profile.default_region = Some("ntsc".to_string());
-        profile.capabilities.retain(|c| {
-            !matches!(c, MachineCapability::Disk | MachineCapability::Tape)
-        });
+        profile
+            .capabilities
+            .retain(|c| !matches!(c, MachineCapability::Disk | MachineCapability::Tape));
         profile.media_kinds = vec![MediaKind::Cartridge];
         profile.options = vec![
             file("rom", false, "ROM image (.a52, .bin or .car cartridge)"),
@@ -302,7 +305,11 @@ impl Instance {
             border: true,
         };
         if let Some(bytes) = cartridge {
-            let extension = if bytes.starts_with(b"CART") { "car" } else { "a52" };
+            let extension = if bytes.starts_with(b"CART") {
+                "car"
+            } else {
+                "a52"
+            };
             instance.machine.attach_cartridge(extension, &bytes)?;
         }
         Ok(instance)
@@ -412,7 +419,8 @@ impl Instance {
         };
         if self.machine.profile() == Profile::Atari5200 {
             metadata.notes = vec![
-                "16 KiB RAM; 2 KiB BIOS; 4, 8, 16 and 32 KiB cartridges, no bank-switched ones".to_string(),
+                "16 KiB RAM; 2 KiB BIOS; 4, 8, 16 and 32 KiB cartridges, no bank-switched ones"
+                    .to_string(),
                 "Digital inputs move the analog sticks to their ends; no trackball".to_string(),
             ];
         }
@@ -478,7 +486,11 @@ impl Instance {
                 cycles_until_next_edge: None,
                 spin_down_cycles: None,
             }),
-            disks: (0..if self.machine.profile() == Profile::Atari5200 { 0 } else { 2 })
+            disks: (0..if self.machine.profile() == Profile::Atari5200 {
+                0
+            } else {
+                2
+            })
                 .map(|drive| DiskStatus {
                     attached: self.machine.disk_attached_in(drive),
                     image_id: None,

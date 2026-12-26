@@ -61,6 +61,7 @@ members = [
   "machines/atari/crates/chips/tia",
   "machines/atari/crates/chips/riot-6532",
   "machines/atari/crates/machines/atari-2600",
+    "machines/atari/crates/adapters/atari-console-adapter",
   "machines/atari/crates/machines/atari-8bit",
   "machines/atari/crates/adapters/atari-8bit-adapter",
   "machines/snk/crates/chips/ym2610",

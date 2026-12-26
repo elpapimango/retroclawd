@@ -1084,10 +1084,8 @@ impl Machine for Atari800 {
                 cartridge = Some(if self.profile() == Profile::Atari5200 {
                     Slot::Console(cart::Console::from_car_type(cart.rom, cart.mapper)?)
                 } else {
-                    let mut restored = Cartridge::parse_raw(
-                        &cart.rom,
-                        Some(Mapper::from_car_type(cart.mapper)?),
-                    )?;
+                    let mut restored =
+                        Cartridge::parse_raw(&cart.rom, Some(Mapper::from_car_type(cart.mapper)?))?;
                     restored.restore_bank(cart.bank)?;
                     Slot::Computer(restored)
                 });
