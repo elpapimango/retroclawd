@@ -13,6 +13,10 @@ use pokey::Pokey;
 use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
 use std::collections::VecDeque;
+mod cart;
+pub mod console;
+use cart::Slot;
+pub use console::ConsolePorts;
 mod sio;
 use sio::{Sio, SioMediaState, SioState};
 pub mod mmu;
@@ -124,6 +128,9 @@ struct Hardware {
     bus_value: u8,
     #[serde(skip)]
     irq_sample: bool,
+    /// The 5200's controllers. Inputs, so the adapter sets them again after a state is loaded.
+    #[serde(skip)]
+    ports: ConsolePorts,
 }
 
 impl Hardware {
@@ -156,7 +163,7 @@ struct AtariBus {
     audio: Vec<f32>,
     sio: Sio,
     mmu: Mmu,
-    cartridge: Option<Cartridge>,
+    cartridge: Option<Slot>,
     tape: Option<CasPlayer>,
 }
 
@@ -173,7 +180,7 @@ impl AtariBus {
     /// The line is ANTIC's, the cycle its colour clock pair (machine cycle) in the line.
     #[cfg(feature = "debug")]
     fn log_write(&mut self, address: u16, value: u8) {
-        let chip = match address & 0xff00 {
+        let chip = match self.chip_page(address) {
             0xd000 => LOG_GTIA,
             0xd200 => LOG_POKEY,
             0xd300 => LOG_PIA,
@@ -191,6 +198,20 @@ impl AtariBus {
         );
     }
 
+    /// The computer's page of the chip at `address` (`$D000` GTIA, `$D200` POKEY...). The 5200 has GTIA at
+    /// `$C000-$CFFF`, POKEY at `$E800-$EFFF`, ANTIC where the computers have it and no PIA (AHR 13.2).
+    fn chip_page(&self, address: u16) -> u16 {
+        if self.mmu.profile() != Profile::Atari5200 {
+            return address & 0xff00;
+        }
+        match address {
+            0xc000..=0xcfff => 0xd000,
+            0xd400..=0xd4ff => 0xd400,
+            0xe800..=0xefff => 0xd200,
+            _ => 0,
+        }
+    }
+
     fn clock_hz(&self) -> u64 {
         // Integer Machine interface: floor the crystal-derived half-Hz rates.
         // Keep the frame ratio consistent, preserving 114 clocks per scan line.
@@ -201,7 +222,7 @@ impl AtariBus {
         }
     }
     fn peek(&self, address: u16) -> u8 {
-        match address & 0xff00 {
+        match self.chip_page(address) {
             0xd000 => self.hardware.gtia.read(address as u8),
             0xd200 => self.hardware.pokey.read(address as u8),
             0xd300 => self.hardware.pia.peek_alt(address as u8),
@@ -373,7 +394,7 @@ impl AtariBus {
 impl Bus for AtariBus {
     fn read(&mut self, address: u16) -> u8 {
         self.access(false);
-        if address & 0xff00 == 0xd000 {
+        if self.chip_page(address) == 0xd000 {
             // GTIA collision latches include this clock's video before the
             // CPU samples them, including the final visible clock at $DD.
             self.finish();
@@ -381,7 +402,7 @@ impl Bus for AtariBus {
             self.hardware.bus_value = value;
             return value;
         }
-        let value = if address & 0xff00 == 0xd300 {
+        let value = if self.chip_page(address) == 0xd300 {
             self.hardware.pia.read_alt(address as u8)
         } else {
             self.peek(address)
@@ -395,15 +416,21 @@ impl Bus for AtariBus {
         self.hardware.bus_value = value;
         #[cfg(feature = "debug")]
         self.log_write(address, value);
-        if address & 0xff1f == 0xd01e {
+        let page = self.chip_page(address);
+        if page == 0xd000 && address & 0x1f == 0x1e {
             // HITCLR's CPU write strobe wins over collisions in this bus
             // clock (AHR 6.6; Acid800 antic_virtdma.s at raster clock 111).
             self.finish();
             self.hardware.gtia.write(address as u8, value);
             return;
         }
-        match address & 0xff00 {
-            0xd000 => self.hardware.gtia.write(address as u8, value),
+        match page {
+            0xd000 => {
+                self.hardware.gtia.write(address as u8, value);
+                if self.mmu.profile() == Profile::Atari5200 && address & 0x1f == 0x1f {
+                    self.hardware.apply_ports();
+                }
+            }
             0xd200 => self.hardware.pokey.write(address as u8, value),
             0xd300 => self.hardware.pia.write_alt(address as u8, value),
             0xd400 => self.hardware.antic.write(address as u8, value),
@@ -550,6 +577,7 @@ impl Atari800 {
                     nmi_ready_at: 0,
                     bus_value: 0xff,
                     irq_sample: false,
+                    ports: ConsolePorts::default(),
                 },
             },
         };
@@ -678,6 +706,12 @@ impl Atari800 {
         self.bus.sio.mark_saved_in(drive)
     }
     pub fn attach_cartridge(&mut self, extension: &str, bytes: &[u8]) -> Result<(), String> {
+        if self.profile() == Profile::Atari5200 {
+            self.bus.cartridge = Some(Slot::Console(cart::Console::parse(extension, bytes)?));
+            // a cartridge is what switches the console on: start again with it in
+            self.reset();
+            return Ok(());
+        }
         let cartridge = if extension.eq_ignore_ascii_case("car") {
             Cartridge::parse_car(bytes)?
         } else if extension.eq_ignore_ascii_case("rom") || extension.eq_ignore_ascii_case("bin") {
@@ -687,7 +721,7 @@ impl Atari800 {
                 "unsupported Atari cartridge format {extension}; expected car, rom or bin"
             ));
         };
-        self.bus.cartridge = Some(cartridge);
+        self.bus.cartridge = Some(Slot::Computer(cartridge));
         self.update_cartridge_sense();
         Ok(())
     }
@@ -704,7 +738,7 @@ impl Atari800 {
         self.bus.cartridge = None;
         self.update_cartridge_sense();
     }
-    pub fn cartridge(&self) -> Option<&Cartridge> {
+    pub fn cartridge(&self) -> Option<&Slot> {
         self.bus.cartridge.as_ref()
     }
     pub fn attach_tape(&mut self, bytes: &[u8]) -> Result<(), String> {
@@ -877,7 +911,12 @@ impl Machine for Atari800 {
     }
     fn reset(&mut self) {
         self.program = None;
-        if self.profile().is_xl_xe() {
+        if self.profile() == Profile::Atari5200 {
+            self.bus.hardware.antic.reset();
+            self.bus.hardware.nmi = false;
+            self.bus.hardware.irq_sample = false;
+            self.cpu.reset(&mut self.bus);
+        } else if self.profile().is_xl_xe() {
             self.bus.hardware.antic.reset();
             self.bus.hardware.pia = Pia::new();
             self.bus
@@ -933,7 +972,7 @@ impl Machine for Atari800 {
                     sio: self.bus.sio.save_media(),
                     cartridge: self.bus.cartridge.as_ref().map(|cart| CartridgeState {
                         rom: cart.rom().to_vec(),
-                        mapper: cart.mapper().car_type(),
+                        mapper: cart.car_type(),
                         bank: cart.bank(),
                     }),
                     tape: self.bus.tape.as_ref().map(|tape| TapeState {
@@ -1042,10 +1081,14 @@ impl Machine for Atari800 {
             )?;
             sio.restore_media(control.sio)?;
             if let Some(cart) = control.cartridge {
-                let mut restored =
-                    Cartridge::parse_raw(&cart.rom, Some(Mapper::from_car_type(cart.mapper)?))?;
-                restored.restore_bank(cart.bank)?;
-                cartridge = Some(restored);
+                cartridge = Some(if self.profile() == Profile::Atari5200 {
+                    Slot::Console(cart::Console::from_car_type(cart.rom, cart.mapper)?)
+                } else {
+                    let mut restored =
+                        Cartridge::parse_raw(&cart.rom, Some(Mapper::from_car_type(cart.mapper)?))?;
+                    restored.restore_bank(cart.bank)?;
+                    Slot::Computer(restored)
+                });
             }
             if let Some(saved) = control.tape {
                 let mut restored = CasPlayer::new(Cas::parse(&saved.bytes)?, self.clock_hz())?;
@@ -1205,7 +1248,9 @@ mod tests {
         let mut m = xl_machine(Profile::Atari130Xe);
         let mut cartridge = vec![0x55; 32768];
         cartridge[..8192].fill(0xaa);
-        m.bus.cartridge = Some(Cartridge::parse_raw(&cartridge, Some(Mapper::Xegs32K)).unwrap());
+        m.bus.cartridge = Some(crate::Slot::Computer(
+            Cartridge::parse_raw(&cartridge, Some(Mapper::Xegs32K)).unwrap(),
+        ));
         m.update_cartridge_sense();
         assert_eq!(m.read_memory(0xd013), 1);
         m.write_bus(0xd500, 1);

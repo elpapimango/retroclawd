@@ -11,6 +11,7 @@ use adapter_api::MachineAdapter;
         feature = "atari",
         feature = "amiga",
         feature = "sharp",
+        feature = "atari-consoles",
         feature = "sega",
         feature = "nec",
         feature = "nintendo"
@@ -39,7 +40,8 @@ compile_error!(
         feature = "sega",
         feature = "snk",
         feature = "nec",
-        feature = "nintendo"
+        feature = "nintendo",
+        feature = "atari-consoles"
     )
 ))]
 compile_error!(
@@ -85,7 +87,9 @@ pub fn machine_kind(id: &str) -> MachineKind {
         "amiga-cd32" | "amstrad-gx4000" | "sega-genesis" | "sega-cd" | "sega-32x"
         | "sega-master-system" | "sega-game-gear" | "sega-sg-1000" | "sega-sc-3000"
         | "snk-neo-geo" | "nec-pc-engine" | "nec-pc-engine-cd" | "nintendo-nes"
-        | "nintendo-snes" => MachineKind::Console,
+        | "nintendo-snes" | "atari-5200" | "atari-2600" | "atari-7800" | "atari-lynx" => {
+            MachineKind::Console
+        }
         _ => MachineKind::Home,
     }
 }
@@ -131,6 +135,11 @@ pub fn all() -> Vec<&'static dyn MachineAdapter> {
         adapters.push(atari_st_adapter_impl::adapter());
         adapters.push(atari_8bit_adapter_impl::adapter());
     }
+    #[cfg(feature = "atari-consoles")]
+    {
+        adapters.push(atari_8bit_adapter_impl::console_adapter());
+        adapters.push(atari_console_adapter_impl::adapter());
+    }
     #[cfg(feature = "amiga")]
     adapters.push(amiga_adapter_impl::adapter());
     #[cfg(feature = "sharp")]
@@ -173,7 +182,7 @@ pub fn firmware_manifests() -> Vec<(&'static str, &'static str)> {
         "machines/commodore/firmware.toml",
         include_str!("../../../machines/commodore/firmware.toml"),
     ));
-    #[cfg(feature = "atari")]
+    #[cfg(any(feature = "atari", feature = "atari-consoles"))]
     manifests.push((
         "machines/atari/firmware.toml",
         include_str!("../../../machines/atari/firmware.toml"),

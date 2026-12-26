@@ -276,6 +276,93 @@ r1 = "Joy{n}Fire1"
 l2 = "Joy{n}Fire1"
 r2 = "Joy{n}Fire1"
 
+# Atari 5200: the bottom and top buttons of its controller, Start and Pause on the centre buttons, the first keys of the
+# keypad on the rest (the keyboard has all of it).
+[[layout]]
+machines = ["atari-5200"]
+[layout.buttons]
+up = "Joy{n}Up"
+down = "Joy{n}Down"
+left = "Joy{n}Left"
+right = "Joy{n}Right"
+stick_up = "Joy{n}Up"
+stick_down = "Joy{n}Down"
+stick_left = "Joy{n}Left"
+stick_right = "Joy{n}Right"
+south = "Joy{n}Fire1"
+east = "Joy{n}Fire2"
+west = "Joy{n}Key1"
+north = "Joy{n}Key2"
+l1 = "Joy{n}Key3"
+r1 = "Joy{n}Hash"
+l2 = "Joy{n}Star"
+r2 = "Joy{n}Key0"
+start = "Joy{n}Start"
+select = "Joy{n}Pause"
+l3 = "Joy{n}Reset"
+
+# Atari 2600: one button (or a paddle's), and the console's switches on the other buttons.
+[[layout]]
+machines = ["atari-2600"]
+[layout.buttons]
+up = "Joy{n}Up"
+down = "Joy{n}Down"
+left = "Joy{n}Left"
+right = "Joy{n}Right"
+stick_up = "Joy{n}Up"
+stick_down = "Joy{n}Down"
+stick_left = "Joy{n}Left"
+stick_right = "Joy{n}Right"
+south = "Joy{n}Fire1"
+start = "Reset"
+select = "Select"
+north = "ColorSwitch"
+l1 = "LeftDifficulty"
+r1 = "RightDifficulty"
+
+# Atari 7800: the two buttons, Pause on the console, and its other switches.
+[[layout]]
+machines = ["atari-7800"]
+[layout.buttons]
+up = "Joy{n}Up"
+down = "Joy{n}Down"
+left = "Joy{n}Left"
+right = "Joy{n}Right"
+stick_up = "Joy{n}Up"
+stick_down = "Joy{n}Down"
+stick_left = "Joy{n}Left"
+stick_right = "Joy{n}Right"
+south = "Joy{n}Fire1"
+east = "Joy{n}Fire2"
+west = "Joy{n}Fire1"
+north = "Joy{n}Fire2"
+start = "Pause"
+select = "Select"
+l3 = "Reset"
+l1 = "LeftDifficulty"
+r1 = "RightDifficulty"
+
+# Atari Lynx: the joypad, A (outside) and B (inside), the two option buttons and Pause.
+[[layout]]
+machines = ["atari-lynx"]
+[layout.buttons]
+up = "Up"
+down = "Down"
+left = "Left"
+right = "Right"
+stick_up = "Up"
+stick_down = "Down"
+stick_left = "Left"
+stick_right = "Right"
+south = "A"
+east = "B"
+west = "B"
+north = "A"
+start = "Pause"
+l1 = "Option1"
+r1 = "Option2"
+select = "Option1"
+
 # Atari 8-bit: one fire button, and the console keys a game is started with on the centre buttons (Option: press a stick).
 [[layout]]
 machines = ["atari-800", "atari-800xl", "atari-65xe", "atari-130xe"]
@@ -336,6 +423,65 @@ KC_F3 = "Select"
 KC_F4 = "Option"
 KC_F5 = "Break"
 KC_F6 = "Inverse"
+
+# Atari 5200: the first controller from the keyboard. Its keypad's digits, * and # are typed.
+[[keyboard]]
+machines = ["atari-5200"]
+[keyboard.keys]
+KC_UP = "Joy1Up"
+KC_DOWN = "Joy1Down"
+KC_LEFT = "Joy1Left"
+KC_RIGHT = "Joy1Right"
+KC_LCTL = "Joy1Fire1"
+KC_LALT = "Joy1Fire2"
+KC_F2 = "Joy1Start"
+KC_F3 = "Joy1Pause"
+KC_F4 = "Joy1Reset"
+
+# Atari 2600: the first joystick from the keyboard, and the console's switches.
+[[keyboard]]
+machines = ["atari-2600"]
+[keyboard.keys]
+KC_UP = "Joy1Up"
+KC_DOWN = "Joy1Down"
+KC_LEFT = "Joy1Left"
+KC_RIGHT = "Joy1Right"
+KC_LCTL = "Joy1Fire1"
+KC_F2 = "Reset"
+KC_F3 = "Select"
+KC_F4 = "ColorSwitch"
+KC_F5 = "LeftDifficulty"
+KC_F6 = "RightDifficulty"
+
+# Atari 7800: the first joystick from the keyboard, and the console's switches.
+[[keyboard]]
+machines = ["atari-7800"]
+[keyboard.keys]
+KC_UP = "Joy1Up"
+KC_DOWN = "Joy1Down"
+KC_LEFT = "Joy1Left"
+KC_RIGHT = "Joy1Right"
+KC_LCTL = "Joy1Fire1"
+KC_LALT = "Joy1Fire2"
+KC_F2 = "Reset"
+KC_F3 = "Select"
+KC_F4 = "Pause"
+KC_F5 = "LeftDifficulty"
+KC_F6 = "RightDifficulty"
+
+# Atari Lynx from the keyboard.
+[[keyboard]]
+machines = ["atari-lynx"]
+[keyboard.keys]
+KC_UP = "Up"
+KC_DOWN = "Down"
+KC_LEFT = "Left"
+KC_RIGHT = "Right"
+KC_LCTL = "A"
+KC_LALT = "B"
+KC_F2 = "Option1"
+KC_F3 = "Option2"
+KC_F4 = "Pause"
 
 # Atari ST: Help and Undo sit above the cursor keys; the numeric pad's brackets.
 [[keyboard]]

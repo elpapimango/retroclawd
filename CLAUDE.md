@@ -179,6 +179,12 @@ verdict lines (`machines/atari/scenarios/acid800_verdict.py`; the reference fail
 Read the Family intakes and
 `machines/atari/docs/atari800-gaps.md` before extending it. C16/Plus4 stay parked.
 
+## Atari 5200, 2600, 7800 and Lynx (2026-12-25)
+
+Machine ids `atari-5200` (a profile of the 8-bit adapter), `atari-2600`, `atari-7800`, `atari-lynx` (`atari-console-adapter`).
+Crates: `chips/{tia,riot-6532,maria,mikey,suzy,cpu-65sc02}`, `machines/atari-{2600,7800,lynx}`. The Lynx needs its boot ROM
+(`rom_bios`, `--firmware auto`). Decisions and open differences: `docs/decisions/atari-consoles.md`.
+
 ## Atari ST (slice 1, 2026-10-20)
 ## Atari ST (Phase 1 done: slices 1-6, 2026-10-21)
 

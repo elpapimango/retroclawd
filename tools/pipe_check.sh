@@ -28,6 +28,10 @@ args_for() {
   case "$1" in
     nintendo-nes) ARGS=(--rom "$nes") ;;
     nintendo-snes) ARGS=(--rom "$snes") ;;
+    atari-2600) ARGS=(--rom romm:10142) ;;
+    atari-5200) ARGS=(--firmware auto --rom romm:10911) ;;
+    atari-7800) ARGS=(--rom romm:11093) ;;
+    atari-lynx) ARGS=(--firmware auto --rom romm:11416) ;;
     sega-genesis) ARGS=(--firmware auto --rom romm:6761) ;;
     sega-32x) ARGS=(--firmware auto --rom romm:7579) ;;
     sega-master-system) ARGS=(--rom romm:9371) ;;

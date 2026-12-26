@@ -495,6 +495,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "atari-2600"
+version = "0.1.0"
+dependencies = [
+ "bincode",
+ "rc-machine",
+ "rc-mos6502",
+ "riot-6532",
+ "serde",
+ "sha1",
+ "tia",
+]
+
+[[package]]
+name = "atari-7800"
+version = "0.1.0"
+dependencies = [
+ "atari-2600",
+ "bincode",
+ "maria",
+ "pokey",
+ "rc-machine",
+ "rc-mos6502",
+ "riot-6532",
+ "serde",
+ "sha1",
+ "tia",
+]
+
+[[package]]
 name = "atari-8bit"
 version = "0.1.0"
 dependencies = [
@@ -523,6 +552,35 @@ dependencies = [
  "rc-machine",
  "rc-mos6502",
  "serde",
+]
+
+[[package]]
+name = "atari-console-adapter"
+version = "0.1.0"
+dependencies = [
+ "adapter-api",
+ "atari-2600",
+ "atari-7800",
+ "atari-lynx",
+ "bincode",
+ "build-info",
+ "cpu-65sc02",
+ "rc-machine",
+ "rc-mos6502",
+ "serde",
+]
+
+[[package]]
+name = "atari-lynx"
+version = "0.1.0"
+dependencies = [
+ "bincode",
+ "cpu-65sc02",
+ "mikey",
+ "rc-machine",
+ "serde",
+ "sha1",
+ "suzy",
 ]
 
 [[package]]
@@ -2672,6 +2730,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "cpu-65sc02"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "cpufeatures"
 version = "0.2.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3054,6 +3119,7 @@ name = "file-loader"
 version = "0.1.0"
 dependencies = [
  "reqwest",
+ "sevenz-rust2",
  "tempfile",
  "windows-sys 0.61.2",
  "zip",
@@ -4204,12 +4270,26 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "490750560fa7851fbbf5d3ab1a8750f09350ed361ed8aed85b1e1e40587812ee"
 
 [[package]]
+name = "lzma-rust2"
+version = "0.27.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "20067898f0c218545f6e00c366a15d9e266ef4214de13dd68923f4d57a62ce9f"
+
+[[package]]
 name = "mach2"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6a1b95cd5421ec55b445b5ae102f5ea0e768de1f82bd3001e11f426c269c3aea"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "maria"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde-big-array",
 ]
 
 [[package]]
@@ -4266,6 +4346,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6b0ca1155a9ecc25aa12e8313a119f32edf0255fea2f44839c4ac0a12b2ac157"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "mikey"
+version = "0.1.0"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
@@ -5518,7 +5605,7 @@ checksum = "2c43cb4b4d097955bdb01706a29ca4c0f73d254d68bec421268eef3c66647de5"
 dependencies = [
  "claxon",
  "flate2",
- "lzma-rust2",
+ "lzma-rust2 0.24.0",
  "ruzstd",
  "sha1",
 ]
@@ -5787,6 +5874,10 @@ name = "rcbench"
 version = "0.1.0"
 dependencies = [
  "amiga",
+ "atari-2600",
+ "atari-7800",
+ "atari-8bit",
+ "atari-lynx",
  "genesis",
  "nes",
  "rc-machine",
@@ -6062,6 +6153,7 @@ dependencies = [
  "app-config",
  "arcade-adapter",
  "atari-8bit-adapter",
+ "atari-console-adapter",
  "atari-st-adapter",
  "build-info",
  "c128-adapter",
@@ -6085,6 +6177,7 @@ dependencies = [
  "sega-adapter",
  "serde",
  "serde_json",
+ "sevenz-rust2",
  "sha1",
  "sha2",
  "sms-adapter",
@@ -6151,6 +6244,14 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "riot-6532"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde-big-array",
 ]
 
 [[package]]
@@ -6428,6 +6529,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "serde-big-array"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "11fc7cc2c76d73e0f27ee52abbd64eec84d46f370c88371120433196934e4b7f"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "serde_core"
 version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6488,6 +6598,18 @@ dependencies = [
  "itoa",
  "ryu",
  "serde",
+]
+
+[[package]]
+name = "sevenz-rust2"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "efc3f083f72b3e6eb599b32659a3fad0297d5b0eb36ba219c56c7143c3fc768d"
+dependencies = [
+ "crc32fast",
+ "js-sys",
+ "lzma-rust2 0.27.0",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -6790,6 +6912,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
+name = "suzy"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "svg_fmt"
 version = "0.4.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6993,6 +7122,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ad99c4c6d32803332c548b1af0540b357b3f5fc0be8f6c6bfe8b2e6ae784070"
 dependencies = [
  "cfg-if",
+]
+
+[[package]]
+name = "tia"
+version = "0.1.0"
+dependencies = [
+ "serde",
 ]
 
 [[package]]

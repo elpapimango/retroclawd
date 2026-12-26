@@ -1,7 +1,7 @@
 //! Headless speed measurement of the machines in release mode, without the window or the host's pacing.
 //!
 //!   rcbench nes|snes|sms|gg|32x ROM [--frames N] [--input SCRIPT] [--oracle CORE.dll] [--system-dir DIR] [--frame-times FILE] [--fast]
-//!   rcbench x68000|x68030 DISK --ipl FILE --cg FILE [--frames N] [--input SCRIPT] [--fast]
+//!   rcbench a2600|a5200|a7800|lynx ROM [--bios FILE] [the same options]\n       rcbench x68000|x68030 DISK --ipl FILE --cg FILE [--frames N] [--input SCRIPT] [--fast]
 //!   rcbench cd32 DISC --kickstart FILE --extended FILE [--fast] [the same options]
 //!
 //! The 32X takes its BIOS files (`32X_G_BIOS.BIN`, `32X_M_BIOS.BIN`, `32X_S_BIOS.BIN`) from the system directory; `--fast` is its fast
@@ -135,6 +135,40 @@ fn cd32_pad(m: &mut amiga::Amiga, mask: u16) {
     m.pad(1, JoyBits(directions), buttons);
 }
 
+/// Whether the RetroPad bit is held.
+fn held(mask: u16, bit: u32) -> bool {
+    mask >> bit & 1 != 0
+}
+
+/// Up, down, left, right of a RetroPad mask.
+fn stick(mask: u16) -> [bool; 4] {
+    [4, 5, 6, 7].map(|bit| held(mask, bit))
+}
+
+/// Runs an Atari console for `frames`, setting the controls from the script before each.
+fn console<M: Machine>(
+    m: &mut M,
+    frames: u64,
+    script: &InputScript,
+    times: &mut Vec<f64>,
+    set: impl Fn(&mut M, u16),
+) {
+    for f in 1..=frames {
+        set(m, script.mask_at(f));
+        let t = Instant::now();
+        // one frame's worth of the machine's own clock (`Machine::run` runs until told to stop)
+        let rate = m.frame_rate();
+        let budget = m.clock_hz() * u64::from(rate.den) / u64::from(rate.num);
+        let mut done = 0;
+        while done < budget {
+            done += u64::from(m.step());
+        }
+        std::hint::black_box(m.render_frame());
+        m.drain_audio();
+        times.push(t.elapsed().as_secs_f64());
+    }
+}
+
 /// Stops with a message: a file or an option the run needs is missing.
 /// What `host::priority::raise_this_thread` does for the player's emulation thread.
 #[cfg(windows)]
@@ -217,8 +251,68 @@ fn main() {
     if a.iter().any(|x| x == "--raised-priority") {
         raise_priority();
     }
+    let mut hz = hz;
     let start = Instant::now();
     match a[0].as_str() {
+        "a2600" => {
+            let mut m = atari_2600::Atari2600::new(rom, None, atari_2600::Tv::Auto).unwrap();
+            console(&mut m, frames, &script, &mut times, |m, mask| {
+                m.set_controls(atari_2600::Controls {
+                    joystick: [stick(mask), [false; 4]],
+                    fire: [held(mask, 0), false],
+                    reset: held(mask, 3),
+                    select: held(mask, 2),
+                    ..Default::default()
+                });
+            });
+            hz = m.frame_rate().num as f64 / f64::from(m.frame_rate().den);
+        }
+        "a5200" => {
+            let mut m = atari_8bit::Atari800::with_profile(
+                atari_8bit::Profile::Atari5200,
+                atari_8bit::Roms {
+                    os: file("--bios"),
+                    basic: None,
+                },
+                false,
+                atari_8bit::Timing::Accurate,
+            )
+            .unwrap();
+            m.attach_cartridge("a52", &rom).unwrap();
+            console(&mut m, frames, &script, &mut times, |_, _| {});
+            hz = m.frame_rate().num as f64 / f64::from(m.frame_rate().den);
+        }
+        "a7800" => {
+            let mut m = atari_7800::Atari7800::new(rom, None, None, None).unwrap();
+            console(&mut m, frames, &script, &mut times, |m, mask| {
+                m.set_controls(atari_7800::Controls {
+                    joystick: [stick(mask), [false; 4]],
+                    fire: [[held(mask, 0), held(mask, 8)], [false; 2]],
+                    reset: held(mask, 3),
+                    select: held(mask, 2),
+                    ..Default::default()
+                });
+            });
+            hz = m.frame_rate().num as f64 / f64::from(m.frame_rate().den);
+        }
+        "lynx" => {
+            let mut m = atari_lynx::Lynx::new(rom, file("--bios")).unwrap();
+            console(&mut m, frames, &script, &mut times, |m, mask| {
+                let [up, down, left, right] = stick(mask);
+                m.set_controls(atari_lynx::Controls {
+                    up,
+                    down,
+                    left,
+                    right,
+                    a: held(mask, 8),
+                    b: held(mask, 0),
+                    option1: held(mask, 2),
+                    pause: held(mask, 3),
+                    ..Default::default()
+                });
+            });
+            hz = m.frame_rate().num as f64 / f64::from(m.frame_rate().den);
+        }
         "nes" => {
             let mut m = nes::Nes::from_ines(&rom).unwrap();
             for f in 1..=frames {

@@ -53,7 +53,7 @@ frontend-wgpu = ["dep:wgpu", "dep:gilrs", "dep:pollster", "dep:font8x8"]
 all-machines = ["home", "console", "arcade"]
 # The machines, by kind. A family feature links that family's machines into the program.
 home = ["sinclair", "amstrad", "commodore", "atari", "amiga", "sharp"]
-console = ["sega", "snk", "nec", "nintendo"]
+console = ["sega", "snk", "nec", "nintendo", "atari-consoles"]
 arcade = ["snk", "arcade-boards"]
 # The single-kind programs: rcda (arcade), rcdc (console), rcdh (home). Build each with `--no-default-features`
 # and its own feature (tools/build_all.sh --variant a|c|h does); a variant that finds a machine of another kind
@@ -65,6 +65,7 @@ sinclair = ["host/sinclair"]
 amstrad = ["host/amstrad"]
 commodore = ["host/commodore"]
 atari = ["host/atari"]
+atari-consoles = ["host/atari-consoles"]
 snk = ["host/snk"]
 arcade-boards = ["host/arcade-boards"]
 sega = ["host/sega"]

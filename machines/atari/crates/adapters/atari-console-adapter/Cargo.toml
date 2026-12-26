@@ -1,0 +1,26 @@
+[package]
+name = "atari-console-adapter"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "atari_console_adapter_impl"
+
+[dependencies]
+atari-2600 = { path = "../../machines/atari-2600" }
+atari-7800 = { path = "../../machines/atari-7800" }
+atari-lynx = { path = "../../machines/atari-lynx" }
+cpu-65sc02 = { path = "../../chips/cpu-65sc02" }
+machine = { package = "rc-machine", version = "0.1" }
+adapter-api = { path = "../../../../../shared/crates/adapter-api" }
+mos6502 = { package = "rc-mos6502", version = "0.1" }
+build-info = { path = "../../../../../shared/crates/build-info" }
+serde = { version = "1", features = ["derive"] }
+bincode = { version = "2", features = ["serde"] }
+
+[build-dependencies]
+build-info = { path = "../../../../../shared/crates/build-info" }
+
+[features]
+debug = ["adapter-api/debug"]

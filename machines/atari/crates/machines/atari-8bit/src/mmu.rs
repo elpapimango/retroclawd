@@ -21,6 +21,8 @@ pub enum Profile {
     Atari800Xl,
     Atari65Xe,
     Atari130Xe,
+    /// The 5200 SuperSystem console (Altirra Hardware Reference, chapter 13).
+    Atari5200,
 }
 
 impl Profile {
@@ -30,6 +32,7 @@ impl Profile {
             Self::Atari800Xl => "atari-800xl",
             Self::Atari65Xe => "atari-65xe",
             Self::Atari130Xe => "atari-130xe",
+            Self::Atari5200 => "atari-5200",
         }
     }
 
@@ -41,6 +44,7 @@ impl Profile {
             Self::Atari800 => 48 * 1024,
             Self::Atari800Xl | Self::Atari65Xe => 64 * 1024,
             Self::Atari130Xe => 128 * 1024,
+            Self::Atari5200 => 16 * 1024,
         }
     }
 
@@ -49,6 +53,7 @@ impl Profile {
     pub const fn os_size(self) -> usize {
         match self {
             Self::Atari800 => 10 * 1024,
+            Self::Atari5200 => 2 * 1024,
             _ => 16 * 1024,
         }
     }
@@ -58,7 +63,7 @@ impl Profile {
     }
 
     pub const fn is_xl_xe(self) -> bool {
-        !matches!(self, Self::Atari800)
+        !matches!(self, Self::Atari800 | Self::Atari5200)
     }
 }
 
@@ -166,6 +171,14 @@ impl Mmu {
         basic_present: bool,
     ) -> Mapping {
         let addr = address as usize;
+        // AHR 13.2/13.4: 16 KiB RAM, 2 KiB OS at $F800, no banking. The chips and the cartridge are the caller's.
+        if matches!(self.profile, Profile::Atari5200) {
+            return match address {
+                0x0000..=0x3fff => Mapping::Ram(addr),
+                0xf800..=0xffff => Mapping::Os(addr - 0xf800),
+                _ => Mapping::Unmapped,
+            };
+        }
         if !self.profile.is_xl_xe() {
             return match address {
                 0xa000..=0xbfff if basic_present => Mapping::Basic(addr - 0xa000),

@@ -147,6 +147,8 @@ impl FileLoader {
             name = unpacked.name;
             bytes = unpacked.bytes;
             extracted_path = unpacked.extracted_path;
+        } else if !whole && is_7z(&bytes) {
+            (name, bytes) = self.unpack_7z(base, &bytes)?;
         }
 
         Ok(LoadedBinary {
@@ -207,6 +209,54 @@ impl FileLoader {
             seconds: started.elapsed().as_secs_f64(),
         });
         Ok(bytes)
+    }
+
+    /// A `.7z` holding exactly one file (RomM stores some consoles' games that way). Unpacked in memory.
+    fn unpack_7z(&self, source: &str, bytes: &[u8]) -> Result<(String, Vec<u8>), String> {
+        let bad = |e| format!("{source} looks like 7z but could not be read: {e}");
+        // the limit (KiB) bounds what the header and a decoder's dictionary may allocate, before any size is known
+        let mut archive = sevenz_rust2::ArchiveReader::new_with_memory_limit(
+            Cursor::new(bytes),
+            sevenz_rust2::Password::empty(),
+            256 * 1024,
+        )
+        .map_err(bad)?;
+        let files: Vec<(String, u64)> = archive
+            .archive()
+            .files
+            .iter()
+            .filter(|f| !f.is_directory() && f.has_stream())
+            .map(|f| (f.name().to_string(), f.size()))
+            .collect();
+        // some 7800 and Lynx games are stored with and without their header: the headed one says what the
+        // cartridge is
+        let mut headed = files.iter().filter(|(name, _)| {
+            let name = name.to_ascii_lowercase();
+            name.ends_with(".a78") || name.ends_with(".lnx")
+        });
+        let (name, _) = match (files.as_slice(), headed.next(), headed.next()) {
+            ([one], ..) => one,
+            (_, Some(one), None) => one,
+            _ => {
+                return Err(format!(
+                    "{source} holds {} files; a 7z archive must hold one",
+                    files.len()
+                ));
+            }
+        };
+        // a solid archive decodes the files before the chosen one, so the limit is on all of them
+        let total = files
+            .iter()
+            .try_fold(0u64, |sum, (_, s)| sum.checked_add(*s));
+        if total.is_none_or(|total| total > MAX_ENTRY_BYTES) {
+            return Err(format!("{source}: {name} is too large to unpack"));
+        }
+        self.report(&Progress::Extracting {
+            entry: name.clone(),
+        });
+        let data = archive.read_file(name).map_err(bad)?;
+        let name = name.rsplit(['/', '\\']).next().unwrap_or(name).to_string();
+        Ok((name, data))
     }
 
     fn unpack_zip_entry(
@@ -415,10 +465,23 @@ fn is_remote(source: &str) -> bool {
 }
 
 fn should_unpack_zip(source: &str, bytes: &[u8]) -> bool {
-    source.to_ascii_lowercase().ends_with(".zip")
-        || bytes.starts_with(b"PK\x03\x04")
+    source.to_ascii_lowercase().ends_with(".zip") || is_zip(bytes)
+}
+
+fn is_zip(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"PK\x03\x04")
         || bytes.starts_with(b"PK\x05\x06")
         || bytes.starts_with(b"PK\x07\x08")
+}
+
+fn is_7z(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"7z\xBC\xAF\x27\x1C")
+}
+
+/// Whether a file that begins with `head` is unpacked by [`FileLoader::load_binary`], whatever it is called.
+#[must_use]
+pub fn is_archive(head: &[u8]) -> bool {
+    is_zip(head) || is_7z(head)
 }
 
 fn effective_name(source: &str) -> String {

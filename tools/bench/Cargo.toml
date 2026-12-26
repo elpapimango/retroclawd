@@ -6,6 +6,10 @@ license = "GPL-3.0-or-later"
 publish = false
 
 [dependencies]
+atari-2600 = { path = "../../machines/atari/crates/machines/atari-2600" }
+atari-7800 = { path = "../../machines/atari/crates/machines/atari-7800" }
+atari-8bit = { path = "../../machines/atari/crates/machines/atari-8bit" }
+atari-lynx = { path = "../../machines/atari/crates/machines/atari-lynx" }
 amiga = { path = "../../machines/amiga/crates/machines/amiga" }
 genesis = { path = "../../machines/sega/crates/machines/genesis" }
 machine = { package = "rc-machine", version = "0.1" }
