@@ -209,7 +209,7 @@ impl Maria {
     /// The 320 pixels of the shown line as colour codes.
     pub fn render(&self, pixels: &mut [u8]) {
         let control = self.register(0x3c);
-        for (cell, pair) in self.shown.0.iter().zip(pixels.chunks_exact_mut(2)) {
+        for (cell, pair) in self.shown.0.iter().zip(pixels.as_chunks_mut::<2>().0) {
             let (palette, colour) = (cell >> 2, cell & 3);
             let (left, right) = match control & 3 {
                 // 320B and 320D: each pixel has one colour bit and one palette bit

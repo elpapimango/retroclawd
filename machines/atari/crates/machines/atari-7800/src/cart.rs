@@ -64,7 +64,7 @@ impl Cartridge {
             ));
         }
         let banks = rom.len() / BANK;
-        if supergame && (rom.len() % BANK != 0 || !(2..=33).contains(&banks)) {
+        if supergame && (!rom.len().is_multiple_of(BANK) || !(2..=33).contains(&banks)) {
             return Err(format!(
                 "a SuperGame cartridge of {} bytes is not possible",
                 rom.len()

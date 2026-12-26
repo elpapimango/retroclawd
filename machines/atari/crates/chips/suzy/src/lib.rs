@@ -350,12 +350,14 @@ impl Suzy {
             wide &= 0xff;
             let pair = self.pens[usize::from(index >> 1)];
             let pen = if index & 1 == 0 { pair >> 4 } else { pair & 15 };
+            // every step costs time, on the screen or off it, so that the limit on a sprite list bounds the work
             for _ in 0..width {
                 if (0..WIDTH).contains(&x) && (0..HEIGHT).contains(&y) {
                     paint.pixel(ram, x as usize, y as usize, pen);
-                    ticks += 2;
+                    ticks += 1;
                 }
                 x += dx;
+                ticks += 1;
             }
             ticks += 1;
         };
@@ -508,7 +510,7 @@ mod tests {
     fn a_scaled_sprite_paints_and_reports_what_it_hit() {
         let mut ram = vec![0u8; 0x1_0000];
         // one line: a literal packet of the pixels 1 and 2, then the end of the sprite; 4 bits a pixel
-        ram[0x2000..0x2004].copy_from_slice(&[3, 0b1_0001_000, 0b1_0010_000, 0]);
+        ram[0x2000..0x2004].copy_from_slice(&[3, 0x88, 0x90, 0]);
         let scb = [0xc4, 0x10, 3, 0, 0, 0, 0x20, 10, 0, 5, 0, 0, 2, 0, 1];
         ram[0x1000..0x100f].copy_from_slice(&scb);
         ram[0x100f..0x1017].copy_from_slice(&[0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef]);

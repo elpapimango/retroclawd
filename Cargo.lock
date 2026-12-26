@@ -5678,8 +5678,6 @@ dependencies = [
 [[package]]
 name = "rc-machine"
 version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c984f022bee44a3589337482b1e6218137d1d2f58b397ebf314b024ce215a28d"
 
 [[package]]
 name = "rc-mos6502"
@@ -8943,3 +8941,7 @@ dependencies = [
  "toml 0.8.23",
  "zx81",
 ]
+
+[[patch.unused]]
+name = "rc-z80"
+version = "0.1.1"

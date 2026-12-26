@@ -13,7 +13,7 @@ pub enum Rotation {
     Right,
 }
 
-#[derive(Clone, Default, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Cartridge {
     #[serde(skip)]
     pub(crate) rom: Vec<u8>,
@@ -25,6 +25,17 @@ pub struct Cartridge {
 }
 
 impl Cartridge {
+    /// No cartridge in the slot, for a program loaded straight into RAM.
+    pub(crate) fn empty() -> Self {
+        Self {
+            rom: Vec::new(),
+            page: 256,
+            rotation: Rotation::None,
+            block: 0,
+            counter: 0,
+        }
+    }
+
     /// An `.lnx` file (a 64-byte header), or a bare image of 256 blocks.
     pub fn new(mut rom: Vec<u8>) -> Result<Self, String> {
         let mut rotation = Rotation::None;

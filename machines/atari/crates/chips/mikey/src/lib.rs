@@ -87,7 +87,7 @@ pub struct Events {
     pub frame: bool,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize, Default)]
 pub struct Mikey {
     pub timers: [Timer; 8],
     pub voices: [Voice; 4],
@@ -107,27 +107,6 @@ pub struct Mikey {
     /// Green of each pen, then blue and red.
     pub green: [u8; 16],
     pub blue_red: [u8; 16],
-}
-
-impl Default for Mikey {
-    fn default() -> Self {
-        Self {
-            timers: [Timer::default(); 8],
-            voices: [Voice::default(); 4],
-            time: 0,
-            pending: 0,
-            stereo: 0,
-            serial_control: 0,
-            received: 0,
-            receive_full: false,
-            transmit: 0,
-            sending: 0,
-            display_control: 0,
-            display_address: 0,
-            green: [0; 16],
-            blue_red: [0; 16],
-        }
-    }
 }
 
 /// Eight bits, start, parity and stop, at an eighth of timer 4's rate.
@@ -175,10 +154,10 @@ impl Mikey {
             5 => Some(7),
             _ => None,
         };
-        if let Some(next) = next {
-            if self.timers[next].source() == LINKED {
-                self.clock_timer(next, events);
-            }
+        if let Some(next) = next
+            && self.timers[next].source() == LINKED
+        {
+            self.clock_timer(next, events);
         }
         if n == 7 && self.voices[0].timer.source() == LINKED {
             self.clock_voice(0, events);
@@ -257,7 +236,7 @@ impl Mikey {
             }
             0x50 => self.stereo,
             0x80 | 0x81 => self.latch(),
-            0x84 | 0x85 | 0x86 => 0,
+            0x84..=0x86 => 0,
             0x88 => 0x01,
             0x8c => {
                 let idle = self.sending == 0;

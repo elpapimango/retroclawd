@@ -414,7 +414,7 @@ impl Atari7800 {
             }
         }
         self.core.riot.port_a_in = a;
-        let mut b = 0xff & !0xc0;
+        let mut b = !0xc0;
         for (bit, down) in [
             (0, controls.reset),
             (1, controls.select),

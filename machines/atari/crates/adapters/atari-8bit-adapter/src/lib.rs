@@ -689,13 +689,12 @@ impl Instance {
         }
     }
     fn command(&mut self, command: MachineCommand) -> Result<MachineResponse, String> {
-        if self.machine.profile() == Profile::Atari5200 {
-            if let MachineCommand::AttachMedia { kind, .. } = &command
+        if self.machine.profile() == Profile::Atari5200
+            && let MachineCommand::AttachMedia { kind, .. } = &command
                 && *kind != MediaKind::Cartridge
             {
                 return Err("the Atari 5200 takes cartridges only".to_string());
             }
-        }
         match command {
             MachineCommand::GetClockHz=>Ok(MachineResponse::ClockHz(self.machine.clock_hz())),
             MachineCommand::GetFrameHz=>Ok(MachineResponse::FrameHz(self.machine.frame_hz())),

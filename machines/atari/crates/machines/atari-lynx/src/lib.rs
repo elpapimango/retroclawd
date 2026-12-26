@@ -290,7 +290,7 @@ impl Lynx {
         let fingerprint = hash.finalize().into();
         let loaded = program(&rom).map(|(address, body)| (address, body.to_vec()));
         let cart = if loaded.is_some() {
-            Cartridge::default()
+            Cartridge::empty()
         } else {
             Cartridge::new(rom)?
         };
@@ -367,7 +367,7 @@ impl Machine for Lynx {
         // the game sets the timers: a line of timer 0 and a count of lines in timer 2
         let [line, _, lines, ..] = self.core.mikey.timers;
         let period =
-            (u64::from(line.backup) + 1) * u64::from(MICROSECOND) << (line.control & 7).min(6);
+            ((u64::from(line.backup) + 1) * u64::from(MICROSECOND)) << (line.control & 7).min(6);
         let ticks = period * (u64::from(lines.backup) + 1);
         let running = line.control & lines.control & 0x08 != 0;
         if running && (CLOCK_HZ / 100..=CLOCK_HZ / 30).contains(&ticks) {
@@ -561,6 +561,12 @@ mod tests {
         assert!(machine.load_state(&after[..after.len() - 1]).is_err());
         machine.reset();
         assert_eq!(machine.pc(), 0xfe00);
+    }
+
+    #[test]
+    fn a_program_that_reads_the_empty_slot_sees_open_bus() {
+        let mut machine = Lynx::new(homebrew(), boot()).unwrap();
+        assert_eq!(machine.core.read_hardware(0xfcb2), 0xff);
     }
 
     #[test]

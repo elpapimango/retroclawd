@@ -67,7 +67,9 @@ pub fn detect(rom: &[u8]) -> (Mapper, bool) {
     // the next 128.
     let superchip = rom.len() >= 0x2000
         && rom
-            .chunks_exact(0x1000)
+            .as_chunks::<0x1000>()
+            .0
+            .iter()
             .all(|bank| bank[..0x80] == bank[0x80..0x100]);
     // STA $xxxx / LDA $xxxx of an address whose high byte is $1F, $3F... (the cartridge's mirrors)
     let touches = |low: u8| {
