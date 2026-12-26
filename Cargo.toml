@@ -64,6 +64,7 @@ members = [
   "machines/snk/crates/formats/neo-set",
   "machines/snk/crates/machines/neogeo",
   "machines/snk/crates/adapters/neogeo-adapter",
+  "machines/arcade/crates/formats/arcade-set",
   "machines/sega/crates/chips/ym2612",
   "machines/sega/crates/chips/sn76489",
   "machines/sega/crates/chips/vdp",
