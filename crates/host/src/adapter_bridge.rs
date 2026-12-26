@@ -1060,6 +1060,14 @@ impl HostedMachine {
         &self.machine_id
     }
 
+    /// The machine's name for people, as its adapter gives it.
+    pub fn display_name(&self) -> String {
+        runtime_catalog()
+            .ok()
+            .and_then(|c| c.profiles.iter().find(|p| p.machine_id == self.machine_id))
+            .map_or_else(|| self.machine_id.clone(), |p| p.display_name.clone())
+    }
+
     fn call_machine(&self, command: MachineCommand) -> Result<MachineResponse, String> {
         self.backend
             .instance_call(self.instance, MachineInstanceCallRequest { command })

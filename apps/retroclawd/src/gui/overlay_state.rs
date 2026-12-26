@@ -72,38 +72,68 @@ impl OverlayStateRes {
 /// would be unreadable, and re-laying-out a text block every frame is wasted work for something meant to be glanced at.
 pub(crate) const INTERVAL: std::time::Duration = std::time::Duration::from_millis(500);
 
-/// The whole overlay text for one refresh: `fps` is the rate of the GUI's own frames over the last interval.
+/// The whole overlay text for one refresh: `window_fps` is the rate at which the window drew pictures over the last interval.
 pub(crate) fn overlay_text(
     state: &OverlayStateRes,
     snapshot: &crate::emu_thread::DebugSnapshot,
-    fps: f64,
+    window_fps: f64,
 ) -> String {
-    let mut out = format_overlay(
+    let mut out = format_status(&snapshot.title, snapshot.speed, window_fps);
+    out.push_str(&format_overlay(
         state.panels,
         snapshot.halted,
         &snapshot.registers,
-        fps,
         snapshot.memory_hex_addr,
         &snapshot.memory_hex,
         &snapshot.overlay,
-    );
+    ));
     if state.panels.version {
         out.push_str(&state.version_text);
     }
     out
 }
 
-#[allow(clippy::too_many_arguments)]
+/// The longest title shown; the overlay is as wide as its longest line.
+const TITLE_CHARS: usize = 48;
+/// The window's rate is shown when it is this much off the machine's: less is only the counting of a short interval.
+const WINDOW_FPS_MARGIN: f64 = 3.0;
+
+/// What is running, how fast, and the window's own drawing rate when that is another one (a 50 Hz machine on a 60 Hz display,
+/// a machine that is paused or fast-forwarding).
+fn format_status(title: &str, speed: crate::speed::Speed, window_fps: f64) -> String {
+    let mut out: String = title.chars().take(TITLE_CHARS).collect();
+    if title.chars().count() > TITLE_CHARS {
+        out.push_str("...");
+    }
+    out.push('\n');
+    match speed.fps {
+        Some(fps) => out.push_str(&format!("{fps:.1}")),
+        None => out.push_str("--"),
+    }
+    out.push_str(&format!(" fps of {:.2}", speed.target));
+    if let Some(ms) = speed.frame_ms {
+        out.push_str(&format!(", {ms:.1} ms per frame"));
+    }
+    out.push('\n');
+    if speed
+        .fps
+        .is_some_and(|fps| (fps - window_fps).abs() > WINDOW_FPS_MARGIN)
+    {
+        out.push_str(&format!("window {window_fps:.1} fps\n"));
+    }
+    out
+}
+
+/// The panels below the status lines.
 pub(crate) fn format_overlay(
     panels: OverlayPanels,
     halted: bool,
     registers: &[(&'static str, u64)],
-    fps: f64,
     memory_hex_addr: machine::Addr,
     memory_hex: &[u8],
     overlay: &crate::adapter_bridge::OverlayDebugSnapshot,
 ) -> String {
-    let mut out = format!("FPS {fps:5.1}\n");
+    let mut out = String::new();
 
     if panels.cpu {
         if halted {
@@ -305,6 +335,55 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_status_lines_say_what_runs_and_how_fast() {
+        let speed = |fps, target, frame_ms| crate::speed::Speed {
+            fps,
+            target,
+            frame_ms,
+        };
+        // 60 Hz on a 60 Hz display: the window's rate says nothing new.
+        assert_eq!(
+            format_status("Alien Storm", speed(Some(59.92), 59.92, Some(8.31)), 60.4),
+            "Alien Storm\n59.9 fps of 59.92, 8.3 ms per frame\n"
+        );
+        // 50 Hz on the same display.
+        assert_eq!(
+            format_status("Elite", speed(Some(50.12), 50.12, Some(2.4)), 60.0),
+            "Elite\n50.1 fps of 50.12, 2.4 ms per frame\nwindow 60.0 fps\n"
+        );
+        // Paused, fast-forwarding, and not measured yet.
+        assert_eq!(
+            format_status("Elite", speed(Some(0.0), 50.12, None), 60.0),
+            "Elite\n0.0 fps of 50.12\nwindow 60.0 fps\n"
+        );
+        assert_eq!(
+            format_status("Elite", speed(Some(400.9), 50.12, Some(2.0)), 60.0),
+            "Elite\n400.9 fps of 50.12, 2.0 ms per frame\nwindow 60.0 fps\n"
+        );
+        assert_eq!(
+            format_status("Elite", speed(None, 50.12, None), 60.0),
+            "Elite\n-- fps of 50.12\n"
+        );
+        let long = format_status(&"x".repeat(60), speed(None, 50.0, None), 60.0);
+        assert!(long.starts_with(&format!("{}...\n", "x".repeat(48))));
+    }
+
+    #[test]
+    fn the_overlay_starts_with_the_status_lines() {
+        let state = OverlayStateRes::new(None, Default::default());
+        let snapshot = crate::emu_thread::DebugSnapshot {
+            title: "Alien Storm".to_string(),
+            halted: true,
+            ..Default::default()
+        };
+        let text = overlay_text(&state, &snapshot, 60.0);
+        assert!(
+            text.starts_with("Alien Storm\n-- fps of 0.00\nHALTED\n"),
+            "{text}"
+        );
+    }
+
+    #[test]
     fn formats_every_6502_register_with_native_width_and_flags() {
         let registers = [
             ("A", 0x12),
@@ -319,16 +398,15 @@ mod tests {
             cpu: true,
             ..Default::default()
         };
-        let text = format_overlay(panels, false, &registers, 59.94, 0, &[], &overlay);
+        let text = format_overlay(panels, false, &registers, 0, &[], &overlay);
 
-        assert!(text.contains("FPS  59.9"));
         assert!(text.contains("A   0x12  P   0xE5  [NV-bdIzC]"));
         assert!(text.contains("PC  0xC000  S   0xFD"));
         assert!(text.contains("X   0x34  Y   0x56"));
     }
 
     #[test]
-    fn generic_cpu_overlay_keeps_existing_register_layout_and_fps() {
+    fn generic_cpu_overlay_keeps_existing_register_layout() {
         let overlay = crate::adapter_bridge::OverlayDebugSnapshot::default();
         let panels = OverlayPanels {
             cpu: true,
@@ -338,12 +416,11 @@ mod tests {
             panels,
             true,
             &[("AF", 0x1234), ("PC", 0x5678)],
-            50.0,
             0,
             &[],
             &overlay,
         );
-        assert!(text.starts_with("FPS  50.0\nHALTED\n"));
+        assert!(text.starts_with("HALTED\n"));
         assert!(text.contains("AF   0x1234  PC   0x5678"));
     }
 
@@ -353,7 +430,7 @@ mod tests {
             cpu: true,
             ..Default::default()
         };
-        let text = format_overlay(panels, false, &[("PC", 0x0000)], 50.0, 0, &[], &overlay);
+        let text = format_overlay(panels, false, &[("PC", 0x0000)], 0, &[], &overlay);
 
         assert!(!text.contains("MEM @"));
         assert!(!text.contains("DISK:"));
@@ -368,7 +445,7 @@ mod tests {
             tape: true,
             ..Default::default()
         };
-        let text = format_overlay(panels, false, &[("PC", 0x0000)], 50.0, 0, &[], &overlay);
+        let text = format_overlay(panels, false, &[("PC", 0x0000)], 0, &[], &overlay);
 
         assert!(!text.contains("MEM @"));
         assert!(text.contains("DISK: n/a"));
@@ -404,7 +481,6 @@ mod tests {
             panels,
             false,
             &[("PC", 0x1234)],
-            50.0,
             0x1234,
             &[0x3E, 0x05, 0xCD],
             &overlay,

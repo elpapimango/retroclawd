@@ -218,6 +218,16 @@ pub fn extra_search_dirs() -> Vec<PathBuf> {
     dirs
 }
 
+/// Whether the file option `option` of `machine` holds the machine's own ROM and not a game: `--rom` is the one on a home
+/// computer and the other on a console. A built-in firmware table names the first kind.
+pub fn is_system_rom(machine: &str, option: &str) -> bool {
+    crate::adapters::firmware_manifests()
+        .iter()
+        .filter_map(|(origin, text)| parse(text, origin).ok())
+        .flatten()
+        .any(|e| e.option == option && e.machines.iter().any(|m| m == machine))
+}
+
 /// The firmware tables built into the program, then any `*.firmware.toml` / `firmware.toml` the user put in a search
 /// folder, entries in file-name order. Unreadable or invalid files are returned as warnings, not failures.
 pub fn discover() -> (Vec<Entry>, Vec<String>, Vec<String>) {

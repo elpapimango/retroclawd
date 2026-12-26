@@ -393,6 +393,7 @@ impl Session<'_> {
                 self.emu.apply(MediaOp::AttachTape {
                     extension: input_extension_of(&path),
                     bytes,
+                    path,
                 });
                 Ok(None)
             }
@@ -495,6 +496,7 @@ impl Session<'_> {
                 self.emu.apply(MediaOp::LoadSnapshot {
                     extension: input_extension_of(&path),
                     bytes,
+                    path,
                 });
                 Ok(None)
             }
@@ -922,7 +924,9 @@ mod tests {
         }
         fn apply(&self, op: MediaOp) {
             let text = match op {
-                MediaOp::AttachTape { extension, bytes } => {
+                MediaOp::AttachTape {
+                    extension, bytes, ..
+                } => {
                     format!("tape .{extension} {} bytes", bytes.len())
                 }
                 MediaOp::AttachDisk {
@@ -936,7 +940,9 @@ mod tests {
                 ),
                 MediaOp::EjectTape => "eject tape".to_string(),
                 MediaOp::EjectDisk => "eject disk".to_string(),
-                MediaOp::LoadSnapshot { extension, bytes } => {
+                MediaOp::LoadSnapshot {
+                    extension, bytes, ..
+                } => {
                     format!("snapshot .{extension} {} bytes", bytes.len())
                 }
                 MediaOp::LoadState { bytes } => format!("state {} bytes", bytes.len()),

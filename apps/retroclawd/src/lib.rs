@@ -6,7 +6,7 @@ use host::util::write_png;
 use host::{
     adapter_bridge, adapters, builtin_keymaps, debuggers, dialogs, emu_thread, firmware,
     firmware_list, host_files, inputs, listing, media_set, playlist, program, romm, scripted,
-    version, video_out,
+    speed, version, video_out,
 };
 #[cfg(feature = "debug")]
 use host::{debug_source, debug_symbols, dump};
@@ -3002,6 +3002,8 @@ pub fn run() -> ExitCode {
         &mut resolved_options.rom_paths,
     );
 
+    let game_option = game_option(&resolved.machine_id, &resolved_options);
+
     let mut firmware_blobs = Vec::new();
     if firmware_mode == FirmwareMode::Auto {
         let have: std::collections::HashSet<String> = resolved_options
@@ -3490,6 +3492,7 @@ pub fn run() -> ExitCode {
                     .or(args.program.as_deref())
                     .or(args.cartridge.as_deref())
                     .and_then(host_files::game_stem),
+                title: None,
                 record_mp4: false,
                 rewind_seconds: 0,
             },
@@ -3554,6 +3557,7 @@ pub fn run() -> ExitCode {
                 .or(args.program.as_deref())
                 .or(args.cartridge.as_deref())
                 .and_then(host_files::game_stem),
+            title: running_title(&args, resolved.media.as_deref(), game_option.as_ref()),
             record_mp4: args.record_format == RecordFormat::Mp4,
             rewind_seconds: args.rewind,
         };
@@ -3591,6 +3595,68 @@ pub fn run() -> ExitCode {
 /// (never inside it: the config is the user's to edit).
 fn dialog_state_path(config: Option<&PathBuf>) -> PathBuf {
     config_dir(config).join("retroclawd.state.toml")
+}
+
+/// The game given with a machine option (`--rom`, `--disc`). `--rom` names a game only on a machine whose ROM it is not.
+fn game_option(machine_id: &str, options: &ResolvedMachineOptions) -> Option<GameOption> {
+    let text = |key: &str| match options.values.get(key) {
+        Some(DebugValue::Text(value)) if !value.is_empty() => Some(GameOption::Path(value.clone())),
+        _ => None,
+    };
+    let file = || {
+        let (_, path) = options.rom_paths.iter().find(|(key, _)| key == "rom")?;
+        let path = path.to_string_lossy().into_owned();
+        // A `.cpr` cartridge on a CPC Plus goes in the place of the ROM.
+        let cartridge = path.to_ascii_lowercase().ends_with(".cpr");
+        (cartridge || !firmware::is_system_rom(machine_id, "rom")).then_some(GameOption::File(path))
+    };
+    text("disc").or_else(|| text("rom")).or_else(file)
+}
+
+/// A game an option named.
+#[derive(Debug, PartialEq)]
+enum GameOption {
+    /// Read by the input loader, which knows the name of the file in a zip or on RomM.
+    File(String),
+    /// Opened by the machine itself.
+    Path(String),
+}
+
+/// The name of what the session was started with, for the overlay; `None` when nothing was loaded.
+fn running_title(
+    args: &CommonArgs,
+    media: Option<&str>,
+    game: Option<&GameOption>,
+) -> Option<emu_thread::Title> {
+    use emu_thread::{Title, TitleSource};
+    // Loaded already, so this reads nothing again.
+    let loaded = |source: &str, from| {
+        let name = inputs::load(source).map_or_else(|_| source.to_string(), |l| l.name.clone());
+        Title::new(&name, from)
+    };
+    let media_source = |path: &str| {
+        let extension = inputs::extension(path);
+        match dialogs::kind_of_extension(&format!("x.{extension}")) {
+            Some(dialogs::FileKind::Tape) => TitleSource::Tape,
+            Some(dialogs::FileKind::Disk) => TitleSource::Disk,
+            _ => TitleSource::Other,
+        }
+    };
+    let given = [
+        (&args.program, TitleSource::Other),
+        (&args.snapshot, TitleSource::Other),
+        (&args.disk, TitleSource::Disk),
+        (&args.tape, TitleSource::Tape),
+    ];
+    given
+        .into_iter()
+        .find_map(|(path, from)| loaded(path.as_deref()?, from))
+        .or_else(|| media.and_then(|path| loaded(path, media_source(path))))
+        .or_else(|| loaded(args.cartridge.as_deref()?, TitleSource::Other))
+        .or_else(|| match game? {
+            GameOption::File(path) => loaded(path, TitleSource::Other),
+            GameOption::Path(path) => Title::new(path, TitleSource::Other),
+        })
 }
 
 /// The folders of the media the session was started with: where a file
@@ -4975,6 +5041,74 @@ mod tests {
             "a trailing backslash is kept"
         );
         assert_eq!(unescape_typed("plain"), "plain");
+    }
+
+    #[test]
+    fn a_rom_option_names_the_game_on_a_console_and_not_on_a_home_computer() {
+        let options = |values: &[(&str, &str)], roms: &[(&str, &str)]| ResolvedMachineOptions {
+            values: values
+                .iter()
+                .map(|(k, v)| (k.to_string(), DebugValue::Text(v.to_string())))
+                .collect(),
+            rom_paths: roms
+                .iter()
+                .map(|(k, v)| (k.to_string(), PathBuf::from(v)))
+                .collect(),
+            missing_files: Vec::new(),
+        };
+        let name = |machine, options: &ResolvedMachineOptions| {
+            let game = game_option(machine, options);
+            let args = CommonArgs::parse_from(["rcd"]);
+            running_title(&args, None, game.as_ref()).map(|t| t.name)
+        };
+        let rom = options(
+            &[],
+            &[("rom_bios", "bios.bin"), ("rom", "no/Alien Storm.md")],
+        );
+        assert_eq!(name("sega-genesis", &rom).as_deref(), Some("Alien Storm"));
+        for machine in ["atari-st", "sinclair-zx-spectrum", "amstrad-cpc6128"] {
+            assert_eq!(name(machine, &rom), None, "{machine}");
+        }
+        let cartridge = options(&[], &[("rom", "no/Burnin Rubber.cpr")]);
+        assert_eq!(
+            name("amstrad-cpc6128plus", &cartridge).as_deref(),
+            Some("Burnin Rubber")
+        );
+        let disc = options(&[("disc", "cd/Lunar.cue")], &[("rom_bios", "bios.bin")]);
+        assert_eq!(name("sega-cd", &disc).as_deref(), Some("Lunar"));
+        assert_eq!(
+            name("sega-cd", &options(&[], &[("rom_bios", "b.bin")])),
+            None
+        );
+    }
+
+    #[test]
+    fn what_was_loaded_on_the_command_line_gives_the_title() {
+        let title = |line: &[&str], media: Option<&str>| {
+            let args = CommonArgs::parse_from([&["rcd"], line].concat());
+            running_title(&args, media, None).map(|t| (t.name, t.source))
+        };
+        use emu_thread::TitleSource::{Disk, Other, Tape};
+        let named = |name: &str, source| Some((name.to_string(), source));
+        assert_eq!(title(&[], None), None);
+        assert_eq!(
+            title(&["--disk", "no/Elite.d64"], None),
+            named("Elite", Disk)
+        );
+        assert_eq!(
+            title(&["--tape", "no/Elite.tap"], None),
+            named("Elite", Tape)
+        );
+        assert_eq!(title(&[], Some("no/Elite.dsk")), named("Elite", Disk));
+        // A disk in a machine with a cartridge (a fast loader) is what runs.
+        assert_eq!(
+            title(&["--cartridge", "no/ar6.crt", "--disk", "no/Zak.d64"], None),
+            named("Zak", Disk)
+        );
+        assert_eq!(
+            title(&["--cartridge", "no/Hero.crt"], None),
+            named("Hero", Other)
+        );
     }
 
     fn resolved_with_media(media: Option<&str>) -> Resolved {

@@ -93,6 +93,22 @@ pub fn game_stem(source: &str) -> Option<String> {
     (!stem.trim_matches('_').is_empty()).then_some(stem)
 }
 
+/// The name of what was loaded, for people: the file's name without its extension. `None` when there is none.
+pub fn media_title(source: &str) -> Option<String> {
+    let name = match source
+        .split_once(".zip#")
+        .or_else(|| source.split_once(".ZIP#"))
+    {
+        Some((_, entry)) if entry != "*" => entry,
+        Some((archive, _)) => &format!("{archive}.zip"),
+        None => source,
+    };
+    let name = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    let name = Path::new(name).file_stem()?.to_string_lossy();
+    let name = name.trim();
+    (!name.is_empty() && !name.starts_with("romm:")).then(|| name.to_string())
+}
+
 /// `<machine>` or, with a game, `<machine>-<game>`: what the file names above start with.
 pub fn game_tag(machine_id: &str, game: Option<&str>) -> String {
     match game {
@@ -197,5 +213,19 @@ mod tests {
         assert_eq!(game_stem("pack.zip").as_deref(), Some("pack"));
         assert_eq!(game_stem("").as_deref(), None);
         assert_eq!(game_stem("../..").as_deref(), None);
+    }
+
+    #[test]
+    fn a_title_keeps_the_file_name_as_it_is() {
+        for (source, title) in [
+            ("roms/Alien Storm (World).md", Some("Alien Storm (World)")),
+            ("C:\\games\\Pok\u{e9} #1.d64", Some("Pok\u{e9} #1")),
+            ("pack.zip#disks/Zak.d81", Some("Zak")),
+            ("roms/kof98.zip#*", Some("kof98")),
+            ("romm:7161", None),
+            ("", None),
+        ] {
+            assert_eq!(media_title(source).as_deref(), title, "{source}");
+        }
     }
 }

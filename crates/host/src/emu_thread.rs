@@ -7,6 +7,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use crate::input::MouseButton;
+use crate::speed::SpeedMeter;
 use machine::Machine;
 
 use crate::adapter_bridge::HostedMachine;
@@ -55,7 +56,12 @@ pub type FrameBuffer = Arc<Mutex<Option<(u32, u32, Vec<u8>)>>>;
 /// thread tick -- `gui::debug_overlay::update_debug_overlay` reads this
 /// instead of the machine directly, since the machine only lives on the
 /// emu thread now.
+#[derive(Default)]
 pub struct DebugSnapshot {
+    /// What is running: the game, disk, tape or program, else the machine's name.
+    pub title: String,
+    /// How fast it runs, measured by the emulation thread.
+    pub speed: crate::speed::Speed,
     pub halted: bool,
     /// The program counter, for what waits for the machine to reach a place (`--run`'s typing).
     pub pc: u64,
@@ -391,6 +397,7 @@ pub enum MediaOp {
     AttachTape {
         extension: String,
         bytes: Vec<u8>,
+        path: std::path::PathBuf,
     },
     AttachDisk {
         extension: String,
@@ -403,6 +410,7 @@ pub enum MediaOp {
     LoadSnapshot {
         extension: String,
         bytes: Vec<u8>,
+        path: std::path::PathBuf,
     },
     LoadState {
         bytes: Vec<u8>,
@@ -451,6 +459,30 @@ pub struct DiskStatus {
     pub original: Option<std::path::PathBuf>,
 }
 
+/// Where the software that gave [`Title`] its name is: taking that out leaves the machine without one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TitleSource {
+    Tape,
+    Disk,
+    /// A program, snapshot, cartridge or CD.
+    Other,
+}
+
+/// The name of what is running, for the overlay: the file's name without its extension.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Title {
+    pub name: String,
+    pub source: TitleSource,
+}
+
+impl Title {
+    /// `None` when `path` has no usable name.
+    pub fn new(path: &str, source: TitleSource) -> Option<Title> {
+        let name = crate::host_files::media_title(path)?;
+        Some(Title { name, source })
+    }
+}
+
 /// What the media actions need to know about how the session was started.
 #[derive(Debug, Clone, Default)]
 pub struct MediaSettings {
@@ -472,6 +504,8 @@ pub struct MediaSettings {
     /// What was loaded, as a file-name friendly stem (`host_files::game_stem`): screenshots and quick-save states are named
     /// `<machine>-<game>-...` so two games on one machine keep separate slots. `None` when nothing was loaded.
     pub game: Option<String>,
+    /// What is running now, for the overlay; follows the media put in and taken out.
+    pub title: Option<Title>,
     /// `--rewind SECONDS`: how far back the rewind hotkey can go (0 = off, nothing is recorded).
     pub rewind_seconds: u32,
 }
@@ -798,13 +832,30 @@ impl HostControl {
         }
     }
 
+    /// `path` was put in: it is what runs now.
+    fn now_running(&mut self, path: &std::path::Path, source: TitleSource) {
+        self.media.title = Title::new(&path.to_string_lossy(), source);
+    }
+
+    /// The media in `source` was taken out.
+    fn taken_out(&mut self, source: TitleSource) {
+        self.media.title.take_if(|title| title.source == source);
+    }
+
     /// Carries out one media change from a file dialog; reports the outcome
     /// as a toast. Returns whether the picture/state may have changed.
     fn apply_media(&mut self, op: MediaOp, machine: &mut HostedMachine) -> bool {
         match op {
-            MediaOp::AttachTape { extension, bytes } => {
+            MediaOp::AttachTape {
+                extension,
+                bytes,
+                path,
+            } => {
                 match machine.apply_tape(&extension, &bytes, self.media.tape_speed.max(1)) {
-                    Ok(()) => self.say("Tape loaded"),
+                    Ok(()) => {
+                        self.now_running(&path, TitleSource::Tape);
+                        self.say("Tape loaded");
+                    }
                     Err(e) => self.say(format!("Tape load failed: {e}")),
                 }
                 true
@@ -832,6 +883,7 @@ impl HostControl {
                             save_to,
                         });
                         self.media.disk_path = Some(path.clone());
+                        self.now_running(&path, TitleSource::Disk);
                         self.say(format!("Disk loaded: {}", file_label(&path)));
                     }
                     Err(e) => self.say(format!("Disk load failed: {e}")),
@@ -840,7 +892,10 @@ impl HostControl {
             }
             MediaOp::EjectTape => {
                 match machine.detach_media(adapter_api::MediaSlot::Tape) {
-                    Ok(()) => self.say("Tape ejected"),
+                    Ok(()) => {
+                        self.taken_out(TitleSource::Tape);
+                        self.say("Tape ejected");
+                    }
                     Err(e) => self.say(format!("Tape eject failed: {e}")),
                 }
                 true
@@ -849,15 +904,23 @@ impl HostControl {
                 match machine.detach_media(adapter_api::MediaSlot::Disk { drive: 0 }) {
                     Ok(()) => {
                         self.media.disk_path = None;
+                        self.taken_out(TitleSource::Disk);
                         self.say("Disk ejected");
                     }
                     Err(e) => self.say(format!("Disk eject failed: {e}")),
                 }
                 true
             }
-            MediaOp::LoadSnapshot { extension, bytes } => {
+            MediaOp::LoadSnapshot {
+                extension,
+                bytes,
+                path,
+            } => {
                 match machine.apply_snapshot(&extension, &bytes) {
-                    Ok(()) => self.say("Snapshot loaded"),
+                    Ok(()) => {
+                        self.now_running(&path, TitleSource::Other);
+                        self.say("Snapshot loaded");
+                    }
                     Err(e) => self.say(format!("Snapshot load failed: {e}")),
                 }
                 true
@@ -1125,6 +1188,8 @@ struct TickInputs<'a> {
 /// run-ahead branch below: that call always passes `|_| false` to
 /// `advance_one_frame`, unconditionally, so a speculative clone can never
 /// trigger or be affected by a real-machine breakpoint.
+///
+/// Returns the time the machine frame took (`speed::Speed::frame_ms`), `None` when none was run.
 fn tick(
     machine: &mut HostedMachine,
     inputs: &TickInputs,
@@ -1133,7 +1198,7 @@ fn tick(
     debug_snapshot: &DebugSnapshotHandle,
     control: &mut HostControl,
     #[cfg(feature = "debug")] debugger: &mut Option<DebuggerLink>,
-) {
+) -> Option<Duration> {
     let tick_start = Instant::now();
     let run_ahead_frames = control.run_ahead_frames;
 
@@ -1235,6 +1300,7 @@ fn tick(
     let m = &mut *machine;
 
     let step_start = Instant::now();
+    let mut frame_run = false;
     if is_paused {
         #[cfg(feature = "debug")]
         if !control.paused
@@ -1261,6 +1327,7 @@ fn tick(
         #[cfg(not(feature = "debug"))]
         advance_one_frame(m, |_| false);
         control.rewind_capture(m);
+        frame_run = true;
     }
     let step_elapsed = step_start.elapsed();
 
@@ -1359,6 +1426,7 @@ fn tick(
         }
     }
     let render_elapsed = render_start.elapsed();
+    let frame_time = frame_run.then(|| step_start.elapsed());
 
     #[cfg(feature = "debug")]
     if let Some(dbg) = debugger.as_mut() {
@@ -1372,6 +1440,7 @@ fn tick(
             "slow tick: total={total_elapsed:?} step={step_elapsed:?} audio={audio_elapsed:?} render={render_elapsed:?} speculative={speculative_elapsed:?}"
         );
     }
+    frame_time
 }
 
 /// Owns the background thread `spawn` starts, and every shared handoff
@@ -1444,12 +1513,11 @@ pub fn spawn(
     let audio_format = machine.audio_format();
     let frame_buffer: FrameBuffer = Arc::new(Mutex::new(None));
     let debug_snapshot: DebugSnapshotHandle = Arc::new(Mutex::new(DebugSnapshot {
-        halted: false,
-        pc: 0,
-        registers: Vec::new(),
-        memory_hex: Vec::new(),
-        memory_hex_addr: 0,
-        overlay: crate::adapter_bridge::OverlayDebugSnapshot::default(),
+        title: media
+            .title
+            .clone()
+            .map_or_else(|| machine.display_name(), |t| t.name),
+        ..DebugSnapshot::default()
     }));
     let (input_tx, input_rx) = mpsc::channel::<(String, bool)>();
     let (command_tx, command_rx) = mpsc::channel::<EmuCommand>();
@@ -1657,8 +1725,10 @@ pub fn spawn(
             // One queue for the whole run: what `tick` holds back (a press behind a release, a release
             // still inside its minimum hold) must survive to the next tick.
             let held_over = RefCell::new(KeyQueue::default());
+            let machine_name = machine.display_name();
+            let mut meter = SpeedMeter::new(Instant::now());
             while !thread_stop.load(Ordering::Relaxed) {
-                tick(
+                let frame_time = tick(
                     &mut machine,
                     &TickInputs {
                         input_rx: &input_rx,
@@ -1899,7 +1969,17 @@ pub fn spawn(
                     logged_halt = halted;
                 }
 
-                tick_duration = Duration::from_secs_f64(1.0 / machine.frame_rate().hz());
+                let rate = machine.frame_rate().hz();
+                tick_duration = Duration::from_secs_f64(1.0 / rate);
+                {
+                    let speed = meter.tick(Instant::now(), frame_time, control.fast_forward, rate);
+                    let title = control.media.title.as_ref().map_or(&machine_name, |t| &t.name);
+                    let mut snapshot = thread_debug_snapshot.lock().unwrap();
+                    snapshot.speed = speed;
+                    if snapshot.title != *title {
+                        snapshot.title.clone_from(title);
+                    }
+                }
                 // Fast-forward shortens the tick period instead of skipping
                 // work: every tick still steps the full cycle budget.
                 let period = if control.fast_forward {
@@ -2353,6 +2433,31 @@ mod tests {
     }
 
     #[test]
+    fn the_title_follows_the_media_put_in_and_taken_out() {
+        let mut rig = Rig::new(MediaSettings {
+            title: Title::new("games/Elite.d64", TitleSource::Disk),
+            ..MediaSettings::default()
+        });
+        let title = |rig: &Rig| rig.control.media.title.clone().map(|t| t.name);
+        assert_eq!(title(&rig).as_deref(), Some("Elite"));
+        let attach = |bytes| {
+            EmuCommand::Media(MediaOp::AttachDisk {
+                extension: "dsk".to_string(),
+                bytes,
+                path: "games/Jet Set Willy (1984).dsk".into(),
+            })
+        };
+        rig.apply(attach(vec![1, 2, 3]));
+        assert_eq!(title(&rig).as_deref(), Some("Elite"), "a disk that fails");
+        rig.apply(attach(blank_disk()));
+        assert_eq!(title(&rig).as_deref(), Some("Jet Set Willy (1984)"));
+        rig.apply(EmuCommand::Media(MediaOp::EjectTape));
+        assert_eq!(title(&rig).as_deref(), Some("Jet Set Willy (1984)"));
+        rig.apply(EmuCommand::Media(MediaOp::EjectDisk));
+        assert_eq!(title(&rig), None);
+    }
+
+    #[test]
     fn quick_save_states_are_named_after_the_game() {
         let dir = std::env::temp_dir().join(format!("rc-emu-states-{}", std::process::id()));
         for (game, file) in [
@@ -2467,6 +2572,7 @@ mod tests {
         rig.apply(EmuCommand::Media(MediaOp::AttachTape {
             extension: "xyz".to_string(),
             bytes: vec![1, 2, 3],
+            path: "none.tap".into(),
         }));
         assert!(rig.said()[0].starts_with("Tape load failed:"));
         rig.apply(EmuCommand::Media(MediaOp::EjectTape));
@@ -2505,14 +2611,7 @@ mod tests {
         let mut rig = Rig::new(MediaSettings::default());
         let audio: AudioQueue = Arc::new(Mutex::new(VecDeque::new()));
         let frames: FrameBuffer = Arc::new(Mutex::new(None));
-        let debug: DebugSnapshotHandle = Arc::new(Mutex::new(DebugSnapshot {
-            pc: 0,
-            halted: false,
-            registers: Vec::new(),
-            memory_hex: Vec::new(),
-            memory_hex_addr: 0,
-            overlay: crate::adapter_bridge::OverlayDebugSnapshot::default(),
-        }));
+        let debug: DebugSnapshotHandle = Arc::new(Mutex::new(DebugSnapshot::default()));
         let (_input_tx, input_rx) = mpsc::channel();
         let (command_tx, command_rx) = mpsc::channel();
         let (_mouse_tx, mouse_rx) = mpsc::channel();
@@ -2557,14 +2656,7 @@ mod tests {
         let mut rig = Rig::new(MediaSettings::default());
         let audio: AudioQueue = Arc::new(Mutex::new(VecDeque::new()));
         let frames: FrameBuffer = Arc::new(Mutex::new(None));
-        let debug: DebugSnapshotHandle = Arc::new(Mutex::new(DebugSnapshot {
-            pc: 0,
-            halted: false,
-            registers: Vec::new(),
-            memory_hex: Vec::new(),
-            memory_hex_addr: 0,
-            overlay: crate::adapter_bridge::OverlayDebugSnapshot::default(),
-        }));
+        let debug: DebugSnapshotHandle = Arc::new(Mutex::new(DebugSnapshot::default()));
         let (input_tx, input_rx) = mpsc::channel();
         let (_command_tx, command_rx) = mpsc::channel();
         let (_mouse_tx, mouse_rx) = mpsc::channel();
@@ -2646,14 +2738,7 @@ mod tests {
         let mut rig = Rig::new(MediaSettings::default());
         let audio: AudioQueue = Arc::new(Mutex::new(VecDeque::new()));
         let frames: FrameBuffer = Arc::new(Mutex::new(None));
-        let debug: DebugSnapshotHandle = Arc::new(Mutex::new(DebugSnapshot {
-            pc: 0,
-            halted: false,
-            registers: Vec::new(),
-            memory_hex: Vec::new(),
-            memory_hex_addr: 0,
-            overlay: crate::adapter_bridge::OverlayDebugSnapshot::default(),
-        }));
+        let debug: DebugSnapshotHandle = Arc::new(Mutex::new(DebugSnapshot::default()));
         let (_input_tx, input_rx) = mpsc::channel();
         let (_command_tx, command_rx) = mpsc::channel();
         let (_mouse_tx, mouse_rx) = mpsc::channel();
