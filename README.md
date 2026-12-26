@@ -28,7 +28,7 @@ Machines:
 | Sinclair | ZX81; ZX Spectrum 48K, 128K, +2, +2A, +3 | Z80 |
 | Amstrad | CPC464, CPC664, CPC6128, CPC464+/6128+, GX4000 | Z80 |
 | Commodore | VIC-20; C64, C128 (8502 and Z80, 40/80 columns), 1541/1570/1571/1581 drives | 6502, 6510/8502, Z80 |
-| Atari | 800/800XL/65XE/130XE; ST, Mega ST, STE (floppies, ACSI hard disks, Blitter, DMA sound) | 6502, 68000 |
+| Atari | 2600 (cartridges, joysticks and paddles); 7800 (cartridges, POKEY, 2600 games); Lynx; 5200 (cartridges); 800/800XL/65XE/130XE; ST, Mega ST, STE (floppies, ACSI hard disks, Blitter, DMA sound) | 6507, 6502, 68000 |
 | Amiga | Amiga 500, 500 Plus and 1200 (four floppy drives, `.adf`/`.adz`); Amiga CD32 (`.chd`/`.cue`/`.iso` discs, two pads, save memory) | 68000, 68EC020 |
 | Sega | Mega Drive / Genesis (cartridges, lock-on, J-Cart, EEPROM); Mega-CD (real BIOS, `.cue`/`.iso`/`.chd` discs); 32X (cartridges, the three boot programs); Master System and Game Gear (cartridges, optional BIOS) | 68000, Z80, SH-2 |
 | SNK | Neo Geo (MVS and AES sets, memory card, backup RAM) | 68000, Z80 |
@@ -580,6 +580,10 @@ Buttons are named by position: bottom, right, left and top face button, shoulder
 | Amiga CD32 | the pad's own diamond (bottom red, right blue, left green, top yellow), shoulders and triggers = reverse and forward, Start and Select = Play |
 | X68000, X68030 | bottom and top = Fire1, right and left = Fire2 |
 | Atari 8-bit | every face button, shoulder and trigger is fire; Start and Select are the console keys, a stick press is Option |
+| Atari 2600 | bottom = fire, Start = Game Reset, Select = Game Select, top = colour / black and white, shoulders = the difficulty switches |
+| Atari Lynx | bottom and top = A, right and left = B, Start = Pause, shoulders = Option 1 and 2, Select = Option 1 |
+| Atari 7800 | bottom and left = button 1, right and top = button 2, Start = Pause, Select = Game Select, left stick press = Game Reset, shoulders = the difficulty switches |
+| Atari 5200 | bottom and right = the two fire buttons; left, top, shoulders and triggers = keypad 1, 2, 3, #, *, 0; Start, Select = Pause, left stick press = Reset |
 | every other machine | every face button, shoulder and trigger is the one fire button |
 
 **Machine keys with no PC key of their own** have a default too (same file):
@@ -587,6 +591,10 @@ Buttons are named by position: bottom, right, left and top face button, shoulder
 | Machine | Keys |
 |---|---|
 | Atari 8-bit | F1 Help, F2 Start, F3 Select, F4 Option, F5 Break, F6 Inverse |
+| Atari 2600 | F2 Game Reset, F3 Game Select, F4 colour switch, F5 and F6 the difficulty switches, Left Ctrl fire |
+| Atari Lynx | arrows the joypad, Left Ctrl A, Left Alt B, F2 and F3 Option 1 and 2, F4 Pause |
+| Atari 7800 | Left Ctrl and Left Alt the two buttons, F2 Game Reset, F3 Game Select, F4 Pause, F5 and F6 the difficulty switches |
+| Atari 5200 | Left Ctrl and Left Alt the fire buttons, F2 Start, F3 Pause, F4 Reset; the keypad is typed |
 | Atari ST, Mega ST, STE | Page Up Help, Page Down Undo, End and Shift+End the numeric pad's `(` and `)` |
 | Amiga | Page Up Help, Page Down the European key beside Return, End and Shift+End the numeric pad's `(` and `)`, the Windows keys (or Insert and Home) the Amiga keys (the CD32 has no keyboard) |
 | X68000, X68030 | the Alt keys Opt.1 and Opt.2; with Ctrl: F1-F5 XF1-XF5, F6 Kana, F7 Romaji, F8 Code Input, Home Help, End Break, Insert Copy, Delete Register, Backspace Symbol, Page Up Hiragana, Page Down Full Width, numeric Enter and `.` the numeric `=` and `,`, Num Lock the front INTERRUPT switch; Shift+End `_` |

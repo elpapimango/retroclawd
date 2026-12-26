@@ -297,6 +297,21 @@ mod machine_tests {
             "RightShift",
             "the PC's right Shift is a Shift",
         ),
+        (
+            "atari-5200",
+            "Joy2Key",
+            "keypad 4-9 of the second to fourth controllers: a pad has no more buttons",
+        ),
+        (
+            "atari-5200",
+            "Joy3Key",
+            "keypad 4-9 of the second to fourth controllers: a pad has no more buttons",
+        ),
+        (
+            "atari-5200",
+            "Joy4Key",
+            "keypad 4-9 of the second to fourth controllers: a pad has no more buttons",
+        ),
         ("commodore-c128", "CursorRight", "the arrow keys"),
         ("commodore-c128", "CursorDown", "the arrow keys"),
         ("commodore-c128", "Esc", "second name of Backquote"),

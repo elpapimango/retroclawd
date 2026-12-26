@@ -1036,7 +1036,8 @@ impl HostedBackend {
                 "formatted program attach",
             )
         } else if [
-            "cpr", "crt", "stc", "car", "20", "40", "60", "a0", "b0", "bin", "rom",
+            "cpr", "crt", "stc", "car", "a52", "a26", "a78", "lnx", "lyx", "20", "40", "60", "a0",
+            "b0", "bin", "rom",
         ]
         .contains(&lower.as_str())
         {

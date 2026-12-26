@@ -428,7 +428,31 @@ fn store(cache: &std::path::Path, sha1: &str, bytes: &[u8]) {
     }
 }
 
-/// Takes `source.entry` out of the zip `archive`, which came from `origin`; the zip and the file must have the pinned SHA-1s.
+/// The first bytes of a 7z archive (RomM stores some consoles' BIOS files that way).
+const SEVEN_Z: &[u8] = b"7z\xbc\xaf\x27\x1c";
+
+/// `entry` of a 7z `archive`, held in memory.
+fn entry_of_7z(archive: &[u8], origin: &str, entry: &str) -> Result<Vec<u8>, String> {
+    let bad = |e| format!("{origin} looks like 7z but could not be read: {e}");
+    let mut reader = sevenz_rust2::ArchiveReader::new_with_memory_limit(
+        std::io::Cursor::new(archive),
+        sevenz_rust2::Password::empty(),
+        256 * 1024,
+    )
+    .map_err(bad)?;
+    let total = reader
+        .archive()
+        .files
+        .iter()
+        .try_fold(0u64, |sum, f| sum.checked_add(f.size()));
+    if total.is_none_or(|total| total > MAX_DOWNLOAD) {
+        return Err(format!("{origin}: larger than {} MiB", MAX_DOWNLOAD >> 20));
+    }
+    reader.read_file(entry).map_err(bad)
+}
+
+/// Takes `source.entry` out of the zip or 7z `archive`, which came from `origin`; the archive and the file must have the
+/// pinned SHA-1s.
 fn unpack(
     archive: Vec<u8>,
     origin: &str,
@@ -442,22 +466,27 @@ fn unpack(
             source.archive_sha1
         ));
     }
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(archive))
-        .map_err(|e| format!("{origin}: not a zip: {e}"))?;
-    let file = zip
-        .by_name(&source.entry)
-        .map_err(|e| format!("{origin}: no {}: {e}", source.entry))?;
-    if file.size() > MAX_DOWNLOAD {
-        return Err(format!(
-            "{origin}#{}: larger than {} MiB",
-            source.entry,
-            MAX_DOWNLOAD >> 20
-        ));
-    }
-    let mut bytes = Vec::new();
-    file.take(MAX_DOWNLOAD)
-        .read_to_end(&mut bytes)
-        .map_err(|e| format!("{origin}#{}: {e}", source.entry))?;
+    let bytes = if archive.starts_with(SEVEN_Z) {
+        entry_of_7z(&archive, origin, &source.entry)?
+    } else {
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(archive))
+            .map_err(|e| format!("{origin}: not a zip: {e}"))?;
+        let file = zip
+            .by_name(&source.entry)
+            .map_err(|e| format!("{origin}: no {}: {e}", source.entry))?;
+        if file.size() > MAX_DOWNLOAD {
+            return Err(format!(
+                "{origin}#{}: larger than {} MiB",
+                source.entry,
+                MAX_DOWNLOAD >> 20
+            ));
+        }
+        let mut bytes = Vec::new();
+        file.take(MAX_DOWNLOAD)
+            .read_to_end(&mut bytes)
+            .map_err(|e| format!("{origin}#{}: {e}", source.entry))?;
+        bytes
+    };
     let actual = sha1_hex(&bytes);
     if actual != want {
         return Err(format!(

@@ -352,6 +352,41 @@ quit = "ctrl+KC_F12"
 # 3 = { select = "Select", start = "Start", l3 = "Option", r3 = "Option" }
 # 4 = { select = "Select", start = "Start", l3 = "Option", r3 = "Option" }
 
+# [machines.atari-2600.keys]
+# KC_DOWN = "Joy1Down"
+# KC_F2 = "Reset"
+# KC_F3 = "Select"
+# KC_F4 = "ColorSwitch"
+# KC_F5 = "LeftDifficulty"
+# KC_F6 = "RightDifficulty"
+# KC_LCTL = "Joy1Fire1"
+# KC_LEFT = "Joy1Left"
+# KC_RGHT = "Joy1Right"
+# KC_UP = "Joy1Up"
+
+# [machines.atari-2600.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", north = "ColorSwitch", l1 = "LeftDifficulty", r1 = "RightDifficulty", select = "Select", start = "Reset", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", north = "ColorSwitch", l1 = "LeftDifficulty", r1 = "RightDifficulty", select = "Select", start = "Reset", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+# 3 = { north = "ColorSwitch", l1 = "LeftDifficulty", r1 = "RightDifficulty", select = "Select", start = "Reset" }
+# 4 = { north = "ColorSwitch", l1 = "LeftDifficulty", r1 = "RightDifficulty", select = "Select", start = "Reset" }
+
+# [machines.atari-5200.keys]
+# KC_DOWN = "Joy1Down"
+# KC_F2 = "Joy1Start"
+# KC_F3 = "Joy1Pause"
+# KC_F4 = "Joy1Reset"
+# KC_LALT = "Joy1Fire2"
+# KC_LCTL = "Joy1Fire1"
+# KC_LEFT = "Joy1Left"
+# KC_RGHT = "Joy1Right"
+# KC_UP = "Joy1Up"
+
+# [machines.atari-5200.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Key1", north = "Joy1Key2", l1 = "Joy1Key3", r1 = "Joy1Hash", l2 = "Joy1Star", r2 = "Joy1Key0", select = "Joy1Pause", start = "Joy1Start", l3 = "Joy1Reset", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Key1", north = "Joy2Key2", l1 = "Joy2Key3", r1 = "Joy2Hash", l2 = "Joy2Star", r2 = "Joy2Key0", select = "Joy2Pause", start = "Joy2Start", l3 = "Joy2Reset", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+# 3 = { up = "Joy3Up", down = "Joy3Down", left = "Joy3Left", right = "Joy3Right", south = "Joy3Fire1", east = "Joy3Fire2", west = "Joy3Key1", north = "Joy3Key2", l1 = "Joy3Key3", r1 = "Joy3Hash", l2 = "Joy3Star", r2 = "Joy3Key0", select = "Joy3Pause", start = "Joy3Start", l3 = "Joy3Reset", stick_up = "Joy3Up", stick_down = "Joy3Down", stick_left = "Joy3Left", stick_right = "Joy3Right" }
+# 4 = { up = "Joy4Up", down = "Joy4Down", left = "Joy4Left", right = "Joy4Right", south = "Joy4Fire1", east = "Joy4Fire2", west = "Joy4Key1", north = "Joy4Key2", l1 = "Joy4Key3", r1 = "Joy4Hash", l2 = "Joy4Star", r2 = "Joy4Key0", select = "Joy4Pause", start = "Joy4Start", l3 = "Joy4Reset", stick_up = "Joy4Up", stick_down = "Joy4Down", stick_left = "Joy4Left", stick_right = "Joy4Right" }
+
 # [machines.atari-65xe.keys]
 # KC_F1 = "Help"
 # KC_F2 = "Start"
@@ -365,6 +400,25 @@ quit = "ctrl+KC_F12"
 # 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire1", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", select = "Select", start = "Start", l3 = "Option", r3 = "Option", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
 # 3 = { select = "Select", start = "Start", l3 = "Option", r3 = "Option" }
 # 4 = { select = "Select", start = "Start", l3 = "Option", r3 = "Option" }
+
+# [machines.atari-7800.keys]
+# KC_DOWN = "Joy1Down"
+# KC_F2 = "Reset"
+# KC_F3 = "Select"
+# KC_F4 = "Pause"
+# KC_F5 = "LeftDifficulty"
+# KC_F6 = "RightDifficulty"
+# KC_LALT = "Joy1Fire2"
+# KC_LCTL = "Joy1Fire1"
+# KC_LEFT = "Joy1Left"
+# KC_RGHT = "Joy1Right"
+# KC_UP = "Joy1Up"
+
+# [machines.atari-7800.pads]
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire1", north = "Joy1Fire2", l1 = "LeftDifficulty", r1 = "RightDifficulty", select = "Select", start = "Pause", l3 = "Reset", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire1", north = "Joy2Fire2", l1 = "LeftDifficulty", r1 = "RightDifficulty", select = "Select", start = "Pause", l3 = "Reset", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+# 3 = { l1 = "LeftDifficulty", r1 = "RightDifficulty", select = "Select", start = "Pause", l3 = "Reset" }
+# 4 = { l1 = "LeftDifficulty", r1 = "RightDifficulty", select = "Select", start = "Pause", l3 = "Reset" }
 
 # [machines.atari-800.keys]
 # KC_F2 = "Start"
@@ -392,6 +446,23 @@ quit = "ctrl+KC_F12"
 # 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire1", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", select = "Select", start = "Start", l3 = "Option", r3 = "Option", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
 # 3 = { select = "Select", start = "Start", l3 = "Option", r3 = "Option" }
 # 4 = { select = "Select", start = "Start", l3 = "Option", r3 = "Option" }
+
+# [machines.atari-lynx.keys]
+# KC_DOWN = "Down"
+# KC_F2 = "Option1"
+# KC_F3 = "Option2"
+# KC_F4 = "Pause"
+# KC_LALT = "B"
+# KC_LCTL = "A"
+# KC_LEFT = "Left"
+# KC_RGHT = "Right"
+# KC_UP = "Up"
+
+# [machines.atari-lynx.pads]
+# 1 = { up = "Up", down = "Down", left = "Left", right = "Right", south = "A", east = "B", west = "B", north = "A", l1 = "Option1", r1 = "Option2", select = "Option1", start = "Pause", stick_up = "Up", stick_down = "Down", stick_left = "Left", stick_right = "Right" }
+# 2 = { up = "Up", down = "Down", left = "Left", right = "Right", south = "A", east = "B", west = "B", north = "A", l1 = "Option1", r1 = "Option2", select = "Option1", start = "Pause", stick_up = "Up", stick_down = "Down", stick_left = "Left", stick_right = "Right" }
+# 3 = { up = "Up", down = "Down", left = "Left", right = "Right", south = "A", east = "B", west = "B", north = "A", l1 = "Option1", r1 = "Option2", select = "Option1", start = "Pause", stick_up = "Up", stick_down = "Down", stick_left = "Left", stick_right = "Right" }
+# 4 = { up = "Up", down = "Down", left = "Left", right = "Right", south = "A", east = "B", west = "B", north = "A", l1 = "Option1", r1 = "Option2", select = "Option1", start = "Pause", stick_up = "Up", stick_down = "Down", stick_left = "Left", stick_right = "Right" }
 
 # [machines.atari-mega-st.keys]
 # KC_END = "NumpadParenLeft"

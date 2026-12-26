@@ -34,7 +34,7 @@ Work on a branch of each repo and leave it there for the owner. Anything else th
 1. **Survey.** Read the repo's guidance files, the README and TODO, the closest existing family under the machines directory, and the build and smoke-test scripts. Confirm which shared crate repo is current. Inventory the existing debugger and any existing bench before adding anything. Inventory the input too: list every control the machine exposes (keys, pads, sticks, mouse, console switches) and where each is mapped (the adapter's default keys, `assets/keymaps/`, `assets/controllers/layouts.toml`, the symbolic layout). Mark each one mapped, unmapped or mapped but unused, and flag mappings to controls that do not exist and keys bound twice. Record the result in the input-mapping column of `docs/coverage.md` in retroclawd-tools; if the column is not there yet, add it with a cell for every machine and raise the column count in `crates/rc-common/tests/coverage.rs`, which the coverage test checks.
 2. **Reference harness.** Build a harness that drives a reference emulator through its public interface. It records per-frame video hashes, per-frame audio hashes and memory dumps for a given media file and input script, and can replay that script against our emulator. Check it against a test with a known result before relying on it.
 3. **Crates.** Add or confirm the CPU, chip and format crates the machine needs. Unit-test each, run its instruction test suites. Then run the hash check of rule 14, and after it `cargo publish --dry-run` for each changed crate in dependency order. The dry-run is the only publishing step in a run.
-4. **Tools.** Update the toolchain to the new crate versions so it can assemble, disassemble, package and inspect the new machine's code and media. Add round-trip tests against local media. Committed dependencies name published versions only. Find the machine's media (disk, tape, snapshot, cartridge, CD, ROM, executable) from its manifests, CLAUDE.md and docs, then check each tool's coverage of it in retroclawd-tools:
+4. **Tools.** Handling the machine's media is required, not optional: a run is not done until retroclawd-tools can assemble, disassemble, link, package and inspect the new machine's code and every media format the emulator loads. Update the toolchain to the new crate versions. Add round-trip tests against local media. Committed dependencies name published versions only. Find the machine's media (disk, tape, snapshot, cartridge, CD, ROM, executable) from its manifests, CLAUDE.md and docs, then check each tool's coverage of it in retroclawd-tools:
    - `rcb`: a template in `crates/rcb/src/templates.rs`, a hardware kit, and the emulator id in `rcb::machines()`.
    - `rcasm` and `rcdis`: the machine's CPU (and its model or variant).
    - `rcld`: a layout target (`Machine`, `cpu_of`, `can_make` and `emit` in `crates/rcld/src`) for every image the machine loads.
@@ -42,7 +42,8 @@ Work on a branch of each repo and leave it there for the owner. Anything else th
    - `rcdisk`, `rctape`, `rcsnap`: each disk, tape, snapshot and cartridge format the emulator accepts.
    - `rcrom` and `rcchd`: ROM images and CD images, where the machine uses them.
    - `rcc`: the C backend for the machine's CPU and ABI. It is planned and not built: mark the cell *not started* and name the ABI document in `docs/rcc/abi/`.
-   Implement each gap, or record a one-line decision (decision, reason) in `docs/decisions/<machine>.md` in retroclawd-tools. No gap is left unrecorded.
+   Implement each gap. A decision record does not replace support for the CPU, for linking an image the emulator loads, or for packaging and inspecting a media format: it may only cover what the machine does not have, graphics conversion (`rcasset`), `rcc`, or a part that rule 11 blocks, which is then reported as a blocker. Record every such case as a one-line decision (decision, reason) in `docs/decisions/<machine>.md` in retroclawd-tools. No gap is left unrecorded.
+   Prove it end to end: for each image the linker writes, build the `rcb` template's program, run it in the emulator headless and check what it shows; disassemble it and reassemble the listing to the same bytes; and read and write one real media file of each format without changing its content.
 5. **Plugin.** Create the machine plugin as its own workspace depending on published crates by version. Keep the plugin ABI in step with the app. Run the pin-bump script if a shared crate changed.
 5a. **Input mapping.** Every control of the machine works on a PC keyboard or a gamepad with no configuration, and `retroclawd.example.toml` (the tracked template of the owner's `retroclawd.toml`) says how:
    - Gamepad: the machine's id in a `[[layout]]` of `assets/controllers/layouts.toml`. Give it its own layout when it has more than one fire button; start, select, coin and pause go on the centre buttons.
@@ -60,6 +61,7 @@ Work on a branch of each repo and leave it there for the owner. Anything else th
 
 ## Done when
 - The build script builds the plugin.
+- retroclawd-tools handles the machine's code and media (step 4), shown by the end-to-end check.
 - Tests, clippy with warnings as errors, and format check pass in every repo touched.
 - The smoke test boots the machine to its recorded hashes.
 - Reference comparisons are recorded with versions and divergence points.

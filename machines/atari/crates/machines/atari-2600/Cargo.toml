@@ -1,0 +1,18 @@
+[package]
+name = "atari-2600"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+machine = { package = "rc-machine", version = "0.1" }
+mos6502 = { package = "rc-mos6502", version = "0.1" }
+tia = { path = "../../chips/tia" }
+riot-6532 = { path = "../../chips/riot-6532" }
+serde = { version = "1", features = ["derive"] }
+bincode = { version = "2", features = ["serde"] }
+sha1 = "0.10"
+
+[[example]]
+name = "a2600-probe"
+path = "examples/probe.rs"

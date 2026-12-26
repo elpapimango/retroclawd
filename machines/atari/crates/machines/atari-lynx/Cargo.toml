@@ -1,0 +1,19 @@
+[package]
+name = "atari-lynx"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+cpu-65sc02 = { path = "../../chips/cpu-65sc02" }
+mikey = { path = "../../chips/mikey" }
+suzy = { path = "../../chips/suzy" }
+machine = { package = "rc-machine", version = "0.1" }
+serde = { version = "1", features = ["derive"] }
+bincode = { version = "2", features = ["serde"] }
+sha1 = "0.10"
+
+[[example]]
+name = "lynx-probe"
+path = "examples/probe.rs"

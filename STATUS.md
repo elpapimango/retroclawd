@@ -1,3 +1,20 @@
+# STATUS: Atari 5200, 2600, 7800 and Lynx (issues 246-248, branch `atari-consoles-246-248`, 2026-12-25)
+
+Decisions, references and comparisons: `docs/decisions/atari-consoles.md`. Bench: `docs/bench/atari-consoles.md`.
+
+**Passes**
+- Unit tests, clippy (with and without debug), smoke test (four new cases, older ones unchanged), `pipe_check.sh` on the four.
+- Speed: 3.2x (5200) to 14.6x real time, no frame over 16 ms.
+- retroclawd-tools (same branch name): 65SC02 assembler and disassembler, linker layouts, `rcb` templates, `.a78`/`.lnx`
+  headers. The four template programs run in `rcd`; disassembly reassembles to the same bytes.
+
+**Open**
+- No bootable `.lnx` from the linker (needs a signed loader); no bank-switched cartridges from the linker.
+- 7800 Commando and Ballblazer differences; 2600 Yars' Revenge difference.
+- Sound was not compared with the references (only checked that there is some).
+- No scenario manifests (`rc-scenarios`) for the four yet.
+- Nothing to publish: no published crate changed. Nothing pushed.
+
 # STATUS: Amiga CD32 (issue 131, branch `amiga-131-cd32`, 2026-12-24)
 
 Decisions: `docs/decisions/amiga-cd32.md`. Facts: `machines/amiga/docs/hardware-facts.md` (AK, CP, A13-A15, CT8). Bench: `docs/bench/amiga-cd32.md`.
