@@ -146,6 +146,8 @@ pub fn all() -> Vec<&'static dyn MachineAdapter> {
     adapters.push(x68000_adapter_impl::adapter());
     #[cfg(feature = "snk")]
     adapters.push(neogeo_adapter_impl::adapter());
+    #[cfg(feature = "arcade-boards")]
+    adapters.push(arcade_adapter_impl::adapter());
     #[cfg(feature = "sega")]
     {
         adapters.push(sega_adapter_impl::adapter());

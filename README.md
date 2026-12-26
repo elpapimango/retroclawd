@@ -32,6 +32,7 @@ Machines:
 | Amiga | Amiga 500, 500 Plus and 1200 (four floppy drives, `.adf`/`.adz`); Amiga CD32 (`.chd`/`.cue`/`.iso` discs, two pads, save memory) | 68000, 68EC020 |
 | Sega | Mega Drive / Genesis (cartridges, lock-on, J-Cart, EEPROM); Mega-CD (real BIOS, `.cue`/`.iso`/`.chd` discs); 32X (cartridges, the three boot programs); Master System and Game Gear (cartridges, optional BIOS) | 68000, Z80, SH-2 |
 | SNK | Neo Geo (MVS and AES sets, memory card, backup RAM) | 68000, Z80 |
+| Arcade | `arcade`: Capcom 1942 and clones (`--rom` a full MAME set; `--dips lives=5,...`) | two Z80, two AY-3-8910 |
 | NEC | PC Engine / TurboGrafx-16 (HuCards, backup unit, SuperGrafx); CD-ROM² and Super CD-ROM² (no Arcade Card) | HuC6280 |
 | Sharp | X68000 (10 MHz; XVI with `--clock 16`) and X68030: floppies, FM and ADPCM sound, mouse, two joysticks; no hard disk | 68000, 68EC030 |
 | Nintendo | NES / Famicom (mappers 0-5, 7, 9-11, 34, 66, 69, 71, 79, 87); Super Nintendo / Super Famicom (LoROM, HiROM, no coprocessor chips) | 2A03, 65C816 + SPC700 |
@@ -576,6 +577,7 @@ Buttons are named by position: bottom, right, left and top face button, shoulder
 | NES | bottom and left = B, right and top = A, Start and Select |
 | SNES | the pad's own diamond (bottom B, right A, left Y, top X), shoulders L and R, Start and Select |
 | Neo Geo | bottom = A, right = B, left = C, top = D, Start = Start, Select = coin, right shoulder = Select |
+| Arcade | bottom and left = button 1, right and top = button 2, Start = Start, Select = coin |
 | Amiga | right = the second fire button, every other one the first |
 | Amiga CD32 | the pad's own diamond (bottom red, right blue, left green, top yellow), shoulders and triggers = reverse and forward, Start and Select = Play |
 | X68000, X68030 | bottom and top = Fire1, right and left = Fire2 |

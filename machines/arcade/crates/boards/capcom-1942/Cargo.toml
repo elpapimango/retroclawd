@@ -1,0 +1,13 @@
+[package]
+name = "capcom-1942"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "The Capcom 1942 arcade board: two Z80s, two AY-3-8910s and its video"
+
+[dependencies]
+machine = { package = "rc-machine", version = "0.1" }
+z80 = { package = "rc-z80", version = "0.1.1" }
+ay-3-8910 = { path = "../../../../../shared/crates/chips/ay-3-8910" }
+serde = { version = "1", features = ["derive"] }
+bincode = { version = "2", features = ["serde"] }

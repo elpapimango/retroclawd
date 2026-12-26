@@ -313,3 +313,10 @@ screen and the picture equals PUAE's (`rc-scenarios run machines/amiga/amiga-500
 --disk game.dim` (`.xdf`, `.dim`, `.d88`). References: MAME 0.289 and PX68k (libretro), black boxes; facts in `machines/sharp/docs/hardware-facts.md`, what is open in
 `machines/sharp/docs/x68000-gaps.md`, state in `machines/sharp/STATUS.md`, notes for working on it in `machines/sharp/CLAUDE.md`. The X68030 runs Human68k 3 disks only.
 No hard disk. The RP5C15 is the shared crate `rp5c15` since then (it was the Atari ST's).
+
+## Arcade (2026-12-25, issue 278)
+
+`machines/arcade` builds the `arcade` machine: `rcd arcade --rom <zip|romm:id>`, the game found by checksum. A crate per board,
+games as data (`games/*.toml`), what was checked in `games/status.toml` / `docs/games.md`. First board: Capcom 1942 (five
+games, pixel-equal to MAME 0.289 in the frames compared). Feature `arcade-boards`, part of `arcade`. Notes:
+`machines/arcade/CLAUDE.md`, decisions `docs/decisions/arcade.md`.

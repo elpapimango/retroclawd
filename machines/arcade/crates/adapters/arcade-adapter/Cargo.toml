@@ -1,0 +1,20 @@
+[package]
+name = "arcade-adapter"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "arcade_adapter_impl"
+
+[dependencies]
+build-info = { path = "../../../../../shared/crates/build-info" }
+adapter-api = { path = "../../../../../shared/crates/adapter-api" }
+arcade-set = { path = "../../formats/arcade-set" }
+capcom-1942 = { path = "../../boards/capcom-1942" }
+
+[build-dependencies]
+build-info = { path = "../../../../../shared/crates/build-info" }
+
+[features]
+debug = ["adapter-api/debug"]

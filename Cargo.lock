@@ -344,6 +344,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "arcade-adapter"
+version = "0.1.0"
+dependencies = [
+ "adapter-api",
+ "arcade-set",
+ "build-info",
+ "capcom-1942",
+]
+
+[[package]]
+name = "arcade-set"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "serde",
+ "toml 0.8.23",
+ "zip",
+]
+
+[[package]]
 name = "arrayref"
 version = "0.3.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2334,6 +2354,17 @@ dependencies = [
  "rustix 0.38.44",
  "wayland-backend",
  "wayland-client",
+]
+
+[[package]]
+name = "capcom-1942"
+version = "0.1.0"
+dependencies = [
+ "ay-3-8910",
+ "bincode",
+ "rc-machine",
+ "rc-z80",
+ "serde",
 ]
 
 [[package]]
@@ -5678,6 +5709,8 @@ dependencies = [
 [[package]]
 name = "rc-machine"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c984f022bee44a3589337482b1e6218137d1d2f58b397ebf314b024ce215a28d"
 
 [[package]]
 name = "rc-mos6502"
@@ -5785,9 +5818,9 @@ checksum = "5e2dde6853b020675e1b392c617e3c68bf35bd3f1863f85238629ade491fef5a"
 
 [[package]]
 name = "rc-z80"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "633cc2a9f757cb1e81efb6c2421a7f76aa16a9f6d312a05a06ff0b343798a987"
+checksum = "91dcd3e202534e4f342798a1352f39146c05007d9ff411734e561d56ababbe39"
 dependencies = [
  "rc-machine",
  "serde",
@@ -6118,6 +6151,7 @@ dependencies = [
  "adapter-api",
  "amiga-adapter",
  "app-config",
+ "arcade-adapter",
  "atari-8bit-adapter",
  "atari-console-adapter",
  "atari-st-adapter",
@@ -8947,7 +8981,3 @@ dependencies = [
  "toml 0.8.23",
  "zx81",
 ]
-
-[[patch.unused]]
-name = "rc-z80"
-version = "0.1.1"
