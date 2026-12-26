@@ -232,7 +232,7 @@ impl FileLoader {
         let mut headed = files
             .iter()
             .filter(|(name, _)| name.to_ascii_lowercase().ends_with(".a78"));
-        let (name, size) = match (files.as_slice(), headed.next(), headed.next()) {
+        let (name, _) = match (files.as_slice(), headed.next(), headed.next()) {
             ([one], ..) => one,
             (_, Some(one), None) => one,
             _ => {
@@ -242,7 +242,11 @@ impl FileLoader {
                 ));
             }
         };
-        if *size > MAX_ENTRY_BYTES {
+        // a solid archive decodes the files before the chosen one, so the limit is on all of them
+        let total = files
+            .iter()
+            .try_fold(0u64, |sum, (_, s)| sum.checked_add(*s));
+        if total.is_none_or(|total| total > MAX_ENTRY_BYTES) {
             return Err(format!("{source}: {name} is too large to unpack"));
         }
         self.report(&Progress::Extracting {

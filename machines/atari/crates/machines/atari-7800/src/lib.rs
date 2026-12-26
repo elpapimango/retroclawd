@@ -593,10 +593,9 @@ impl Machine for Atari7800 {
             || core.ram.len() != RAM
             || core.x >= LINE_CYCLES
             || core.line >= mine.lines()
-            || core.cart.supergame != mine.cart.supergame
-            || core.cart.pokey != mine.cart.pokey
-            || core.cart.ram.len() != mine.cart.ram.len()
-            || !core.cart.valid()
+            || core.cpu_phase >= 4
+            || core.sample_phase >= mine.hz()
+            || !mine.cart.matches(&core.cart)
             || !core.maria.valid()
         {
             return Err(

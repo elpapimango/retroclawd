@@ -157,8 +157,10 @@ impl Cartridge {
         }
     }
 
-    pub(crate) fn valid(&self) -> bool {
-        self.ram.is_empty() || self.ram.len() == RAM
+    /// Whether `state`, loaded from a file, has the board of this cartridge.
+    pub(crate) fn matches(&self, state: &Self) -> bool {
+        (state.supergame, state.low, state.pokey, state.ram.len())
+            == (self.supergame, self.low, self.pokey, self.ram.len())
     }
 }
 

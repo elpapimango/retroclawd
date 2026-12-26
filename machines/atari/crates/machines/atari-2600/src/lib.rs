@@ -387,6 +387,7 @@ impl Machine for Atari2600 {
             || core.drawing.len() != LINES * tia::WIDTH
             || core.frame.len() != LINES * tia::WIDTH
             || core.tia.clock >= tia::LINE_CLOCKS
+            || core.sample_phase >= self.core.cpu_hz()
             || core.line > LINES + 40
             || !(200..=360).contains(&core.frame_lines)
             || core.cart.mapper != self.core.cart.mapper
