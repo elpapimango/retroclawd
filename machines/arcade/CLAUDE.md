@@ -23,4 +23,4 @@ into a trait.
 board's `CREDITS.md`. MAME is also the reference, driven from outside.
 
 **Tests:** `RC_ARCADE_ROMS=<folder of non-merged zips> cargo test -p arcade-set`; scenarios `arcade.manifest.toml`; smoke case
-`arcade-1942` (`machines/arcade/software/1942.zip`, not committed).
+`arcade-1942` (`machines/arcade/software/1942.zip`, not committed); coin and fire sounds `scenarios/check_sound.py mame.exe <rom folder> 1942 <out> target/release/rcd`.

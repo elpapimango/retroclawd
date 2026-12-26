@@ -17,5 +17,6 @@
 - Attract mode: `1942`, `1942a`, `1942b`, `1942w`, `1942h` draw the same pixels as MAME at the frames tried (600, 900, 1500),
   our frame N being MAME's N-1 or N-2. `1942` with flip screen too.
 - `1942` with a coin, start and play: the same pixels as MAME when the coin is pressed one frame later here.
+- Coin and fire sounds (`scenarios/check_sound.py`): same timing as MAME, loudness curves correlate 0.92; ours 1.5-1.7 times louder.
 - Speed: 1500 frames headless in 1.5 s (about 980 frames a second; one run, not a bench).
 - Not done: `tools/bench` case, `romm:<id>` tried, a person playing in the window.
