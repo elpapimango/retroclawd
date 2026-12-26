@@ -11,6 +11,7 @@ Decisions, references and comparisons: `docs/decisions/atari-consoles.md`. Bench
 **Open**
 - No bootable `.lnx` from the linker (needs a signed loader); no bank-switched cartridges from the linker.
 - 7800 Commando and Ballblazer differences; 2600 Yars' Revenge difference.
+- Sound was not compared with the references (only checked that there is some).
 - No scenario manifests (`rc-scenarios`) for the four yet.
 - Nothing to publish: no published crate changed. Nothing pushed.
 
