@@ -49,3 +49,5 @@
 - Speed: 18.5x real time against MAME's 24x, a miss (`docs/bench/arcade.md`, issue #316).
 - CPS1 sprites are drawn once a frame into their own buffer and a tile's map entry is looked up once a frame, not MAME's
   cached tile layers | it removes the repeated work without tracking video RAM writes; pictures unchanged.
+- Debugger writes (issue #318): registers and the program counter of the main CPU, and bytes of its RAM; ROM, hardware
+  registers and the sound CPU are refused | a debugger write must not drive the hardware or be silently lost.
