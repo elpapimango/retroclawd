@@ -72,6 +72,18 @@ way as above, five runs of each in turns.
 
 Peak heap: 23 MB (the counting allocator: the emulator's data, not the process working set).
 
+## Street Fighter II (2026-12-27)
+
+`tools/bench/scripts/sf2-play.txt`, 3600 frames: boot, attract, then about 35 s of a fight from frame 1400; five runs of
+each program in turns, medians.
+
+| Program | `sf2` (68000 at 10 MHz) | `sf2hf` (12 MHz) |
+|---|---|---|
+| `rcbench` (ours) | 14.4x; 1.16 ms a frame | 13.9x; 1.21 ms |
+| MAME 0.289 `-bench 60` (no window, no sound output) | 19.9x | 20.0x |
+
+**Target missed: about 70% of MAME's speed**, as on the other CPS1 games (issue #316). Peak heap: 36 MB.
+
 ## Capcom 1942, for comparison
 
 24.8x (three runs, attract mode, 3600 frames).

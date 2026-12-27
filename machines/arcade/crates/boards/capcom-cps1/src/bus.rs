@@ -45,11 +45,16 @@ pub struct Bus {
     pub(crate) latches: [u8; 2],
     /// The coin slots the game has shut, in the bits of the system inputs: a coin put in one is not seen.
     coin_lockout: u8,
+    /// The kick buttons held: player 1 in bits 0-2, player 2 in bits 4-6.
+    #[serde(skip)]
+    pub(crate) pressed_kicks: u8,
     /// The vertical blank interrupt is asked for.
     pub(crate) irq: bool,
     /// The 68000 clock, followed through the instruction running, and where its latest bus cycle began.
     pub(crate) now: u64,
     pub(crate) last_access: u64,
+    /// Where the bus cycle before that one ended, or the instruction before it where that is later.
+    pub(crate) earlier_end: u64,
     #[serde(skip)]
     pub(crate) pressed_system: u8,
     #[serde(skip)]
@@ -61,6 +66,13 @@ pub struct Bus {
     id: (usize, u16),
     #[serde(skip)]
     palette_control: usize,
+    /// Where the CPS-B chip answers, where it reads the kicks, and its multiplier's registers.
+    #[serde(skip)]
+    cps_b_at: u32,
+    #[serde(skip)]
+    pub(crate) kicks: Option<usize>,
+    #[serde(skip)]
+    multiply: Option<[usize; 4]>,
 }
 
 fn open_dips() -> [u8; 3] {
@@ -79,9 +91,14 @@ impl Bus {
             objects: vec![0; OBJECTS],
             latches: [0; 2],
             coin_lockout: 0,
+            pressed_kicks: 0,
+            cps_b_at: config.cps_b_at,
+            kicks: config.kicks,
+            multiply: config.cps_b.multiply,
             irq: false,
             now: 0,
             last_access: 0,
+            earlier_end: 0,
             pressed_system: 0,
             pressed_players: 0,
             dips: open_dips(),
@@ -101,13 +118,25 @@ impl Bus {
         self.rom = other.rom.clone();
         self.id = other.id;
         self.palette_control = other.palette_control;
+        self.cps_b_at = other.cps_b_at;
+        self.kicks = other.kicks;
+        self.multiply = other.multiply;
+        self.pressed_kicks = other.pressed_kicks;
         self.pressed_system = other.pressed_system;
         self.pressed_players = other.pressed_players;
         self.dips = other.dips;
     }
 
+    /// The next instruction starts at `clock`: a request that stands now has reached the 68000, as one that stands
+    /// at the end of a bus cycle has.
+    pub(crate) fn begin(&mut self, clock: u64) {
+        self.now = clock;
+        self.last_access = clock.saturating_sub(4);
+    }
+
     /// One bus cycle of 4 clocks.
     fn access(&mut self) {
+        self.earlier_end = self.last_access + 4;
         self.last_access = self.now;
         self.now = self.now.wrapping_add(4);
     }
@@ -117,6 +146,30 @@ impl Bus {
             && self.gfx_ram.len() == GFX_RAM
             && self.palette.len() == COLOURS
             && self.objects.len() == OBJECTS
+    }
+
+    fn is_cps_b(&self, addr: u32) -> bool {
+        (self.cps_b_at..self.cps_b_at + 0x40).contains(&addr)
+    }
+
+    /// A register of the CPS-B chip, by its offset in bytes.
+    fn cps_b_read(&self, offset: usize) -> u16 {
+        if offset == self.id.0 {
+            return self.id.1;
+        }
+        if let Some([a, b, low, high]) = self.multiply {
+            let product = u32::from(self.cps_b[a / 2]) * u32::from(self.cps_b[b / 2]);
+            if offset == low {
+                return product as u16;
+            }
+            if offset == high {
+                return (product >> 16) as u16;
+            }
+        }
+        if self.kicks == Some(offset) {
+            return u16::from(!self.pressed_kicks);
+        }
+        0xFFFF
     }
 
     /// Where a video RAM pointer register points, in bytes: a multiple of `align` (C12).
@@ -148,13 +201,7 @@ impl Bus {
                 };
                 u16::from(value) << 8 | 0xFF
             }
-            0x80_0140..=0x80_017F => {
-                if at & 0x3E == self.id.0 {
-                    self.id.1
-                } else {
-                    0xFFFF
-                }
-            }
+            a if self.is_cps_b(a) => self.cps_b_read(at & 0x3E),
             0x90_0000..=0x92_FFFF => pair(&self.gfx_ram, at - 0x90_0000),
             0xFF_0000..=0xFF_FFFF => pair(&self.ram, at - 0xFF_0000),
             _ => 0,
@@ -191,7 +238,9 @@ impl Bus {
                     self.copy_palette();
                 }
             }
-            0x80_0140..=0x80_017F => merge(&mut self.cps_b[(at >> 1) & 31]),
+            a if self.cps_b_at <= a && a < self.cps_b_at + 0x40 => {
+                merge(&mut self.cps_b[(at >> 1) & 31])
+            }
             0x80_0180..=0x80_0187 => {
                 self.latches[0] = if mask & 0x00FF != 0 {
                     value as u8
@@ -291,5 +340,26 @@ mod tests {
         // a write of the low byte alone changes nothing
         bus.put(0x80_0030, 0x0000, 0x00FF);
         assert_eq!(held(&bus), 0x11);
+    }
+    #[test]
+    fn the_champion_editions_chip_multiplies_and_reads_the_kicks() {
+        let mut bus = Bus::new(
+            Arc::new(vec![0; 2]),
+            crate::config::config("sf2ce").unwrap(),
+        );
+        bus.put(0x80_0140, 0x1234, 0xFFFF);
+        bus.put(0x80_0142, 0x0100, 0xFFFF);
+        assert_eq!((bus.word(0x80_0146), bus.word(0x80_0144)), (0x0012, 0x3400));
+        bus.pressed_kicks = 0x12;
+        assert_eq!(bus.word(0x80_0176), 0x00ED);
+        // the revisions of 910228 have the whole chip elsewhere
+        let mut moved = Bus::new(
+            Arc::new(vec![0; 2]),
+            crate::config::config("sf2ee").unwrap(),
+        );
+        assert_eq!(moved.word(0x80_01D0), 0x0408);
+        moved.put(0x80_01DC, 0x1234, 0xFFFF);
+        assert_eq!(moved.cps_b[14], 0x1234);
+        assert_eq!(moved.word(0x80_0150), 0);
     }
 }

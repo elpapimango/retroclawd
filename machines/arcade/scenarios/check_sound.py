@@ -31,16 +31,18 @@ WINDOW = 960  # 20 ms at 48 kHz
 
 
 # game: the ports of the coin and start, of the buttons, and the frames our input lands after MAME's
-BOARDS = {"1942": (":SYSTEM", ":P1", SHIFT), "willow": (":IN0", ":IN1", SHIFT)}
+BOARDS = {"1942": (":SYSTEM", ":P1", SHIFT), "willow": (":IN0", ":IN1", SHIFT), "sf2": (":IN0", ":IN1", SHIFT)}
 board = BOARDS["1942"]
 
 
 def presses(fire):
     """(frame, down?, our key, MAME port, MAME field)"""
     system, player, _ = board
+    # Street Fighter II names its buttons; a field MAME does not have is never pressed
+    button = "P1 Jab Punch" if board is BOARDS["sf2"] else "P1 Button 1"
     out = [(COIN, "Coin1", system, "Coin 1"), (START, "Start1", system, "1 Player Start")]
     if fire:
-        out += [(f, "Joy1A", player, "P1 Button 1") for f in FIRE]
+        out += [(f, "Joy1A", player, button) for f in FIRE]
     return [(f + d, d == 0, k, port, field) for f, k, port, field in out for d in (0, HOLD)]
 
 
@@ -153,7 +155,7 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     rcd = str(Path(rcd).resolve())
     cps1 = not game.startswith("1942")
-    board = BOARDS["willow" if cps1 else "1942"]
+    board = BOARDS["1942" if not cps1 else "sf2" if game.startswith("sf2") else "willow"]
     rom = os.path.join(roms, f"{game}.zip")
     ours = [run_ours(rcd, rom, out, f) for f in (0, 1)]
     theirs = [run_mame(mame, roms, game, out, f) for f in (0, 1)]

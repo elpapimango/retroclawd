@@ -352,13 +352,15 @@ const EIGHT_STEPS: &[(&str, u8)] = &[
 ];
 
 const fn cps1_info(
+    clock_hz: u64,
     pixel_aspect: (u16, u16),
     dips: &'static [Dip],
     default_dips: Banks,
 ) -> BoardInfo {
     BoardInfo {
-        clock_hz: capcom_cps1::MASTER_HZ,
-        frame_clocks: capcom_cps1::FRAME_CLOCKS,
+        clock_hz,
+        // 262 lines of 64 us
+        frame_clocks: clock_hz * 64 / 1_000_000 * capcom_cps1::LINES,
         pixel_aspect,
         audio_rate: capcom_cps1::RATE,
         dips,
@@ -369,6 +371,7 @@ const fn cps1_info(
 
 // the same monitor on its side, showing 224 x 384
 static INFO_1941: BoardInfo = cps1_info(
+    capcom_cps1::MASTER_HZ,
     (9, 7),
     cps1_dips![
         ("difficulty", 1, 0x07, EIGHT_STEPS),
@@ -400,6 +403,7 @@ static INFO_1941: BoardInfo = cps1_info(
 );
 
 static INFO_FFIGHT: BoardInfo = cps1_info(
+    capcom_cps1::MASTER_HZ,
     (7, 9),
     cps1_dips![
         ("difficulty_1", 1, 0x07, EIGHT_STEPS),
@@ -430,12 +434,27 @@ static INFO_FFIGHT: BoardInfo = cps1_info(
     [0xFF, 0xF4, 0x9F, 0],
 );
 
+/// Street Fighter II has one switch of its own, the difficulty.
+const fn sf2_info(clock_hz: u64) -> BoardInfo {
+    cps1_info(
+        clock_hz,
+        (7, 9),
+        cps1_dips![("difficulty", 1, 0x07, EIGHT_STEPS)],
+        [0xFF, 0xFC, 0x9F, 0],
+    )
+}
+
+static INFO_SF2: BoardInfo = sf2_info(capcom_cps1::MASTER_HZ);
+static INFO_SF2_12MHZ: BoardInfo = sf2_info(12_000_000);
+
 impl Board for Cps1 {
     fn info(&self) -> &'static BoardInfo {
         match self.title() {
             Title::Willow => &INFO_CPS1,
             Title::CounterAttack1941 => &INFO_1941,
             Title::FinalFight => &INFO_FFIGHT,
+            Title::StreetFighter2 if self.clock_hz() == capcom_cps1::MASTER_HZ => &INFO_SF2,
+            Title::StreetFighter2 => &INFO_SF2_12MHZ,
         }
     }
     fn step(&mut self) -> (u32, bool) {

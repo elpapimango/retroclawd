@@ -22,6 +22,11 @@ for n in (1, 2):
     for mine, theirs in (("Up", "Up"), ("Down", "Down"), ("Left", "Left"), ("Right", "Right"),
                          ("A", "Button 1"), ("B", "Button 2"), ("C", "Button 3")):
         FIELDS[f"Joy{n}{mine}"] = f"P{n} {theirs}"
+    # Street Fighter II names its six buttons: a field may have several names, the one the game has is pressed
+    for mine, theirs in (("A", "Jab Punch"), ("B", "Strong Punch"), ("C", "Fierce Punch"), ("D", "Short Kick"),
+                         ("E", "Forward Kick"), ("F", "Roundhouse Kick")):
+        key = f"Joy{n}{mine}"
+        FIELDS[key] = "|".join(filter(None, [FIELDS.get(key), f"P{n} {theirs}"]))
 
 
 def mame_input(events, offset: int) -> str:
@@ -41,9 +46,12 @@ def mame_input(events, offset: int) -> str:
         + "for _, port in pairs(manager.machine.ioport.ports) do\n"
         + "  for name, field in pairs(port.fields) do fields[name] = field end\n"
         + "end\n"
+        + "local function field(names)\n"
+        + "  for name in names:gmatch('[^|]+') do if fields[name] then return fields[name] end end\n"
+        + "end\n"
         + "emu.register_frame_done(function()\n"
         + "  local c = changes[manager.machine.screens[':screen']:frame_number()]\n"
-        + "  if c then for _, e in ipairs(c) do fields[e[1]]:set_value(e[2]) end end\n"
+        + "  if c then for _, e in ipairs(c) do field(e[1]):set_value(e[2]) end end\n"
         + "end, 'input')\n"
     )
 

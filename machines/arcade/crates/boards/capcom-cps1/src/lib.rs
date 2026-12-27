@@ -28,10 +28,22 @@ pub const FRAME_CLOCKS: u64 = LINE_CLOCKS * LINES;
 /// The line at which the vertical blank starts (C7).
 const VBLANK: u16 = 240;
 
-pub type M68000 = m68k::m68000::Cpu;
+/// What a game's board fixes and the running machine does not change.
+#[derive(Clone, Copy, Default)]
+struct Cabinet {
+    title: Title,
+    clock_hz: u64,
+    factory_dips: [u8; 3],
+}
 
-/// The opcode of `TRAP #0`; the low four bits are the number.
-const TRAP: u16 = 0x4E40;
+impl Cabinet {
+    /// A line is 64 us.
+    fn line_clocks(&self) -> u64 {
+        self.clock_hz * 64 / 1_000_000
+    }
+}
+
+pub type M68000 = m68k::m68000::Cpu;
 
 /// Where the 68000 starts its first instruction, in clocks after the raster starts (C9).
 const FIRST_INSTRUCTION_AT: u64 = 34;
@@ -57,7 +69,7 @@ pub struct Cps1 {
     video: Option<video::Video>,
     /// Which cabinet this is; a state goes back only into its own game, so it is not part of one.
     #[serde(skip)]
-    title: Option<Title>,
+    cabinet: Cabinet,
     /// 68000 clocks since power-on.
     clock: u64,
     /// The clock at which the next scan line starts.
@@ -84,14 +96,18 @@ impl Cps1 {
             }
         };
         let mut machine = Cps1 {
-            title: Some(config.title),
+            cabinet: Cabinet {
+                title: config.title,
+                clock_hz: config.clock_hz,
+                factory_dips: config.factory_dips,
+            },
             cpu: M68000::new(),
             audio_cpu: z80::Cpu::new(),
             bus: Bus::new(region("maincpu", 0x100000)?, config),
             sound: Sound::new(region("audiocpu", 0x10000)?, region("oki", 0x40000)?),
             video: Some(video::Video::new(&region("gfx", 0x300000)?, config)),
             clock: FIRST_INSTRUCTION_AT,
-            next_line_at: LINE_CLOCKS,
+            next_line_at: config.clock_hz * 64 / 1_000_000,
             line: VBLANK,
             irq_at: 0,
             last_pc: 0,
@@ -103,7 +119,21 @@ impl Cps1 {
 
     /// The cabinet of the game.
     pub fn title(&self) -> Title {
-        self.title.unwrap_or(Title::Willow)
+        self.cabinet.title
+    }
+
+    /// The 68000's clock: 10 MHz, or 12 MHz on later boards.
+    pub fn clock_hz(&self) -> u64 {
+        self.cabinet.clock_hz
+    }
+
+    pub fn frame_clocks(&self) -> u64 {
+        self.cabinet.line_clocks() * LINES
+    }
+
+    /// The switch banks as the game leaves the factory.
+    pub fn factory_dips(&self) -> [u8; 3] {
+        self.cabinet.factory_dips
     }
 
     /// Starts every line the clock has reached; `true` when the vertical blank began, which is where a frame ends.
@@ -111,7 +141,7 @@ impl Cps1 {
         let mut frame = false;
         while self.clock >= self.next_line_at {
             self.line = (self.line + 1) % LINES as u16;
-            self.next_line_at += LINE_CLOCKS;
+            self.next_line_at += self.cabinet.line_clocks();
             if self.line == VBLANK {
                 frame = true;
                 if let Some(video) = &mut self.video {
@@ -123,32 +153,35 @@ impl Cps1 {
                     self.bus.objects[i] = self.bus.video_word(base, i);
                 }
                 self.bus.irq = true;
-                self.irq_at = self.next_line_at - LINE_CLOCKS;
+                self.irq_at = self.next_line_at - self.cabinet.line_clocks();
             }
         }
         frame
     }
 
-    /// Where the last instruction sampled its interrupt level.
+    /// The clock a request had to stand at to be taken after the last instruction (C9). A new request reaches the
+    /// 68000 only when a bus cycle or an instruction ends. It samples before the last bus cycle of an instruction, so
+    /// the end before that cycle counts, or the cycle's own end where the instruction goes on working inside (a
+    /// shift, a multiply).
     fn sampled_at(&self) -> u64 {
-        let trap = self.bus.word(self.last_pc) & 0xFFF0 == TRAP;
-        self.bus
-            .last_access
-            .saturating_sub(if trap { 4 } else { 0 })
+        let last_end = self.bus.last_access + 4;
+        if self.bus.now > last_end {
+            last_end
+        } else {
+            self.bus.earlier_end
+        }
     }
 
     /// One 68000 instruction, with the sound side brought up to it. Returns its clocks and whether a frame ended in
     /// it.
     pub fn step(&mut self) -> (u32, bool) {
-        // the 68000 samples its interrupt level in an instruction's last bus cycle: a later request waits for the next
-        // instruction (C9). A stopped CPU makes no bus cycles and samples all the time.
-        // A TRAP samples one bus cycle earlier, before it fills the handler's prefetch queue.
+        // a stopped CPU makes no bus cycles and samples all the time
         let seen = self.bus.irq
             && (self.cpu.run_state() == RunState::Stopped || self.sampled_at() >= self.irq_at);
         self.last_pc = self.cpu.pc;
         self.cpu.set_ipl(if seen { 2 } else { 0 });
         let requested = self.bus.irq;
-        self.bus.now = self.clock;
+        self.bus.begin(self.clock);
         let mut cycles = self.cpu.step(&mut self.bus);
         if requested && !self.bus.irq {
             cycles += e_clock_wait(self.clock + IACK_AT);
@@ -176,7 +209,7 @@ impl Cps1 {
             }
             let t = self.audio_cpu.step(&mut self.sound).max(1);
             self.sound.advance(u32::from(t));
-            self.audio_owed -= i64::from(t) * MASTER_HZ as i64;
+            self.audio_owed -= i64::from(t) * self.cabinet.clock_hz as i64;
         }
     }
 
@@ -201,6 +234,17 @@ impl Cps1 {
     pub fn set_key(&mut self, key: &str, down: bool) -> bool {
         // the sticks and buttons: player 1 in bits 0-6, player 2 in bits 8-14
         const CONTROLS: [&str; 7] = ["Right", "Left", "Down", "Up", "A", "B", "C"];
+        // the kick buttons of a six-button cabinet, on their own input
+        const KICKS: [&str; 3] = ["D", "E", "F"];
+        let kick = |rest: &str| {
+            let (n, control) = rest.split_at_checked(1)?;
+            let shift = match n {
+                "1" => 0,
+                "2" => 4,
+                _ => return None,
+            };
+            Some(shift + KICKS.iter().position(|c| *c == control)?)
+        };
         let player = |rest: &str| {
             let (n, control) = rest.split_at_checked(1)?;
             let shift = match n {
@@ -225,6 +269,11 @@ impl Cps1 {
             let mask = 1 << bit;
             self.bus.pressed_players =
                 (self.bus.pressed_players & !mask) | (mask * u16::from(down));
+        } else if let Some(bit) = key.strip_prefix("Joy").and_then(kick)
+            && self.bus.kicks.is_some()
+        {
+            let mask = 1 << bit;
+            self.bus.pressed_kicks = (self.bus.pressed_kicks & !mask) | (mask * u8::from(down));
         } else {
             return false;
         }
