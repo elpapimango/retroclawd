@@ -72,7 +72,7 @@ restated here, no code copied. `[O]` observed in MAME's output. FBNeo's source w
 | C2 | Pixel clock 8 MHz, 512 clocks a line, 262 lines; lines 16-239 and clocks 64-447 are visible (384 x 224, unrotated), 59.637 Hz. 640 CPU clocks a line, 167 680 a frame. | [M][O] |
 | C3 | 68000: ROM from 0; video RAM `$900000-$92FFFF`; work RAM `$FF0000-$FFFFFF`; CPS-A registers `$800100-$80013F`; CPS-B `$800140-$80017F`. | [M] |
 | C4 | `$800000-7`: the sticks and buttons, player 2 in the high byte, player 1 in the low byte; bits: right, left, down, up, buttons 1-3; 0 is pressed. | [M] |
-| C5 | `$800018-F`: words whose high byte is the system inputs, then switch banks A, B, C; the low byte reads `$FF`. `$800030` drives the coin counters and lockouts. | [M] |
+| C5 | `$800018-F`: words whose high byte is the system inputs, then switch banks A, B, C; the low byte reads `$FF`. `$800030` drives the coin counters and lockouts: in the high byte, bits 8-9 count and bits 10-11 open coin slots 1 and 2; a coin put in a shut slot is not seen (1941 shuts both during its warning screen). The slots are open until the first write. | [M] |
 | C6 | System inputs: coin 1, coin 2, service coin, -, start 1, start 2, test switch (bit 6). Willow's switches: coins and cabinet (A), difficulty, Nando speed, magic continue (B), lives, vitality, flip, demo sound, continue, game/debug mode (C). | [M][O] |
 | C7 | The 68000 gets a level 2 interrupt at the start of line 240 (vertical blank); the acknowledge cycle clears it and takes the autovector. Early B-boards tie the level 4 line off. | [M] |
 | C8 | A write to `$800180-7` sets the sound latch (the low byte, or the high byte of a byte write there); `$800188-F` a second latch from the low byte. | [M] |

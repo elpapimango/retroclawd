@@ -51,3 +51,20 @@
   cached tile layers | it removes the repeated work without tracking video RAM writes; pictures unchanged.
 - Debugger writes (issue #318): registers and the program counter of the main CPU, and bytes of its RAM; ROM, hardware
   registers and the sound CPU are refused | a debugger write must not drive the hardware or be silently lost.
+
+## 1941 (2026-12-27)
+
+| Decision | Reason |
+|---|---|
+| A CPS1 title is a `Config` with its own switches and monitor orientation; the picture is turned in the board, as 1942's is | the next titles differ in exactly these |
+| Coin lockout (`$800030`, bits 10-11) is modelled for every CPS1 game | without it a coin during 1941's warning screen starts a credit that MAME ignores (frame 900) |
+| A CPS1 state from before the lockout is refused as damaged | the board was a day old; no version field is worth it |
+| The star layers of the CPS-B are still not drawn | no compared 1941 frame shows them; a title that needs them will differ from MAME |
+
+## Final Fight (2026-12-27)
+
+| Decision | Reason |
+|---|---|
+| All twelve sets in the ROM pack are added; `ffightjh` and `ffightae` (hacks) are not | not in the pack; `ffightae` runs at 12 MHz on another CPS-B |
+| The titles share one switch table around their own entries (`cps1_dips!`); Willow keeps its own | its demo sound switch reads the other way |
+| Sound is judged over 90 s with play, not the 31 s of the standard run | the game is silent for the first 26 s: pitch 0.94 on 5 s of sound, 0.98 on 66 s |
