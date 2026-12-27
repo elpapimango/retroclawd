@@ -269,6 +269,25 @@ fn read_space(record: &InstanceRecord, space: &str, address: u64) -> Result<u8, 
     }
 }
 
+/// `lines` instructions from `start`, each decoded by `one`; the next starts where the last one ends.
+#[cfg(feature = "debug")]
+fn disassembly(
+    start: u64,
+    lines: u32,
+    one: impl Fn(u64) -> adapter_api::DisassemblyLine,
+) -> DebugResponse {
+    let mut address = start;
+    DebugResponse::Disassembly(
+        (0..lines)
+            .map(|_| {
+                let line = one(address);
+                address = line.address + line.bytes.len() as u64;
+                line
+            })
+            .collect(),
+    )
+}
+
 #[cfg(feature = "debug")]
 fn handle_debug_command(
     record: &mut InstanceRecord,
@@ -297,12 +316,30 @@ fn handle_debug_command(
         }
         DebugCommand::ListBreakpoints => Ok(DebugResponse::Breakpoints(record.breakpoints.clone())),
         DebugCommand::GetRegisters => Ok(DebugResponse::Registers(record.machine.main_registers())),
+        DebugCommand::GetDisassembly { start, lines } => Ok(disassembly(
+            start.unwrap_or_else(|| record.machine.pc()),
+            lines,
+            |a| record.machine.main_instruction(a),
+        )),
         DebugCommand::OnCpu { cpu, command } => match (cpu.as_str(), *command) {
             ("main", command) => handle_debug_command(record, command),
             ("sound", DebugCommand::GetRegisters) => {
                 Ok(DebugResponse::Registers(record.machine.sound_registers()))
             }
-            ("sound", _) => Err("the sound CPU answers only for its registers".to_string()),
+            // without a start there is no program counter to take: the sound CPU's is in its registers
+            (
+                "sound",
+                DebugCommand::GetDisassembly {
+                    start: Some(start),
+                    lines,
+                },
+            ) => Ok(disassembly(start, lines, |a| {
+                boards::z80_instruction(|a| record.machine.audio_peek(a), a)
+            })),
+            ("sound", _) => Err(
+                "the sound CPU answers only for its registers and for disassembly from an address"
+                    .to_string(),
+            ),
             (other, _) => Err(format!(
                 "unknown cpu \"{other}\" (this machine has \"main\" and \"sound\")"
             )),
@@ -558,6 +595,34 @@ mod tests {
             ["main", "sound"]
         );
         assert!(p.options.iter().any(|o| o.key == "rom" && o.required));
+    }
+
+    #[cfg(feature = "debug")]
+    #[test]
+    fn each_cpu_is_disassembled_as_what_it_is() {
+        let first = |name, regions, cpu: &str| {
+            let mut r = InstanceRecord::new(game(name), regions, "").unwrap();
+            let command = DebugCommand::OnCpu {
+                cpu: cpu.to_string(),
+                command: Box::new(DebugCommand::GetDisassembly {
+                    start: Some(0),
+                    lines: 2,
+                }),
+            };
+            match handle_debug_command(&mut r, command).unwrap() {
+                DebugResponse::Disassembly(l) => (l[0].text.clone(), l[1].address),
+                other => panic!("{other:?}"),
+            }
+        };
+        // zeros are NOP to a Z80 and the four bytes of ORI.B #0,D0 to a 68000
+        assert_eq!(first("1942", regions(), "main"), ("NOP".to_string(), 1));
+        assert_eq!(
+            first("willow", cps1_regions(), "sound"),
+            ("NOP".to_string(), 1)
+        );
+        let (text, next) = first("willow", cps1_regions(), "main");
+        assert!(text.to_ascii_lowercase().starts_with("ori.b"), "{text}");
+        assert_eq!(next, 4);
     }
 
     #[test]

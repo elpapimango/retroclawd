@@ -352,6 +352,8 @@ dependencies = [
  "build-info",
  "capcom-1942",
  "capcom-cps1",
+ "rc-m68k",
+ "rc-z80",
 ]
 
 [[package]]

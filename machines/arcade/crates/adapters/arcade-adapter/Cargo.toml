@@ -13,6 +13,8 @@ adapter-api = { path = "../../../../../shared/crates/adapter-api" }
 arcade-set = { path = "../../formats/arcade-set" }
 capcom-1942 = { path = "../../boards/capcom-1942" }
 capcom-cps1 = { path = "../../boards/capcom-cps1" }
+z80 = { package = "rc-z80", version = "0.1.1" }
+m68k = { package = "rc-m68k", version = "0.4" }
 
 [build-dependencies]
 build-info = { path = "../../../../../shared/crates/build-info" }
