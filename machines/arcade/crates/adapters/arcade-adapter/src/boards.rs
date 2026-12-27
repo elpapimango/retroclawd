@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 #[cfg(feature = "debug")]
-use adapter_api::{ChipSnapshot, CpuFamily, RegisterField, RegisterSnapshot};
+use adapter_api::{ChipSnapshot, CpuFamily, DisassemblyLine, RegisterField, RegisterSnapshot};
 use arcade_set::Game;
 use capcom_1942::Capcom1942;
 use capcom_cps1::Cps1;
@@ -53,6 +53,9 @@ pub(crate) trait Board: Send {
     fn main_registers(&self) -> RegisterSnapshot;
     #[cfg(feature = "debug")]
     fn sound_registers(&self) -> RegisterSnapshot;
+    /// The main CPU's instruction at `address`: its address, bytes and text.
+    #[cfg(feature = "debug")]
+    fn main_instruction(&self, address: u64) -> DisassemblyLine;
     #[cfg(feature = "debug")]
     fn chips(&self) -> Vec<ChipSnapshot>;
 }
@@ -88,6 +91,19 @@ fn z80_registers(cpu: &capcom_1942::Z80) -> RegisterSnapshot {
         cpu_family: CpuFamily::Z80,
         registers,
         flags: Vec::new(),
+    }
+}
+
+/// The Z80 instruction at `address`, from a CPU's memory as `peek` shows it.
+#[cfg(feature = "debug")]
+pub(crate) fn z80_instruction(peek: impl Fn(u64) -> u8, address: u64) -> DisassemblyLine {
+    let pc = address as u16;
+    let bytes: [u8; 4] = std::array::from_fn(|i| peek(u64::from(pc.wrapping_add(i as u16))));
+    let (text, len) = z80::disassemble::disassemble_at(&bytes, pc);
+    DisassemblyLine {
+        address: u64::from(pc),
+        bytes: bytes[..len].to_vec(),
+        text,
     }
 }
 
@@ -193,6 +209,10 @@ impl Board for Capcom1942 {
     #[cfg(feature = "debug")]
     fn sound_registers(&self) -> RegisterSnapshot {
         z80_registers(&self.audio_cpu)
+    }
+    #[cfg(feature = "debug")]
+    fn main_instruction(&self, address: u64) -> DisassemblyLine {
+        z80_instruction(|a| Board::peek(self, a), address)
     }
     #[cfg(feature = "debug")]
     fn chips(&self) -> Vec<ChipSnapshot> {
@@ -351,6 +371,17 @@ impl Board for Cps1 {
     #[cfg(feature = "debug")]
     fn sound_registers(&self) -> RegisterSnapshot {
         z80_registers(&self.audio_cpu)
+    }
+    #[cfg(feature = "debug")]
+    fn main_instruction(&self, address: u64) -> DisassemblyLine {
+        let at = address & 0xFF_FFFF;
+        let raw: [u8; 10] = std::array::from_fn(|i| Board::peek(self, (at + i as u64) & 0xFF_FFFF));
+        let (text, len) = m68k::disassemble::disassemble(&raw, at as u32, m68k::Model::M68000);
+        DisassemblyLine {
+            address: at,
+            bytes: raw[..len.clamp(2, 10)].to_vec(),
+            text,
+        }
     }
     #[cfg(feature = "debug")]
     fn chips(&self) -> Vec<ChipSnapshot> {

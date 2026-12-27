@@ -34,7 +34,7 @@
 | The OKI M6295 is a new crate in `machines/arcade/crates/chips` | only arcade boards use it so far |
 | ROM files can be interleaved (`load` in the game tables) | the board's program and graphics ROMs are split over lanes |
 | The adapter holds a board behind a `Board` trait | second board |
-| The debugger profile keeps the main CPU's family as Z80; registers report the real one | one machine id has one profile |
+| The debugger profile keeps the main CPU's family as Z80; registers report the real one, and disassembly is the loaded board's (#317) | one machine id has one profile, and nothing decodes by the profile's family |
 | 68000 timing follows MAME (fact C9): first instruction at clock 34, E-clock wait at the acknowledge, sampling at the last bus cycle | without them frames differed from MAME by a letter of text and a step of animation |
 | Sound output averages the chips over each 48 kHz sample | point sampling added noise |
 | Third button on C / H and the pad's top face button | the cabinet has three; bottom, right and left keep their meaning |
