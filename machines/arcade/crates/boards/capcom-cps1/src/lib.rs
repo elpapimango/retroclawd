@@ -164,6 +164,12 @@ impl Cps1 {
         word.to_be_bytes()[(addr & 1) as usize]
     }
 
+    /// Writes a byte of work or video RAM for a debugger; `false` anywhere else, where a write would be lost or
+    /// would drive the hardware.
+    pub fn poke(&mut self, addr: u32, value: u8) -> bool {
+        self.bus.poke(addr, value)
+    }
+
     /// A byte of the Z80's address space, without side effects.
     pub fn audio_peek(&self, addr: u16) -> u8 {
         self.sound.peek(addr)

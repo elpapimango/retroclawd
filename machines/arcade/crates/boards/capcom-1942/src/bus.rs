@@ -127,6 +127,14 @@ impl Bus {
             _ => 0xFF,
         }
     }
+
+    pub(crate) fn poke(&mut self, addr: u16, value: u8) -> bool {
+        let ram = matches!(addr, 0xCC00..=0xCC7F | 0xD000..=0xDBFF | 0xE000..=0xEFFF);
+        if ram {
+            machine::Bus::write(self, addr, value);
+        }
+        ram
+    }
 }
 
 impl machine::Bus for Bus {
