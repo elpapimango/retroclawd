@@ -84,6 +84,9 @@ each program in turns, medians.
 
 **Target missed: about 70% of MAME's speed**, as on the other CPS1 games (issue #316). Peak heap: 36 MB.
 
+With `rc-m68k` 0.4.5 (specialised 68000 handlers, the same day; old and new in turns, fastest of 15 runs): `sf2` 0.876 to
+0.821 ms a frame, `sf2hf` 0.980 to 0.912 ms. `rcd` grows from 20.0 to 22.8 MB. MAME was not timed again.
+
 ## Capcom 1942, for comparison
 
 24.8x (three runs, attract mode, 3600 frames).
