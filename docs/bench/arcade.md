@@ -14,17 +14,24 @@ pacing, no audio device.
 
 ## Capcom CPS1: Willow (2026-12-26)
 
-| Program | Real-time factor | What it drew and played |
+| Program | Real-time factor, median of 5 (2026-12-27) | What it drew and played |
 |---|---|---|
-| `rcbench` (ours) | 18.5x; 0.91 ms a frame, worst 2.8 ms | every frame drawn and sound made |
-| MAME 0.289 `-bench 60`, same input by a Lua script | 23.9x, median of 5 (19.0-24.0) | no window, no sound output |
-| FBNeo core through `refharness` | 10.5x (one run) | per-frame hashing included; context only |
+| `rcbench` (ours) | 20.9x; 0.80 ms a frame | every frame drawn and sound made |
+| `rcbench` built with PGO (experiment, not what ships) | 23.9x; 0.70 ms a frame | the same |
+| MAME 0.289 `-bench 60`, same input by a Lua script | 27.2x (26.9-27.3) | no window, no sound output |
+| FBNeo core through `refharness` (2026-12-26) | 10.5x (one run) | per-frame hashing included; context only |
 
-**Target missed: about 77% of MAME's speed.** Samples of the run by source file: video 28%, YM2151 11%, the two CPUs,
-their bus and the sound mixing most of the rest. MAME keeps each tile layer decoded and redraws a tile only when its
-map entry changes (its drawing costs about 0.05 ms a frame, estimated from `-frameskip 10`); ours looks up and decodes
-every visible tile on every line. The CPU and sound side alone (about 0.65 ms a frame) is nearly all of MAME's frame
-(0.70 ms), so passing it would need faster CPU or sound emulation too: issue #316.
+**Target missed: about 77% of MAME's speed**, 88% with PGO. MAME keeps each tile layer decoded and redraws a tile only
+when its map entry changes; ours draws every visible tile on every line (about 0.15 ms a frame). The 68000 and its bus
+are the largest single cost (about 0.3 ms): issue #316.
+
+PGO: `RUSTFLAGS=-Cprofile-generate=DIR` build, runs of Willow (attract mode and a play script other than the measured
+one) and of 1942, `llvm-profdata merge`, then a `-Cprofile-use` build. The profile covers the arcade boards only; no
+release build uses it, and its pictures and sound have not been compared.
+
+The graphics are decoded into pens once at load (8 MB more memory), and the Z80 and sound chips are brought up to the
+68000 before a new sound command and once a scan line, not after every 68000 instruction. Both leave every frame and
+the sound of the 3600-frame runs byte-identical.
 
 The YM2151 keeps each operator's phase step until a register of its channel or the vibrato changes (1.00 to 0.91 ms;
 same samples and saved state as before over 23 million samples of random register writes, and the same video and sound
@@ -38,7 +45,7 @@ three clones and 1942 is byte-identical before and after.
 Profiled without administrator rights with Visual Studio's `VSDiagnostics.exe` (`CpuUsageHigh.json`) on a
 `--profile profiling` build of `rcbench`, read with `samply import`.
 
-Peak heap: 15 MB (the counting allocator: the emulator's data, not the process working set).
+Peak heap: 23 MB (the counting allocator: the emulator's data, not the process working set).
 
 ## Capcom 1942, for comparison
 
