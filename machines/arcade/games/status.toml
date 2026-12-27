@@ -45,3 +45,83 @@ note = "the board's analogue sound filters are not modelled"
 status = "working"
 checked = "pictures equal MAME 0.289's with a coin, start and play (2026-12-26)"
 note = "the board's analogue sound filters are not modelled"
+
+["1941"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, coin, start and play, the test menu, flip screen and the vitality switch; FBNeo's agree within 4 of 255 a channel in attract mode; sound compared (2026-12-27)"
+note = "the board's analogue sound filters are not modelled"
+
+["1941r1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+note = "the board's analogue sound filters are not modelled"
+
+["1941u"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+note = "the board's analogue sound filters are not modelled"
+
+["1941j"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+note = "the board's analogue sound filters are not modelled"
+
+["ffight"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, coin, start and play, the test menu and flip screen; FBNeo's agree within 4 of 255 a channel in attract mode; sound compared (2026-12-27)"
+note = "the board's analogue sound filters are not modelled"
+
+["ffighta"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+note = "the board's analogue sound filters are not modelled"
+
+["ffightu"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+note = "the board's analogue sound filters are not modelled"
+
+["ffightu1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+note = "the board's analogue sound filters are not modelled"
+
+["ffightua"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+note = "the board's analogue sound filters are not modelled"
+
+["ffightub"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+note = "the board's analogue sound filters are not modelled"
+
+["ffightuc"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+note = "the board's analogue sound filters are not modelled"
+
+["ffightj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+note = "the board's analogue sound filters are not modelled"
+
+["ffightj1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+note = "the board's analogue sound filters are not modelled"
+
+["ffightj2"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+note = "the board's analogue sound filters are not modelled"
+
+["ffightj3"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+note = "the board's analogue sound filters are not modelled"
+
+["ffightj4"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+note = "the board's analogue sound filters are not modelled"

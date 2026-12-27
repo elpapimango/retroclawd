@@ -47,3 +47,43 @@ files = { rom = "arcade/software/willow.zip" }
 golden = "arcade/S1-willow-1500.png"
 golden_sha256 = "11537c0b22d4ce48fc8fe558c26fcd6fdefc385e45dfa8063a6ed9aacc9ecf86"
 compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 598
+[[scenario]]
+id = "S1-1941-600"
+kind = "screen"
+frames = 600
+files = { rom = "arcade/software/1941.zip" }
+golden = "arcade/S1-1941-600.png"
+golden_sha256 = "123458fd7b7b090836eb96eb4fcf8c5c3dade41abfa89862463b49aadeb40808"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 1799
+[[scenario]]
+id = "S1-1941-1800"
+kind = "screen"
+frames = 1800
+files = { rom = "arcade/software/1941.zip" }
+golden = "arcade/S1-1941-1800.png"
+golden_sha256 = "920b423428dff45dd460f317fa14709b12625253a06beafbd5f8b63f18bdee27"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 899
+[[scenario]]
+id = "S1-ffight-900"
+kind = "screen"
+frames = 900
+files = { rom = "arcade/software/ffight.zip" }
+golden = "arcade/S1-ffight-900.png"
+golden_sha256 = "9a96f02a1c76d5f2f02e103ec3edf714f882413d81e605dd81d5c7252bdde8a3"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 3598
+[[scenario]]
+id = "S1-ffight-3600"
+kind = "screen"
+frames = 3600
+files = { rom = "arcade/software/ffight.zip" }
+golden = "arcade/S1-ffight-3600.png"
+golden_sha256 = "13f092ad03028afda7d694ac401a3e2afa282c5ddd3a67557ed3540d1d3099bb"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }

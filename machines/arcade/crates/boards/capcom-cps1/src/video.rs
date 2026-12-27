@@ -140,7 +140,17 @@ impl Video {
     }
 
     pub(crate) fn render_rgb(&self) -> (u32, u32, Vec<u8>) {
-        (WIDTH as u32, HEIGHT as u32, self.frame.clone())
+        if !self.config.vertical {
+            return (WIDTH as u32, HEIGHT as u32, self.frame.clone());
+        }
+        // a quarter turn to the left: the right edge of the raster is the top of the picture
+        // built in the order of the turned picture, a column of the raster at a time
+        let mut turned = Vec::with_capacity(self.frame.len());
+        let (pixels, _) = self.frame.as_chunks::<3>();
+        for x in (0..WIDTH).rev() {
+            turned.extend(pixels[x..].iter().step_by(WIDTH).flatten());
+        }
+        (HEIGHT as u32, WIDTH as u32, turned)
     }
 
     pub(crate) fn draw(&mut self, bus: &Bus) {

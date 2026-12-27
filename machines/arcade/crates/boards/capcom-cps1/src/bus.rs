@@ -43,6 +43,8 @@ pub struct Bus {
     /// The sprite list the next picture shows, copied at the vertical blank.
     pub(crate) objects: Vec<u16>,
     pub(crate) latches: [u8; 2],
+    /// The coin slots the game has shut, in the bits of the system inputs: a coin put in one is not seen.
+    coin_lockout: u8,
     /// The vertical blank interrupt is asked for.
     pub(crate) irq: bool,
     /// The 68000 clock, followed through the instruction running, and where its latest bus cycle began.
@@ -76,6 +78,7 @@ impl Bus {
             palette: vec![0; COLOURS],
             objects: vec![0; OBJECTS],
             latches: [0; 2],
+            coin_lockout: 0,
             irq: false,
             now: 0,
             last_access: 0,
@@ -140,7 +143,7 @@ impl Bus {
             0x80_0000..=0x80_0007 => !self.pressed_players,
             0x80_0018..=0x80_001F => {
                 let value = match (addr >> 1) & 3 {
-                    0 => !self.pressed_system,
+                    0 => !(self.pressed_system & !self.coin_lockout),
                     n => self.dips[n as usize - 1],
                 };
                 u16::from(value) << 8 | 0xFF
@@ -177,6 +180,10 @@ impl Bus {
         };
         let merge = |r: &mut u16| *r = *r & !mask | value & mask;
         match addr & 0xFF_FFFF {
+            // bits 10 and 11 open the two coin slots
+            0x80_0030..=0x80_0037 if mask & 0xFF00 != 0 => {
+                self.coin_lockout = (!value >> 10) as u8 & 3;
+            }
             0x80_0100..=0x80_013F => {
                 let register = (at >> 1) & 31;
                 merge(&mut self.cps_a[register]);
@@ -260,5 +267,29 @@ impl m68k::Bus for Bus {
     fn iack(&mut self, _level: u8) -> IackResponse {
         self.irq = false;
         IackResponse::Autovector
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_coin_put_in_a_shut_slot_is_not_seen() {
+        let mut bus = Bus::new(
+            Arc::new(vec![0; 2]),
+            crate::config::config("willow").unwrap(),
+        );
+        // both coins and a start button held
+        bus.pressed_system = 0x13;
+        let held = |bus: &Bus| !(bus.word(0x80_0018) >> 8) as u8;
+        assert_eq!(held(&bus), 0x13);
+        bus.put(0x80_0030, 0x0000, 0xFF00);
+        assert_eq!(held(&bus), 0x10);
+        bus.put(0x80_0030, 0x0400, 0xFF00);
+        assert_eq!(held(&bus), 0x11);
+        // a write of the low byte alone changes nothing
+        bus.put(0x80_0030, 0x0000, 0x00FF);
+        assert_eq!(held(&bus), 0x11);
     }
 }

@@ -45,6 +45,31 @@ three clones and 1942 is byte-identical before and after.
 Profiled without administrator rights with Visual Studio's `VSDiagnostics.exe` (`CpuUsageHigh.json`) on a
 `--profile profiling` build of `rcbench`, read with `samply import`.
 
+## 1941 (2026-12-27)
+
+`tools/bench/scripts/1941-play.txt`, 3600 frames: boot, warning screen, then about 30 s of play and the continue screen;
+MAME `-bench 60` with the same input by a Lua script, five runs of each in turns.
+
+| Program | Real-time factor |
+|---|---|
+| `rcbench` (ours) | 18.5x; 0.91 ms a frame, worst 4-5 ms (the first frame) |
+| MAME 0.289 `-bench 60` (no window, no sound output) | 26.4x |
+
+**Target missed: about 70% of MAME's speed.** By profile: the 68000 and its bus 35%, the three tile layers about 18%, the
+sound side 26%, turning the picture for the upright monitor about 5%. MAME keeps its tile layers decoded (issue #316).
+
+## Final Fight (2026-12-27)
+
+`tools/bench/scripts/ffight-play.txt`, 3600 frames: boot, attract, then about 35 s of play from frame 1400; MAME the same
+way as above, five runs of each in turns.
+
+| Program | Real-time factor |
+|---|---|
+| `rcbench` (ours) | 18.8x; 0.89 ms a frame |
+| MAME 0.289 `-bench 60` (no window, no sound output) | 27.6x |
+
+**Target missed: about 68% of MAME's speed**, for the same causes as on 1941.
+
 Peak heap: 23 MB (the counting allocator: the emulator's data, not the process working set).
 
 ## Capcom 1942, for comparison

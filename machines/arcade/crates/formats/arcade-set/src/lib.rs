@@ -392,7 +392,9 @@ mod tests {
             names,
             [
                 "1942", "1942a", "1942b", "1942w", "1942h", "willow", "willowu", "willowuo",
-                "willowj"
+                "willowj", "1941", "1941r1", "1941u", "1941j", "ffight", "ffighta", "ffightu",
+                "ffightu1", "ffightua", "ffightub", "ffightuc", "ffightj", "ffightj1", "ffightj2",
+                "ffightj3", "ffightj4"
             ]
         );
         assert_eq!(region_size("capcom-1942", "maincpu"), 0x20000);

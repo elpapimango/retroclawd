@@ -693,14 +693,16 @@ mod tests {
 
     #[test]
     fn every_cps1_switch_value_stays_in_its_mask_and_the_factory_settings_are_among_them() {
-        let info = InstanceRecord::new(game("willow"), cps1_regions(), "")
-            .unwrap()
-            .machine
-            .info();
-        for &(name, bank, mask, values) in info.dips {
-            assert!(values.iter().all(|v| v.1 & !mask == 0), "{name}");
-            let factory = info.default_dips[bank] & mask;
-            assert!(values.iter().any(|v| v.1 == factory), "{name}");
+        for name in ["willow", "1941", "ffight"] {
+            let info = InstanceRecord::new(game(name), cps1_regions(), "")
+                .unwrap()
+                .machine
+                .info();
+            for &(name, bank, mask, values) in info.dips {
+                assert!(values.iter().all(|v| v.1 & !mask == 0), "{name}");
+                let factory = info.default_dips[bank] & mask;
+                assert!(values.iter().any(|v| v.1 == factory), "{name}");
+            }
         }
     }
 

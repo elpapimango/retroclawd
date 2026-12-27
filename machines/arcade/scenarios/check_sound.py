@@ -1,4 +1,4 @@
-"""Sound here against MAME's (a black box): the coin and fire sounds of 1942, the whole of a played run of Willow.
+"""Sound here against MAME's (a black box): the coin and fire sounds of 1942, the whole of a played run of a CPS1 game.
 
 usage: check_sound.py MAME_EXE ROM_DIR GAME OUT_DIR RCD
 
@@ -7,7 +7,7 @@ silence, so it is compared as it is. The fire sound plays over the music, so wha
 the run with fire and the run without. Levels differ (the board's analogue filters are not modelled): the loudness
 curves are compared by correlation.
 
-Willow has music all the time: the loudness curve and the pitch of the whole run are compared.
+A CPS1 game has music all the time: the loudness curve and the pitch of the whole run are compared.
 """
 import itertools
 import math
@@ -152,11 +152,12 @@ def main() -> int:
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     rcd = str(Path(rcd).resolve())
-    board = BOARDS["willow" if game.startswith("willow") else "1942"]
+    cps1 = not game.startswith("1942")
+    board = BOARDS["willow" if cps1 else "1942"]
     rom = os.path.join(roms, f"{game}.zip")
     ours = [run_ours(rcd, rom, out, f) for f in (0, 1)]
     theirs = [run_mame(mame, roms, game, out, f) for f in (0, 1)]
-    if game.startswith("willow"):
+    if cps1:
         return 0 if whole(ours[1], theirs[1]) else 1
     ok = compare("coin", envelope(ours[0], COIN - 10, START - 5), envelope(theirs[0], COIN - 10, START - 5), 0.9)
     effect = [array("h", (max(-32768, min(32767, a - b)) for a, b in zip(r[1], r[0]))) for r in (ours, theirs)]

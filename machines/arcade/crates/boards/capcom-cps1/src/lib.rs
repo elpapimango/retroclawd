@@ -9,6 +9,7 @@ mod state;
 mod video;
 
 pub use bus::Bus;
+pub use config::Title;
 pub use sound::{RATE, Sound, Z80_HZ};
 pub use video::{HEIGHT, WIDTH};
 pub use z80::Cpu as Z80;
@@ -54,6 +55,9 @@ pub struct Cps1 {
     pub sound: Sound,
     #[serde(skip)]
     video: Option<video::Video>,
+    /// Which cabinet this is; a state goes back only into its own game, so it is not part of one.
+    #[serde(skip)]
+    title: Option<Title>,
     /// 68000 clocks since power-on.
     clock: u64,
     /// The clock at which the next scan line starts.
@@ -80,6 +84,7 @@ impl Cps1 {
             }
         };
         let mut machine = Cps1 {
+            title: Some(config.title),
             cpu: M68000::new(),
             audio_cpu: z80::Cpu::new(),
             bus: Bus::new(region("maincpu", 0x100000)?, config),
@@ -94,6 +99,11 @@ impl Cps1 {
         };
         machine.cpu.reset(&mut machine.bus);
         Ok(machine)
+    }
+
+    /// The cabinet of the game.
+    pub fn title(&self) -> Title {
+        self.title.unwrap_or(Title::Willow)
     }
 
     /// Starts every line the clock has reached; `true` when the vertical blank began, which is where a frame ends.

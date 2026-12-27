@@ -1,0 +1,128 @@
+# Fixed input for the arcade bench (RetroPad names): a coin after the warning screen, start, pick a fighter, then
+# walk right punching (b) and jumping (a). The same script drives every run of one workload.
+1400 select
+1406
+1500 start
+1506
+1700 b
+1706
+1760 b
+1766
+2100 right
+2140 right,b
+2146 right
+2160 right,b
+2166 right
+2190
+2200 down
+2220 down,b
+2226 down
+2230
+2250 a
+2256
+2260 b
+2266
+2270 up
+2290
+2300 right
+2340 right,b
+2346 right
+2360 right,b
+2366 right
+2390
+2400 down
+2420 down,b
+2426 down
+2430
+2450 a
+2456
+2460 b
+2466
+2470 up
+2490
+2500 right
+2540 right,b
+2546 right
+2560 right,b
+2566 right
+2590
+2600 down
+2620 down,b
+2626 down
+2630
+2650 a
+2656
+2660 b
+2666
+2670 up
+2690
+2700 right
+2740 right,b
+2746 right
+2760 right,b
+2766 right
+2790
+2800 down
+2820 down,b
+2826 down
+2830
+2850 a
+2856
+2860 b
+2866
+2870 up
+2890
+2900 right
+2940 right,b
+2946 right
+2960 right,b
+2966 right
+2990
+3000 down
+3020 down,b
+3026 down
+3030
+3050 a
+3056
+3060 b
+3066
+3070 up
+3090
+3100 right
+3140 right,b
+3146 right
+3160 right,b
+3166 right
+3190
+3200 down
+3220 down,b
+3226 down
+3230
+3250 a
+3256
+3260 b
+3266
+3270 up
+3290
+3300 right
+3340 right,b
+3346 right
+3360 right,b
+3366 right
+3390
+3400 down
+3420 down,b
+3426 down
+3430
+3450 a
+3456
+3460 b
+3466
+3470 up
+3490
+3500 right
+3540 right,b
+3546 right
+3560 right,b
+3566 right
+3590

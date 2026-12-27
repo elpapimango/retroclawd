@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use adapter_api::{ChipSnapshot, CpuFamily, DisassemblyLine, RegisterField, RegisterSnapshot};
 use arcade_set::Game;
 use capcom_1942::Capcom1942;
-use capcom_cps1::Cps1;
+use capcom_cps1::{Cps1, Title};
 
 pub(crate) type Regions = BTreeMap<String, Vec<u8>>;
 
@@ -265,7 +265,7 @@ static INFO_CPS1: BoardInfo = BoardInfo {
     // a 4:3 monitor showing 384 x 224
     pixel_aspect: (7, 9),
     audio_rate: capcom_cps1::RATE,
-    // Willow's switches; another CPS1 game has its own meanings for most of them
+    // Willow's switches; every other CPS1 title has its own table
     dips: &[
         ("coin_a", 0, 0x07, coins!(0)),
         ("coin_b", 0, 0x38, coins!(3)),
@@ -321,9 +321,122 @@ static INFO_CPS1: BoardInfo = BoardInfo {
     main_bits: 24,
 };
 
+/// The switches most CPS1 titles share around their own: the coin slots first, then these after theirs.
+macro_rules! cps1_dips {
+    ($($own:expr),* $(,)?) => {
+        &[
+            ("coin_a", 0, 0x07, coins!(0)),
+            ("coin_b", 0, 0x38, coins!(3)),
+            ("two_coins_to_start", 0, 0x40, &[("off", 0x40), ("on", 0)]),
+            $($own,)*
+            ("free_play", 2, 0x04, &[("off", 0x04), ("on", 0)]),
+            ("flip", 2, 0x10, &[("off", 0x10), ("on", 0)]),
+            ("demo_sound", 2, 0x20, &[("off", 0x20), ("on", 0)]),
+            ("continue", 2, 0x40, &[("no", 0x40), ("yes", 0)]),
+            ("mode", 2, 0x80, &[("game", 0x80), ("test", 0)]),
+            ("service", 3, 0x01, &[("off", 0), ("on", 1)]),
+        ]
+    };
+}
+
+/// Eight difficulty steps counting down from 7.
+const EIGHT_STEPS: &[(&str, u8)] = &[
+    ("1", 7),
+    ("2", 6),
+    ("3", 5),
+    ("4", 4),
+    ("5", 3),
+    ("6", 2),
+    ("7", 1),
+    ("8", 0),
+];
+
+const fn cps1_info(
+    pixel_aspect: (u16, u16),
+    dips: &'static [Dip],
+    default_dips: Banks,
+) -> BoardInfo {
+    BoardInfo {
+        clock_hz: capcom_cps1::MASTER_HZ,
+        frame_clocks: capcom_cps1::FRAME_CLOCKS,
+        pixel_aspect,
+        audio_rate: capcom_cps1::RATE,
+        dips,
+        default_dips,
+        main_bits: 24,
+    }
+}
+
+// the same monitor on its side, showing 224 x 384
+static INFO_1941: BoardInfo = cps1_info(
+    (9, 7),
+    cps1_dips![
+        ("difficulty", 1, 0x07, EIGHT_STEPS),
+        (
+            "level_up",
+            1,
+            0x18,
+            &[
+                ("more-slowly", 0x18),
+                ("slowly", 0x10),
+                ("quickly", 0x08),
+                ("more-quickly", 0),
+            ],
+        ),
+        (
+            "bullet_speed",
+            1,
+            0x60,
+            &[
+                ("very-slow", 0x60),
+                ("slow", 0x40),
+                ("fast", 0x20),
+                ("very-fast", 0),
+            ],
+        ),
+        ("vitality", 1, 0x80, &[("3", 0x80), ("4", 0)]),
+    ],
+    [0xFF, 0xFC, 0x9F, 0],
+);
+
+static INFO_FFIGHT: BoardInfo = cps1_info(
+    (7, 9),
+    cps1_dips![
+        ("difficulty_1", 1, 0x07, EIGHT_STEPS),
+        (
+            "difficulty_2",
+            1,
+            0x18,
+            &[
+                ("easy", 0x18),
+                ("normal", 0x10),
+                ("hard", 0x08),
+                ("hardest", 0)
+            ],
+        ),
+        (
+            "bonus",
+            1,
+            0x60,
+            &[
+                ("100k", 0x60),
+                ("200k", 0x40),
+                ("100k-200k", 0x20),
+                ("none", 0)
+            ],
+        ),
+        ("lives", 2, 0x03, &[("1", 0), ("2", 3), ("3", 2), ("4", 1)]),
+    ],
+    [0xFF, 0xF4, 0x9F, 0],
+);
+
 impl Board for Cps1 {
     fn info(&self) -> &'static BoardInfo {
-        &INFO_CPS1
+        match self.title() {
+            Title::Willow => &INFO_CPS1,
+            Title::CounterAttack1941 => &INFO_1941,
+            Title::FinalFight => &INFO_FFIGHT,
+        }
     }
     fn step(&mut self) -> (u32, bool) {
         Cps1::step(self)

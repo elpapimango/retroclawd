@@ -122,3 +122,400 @@ files = [
   { name = "wl_30.12e", region = "oki", offset = 0x00000, size = 0x20000, crc = 0xbde23d4d },
   { name = "wl_31.13e", region = "oki", offset = 0x20000, size = 0x20000, crc = 0x683898f5 },
 ]
+
+[[game]]
+name = "1941"
+title = "1941: Counter Attack (World 900227)"
+board = "capcom-cps1"
+files = [
+  { name = "41em_30.11f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x4249ec61, load = "byte16" },
+  { name = "41em_35.11h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xddbee5eb, load = "byte16" },
+  { name = "41em_31.12f", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0x584e88e5, load = "byte16" },
+  { name = "41em_36.12h", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x3cfc31d0, load = "byte16" },
+  { name = "41-32m.8h", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x4e9648ca, load = "swap16" },
+  { name = "41-5m.7a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x01d1cb11, load = "word64" },
+  { name = "41-7m.9a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0xaeaa3509, load = "word64" },
+  { name = "41-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xff77985a, load = "word64" },
+  { name = "41-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x983be58f, load = "word64" },
+  { name = "41_9.12b", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0x0f9d8527 },
+  { name = "41_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0xd1f15aeb },
+  { name = "41_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0x15aec3a6 },
+]
+
+[[game]]
+name = "1941r1"
+title = "1941: Counter Attack (World)"
+board = "capcom-cps1"
+files = [
+  { name = "41e_30.11f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x9deb1e75, load = "byte16" },
+  { name = "41e_35.11h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xd63942b3, load = "byte16" },
+  { name = "41e_31.12f", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0xdf201112, load = "byte16" },
+  { name = "41e_36.12h", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x816a818f, load = "byte16" },
+  { name = "41-32m.8h", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x4e9648ca, load = "swap16" },
+  { name = "41-5m.7a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x01d1cb11, load = "word64" },
+  { name = "41-7m.9a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0xaeaa3509, load = "word64" },
+  { name = "41-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xff77985a, load = "word64" },
+  { name = "41-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x983be58f, load = "word64" },
+  { name = "41_9.12b", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0x0f9d8527 },
+  { name = "41_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0xd1f15aeb },
+  { name = "41_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0x15aec3a6 },
+]
+
+[[game]]
+name = "1941u"
+title = "1941: Counter Attack (USA 900227)"
+board = "capcom-cps1"
+files = [
+  { name = "41u_30.11f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xbe5439d0, load = "byte16" },
+  { name = "41u_35.11h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x6ac96595, load = "byte16" },
+  { name = "41u_31.12f", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0x9811d6eb, load = "byte16" },
+  { name = "41u_36.12h", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0xa87e6137, load = "byte16" },
+  { name = "41-32m.8h", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x4e9648ca, load = "swap16" },
+  { name = "41-5m.7a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x01d1cb11, load = "word64" },
+  { name = "41-7m.9a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0xaeaa3509, load = "word64" },
+  { name = "41-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xff77985a, load = "word64" },
+  { name = "41-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x983be58f, load = "word64" },
+  { name = "41_9.12b", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0x0f9d8527 },
+  { name = "41e_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0xd1f15aeb },
+  { name = "41_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0x15aec3a6 },
+]
+
+[[game]]
+name = "1941j"
+title = "1941: Counter Attack (Japan)"
+board = "capcom-cps1"
+files = [
+  { name = "41_36.12f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x7fbd42ab, load = "byte16" },
+  { name = "41_42.12h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xc7781f89, load = "byte16" },
+  { name = "41_37.13f", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0xc6464b0b, load = "byte16" },
+  { name = "41_43.13h", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x440fc0b5, load = "byte16" },
+  { name = "41_34.10f", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0xb5f341ec, load = "byte16" },
+  { name = "41_40.10h", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0x3979837d, load = "byte16" },
+  { name = "41_35.11f", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0x95cc979a, load = "byte16" },
+  { name = "41_41.11h", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0x57496819, load = "byte16" },
+  { name = "41_09.4b", region = "gfx", offset = 0x00000, size = 0x20000, crc = 0xbe1b6bc2, load = "byte64" },
+  { name = "41_01.4a", region = "gfx", offset = 0x00001, size = 0x20000, crc = 0xd8946fc1, load = "byte64" },
+  { name = "41_13.9b", region = "gfx", offset = 0x00002, size = 0x20000, crc = 0x2e06d0ec, load = "byte64" },
+  { name = "41_05.9a", region = "gfx", offset = 0x00003, size = 0x20000, crc = 0xd8ba28e0, load = "byte64" },
+  { name = "41_24.5e", region = "gfx", offset = 0x00004, size = 0x20000, crc = 0x5aa43cee, load = "byte64" },
+  { name = "41_17.5c", region = "gfx", offset = 0x00005, size = 0x20000, crc = 0xbbeff902, load = "byte64" },
+  { name = "41_38.8h", region = "gfx", offset = 0x00006, size = 0x20000, crc = 0x8889c0aa, load = "byte64" },
+  { name = "41_32.8f", region = "gfx", offset = 0x00007, size = 0x20000, crc = 0xf0168249, load = "byte64" },
+  { name = "41_10.5b", region = "gfx", offset = 0x100000, size = 0x20000, crc = 0xb7eb6a6d, load = "byte64" },
+  { name = "41_02.5a", region = "gfx", offset = 0x100001, size = 0x20000, crc = 0x802e8153, load = "byte64" },
+  { name = "41_14.10b", region = "gfx", offset = 0x100002, size = 0x20000, crc = 0x5a33f676, load = "byte64" },
+  { name = "41_06.10a", region = "gfx", offset = 0x100003, size = 0x20000, crc = 0x4e53650b, load = "byte64" },
+  { name = "41_25.7e", region = "gfx", offset = 0x100004, size = 0x20000, crc = 0x94add360, load = "byte64" },
+  { name = "41_18.7c", region = "gfx", offset = 0x100005, size = 0x20000, crc = 0xa5e1c1f3, load = "byte64" },
+  { name = "41_39.9h", region = "gfx", offset = 0x100006, size = 0x20000, crc = 0x5b5c3949, load = "byte64" },
+  { name = "41_33.9f", region = "gfx", offset = 0x100007, size = 0x20000, crc = 0x7a31b0e2, load = "byte64" },
+  { name = "41_23.13b", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0x0f9d8527 },
+  { name = "41_30.12c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0xd1f15aeb },
+  { name = "41_31.13c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0x15aec3a6 },
+]
+
+[[game]]
+name = "ffight"
+title = "Final Fight (World, set 1)"
+board = "capcom-cps1"
+files = [
+  { name = "ff_36.11f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xf9a5ce83, load = "byte16" },
+  { name = "ff_42.11h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x65f11215, load = "byte16" },
+  { name = "ff_37.12f", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0xe1033784, load = "byte16" },
+  { name = "ffe_43.12h", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x995e968a, load = "byte16" },
+  { name = "ff-32m.8h", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xc747696e, load = "swap16" },
+  { name = "ff-5m.7a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x9c284108, load = "word64" },
+  { name = "ff-7m.9a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0xa7584dfb, load = "word64" },
+  { name = "ff-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0x0b605e44, load = "word64" },
+  { name = "ff-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x52291cd2, load = "word64" },
+  { name = "ff_09.12b", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xb8367eb5 },
+  { name = "ff_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x375c66e7 },
+  { name = "ff_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0x1ef137f9 },
+]
+
+[[game]]
+name = "ffighta"
+title = "Final Fight (World, set 2)"
+board = "capcom-cps1"
+files = [
+  { name = "ffe_30.11f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x2347bf51, load = "byte16" },
+  { name = "ffe_35.11h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x5f694ecc, load = "byte16" },
+  { name = "ffe_31.12f", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0x6dc6b792, load = "byte16" },
+  { name = "ffe_36.12h", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0xb36a0b99, load = "byte16" },
+  { name = "ff-32m.8h", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xc747696e, load = "swap16" },
+  { name = "ff-5m.7a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x9c284108, load = "word64" },
+  { name = "ff-7m.9a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0xa7584dfb, load = "word64" },
+  { name = "ff-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0x0b605e44, load = "word64" },
+  { name = "ff-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x52291cd2, load = "word64" },
+  { name = "ffe_23.12b", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xb8367eb5 },
+  { name = "ff_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x375c66e7 },
+  { name = "ff_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0x1ef137f9 },
+]
+
+[[game]]
+name = "ffightu"
+title = "Final Fight (USA, set 1)"
+board = "capcom-cps1"
+files = [
+  { name = "ff_36.11f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xf9a5ce83, load = "byte16" },
+  { name = "ff_42.11h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x65f11215, load = "byte16" },
+  { name = "ff_37.12f", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0xe1033784, load = "byte16" },
+  { name = "ffu_43.12h", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x4ca65947, load = "byte16" },
+  { name = "ff-32m.8h", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xc747696e, load = "swap16" },
+  { name = "ff-5m.7a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x9c284108, load = "word64" },
+  { name = "ff-7m.9a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0xa7584dfb, load = "word64" },
+  { name = "ff-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0x0b605e44, load = "word64" },
+  { name = "ff-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x52291cd2, load = "word64" },
+  { name = "ff_09.12b", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xb8367eb5 },
+  { name = "ff_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x375c66e7 },
+  { name = "ff_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0x1ef137f9 },
+]
+
+[[game]]
+name = "ffightu1"
+title = "Final Fight (USA, set 2)"
+board = "capcom-cps1"
+files = [
+  { name = "ff_36.11f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xf9a5ce83, load = "byte16" },
+  { name = "ff_42.11h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x65f11215, load = "byte16" },
+  { name = "ff_37.12f", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0xe1033784, load = "byte16" },
+  { name = "ffu_43.12h", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x4ca65947, load = "byte16" },
+  { name = "ff_34.9f", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0x0c8dc3fc, load = "byte16" },
+  { name = "ff_40.9h", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0x8075bab9, load = "byte16" },
+  { name = "ff_35.10f", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0x4a934121, load = "byte16" },
+  { name = "ff_41.10h", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0x2af68154, load = "byte16" },
+  { name = "ff-5m.7a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x9c284108, load = "word64" },
+  { name = "ff-7m.9a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0xa7584dfb, load = "word64" },
+  { name = "ff-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0x0b605e44, load = "word64" },
+  { name = "ff-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x52291cd2, load = "word64" },
+  { name = "ff_09.12b", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xb8367eb5 },
+  { name = "ff_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x375c66e7 },
+  { name = "ff_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0x1ef137f9 },
+]
+
+[[game]]
+name = "ffightua"
+title = "Final Fight (USA 900112)"
+board = "capcom-cps1"
+files = [
+  { name = "ffu_36.11f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xe2a48af9, load = "byte16" },
+  { name = "ffu_42.11h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xf4bb480e, load = "byte16" },
+  { name = "ffu_37.12f", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0xc371c667, load = "byte16" },
+  { name = "ffu_43.12h", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x2f5771f9, load = "byte16" },
+  { name = "ff-32m.8h", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xc747696e, load = "swap16" },
+  { name = "ff-5m.7a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x9c284108, load = "word64" },
+  { name = "ff-7m.9a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0xa7584dfb, load = "word64" },
+  { name = "ff-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0x0b605e44, load = "word64" },
+  { name = "ff-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x52291cd2, load = "word64" },
+  { name = "ff_09.12b", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xb8367eb5 },
+  { name = "ff_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x375c66e7 },
+  { name = "ff_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0x1ef137f9 },
+]
+
+[[game]]
+name = "ffightub"
+title = "Final Fight (USA 900424)"
+board = "capcom-cps1"
+files = [
+  { name = "ffu_30_3.11f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xe619eb30, load = "byte16" },
+  { name = "ffu_35_3.11h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xbca85263, load = "byte16" },
+  { name = "ffu_31_3.12f", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0x59abd207, load = "byte16" },
+  { name = "ffu_36_3.12h", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0xdf46ece8, load = "byte16" },
+  { name = "ff-32m.8h", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xc747696e, load = "swap16" },
+  { name = "ff-5m.7a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x9c284108, load = "word64" },
+  { name = "ff-7m.9a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0xa7584dfb, load = "word64" },
+  { name = "ff-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0x0b605e44, load = "word64" },
+  { name = "ff-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x52291cd2, load = "word64" },
+  { name = "ff_09.12b", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xb8367eb5 },
+  { name = "ff_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x375c66e7 },
+  { name = "ff_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0x1ef137f9 },
+]
+
+[[game]]
+name = "ffightuc"
+title = "Final Fight (USA 900613)"
+board = "capcom-cps1"
+files = [
+  { name = "ffu_30.11f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xed988977, load = "byte16" },
+  { name = "ffu_35.11h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x07bf1c21, load = "byte16" },
+  { name = "ffu_31.12f", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0xdba5a476, load = "byte16" },
+  { name = "ffu_36.12h", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x4d89f542, load = "byte16" },
+  { name = "ff-32m.8h", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xc747696e, load = "swap16" },
+  { name = "ff-5m.7a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x9c284108, load = "word64" },
+  { name = "ff-7m.9a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0xa7584dfb, load = "word64" },
+  { name = "ff-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0x0b605e44, load = "word64" },
+  { name = "ff-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x52291cd2, load = "word64" },
+  { name = "ff_23.12b", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xb8367eb5 },
+  { name = "ff_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x375c66e7 },
+  { name = "ff_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0x1ef137f9 },
+]
+
+[[game]]
+name = "ffightj"
+title = "Final Fight (Japan)"
+board = "capcom-cps1"
+files = [
+  { name = "ff36.bin", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xf9a5ce83, load = "byte16" },
+  { name = "ff42.bin", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x65f11215, load = "byte16" },
+  { name = "ff37.bin", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0xe1033784, load = "byte16" },
+  { name = "ff43.bin", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0xb6dee1c3, load = "byte16" },
+  { name = "ffj_34.10f", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0x0c8dc3fc, load = "byte16" },
+  { name = "ffj_40.10h", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0x8075bab9, load = "byte16" },
+  { name = "ffj_35.11f", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0x4a934121, load = "byte16" },
+  { name = "ffj_41.11h", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0x2af68154, load = "byte16" },
+  { name = "ffj_09.4b", region = "gfx", offset = 0x00000, size = 0x20000, crc = 0x5b116d0d, load = "byte64" },
+  { name = "ffj_01.4a", region = "gfx", offset = 0x00001, size = 0x20000, crc = 0x815b1797, load = "byte64" },
+  { name = "ffj_13.9b", region = "gfx", offset = 0x00002, size = 0x20000, crc = 0x8721a7da, load = "byte64" },
+  { name = "ffj_05.9a", region = "gfx", offset = 0x00003, size = 0x20000, crc = 0xd0fcd4b5, load = "byte64" },
+  { name = "ffj_24.5e", region = "gfx", offset = 0x00004, size = 0x20000, crc = 0xa1ab607a, load = "byte64" },
+  { name = "ffj_17.5c", region = "gfx", offset = 0x00005, size = 0x20000, crc = 0x2dc18cf4, load = "byte64" },
+  { name = "ffj_38.8h", region = "gfx", offset = 0x00006, size = 0x20000, crc = 0x6535a57f, load = "byte64" },
+  { name = "ffj_32.8f", region = "gfx", offset = 0x00007, size = 0x20000, crc = 0xc8bc4a57, load = "byte64" },
+  { name = "ffj_10.5b", region = "gfx", offset = 0x100000, size = 0x20000, crc = 0x624a924a, load = "byte64" },
+  { name = "ffj_02.5a", region = "gfx", offset = 0x100001, size = 0x20000, crc = 0x5d91f694, load = "byte64" },
+  { name = "ffj_14.10b", region = "gfx", offset = 0x100002, size = 0x20000, crc = 0x0a2e9101, load = "byte64" },
+  { name = "ffj_06.10a", region = "gfx", offset = 0x100003, size = 0x20000, crc = 0x1c18f042, load = "byte64" },
+  { name = "ffj_25.7e", region = "gfx", offset = 0x100004, size = 0x20000, crc = 0x6e8181ea, load = "byte64" },
+  { name = "ffj_18.7c", region = "gfx", offset = 0x100005, size = 0x20000, crc = 0xb19ede59, load = "byte64" },
+  { name = "ffj_39.9h", region = "gfx", offset = 0x100006, size = 0x20000, crc = 0x9416b477, load = "byte64" },
+  { name = "ffj_33.9f", region = "gfx", offset = 0x100007, size = 0x20000, crc = 0x7369fa07, load = "byte64" },
+  { name = "ff_23.bin", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xb8367eb5 },
+  { name = "ffj_30.bin", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x375c66e7 },
+  { name = "ffj_31.bin", region = "oki", offset = 0x20000, size = 0x20000, crc = 0x1ef137f9 },
+]
+
+[[game]]
+name = "ffightj1"
+title = "Final Fight (Japan 900112)"
+board = "capcom-cps1"
+files = [
+  { name = "ffj_36.12f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xe2a48af9, load = "byte16" },
+  { name = "ffj_42.12h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xf4bb480e, load = "byte16" },
+  { name = "ffj_37.13f", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0xc371c667, load = "byte16" },
+  { name = "ffj_43.13h", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x6f81f194, load = "byte16" },
+  { name = "ffj_34.10f", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0x0c8dc3fc, load = "byte16" },
+  { name = "ffj_40.10h", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0x8075bab9, load = "byte16" },
+  { name = "ffj_35.11f", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0x4a934121, load = "byte16" },
+  { name = "ffj_41.11h", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0x2af68154, load = "byte16" },
+  { name = "ffj_09.4b", region = "gfx", offset = 0x00000, size = 0x20000, crc = 0x5b116d0d, load = "byte64" },
+  { name = "ffj_01.4a", region = "gfx", offset = 0x00001, size = 0x20000, crc = 0x815b1797, load = "byte64" },
+  { name = "ffj_13.9b", region = "gfx", offset = 0x00002, size = 0x20000, crc = 0x8721a7da, load = "byte64" },
+  { name = "ffj_05.9a", region = "gfx", offset = 0x00003, size = 0x20000, crc = 0xd0fcd4b5, load = "byte64" },
+  { name = "ffj_24.5e", region = "gfx", offset = 0x00004, size = 0x20000, crc = 0xa1ab607a, load = "byte64" },
+  { name = "ffj_17.5c", region = "gfx", offset = 0x00005, size = 0x20000, crc = 0x2dc18cf4, load = "byte64" },
+  { name = "ffj_38.8h", region = "gfx", offset = 0x00006, size = 0x20000, crc = 0x6535a57f, load = "byte64" },
+  { name = "ffj_32.8f", region = "gfx", offset = 0x00007, size = 0x20000, crc = 0xc8bc4a57, load = "byte64" },
+  { name = "ffj_10.5b", region = "gfx", offset = 0x100000, size = 0x20000, crc = 0x624a924a, load = "byte64" },
+  { name = "ffj_02.5a", region = "gfx", offset = 0x100001, size = 0x20000, crc = 0x5d91f694, load = "byte64" },
+  { name = "ffj_14.10b", region = "gfx", offset = 0x100002, size = 0x20000, crc = 0x0a2e9101, load = "byte64" },
+  { name = "ffj_06.10a", region = "gfx", offset = 0x100003, size = 0x20000, crc = 0x1c18f042, load = "byte64" },
+  { name = "ffj_25.7e", region = "gfx", offset = 0x100004, size = 0x20000, crc = 0x6e8181ea, load = "byte64" },
+  { name = "ffj_18.7c", region = "gfx", offset = 0x100005, size = 0x20000, crc = 0xb19ede59, load = "byte64" },
+  { name = "ffj_39.9h", region = "gfx", offset = 0x100006, size = 0x20000, crc = 0x9416b477, load = "byte64" },
+  { name = "ffj_33.9f", region = "gfx", offset = 0x100007, size = 0x20000, crc = 0x7369fa07, load = "byte64" },
+  { name = "ff_23.13b", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xb8367eb5 },
+  { name = "ffj_30.12c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x375c66e7 },
+  { name = "ffj_31.13c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0x1ef137f9 },
+]
+
+[[game]]
+name = "ffightj2"
+title = "Final Fight (Japan 900305)"
+board = "capcom-cps1"
+files = [
+  { name = "ffj_36a.12f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x088ed1c9, load = "byte16" },
+  { name = "ffj_42a.12h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xc4c491e6, load = "byte16" },
+  { name = "ffj_37a.13f", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0x708557ff, load = "byte16" },
+  { name = "ffj_43a.13h", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0xc004004a, load = "byte16" },
+  { name = "ff_34.10f", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0x0c8dc3fc, load = "byte16" },
+  { name = "ff_40.10h", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0x8075bab9, load = "byte16" },
+  { name = "ff_35.11f", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0x4a934121, load = "byte16" },
+  { name = "ff_41.11h", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0x2af68154, load = "byte16" },
+  { name = "ff_09.4b", region = "gfx", offset = 0x00000, size = 0x20000, crc = 0x5b116d0d, load = "byte64" },
+  { name = "ff_01.4a", region = "gfx", offset = 0x00001, size = 0x20000, crc = 0x815b1797, load = "byte64" },
+  { name = "ff_13.9b", region = "gfx", offset = 0x00002, size = 0x20000, crc = 0x8721a7da, load = "byte64" },
+  { name = "ff_05.9a", region = "gfx", offset = 0x00003, size = 0x20000, crc = 0xd0fcd4b5, load = "byte64" },
+  { name = "ff_24.5e", region = "gfx", offset = 0x00004, size = 0x20000, crc = 0xa1ab607a, load = "byte64" },
+  { name = "ff_17.5c", region = "gfx", offset = 0x00005, size = 0x20000, crc = 0x2dc18cf4, load = "byte64" },
+  { name = "ff_38.8h", region = "gfx", offset = 0x00006, size = 0x20000, crc = 0x6535a57f, load = "byte64" },
+  { name = "ff_32.8f", region = "gfx", offset = 0x00007, size = 0x20000, crc = 0xc8bc4a57, load = "byte64" },
+  { name = "ff_10.5b", region = "gfx", offset = 0x100000, size = 0x20000, crc = 0x624a924a, load = "byte64" },
+  { name = "ff_02.5a", region = "gfx", offset = 0x100001, size = 0x20000, crc = 0x5d91f694, load = "byte64" },
+  { name = "ff_14.10b", region = "gfx", offset = 0x100002, size = 0x20000, crc = 0x0a2e9101, load = "byte64" },
+  { name = "ff_06.10a", region = "gfx", offset = 0x100003, size = 0x20000, crc = 0x1c18f042, load = "byte64" },
+  { name = "ff_25.7e", region = "gfx", offset = 0x100004, size = 0x20000, crc = 0x6e8181ea, load = "byte64" },
+  { name = "ff_18.7c", region = "gfx", offset = 0x100005, size = 0x20000, crc = 0xb19ede59, load = "byte64" },
+  { name = "ff_39.9h", region = "gfx", offset = 0x100006, size = 0x20000, crc = 0x9416b477, load = "byte64" },
+  { name = "ff_33.9f", region = "gfx", offset = 0x100007, size = 0x20000, crc = 0x7369fa07, load = "byte64" },
+  { name = "ff_23.13c", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xb8367eb5 },
+  { name = "ff_30.12e", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x375c66e7 },
+  { name = "ff_31.13e", region = "oki", offset = 0x20000, size = 0x20000, crc = 0x1ef137f9 },
+]
+
+[[game]]
+name = "ffightj3"
+title = "Final Fight (Japan 900405)"
+board = "capcom-cps1"
+files = [
+  { name = "ffj_36.12f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xe619eb30, load = "byte16" },
+  { name = "ffj_42.12h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xbca85263, load = "byte16" },
+  { name = "ffj_37.13f", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0xa8127e4e, load = "byte16" },
+  { name = "ffj_43.13h", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x56ccd34a, load = "byte16" },
+  { name = "ffj_34.10f", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0x0c8dc3fc, load = "byte16" },
+  { name = "ffj_40.10h", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0x8075bab9, load = "byte16" },
+  { name = "ffj_35.11f", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0x4a934121, load = "byte16" },
+  { name = "ffj_41.11h", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0x2af68154, load = "byte16" },
+  { name = "ff_09.4b", region = "gfx", offset = 0x00000, size = 0x20000, crc = 0x5b116d0d, load = "byte64" },
+  { name = "ff_01.4a", region = "gfx", offset = 0x00001, size = 0x20000, crc = 0x815b1797, load = "byte64" },
+  { name = "ff_13.9b", region = "gfx", offset = 0x00002, size = 0x20000, crc = 0x8721a7da, load = "byte64" },
+  { name = "ff_05.9a", region = "gfx", offset = 0x00003, size = 0x20000, crc = 0xd0fcd4b5, load = "byte64" },
+  { name = "ff_24.5e", region = "gfx", offset = 0x00004, size = 0x20000, crc = 0xa1ab607a, load = "byte64" },
+  { name = "ff_17.5c", region = "gfx", offset = 0x00005, size = 0x20000, crc = 0x2dc18cf4, load = "byte64" },
+  { name = "ff_38.8h", region = "gfx", offset = 0x00006, size = 0x20000, crc = 0x6535a57f, load = "byte64" },
+  { name = "ff_32.8f", region = "gfx", offset = 0x00007, size = 0x20000, crc = 0xc8bc4a57, load = "byte64" },
+  { name = "ff_10.5b", region = "gfx", offset = 0x100000, size = 0x20000, crc = 0x624a924a, load = "byte64" },
+  { name = "ff_02.5a", region = "gfx", offset = 0x100001, size = 0x20000, crc = 0x5d91f694, load = "byte64" },
+  { name = "ff_14.10b", region = "gfx", offset = 0x100002, size = 0x20000, crc = 0x0a2e9101, load = "byte64" },
+  { name = "ff_06.10a", region = "gfx", offset = 0x100003, size = 0x20000, crc = 0x1c18f042, load = "byte64" },
+  { name = "ff_25.7e", region = "gfx", offset = 0x100004, size = 0x20000, crc = 0x6e8181ea, load = "byte64" },
+  { name = "ff_18.7c", region = "gfx", offset = 0x100005, size = 0x20000, crc = 0xb19ede59, load = "byte64" },
+  { name = "ff_39.9h", region = "gfx", offset = 0x100006, size = 0x20000, crc = 0x9416b477, load = "byte64" },
+  { name = "ff_33.9f", region = "gfx", offset = 0x100007, size = 0x20000, crc = 0x7369fa07, load = "byte64" },
+  { name = "ff_23.13b", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xb8367eb5 },
+  { name = "ffj_30.12e", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x375c66e7 },
+  { name = "ffj_31.13e", region = "oki", offset = 0x20000, size = 0x20000, crc = 0x1ef137f9 },
+]
+
+[[game]]
+name = "ffightj4"
+title = "Final Fight (Japan 900613)"
+board = "capcom-cps1"
+files = [
+  { name = "ff_36.12f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xed988977, load = "byte16" },
+  { name = "ffj_42.12h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x07bf1c21, load = "byte16" },
+  { name = "ff_37.13f", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0xdba5a476, load = "byte16" },
+  { name = "ffj_43.13h", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0xfbeca028, load = "byte16" },
+  { name = "ff_34.10f", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0x0c8dc3fc, load = "byte16" },
+  { name = "ffj_40.10h", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0x8075bab9, load = "byte16" },
+  { name = "ff_35.11f", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0x4a934121, load = "byte16" },
+  { name = "ffj_41.11h", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0x2af68154, load = "byte16" },
+  { name = "ff_09.4b", region = "gfx", offset = 0x00000, size = 0x20000, crc = 0x5b116d0d, load = "byte64" },
+  { name = "ff_01.4a", region = "gfx", offset = 0x00001, size = 0x20000, crc = 0x815b1797, load = "byte64" },
+  { name = "ff_13.9b", region = "gfx", offset = 0x00002, size = 0x20000, crc = 0x8721a7da, load = "byte64" },
+  { name = "ff_05.9a", region = "gfx", offset = 0x00003, size = 0x20000, crc = 0xd0fcd4b5, load = "byte64" },
+  { name = "ff_24.5e", region = "gfx", offset = 0x00004, size = 0x20000, crc = 0xa1ab607a, load = "byte64" },
+  { name = "ff_17.5c", region = "gfx", offset = 0x00005, size = 0x20000, crc = 0x2dc18cf4, load = "byte64" },
+  { name = "ffj_38.8h", region = "gfx", offset = 0x00006, size = 0x20000, crc = 0x6535a57f, load = "byte64" },
+  { name = "ff_32.8f", region = "gfx", offset = 0x00007, size = 0x20000, crc = 0xc8bc4a57, load = "byte64" },
+  { name = "ff_10.5b", region = "gfx", offset = 0x100000, size = 0x20000, crc = 0x624a924a, load = "byte64" },
+  { name = "ff_02.5a", region = "gfx", offset = 0x100001, size = 0x20000, crc = 0x5d91f694, load = "byte64" },
+  { name = "ff_14.10b", region = "gfx", offset = 0x100002, size = 0x20000, crc = 0x0a2e9101, load = "byte64" },
+  { name = "ff_06.10a", region = "gfx", offset = 0x100003, size = 0x20000, crc = 0x1c18f042, load = "byte64" },
+  { name = "ff_25.7e", region = "gfx", offset = 0x100004, size = 0x20000, crc = 0x6e8181ea, load = "byte64" },
+  { name = "ff_18.7c", region = "gfx", offset = 0x100005, size = 0x20000, crc = 0xb19ede59, load = "byte64" },
+  { name = "ffj_39.9h", region = "gfx", offset = 0x100006, size = 0x20000, crc = 0x9416b477, load = "byte64" },
+  { name = "ff_33.9f", region = "gfx", offset = 0x100007, size = 0x20000, crc = 0x7369fa07, load = "byte64" },
+  { name = "ff_23.13b", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xb8367eb5 },
+  { name = "ff_30.12c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x375c66e7 },
+  { name = "ff_31.13c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0x1ef137f9 },
+]
