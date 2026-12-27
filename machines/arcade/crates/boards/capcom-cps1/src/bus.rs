@@ -158,6 +158,16 @@ impl Bus {
         }
     }
 
+    pub(crate) fn poke(&mut self, addr: u32, value: u8) -> bool {
+        if !matches!(addr, 0x90_0000..=0x92_FFFF | 0xFF_0000..=0xFF_FFFF) {
+            return false;
+        }
+        let shift = if addr & 1 == 0 { 8 } else { 0 };
+        self.put(addr, u16::from(value) << shift, 0x00FF << shift);
+        // the last 64 KB of the video RAM's window have no memory behind them
+        self.word(addr).to_be_bytes()[(addr & 1) as usize] == value
+    }
+
     /// Writes the bytes `mask` selects of the word at an even address.
     fn put(&mut self, addr: u32, value: u16, mask: u16) {
         let at = addr as usize & !1;

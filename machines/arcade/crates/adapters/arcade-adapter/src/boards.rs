@@ -45,6 +45,12 @@ pub(crate) trait Board: Send {
     fn pc(&self) -> u64;
     /// A byte of the main CPU's address space, without side effects.
     fn peek(&self, address: u64) -> u8;
+    /// Sets a register of the main CPU; "PC" goes on from that address.
+    #[cfg(feature = "debug")]
+    fn set_register(&mut self, name: &str, value: u64) -> Result<(), String>;
+    /// Writes a byte of the main CPU's RAM; `false` where there is none.
+    #[cfg(feature = "debug")]
+    fn poke(&mut self, address: u64, value: u8) -> bool;
     /// A byte of the sound CPU's address space, without side effects.
     #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     fn audio_peek(&self, address: u64) -> u8;
@@ -196,6 +202,14 @@ impl Board for Capcom1942 {
     fn peek(&self, address: u64) -> u8 {
         Capcom1942::peek(self, address as u16)
     }
+    #[cfg(feature = "debug")]
+    fn set_register(&mut self, name: &str, value: u64) -> Result<(), String> {
+        self.cpu.set_register(name, value)
+    }
+    #[cfg(feature = "debug")]
+    fn poke(&mut self, address: u64, value: u8) -> bool {
+        u16::try_from(address).is_ok_and(|a| Capcom1942::poke(self, a, value))
+    }
     fn audio_peek(&self, address: u64) -> u8 {
         Capcom1942::audio_peek(self, address as u16)
     }
@@ -338,6 +352,44 @@ impl Board for Cps1 {
     }
     fn peek(&self, address: u64) -> u8 {
         Cps1::peek(self, address as u32)
+    }
+    #[cfg(feature = "debug")]
+    fn set_register(&mut self, name: &str, value: u64) -> Result<(), String> {
+        let name = name.trim().to_ascii_uppercase();
+        let long =
+            u32::try_from(value).map_err(|_| format!("value out of range for register {name}"))?;
+        let number = |prefix: char| name.strip_prefix(prefix)?.parse::<usize>().ok();
+        let c = &mut self.cpu;
+        match (name.as_str(), number('D'), number('A')) {
+            ("PC", ..) => {
+                if long & 1 != 0 || long > 0xFF_FFFF {
+                    return Err(format!("the 68000 cannot run from ${long:X}"));
+                }
+                // the two words at the program counter are already fetched when an instruction starts
+                let word =
+                    |a: u32| u16::from_be_bytes([Cps1::peek(self, a), Cps1::peek(self, a + 1)]);
+                let queue = [word(long), word((long + 2) & 0xFF_FFFF)];
+                self.cpu.pc = long;
+                self.cpu.set_prefetch(queue);
+            }
+            ("SR", ..) => c.set_sr(
+                u16::try_from(long)
+                    .map_err(|_| "value out of range for register SR".to_string())?,
+            ),
+            ("USP", ..) => c.usp = long,
+            ("SSP", ..) => c.ssp = long,
+            // A7 is the stack pointer of the mode the CPU is in
+            ("A7", ..) if c.sr() & 0x2000 != 0 => c.ssp = long,
+            ("A7", ..) => c.usp = long,
+            (_, Some(n @ 0..8), _) => c.d[n] = long,
+            (_, _, Some(n @ 0..7)) => c.a[n] = long,
+            _ => return Err(format!("the 68000 has no register {name}")),
+        }
+        Ok(())
+    }
+    #[cfg(feature = "debug")]
+    fn poke(&mut self, address: u64, value: u8) -> bool {
+        u32::try_from(address).is_ok_and(|a| Cps1::poke(self, a, value))
     }
     fn audio_peek(&self, address: u64) -> u8 {
         Cps1::audio_peek(self, address as u16)

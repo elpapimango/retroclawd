@@ -260,6 +260,16 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     })
 }
 
+/// Writes `bytes` into the main CPU's RAM from `address` and counts those that had RAM to go to.
+#[cfg(feature = "debug")]
+fn poke(record: &mut InstanceRecord, address: u64, bytes: &[u8]) -> usize {
+    bytes
+        .iter()
+        .enumerate()
+        .filter(|&(i, &byte)| record.machine.poke(address.wrapping_add(i as u64), byte))
+        .count()
+}
+
 #[cfg(feature = "debug")]
 fn read_space(record: &InstanceRecord, space: &str, address: u64) -> Result<u8, String> {
     match space {
@@ -316,6 +326,28 @@ fn handle_debug_command(
         }
         DebugCommand::ListBreakpoints => Ok(DebugResponse::Breakpoints(record.breakpoints.clone())),
         DebugCommand::GetRegisters => Ok(DebugResponse::Registers(record.machine.main_registers())),
+        DebugCommand::SetRegister { name, value } => {
+            record.machine.set_register(&name, value)?;
+            Ok(DebugResponse::Ack)
+        }
+        DebugCommand::WriteMemory {
+            address,
+            bytes,
+            space,
+        } => match space.as_deref() {
+            None | Some("main") => {
+                let written = poke(record, address, &bytes);
+                if written < bytes.len() {
+                    Err(format!(
+                        "only {written} of {} bytes are in RAM",
+                        bytes.len()
+                    ))
+                } else {
+                    Ok(DebugResponse::Ack)
+                }
+            }
+            Some(other) => Err(format!("memory space \"{other}\" cannot be written")),
+        },
         DebugCommand::GetDisassembly { start, lines } => Ok(disassembly(
             start.unwrap_or_else(|| record.machine.pc()),
             lines,
@@ -403,6 +435,16 @@ fn handle_machine_command(
         }
         MachineCommand::IsHalted => Ok(MachineResponse::Halted(false)),
         MachineCommand::GetPc => Ok(MachineResponse::Pc(record.machine.pc())),
+        #[cfg(feature = "debug")]
+        MachineCommand::SetPc { address } => {
+            record.machine.set_register("PC", address)?;
+            Ok(MachineResponse::Ack)
+        }
+        #[cfg(feature = "debug")]
+        MachineCommand::LoadBytes { address, bytes } => Ok(MachineResponse::BytesWritten(poke(
+            record, address, &bytes,
+        )
+            as u32)),
         MachineCommand::ReadMemory { address, len, .. } => Ok(MachineResponse::Memory(
             (0..u64::from(len))
                 .map(|i| record.machine.peek(address.wrapping_add(i)))
@@ -716,5 +758,69 @@ mod tests {
             .err()
             .unwrap();
         assert!(err.contains("pac-man"), "{err}");
+    }
+
+    #[cfg(feature = "debug")]
+    #[test]
+    fn a_debugger_writes_registers_and_memory_on_both_boards() {
+        let value = |r: &mut InstanceRecord, name: &str| {
+            let registers = r.machine.main_registers().registers;
+            registers.iter().find(|f| f.name == name).unwrap().value
+        };
+        let set = |r: &mut InstanceRecord, name: &str, value| {
+            handle_debug_command(
+                r,
+                DebugCommand::SetRegister {
+                    name: name.to_string(),
+                    value,
+                },
+            )
+        };
+        let poke = |r: &mut InstanceRecord, address, bytes: &[u8]| {
+            handle_machine_command(
+                r,
+                MachineCommand::LoadBytes {
+                    address,
+                    bytes: bytes.to_vec(),
+                },
+            )
+        };
+        let willow = InstanceRecord::new(game("willow"), cps1_regions(), "").unwrap();
+        for (mut r, ram, register, byte) in [
+            (record("1942"), 0xE000, "HL", 0x34),
+            (willow, 0xFF_0001, "d3", 0x34),
+        ] {
+            handle_machine_command(&mut r, MachineCommand::SetPc { address: 0x100 }).unwrap();
+            assert_eq!(r.machine.pc(), 0x100);
+            set(&mut r, register, 0x34).unwrap();
+            assert_eq!(value(&mut r, &register.to_ascii_uppercase()), 0x34);
+            assert!(set(&mut r, "nonsense", 1).is_err());
+            assert!(matches!(
+                poke(&mut r, ram, &[byte, byte]),
+                Ok(MachineResponse::BytesWritten(2))
+            ));
+            assert_eq!(r.machine.peek(ram + 1), byte);
+            // the program ROM stays as it is
+            assert!(matches!(
+                poke(&mut r, 0, &[byte]),
+                Ok(MachineResponse::BytesWritten(0))
+            ));
+            assert_eq!(r.machine.peek(0), 0);
+        }
+    }
+
+    #[cfg(feature = "debug")]
+    #[test]
+    fn a_68000_continues_from_the_program_counter_a_debugger_sets() {
+        let mut regions = cps1_regions();
+        // moveq #5,d1 at $100
+        let rom = &mut regions.get_mut("maincpu").unwrap();
+        rom[0x100..0x102].copy_from_slice(&[0x72, 0x05]);
+        let mut r = InstanceRecord::new(game("willow"), regions, "").unwrap();
+        assert!(handle_machine_command(&mut r, MachineCommand::SetPc { address: 0x101 }).is_err());
+        handle_machine_command(&mut r, MachineCommand::SetPc { address: 0x100 }).unwrap();
+        r.machine.step();
+        let registers = r.machine.main_registers().registers;
+        assert_eq!(registers.iter().find(|f| f.name == "D1").unwrap().value, 5);
     }
 }

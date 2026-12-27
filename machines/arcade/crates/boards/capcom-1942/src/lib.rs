@@ -110,6 +110,12 @@ impl Capcom1942 {
         self.bus.peek(addr)
     }
 
+    /// Writes a byte of video, sprite or work RAM for a debugger; `false` anywhere else, where a write would be lost or
+    /// would drive the hardware.
+    pub fn poke(&mut self, addr: u16, value: u8) -> bool {
+        self.bus.poke(addr, value)
+    }
+
     /// A byte of the sound CPU's address space, without side effects.
     pub fn audio_peek(&self, addr: u16) -> u8 {
         self.sound.peek(addr)
