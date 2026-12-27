@@ -605,7 +605,8 @@ Buttons are named by position: bottom, right, left and top face button, shoulder
 | C128 | numeric * Restore, Insert Alt, End 40/80 Display (Page Up Help, Page Down Line Feed, Scroll Lock No Scroll) |
 | SC-3000 | left and right Alt the pad's two buttons, End Reset, numeric 8 4 6 2 the cursor keys, F1 Func, F2 Graph, F3 Eng, F4 pi |
 
-The end of `retroclawd.example.toml` lists all of it, machine by machine, ready to be edited in your own `retroclawd.toml`. A hotkey
+`retroclawd.example.toml` lists every setting with its default, then each machine's options, keys and pad buttons (`[machines.<id>.pads.1]`
+is pad 1), sorted by machine id; copy what you want to change into your own `retroclawd.toml`. A test writes that file from the code. A hotkey
 set on one of these keys wins.
 
 `rcd <machine> --list-keys` prints what each button does. When a pad is plugged in the program prints its slot and name

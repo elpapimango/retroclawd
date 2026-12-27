@@ -6,6 +6,8 @@ mod audio_core;
 pub(crate) mod autorun;
 pub(crate) mod bezel;
 mod controllers;
+#[cfg(all(test, feature = "all-machines", not(feature = "debug")))]
+mod example_config;
 mod fold;
 pub(crate) mod hotkeys;
 mod key_names;

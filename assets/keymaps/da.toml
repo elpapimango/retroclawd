@@ -5,9 +5,24 @@
 # Spectrum and the C64 cover the whole punctuation row, the CPC `, . /`, the ZX81 letters, digits and space). A
 # character a machine has no key for falls back to the physical key. Here: ae, o-slash and a-ring type their plain letters; < > sits on the extra ISO key.
 #
-# Use it by name: `retroclawd <machine> --keymap da` or `[input] keymap = "da"` (a file of that name next to
-# retroclawd.toml wins over this shipped one). Add your own `[keys]` / `[machines.<id>.keys]` underneath in
-# retroclawd.toml.
+# HOW TO USE IT (it is built into the program, you need no copy of this file)
+#   one run:        rcd <machine> --keymap da
+#   always:         in retroclawd.toml      [input]
+#                                           keymap = "da"
+#   one machine:    in retroclawd.toml      [machines.sinclair-zx-spectrum.input]
+#                                           keymap = "da"
+#   your own:       copy this file next to your retroclawd.toml, edit it and name it: keymap = "my-keys.toml".
+#                   A copy that keeps the name da.toml is used in place of the built-in one.
+#
+# HOW IT WORKS
+#   layout = "symbolic":    the character a key types picks the machine key.
+#   layout = "positional":  a key is the machine key at the same physical place.
+#   A line `host key = "machine key"` binds one key and beats the layout. Under [keys] it is for every machine,
+#   under [machines.<id>.keys] for one.
+#     host key      a QMK keycode (KC_A, KC_SLSH, ...), or a chord such as "shift+KC_2"
+#                   (list: https://docs.qmk.fm/keycodes_basic)
+#     machine key   a name from `rcd <machine> --list-keys`; a list ["ShiftLeft", "Quote"] presses both; "none" does nothing
+#   Later wins: keymap files named in [input], then [keys] and [machines.<id>.keys] of retroclawd.toml, then --keymap.
 
 layout = "symbolic"
 
