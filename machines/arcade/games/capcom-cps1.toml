@@ -519,3 +519,1120 @@ files = [
   { name = "ff_30.12c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x375c66e7 },
   { name = "ff_31.13c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0x1ef137f9 },
 ]
+
+[[game]]
+name = "sf2"
+title = "Street Fighter II: The World Warrior (World 910522)"
+board = "capcom-cps1"
+files = [
+  { name = "sf2e_30g.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xfe39ee33, load = "byte16" },
+  { name = "sf2e_37g.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xfb92cd74, load = "byte16" },
+  { name = "sf2e_31g.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0x69a0a301, load = "byte16" },
+  { name = "sf2e_38g.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x5e22db70, load = "byte16" },
+  { name = "sf2e_28g.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0x8bf9f1e5, load = "byte16" },
+  { name = "sf2e_35g.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0x626ef934, load = "byte16" },
+  { name = "sf2_29b.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xbb4af315, load = "byte16" },
+  { name = "sf2_36b.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xc02a13eb, load = "byte16" },
+  { name = "sf2-5m.4a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2-7m.6a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2-6m.4c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2-8m.6c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2-2m.3c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2-4m.5c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2-13m.4d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2-15m.6d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2-9m.3d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2-11m.5d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2_9.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2ea"
+title = "Street Fighter II: The World Warrior (World 910204)"
+board = "capcom-cps1"
+files = [
+  { name = "sf2e_30a.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xbc02c14c, load = "byte16" },
+  { name = "sf2e_37a.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x1c1266b3, load = "byte16" },
+  { name = "sf2e_31a.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0x8b8221e6, load = "byte16" },
+  { name = "sf2e_38a.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x2d42d82a, load = "byte16" },
+  { name = "sf2_28a.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0x852e10ec, load = "byte16" },
+  { name = "sf2_35a.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0x3b075de1, load = "byte16" },
+  { name = "sf2_29.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xfdd0b5c1, load = "byte16" },
+  { name = "sf2_36.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xdb66b127, load = "byte16" },
+  { name = "sf2-5m.4a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2-7m.6a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2-6m.4c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2-8m.6c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2-2m.3c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2-4m.5c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2-13m.4d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2-15m.6d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2-9m.3d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2-11m.5d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2_9.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2eb"
+title = "Street Fighter II: The World Warrior (World 910214)"
+board = "capcom-cps1"
+files = [
+  { name = "sf2e_30b.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x57bd7051, load = "byte16" },
+  { name = "sf2e_37b.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x62691cdd, load = "byte16" },
+  { name = "sf2e_31b.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0xa673143d, load = "byte16" },
+  { name = "sf2e_38b.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x4c2ccef7, load = "byte16" },
+  { name = "sf2_28b.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0x4009955e, load = "byte16" },
+  { name = "sf2_35b.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0x8c1f3994, load = "byte16" },
+  { name = "sf2_29b.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xbb4af315, load = "byte16" },
+  { name = "sf2_36b.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xc02a13eb, load = "byte16" },
+  { name = "sf2-5m.4a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2-7m.6a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2-6m.4c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2-8m.6c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2-2m.3c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2-4m.5c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2-13m.4d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2-15m.6d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2-9m.3d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2-11m.5d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2_9.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2ed"
+title = "Street Fighter II: The World Warrior (World 910318)"
+board = "capcom-cps1"
+files = [
+  { name = "sf2e_30d.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x4bb2657c, load = "byte16" },
+  { name = "sf2e_37d.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x102f4561, load = "byte16" },
+  { name = "sf2e_31d.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0xd57b67d7, load = "byte16" },
+  { name = "sf2e_38d.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x9c8916ef, load = "byte16" },
+  { name = "sf2e_28d.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0x175819d1, load = "byte16" },
+  { name = "sf2e_35d.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0x82060da4, load = "byte16" },
+  { name = "sf2_29b.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xbb4af315, load = "byte16" },
+  { name = "sf2_36b.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xc02a13eb, load = "byte16" },
+  { name = "sf2-5m.4a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2-7m.6a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2-6m.4c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2-8m.6c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2-2m.3c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2-4m.5c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2-13m.4d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2-15m.6d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2-9m.3d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2-11m.5d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2_9.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2ee"
+title = "Street Fighter II: The World Warrior (World 910228)"
+board = "capcom-cps1"
+files = [
+  { name = "sf2e_30e.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xf37cd088, load = "byte16" },
+  { name = "sf2e_37e.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xc39468e6, load = "byte16" },
+  { name = "sf2e_31e.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0x7c4771b4, load = "byte16" },
+  { name = "sf2e_38e.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0xa4bd0cd9, load = "byte16" },
+  { name = "sf2e_28e.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0xe3b95625, load = "byte16" },
+  { name = "sf2e_35e.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0x3648769a, load = "byte16" },
+  { name = "sf2_29b.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xbb4af315, load = "byte16" },
+  { name = "sf2_36b.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xc02a13eb, load = "byte16" },
+  { name = "sf2-5m.4a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2-7m.6a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2-6m.4c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2-8m.6c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2-2m.3c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2-4m.5c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2-13m.4d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2-15m.6d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2-9m.3d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2-11m.5d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2_9.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2ef"
+title = "Street Fighter II: The World Warrior (World 910411)"
+board = "capcom-cps1"
+files = [
+  { name = "sf2e_30f.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xfe39ee33, load = "byte16" },
+  { name = "sf2e_37f.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xb58a741b, load = "byte16" },
+  { name = "sf2e_31f.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0x69a0a301, load = "byte16" },
+  { name = "sf2e_38f.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x1510e4e2, load = "byte16" },
+  { name = "sf2e_28f.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0xacd8175b, load = "byte16" },
+  { name = "sf2e_35f.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0xc0a80bd1, load = "byte16" },
+  { name = "sf2_29b.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xbb4af315, load = "byte16" },
+  { name = "sf2_36b.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xc02a13eb, load = "byte16" },
+  { name = "sf2-5m.4a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2-7m.6a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2-6m.4c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2-8m.6c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2-2m.3c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2-4m.5c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2-13m.4d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2-15m.6d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2-9m.3d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2-11m.5d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2_9.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2em"
+title = "Street Fighter II: The World Warrior (World 910129)"
+board = "capcom-cps1"
+files = [
+  { name = "sf2e_30.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x997bdac4, load = "byte16" },
+  { name = "sf2e_37.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xf11b3d64, load = "byte16" },
+  { name = "sf2e_31.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0x53e54744, load = "byte16" },
+  { name = "sf2e_38.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x5ff4dc81, load = "byte16" },
+  { name = "sf2_28.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0x55d88c35, load = "byte16" },
+  { name = "sf2_35.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0x4b964478, load = "byte16" },
+  { name = "sf2_29.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xfdd0b5c1, load = "byte16" },
+  { name = "sf2_36.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xdb66b127, load = "byte16" },
+  { name = "sf2-5m.4a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2-7m.6a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2-6m.4c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2-8m.6c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2-2m.3c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2-4m.5c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2-13m.4d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2-15m.6d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2-9m.3d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2-11m.5d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2_9.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2en"
+title = "Street Fighter II: The World Warrior (World 910204, conversion)"
+board = "capcom-cps1"
+files = [
+  { name = "epr-b-05.12f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xbc02c14c, load = "byte16" },
+  { name = "epr-b-09.12h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x1c1266b3, load = "byte16" },
+  { name = "epr-b-06.13f", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0x8b8221e6, load = "byte16" },
+  { name = "epr-b-10.13h", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x2d42d82a, load = "byte16" },
+  { name = "epr-b-03.10f", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0x852e10ec, load = "byte16" },
+  { name = "epr-b-07.10h", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0x3b075de1, load = "byte16" },
+  { name = "epr-b-04.11f", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xfdd0b5c1, load = "byte16" },
+  { name = "epr-b-08.11h", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xdb66b127, load = "byte16" },
+  { name = "epr-b-18.5e", region = "gfx", offset = 0x00000, size = 0x40000, crc = 0x88f3485a, load = "byte64" },
+  { name = "epr-b-13.5c", region = "gfx", offset = 0x00001, size = 0x40000, crc = 0x63d63e0c, load = "byte64" },
+  { name = "epr-b-24.8h", region = "gfx", offset = 0x00002, size = 0x40000, crc = 0x25ae23bc, load = "byte64" },
+  { name = "epr-b-23.8f", region = "gfx", offset = 0x00003, size = 0x40000, crc = 0xe5819676, load = "byte64" },
+  { name = "epr-b-07.4b", region = "gfx", offset = 0x00004, size = 0x40000, crc = 0x84afb959, load = "byte64" },
+  { name = "epr-b-01.4a", region = "gfx", offset = 0x00005, size = 0x40000, crc = 0xab21635d, load = "byte64" },
+  { name = "epr-b-10.9b", region = "gfx", offset = 0x00006, size = 0x40000, crc = 0x2ce56f9f, load = "byte64" },
+  { name = "epr-b-04.9a", region = "gfx", offset = 0x00007, size = 0x40000, crc = 0x0ad7fb2b, load = "byte64" },
+  { name = "epr-b-19.8e", region = "gfx", offset = 0x200000, size = 0x40000, crc = 0x031525cc, load = "byte64" },
+  { name = "epr-b-14.8c", region = "gfx", offset = 0x200001, size = 0x40000, crc = 0xc97046a5, load = "byte64" },
+  { name = "epr-b-21.10e", region = "gfx", offset = 0x200002, size = 0x40000, crc = 0xacbbdb09, load = "byte64" },
+  { name = "epr-b-16.10c", region = "gfx", offset = 0x200003, size = 0x40000, crc = 0xfa6f32d9, load = "byte64" },
+  { name = "epr-b-08.7b", region = "gfx", offset = 0x200004, size = 0x40000, crc = 0x14756473, load = "byte64" },
+  { name = "epr-b-02.7a", region = "gfx", offset = 0x200005, size = 0x40000, crc = 0xee3d878a, load = "byte64" },
+  { name = "epr-b-11.11b", region = "gfx", offset = 0x200006, size = 0x40000, crc = 0xdbbfd400, load = "byte64" },
+  { name = "epr-b-05.11a", region = "gfx", offset = 0x200007, size = 0x40000, crc = 0x37635e97, load = "byte64" },
+  { name = "epr-b-20.9e", region = "gfx", offset = 0x400000, size = 0x40000, crc = 0x27cae573, load = "byte64" },
+  { name = "epr-b-15.9c", region = "gfx", offset = 0x400001, size = 0x40000, crc = 0x14e46ab1, load = "byte64" },
+  { name = "epr-b-22.11e", region = "gfx", offset = 0x400002, size = 0x40000, crc = 0xf241f0c7, load = "byte64" },
+  { name = "epr-b-17.11c", region = "gfx", offset = 0x400003, size = 0x40000, crc = 0xf187086b, load = "byte64" },
+  { name = "epr-b-09.8b", region = "gfx", offset = 0x400004, size = 0x40000, crc = 0x4894aa8f, load = "byte64" },
+  { name = "epr-b-03.8a", region = "gfx", offset = 0x400005, size = 0x40000, crc = 0xe8877e9d, load = "byte64" },
+  { name = "epr-b-12.12b", region = "gfx", offset = 0x400006, size = 0x40000, crc = 0xc9d4ed76, load = "byte64" },
+  { name = "epr-b-06.12a", region = "gfx", offset = 0x400007, size = 0x40000, crc = 0x67dcc295, load = "byte64" },
+  { name = "27c512.13b", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "epr-b-01.12c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "epr-b-02.13c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2ua"
+title = "Street Fighter II: The World Warrior (USA 910206)"
+board = "capcom-cps1"
+files = [
+  { name = "sf2u_30a.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x08beb861, load = "byte16" },
+  { name = "sf2u_37a.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xb7638d69, load = "byte16" },
+  { name = "sf2u_31a.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0x0d5394e0, load = "byte16" },
+  { name = "sf2u_38a.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x42d6a79e, load = "byte16" },
+  { name = "sf2u_28a.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0x387a175c, load = "byte16" },
+  { name = "sf2u_35a.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0xa1a5adcc, load = "byte16" },
+  { name = "sf2_29b.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xbb4af315, load = "byte16" },
+  { name = "sf2_36b.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xc02a13eb, load = "byte16" },
+  { name = "sf2-5m.4a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2-7m.6a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2-6m.4c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2-8m.6c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2-2m.3c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2-4m.5c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2-13m.4d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2-15m.6d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2-9m.3d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2-11m.5d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2_9.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2ub"
+title = "Street Fighter II: The World Warrior (USA 910214)"
+board = "capcom-cps1"
+files = [
+  { name = "sf2u_30b.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x57bd7051, load = "byte16" },
+  { name = "sf2u_37b.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x4a54d479, load = "byte16" },
+  { name = "sf2u_31b.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0xa673143d, load = "byte16" },
+  { name = "sf2u_38b.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x4c2ccef7, load = "byte16" },
+  { name = "sf2u_28b.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0x4009955e, load = "byte16" },
+  { name = "sf2u_35b.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0x8c1f3994, load = "byte16" },
+  { name = "sf2_29b.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xbb4af315, load = "byte16" },
+  { name = "sf2_36b.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xc02a13eb, load = "byte16" },
+  { name = "sf2-5m.4a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2-7m.6a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2-6m.4c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2-8m.6c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2-2m.3c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2-4m.5c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2-13m.4d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2-15m.6d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2-9m.3d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2-11m.5d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2_9.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2uc"
+title = "Street Fighter II: The World Warrior (USA 910306)"
+board = "capcom-cps1"
+files = [
+  { name = "sf2u_30c.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x6cb59385, load = "byte16" },
+  { name = "sf2u_37c.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x32e2c278, load = "byte16" },
+  { name = "sf2u_31c.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0xc4fff4a9, load = "byte16" },
+  { name = "sf2u_38c.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x8210fc0e, load = "byte16" },
+  { name = "sf2u_28c.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0x6eddd5e8, load = "byte16" },
+  { name = "sf2u_35c.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0x6bcb404c, load = "byte16" },
+  { name = "sf2_29b.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xbb4af315, load = "byte16" },
+  { name = "sf2_36b.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xc02a13eb, load = "byte16" },
+  { name = "sf2-5m.4a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2-7m.6a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2-6m.4c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2-8m.6c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2-2m.3c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2-4m.5c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2-13m.4d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2-15m.6d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2-9m.3d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2-11m.5d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2_9.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2ud"
+title = "Street Fighter II: The World Warrior (USA 910318)"
+board = "capcom-cps1"
+files = [
+  { name = "sf2u_30d.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x4bb2657c, load = "byte16" },
+  { name = "sf2u_37d.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xb33b42f2, load = "byte16" },
+  { name = "sf2u_31d.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0xd57b67d7, load = "byte16" },
+  { name = "sf2u_38d.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x9c8916ef, load = "byte16" },
+  { name = "sf2u_28d.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0x175819d1, load = "byte16" },
+  { name = "sf2u_35d.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0x82060da4, load = "byte16" },
+  { name = "sf2_29b.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xbb4af315, load = "byte16" },
+  { name = "sf2_36b.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xc02a13eb, load = "byte16" },
+  { name = "sf2-5m.4a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2-7m.6a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2-6m.4c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2-8m.6c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2-2m.3c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2-4m.5c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2-13m.4d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2-15m.6d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2-9m.3d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2-11m.5d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2_9.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2ue"
+title = "Street Fighter II: The World Warrior (USA 910228)"
+board = "capcom-cps1"
+files = [
+  { name = "sf2u_30e.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xf37cd088, load = "byte16" },
+  { name = "sf2u_37e.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x6c61a513, load = "byte16" },
+  { name = "sf2u_31e.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0x7c4771b4, load = "byte16" },
+  { name = "sf2u_38e.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0xa4bd0cd9, load = "byte16" },
+  { name = "sf2u_28e.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0xe3b95625, load = "byte16" },
+  { name = "sf2u_35e.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0x3648769a, load = "byte16" },
+  { name = "sf2_29b.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xbb4af315, load = "byte16" },
+  { name = "sf2_36b.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xc02a13eb, load = "byte16" },
+  { name = "sf2-5m.4a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2-7m.6a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2-6m.4c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2-8m.6c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2-2m.3c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2-4m.5c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2-13m.4d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2-15m.6d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2-9m.3d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2-11m.5d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2_9.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2uf"
+title = "Street Fighter II: The World Warrior (USA 910411)"
+board = "capcom-cps1"
+files = [
+  { name = "sf2u_30f.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xfe39ee33, load = "byte16" },
+  { name = "sf2u_37f.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x169e7388, load = "byte16" },
+  { name = "sf2u_31f.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0x69a0a301, load = "byte16" },
+  { name = "sf2u_38f.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x1510e4e2, load = "byte16" },
+  { name = "sf2u_28f.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0xacd8175b, load = "byte16" },
+  { name = "sf2u_35f.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0xc0a80bd1, load = "byte16" },
+  { name = "sf2_29b.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xbb4af315, load = "byte16" },
+  { name = "sf2_36b.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xc02a13eb, load = "byte16" },
+  { name = "sf2-5m.4a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2-7m.6a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2-6m.4c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2-8m.6c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2-2m.3c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2-4m.5c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2-13m.4d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2-15m.6d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2-9m.3d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2-11m.5d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2_9.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2ug"
+title = "Street Fighter II: The World Warrior (USA 910522, Rev. G)"
+board = "capcom-cps1"
+files = [
+  { name = "sf2u_30g.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xfe39ee33, load = "byte16" },
+  { name = "sf2u_37g.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x5886cae7, load = "byte16" },
+  { name = "sf2u_31g.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0x69a0a301, load = "byte16" },
+  { name = "sf2u_38g.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x5e22db70, load = "byte16" },
+  { name = "sf2u_28g.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0x8bf9f1e5, load = "byte16" },
+  { name = "sf2u_35g.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0x626ef934, load = "byte16" },
+  { name = "sf2_29b.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xbb4af315, load = "byte16" },
+  { name = "sf2_36b.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xc02a13eb, load = "byte16" },
+  { name = "sf2-5m.4a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2-7m.6a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2-6m.4c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2-8m.6c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2-2m.3c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2-4m.5c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2-13m.4d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2-15m.6d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2-9m.3d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2-11m.5d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2_9.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2uh"
+title = "Street Fighter II: The World Warrior (USA 910522, Rev. H)"
+board = "capcom-cps1"
+files = [
+  { name = "sf2u_30h.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xfe39ee33, load = "byte16" },
+  { name = "sf2u_37h.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xe4dffbfe, load = "byte16" },
+  { name = "sf2u_31h.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0x69a0a301, load = "byte16" },
+  { name = "sf2u_38h.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0xa659f678, load = "byte16" },
+  { name = "sf2u_28h.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0x8a5c8ee0, load = "byte16" },
+  { name = "sf2u_35h.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0xc828fc4d, load = "byte16" },
+  { name = "sf2_29b.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xbb4af315, load = "byte16" },
+  { name = "sf2_36b.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xc02a13eb, load = "byte16" },
+  { name = "sf2-5m.4a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2-7m.6a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2-6m.4c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2-8m.6c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2-2m.3c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2-4m.5c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2-13m.4d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2-15m.6d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2-9m.3d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2-11m.5d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2_9.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2ui"
+title = "Street Fighter II: The World Warrior (USA 910522, Rev. I)"
+board = "capcom-cps1"
+files = [
+  { name = "sf2u_30i.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xfe39ee33, load = "byte16" },
+  { name = "sf2u_37i.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x9df707dd, load = "byte16" },
+  { name = "sf2u_31i.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0x69a0a301, load = "byte16" },
+  { name = "sf2u_38i.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x4cb46daf, load = "byte16" },
+  { name = "sf2u_28i.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0x1580be4c, load = "byte16" },
+  { name = "sf2u_35i.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0x1468d185, load = "byte16" },
+  { name = "sf2_29b.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xbb4af315, load = "byte16" },
+  { name = "sf2_36b.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xc02a13eb, load = "byte16" },
+  { name = "sf2-5m.4a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2-7m.6a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2-6m.4c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2-8m.6c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2-2m.3c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2-4m.5c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2-13m.4d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2-15m.6d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2-9m.3d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2-11m.5d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2_9.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2uk"
+title = "Street Fighter II: The World Warrior (USA 911101)"
+board = "capcom-cps1"
+files = [
+  { name = "sf2u_30k.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x8f66076c, load = "byte16" },
+  { name = "sf2u_37k.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x4e1f6a83, load = "byte16" },
+  { name = "sf2u_31k.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0xf9f89f60, load = "byte16" },
+  { name = "sf2u_38k.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x6ce0a85a, load = "byte16" },
+  { name = "sf2u_28k.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0x8e958f31, load = "byte16" },
+  { name = "sf2u_35k.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0xfce76fad, load = "byte16" },
+  { name = "sf2u_29a.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xbb4af315, load = "byte16" },
+  { name = "sf2u_36a.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xc02a13eb, load = "byte16" },
+  { name = "sf2-5m.4a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2-7m.6a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2-6m.4c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2-8m.6c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2-2m.3c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2-4m.5c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2-13m.4d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2-15m.6d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2-9m.3d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2-11m.5d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2_09.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2um"
+title = "Street Fighter II: The World Warrior (USA 920312)"
+board = "capcom-cps1"
+files = [
+  { name = "sf-2u_30m.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x34a1ce02, load = "byte16" },
+  { name = "sf-2u_37m.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x8cbff19c, load = "byte16" },
+  { name = "sf-2u_31m.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0x64ebc8d2, load = "byte16" },
+  { name = "sf-2u_38m.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x73847443, load = "byte16" },
+  { name = "sf-2u_28m.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0xeee2b426, load = "byte16" },
+  { name = "sf-2u_35m.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0xeca8b452, load = "byte16" },
+  { name = "sf-2u_29m.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xbb4af315, load = "byte16" },
+  { name = "sf-2u_36m.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xc02a13eb, load = "byte16" },
+  { name = "sf2-5m.4a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2-7m.6a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2-1m.3a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2-3m.5a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2-6m.4c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2-8m.6c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2-2m.3c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2-4m.5c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2-13m.4d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2-15m.6d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2-9m.3d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2-11m.5d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2_09.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2j"
+title = "Street Fighter II: The World Warrior (Japan 911210, CPS-B-13)"
+board = "capcom-cps1"
+files = [
+  { name = "sf2j30.bin", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x79022b31, load = "byte16" },
+  { name = "sf2j37.bin", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x516776ec, load = "byte16" },
+  { name = "sf2j31.bin", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0xfe15cb39, load = "byte16" },
+  { name = "sf2j38.bin", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x38614d70, load = "byte16" },
+  { name = "sf2j28.bin", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0xd283187a, load = "byte16" },
+  { name = "sf2j35.bin", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0xd28158e4, load = "byte16" },
+  { name = "sf2_29a.bin", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xbb4af315, load = "byte16" },
+  { name = "sf2_36a.bin", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xc02a13eb, load = "byte16" },
+  { name = "sf2_06.8a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2_08.10a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2_05.7a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2_07.9a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2_15.8c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2_17.10c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2_14.7c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2_16.9c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2_25.8d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2_27.10d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2_24.7d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2_26.9d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2_09.bin", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2_18.bin", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2_19.bin", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2j17"
+title = "Street Fighter II: The World Warrior (Japan 911210, CPS-B-17)"
+board = "capcom-cps1"
+files = [
+  { name = "sf2_30l.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x79022b31, load = "byte16" },
+  { name = "sf2j_37l.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x04ba20c7, load = "byte16" },
+  { name = "sf2_31l.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0xfe15cb39, load = "byte16" },
+  { name = "sf2_38l.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x65cb1883, load = "byte16" },
+  { name = "sf2_28l.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0xd283187a, load = "byte16" },
+  { name = "sf2_35l.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0xe3266622, load = "byte16" },
+  { name = "sf2_29l.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xbb4af315, load = "byte16" },
+  { name = "sf2_36l.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xc02a13eb, load = "byte16" },
+  { name = "sf2_06.8a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2_08.10a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2_05.7a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2_07.9a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2_15.8c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2_17.10c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2_14.7c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2_16.9c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2_25.8d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2_27.10d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2_24.7d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2_26.9d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2_09.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2ja"
+title = "Street Fighter II: The World Warrior (Japan 910214)"
+board = "capcom-cps1"
+files = [
+  { name = "sf2j_30a.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x57bd7051, load = "byte16" },
+  { name = "sf2j_37a.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x1e1f6844, load = "byte16" },
+  { name = "sf2j_31a.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0xa673143d, load = "byte16" },
+  { name = "sf2j_38a.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x4c2ccef7, load = "byte16" },
+  { name = "sf2j_28a.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0x4009955e, load = "byte16" },
+  { name = "sf2j_35a.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0x8c1f3994, load = "byte16" },
+  { name = "sf2j_29a.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xbb4af315, load = "byte16" },
+  { name = "sf2j_36a.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xc02a13eb, load = "byte16" },
+  { name = "sf2_06.8a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2_08.10a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2_05.7a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2_07.9a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2_15.8c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2_17.10c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2_14.7c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2_16.9c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2_25.8d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2_27.10d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2_24.7d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2_26.9d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2j_09.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2j_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2j_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2jc"
+title = "Street Fighter II: The World Warrior (Japan 910306)"
+board = "capcom-cps1"
+files = [
+  { name = "sf2j_30c.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x8add35ec, load = "byte16" },
+  { name = "sf2j_37c.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x0d74a256, load = "byte16" },
+  { name = "sf2j_31c.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0xc4fff4a9, load = "byte16" },
+  { name = "sf2j_38c.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x8210fc0e, load = "byte16" },
+  { name = "sf2j_28c.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0x6eddd5e8, load = "byte16" },
+  { name = "sf2j_35c.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0x6bcb404c, load = "byte16" },
+  { name = "sf2j_29a.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xbb4af315, load = "byte16" },
+  { name = "sf2j_36a.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xc02a13eb, load = "byte16" },
+  { name = "sf2_06.8a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2_08.10a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2_05.7a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2_07.9a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2_15.8c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2_17.10c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2_14.7c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2_16.9c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2_25.8d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2_27.10d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2_24.7d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2_26.9d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2_09.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2j_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2j_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2jf"
+title = "Street Fighter II: The World Warrior (Japan 910411)"
+board = "capcom-cps1"
+files = [
+  { name = "sf2j_30f.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xfe39ee33, load = "byte16" },
+  { name = "sf2j_37f.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xc1428cc6, load = "byte16" },
+  { name = "sf2j_31f.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0x69a0a301, load = "byte16" },
+  { name = "sf2j_38f.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x1510e4e2, load = "byte16" },
+  { name = "sf2j_28f.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0xacd8175b, load = "byte16" },
+  { name = "sf2j_35f.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0xc0a80bd1, load = "byte16" },
+  { name = "sf2j_29a.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xbb4af315, load = "byte16" },
+  { name = "sf2j_36a.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xc02a13eb, load = "byte16" },
+  { name = "sf2_06.8a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2_08.10a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2_05.7a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2_07.9a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2_15.8c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2_17.10c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2_14.7c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2_16.9c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2_25.8d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2_27.10d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2_24.7d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2_26.9d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2_09.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2jh"
+title = "Street Fighter II: The World Warrior (Japan 910522)"
+board = "capcom-cps1"
+files = [
+  { name = "sf2j_30h.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xfe39ee33, load = "byte16" },
+  { name = "sf2j_37h.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x330304b0, load = "byte16" },
+  { name = "sf2j_31h.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0x69a0a301, load = "byte16" },
+  { name = "sf2j_38h.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0xa659f678, load = "byte16" },
+  { name = "sf2j_28h.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0x8a5c8ee0, load = "byte16" },
+  { name = "sf2j_35h.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0xc828fc4d, load = "byte16" },
+  { name = "sf2j_29a.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xbb4af315, load = "byte16" },
+  { name = "sf2j_36a.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xc02a13eb, load = "byte16" },
+  { name = "sf2_06.8a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2_08.10a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2_05.7a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2_07.9a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2_15.8c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2_17.10c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2_14.7c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2_16.9c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2_25.8d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2_27.10d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2_24.7d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2_26.9d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2_09.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2jl"
+title = "Street Fighter II: The World Warrior (Japan 920312)"
+board = "capcom-cps1"
+files = [
+  { name = "sf-2_30l.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x34a1ce02, load = "byte16" },
+  { name = "sf-2_37l.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x5b630ed2, load = "byte16" },
+  { name = "sf-2_31l.12e", region = "maincpu", offset = 0x40000, size = 0x20000, crc = 0x64ebc8d2, load = "byte16" },
+  { name = "sf-2_38l.12f", region = "maincpu", offset = 0x40001, size = 0x20000, crc = 0x73847443, load = "byte16" },
+  { name = "sf-2_28l.9e", region = "maincpu", offset = 0x80000, size = 0x20000, crc = 0xeee2b426, load = "byte16" },
+  { name = "sf-2_35l.9f", region = "maincpu", offset = 0x80001, size = 0x20000, crc = 0xeca8b452, load = "byte16" },
+  { name = "sf2j_29a.10e", region = "maincpu", offset = 0xC0000, size = 0x20000, crc = 0xbb4af315, load = "byte16" },
+  { name = "sf2j_36a.10f", region = "maincpu", offset = 0xC0001, size = 0x20000, crc = 0xc02a13eb, load = "byte16" },
+  { name = "sf2_06.8a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x22c9cc8e, load = "word64" },
+  { name = "sf2_08.10a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x57213be8, load = "word64" },
+  { name = "sf2_05.7a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xba529b4f, load = "word64" },
+  { name = "sf2_07.9a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0x4b1b33a8, load = "word64" },
+  { name = "sf2_15.8c", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0x2c7e2229, load = "word64" },
+  { name = "sf2_17.10c", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xb5548f17, load = "word64" },
+  { name = "sf2_14.7c", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x14b84312, load = "word64" },
+  { name = "sf2_16.9c", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0x5e9cd89a, load = "word64" },
+  { name = "sf2_25.8d", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x994bfa58, load = "word64" },
+  { name = "sf2_27.10d", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x3e66ad9d, load = "word64" },
+  { name = "sf2_24.7d", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xc1befaa8, load = "word64" },
+  { name = "sf2_26.9d", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x0627c831, load = "word64" },
+  { name = "sf2j_09.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0xa4823a1b },
+  { name = "sf2j_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "sf2j_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2ce"
+title = "Street Fighter II': Champion Edition (World 920513)"
+board = "capcom-cps1"
+files = [
+  { name = "s92e_23b.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x0aaa1a3a, load = "swap16" },
+  { name = "s92_22b.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x2bbe15ed, load = "swap16" },
+  { name = "s92_21a.6f", region = "maincpu", offset = 0x100000, size = 0x80000, crc = 0x925a7877, load = "swap16" },
+  { name = "s92-1m.3a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x03b0d852, load = "word64" },
+  { name = "s92-3m.5a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x840289ec, load = "word64" },
+  { name = "s92-2m.4a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xcdb5f027, load = "word64" },
+  { name = "s92-4m.6a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0xe2799472, load = "word64" },
+  { name = "s92-5m.7a", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0xba8a2761, load = "word64" },
+  { name = "s92-7m.9a", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xe584bfb5, load = "word64" },
+  { name = "s92-6m.8a", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x21e3f87d, load = "word64" },
+  { name = "s92-8m.10a", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0xbefc47df, load = "word64" },
+  { name = "s92-10m.3c", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x960687d5, load = "word64" },
+  { name = "s92-12m.5c", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x978ecd18, load = "word64" },
+  { name = "s92-11m.4c", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xd6ec9a0a, load = "word64" },
+  { name = "s92-13m.6c", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0xed2c67f6, load = "word64" },
+  { name = "s92_09.11a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0x08f6b60e },
+  { name = "s92_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "s92_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2ceea"
+title = "Street Fighter II': Champion Edition (World 920313)"
+board = "capcom-cps1"
+files = [
+  { name = "s92e_23a.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x3f846b74, load = "swap16" },
+  { name = "s92_22a.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x99f1cca4, load = "swap16" },
+  { name = "s92_21a.6f", region = "maincpu", offset = 0x100000, size = 0x80000, crc = 0x925a7877, load = "swap16" },
+  { name = "s92-1m.3a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x03b0d852, load = "word64" },
+  { name = "s92-3m.5a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x840289ec, load = "word64" },
+  { name = "s92-2m.4a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xcdb5f027, load = "word64" },
+  { name = "s92-4m.6a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0xe2799472, load = "word64" },
+  { name = "s92-5m.7a", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0xba8a2761, load = "word64" },
+  { name = "s92-7m.9a", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xe584bfb5, load = "word64" },
+  { name = "s92-6m.8a", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x21e3f87d, load = "word64" },
+  { name = "s92-8m.10a", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0xbefc47df, load = "word64" },
+  { name = "s92-10m.3c", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x960687d5, load = "word64" },
+  { name = "s92-12m.5c", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x978ecd18, load = "word64" },
+  { name = "s92-11m.4c", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xd6ec9a0a, load = "word64" },
+  { name = "s92-13m.6c", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0xed2c67f6, load = "word64" },
+  { name = "s92_09.11a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0x08f6b60e },
+  { name = "s92_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "s92_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2ceec"
+title = "Street Fighter II': Champion Edition (World 920803)"
+board = "capcom-cps1"
+files = [
+  { name = "s92e_23c.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x994b408d, load = "swap16" },
+  { name = "s92_22c.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x5fd8630b, load = "swap16" },
+  { name = "s92_21a.6f", region = "maincpu", offset = 0x100000, size = 0x80000, crc = 0x925a7877, load = "swap16" },
+  { name = "s92-1m.3a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x03b0d852, load = "word64" },
+  { name = "s92-3m.5a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x840289ec, load = "word64" },
+  { name = "s92-2m.4a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xcdb5f027, load = "word64" },
+  { name = "s92-4m.6a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0xe2799472, load = "word64" },
+  { name = "s92-5m.7a", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0xba8a2761, load = "word64" },
+  { name = "s92-7m.9a", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xe584bfb5, load = "word64" },
+  { name = "s92-6m.8a", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x21e3f87d, load = "word64" },
+  { name = "s92-8m.10a", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0xbefc47df, load = "word64" },
+  { name = "s92-10m.3c", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x960687d5, load = "word64" },
+  { name = "s92-12m.5c", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x978ecd18, load = "word64" },
+  { name = "s92-11m.4c", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xd6ec9a0a, load = "word64" },
+  { name = "s92-13m.6c", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0xed2c67f6, load = "word64" },
+  { name = "s92_09.11a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0x08f6b60e },
+  { name = "s92_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "s92_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2ceua"
+title = "Street Fighter II': Champion Edition (USA 920313)"
+board = "capcom-cps1"
+files = [
+  { name = "s92u_23a.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xac44415b, load = "swap16" },
+  { name = "s92_22a.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x99f1cca4, load = "swap16" },
+  { name = "s92_21a.6f", region = "maincpu", offset = 0x100000, size = 0x80000, crc = 0x925a7877, load = "swap16" },
+  { name = "s92-1m.3a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x03b0d852, load = "word64" },
+  { name = "s92-3m.5a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x840289ec, load = "word64" },
+  { name = "s92-2m.4a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xcdb5f027, load = "word64" },
+  { name = "s92-4m.6a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0xe2799472, load = "word64" },
+  { name = "s92-5m.7a", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0xba8a2761, load = "word64" },
+  { name = "s92-7m.9a", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xe584bfb5, load = "word64" },
+  { name = "s92-6m.8a", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x21e3f87d, load = "word64" },
+  { name = "s92-8m.10a", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0xbefc47df, load = "word64" },
+  { name = "s92-10m.3c", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x960687d5, load = "word64" },
+  { name = "s92-12m.5c", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x978ecd18, load = "word64" },
+  { name = "s92-11m.4c", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xd6ec9a0a, load = "word64" },
+  { name = "s92-13m.6c", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0xed2c67f6, load = "word64" },
+  { name = "s92_09.11a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0x08f6b60e },
+  { name = "s92_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "s92_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2ceub"
+title = "Street Fighter II': Champion Edition (USA 920513)"
+board = "capcom-cps1"
+files = [
+  { name = "s92u_23b.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x996a3015, load = "swap16" },
+  { name = "s92_22b.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x2bbe15ed, load = "swap16" },
+  { name = "s92_21a.6f", region = "maincpu", offset = 0x100000, size = 0x80000, crc = 0x925a7877, load = "swap16" },
+  { name = "s92-1m.3a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x03b0d852, load = "word64" },
+  { name = "s92-3m.5a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x840289ec, load = "word64" },
+  { name = "s92-2m.4a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xcdb5f027, load = "word64" },
+  { name = "s92-4m.6a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0xe2799472, load = "word64" },
+  { name = "s92-5m.7a", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0xba8a2761, load = "word64" },
+  { name = "s92-7m.9a", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xe584bfb5, load = "word64" },
+  { name = "s92-6m.8a", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x21e3f87d, load = "word64" },
+  { name = "s92-8m.10a", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0xbefc47df, load = "word64" },
+  { name = "s92-10m.3c", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x960687d5, load = "word64" },
+  { name = "s92-12m.5c", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x978ecd18, load = "word64" },
+  { name = "s92-11m.4c", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xd6ec9a0a, load = "word64" },
+  { name = "s92-13m.6c", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0xed2c67f6, load = "word64" },
+  { name = "s92_09.11a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0x08f6b60e },
+  { name = "s92_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "s92_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2ceuc"
+title = "Street Fighter II': Champion Edition (USA 920803)"
+board = "capcom-cps1"
+files = [
+  { name = "s92u_23c.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x0a8b6aa2, load = "swap16" },
+  { name = "s92_22c.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x5fd8630b, load = "swap16" },
+  { name = "s92_21a.6f", region = "maincpu", offset = 0x100000, size = 0x80000, crc = 0x925a7877, load = "swap16" },
+  { name = "s92-1m.3a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x03b0d852, load = "word64" },
+  { name = "s92-3m.5a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x840289ec, load = "word64" },
+  { name = "s92-2m.4a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xcdb5f027, load = "word64" },
+  { name = "s92-4m.6a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0xe2799472, load = "word64" },
+  { name = "s92-5m.7a", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0xba8a2761, load = "word64" },
+  { name = "s92-7m.9a", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xe584bfb5, load = "word64" },
+  { name = "s92-6m.8a", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x21e3f87d, load = "word64" },
+  { name = "s92-8m.10a", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0xbefc47df, load = "word64" },
+  { name = "s92-10m.3c", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x960687d5, load = "word64" },
+  { name = "s92-12m.5c", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x978ecd18, load = "word64" },
+  { name = "s92-11m.4c", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xd6ec9a0a, load = "word64" },
+  { name = "s92-13m.6c", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0xed2c67f6, load = "word64" },
+  { name = "s92_09.11a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0x08f6b60e },
+  { name = "s92_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "s92_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2cet"
+title = "Street Fighter II': Champion Edition (Taiwan 920313)"
+board = "capcom-cps1"
+files = [
+  { name = "s92t_23a.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xd7c28ade, load = "swap16" },
+  { name = "s92_22a.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x99f1cca4, load = "swap16" },
+  { name = "s92_21a.6f", region = "maincpu", offset = 0x100000, size = 0x80000, crc = 0x925a7877, load = "swap16" },
+  { name = "s92-1m.3a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x03b0d852, load = "word64" },
+  { name = "s92-3m.5a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x840289ec, load = "word64" },
+  { name = "s92-2m.4a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xcdb5f027, load = "word64" },
+  { name = "s92-4m.6a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0xe2799472, load = "word64" },
+  { name = "s92-5m.7a", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0xba8a2761, load = "word64" },
+  { name = "s92-7m.9a", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xe584bfb5, load = "word64" },
+  { name = "s92-6m.8a", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x21e3f87d, load = "word64" },
+  { name = "s92-8m.10a", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0xbefc47df, load = "word64" },
+  { name = "s92-10m.3c", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x960687d5, load = "word64" },
+  { name = "s92-12m.5c", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x978ecd18, load = "word64" },
+  { name = "s92-11m.4c", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xd6ec9a0a, load = "word64" },
+  { name = "s92-13m.6c", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0xed2c67f6, load = "word64" },
+  { name = "s92_09.11a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0x08f6b60e },
+  { name = "s92_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "s92_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2ceja"
+title = "Street Fighter II': Champion Edition (Japan 920322)"
+board = "capcom-cps1"
+files = [
+  { name = "s92j_23a.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x4f42bb5a, load = "swap16" },
+  { name = "s92j_22a.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xc4f64bcd, load = "swap16" },
+  { name = "s92_21a.6f", region = "maincpu", offset = 0x100000, size = 0x80000, crc = 0x925a7877, load = "swap16" },
+  { name = "s92_01.3a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x03b0d852, load = "word64" },
+  { name = "s92_02.4a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x840289ec, load = "word64" },
+  { name = "s92_03.5a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xcdb5f027, load = "word64" },
+  { name = "s92_04.6a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0xe2799472, load = "word64" },
+  { name = "s92_05.7a", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0xba8a2761, load = "word64" },
+  { name = "s92_06.8a", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xe584bfb5, load = "word64" },
+  { name = "s92_07.9a", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x21e3f87d, load = "word64" },
+  { name = "s92_08.10a", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0xbefc47df, load = "word64" },
+  { name = "s92_10.3c", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x960687d5, load = "word64" },
+  { name = "s92_11.4c", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x978ecd18, load = "word64" },
+  { name = "s92_12.5c", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xd6ec9a0a, load = "word64" },
+  { name = "s92_13.6c", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0xed2c67f6, load = "word64" },
+  { name = "s92_09.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0x08f6b60e },
+  { name = "s92_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "s92_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2cejb"
+title = "Street Fighter II': Champion Edition (Japan 920513)"
+board = "capcom-cps1"
+files = [
+  { name = "s92j_23b.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x140876c5, load = "swap16" },
+  { name = "s92j_22b.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x2fbb3bfe, load = "swap16" },
+  { name = "s92_21a.6f", region = "maincpu", offset = 0x100000, size = 0x80000, crc = 0x925a7877, load = "swap16" },
+  { name = "s92_01.3a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x03b0d852, load = "word64" },
+  { name = "s92_02.4a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x840289ec, load = "word64" },
+  { name = "s92_03.5a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xcdb5f027, load = "word64" },
+  { name = "s92_04.6a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0xe2799472, load = "word64" },
+  { name = "s92_05.7a", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0xba8a2761, load = "word64" },
+  { name = "s92_06.8a", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xe584bfb5, load = "word64" },
+  { name = "s92_07.9a", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x21e3f87d, load = "word64" },
+  { name = "s92_08.10a", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0xbefc47df, load = "word64" },
+  { name = "s92_10.3c", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x960687d5, load = "word64" },
+  { name = "s92_11.4c", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x978ecd18, load = "word64" },
+  { name = "s92_12.5c", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xd6ec9a0a, load = "word64" },
+  { name = "s92_13.6c", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0xed2c67f6, load = "word64" },
+  { name = "s92_09.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0x08f6b60e },
+  { name = "s92_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "s92_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2cejc"
+title = "Street Fighter II': Champion Edition (Japan 920803)"
+board = "capcom-cps1"
+files = [
+  { name = "s92j_23c.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xf0120635, load = "swap16" },
+  { name = "s92j_22c.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x8c0b2ed6, load = "swap16" },
+  { name = "s92j_21a.6f", region = "maincpu", offset = 0x100000, size = 0x80000, crc = 0x925a7877, load = "swap16" },
+  { name = "s92_01.3a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x03b0d852, load = "word64" },
+  { name = "s92_02.4a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x840289ec, load = "word64" },
+  { name = "s92_03.5a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xcdb5f027, load = "word64" },
+  { name = "s92_04.6a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0xe2799472, load = "word64" },
+  { name = "s92_05.7a", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0xba8a2761, load = "word64" },
+  { name = "s92_06.8a", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xe584bfb5, load = "word64" },
+  { name = "s92_07.9a", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x21e3f87d, load = "word64" },
+  { name = "s92_08.10a", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0xbefc47df, load = "word64" },
+  { name = "s92_10.3c", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x960687d5, load = "word64" },
+  { name = "s92_11.4c", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x978ecd18, load = "word64" },
+  { name = "s92_12.5c", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xd6ec9a0a, load = "word64" },
+  { name = "s92_13.6c", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0xed2c67f6, load = "word64" },
+  { name = "s92_09.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0x08f6b60e },
+  { name = "s92_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "s92_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2hf"
+title = "Street Fighter II': Hyper Fighting (World 921209)"
+board = "capcom-cps1"
+files = [
+  { name = "s2te_23.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x2dd72514, load = "swap16" },
+  { name = "s2te_22.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xaea6e035, load = "swap16" },
+  { name = "s2te_21.6f", region = "maincpu", offset = 0x100000, size = 0x80000, crc = 0xfd200288, load = "swap16" },
+  { name = "s92-1m.3a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x03b0d852, load = "word64" },
+  { name = "s92-3m.5a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x840289ec, load = "word64" },
+  { name = "s92-2m.4a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xcdb5f027, load = "word64" },
+  { name = "s92-4m.6a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0xe2799472, load = "word64" },
+  { name = "s92-5m.7a", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0xba8a2761, load = "word64" },
+  { name = "s92-7m.9a", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xe584bfb5, load = "word64" },
+  { name = "s92-6m.8a", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x21e3f87d, load = "word64" },
+  { name = "s92-8m.10a", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0xbefc47df, load = "word64" },
+  { name = "s92-10m.3c", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x960687d5, load = "word64" },
+  { name = "s92-12m.5c", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x978ecd18, load = "word64" },
+  { name = "s92-11m.4c", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xd6ec9a0a, load = "word64" },
+  { name = "s92-13m.6c", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0xed2c67f6, load = "word64" },
+  { name = "s92_09.11a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0x08f6b60e },
+  { name = "s92_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "s92_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2hfu"
+title = "Street Fighter II': Hyper Fighting (USA 921209)"
+board = "capcom-cps1"
+files = [
+  { name = "s2tu_23.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x89a1fc38, load = "swap16" },
+  { name = "s2tu_22.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xaea6e035, load = "swap16" },
+  { name = "s2tu_21.6f", region = "maincpu", offset = 0x100000, size = 0x80000, crc = 0xfd200288, load = "swap16" },
+  { name = "s92-1m.3a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x03b0d852, load = "word64" },
+  { name = "s92-3m.5a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x840289ec, load = "word64" },
+  { name = "s92-2m.4a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xcdb5f027, load = "word64" },
+  { name = "s92-4m.6a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0xe2799472, load = "word64" },
+  { name = "s92-5m.7a", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0xba8a2761, load = "word64" },
+  { name = "s92-7m.9a", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xe584bfb5, load = "word64" },
+  { name = "s92-6m.8a", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x21e3f87d, load = "word64" },
+  { name = "s92-8m.10a", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0xbefc47df, load = "word64" },
+  { name = "s92-10m.3c", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x960687d5, load = "word64" },
+  { name = "s92-12m.5c", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x978ecd18, load = "word64" },
+  { name = "s92-11m.4c", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0xd6ec9a0a, load = "word64" },
+  { name = "s92-13m.6c", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0xed2c67f6, load = "word64" },
+  { name = "s92_09.11a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0x08f6b60e },
+  { name = "s92_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "s92_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]
+
+[[game]]
+name = "sf2hfj"
+title = "Street Fighter II' Turbo: Hyper Fighting (Japan 921209)"
+board = "capcom-cps1"
+files = [
+  { name = "s2tj_23.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xea73b4dc, load = "swap16" },
+  { name = "s2tj_22.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xaea6e035, load = "swap16" },
+  { name = "s2tj_21.6f", region = "maincpu", offset = 0x100000, size = 0x80000, crc = 0xfd200288, load = "swap16" },
+  { name = "s92_01.3a", region = "gfx", offset = 0x00000, size = 0x80000, crc = 0x03b0d852, load = "word64" },
+  { name = "s92_02.4a", region = "gfx", offset = 0x00002, size = 0x80000, crc = 0x840289ec, load = "word64" },
+  { name = "s92_03.5a", region = "gfx", offset = 0x00004, size = 0x80000, crc = 0xcdb5f027, load = "word64" },
+  { name = "s92_04.6a", region = "gfx", offset = 0x00006, size = 0x80000, crc = 0xe2799472, load = "word64" },
+  { name = "s92_05.7a", region = "gfx", offset = 0x200000, size = 0x80000, crc = 0xba8a2761, load = "word64" },
+  { name = "s92_06.8a", region = "gfx", offset = 0x200002, size = 0x80000, crc = 0xe584bfb5, load = "word64" },
+  { name = "s92_07.9a", region = "gfx", offset = 0x200004, size = 0x80000, crc = 0x21e3f87d, load = "word64" },
+  { name = "s92_08.10a", region = "gfx", offset = 0x200006, size = 0x80000, crc = 0xbefc47df, load = "word64" },
+  { name = "s2t_10.3c", region = "gfx", offset = 0x400000, size = 0x80000, crc = 0x3c042686, load = "word64" },
+  { name = "s2t_11.4c", region = "gfx", offset = 0x400002, size = 0x80000, crc = 0x8b7e7183, load = "word64" },
+  { name = "s2t_12.5c", region = "gfx", offset = 0x400004, size = 0x80000, crc = 0x293c888c, load = "word64" },
+  { name = "s2t_13.6c", region = "gfx", offset = 0x400006, size = 0x80000, crc = 0x842b35a4, load = "word64" },
+  { name = "s92_09.12a", region = "audiocpu", offset = 0x00000, size = 0x10000, crc = 0x08f6b60e },
+  { name = "s92_18.11c", region = "oki", offset = 0x00000, size = 0x20000, crc = 0x7f162009 },
+  { name = "s92_19.12c", region = "oki", offset = 0x20000, size = 0x20000, crc = 0xbeade53f },
+]

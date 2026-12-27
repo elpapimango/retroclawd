@@ -87,3 +87,23 @@ files = { rom = "arcade/software/ffight.zip" }
 golden = "arcade/S1-ffight-3600.png"
 golden_sha256 = "13f092ad03028afda7d694ac401a3e2afa282c5ddd3a67557ed3540d1d3099bb"
 compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 3599
+[[scenario]]
+id = "S1-sf2-3600"
+kind = "screen"
+frames = 3600
+files = { rom = "arcade/software/sf2.zip" }
+golden = "arcade/S1-sf2-3600.png"
+golden_sha256 = "235dbe88a5c557c1ff97a8e27186c36ae038e4c918d45c73bc6aa066e2a7546a"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 3599
+[[scenario]]
+id = "S1-sf2hf-3600"
+kind = "screen"
+frames = 3600
+files = { rom = "arcade/software/sf2hf.zip" }
+golden = "arcade/S1-sf2hf-3600.png"
+golden_sha256 = "64e9597e0f5affc04abef87ce7397729877b3627295ac209255f3b90fa7710d4"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }

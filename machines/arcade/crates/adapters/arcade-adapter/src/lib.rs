@@ -138,7 +138,7 @@ fn lock() -> Result<std::sync::MutexGuard<'static, AdapterState>, String> {
 }
 
 /// The cabinet's controls and the host keys that press them unbound: the same as the Neo Geo's.
-const KEYS: [(&str, &[&str]); 19] = [
+const KEYS: [(&str, &[&str]); 25] = [
     ("Joy1Up", &["up", "arrowup"]),
     ("Joy1Down", &["down", "arrowdown"]),
     ("Joy1Left", &["left", "arrowleft"]),
@@ -146,6 +146,9 @@ const KEYS: [(&str, &[&str]); 19] = [
     ("Joy1A", &["z", "keyz"]),
     ("Joy1B", &["x", "keyx"]),
     ("Joy1C", &["c", "keyc"]),
+    ("Joy1D", &["v", "keyv"]),
+    ("Joy1E", &["b", "keyb"]),
+    ("Joy1F", &["n", "keyn"]),
     ("Start1", &["enter", "return"]),
     ("Coin1", &["5", "digit5"]),
     ("Coin2", &["6", "digit6"]),
@@ -157,6 +160,9 @@ const KEYS: [(&str, &[&str]); 19] = [
     ("Joy2A", &["f", "keyf"]),
     ("Joy2B", &["g", "keyg"]),
     ("Joy2C", &["h", "keyh"]),
+    ("Joy2D", &["j", "keyj"]),
+    ("Joy2E", &["k", "keyk"]),
+    ("Joy2F", &["l", "keyl"]),
     ("Start2", &["2", "digit2"]),
 ];
 
@@ -693,7 +699,7 @@ mod tests {
 
     #[test]
     fn every_cps1_switch_value_stays_in_its_mask_and_the_factory_settings_are_among_them() {
-        for name in ["willow", "1941", "ffight"] {
+        for name in ["willow", "1941", "ffight", "sf2", "sf2ce"] {
             let info = InstanceRecord::new(game(name), cps1_regions(), "")
                 .unwrap()
                 .machine
@@ -703,6 +709,18 @@ mod tests {
                 let factory = info.default_dips[bank] & mask;
                 assert!(values.iter().any(|v| v.1 == factory), "{name}");
             }
+        }
+    }
+
+    #[test]
+    fn a_loaded_state_keeps_the_cabinet_of_its_game() {
+        for name in ["1941", "sf2ce"] {
+            let fresh = || InstanceRecord::new(game(name), cps1_regions(), "").unwrap();
+            let mut record = fresh();
+            let before = record.machine.info();
+            let state = record.save();
+            record.load(&state).unwrap();
+            assert!(std::ptr::eq(record.machine.info(), before), "{name}");
         }
     }
 

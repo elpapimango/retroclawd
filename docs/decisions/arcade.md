@@ -68,3 +68,13 @@
 | All twelve sets in the ROM pack are added; `ffightjh` and `ffightae` (hacks) are not | not in the pack; `ffightae` runs at 12 MHz on another CPS-B |
 | The titles share one switch table around their own entries (`cps1_dips!`); Willow keeps its own | its demo sound switch reads the other way |
 | Sound is judged over 90 s with play, not the 31 s of the standard run | the game is silent for the first 26 s: pitch 0.94 on 5 s of sound, 0.98 on 66 s |
+
+## Street Fighter II (2026-12-27)
+
+- All 39 official Capcom sets of `sf2`, `sf2ce` and `sf2hf` are added, no bootlegs or hacks | they share one board and MAME's pictures can judge each.
+- The clock (10 or 12 MHz), the factory switches, the CPS-B address and the kick register are fields of the board's per-set `Config` | the set, not the player, fixes them.
+- Buttons D, E, F are the kicks; default keys V, B, N and J, K, L | the punches keep the keys of buttons A-C.
+- One rule replaces the `TRAP` special case of fact C9: a request has to stand at the end of the bus cycle before the last (or at the instruction's start if later), or of the last cycle where internal work follows | Hyper Fighting's fights left MAME's in branches not taken, shifts and short instructions after a pause. 10 MHz titles were compared again.
+- Save states from before this change no longer load (the bus records the earlier cycle) | the format is young and no state is shipped.
+- Loading a state keeps the running game's cabinet (title, clock) | it was lost: 1941 and Final Fight showed Willow's switches after a load.
+

@@ -394,7 +394,11 @@ mod tests {
                 "1942", "1942a", "1942b", "1942w", "1942h", "willow", "willowu", "willowuo",
                 "willowj", "1941", "1941r1", "1941u", "1941j", "ffight", "ffighta", "ffightu",
                 "ffightu1", "ffightua", "ffightub", "ffightuc", "ffightj", "ffightj1", "ffightj2",
-                "ffightj3", "ffightj4"
+                "ffightj3", "ffightj4", "sf2", "sf2ea", "sf2eb", "sf2ed", "sf2ee", "sf2ef",
+                "sf2em", "sf2en", "sf2ua", "sf2ub", "sf2uc", "sf2ud", "sf2ue", "sf2uf", "sf2ug",
+                "sf2uh", "sf2ui", "sf2uk", "sf2um", "sf2j", "sf2j17", "sf2ja", "sf2jc", "sf2jf",
+                "sf2jh", "sf2jl", "sf2ce", "sf2ceea", "sf2ceec", "sf2ceua", "sf2ceub", "sf2ceuc",
+                "sf2cet", "sf2ceja", "sf2cejb", "sf2cejc", "sf2hf", "sf2hfu", "sf2hfj"
             ]
         );
         assert_eq!(region_size("capcom-1942", "maincpu"), 0x20000);

@@ -20,8 +20,8 @@ with MAME (`scenarios/capture_mame.py ... --compare target/release/rcd`), then a
 **Adding a board:** a crate under `crates/boards`, its table in `arcade-set` (`TABLES`, `region_size`), and the adapter's
 board choice, an implementation of `Board` in the adapter's `boards.rs`, and a `rcbench arcade` arm.
 
-**Boards:** `capcom-1942` (two Z80) and `capcom-cps1` (68000, Z80, YM2151, M6295; `Willow`, `1941`, `Final Fight` and their clones; issue #286).
-Another CPS1 game needs its CPS-B and bank settings, `Title` and monitor orientation in
+**Boards:** `capcom-1942` (two Z80) and `capcom-cps1` (68000, Z80, YM2151, M6295; `Willow`, `1941`, `Final Fight`, `Street Fighter II` to `Hyper Fighting` and their clones; issue #286).
+Another CPS1 game needs its CPS-B and bank settings, clock, factory switches, `Title` and monitor orientation in
 `boards/capcom-cps1/src/config.rs`, and its title's DIP switch table in the adapter's `boards.rs`.
 
 **CPS1 timing (fact C9):** the frames only match MAME with its interrupt timing. If a picture differs by one step of an
