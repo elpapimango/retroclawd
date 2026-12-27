@@ -1,0 +1,351 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>PROTOTYPE Genesis from RomM</title>
+<style>
+  body { margin: 0; background: #111; color: #ccc; font: 14px system-ui; display: flex; flex-direction: column; align-items: center; }
+  canvas { width: min(100vw, calc((100vh - 70px) * 4 / 3)); aspect-ratio: 4 / 3; image-rendering: pixelated; background: #000; }
+  p { margin: 8px; }
+  [hidden] { display: none !important; }
+  #library { width: min(100%, 1100px); text-align: center; }
+  #search { width: min(90%, 420px); padding: 8px; font: inherit; }
+  #games { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; padding: 10px; }
+  #games button { display: flex; flex-direction: column; align-items: center; gap: 6px; background: #1c1c1c; color: inherit; border: 1px solid #333; border-radius: 6px; padding: 8px; font: inherit; cursor: pointer; }
+  #games img, #games i { width: 100%; height: 160px; object-fit: contain; }
+  #player { display: flex; flex-direction: column; align-items: center; }
+</style>
+<div id="library">
+  <p><input type="search" id="search" placeholder="Search Genesis games"> <span id="count"></span></p>
+  <div id="games"></div>
+  <p><button id="more" hidden>More</button></p>
+</div>
+<div id="player" hidden>
+  <p><button id="back">&larr; Games</button> <b id="title"></b> <button id="go" hidden>Click to start</button> <span id="stat"></span></p>
+  <p id="saves"><button id="save">Save state (F2)</button> <button id="load">Load state (F4)</button> <button id="restart">Restart game</button> <span id="note"></span></p>
+  <canvas id="screen" width="320" height="224"></canvas>
+  <p>Arrows = D-pad &middot; Z X C = A B C &middot; A S D = X Y Z &middot; Enter = Start &middot; Right Shift = Mode &middot; gamepads work too</p>
+</div>
+<script type="module">
+// PROTOTYPE, throwaway.
+const stub = () => 0;
+let memory;
+const wasi = {
+  environ_get: stub,
+  environ_sizes_get: (count, size) => { const v = new DataView(memory.buffer); v.setUint32(count, 0, true); v.setUint32(size, 0, true); return 0; },
+  clock_time_get: (_id, _precision, out) => { new DataView(memory.buffer).setBigUint64(out, BigInt(Math.round(performance.now() * 1e6)), true); return 0; },
+  fd_write: (fd, iovs, n, written) => {
+    const v = new DataView(memory.buffer);
+    let text = "", total = 0;
+    for (let i = 0; i < n; i++) {
+      const at = v.getUint32(iovs + 8 * i, true), len = v.getUint32(iovs + 8 * i + 4, true);
+      text += new TextDecoder().decode(new Uint8Array(memory.buffer, at, len));
+      total += len;
+    }
+    console.log(text);
+    v.setUint32(written, total, true);
+    return 0;
+  },
+  poll_oneoff: stub,
+  proc_exit: (code) => { throw new Error("wasm exit " + code); },
+};
+const module = await WebAssembly.compileStreaming(fetch("genesis_web.wasm"));
+let w; // one fresh instance per game, so a crash in one does not spoil the next
+async function boot() {
+  const instance = await WebAssembly.instantiate(module, { wasi_snapshot_preview1: wasi });
+  w = instance.exports;
+  memory = w.memory;
+  w._initialize?.();
+  sent = new Set();
+}
+
+const $ = (id) => document.getElementById(id);
+const canvas = $("screen"), ctx = canvas.getContext("2d");
+let fps = 0, audio, audioAt = 0, generation = 0;
+
+function start(bytes) {
+  const at = w.rom_buffer(bytes.length); // may grow the memory, so read memory.buffer after it
+  new Uint8Array(memory.buffer, at, bytes.length).set(bytes);
+  const millihertz = w.load(location.search.includes("ntsc") ? 1 : 0);
+  if (!millihertz) throw new Error("This file is not a Genesis cartridge.");
+  fps = millihertz / 1000;
+}
+
+const index = (name) => w.button_index([...name.padEnd(4, "\0")].reduce((n, c, i) => n | (c.charCodeAt(0) << (8 * i)), 0) >>> 0);
+const keys = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "righ", KeyZ: "a", KeyX: "b", KeyC: "c",
+  KeyA: "x", KeyS: "y", KeyD: "z", Enter: "star", ShiftRight: "mode" };
+const held = new Set();
+for (const type of ["keydown", "keyup"]) addEventListener(type, (e) => {
+  const name = keys[e.code];
+  if (!name || $("player").hidden) return;
+  e.preventDefault();
+  type === "keydown" ? held.add(name) : held.delete(name);
+});
+
+// Standard gamepad layout.
+const pad = { 2: "a", 0: "b", 1: "c", 4: "x", 3: "y", 5: "z", 9: "star", 8: "mode", 12: "up", 13: "down", 14: "left", 15: "righ" };
+let sent = new Set();
+function input() {
+  const now = new Set(held);
+  for (const g of navigator.getGamepads()) if (g) {
+    for (const [i, name] of Object.entries(pad)) if (g.buttons[i]?.pressed) now.add(name);
+    if (g.axes[0] < -0.5) now.add("left");
+    if (g.axes[0] > 0.5) now.add("righ");
+    if (g.axes[1] < -0.5) now.add("up");
+    if (g.axes[1] > 0.5) now.add("down");
+  }
+  for (const name of new Set([...now, ...sent])) if (now.has(name) !== sent.has(name)) w.set_button(index(name), now.has(name) ? 1 : 0);
+  sent = now;
+}
+
+function sound() {
+  const n = w.audio_len() / 2;
+  if (!audio || !n) return;
+  const samples = new Float32Array(memory.buffer, w.audio_ptr(), n * 2);
+  const buffer = audio.createBuffer(2, n, w.audio_rate());
+  for (let c = 0; c < 2; c++) {
+    const out = buffer.getChannelData(c);
+    for (let i = 0; i < n; i++) out[i] = samples[2 * i + c];
+  }
+  // Keep a short queue; restart it after an underrun, and drop sound if it has grown past 150 ms.
+  if (audioAt < audio.currentTime) audioAt = audio.currentTime + 0.05;
+  if (audioAt > audio.currentTime + 0.15) return;
+  const source = audio.createBufferSource();
+  source.buffer = buffer;
+  source.connect(audio.destination);
+  source.start(audioAt);
+  audioAt += buffer.duration;
+}
+
+function draw() {
+  const width = w.video_width(), height = w.video_height();
+  if (!width) return;
+  if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+  ctx.putImageData(new ImageData(new Uint8ClampedArray(memory.buffer, w.video_ptr(), width * height * 4), width, height), 0, 0);
+}
+
+function loop() {
+  const mine = ++generation;
+  let last = performance.now(), due = 0, frames = 0, shown = 0, busy = 0, since = last;
+  const tick = (now) => {
+    if (mine !== generation) return;
+    // Paced by the console's frame rate, not the display's.
+    due += Math.min(now - last, 100) * fps / 1000;
+    last = now;
+    const n = Math.floor(due);
+    due -= n;
+    for (let i = 0; i < n; i++) {
+      input();
+      const t = performance.now();
+      try { w.frame(i === n - 1 ? 1 : 0); }
+      catch (error) { console.error(error); $("stat").textContent = "The emulator crashed (see the console)."; current = null; return; }
+      busy += performance.now() - t;
+      sound();
+      frames++;
+    }
+    if (n) { draw(); shown++; }
+    if (now - since >= 1000) {
+      const s = (now - since) / 1000;
+      window.stats = { emulated: frames / s, shown: shown / s, msPerFrame: busy / Math.max(frames, 1), target: fps };
+      $("stat").textContent = `${stats.emulated.toFixed(1)} fps of ${fps.toFixed(2)} · ${stats.msPerFrame.toFixed(1)} ms per frame`;
+      frames = shown = busy = 0;
+      since = now;
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+// The cartridge inside a zip; anything else is handed on as it is.
+async function unpack(bytes) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (bytes.length > 6 && v.getUint16(0) === 0x377a) throw new Error("7z files are not supported here.");
+  if (bytes.length < 22 || v.getUint32(0, true) !== 0x04034b50) return bytes;
+  let end = bytes.length - 22;
+  while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw new Error("Damaged zip file.");
+  let at = v.getUint32(end + 16, true);
+  const entries = [];
+  for (let n = v.getUint16(end + 10, true); n > 0; n--) {
+    const name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + v.getUint16(at + 28, true)));
+    entries.push({ name, method: v.getUint16(at + 10, true), packed: v.getUint32(at + 20, true), size: v.getUint32(at + 24, true), local: v.getUint32(at + 42, true) });
+    at += 46 + v.getUint16(at + 28, true) + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
+  }
+  const roms = entries.filter((e) => /\.(md|gen|smd|bin)$/i.test(e.name));
+  const entry = (roms.length ? roms : entries).sort((a, b) => b.size - a.size)[0];
+  if (!entry) throw new Error("The zip file is empty.");
+  const start = entry.local + 30 + v.getUint16(entry.local + 26, true) + v.getUint16(entry.local + 28, true);
+  const data = bytes.subarray(start, start + entry.packed);
+  if (entry.method === 0) return data;
+  if (entry.method !== 8) throw new Error("This zip uses a compression the browser cannot read.");
+  const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+// Saves. `current` is the running game; nothing is stored for a game that has not started.
+let current = null, uploads = Promise.resolve();
+const note = (text) => { $("note").textContent = text; };
+
+// A copy is taken at once; uploads go one after another, so an older one cannot land last.
+function upload(id, kind, bytes) {
+  const copy = bytes.slice();
+  uploads = uploads.then(async () => {
+    const answer = await fetch(`save/${id}/${kind}`, { method: "PUT", body: copy });
+    if (!answer.ok) throw new Error(await answer.text());
+  }).catch((error) => note(`NOT SAVED: ${error.message}`));
+  return uploads;
+}
+
+async function stored(id, kind) {
+  const answer = await fetch(`save/${id}/${kind}`);
+  if (answer.status === 404) return null;
+  if (!answer.ok) throw new Error(`Cannot read the save: ${await answer.text()}`);
+  return new Uint8Array(await answer.arrayBuffer());
+}
+
+function handIn(bytes) {
+  const at = w.rom_buffer(bytes.length);
+  new Uint8Array(memory.buffer, at, bytes.length).set(bytes);
+}
+
+function stateNow() {
+  const length = w.save_state();
+  return new Uint8Array(memory.buffer, w.state_ptr(), length);
+}
+
+// The battery memory if the game changed it, and with it (or when asked) the state to resume from.
+function autosave(withState) {
+  if (!current) return;
+  const changed = w.take_sram_dirty();
+  if (changed) upload(current.id, "sram", new Uint8Array(memory.buffer, w.sram_ptr(), w.sram_len()));
+  if (changed || withState) upload(current.id, "auto", stateNow());
+}
+
+let ticks = 0;
+setInterval(() => { if (!$("player").hidden && !document.hidden) autosave(++ticks % 10 === 0); }, 1000);
+addEventListener("visibilitychange", () => { if (document.hidden) autosave(true); });
+
+async function saveSlot() {
+  if (!current) return;
+  note("Saving...");
+  await upload(current.id, "state", stateNow());
+  if (!$("note").textContent.startsWith("NOT")) note(`State saved ${new Date().toLocaleTimeString()}.`);
+}
+
+async function loadSlot() {
+  if (!current) return;
+  const game = current;
+  try {
+    const bytes = await stored(game.id, "state");
+    if (current !== game) return;
+    if (!bytes) return note("No saved state for this game yet.");
+    handIn(bytes);
+    note(w.restore_state() ? "State loaded." : "This state no longer loads.");
+  } catch (error) { note(error.message); }
+}
+
+let wanted = 0;
+// `clicked`: sound may only start from a click, so a page opened on a game's address asks for one.
+async function play(id, name, clicked, resume = true) {
+  autosave(true);
+  current = null;
+  note("");
+  const mine = ++wanted;
+  generation++;
+  if (clicked) { audio ??= new AudioContext(); audio.resume(); }
+  $("library").hidden = true;
+  $("player").hidden = false;
+  $("go").hidden = true;
+  $("title").textContent = name ?? "";
+  $("stat").textContent = "Downloading from RomM...";
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  history.replaceState(null, "", withId(id));
+  try {
+    const served = await fetch(`rom/${id}`);
+    if (!served.ok) throw new Error(await served.text());
+    const bytes = await unpack(new Uint8Array(await served.arrayBuffer()));
+    if (mine !== wanted) return;
+    $("title").textContent = decodeURIComponent(served.headers.get("x-game-name") ?? "");
+    await uploads; // this game's own last save may still be on its way
+    const battery = await stored(id, "sram"), auto = resume ? await stored(id, "auto") : null;
+    if (mine !== wanted) return;
+    await boot();
+    start(bytes);
+    if (battery) { handIn(battery); w.restore_sram(); }
+    if (auto) {
+      handIn(auto);
+      if (w.restore_state()) note("Resumed where you left off.");
+      else { await upload(id, "refused", auto); note("The last position no longer loads; starting over."); }
+    }
+  } catch (error) {
+    if (mine === wanted) $("stat").textContent = error.message;
+    return;
+  }
+  if (mine !== wanted) return;
+  const go = () => { current = { id, name }; audio ??= new AudioContext(); audio.resume(); $("go").hidden = true; document.activeElement.blur(); loop(); };
+  if (audio) go();
+  else { $("stat").textContent = "Loaded."; $("go").hidden = false; $("go").onclick = go; }
+}
+
+function withId(id) {
+  const url = new URL(location.href);
+  id ? url.searchParams.set("id", id) : url.searchParams.delete("id");
+  return url;
+}
+
+$("save").onclick = saveSlot;
+$("load").onclick = loadSlot;
+$("restart").onclick = () => {
+  if (!current) return;
+  const { id, name } = current;
+  current = null; // restarting: do not store the position being left
+  play(id, name, true, false);
+};
+// A focused button would take Enter, which is Start.
+for (const button of document.querySelectorAll("#player button")) button.onmousedown = (e) => e.preventDefault();
+addEventListener("keydown", (e) => {
+  if ($("player").hidden || (e.code !== "F2" && e.code !== "F4")) return;
+  e.preventDefault();
+  e.code === "F2" ? saveSlot() : loadSlot();
+});
+
+$("back").onclick = () => {
+  autosave(true);
+  current = null;
+  wanted++;
+  generation++;
+  audio?.suspend();
+  history.replaceState(null, "", withId(null));
+  $("player").hidden = true;
+  $("library").hidden = false;
+};
+
+let offset = 0, asked = 0;
+async function list(again) {
+  const mine = ++asked;
+  if (again) offset = 0;
+  const served = await fetch(`games?${new URLSearchParams({ search: $("search").value, offset })}`);
+  if (mine !== asked) return;
+  if (!served.ok) { $("count").textContent = await served.text(); return; }
+  const { total, fetched, items } = await served.json();
+  if (mine !== asked) return;
+  if (again) $("games").replaceChildren();
+  for (const game of items) {
+    const button = document.createElement("button");
+    button.title = game.file;
+    const picture = document.createElement(game.cover ? "img" : "i");
+    if (game.cover) { picture.src = `cover/${game.id}`; picture.loading = "lazy"; picture.alt = ""; }
+    button.append(picture, game.name);
+    button.onclick = () => play(game.id, game.name, true);
+    $("games").append(button);
+  }
+  offset += fetched;
+  $("count").textContent = `${total} games`;
+  $("more").hidden = offset >= total;
+}
+
+let typing;
+$("search").oninput = () => { clearTimeout(typing); typing = setTimeout(() => list(true), 250); };
+$("more").onclick = () => list(false);
+list(true);
+const id = new URLSearchParams(location.search).get("id");
+if (id) play(Number(id), "", false);
+</script>
