@@ -1,0 +1,21 @@
+# Fixed input for the arcade bench (RetroPad names, see tests/refharness): a coin, the start button, then walking right with
+# attacks (b) and jumps (a). The same script drives every run of one workload.
+400 select
+406
+500 start
+506
+900 right
+1000 right,b
+1006 right
+1100 right,a
+1130 right
+1200 right,b
+1206 right
+1400 right,a
+1430 right
+1600 right,b
+1606 right
+2000 right,a
+2030 right
+2400 right,b
+2406 right

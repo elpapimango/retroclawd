@@ -2,7 +2,8 @@
 //!
 //!   rcbench nes|snes|sms|gg|32x ROM [--frames N] [--input SCRIPT] [--oracle CORE.dll] [--system-dir DIR] [--frame-times FILE] [--fast]
 //!   rcbench a2600|a5200|a7800|lynx ROM [--bios FILE] [the same options]\n       rcbench x68000|x68030 DISK --ipl FILE --cg FILE [--frames N] [--input SCRIPT] [--fast]
-//!   rcbench cd32 DISC --kickstart FILE --extended FILE [--fast] [the same options]
+//!   rcbench arcade ZIP [the same options]
+//!   rcbench arcade ZIP [the same options]\n       rcbench cd32 DISC --kickstart FILE --extended FILE [--fast] [the same options]
 //!
 //! The 32X takes its BIOS files (`32X_G_BIOS.BIN`, `32X_M_BIOS.BIN`, `32X_S_BIOS.BIN`) from the system directory; `--fast` is its fast
 //! execution mode.
@@ -201,6 +202,33 @@ fn read(what: &str, path: &str) -> Vec<u8> {
     std::fs::read(path).unwrap_or_else(|e| fail(format!("cannot read {what} file '{path}': {e}")))
 }
 
+/// Runs an arcade board a frame at a time with the input script on its cabinet: the RetroPad's select is the coin,
+/// B and A the first and second button.
+fn arcade(
+    frames: u64,
+    script: &InputScript,
+    times: &mut Vec<f64>,
+    mut frame: impl FnMut([(&'static str, bool); 8]),
+) {
+    for f in 1..=frames {
+        let mask = script.mask_at(f);
+        let [up, down, left, right] = stick(mask);
+        let keys = [
+            ("Coin1", held(mask, 2)),
+            ("Start1", held(mask, 3)),
+            ("Joy1Up", up),
+            ("Joy1Down", down),
+            ("Joy1Left", left),
+            ("Joy1Right", right),
+            ("Joy1A", held(mask, 0)),
+            ("Joy1B", held(mask, 8)),
+        ];
+        let t = Instant::now();
+        frame(keys);
+        times.push(t.elapsed().as_secs_f64());
+    }
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     if a.len() < 2 {
@@ -246,6 +274,8 @@ fn main() {
         "sms" | "gg" | "32x" => 59.9227,
         "x68000" | "x68030" => 55.46,
         "cd32" => 7_093_790.0 / 142_102.0,
+        // Willow's board; a 1942 set takes its own below
+        "arcade" => capcom_cps1::MASTER_HZ as f64 / capcom_cps1::FRAME_CLOCKS as f64,
         _ => 60.0988,
     };
     if a.iter().any(|x| x == "--raised-priority") {
@@ -409,6 +439,33 @@ fn main() {
                 m.run_frame();
                 m.drain_audio();
                 times.push(t.elapsed().as_secs_f64());
+            }
+        }
+        "arcade" => {
+            let set = arcade_set::load(&rom).unwrap_or_else(|e| fail(e.to_string()));
+            if set.game.board == "capcom-1942" {
+                let mut m = capcom_1942::Capcom1942::new(&set.regions).unwrap_or_else(|e| fail(e));
+                hz = capcom_1942::MASTER_HZ as f64 / capcom_1942::FRAME_CLOCKS as f64;
+                arcade(frames, &script, &mut times, |keys| {
+                    for (key, down) in keys {
+                        m.set_key(key, down);
+                    }
+                    while !m.step().1 {}
+                    std::hint::black_box(m.render_rgb());
+                    m.drain_audio();
+                });
+            } else {
+                let mut m = capcom_cps1::Cps1::new(&set.game.name, &set.regions)
+                    .unwrap_or_else(|e| fail(e));
+                m.set_dips([0xFF, 0xFF, 0xFA]);
+                arcade(frames, &script, &mut times, |keys| {
+                    for (key, down) in keys {
+                        m.set_key(key, down);
+                    }
+                    while !m.step().1 {}
+                    std::hint::black_box(m.render_rgb());
+                    m.drain_audio();
+                });
             }
         }
         "cd32" => {

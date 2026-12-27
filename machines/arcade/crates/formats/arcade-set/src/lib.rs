@@ -19,6 +19,38 @@ pub struct RomFile {
     pub offset: u32,
     pub size: u32,
     pub crc: u32,
+    #[serde(default)]
+    pub load: Load,
+}
+
+/// How a file's bytes go into its region, from `offset` on.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Load {
+    /// One after the other.
+    #[default]
+    Plain,
+    /// Every second byte: one of the two ROMs of a 16-bit bus.
+    Byte16,
+    /// One after the other with the two bytes of each word exchanged.
+    Swap16,
+    /// Two bytes of every eight: one of four word-wide ROMs.
+    Word64,
+    /// One byte of every eight.
+    Byte64,
+}
+
+impl Load {
+    /// Where byte `i` of the file goes, counted from the file's offset.
+    fn at(self, i: usize) -> usize {
+        match self {
+            Load::Plain => i,
+            Load::Byte16 => 2 * i,
+            Load::Swap16 => i ^ 1,
+            Load::Word64 => 8 * (i / 2) + i % 2,
+            Load::Byte64 => 8 * i,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
@@ -67,11 +99,21 @@ impl std::error::Error for SetError {}
 pub fn region_size(board: &str, region: &str) -> usize {
     match (board, region) {
         ("capcom-1942", "maincpu") => 0x20000,
+        // the graphics PAL can name a tile past the ROMs
+        ("capcom-cps1", "gfx") => 0x40_0000,
         _ => 0,
     }
 }
 
-const TABLES: [&str; 1] = [include_str!("../../../../games/capcom-1942.toml")];
+/// What the bytes of a region that no file covers read as.
+fn region_fill(board: &str) -> u8 {
+    if board == "capcom-cps1" { 0 } else { 0xFF }
+}
+
+const TABLES: [&str; 2] = [
+    include_str!("../../../../games/capcom-1942.toml"),
+    include_str!("../../../../games/capcom-cps1.toml"),
+];
 
 #[derive(serde::Deserialize)]
 struct Table {
@@ -200,12 +242,22 @@ pub fn load_from<'a>(games: &'a [Game], zip: &[u8]) -> Result<GameSet<'a>, SetEr
         }
         let region = regions
             .entry(f.region.clone())
-            .or_insert_with(|| vec![0xFF; region_size(&game.board, &f.region)]);
-        let end = f.offset as usize + data.len();
+            .or_insert_with(|| vec![region_fill(&game.board); region_size(&game.board, &f.region)]);
+        let at = f.offset as usize;
+        // the last byte of an interleaved file is the furthest; a swapped one of odd length reaches one further
+        let end = at
+            + (0..data.len())
+                .rev()
+                .take(2)
+                .map(|i| f.load.at(i) + 1)
+                .max()
+                .unwrap_or(0);
         if region.len() < end {
-            region.resize(end, 0xFF);
+            region.resize(end, region_fill(&game.board));
         }
-        region[f.offset as usize..end].copy_from_slice(&data);
+        for (i, &byte) in data.iter().enumerate() {
+            region[at + f.load.at(i)] = byte;
+        }
     }
     Ok(GameSet { game, regions })
 }
@@ -232,6 +284,7 @@ mod tests {
             offset,
             size: data.len() as u32,
             crc: crc32fast::hash(data),
+            load: Load::Plain,
         }
     }
 
@@ -249,6 +302,32 @@ mod tests {
         let g = [game("g", vec![file("a", 0, &[1, 2]), file("b", 4, &[3])])];
         let set = load_from(&g, &zip_of(&[("a", &[1, 2]), ("b", &[3])])).unwrap();
         assert_eq!(set.regions["maincpu"], [1, 2, 0xFF, 0xFF, 3]);
+    }
+
+    #[test]
+    fn interleaved_files_fill_their_lanes() {
+        let parts: [(&str, &[u8], Load, u32); 4] = [
+            ("even", &[1, 2], Load::Byte16, 0),
+            ("odd", &[11, 12], Load::Byte16, 1),
+            ("swapped", &[21, 22], Load::Swap16, 4),
+            ("wide", &[31, 32, 33, 34], Load::Word64, 6),
+        ];
+        let files = parts
+            .iter()
+            .map(|&(name, data, load, offset)| RomFile {
+                load,
+                ..file(name, offset, data)
+            })
+            .collect();
+        let zip: Vec<(&str, &[u8])> = parts.iter().map(|p| (p.0, p.1)).collect();
+        let g = [game("g", files)];
+        let set = load_from(&g, &zip_of(&zip)).unwrap();
+        assert_eq!(
+            set.regions["maincpu"],
+            [
+                1, 11, 2, 12, 22, 21, 31, 32, 255, 255, 255, 255, 255, 255, 33, 34
+            ]
+        );
     }
 
     #[test]
@@ -307,15 +386,21 @@ mod tests {
     }
 
     #[test]
-    fn the_shipped_table_holds_the_five_games() {
+    fn the_shipped_table_holds_these_games() {
         let names: Vec<&str> = games().iter().map(|g| g.name.as_str()).collect();
-        assert_eq!(names, ["1942", "1942a", "1942b", "1942w", "1942h"]);
+        assert_eq!(
+            names,
+            [
+                "1942", "1942a", "1942b", "1942w", "1942h", "willow", "willowu", "willowuo",
+                "willowj"
+            ]
+        );
         assert_eq!(region_size("capcom-1942", "maincpu"), 0x20000);
     }
 
     /// The owner's sets, when `RC_ARCADE_ROMS` names the folder of non-merged zips.
     #[test]
-    fn every_1942_set_loads() {
+    fn every_known_set_loads() {
         let Ok(dir) = std::env::var("RC_ARCADE_ROMS") else {
             return;
         };

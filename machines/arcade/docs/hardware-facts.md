@@ -57,3 +57,52 @@ Bit 7 of a ROM byte is its first pixel. All coordinates are raster coordinates (
 |---|---|---|
 | A24 | 256 colours from three 4-bit PROMs `sb-5` (red), `sb-6` (green), `sb-7` (blue); bits 0-3 weigh `0x0E, 0x1F, 0x43, 0x8F`. | [M] |
 | A25 | Lookup PROMs give the colour number: text `0x80 \| sb-0[colour * 4 + pixel]`; background `(bank << 4) \| sb-4[colour * 8 + pixel]`; sprites `0x40 \| sb-8[colour * 16 + pixel]`. | [M] |
+
+# Capcom CPS1 board (Willow): hardware facts
+
+Source tags: `[M]` read in MAME 0.289 (tag `mame0289`) `src/mame/capcom/cps1.cpp`, `cps1_v.cpp`, `cps1.h` (BSD-3-Clause,
+copyright Paul Leaman), `src/devices/sound/okim6295.cpp` (BSD-3-Clause, copyright Mirko Buffoni, Aaron Giles) and
+`okiadpcm.cpp` (BSD-3-Clause, copyright Andrew Gardner, Aaron Giles); reading approved by the owner 2026-12-26; facts
+restated here, no code copied. `[O]` observed in MAME's output. FBNeo's source was not read for these.
+
+## Clocks, frame and boards
+| Id | Fact | Source |
+|---|---|---|
+| C1 | 68000 at 10 MHz; Z80 and YM2151 at 3.579545 MHz; OKI M6295 at 1 MHz. | [M][O] |
+| C2 | Pixel clock 8 MHz, 512 clocks a line, 262 lines; lines 16-239 and clocks 64-447 are visible (384 x 224, unrotated), 59.637 Hz. 640 CPU clocks a line, 167 680 a frame. | [M][O] |
+| C3 | 68000: ROM from 0; video RAM `$900000-$92FFFF`; work RAM `$FF0000-$FFFFFF`; CPS-A registers `$800100-$80013F`; CPS-B `$800140-$80017F`. | [M] |
+| C4 | `$800000-7`: the sticks and buttons, player 2 in the high byte, player 1 in the low byte; bits: right, left, down, up, buttons 1-3; 0 is pressed. | [M] |
+| C5 | `$800018-F`: words whose high byte is the system inputs, then switch banks A, B, C; the low byte reads `$FF`. `$800030` drives the coin counters and lockouts. | [M] |
+| C6 | System inputs: coin 1, coin 2, service coin, -, start 1, start 2, test switch (bit 6). Willow's switches: coins and cabinet (A), difficulty, Nando speed, magic continue (B), lives, vitality, flip, demo sound, continue, game/debug mode (C). | [M][O] |
+| C7 | The 68000 gets a level 2 interrupt at the start of line 240 (vertical blank); the acknowledge cycle clears it and takes the autovector. Early B-boards tie the level 4 line off. | [M] |
+| C8 | A write to `$800180-7` sets the sound latch (the low byte, or the high byte of a byte write there); `$800188-F` a second latch from the low byte. | [M] |
+| C9 | 68000 timing as MAME runs it: the raster starts in vertical blank and the first instruction runs 34 clocks after that (the real phase after reset is arbitrary). The interrupt is autovectored, so its acknowledge waits for the E clock (a tenth of the CPU clock): the next edge at least 4 clocks on, then 1 clock. A request is seen if it stands when the instruction's last bus cycle begins (a `TRAP` samples one bus cycle earlier, before its two handler fetches). With these, all 1 185 vertical blank interrupts of a scripted 1 200 frame run interrupt the same instruction as in MAME. | [M][O] `src/devices/cpu/m68000/m68000.cpp` (`vpa_sync`, `vpa_after`), MAME instruction traces |
+
+## Video (CPS-A and CPS-B)
+| Id | Fact | Source |
+|---|---|---|
+| C10 | Three tile layers (8 x 8, 16 x 16, 32 x 32 tiles, each 64 x 64 tiles) and sprites. A whole frame is drawn from the registers and video RAM as they are at the vertical blank (Willow has no raster interrupt). | [M] |
+| C11 | CPS-A registers (words): pointers to sprites, scroll 1, 2, 3, the row scroll table and the palette; X and Y scroll of the three layers; the row scroll table's start (16); video control (17: bit 0 row scroll, bit 2 scroll 2 on, bit 3 scroll 3 on, bit 15 flip). | [M] |
+| C12 | A pointer register is an address / 256, rounded down to the table's alignment (tile maps `$4000`, sprites and row scroll `$800`, palette `$400`), inside a 256 KB window of video RAM. | [M] |
+| C13 | Graphics are 4 bit planes: 4 bytes give 8 pixels, the last byte the top bit, bit 7 the left pixel. Pen 15 is transparent. | [M] |
+| C14 | A tile map entry is two words: code and attribute (colour 0-4, flip X 5, flip Y 6, priority group 7-8). Maps are stored in 2 KB page order, rows first within a column. An 8 x 8 tile uses the left or right half of its 64 byte unit by its column's parity. Scroll 3 codes are 14 bits. | [M] |
+| C15 | Sprites are 4 words (X, Y, code, attribute: colour, flips, block width in bits 8-11 and height in bits 12-15); an attribute with `$FF` in the high byte ends the list; the first entry is on top; coordinates are 9 bit raster positions. The list is copied at the vertical blank and shown a frame later. A block's codes step by 1 across (within 16) and by 16 down. | [M] |
+| C16 | Writing the palette pointer copies up to six pages of 512 colours from video RAM; CPS-B's palette control register says which pages. A skipped page is skipped in video RAM only after one was copied. Page 0: sprites, 1-3: scroll layers, 4-5: stars. | [M] |
+| C17 | A colour is brightness (bits 12-15), red, green, blue (4 bits each): channel = nibble * 17 * (15 + 2 * brightness) / 45. The picture's background is colour `$BFF`. | [M] |
+| C18 | Row scroll: scroll 2's line `y` of the raster adds the word at `(start + y) & $3FF` of the row scroll table to its X scroll. | [M] |
+| C19 | CPS-B's layer control register holds the drawing order (4 fields of 2 bits from bit 6: 0 sprites, 1-3 scroll 1-3) and the layer enable bits. Where the layer directly under the sprites draws a pen set in the priority register of its tile's group, sprites do not cover it. | [M] |
+| C20 | CPS-B-03 (Willow): number `$0003` at `$24`; layer control `$30`; priority groups 0-3 `$2E,$2C,$2A,$28`; palette control `$26`; enable bits `$20,$10,$08` for scroll 1, 2, 3. | [M] |
+| C21 | A PAL on the B-board maps tile codes (in 64 byte units) to the graphics ROM banks by layer. `wl24b` (World, USA): bank 0 of `$8000` units: sprites `0-$4FFF`, scroll 3 `$5000-$6FFF`, scroll 1 `$7000-$7FFF`; bank 1 of `$4000`: scroll 2 `0-$3FFF`. A code outside draws nothing. | [M] |
+| C22 | `wl22b` (Japan, B-board 88622B-3): the same graphics in three banks of `$4000`: sprites `0-$3FFF`; sprites `$4000-$4FFF`, scroll 3 and 1; scroll 2. | [M] |
+
+## Sound
+| Id | Fact | Source |
+|---|---|---|
+| C30 | M6295: a command byte with bit 7 names sample 0-127; the next byte's high nibble picks voices 0-3 and its low nibble the attenuation. A byte without bit 7 stops the voices in bits 3-6. A playing voice ignores a start. | [M] |
+| C31 | The sample table at the start of the ROM has 8 bytes a sample: start and end address, 3 bytes each (18 bits). Start not below end plays nothing. | [M] |
+| C32 | 4 bit ADPCM, high nibble first; 49 step sizes floor(16 * 1.1^n); the magnitude bits add step, step/2, step/4 to step/8, bit 3 is the sign; the index moves by -1,-1,-1,-1,2,4,6,8; 12 bit signal. | [M] |
+| C33 | Attenuation 0-8 is 32, 22, 16, 11, 8, 6, 4, 3, 2 thirty-seconds; 9-15 are silent. | [M] |
+| C34 | The status byte is `$F0` plus a bit per playing voice. One sample every 132 clocks with pin 7 high, 165 with it low. | [M] |
+| C40 | Z80: ROM `0-$7FFF`, a 16 KB bank at `$8000` (two, the file's upper half), RAM `$D000-$D7FF`, YM2151 `$F000-1`, M6295 `$F002`, bank `$F004`, M6295 pin 7 `$F006`, latches `$F008` and `$F00A`. | [M] |
+| C41 | The YM2151's interrupt output is the Z80's INT. | [M] |
+| C43 | MAME mixes both YM2151 outputs at 0.35 and the M6295 at 0.30 into one speaker. | [M] |

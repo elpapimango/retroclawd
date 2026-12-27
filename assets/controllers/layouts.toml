@@ -147,7 +147,7 @@ stick_right = "Joy{n}Right"
 south = "Joy{n}A"
 east = "Joy{n}B"
 west = "Joy{n}A"
-north = "Joy{n}B"
+north = "Joy{n}C"
 start = "Start{n}"
 select = "Coin{n}"
 

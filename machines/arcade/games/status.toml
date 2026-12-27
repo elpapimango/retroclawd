@@ -24,3 +24,24 @@ note = "the board's analogue sound filters are not modelled"
 status = "working"
 checked = "pictures equal MAME 0.289's in attract mode (2026-12-25)"
 note = "the board's analogue sound filters are not modelled"
+
+
+["willow"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, coin, start and play, stages 2-6, the test menu, flip screen, lives and vitality switches; sound compared (2026-12-26)"
+note = "the board's analogue sound filters are not modelled"
+
+["willowu"]
+status = "working"
+checked = "pictures equal MAME 0.289's with a coin, start and play (2026-12-26)"
+note = "the board's analogue sound filters are not modelled"
+
+["willowuo"]
+status = "working"
+checked = "pictures equal MAME 0.289's with a coin, start and play (2026-12-26)"
+note = "the board's analogue sound filters are not modelled"
+
+["willowj"]
+status = "working"
+checked = "pictures equal MAME 0.289's with a coin, start and play (2026-12-26)"
+note = "the board's analogue sound filters are not modelled"

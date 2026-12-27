@@ -9,7 +9,8 @@ One machine id for every arcade board: `rcd arcade --rom <zip | romm:id> [--dips
 | `games/status.toml` | the games somebody checked (`working`, `imperfect`, `broken`); the rest are `untested`. `docs/games.md` is written from both |
 | `crates/formats/arcade-set` | the game table and the zip loader |
 | `crates/boards/<board>` | one crate per board (hardware), not per game. A clone or a game on the same hardware is a table entry |
-| `crates/adapters/arcade-adapter` | the machine: options, DIP switches, save states, debugger (`main`, `sound`) |
+| `crates/adapters/arcade-adapter` | the machine: options, DIP switches, save states, debugger (`main`, `sound`); `boards.rs` holds the `Board` trait and each board's switches |
+| `crates/chips/okim6295` | the sample player (the YM2151 is shared, `shared/crates/chips/ym2151`) |
 
 Use the `add-arcade-game` skill (`.claude/skills/add-arcade-game/SKILL.md`) to add a game or a board.
 
@@ -17,8 +18,15 @@ Use the `add-arcade-game` skill (`.claude/skills/add-arcade-game/SKILL.md`) to a
 with MAME (`scenarios/capture_mame.py ... --compare target/release/rcd`), then add it to `games/status.toml`.
 
 **Adding a board:** a crate under `crates/boards`, its table in `arcade-set` (`TABLES`, `region_size`), and the adapter's
-board choice. The adapter holds one board type today (`Capcom1942`, its DIPs and keys): a second board needs that turned
-into a trait.
+board choice, an implementation of `Board` in the adapter's `boards.rs`, and a `rcbench arcade` arm.
+
+**Boards:** `capcom-1942` (two Z80) and `capcom-cps1` (68000, Z80, YM2151, M6295; `Willow` and its clones; issue #286).
+Another CPS1 game needs its CPS-B and bank settings in `boards/capcom-cps1/src/config.rs`, and its own DIP switch names
+(the adapter's CPS1 table is Willow's).
+
+**CPS1 timing (fact C9):** the frames only match MAME with its interrupt timing. If a picture differs by one step of an
+animation, compare where the vertical blank interrupt lands frame by frame (a read tap on the autovector in MAME's Lua)
+before looking at the video code. `capture_mame.py` sends `--input` to MAME one frame earlier than here (`--offset`).
 
 **Sources:** facts in `docs/hardware-facts.md`. MAME's and FBNeo's source may be read for every board (owner, 2026-12-26).
 Restate facts, copy no code (FBNeo's licence is non-commercial), credit in the board's `CREDITS.md`. Both are also

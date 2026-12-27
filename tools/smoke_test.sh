@@ -105,6 +105,7 @@ CASES=(
   "sc3000-choplifter|sega|300f|sega-sc-3000 --rom $OUT/choplifter.sg"
   "neogeo|snk|600f|neogeo --firmware auto --rom romm:7017"
   "arcade-1942|arcade|600f|arcade --rom machines/arcade/software/1942.zip"
+  "arcade-willow|arcade|600f|arcade --rom machines/arcade/software/willow.zip"
   "pcengine|nec|300f|nec-pc-engine --rom romm:7161"
   "pcengine-cd|nec|300f|pcengine-cd --firmware auto --disc machines/nec/software/cd/sfz.chd"
 )
