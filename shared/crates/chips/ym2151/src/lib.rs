@@ -186,6 +186,9 @@ struct Channel {
     ams: u8,
     /// The last two outputs of M1, for the feedback.
     hist: [i32; 2],
+    /// The operators' phase steps and the vibrato they were worked out with, until a register of the channel is written.
+    #[serde(skip)]
+    steps: Option<(i32, [u32; 4])>,
 }
 
 /// Slot order of the registers: M1, M2, C1, C2.
@@ -349,6 +352,10 @@ impl Ym2151 {
         self.regs[usize::from(r)] = v;
         let c = usize::from(r & 7);
         let slot = usize::from(r >> 3 & 3);
+        // every register from $20 up is a channel's or one of its operators'
+        if r >= 0x20 {
+            self.ch[c].steps = None;
+        }
         match r {
             0x01 if v & 2 != 0 => self.lfo = 0,
             0x08 => {
@@ -512,14 +519,18 @@ impl Ym2151 {
         )
     }
 
-    fn phase_step(ch: &Channel, op: &Op, pm: i32) -> u32 {
-        let note = i32::from(ch.kc & 15);
-        let semitone = note - (note >> 2);
-        let vib = match ch.pms {
+    /// How far the LFO moves a channel's pitch, in 1/64 semitones.
+    fn vibrato(ch: &Channel, pm: i32) -> i32 {
+        match ch.pms {
             0 => 0,
             n @ 1..=5 => pm >> (6 - n),
             n => pm << (n - 5),
-        };
+        }
+    }
+
+    fn phase_step(ch: &Channel, op: &Op, vib: i32) -> u32 {
+        let note = i32::from(ch.kc & 15);
+        let semitone = note - (note >> 2);
         let x = (i32::from(ch.kc >> 4) * 768
             + semitone * 64
             + i32::from(ch.kf)
@@ -573,13 +584,22 @@ impl Ym2151 {
         }
         let (mut left, mut right) = (0, 0);
         for (n, (ch, ops)) in self.ch.iter_mut().zip(&mut self.op).enumerate() {
+            let vib = Self::vibrato(ch, pm);
+            let steps = match ch.steps {
+                Some((of, steps)) if of == vib => steps,
+                _ => {
+                    let steps = std::array::from_fn(|i| Self::phase_step(ch, &ops[i], vib));
+                    ch.steps = Some((vib, steps));
+                    steps
+                }
+            };
             let mut silent = true;
-            for op in ops.iter_mut() {
+            for (op, step) in ops.iter_mut().zip(steps) {
                 if eg {
                     let ksv = Self::ksv(ch, op);
                     op.envelope(self.eg_counter, ksv);
                 }
-                op.phase = op.phase.wrapping_add(Self::phase_step(ch, op, pm)) & 0xF_FFFF;
+                op.phase = op.phase.wrapping_add(step) & 0xF_FFFF;
                 silent &= op.att >= MAX_ATT;
             }
             if silent {
