@@ -26,7 +26,8 @@ const NO_TILE: usize = usize::MAX;
 
 #[derive(Clone)]
 pub(crate) struct Video {
-    gfx: Arc<Vec<u8>>,
+    /// The graphics as pens, decoded once: the 8 pixels of every 4 bytes of the ROM, one to a byte of a word.
+    gfx: Arc<Vec<u64>>,
     config: &'static Config,
     frame: Vec<u8>,
     /// The sprites of the whole frame, a line of `SPRITE_LINE` pens for every line of the picture.
@@ -122,8 +123,14 @@ fn pens(bytes: &[u8]) -> u64 {
     plane(0) | plane(1) | plane(2) | plane(3)
 }
 
+/// The pens of the 8 pixels at a byte of the graphics, a multiple of 4; past the end they start again.
+fn row_of(gfx: &[u64], from: usize) -> u64 {
+    gfx[from / 4 % gfx.len()]
+}
+
 impl Video {
-    pub(crate) fn new(gfx: Arc<Vec<u8>>, config: &'static Config) -> Video {
+    pub(crate) fn new(gfx: &[u8], config: &'static Config) -> Video {
+        let gfx = Arc::new(gfx.as_chunks::<4>().0.iter().map(|b| pens(b)).collect());
         Video {
             gfx,
             config,
@@ -229,8 +236,8 @@ impl Video {
                 let mut row_pens = if tile.from == NO_TILE {
                     BLANK
                 } else {
-                    let from = (tile.from + tile_y * row_bytes + part * 4) % self.gfx.len();
-                    pens(&self.gfx[from..from + 4])
+                    let from = tile.from + tile_y * row_bytes + part * 4;
+                    row_of(&self.gfx, from)
                 };
                 if row_pens == BLANK && !hides_blank {
                     continue;
@@ -320,9 +327,9 @@ impl Video {
                         } else {
                             first
                         };
-                        let from = (tile as usize * 128 + fine * 8) % self.gfx.len();
+                        let from = tile as usize * 128 + fine * 8;
                         for part in 0..2 {
-                            let mut row_pens = pens(&self.gfx[from + part * 4..]);
+                            let mut row_pens = row_of(&self.gfx, from + part * 4);
                             if row_pens == BLANK {
                                 continue;
                             }

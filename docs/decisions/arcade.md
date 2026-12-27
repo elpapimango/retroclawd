@@ -46,7 +46,7 @@
 - FBNeo, attract frames 300-2100: no pixel differs by more than 8 levels (its colour rounding); play not compared.
 - Sound (`check_sound.py ... willow`): loudness correlates 0.99, no delay, pitch ratio 1.03; the sampled effect's channel
   correlates 0.998 with MAME's and has the same level. Ours has more above 8 kHz (MAME's resampler filters it out).
-- Speed: 18.5x real time against MAME's 24x, a miss (`docs/bench/arcade.md`, issue #316).
+- Speed: 20.9x real time against MAME's 27x, a miss (`docs/bench/arcade.md`, issue #316).
 - CPS1 sprites are drawn once a frame into their own buffer and a tile's map entry is looked up once a frame, not MAME's
   cached tile layers | it removes the repeated work without tracking video RAM writes; pictures unchanged.
 - Debugger writes (issue #318): registers and the program counter of the main CPU, and bytes of its RAM; ROM, hardware

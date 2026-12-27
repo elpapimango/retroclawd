@@ -84,7 +84,7 @@ impl Cps1 {
             audio_cpu: z80::Cpu::new(),
             bus: Bus::new(region("maincpu", 0x100000)?, config),
             sound: Sound::new(region("audiocpu", 0x10000)?, region("oki", 0x40000)?),
-            video: Some(video::Video::new(region("gfx", 0x300000)?, config)),
+            video: Some(video::Video::new(&region("gfx", 0x300000)?, config)),
             clock: FIRST_INSTRUCTION_AT,
             next_line_at: LINE_CLOCKS,
             line: VBLANK,
@@ -143,9 +143,22 @@ impl Cps1 {
         if requested && !self.bus.irq {
             cycles += e_clock_wait(self.clock + IACK_AT);
         }
+        // The Z80 is brought up to the 68000 only where that can be told apart: before a new command reaches it, and
+        // once a scan line, which is also where a frame ends. It runs the same instructions either way.
+        if self.sound.latches != self.bus.latches {
+            self.run_audio();
+            self.sound.latches = self.bus.latches;
+        }
         self.clock += u64::from(cycles);
-        self.sound.latches = self.bus.latches;
         self.audio_owed += i64::from(cycles) * Z80_HZ as i64;
+        if self.clock >= self.next_line_at {
+            self.run_audio();
+        }
+        (cycles, self.start_lines())
+    }
+
+    /// Runs the Z80 and the sound chips for the time the 68000 is ahead.
+    fn run_audio(&mut self) {
         while self.audio_owed > 0 {
             // the YM2151's interrupt output is a level: asked for only while the Z80 takes it, so none stays behind
             if self.sound.ym.irq() && self.audio_cpu.iff1 {
@@ -155,7 +168,6 @@ impl Cps1 {
             self.sound.advance(u32::from(t));
             self.audio_owed -= i64::from(t) * MASTER_HZ as i64;
         }
-        (cycles, self.start_lines())
     }
 
     /// A byte of the 68000's address space, without side effects.
