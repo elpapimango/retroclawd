@@ -2,13 +2,10 @@
 //! (`arcade-set`) and names its board.
 #![forbid(unsafe_code)]
 
-use std::collections::BTreeMap;
 use std::sync::{Mutex, OnceLock};
 
 #[cfg(feature = "debug")]
-use adapter_api::{
-    AddressSpaceInfo, ChipSnapshot, DebugCommand, DebugResponse, RegisterField, RegisterSnapshot,
-};
+use adapter_api::{AddressSpaceInfo, DebugCommand, DebugResponse};
 use adapter_api::{
     CpuFamily, CpuInfo, DebugValue, FnAdapter, ListProfilesRequest, ListProfilesResponse,
     MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability, MachineCommand,
@@ -18,7 +15,9 @@ use adapter_api::{
     REQUIRED_MACHINE_DEBUG_CAPABILITIES,
 };
 use arcade_set::Game;
-use capcom_1942::{Capcom1942, FRAME_CLOCKS, MASTER_HZ};
+
+mod boards;
+use boards::{Banks, Board, Dip, Regions};
 
 const MACHINE_ID: &str = "arcade";
 const ADAPTER_ID: &str = "retroclawd.arcade.machine";
@@ -26,65 +25,12 @@ const ADAPTER_VERSION: &str = build_info::version_tag!();
 /// The most a game's zip may be.
 const MAX_ZIP: u64 = 64 << 20;
 
-type Regions = BTreeMap<String, Vec<u8>>;
-
-/// The DIP switches by name: bank (0 is A), mask, and the values with the bits they set (fact A13).
-type Dip = (&'static str, usize, u8, &'static [(&'static str, u8)]);
-
-const COINS: &[(&str, u8)] = &[
-    ("4c1c", 1),
-    ("3c1c", 2),
-    ("2c1c", 4),
-    ("1c1c", 7),
-    ("2c3c", 3),
-    ("1c2c", 6),
-    ("1c4c", 5),
-    ("free", 0),
-];
-const DIPS: &[Dip] = &[
-    ("coin_a", 0, 0x07, COINS),
-    ("cabinet", 0, 0x08, &[("upright", 0), ("cocktail", 0x08)]),
-    (
-        "bonus",
-        0,
-        0x30,
-        &[
-            ("20-80", 0x30),
-            ("20-100", 0x20),
-            ("30-80", 0x10),
-            ("30-100", 0),
-        ],
-    ),
-    (
-        "lives",
-        0,
-        0xC0,
-        &[("1", 0x80), ("2", 0x40), ("3", 0xC0), ("5", 0)],
-    ),
-    ("coin_b", 1, 0x07, COINS),
-    ("service", 1, 0x08, &[("off", 0x08), ("on", 0)]),
-    ("flip", 1, 0x10, &[("off", 0x10), ("on", 0)]),
-    (
-        "difficulty",
-        1,
-        0x60,
-        &[
-            ("easy", 0x40),
-            ("normal", 0x60),
-            ("hard", 0x20),
-            ("hardest", 0),
-        ],
-    ),
-    ("screen_stop", 1, 0x80, &[("off", 0x80), ("on", 0)]),
-];
-
-/// The two switch banks for a `name=value,name=value` text.
-fn parse_dips(text: &str) -> Result<[u8; 2], String> {
-    let mut banks = [0xF7, 0xFF];
+/// The switch banks for a `name=value,name=value` text, on top of the board's factory settings.
+fn parse_dips(dips: &[Dip], mut banks: Banks, text: &str) -> Result<Banks, String> {
     for part in text.split(',').map(str::trim).filter(|p| !p.is_empty()) {
         let (name, value) = part.split_once('=').unwrap_or((part, ""));
-        let Some(&(name, bank, mask, values)) = DIPS.iter().find(|d| d.0 == name.trim()) else {
-            let names: Vec<&str> = DIPS.iter().map(|d| d.0).collect();
+        let Some(&(name, bank, mask, values)) = dips.iter().find(|d| d.0 == name.trim()) else {
+            let names: Vec<&str> = dips.iter().map(|d| d.0).collect();
             return Err(format!(
                 "option \"dips\": no switch \"{name}\" (there are {})",
                 names.join(", ")
@@ -103,11 +49,11 @@ fn parse_dips(text: &str) -> Result<[u8; 2], String> {
 }
 
 struct InstanceRecord {
-    machine: Capcom1942,
+    machine: Box<dyn Board>,
     game: &'static Game,
     /// The ROMs, to build the board again on a reset.
     regions: std::sync::Arc<Regions>,
-    dips: [u8; 2],
+    dips: Banks,
     breakpoints: Vec<u64>,
 }
 
@@ -115,15 +61,11 @@ struct InstanceRecord {
 const STATE_MAGIC: &[u8] = b"ARCS\x01";
 
 impl InstanceRecord {
-    fn new(game: &'static Game, regions: Regions, dips: [u8; 2]) -> Result<Self, String> {
-        if game.board != "capcom-1942" {
-            return Err(format!(
-                "{} needs the board \"{}\", which this program does not have",
-                game.name, game.board
-            ));
-        }
-        let mut machine = Capcom1942::new(&regions)?;
-        machine.set_dips(dips[0], dips[1]);
+    fn new(game: &'static Game, regions: Regions, dips: &str) -> Result<Self, String> {
+        let mut machine = boards::build(game, &regions)?;
+        let info = machine.info();
+        let dips = parse_dips(info.dips, info.default_dips, dips)?;
+        machine.set_dips(dips);
         Ok(InstanceRecord {
             machine,
             game,
@@ -196,13 +138,14 @@ fn lock() -> Result<std::sync::MutexGuard<'static, AdapterState>, String> {
 }
 
 /// The cabinet's controls and the host keys that press them unbound: the same as the Neo Geo's.
-const KEYS: [(&str, &[&str]); 17] = [
+const KEYS: [(&str, &[&str]); 19] = [
     ("Joy1Up", &["up", "arrowup"]),
     ("Joy1Down", &["down", "arrowdown"]),
     ("Joy1Left", &["left", "arrowleft"]),
     ("Joy1Right", &["right", "arrowright"]),
     ("Joy1A", &["z", "keyz"]),
     ("Joy1B", &["x", "keyx"]),
+    ("Joy1C", &["c", "keyc"]),
     ("Start1", &["enter", "return"]),
     ("Coin1", &["5", "digit5"]),
     ("Coin2", &["6", "digit6"]),
@@ -213,6 +156,7 @@ const KEYS: [(&str, &[&str]); 17] = [
     ("Joy2Right", &["d", "keyd"]),
     ("Joy2A", &["f", "keyf"]),
     ("Joy2B", &["g", "keyg"]),
+    ("Joy2C", &["h", "keyh"]),
     ("Start2", &["2", "digit2"]),
 ];
 
@@ -235,9 +179,9 @@ fn option(key: &str, required: bool, description: &str) -> MachineOptionInfo {
 }
 
 fn machine_profile() -> MachineProfile {
-    let cpu = |id: &str| CpuInfo {
+    let cpu = |id: &str, name: &str| CpuInfo {
         id: id.to_string(),
-        name: "Z80".to_string(),
+        name: name.to_string(),
         family: CpuFamily::Z80,
         address_space: id.to_string(),
     };
@@ -264,25 +208,25 @@ fn machine_profile() -> MachineProfile {
             option(
                 "dips",
                 false,
-                "DIP switches as name=value,... (lives, difficulty, bonus, coin_a, coin_b, cabinet, service, flip, screen_stop)",
+                "DIP switches as name=value,... (lives, difficulty, coin_a, ...; a wrong name lists the game's switches)",
             ),
         ],
         key_names: key_names(),
-        cpus: vec![cpu("main"), cpu("sound")],
+        cpus: vec![cpu("main", "Z80 or 68000"), cpu("sound", "Z80")],
         axis_names: Vec::new(),
         typing_ms: None,
     }
 }
 
-fn metadata(game: &Game) -> MachineMetadata {
+fn metadata(record: &InstanceRecord) -> MachineMetadata {
+    let info = record.machine.info();
     MachineMetadata {
         machine_id: MACHINE_ID.to_string(),
-        model: Some(game.title.clone()),
-        frame_rate: (MASTER_HZ as u32, FRAME_CLOCKS as u32),
-        // a 4:3 monitor on its side, showing 224 x 256
-        pixel_aspect: (6, 7),
+        model: Some(record.game.title.clone()),
+        frame_rate: (info.clock_hz as u32, info.frame_clocks as u32),
+        pixel_aspect: info.pixel_aspect,
         audio_channels: 1,
-        audio_sample_rate: capcom_1942::RATE,
+        audio_sample_rate: info.audio_rate,
         ..MachineMetadata::default()
     }
 }
@@ -292,11 +236,11 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         return Err(format!("unsupported machine id \"{}\"", req.machine_id));
     }
     let mut path = None;
-    let mut dips = parse_dips("")?;
+    let mut dips = String::new();
     for option in &req.options {
         match (option.key.as_str(), &option.value) {
             ("rom", DebugValue::Text(v)) => path = Some(v.clone()),
-            ("dips", DebugValue::Text(v)) => dips = parse_dips(v)?,
+            ("dips", DebugValue::Text(v)) => dips.clone_from(v),
             ("execution_mode", _) => {}
             (key, _) => return Err(format!("unsupported machine-create option \"{key}\"")),
         }
@@ -308,8 +252,8 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     }
     let bytes = std::fs::read(&path).map_err(|e| fail(&e))?;
     let set = arcade_set::load(&bytes).map_err(|e| fail(&e))?;
-    let record = InstanceRecord::new(set.game, set.regions, dips)?;
-    let metadata = metadata(record.game);
+    let record = InstanceRecord::new(set.game, set.regions, &dips)?;
+    let metadata = metadata(&record);
     Ok(MachineCreateResponse {
         instance: lock()?.insert(record),
         metadata,
@@ -317,32 +261,10 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
 }
 
 #[cfg(feature = "debug")]
-fn register_snapshot(cpu: &capcom_1942::Z80) -> RegisterSnapshot {
-    let registers = cpu
-        .registers()
-        .into_iter()
-        .map(|(name, value)| RegisterField {
-            bank: "main".to_string(),
-            name: name.to_string(),
-            value,
-            width_bits: match name {
-                "I" | "R" | "IM" | "IFF1" | "IFF2" | "HALT" => 8,
-                _ => 16,
-            },
-        })
-        .collect();
-    RegisterSnapshot {
-        cpu_family: CpuFamily::Z80,
-        registers,
-        flags: Vec::new(),
-    }
-}
-
-#[cfg(feature = "debug")]
 fn read_space(record: &InstanceRecord, space: &str, address: u64) -> Result<u8, String> {
     match space {
-        "main" => Ok(record.machine.peek(address as u16)),
-        "sound" => Ok(record.machine.audio_peek(address as u16)),
+        "main" => Ok(record.machine.peek(address)),
+        "sound" => Ok(record.machine.audio_peek(address)),
         _ => Err(format!("unknown memory space \"{space}\" (main, sound)")),
     }
 }
@@ -374,37 +296,24 @@ fn handle_debug_command(
             Ok(DebugResponse::Ack)
         }
         DebugCommand::ListBreakpoints => Ok(DebugResponse::Breakpoints(record.breakpoints.clone())),
-        DebugCommand::GetRegisters => Ok(DebugResponse::Registers(register_snapshot(
-            &record.machine.cpu,
-        ))),
+        DebugCommand::GetRegisters => Ok(DebugResponse::Registers(record.machine.main_registers())),
         DebugCommand::OnCpu { cpu, command } => match (cpu.as_str(), *command) {
             ("main", command) => handle_debug_command(record, command),
-            ("sound", DebugCommand::GetRegisters) => Ok(DebugResponse::Registers(
-                register_snapshot(&record.machine.audio_cpu),
-            )),
+            ("sound", DebugCommand::GetRegisters) => {
+                Ok(DebugResponse::Registers(record.machine.sound_registers()))
+            }
             ("sound", _) => Err("the sound CPU answers only for its registers".to_string()),
             (other, _) => Err(format!(
                 "unknown cpu \"{other}\" (this machine has \"main\" and \"sound\")"
             )),
         },
-        DebugCommand::GetChipSnapshots => Ok(DebugResponse::ChipSnapshots(
-            ["ay1", "ay2"]
-                .iter()
-                .zip(&record.machine.sound.ay)
-                .map(|(id, ay)| {
-                    ChipSnapshot::new(id, Vec::new()).with_blob(
-                        "registers",
-                        (0..16).map(|r| ay.read_register(r)).collect::<Vec<_>>(),
-                    )
-                })
-                .collect(),
-        )),
+        DebugCommand::GetChipSnapshots => Ok(DebugResponse::ChipSnapshots(record.machine.chips())),
         DebugCommand::GetAddressSpaces => Ok(DebugResponse::AddressSpaces(
-            ["main", "sound"]
+            [("main", record.machine.info().main_bits), ("sound", 16)]
                 .iter()
-                .map(|name| AddressSpaceInfo {
+                .map(|&(name, bits)| AddressSpaceInfo {
                     name: name.to_string(),
-                    addr_width_bits: 16,
+                    addr_width_bits: bits,
                     bank_context: Vec::new(),
                 })
                 .collect(),
@@ -423,9 +332,7 @@ fn handle_debug_command(
             })
             .collect::<Result<Vec<u8>, String>>()
             .map(DebugResponse::Memory),
-        DebugCommand::GetMachineMetadata => {
-            Ok(DebugResponse::MachineMetadata(metadata(record.game)))
-        }
+        DebugCommand::GetMachineMetadata => Ok(DebugResponse::MachineMetadata(metadata(record))),
         _ => Err("unsupported: this debug command is not implemented for arcade yet".to_string()),
     }
 }
@@ -435,12 +342,12 @@ fn handle_machine_command(
     command: MachineCommand,
 ) -> Result<MachineResponse, String> {
     match command {
-        MachineCommand::GetClockHz => Ok(MachineResponse::ClockHz(MASTER_HZ)),
+        MachineCommand::GetClockHz => Ok(MachineResponse::ClockHz(record.machine.info().clock_hz)),
         MachineCommand::GetFrameHz => Ok(MachineResponse::FrameHz(60)),
         MachineCommand::RequestInterrupt => Ok(MachineResponse::Ack),
         MachineCommand::Reset => {
-            let mut fresh = Capcom1942::new(&record.regions)?;
-            fresh.set_dips(record.dips[0], record.dips[1]);
+            let mut fresh = boards::build(record.game, &record.regions)?;
+            fresh.set_dips(record.dips);
             record.machine = fresh;
             Ok(MachineResponse::Ack)
         }
@@ -448,7 +355,7 @@ fn handle_machine_command(
             let (cycles, _) = record.machine.step();
             Ok(MachineResponse::Step(adapter_api::StepResult {
                 cycles,
-                pc: u64::from(record.machine.cpu.pc),
+                pc: record.machine.pc(),
                 halted: false,
             }))
         }
@@ -458,19 +365,20 @@ fn handle_machine_command(
             Ok(MachineResponse::Ack)
         }
         MachineCommand::IsHalted => Ok(MachineResponse::Halted(false)),
-        MachineCommand::GetPc => Ok(MachineResponse::Pc(u64::from(record.machine.cpu.pc))),
+        MachineCommand::GetPc => Ok(MachineResponse::Pc(record.machine.pc())),
         MachineCommand::ReadMemory { address, len, .. } => Ok(MachineResponse::Memory(
             (0..u64::from(len))
-                .map(|i| record.machine.peek(address.wrapping_add(i) as u16))
+                .map(|i| record.machine.peek(address.wrapping_add(i)))
                 .collect(),
         )),
         MachineCommand::KeyEvent { key, pressed } => {
             // an unbound host key arrives under its own name ("5", "z", "up")
-            let canonical = key_names()
-                .into_iter()
-                .find(|info| info.matches(&key))
-                .map_or(key.clone(), |info| info.name);
-            if record.machine.set_key(&canonical, pressed) {
+            let known = key_names().into_iter().find(|info| info.matches(&key));
+            // a control this cabinet lacks (a third button) is taken and does nothing
+            if let Some(info) = known {
+                record.machine.set_key(&info.name, pressed);
+                Ok(MachineResponse::Ack)
+            } else if record.machine.set_key(&key, pressed) {
                 Ok(MachineResponse::Ack)
             } else {
                 Err(format!("unknown key \"{key}\" (try --list-keys)"))
@@ -482,7 +390,7 @@ fn handle_machine_command(
         }
         MachineCommand::DrainAudio => Ok(MachineResponse::AudioPcm {
             channels: 1,
-            sample_rate: capcom_1942::RATE,
+            sample_rate: record.machine.info().audio_rate,
             samples: record.machine.drain_audio(),
         }),
         #[cfg(feature = "debug")]
@@ -553,10 +461,7 @@ fn halted(_instance: MachineInstanceHandle) -> bool {
 fn pc(instance: MachineInstanceHandle) -> u64 {
     adapter_api::guard::guarded("pc", 0, || {
         lock().ok().map_or(0, |state| {
-            state
-                .instances
-                .get(&instance)
-                .map_or(0, |r| u64::from(r.machine.cpu.pc))
+            state.instances.get(&instance).map_or(0, |r| r.machine.pc())
         })
     })
 }
@@ -568,7 +473,7 @@ fn clone_instance(
     let mut state = lock().ok()?;
     let r = state.instances.get(&instance)?;
     let copy = InstanceRecord {
-        machine: r.machine.clone(),
+        machine: r.machine.clone_board(),
         game: r.game,
         regions: r.regions.clone(),
         dips: r.dips,
@@ -624,11 +529,28 @@ mod tests {
     }
 
     fn record(name: &str) -> InstanceRecord {
-        InstanceRecord::new(game(name), regions(), [0xF7, 0xFF]).unwrap()
+        InstanceRecord::new(game(name), regions(), "").unwrap()
+    }
+
+    fn cps1_regions() -> Regions {
+        [
+            ("maincpu", 0x100000),
+            ("audiocpu", 0x10000),
+            ("gfx", 0x300000),
+            ("oki", 0x40000),
+        ]
+        .into_iter()
+        .map(|(n, len)| (n.to_string(), vec![0u8; len]))
+        .collect()
+    }
+
+    fn dips_1942(text: &str) -> Result<Banks, String> {
+        let info = record("1942").machine.info();
+        parse_dips(info.dips, info.default_dips, text)
     }
 
     #[test]
-    fn the_profile_names_two_z80s() {
+    fn the_profile_names_two_cpus() {
         let p = machine_profile();
         assert_eq!(p.machine_id, "arcade");
         assert_eq!(
@@ -640,23 +562,58 @@ mod tests {
 
     #[test]
     fn dips_text_sets_the_switches() {
-        assert_eq!(parse_dips("").unwrap(), [0xF7, 0xFF]);
-        assert_eq!(parse_dips("lives=5,difficulty=easy").unwrap(), [0x37, 0xDF]);
+        assert_eq!(dips_1942("").unwrap(), [0xF7, 0xFF, 0, 0]);
         assert_eq!(
-            parse_dips("coin_a=free, cabinet=cocktail,flip=on").unwrap(),
-            [0xF8, 0xEF]
+            dips_1942("lives=5,difficulty=easy").unwrap(),
+            [0x37, 0xDF, 0, 0]
+        );
+        assert_eq!(
+            dips_1942("coin_a=free, cabinet=cocktail,flip=on").unwrap(),
+            [0xF8, 0xEF, 0, 0]
         );
     }
 
     #[test]
     fn a_bad_dip_lists_the_valid_ones() {
-        let name = parse_dips("lifes=5").unwrap_err();
+        let name = dips_1942("lifes=5").unwrap_err();
         assert!(
             name.contains("lives") && name.contains("difficulty"),
             "{name}"
         );
-        let value = parse_dips("lives=4").unwrap_err();
+        let value = dips_1942("lives=4").unwrap_err();
         assert!(value.contains("1, 2, 3, 5"), "{value}");
+    }
+
+    #[test]
+    fn every_cps1_switch_value_stays_in_its_mask_and_the_factory_settings_are_among_them() {
+        let info = InstanceRecord::new(game("willow"), cps1_regions(), "")
+            .unwrap()
+            .machine
+            .info();
+        for &(name, bank, mask, values) in info.dips {
+            assert!(values.iter().all(|v| v.1 & !mask == 0), "{name}");
+            let factory = info.default_dips[bank] & mask;
+            assert!(values.iter().any(|v| v.1 == factory), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_cps1_state_round_trip_continues_identically_and_stays_with_its_game() {
+        let willow = |name| InstanceRecord::new(game(name), cps1_regions(), "").unwrap();
+        let mut a = willow("willow");
+        for _ in 0..50_000 {
+            a.machine.step();
+        }
+        let state = a.save();
+        let mut b = willow("willow");
+        b.load(&state).unwrap();
+        for _ in 0..50_000 {
+            a.machine.step();
+            b.machine.step();
+        }
+        assert_eq!(a.save(), b.save());
+        assert!(willow("willowj").load(&state).is_err());
+        assert!(willow("willow").load(&state[..state.len() - 1]).is_err());
     }
 
     #[test]
@@ -690,7 +647,7 @@ mod tests {
             board: "pac-man".into(),
             ..game("1942").clone()
         };
-        let err = InstanceRecord::new(Box::leak(Box::new(other)), regions(), [0, 0])
+        let err = InstanceRecord::new(Box::leak(Box::new(other)), regions(), "")
             .err()
             .unwrap();
         assert!(err.contains("pac-man"), "{err}");

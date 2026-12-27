@@ -351,6 +351,7 @@ dependencies = [
  "arcade-set",
  "build-info",
  "capcom-1942",
+ "capcom-cps1",
 ]
 
 [[package]]
@@ -2365,6 +2366,19 @@ dependencies = [
  "rc-machine",
  "rc-z80",
  "serde",
+]
+
+[[package]]
+name = "capcom-cps1"
+version = "0.1.0"
+dependencies = [
+ "bincode",
+ "okim6295",
+ "rc-m68k",
+ "rc-machine",
+ "rc-z80",
+ "serde",
+ "ym2151",
 ]
 
 [[package]]
@@ -5049,6 +5063,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "okim6295"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5874,10 +5895,13 @@ name = "rcbench"
 version = "0.1.0"
 dependencies = [
  "amiga",
+ "arcade-set",
  "atari-2600",
  "atari-7800",
  "atari-8bit",
  "atari-lynx",
+ "capcom-1942",
+ "capcom-cps1",
  "genesis",
  "nes",
  "rc-machine",

@@ -1,0 +1,254 @@
+//! The 68000's side of the board: ROM, work RAM, the video RAM, the CPS-A and CPS-B registers, the controls and the
+//! sound latches (facts C3-C9).
+
+use std::sync::Arc;
+
+use m68k::{BusFault, FunctionCode, IackResponse, Size};
+use serde::{Deserialize, Serialize};
+
+use crate::config::Config;
+
+pub(crate) const RAM: usize = 0x1_0000;
+/// The video RAM's address space; the chips decode the first $30000 bytes.
+pub(crate) const GFX_RAM: usize = 0x4_0000;
+const GFX_RAM_FITTED: usize = 0x3_0000;
+pub(crate) const COLOURS: usize = 0xC00;
+/// Words of object RAM.
+pub(crate) const OBJECTS: usize = 0x400;
+
+/// CPS-A registers, as word indices (C11).
+pub(crate) mod cps_a {
+    pub const OBJ: usize = 0;
+    pub const SCROLL1: usize = 1;
+    pub const SCROLL2: usize = 2;
+    pub const SCROLL3: usize = 3;
+    pub const OTHER: usize = 4;
+    pub const PALETTE: usize = 5;
+    /// The scroll registers: X then Y for each of the three layers.
+    pub const SCROLL: usize = 6;
+    pub const ROW_SCROLL: usize = 16;
+    pub const VIDEO_CONTROL: usize = 17;
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Bus {
+    #[serde(skip)]
+    rom: Arc<Vec<u8>>,
+    pub(crate) ram: Vec<u8>,
+    pub(crate) gfx_ram: Vec<u8>,
+    pub(crate) cps_a: [u16; 32],
+    pub(crate) cps_b: [u16; 32],
+    /// The colours as the CPS-B chip holds them, `0x00RRGGBB`.
+    pub(crate) palette: Vec<u32>,
+    /// The sprite list the next picture shows, copied at the vertical blank.
+    pub(crate) objects: Vec<u16>,
+    pub(crate) latches: [u8; 2],
+    /// The vertical blank interrupt is asked for.
+    pub(crate) irq: bool,
+    /// The 68000 clock, followed through the instruction running, and where its latest bus cycle began.
+    pub(crate) now: u64,
+    pub(crate) last_access: u64,
+    #[serde(skip)]
+    pub(crate) pressed_system: u8,
+    #[serde(skip)]
+    pub(crate) pressed_players: u16,
+    #[serde(skip, default = "open_dips")]
+    pub(crate) dips: [u8; 3],
+    /// The CPS-B register that answers with the chip's number.
+    #[serde(skip)]
+    id: (usize, u16),
+    #[serde(skip)]
+    palette_control: usize,
+}
+
+fn open_dips() -> [u8; 3] {
+    [0xFF; 3]
+}
+
+impl Bus {
+    pub(crate) fn new(rom: Arc<Vec<u8>>, config: &Config) -> Bus {
+        let mut bus = Bus {
+            rom,
+            ram: vec![0; RAM],
+            gfx_ram: vec![0; GFX_RAM],
+            cps_a: [0; 32],
+            cps_b: [0; 32],
+            palette: vec![0; COLOURS],
+            objects: vec![0; OBJECTS],
+            latches: [0; 2],
+            irq: false,
+            now: 0,
+            last_access: 0,
+            pressed_system: 0,
+            pressed_players: 0,
+            dips: open_dips(),
+            id: config.cps_b.id,
+            palette_control: config.cps_b.palette_control,
+        };
+        bus.cps_a[cps_a::OBJ] = 0x9200;
+        bus.cps_a[cps_a::SCROLL1] = 0x9000;
+        bus.cps_a[cps_a::SCROLL2] = 0x9040;
+        bus.cps_a[cps_a::SCROLL3] = 0x9080;
+        bus.cps_a[cps_a::OTHER] = 0x9100;
+        bus
+    }
+
+    /// Takes what a loaded state does not carry from the bus of the running board.
+    pub(crate) fn attach(&mut self, other: &Bus) {
+        self.rom = other.rom.clone();
+        self.id = other.id;
+        self.palette_control = other.palette_control;
+        self.pressed_system = other.pressed_system;
+        self.pressed_players = other.pressed_players;
+        self.dips = other.dips;
+    }
+
+    /// One bus cycle of 4 clocks.
+    fn access(&mut self) {
+        self.last_access = self.now;
+        self.now = self.now.wrapping_add(4);
+    }
+
+    pub(crate) fn fits(&self) -> bool {
+        self.ram.len() == RAM
+            && self.gfx_ram.len() == GFX_RAM
+            && self.palette.len() == COLOURS
+            && self.objects.len() == OBJECTS
+    }
+
+    /// Where a video RAM pointer register points, in bytes: a multiple of `align` (C12).
+    pub(crate) fn video_base(&self, register: usize, align: usize) -> usize {
+        (usize::from(self.cps_a[register]) * 256) & !(align - 1) & (GFX_RAM - 1)
+    }
+
+    /// A word of video RAM, `index` words from the byte address `base`.
+    pub(crate) fn video_word(&self, base: usize, index: usize) -> u16 {
+        let at = (base + index * 2) & (GFX_RAM - 2);
+        u16::from_be_bytes([self.gfx_ram[at], self.gfx_ram[at + 1]])
+    }
+
+    /// The word at an even address, without side effects.
+    pub(crate) fn word(&self, addr: u32) -> u16 {
+        let at = addr as usize & !1;
+        let pair = |m: &[u8], at: usize| match m.get(at..at + 2) {
+            Some(b) => u16::from_be_bytes([b[0], b[1]]),
+            None => 0,
+        };
+        match addr & 0xFF_FFFF {
+            0x00_0000..=0x3F_FFFF => pair(&self.rom, at),
+            // player 2 in the high byte, player 1 in the low one; a pressed control reads 0
+            0x80_0000..=0x80_0007 => !self.pressed_players,
+            0x80_0018..=0x80_001F => {
+                let value = match (addr >> 1) & 3 {
+                    0 => !self.pressed_system,
+                    n => self.dips[n as usize - 1],
+                };
+                u16::from(value) << 8 | 0xFF
+            }
+            0x80_0140..=0x80_017F => {
+                if at & 0x3E == self.id.0 {
+                    self.id.1
+                } else {
+                    0xFFFF
+                }
+            }
+            0x90_0000..=0x92_FFFF => pair(&self.gfx_ram, at - 0x90_0000),
+            0xFF_0000..=0xFF_FFFF => pair(&self.ram, at - 0xFF_0000),
+            _ => 0,
+        }
+    }
+
+    /// Writes the bytes `mask` selects of the word at an even address.
+    fn put(&mut self, addr: u32, value: u16, mask: u16) {
+        let at = addr as usize & !1;
+        let store = |m: &mut [u8], at: usize| {
+            let old = u16::from_be_bytes([m[at], m[at + 1]]);
+            m[at..at + 2].copy_from_slice(&(old & !mask | value & mask).to_be_bytes());
+        };
+        let merge = |r: &mut u16| *r = *r & !mask | value & mask;
+        match addr & 0xFF_FFFF {
+            0x80_0100..=0x80_013F => {
+                let register = (at >> 1) & 31;
+                merge(&mut self.cps_a[register]);
+                if register == cps_a::PALETTE {
+                    self.copy_palette();
+                }
+            }
+            0x80_0140..=0x80_017F => merge(&mut self.cps_b[(at >> 1) & 31]),
+            0x80_0180..=0x80_0187 => {
+                self.latches[0] = if mask & 0x00FF != 0 {
+                    value as u8
+                } else {
+                    (value >> 8) as u8
+                };
+            }
+            0x80_0188..=0x80_018F if mask & 0x00FF != 0 => self.latches[1] = value as u8,
+            0x90_0000..=0x92_FFFF => store(&mut self.gfx_ram[..GFX_RAM_FITTED], at - 0x90_0000),
+            0xFF_0000..=0xFF_FFFF => store(&mut self.ram, at - 0xFF_0000),
+            _ => {}
+        }
+    }
+
+    /// The CPS-B chip takes its colours from video RAM when the palette pointer is written (C16).
+    fn copy_palette(&mut self) {
+        let base = self.video_base(cps_a::PALETTE, 0x400);
+        let pages = self.cps_b[self.palette_control / 2];
+        let mut from = 0;
+        for page in 0..6 {
+            if pages & (1 << page) != 0 {
+                for i in 0..0x200 {
+                    self.palette[page * 0x200 + i] = colour(self.video_word(base, from));
+                    from += 1;
+                }
+            } else if from != 0 {
+                from += 0x200;
+            }
+        }
+    }
+}
+
+/// A palette word, brightness in the top nibble then red, green and blue (C17).
+fn colour(word: u16) -> u32 {
+    let bright = 0x0F + (u32::from(word >> 12) << 1);
+    let channel = |shift: u16| u32::from(word >> shift & 0x0F) * 0x11 * bright / 0x2D;
+    channel(8) << 16 | channel(4) << 8 | channel(0)
+}
+
+impl m68k::Bus for Bus {
+    fn read(&mut self, addr: u32, size: Size, _fc: FunctionCode) -> Result<u32, BusFault> {
+        self.access();
+        let word = self.word(addr);
+        Ok(u32::from(match size {
+            Size::Byte if addr & 1 == 0 => word >> 8,
+            Size::Byte => word & 0xFF,
+            _ => word,
+        }))
+    }
+
+    fn write(
+        &mut self,
+        addr: u32,
+        size: Size,
+        value: u32,
+        _fc: FunctionCode,
+    ) -> Result<(), BusFault> {
+        self.access();
+        let value = value as u16;
+        match size {
+            Size::Byte if addr & 1 == 0 => self.put(addr, value << 8, 0xFF00),
+            Size::Byte => self.put(addr, value & 0xFF, 0x00FF),
+            _ => self.put(addr, value, 0xFFFF),
+        }
+        Ok(())
+    }
+
+    fn sync(&mut self, internal_clocks: u32) {
+        self.now += u64::from(internal_clocks);
+    }
+
+    /// The acknowledge cycle drops the request (C7).
+    fn iack(&mut self, _level: u8) -> IackResponse {
+        self.irq = false;
+        IackResponse::Autovector
+    }
+}

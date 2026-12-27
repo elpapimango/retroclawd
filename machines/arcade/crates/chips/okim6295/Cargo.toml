@@ -1,0 +1,10 @@
+[package]
+name = "okim6295"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "OKI MSM6295 four-voice ADPCM sound chip"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }

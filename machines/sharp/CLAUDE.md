@@ -1,7 +1,7 @@
 # Sharp X68000 family
 
 Two machines, one crate: `crates/machines/x68000` (`Model::X68000`, `Model::X68030`). Chips of its own: `x68k-video` (CRTC, video controller, sprites),
-`ym2151`, `msm6258`, `hd63450`, `upd72065`, `z8530`; the disk images are `crates/formats/x68k-floppy`; the MFP, the RP5C15 and the PPI's ports come
+`ym2151` (in `shared/crates/chips`), `msm6258`, `hd63450`, `upd72065`, `z8530`; the disk images are `crates/formats/x68k-floppy`; the MFP, the RP5C15 and the PPI's ports come
 from the shared and Atari crates. Adapter: `crates/adapters/x68000-adapter`.
 
 - Facts: `docs/hardware-facts.md` (the ids in the comments). Open: `docs/x68000-gaps.md`. Decisions: `docs/decisions/x68000.md` in the repository's root.

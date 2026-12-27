@@ -4,14 +4,65 @@ usage: capture_mame.py MAME_EXE ROM_DIR GAME OUT_DIR FRAME... [--compare RCD]
 
 With --compare, each frame is also run here (`RCD arcade --headless`) and the nearest of MAME's frames within two is
 reported with the number of pixels that differ.
+
+--input FRAME:CONTROL:HOLD (repeatable) presses a control on both sides: CONTROL by our name (Coin1, Start1, Joy1Right,
+Joy1A ...), from our frame FRAME for HOLD frames. MAME gets it --offset frames earlier, its frame count being behind.
 """
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 WINDOW = 2
+# our control names and MAME's input fields
+FIELDS = {"Coin1": "Coin 1", "Coin2": "Coin 2", "Start1": "1 Player Start", "Start2": "2 Players Start"}
+for n in (1, 2):
+    for mine, theirs in (("Up", "Up"), ("Down", "Down"), ("Left", "Left"), ("Right", "Right"),
+                         ("A", "Button 1"), ("B", "Button 2"), ("C", "Button 3")):
+        FIELDS[f"Joy{n}{mine}"] = f"P{n} {theirs}"
+
+
+def mame_input(events, offset: int) -> str:
+    """Lua that presses and releases the fields at MAME's frames."""
+    if not events:
+        return ""
+    changes = {}
+    for frame, control, hold in events:
+        changes.setdefault(frame + offset, []).append((FIELDS[control], 1))
+        changes.setdefault(frame + offset + hold, []).append((FIELDS[control], 0))
+    table = ",".join(
+        "[%d]={%s}" % (f, ",".join(f"{{'{name}',{v}}}" for name, v in c)) for f, c in sorted(changes.items())
+    )
+    return (
+        "local changes = {%s}\n" % table
+        + "local fields = {}\n"
+        + "for _, port in pairs(manager.machine.ioport.ports) do\n"
+        + "  for name, field in pairs(port.fields) do fields[name] = field end\n"
+        + "end\n"
+        + "emu.register_frame_done(function()\n"
+        + "  local c = changes[manager.machine.screens[':screen']:frame_number()]\n"
+        + "  if c then for _, e in ipairs(c) do fields[e[1]]:set_value(e[2]) end end\n"
+        + "end, 'input')\n"
+    )
+
+
+def event(text: str):
+    frame, control, hold = text.split(":")
+    if control not in FIELDS:
+        raise argparse.ArgumentTypeError(f"unknown control {control}")
+    return int(frame), control, int(hold)
+
+
+def pressed_before(events, last: int):
+    """Our --at arguments for the presses and releases before frame `last`."""
+    out = []
+    for frame, control, hold in events:
+        for at, what in ((frame, "key_down"), (frame + hold, "key_up")):
+            if at < last:
+                out += ["--at", f"{at}:{what}={control}"]
+    return out
 
 
 def main() -> int:
@@ -24,13 +75,18 @@ def main() -> int:
     p.add_argument("--compare", metavar="RCD")
     p.add_argument("--dips", help="our --dips text, for the program compared")
     p.add_argument("--mame-lua", default="", help="Lua run in MAME before the first frame (to set the same switches)")
+    p.add_argument("--input", type=event, action="append", default=[], metavar="FRAME:CONTROL:HOLD")
+    p.add_argument("--offset", type=int, default=-1, help="MAME's frame number minus ours")
     a = p.parse_args()
     out = Path(a.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     wanted = sorted({f + d for f in a.frames for d in range(-WINDOW, WINDOW + 1)})
+    # MAME saves switch settings on exit: every run starts from the factory's
+    for saved in ("cfg", "nvram"):
+        shutil.rmtree(out / saved, ignore_errors=True)
     lua = out / "snap.lua"
     lua.write_text(
-        a.mame_lua + "\nlocal want = {%s}\n" % ",".join(f"[{f}]=true" for f in wanted)
+        a.mame_lua + "\n" + mame_input(a.input, a.offset) + "local want = {%s}\n" % ",".join(f"[{f}]=true" for f in wanted)
         + "local screen = manager.machine.screens[':screen']\n"
         + "emu.register_frame_done(function()\n"
         + "  local n = screen:frame_number()\n"
@@ -42,7 +98,7 @@ def main() -> int:
     subprocess.run(
         [a.mame, a.game, "-rompath", a.roms, "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
          "-cfg_directory", str(out / "cfg"), "-nvram_directory", str(out / "nvram"), "-snapshot_directory", str(out),
-         "-snapsize", "224x256", "-snapview", "native", "-autoboot_delay", "0", "-autoboot_script", str(lua),
+         "-snapview", "native", "-autoboot_delay", "0", "-autoboot_script", str(lua),
          "-seconds_to_run", str(seconds)],
         check=True, cwd=out,
     )
@@ -53,11 +109,15 @@ def main() -> int:
     worst = 0
     for frame in a.frames:
         ours = out / f"rcd-{frame}.png"
-        subprocess.run(
+        ran = subprocess.run(
             [str(Path(a.compare).resolve()), "arcade", "--rom", os.path.join(a.roms, f"{a.game}.zip"), "--headless", "--frames",
-             str(frame), "--dump-screen", str(ours), *(["--dips", a.dips] if a.dips else [])],
-            check=True, capture_output=True,
+             str(frame), "--dump-screen", str(ours), *(["--dips", a.dips] if a.dips else []),
+             *pressed_before(a.input, frame)],
+            check=False, capture_output=True, text=True,
         )
+        if ran.returncode:
+            print(f"frame {frame}: {a.compare} failed: {ran.stderr.strip()}")
+            return 1
         mine = Image.open(ours).convert("RGB")
         results = []
         for d in range(-WINDOW, WINDOW + 1):

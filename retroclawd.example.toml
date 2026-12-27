@@ -340,10 +340,12 @@ quit = "ctrl+KC_F12"
 
 # [machines.arcade.keys]
 # KC_A = "Joy2Left"
+# KC_C = "Joy1C"
 # KC_D = "Joy2Right"
 # KC_DOWN = "Joy1Down"
 # KC_F = "Joy2A"
 # KC_G = "Joy2B"
+# KC_H = "Joy2C"
 # KC_LEFT = "Joy1Left"
 # KC_RGHT = "Joy1Right"
 # KC_S = "Joy2Down"
@@ -353,8 +355,8 @@ quit = "ctrl+KC_F12"
 # KC_Z = "Joy1A"
 
 # [machines.arcade.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1A", east = "Joy1B", west = "Joy1A", north = "Joy1B", select = "Coin1", start = "Start1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2A", east = "Joy2B", west = "Joy2A", north = "Joy2B", select = "Coin2", start = "Start2", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1A", east = "Joy1B", west = "Joy1A", north = "Joy1C", select = "Coin1", start = "Start1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
+# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2A", east = "Joy2B", west = "Joy2A", north = "Joy2C", select = "Coin2", start = "Start2", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
 
 # [machines.atari-130xe.keys]
 # KC_F1 = "Help"

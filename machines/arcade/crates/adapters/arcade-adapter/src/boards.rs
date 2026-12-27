@@ -1,0 +1,373 @@
+//! What the adapter needs of a board, and the two it has. Everything that differs between boards is here: DIP
+//! switches, timing, picture shape, address spaces and what the debugger sees.
+
+use std::collections::BTreeMap;
+
+#[cfg(feature = "debug")]
+use adapter_api::{ChipSnapshot, CpuFamily, RegisterField, RegisterSnapshot};
+use arcade_set::Game;
+use capcom_1942::Capcom1942;
+use capcom_cps1::Cps1;
+
+pub(crate) type Regions = BTreeMap<String, Vec<u8>>;
+
+/// The DIP switches by name: bank, mask, and the values with the bits they set.
+pub(crate) type Dip = (&'static str, usize, u8, &'static [(&'static str, u8)]);
+
+/// The switch banks; a board uses the first ones and leaves the others 0.
+pub(crate) type Banks = [u8; 4];
+
+pub(crate) struct BoardInfo {
+    pub clock_hz: u64,
+    /// Clocks of one frame.
+    pub frame_clocks: u64,
+    /// Width:height of a pixel.
+    pub pixel_aspect: (u16, u16),
+    pub audio_rate: u32,
+    pub dips: &'static [Dip],
+    pub default_dips: Banks,
+    /// Address bits of the main CPU.
+    #[cfg_attr(not(feature = "debug"), allow(dead_code))]
+    pub main_bits: u8,
+}
+
+pub(crate) trait Board: Send {
+    fn info(&self) -> &'static BoardInfo;
+    /// One main CPU instruction: its clocks, and whether a frame ended in it.
+    fn step(&mut self) -> (u32, bool);
+    fn set_dips(&mut self, banks: Banks);
+    /// `false` for a control the cabinet does not have.
+    fn set_key(&mut self, key: &str, down: bool) -> bool;
+    fn render_rgb(&self) -> (u32, u32, Vec<u8>);
+    fn drain_audio(&mut self) -> Vec<f32>;
+    fn save_state(&self) -> Vec<u8>;
+    fn load_state(&mut self, bytes: &[u8]) -> Result<(), String>;
+    fn pc(&self) -> u64;
+    /// A byte of the main CPU's address space, without side effects.
+    fn peek(&self, address: u64) -> u8;
+    /// A byte of the sound CPU's address space, without side effects.
+    #[cfg_attr(not(feature = "debug"), allow(dead_code))]
+    fn audio_peek(&self, address: u64) -> u8;
+    fn clone_board(&self) -> Box<dyn Board>;
+    #[cfg(feature = "debug")]
+    fn main_registers(&self) -> RegisterSnapshot;
+    #[cfg(feature = "debug")]
+    fn sound_registers(&self) -> RegisterSnapshot;
+    #[cfg(feature = "debug")]
+    fn chips(&self) -> Vec<ChipSnapshot>;
+}
+
+/// The board of `game` with its ROMs.
+pub(crate) fn build(game: &Game, regions: &Regions) -> Result<Box<dyn Board>, String> {
+    match game.board.as_str() {
+        "capcom-1942" => Ok(Box::new(Capcom1942::new(regions)?)),
+        "capcom-cps1" => Ok(Box::new(Cps1::new(&game.name, regions)?)),
+        other => Err(format!(
+            "{} needs the board \"{other}\", which this program does not have",
+            game.name
+        )),
+    }
+}
+
+#[cfg(feature = "debug")]
+fn z80_registers(cpu: &capcom_1942::Z80) -> RegisterSnapshot {
+    let registers = cpu
+        .registers()
+        .into_iter()
+        .map(|(name, value)| RegisterField {
+            bank: "main".to_string(),
+            name: name.to_string(),
+            value,
+            width_bits: match name {
+                "I" | "R" | "IM" | "IFF1" | "IFF2" | "HALT" => 8,
+                _ => 16,
+            },
+        })
+        .collect();
+    RegisterSnapshot {
+        cpu_family: CpuFamily::Z80,
+        registers,
+        flags: Vec::new(),
+    }
+}
+
+/// The coin switches of Capcom's early boards (fact A13).
+const COINS_1942: &[(&str, u8)] = &[
+    ("4c1c", 1),
+    ("3c1c", 2),
+    ("2c1c", 4),
+    ("1c1c", 7),
+    ("2c3c", 3),
+    ("1c2c", 6),
+    ("1c4c", 5),
+    ("free", 0),
+];
+
+static INFO_1942: BoardInfo = BoardInfo {
+    clock_hz: capcom_1942::MASTER_HZ,
+    frame_clocks: capcom_1942::FRAME_CLOCKS,
+    // a 4:3 monitor on its side, showing 224 x 256
+    pixel_aspect: (6, 7),
+    audio_rate: capcom_1942::RATE,
+    dips: &[
+        ("coin_a", 0, 0x07, COINS_1942),
+        ("cabinet", 0, 0x08, &[("upright", 0), ("cocktail", 0x08)]),
+        (
+            "bonus",
+            0,
+            0x30,
+            &[
+                ("20-80", 0x30),
+                ("20-100", 0x20),
+                ("30-80", 0x10),
+                ("30-100", 0),
+            ],
+        ),
+        (
+            "lives",
+            0,
+            0xC0,
+            &[("1", 0x80), ("2", 0x40), ("3", 0xC0), ("5", 0)],
+        ),
+        ("coin_b", 1, 0x07, COINS_1942),
+        ("service", 1, 0x08, &[("off", 0x08), ("on", 0)]),
+        ("flip", 1, 0x10, &[("off", 0x10), ("on", 0)]),
+        (
+            "difficulty",
+            1,
+            0x60,
+            &[
+                ("easy", 0x40),
+                ("normal", 0x60),
+                ("hard", 0x20),
+                ("hardest", 0),
+            ],
+        ),
+        ("screen_stop", 1, 0x80, &[("off", 0x80), ("on", 0)]),
+    ],
+    default_dips: [0xF7, 0xFF, 0, 0],
+    main_bits: 16,
+};
+
+impl Board for Capcom1942 {
+    fn info(&self) -> &'static BoardInfo {
+        &INFO_1942
+    }
+    fn step(&mut self) -> (u32, bool) {
+        Capcom1942::step(self)
+    }
+    fn set_dips(&mut self, banks: Banks) {
+        Capcom1942::set_dips(self, banks[0], banks[1]);
+    }
+    fn set_key(&mut self, key: &str, down: bool) -> bool {
+        Capcom1942::set_key(self, key, down)
+    }
+    fn render_rgb(&self) -> (u32, u32, Vec<u8>) {
+        Capcom1942::render_rgb(self)
+    }
+    fn drain_audio(&mut self) -> Vec<f32> {
+        Capcom1942::drain_audio(self)
+    }
+    fn save_state(&self) -> Vec<u8> {
+        Capcom1942::save_state(self)
+    }
+    fn load_state(&mut self, bytes: &[u8]) -> Result<(), String> {
+        Capcom1942::load_state(self, bytes)
+    }
+    fn pc(&self) -> u64 {
+        u64::from(self.cpu.pc)
+    }
+    fn peek(&self, address: u64) -> u8 {
+        Capcom1942::peek(self, address as u16)
+    }
+    fn audio_peek(&self, address: u64) -> u8 {
+        Capcom1942::audio_peek(self, address as u16)
+    }
+    fn clone_board(&self) -> Box<dyn Board> {
+        Box::new(self.clone())
+    }
+    #[cfg(feature = "debug")]
+    fn main_registers(&self) -> RegisterSnapshot {
+        z80_registers(&self.cpu)
+    }
+    #[cfg(feature = "debug")]
+    fn sound_registers(&self) -> RegisterSnapshot {
+        z80_registers(&self.audio_cpu)
+    }
+    #[cfg(feature = "debug")]
+    fn chips(&self) -> Vec<ChipSnapshot> {
+        ["ay1", "ay2"]
+            .iter()
+            .zip(&self.sound.ay)
+            .map(|(id, ay)| {
+                ChipSnapshot::new(id, Vec::new()).with_blob(
+                    "registers",
+                    (0..16).map(|r| ay.read_register(r)).collect::<Vec<_>>(),
+                )
+            })
+            .collect()
+    }
+}
+
+/// The coin switches of the CPS1 games (fact C6), for coin A; coin B has the same three bits higher up.
+macro_rules! coins {
+    ($shift:expr) => {
+        &[
+            ("4c1c", 1 << $shift),
+            ("3c1c", 2 << $shift),
+            ("2c1c", 3 << $shift),
+            ("2c1c-continue", 0),
+            ("1c1c", 7 << $shift),
+            ("1c2c", 6 << $shift),
+            ("1c3c", 5 << $shift),
+            ("1c4c", 4 << $shift),
+        ]
+    };
+}
+
+static INFO_CPS1: BoardInfo = BoardInfo {
+    clock_hz: capcom_cps1::MASTER_HZ,
+    frame_clocks: capcom_cps1::FRAME_CLOCKS,
+    // a 4:3 monitor showing 384 x 224
+    pixel_aspect: (7, 9),
+    audio_rate: capcom_cps1::RATE,
+    // Willow's switches; another CPS1 game has its own meanings for most of them
+    dips: &[
+        ("coin_a", 0, 0x07, coins!(0)),
+        ("coin_b", 0, 0x38, coins!(3)),
+        (
+            "cabinet",
+            0,
+            0xC0,
+            &[("upright", 0xC0), ("upright-2p", 0x80), ("cocktail", 0)],
+        ),
+        (
+            "difficulty",
+            1,
+            0x07,
+            &[
+                ("1", 4),
+                ("2", 5),
+                ("3", 6),
+                ("4", 7),
+                ("5", 3),
+                ("6", 2),
+                ("7", 1),
+                ("8", 0),
+            ],
+        ),
+        (
+            "nando_speed",
+            1,
+            0x18,
+            &[
+                ("slow", 0x10),
+                ("normal", 0x18),
+                ("fast", 0x08),
+                ("very-fast", 0),
+            ],
+        ),
+        ("magic_continue", 1, 0x80, &[("off", 0x80), ("on", 0)]),
+        ("lives", 2, 0x03, &[("1", 2), ("2", 3), ("3", 1), ("4", 0)]),
+        (
+            "vitality",
+            2,
+            0x0C,
+            &[("2", 0), ("3", 0x0C), ("4", 0x08), ("5", 0x04)],
+        ),
+        ("flip", 2, 0x10, &[("off", 0x10), ("on", 0)]),
+        ("demo_sound", 2, 0x20, &[("off", 0), ("on", 0x20)]),
+        ("continue", 2, 0x40, &[("no", 0), ("yes", 0x40)]),
+        // "test" boots into the game's test menu
+        ("mode", 2, 0x80, &[("game", 0x80), ("test", 0)]),
+        // the test switch is not a DIP switch: it is its own input
+        ("service", 3, 0x01, &[("off", 0), ("on", 1)]),
+    ],
+    default_dips: [0xFF, 0xFF, 0xFA, 0],
+    main_bits: 24,
+};
+
+impl Board for Cps1 {
+    fn info(&self) -> &'static BoardInfo {
+        &INFO_CPS1
+    }
+    fn step(&mut self) -> (u32, bool) {
+        Cps1::step(self)
+    }
+    fn set_dips(&mut self, banks: Banks) {
+        Cps1::set_dips(self, [banks[0], banks[1], banks[2]]);
+        self.set_test_switch(banks[3] & 1 != 0);
+    }
+    fn set_key(&mut self, key: &str, down: bool) -> bool {
+        Cps1::set_key(self, key, down)
+    }
+    fn render_rgb(&self) -> (u32, u32, Vec<u8>) {
+        Cps1::render_rgb(self)
+    }
+    fn drain_audio(&mut self) -> Vec<f32> {
+        Cps1::drain_audio(self)
+    }
+    fn save_state(&self) -> Vec<u8> {
+        Cps1::save_state(self)
+    }
+    fn load_state(&mut self, bytes: &[u8]) -> Result<(), String> {
+        Cps1::load_state(self, bytes)
+    }
+    fn pc(&self) -> u64 {
+        u64::from(self.cpu.pc)
+    }
+    fn peek(&self, address: u64) -> u8 {
+        Cps1::peek(self, address as u32)
+    }
+    fn audio_peek(&self, address: u64) -> u8 {
+        Cps1::audio_peek(self, address as u16)
+    }
+    fn clone_board(&self) -> Box<dyn Board> {
+        Box::new(self.clone())
+    }
+    #[cfg(feature = "debug")]
+    fn main_registers(&self) -> RegisterSnapshot {
+        const D: [&str; 8] = ["D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7"];
+        const A: [&str; 7] = ["A0", "A1", "A2", "A3", "A4", "A5", "A6"];
+        let c = &self.cpu;
+        let field = |name: &str, value: u32, width_bits: u16| RegisterField {
+            bank: "main".to_string(),
+            name: name.to_string(),
+            value: u64::from(value),
+            width_bits,
+        };
+        let mut registers: Vec<RegisterField> =
+            D.iter().zip(c.d).map(|(n, v)| field(n, v, 32)).collect();
+        registers.extend(A.iter().zip(c.a).map(|(n, v)| field(n, v, 32)));
+        registers.push(field("A7", c.a7(), 32));
+        registers.push(field("PC", c.pc, 24));
+        registers.push(field("SR", u32::from(c.sr()), 16));
+        RegisterSnapshot {
+            cpu_family: CpuFamily::M68k,
+            registers,
+            flags: Vec::new(),
+        }
+    }
+    #[cfg(feature = "debug")]
+    fn sound_registers(&self) -> RegisterSnapshot {
+        z80_registers(&self.audio_cpu)
+    }
+    #[cfg(feature = "debug")]
+    fn chips(&self) -> Vec<ChipSnapshot> {
+        let words = |registers: &[u16; 32]| {
+            registers
+                .iter()
+                .flat_map(|w| w.to_be_bytes())
+                .collect::<Vec<u8>>()
+        };
+        let (a, b) = self.video_registers();
+        vec![
+            ChipSnapshot::new("cps-a", Vec::new()).with_blob("registers", words(a)),
+            ChipSnapshot::new("cps-b", Vec::new()).with_blob("registers", words(b)),
+            ChipSnapshot::new("ym2151", Vec::new())
+                .with_blob("registers", self.sound.ym.registers().to_vec()),
+            ChipSnapshot::new("okim6295", Vec::new())
+                .with_blob("status", vec![self.sound.oki.status()]),
+        ]
+    }
+}

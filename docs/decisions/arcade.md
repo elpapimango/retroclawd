@@ -21,3 +21,29 @@
 - Speed: 1500 frames headless in 1.5 s (about 980 frames a second; one run, not a bench).
 - Played in the window by the owner (2026-12-25).
 - Not done: a `tools/bench` case; `romm:<id>` (the RomM server holds no arcade ROMs to try it with).
+
+
+## Capcom CPS1 and Willow (2026-12-26)
+
+| Decision | Reason |
+|---|---|
+| New board crate `boards/capcom-cps1`; per-game CPS-B and bank settings in `config.rs` | one crate per hardware |
+| MAME 0.289 `capcom/cps1.cpp`, `cps1_v.cpp`, `cps1.h`, `okim6295.cpp`, `okiadpcm.cpp`, `m68000.cpp` (BSD-3-Clause) read for facts; FBNeo's source not read | MAME's was enough; FBNeo is compared by its output |
+| Reference: MAME 0.289 `mame.exe`, SHA-256 `af6966108d9b52c22465c6d50f4e5d50cc371b50f2d27dc443935f287aad37a3`; FBNeo core `v1.0.0.03 261225 GITa559778`, SHA-256 `230b5cbf5bd633365539f7a04e6f0c1d86856bb2455244c3824366546034aeb2` | pictures and sound from outside |
+| The YM2151 moved from the Sharp family to `shared/crates/chips` | two families use it |
+| The OKI M6295 is a new crate in `machines/arcade/crates/chips` | only arcade boards use it so far |
+| ROM files can be interleaved (`load` in the game tables) | the board's program and graphics ROMs are split over lanes |
+| The adapter holds a board behind a `Board` trait | second board |
+| The debugger profile keeps the main CPU's family as Z80; registers report the real one | one machine id has one profile |
+| 68000 timing follows MAME (fact C9): first instruction at clock 34, E-clock wait at the acknowledge, sampling at the last bus cycle | without them frames differed from MAME by a letter of text and a step of animation |
+| Sound output averages the chips over each 48 kHz sample | point sampling added noise |
+| Third button on C / H and the pad's top face button | the cabinet has three; bottom, right and left keep their meaning |
+
+### Results
+- Pictures equal MAME's (0 pixels differ) in attract mode, scripted play, stages 2-6 (debug switches), the test menu, flip
+  screen and `lives=4,vitality=5`; `willowu`, `willowuo`, `willowj` in play. Our frame N is MAME's N-1 or N-2. The other
+  DIP switches change play, not the picture, and were not compared one by one.
+- FBNeo, attract frames 300-2100: no pixel differs by more than 8 levels (its colour rounding); play not compared.
+- Sound (`check_sound.py ... willow`): loudness correlates 0.99, no delay, pitch ratio 1.03; the sampled effect's channel
+  correlates 0.998 with MAME's and has the same level. Ours has more above 8 kHz (MAME's resampler filters it out).
+- Speed: 12x real time against MAME's 24x, a miss (`docs/bench/arcade.md`).

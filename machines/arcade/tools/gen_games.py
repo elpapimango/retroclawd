@@ -6,6 +6,29 @@ import sys
 import xml.etree.ElementTree as ET
 
 
+def interleave(board: str, rom: dict, roms: list) -> str:
+    """How a file's bytes are spread over its region. `-listxml` does not say, but the offsets and sizes of the
+    files of one group do (CPS1: two program ROMs byte by byte or one word swapped; graphics ROMs four or eight
+    to every 8 bytes)."""
+    if board != "capcom-cps1":
+        return ""
+    offset, size = int(rom["offset"], 16), rom["size"]
+
+    def group(width: int) -> int:
+        base = offset & ~(width - 1)
+        return sum(
+            1
+            for r in roms
+            if r["region"] == rom["region"] and r["size"] == size and int(r["offset"], 16) & ~(width - 1) == base
+        )
+
+    if rom["region"] == "maincpu":
+        return "byte16" if group(2) == 2 else "swap16"
+    if rom["region"] == "gfx":
+        return {8: "byte64", 4: "word64"}[group(8)]
+    return ""
+
+
 def main() -> None:
     xml, board, names = sys.argv[1], sys.argv[2], sys.argv[3:]
     found = {}
@@ -15,7 +38,12 @@ def main() -> None:
         if e.get("name") in names:
             found[e.get("name")] = (
                 e.findtext("description"),
-                [r.attrib for r in e.findall("rom")],
+                # PLDs are the board's address decoding, which the board crate does itself
+                [
+                    dict(r.attrib)
+                    for r in e.findall("rom")
+                    if r.get("status") != "nodump" and not r.get("region").endswith("plds")
+                ],
             )
         e.clear()
     sys.stdout.reconfigure(newline="\n")
@@ -29,9 +57,11 @@ def main() -> None:
         print(f'board = "{board}"')
         print("files = [")
         for r in roms:
+            how = interleave(board, r, roms)
+            load = f', load = "{how}"' if how else ""
             print(
                 f'  {{ name = "{r["name"]}", region = "{r["region"]}", offset = 0x{int(r["offset"], 16):05X}, '
-                f'size = 0x{int(r["size"]):04X}, crc = 0x{r["crc"]} }},'
+                f'size = 0x{int(r["size"]):04X}, crc = 0x{r["crc"]}{load} }},'
             )
         print("]")
 

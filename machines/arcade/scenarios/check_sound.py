@@ -1,4 +1,4 @@
-"""The coin and fire sounds here against MAME's (a black box), for the Capcom 1942 board.
+"""Sound here against MAME's (a black box): the coin and fire sounds of 1942, the whole of a played run of Willow.
 
 usage: check_sound.py MAME_EXE ROM_DIR GAME OUT_DIR RCD
 
@@ -6,7 +6,10 @@ Both play the same script: a coin, the start button, and (in a second run) repea
 silence, so it is compared as it is. The fire sound plays over the music, so what is compared is the difference between
 the run with fire and the run without. Levels differ (the board's analogue filters are not modelled): the loudness
 curves are compared by correlation.
+
+Willow has music all the time: the loudness curve and the pitch of the whole run are compared.
 """
+import itertools
 import math
 import os
 import struct
@@ -27,11 +30,17 @@ SHIFT = 1
 WINDOW = 960  # 20 ms at 48 kHz
 
 
+# game: the ports of the coin and start, of the buttons, and the frames our input lands after MAME's
+BOARDS = {"1942": (":SYSTEM", ":P1", SHIFT), "willow": (":IN0", ":IN1", SHIFT)}
+board = BOARDS["1942"]
+
+
 def presses(fire):
     """(frame, down?, our key, MAME port, MAME field)"""
-    out = [(COIN, "Coin1", ":SYSTEM", "Coin 1"), (START, "Start1", ":SYSTEM", "1 Player Start")]
+    system, player, _ = board
+    out = [(COIN, "Coin1", system, "Coin 1"), (START, "Start1", system, "1 Player Start")]
     if fire:
-        out += [(f, "Joy1A", ":P1", "P1 Button 1") for f in FIRE]
+        out += [(f, "Joy1A", player, "P1 Button 1") for f in FIRE]
     return [(f + d, d == 0, k, port, field) for f, k, port, field in out for d in (0, HOLD)]
 
 
@@ -39,7 +48,7 @@ def run_ours(rcd, rom, out, fire):
     avi = out / f"ours-{fire}.avi"
     at = []
     for frame, down, key, _, _ in presses(fire):
-        at += ["--at", f"{frame + SHIFT}:key_{'down' if down else 'up'}={key}"]
+        at += ["--at", f"{frame + board[2]}:key_{'down' if down else 'up'}={key}"]
     subprocess.run([rcd, "arcade", "--rom", rom, "--headless", "--frames", str(FRAMES), "--video-out", str(avi), *at],
                    check=True, capture_output=True)
     data = avi.read_bytes()
@@ -113,7 +122,29 @@ def compare(name, ours, mame, need):
     return ok
 
 
+def crossings(pcm, first, last):
+    """Upward zero crossings a second in each half second: a pitch that survives a difference of level. Taken below
+    about 1 kHz (a running mean of 1 ms), where the two resamplers' differences above hearing's core do not reach."""
+    size = 24000
+    out = []
+    for i in range(int(first / FPS * 48000), int(last / FPS * 48000) - size, size):
+        sums = list(itertools.accumulate(pcm[i:i + size], initial=0))
+        w = [(sums[k + 48] - sums[k]) / 48 for k in range(size - 48)]
+        m = sum(w) / len(w)
+        out.append(2 * sum(1 for a, b in zip(w, w[1:]) if a <= m < b))
+    return out
+
+
+def whole(ours, mame) -> bool:
+    ok = compare("whole run", envelope(ours, 60, FRAMES - 10), envelope(mame, 60, FRAMES - 10), 0.9)
+    pairs = [(a, b) for a, b in zip(crossings(ours, 60, FRAMES - 10), crossings(mame, 60, FRAMES - 10)) if b > 50]
+    ratio = sorted(a / b for a, b in pairs)[len(pairs) // 2]
+    print(f"pitch: median ratio of zero crossings ours/MAME {ratio:.3f}")
+    return ok and 0.95 < ratio < 1.05
+
+
 def main() -> int:
+    global board
     if len(sys.argv) != 6:
         print(__doc__)
         return 2
@@ -121,9 +152,12 @@ def main() -> int:
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     rcd = str(Path(rcd).resolve())
+    board = BOARDS["willow" if game.startswith("willow") else "1942"]
     rom = os.path.join(roms, f"{game}.zip")
     ours = [run_ours(rcd, rom, out, f) for f in (0, 1)]
     theirs = [run_mame(mame, roms, game, out, f) for f in (0, 1)]
+    if game.startswith("willow"):
+        return 0 if whole(ours[1], theirs[1]) else 1
     ok = compare("coin", envelope(ours[0], COIN - 10, START - 5), envelope(theirs[0], COIN - 10, START - 5), 0.9)
     effect = [array("h", (max(-32768, min(32767, a - b)) for a, b in zip(r[1], r[0]))) for r in (ours, theirs)]
     ok &= compare("fire", *(envelope(e, FIRE.start, FIRE.stop + 30) for e in effect), 0.8)
