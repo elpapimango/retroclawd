@@ -330,6 +330,16 @@ mod tests {
     }
 
     #[test]
+    fn a_family_is_a_parent_with_its_clones_in_table_order() {
+        let families = families();
+        let willow = families.iter().find(|f| f.0 == "willow").unwrap();
+        assert_eq!(willow.1, ["willowu", "willowuo", "willowj"]);
+        // every game is named once, so no clone's parent is missing from the tables
+        let named: usize = families.iter().map(|f| 1 + f.1.len()).sum();
+        assert_eq!(named, games().len());
+    }
+
+    #[test]
     fn files_land_at_their_offsets_and_gaps_read_ff() {
         let g = [game("g", vec![file("a", 0, &[1, 2]), file("b", 4, &[3])])];
         let set = load_from(&g, &zip_of(&[("a", &[1, 2]), ("b", &[3])])).unwrap();

@@ -260,6 +260,11 @@ mod tests {
     }
 
     #[test]
+    fn the_arcade_machine_has_the_arcade_heading() {
+        assert_eq!(group_by_kind(["arcade"]), vec![("arcade", vec!["arcade"])]);
+    }
+
+    #[test]
     fn the_neo_geo_is_a_console_except_in_the_arcade_program() {
         let expected = if cfg!(feature = "variant-arcade") {
             MachineKind::Arcade
