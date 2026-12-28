@@ -39,8 +39,30 @@ pub struct Sound {
     out_phase: u64,
     /// The mix summed over that time.
     mixed: f32,
+    /// Since it was last set, the Z80 has written nothing and has not read the OKI.
+    #[serde(skip)]
+    idle: bool,
     #[serde(skip)]
     pub(crate) samples: Vec<f32>,
+}
+
+/// The round of a loop the Z80 is in, from one jump back to the next.
+#[derive(Clone, Default)]
+pub(crate) struct Round {
+    /// The Z80 and the YM2151's status after the last jump back; none when that round cannot be told to be a wait.
+    start: Option<(z80::Cpu, u8)>,
+    /// The clocks of each instruction since.
+    steps: Vec<u8>,
+}
+
+/// The longest round looked at, in instructions.
+const MAX_ROUND: usize = 64;
+
+impl Round {
+    /// Something outside the Z80 changed what it reads.
+    pub(crate) fn forget(&mut self) {
+        self.start = None;
+    }
 }
 
 impl Sound {
@@ -59,6 +81,7 @@ impl Sound {
             oki_phase: 0,
             out_phase: 0,
             mixed: 0.0,
+            idle: false,
             samples: Vec::new(),
         }
     }
@@ -88,6 +111,59 @@ impl Sound {
             0xF008 => self.latches[0],
             0xF00A => self.latches[1],
             _ => 0xFF,
+        }
+    }
+
+    /// Runs the Z80 and the chips until `owed` is used up; a Z80 clock takes `cost` of it.
+    pub(crate) fn run(&mut self, cpu: &mut z80::Cpu, round: &mut Round, owed: &mut i64, cost: i64) {
+        while *owed > 0 {
+            // the YM2151's interrupt output is a level: asked for only while the Z80 takes it, so none stays behind
+            if self.ym.irq() && cpu.iff1 {
+                cpu.request_interrupt();
+            }
+            let from = cpu.pc;
+            let t = cpu.step(self).max(1);
+            self.advance(u32::from(t));
+            *owed -= i64::from(t) * cost;
+            if round.steps.len() < MAX_ROUND {
+                round.steps.push(t);
+            } else {
+                round.start = None;
+            }
+            if cpu.pc < from {
+                let status = self.ym.status();
+                if self.idle
+                    && let Some((old, at)) = &round.start
+                    && *at == status
+                    && waits(old, cpu)
+                {
+                    let r = old.r;
+                    self.skip_rounds(cpu, r, &round.steps, owed, cost);
+                }
+                round.start = Some((*cpu, self.ym.status()));
+                round.steps.clear();
+                self.idle = true;
+            }
+        }
+    }
+
+    /// The Z80 went round a loop that changes nothing, its instructions taking `steps` clocks and its refresh counter
+    /// at `r` before. Until the YM2151's status changes every round is the same, so only the chips are run for the
+    /// rounds that fit, in the same steps, as the mix depends on them. The driver waits so for a timer.
+    fn skip_rounds(&mut self, cpu: &mut z80::Cpu, r: u8, steps: &[u8], owed: &mut i64, cost: i64) {
+        let period: u32 = steps.iter().map(|&t| u32::from(t)).sum();
+        let whole = i64::from(period) * cost;
+        let refreshes = cpu.r.wrapping_sub(r);
+        // the busy flag falls by itself
+        while *owed > whole
+            && self.ym.status() & 0x80 == 0
+            && self.ym.next_timeout().is_none_or(|left| left > period)
+        {
+            for &t in steps {
+                self.advance(u32::from(t));
+            }
+            *owed -= whole;
+            cpu.r = cpu.r & 0x80 | cpu.r.wrapping_add(refreshes) & 0x7F;
         }
     }
 
@@ -127,12 +203,22 @@ impl Sound {
     }
 }
 
+/// Whether a round of a loop left the Z80 as it was. Its refresh counter always counts on; the drivers never read it.
+fn waits(old: &z80::Cpu, new: &z80::Cpu) -> bool {
+    let mut same = *old;
+    same.r = new.r;
+    same == *new
+}
+
 impl machine::Bus for Sound {
     fn read(&mut self, addr: u16) -> u8 {
+        // the OKI's status changes as its voices end
+        self.idle &= addr != 0xF002;
         self.peek(addr)
     }
 
     fn write(&mut self, addr: u16, val: u8) {
+        self.idle = false;
         match addr {
             0xD000..=0xD7FF => self.ram[usize::from(addr - 0xD000)] = val,
             0xF000 => self.ym.write_address(val),
@@ -142,5 +228,59 @@ impl machine::Bus for Sound {
             0xF006 => self.pin7 = val & 1 != 0,
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Leaving out the rounds of a wait gives the same Z80, chips, memory and sound as running each one, with one timer
+    /// polled and the other interrupting.
+    #[test]
+    fn a_skipped_waiting_loop_ends_where_a_run_one_does() {
+        let mut rom = vec![0; 0x1_0000];
+        // LD SP,$D7F0; IM 1
+        let mut main = vec![0x31, 0xF0, 0xD7, 0xED, 0x56];
+        // timer A: 16 samples, timer B: 5 * 16 samples; both run, B interrupts
+        for (register, value) in [(0x10, 0xFC), (0x12, 0xFB), (0x14, 0x3B)] {
+            // LD A,register; LD ($F000),A; LD A,value; LD ($F001),A
+            main.extend([0x3E, register, 0x32, 0x00, 0xF0]);
+            main.extend([0x3E, value, 0x32, 0x01, 0xF0]);
+        }
+        // LD HL,$D000; EI; wait: LD A,($F001); AND 1; JR Z,wait
+        main.extend([0x21, 0x00, 0xD0, 0xFB, 0x3A, 0x01, 0xF0, 0xE6, 0x01]);
+        main.extend([0x28, 0xF9]);
+        // INC (HL); LD A,$1B (clears flag A); LD ($F001),A; JR wait
+        main.extend([0x34, 0x3E, 0x1B, 0x32, 0x01, 0xF0, 0x18, 0xF1]);
+        rom[0x100..][..main.len()].copy_from_slice(&main);
+        rom[..3].copy_from_slice(&[0xC3, 0x00, 0x01]);
+        // the interrupt: PUSH AF; INC L; INC (HL); DEC L; LD A,$2B (clears flag B); LD ($F001),A; POP AF; EI; RET
+        let handler = [
+            0xF5, 0x2C, 0x34, 0x2D, 0x3E, 0x2B, 0x32, 0x01, 0xF0, 0xF1, 0xFB, 0xC9,
+        ];
+        rom[0x38..][..handler.len()].copy_from_slice(&handler);
+        let rom = Arc::new(rom);
+        let run = |stretch: i64| {
+            let mut sound = Sound::new(rom.clone(), Arc::new(vec![0; 0x4_0000]));
+            let (mut cpu, mut round) = (z80::Cpu::new(), Round::default());
+            let (mut owed, mut left) = (0, 200_000);
+            while left > 0 {
+                let now = stretch.min(left);
+                owed += now;
+                left -= now;
+                sound.run(&mut cpu, &mut round, &mut owed, 1);
+                if stretch == 1 {
+                    round.forget();
+                }
+            }
+            let state = bincode::serde::encode_to_vec(&sound, bincode::config::standard());
+            (cpu, owed, sound.ram.clone(), state.unwrap(), sound.samples)
+        };
+        let every_round = run(1);
+        assert!(every_round.2[0] > 180 && every_round.2[1] > 30);
+        assert!(run(229) == every_round);
+        assert!(run(3_665) == every_round);
+        assert!(run(200_000) == every_round);
     }
 }
