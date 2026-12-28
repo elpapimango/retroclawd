@@ -581,3 +581,11 @@ KC_BSLS = "KbdYen"
 KC_QUOT = "KbdColon"
 KC_LBRC = "KbdLBracket"
 KC_RBRC = "KbdRBracket"
+
+# ZX Spectrum: the button of the fitted interface (Multiface, +D, DISCiPLE, Beta 128, DivIDE, DivMMC), and the start of an
+# RZX recording.
+[[keyboard]]
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+[keyboard.keys]
+KC_F1 = "InterfaceButton"
+KC_F2 = "RzxRecord"

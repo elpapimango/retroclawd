@@ -684,7 +684,7 @@ still double as the Spectrum/CPC joystick as before.
 **Snapshots and save states**
 - `--snapshot <path>` -- load a snapshot file, replacing the machine's
   registers/memory outright instead of booting the ROM. Format by
-  extension: `.z80`/`.sna` for `zx-spectrum*`, `.p`/`.p81`/`.81` for
+  extension: `.z80`/`.sna`/`.szx`/`.sp` for `zx-spectrum*`, `.p`/`.p81`/`.81` for
   `zx81`. Conflicts with a standalone program and `--load-state`
 - `--load-state <path>` -- load a previously-saved `--dump-state` file,
   restoring the machine's full internal state outright. Requires the same
@@ -708,6 +708,20 @@ still double as the Spectrum/CPC joystick as before.
   trap (`--fast-tape-load`) are machine-declared options now -- see
   **Machine-specific options** above; run `rcd amstrad-cpc6128 --help` or
   `rcd sinclair-zx-spectrum --help` for their exact descriptions/defaults.
+
+**ZX Spectrum interfaces**
+
+One option each, with the interface's ROM (`--rom-...`, or `--firmware auto` where the ROM is known):
+
+- `--disk-interface beta128|plusd|disciple|opus|didaktik` with `--disk game.trd` (`.scl`, `.mgt`, `.img`, `.opd`, `.opu`, `.d40`, `.d80`)
+- `--interface1` with `--disk cartridge.mdr`: Microdrives
+- `--div-interface divide --ide-image FILE` or `--div-interface divmmc --mmc-image FILE`: an ESXDOS ROM and a hard disk or card
+- `--multiface 1|128|3`: its button, like the snapshot button of the disk interfaces, is the key `InterfaceButton`
+- `--zx-printer paper.png`: what it printed is written when the machine ends
+- `--uspeech`, `--ay-box melodik|fuller`, `--dac ...`: speech and sound
+
+`--snapshot` also takes `.sp` files and +D disk images (`--snapshot-file NAME` picks the snapshot on the disk). The key `RzxRecord` starts an input
+recording, and saving a snapshot as `.rzx` ends it. By default F1 is `InterfaceButton` and F2 is `RzxRecord`.
 
 **Disk (`zx-spectrum-2a3`, `cpc664`, `cpc6128`, or `cpc6128plus`)**
 - `--disk-b <path>` -- a disk for the second drive, drive B (the CPC664/6128's or +3's external drive; a machine without one refuses it).

@@ -52,7 +52,7 @@ recording on one machine and replaying on a fresh one to identical registers and
 - The replay runs one instruction past the last frame before it reports it is over, and delivers each frame's interrupt at the start of the
   next frame, so the last frame's own interrupt is never raised.
 
-- The key `RzxRecord` (bind it in `[machines.<id>.keys]`; it has no default) starts a recording in the window. A snapshot save whose name
+- The key `RzxRecord` (F2 by default) starts a recording in the window. A snapshot save whose name
   ends in `.rzx` ends it.
 - **Z16 [?]** Decision: the security blocks stay skipped. A signature only proves which emulator made a recording for a competition; it changes nothing
   in the replay. A recording that is encrypted is refused.

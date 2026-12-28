@@ -25,7 +25,9 @@ Tags: `[H]` Martin Korth's ZX documentation (https://problemkaputt.de/zxdocs.htm
 - **D10 [O]** The ZX81's ROM makes 310 lines a frame at 50 Hz. The host still paces by 312 (`zx81-timing-gap.md`).
 
 Checks: with the standard display, the beam's picture is the decoder's bit for bit on both machines at 50 and 60 Hz (a unit test, with `RC_ROMS`), and
-`scenarios/zx81/make_hires.py` makes a program with a 256 x 192 bitmap whose every line takes 207 T-states.
+`scenarios/zx81/make_hires.py` makes a program with a 256 x 192 bitmap whose every line takes 207 T-states. It shows
+the whole bitmap here. No reference confirmed that picture: ZEsarUX 13.0 with `--wrx` runs the program but repeats the first byte across each line, and
+the EightyOne libretro core stayed at the cursor.
 
 ## ZX80 (`sinclair-zx80`)
 

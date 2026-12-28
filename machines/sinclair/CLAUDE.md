@@ -20,6 +20,20 @@ timing, S7 hardware test) against ZEsarUX 13.0, run by `rc-scenarios` of `rctool
 environment). The test media come from `scenarios/spectrum/*.asm` (rcld layouts: the hello, beep and ay programs) and `software/zx81/hello.p` (`rctools/scripts/make_zx81_p.py`); `scenarios/build.sh` builds them into the git-ignored `software/scenarios/`. Goldens are
 not committed. No known gaps remain. S6 on the ZX81 was closed 2026-10-19: the line is 207 T-states, the frame 312 lines (`docs/zx81-timing-gap.md`).
 
+## Interfaces, picture and snapshots (2026-12-28, issues 102, 103, 105, 300, 301)
+
+- **Picture:** `zx-spectrum/src/raster.rs` draws as the beam goes. The ZX80/ZX81 picture is made of the display fetches (`zx81/src/beam.rs`,
+  `docs/zx81-display.md`; `--display memory` is the old decoder); the static-decode notes below are about that decoder.
+- **Expansion connector:** `zx-spectrum/src/expansion/`: a trait with ROM overlays, port reads and writes, NMI, held CPU time and media. Fitted by option:
+  `disk_interface` (`beta128`, `plusd`, `disciple`, `opus`, `didaktik`, on the shared `wd1770` as FD179x/WD177x with an MFM track), `interface1` (eight Microdrives),
+  `multiface`, `div_interface` (DivIDE, DivMMC), `zx_printer FILE.png`, `uspeech`; also `ay_box` and `dac`. Each needs its ROM (`rom_*`, or `--firmware auto`).
+  The key `InterfaceButton` presses the fitted button. Facts: `docs/disk-interface-facts.md`, `docs/expansions.md`.
+- A new device goes in `device_state_tests` (`zx-spectrum/src/lib.rs`): its state is saved while a program uses every port, and must resume exactly.
+- **`sinclair-zx80`:** a model of the `zx81` crate (4K ROM, no NMI generator, tape without a name, `.o`/`.80`).
+- **Snapshots:** `.sp`, and the snapshot files on +D disks (`docs/snapshots.md`); the key `RzxRecord` starts an RZX recording (`docs/rzx.md`).
+- **Untested for lack of files:** G+DOS and `ESXDOS.SYS` (the interfaces reach the point where they load them), a real `.rzx`.
+- `rc-z80` 0.1.1's handlers read the opcode a second time with `bus.read(pc - 1)`; the Spectrum bus works around it.
+
 ## Crate notes
 
 The notes below were written in the host repository before the split and refer to it in places (`retroclawd`'s GUI, `HostedMachine`, `emu_thread`, the CLI flags): those parts are host code and are documented in the host's CLAUDE.md.
