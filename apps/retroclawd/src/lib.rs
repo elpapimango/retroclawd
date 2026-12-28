@@ -2442,7 +2442,19 @@ fn listing_line(id: &str) -> String {
     }
 }
 
-/// The machines by kind, one `- id` a line: what `--list-machine` prints and `--help` shows after the options.
+/// The arcade machine's lines in the machine list: a game a line, its clones after it.
+fn arcade_lines() -> String {
+    let mut out = String::new();
+    for (parent, clones) in arcade_games::families() {
+        match clones.as_slice() {
+            [] => out.push_str(&format!("- {parent}\n")),
+            _ => out.push_str(&format!("- {parent} ({})\n", clones.join(", "))),
+        }
+    }
+    out
+}
+
+/// The machines by kind, one `- id` a line (the arcade machine as its games): what `--list-machine` prints and `--help` shows after the options.
 fn render_machine_listing(profiles: &[MachineProfile]) -> String {
     if profiles.is_empty() {
         return "no machines discovered\n".to_string();
@@ -2452,7 +2464,10 @@ fn render_machine_listing(profiles: &[MachineProfile]) -> String {
     for (heading, machines) in adapters::group_by_kind(ids) {
         out.push_str(&format!("{heading}:\n"));
         for id in machines {
-            out.push_str(&listing_line(id));
+            match id {
+                "arcade" => out.push_str(&arcade_lines()),
+                _ => out.push_str(&listing_line(id)),
+            }
         }
     }
     out
@@ -4249,6 +4264,17 @@ mod tests {
         );
         assert_eq!(listing_line("snk-neo-geo"), "- snk-neo-geo (neogeo)\n");
         assert_eq!(listing_line("no-such-machine"), "- no-such-machine\n");
+    }
+
+    #[cfg(feature = "arcade-boards")]
+    #[test]
+    fn the_machine_list_names_the_arcade_games_with_their_clones() {
+        let lines = arcade_lines();
+        assert!(lines.contains("- willow (willowu, willowuo, willowj)\n"));
+        assert!(
+            !lines.contains("- willowu"),
+            "a clone has no line of its own"
+        );
     }
 
     /// Every old id and short name must lead to a machine that exists: a typo in the table would send a person nowhere.

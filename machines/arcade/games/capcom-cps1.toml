@@ -31,6 +31,7 @@ files = [
 name = "willowu"
 title = "Willow (USA)"
 board = "capcom-cps1"
+parent = "willow"
 files = [
   { name = "wlu_30.11f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xd604dbb1, load = "byte16" },
   { name = "35.11h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x7a791e77, load = "byte16" },
@@ -58,6 +59,7 @@ files = [
 name = "willowuo"
 title = "Willow (USA Old Ver.)"
 board = "capcom-cps1"
+parent = "willow"
 files = [
   { name = "wlu_30.11f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xd604dbb1, load = "byte16" },
   { name = "wlu_35.11h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xdaee72fe, load = "byte16" },
@@ -85,6 +87,7 @@ files = [
 name = "willowj"
 title = "Willow (Japan)"
 board = "capcom-cps1"
+parent = "willow"
 files = [
   { name = "wl_36.12f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x2b0d7cbc, load = "byte16" },
   { name = "wl_42.12h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x1ac39615, load = "byte16" },
@@ -146,6 +149,7 @@ files = [
 name = "1941r1"
 title = "1941: Counter Attack (World)"
 board = "capcom-cps1"
+parent = "1941"
 files = [
   { name = "41e_30.11f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x9deb1e75, load = "byte16" },
   { name = "41e_35.11h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xd63942b3, load = "byte16" },
@@ -165,6 +169,7 @@ files = [
 name = "1941u"
 title = "1941: Counter Attack (USA 900227)"
 board = "capcom-cps1"
+parent = "1941"
 files = [
   { name = "41u_30.11f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xbe5439d0, load = "byte16" },
   { name = "41u_35.11h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x6ac96595, load = "byte16" },
@@ -184,6 +189,7 @@ files = [
 name = "1941j"
 title = "1941: Counter Attack (Japan)"
 board = "capcom-cps1"
+parent = "1941"
 files = [
   { name = "41_36.12f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x7fbd42ab, load = "byte16" },
   { name = "41_42.12h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xc7781f89, load = "byte16" },
@@ -237,6 +243,7 @@ files = [
 name = "ffighta"
 title = "Final Fight (World, set 2)"
 board = "capcom-cps1"
+parent = "ffight"
 files = [
   { name = "ffe_30.11f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x2347bf51, load = "byte16" },
   { name = "ffe_35.11h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x5f694ecc, load = "byte16" },
@@ -256,6 +263,7 @@ files = [
 name = "ffightu"
 title = "Final Fight (USA, set 1)"
 board = "capcom-cps1"
+parent = "ffight"
 files = [
   { name = "ff_36.11f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xf9a5ce83, load = "byte16" },
   { name = "ff_42.11h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x65f11215, load = "byte16" },
@@ -275,6 +283,7 @@ files = [
 name = "ffightu1"
 title = "Final Fight (USA, set 2)"
 board = "capcom-cps1"
+parent = "ffight"
 files = [
   { name = "ff_36.11f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xf9a5ce83, load = "byte16" },
   { name = "ff_42.11h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x65f11215, load = "byte16" },
@@ -297,6 +306,7 @@ files = [
 name = "ffightua"
 title = "Final Fight (USA 900112)"
 board = "capcom-cps1"
+parent = "ffight"
 files = [
   { name = "ffu_36.11f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xe2a48af9, load = "byte16" },
   { name = "ffu_42.11h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xf4bb480e, load = "byte16" },
@@ -316,6 +326,7 @@ files = [
 name = "ffightub"
 title = "Final Fight (USA 900424)"
 board = "capcom-cps1"
+parent = "ffight"
 files = [
   { name = "ffu_30_3.11f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xe619eb30, load = "byte16" },
   { name = "ffu_35_3.11h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xbca85263, load = "byte16" },
@@ -335,6 +346,7 @@ files = [
 name = "ffightuc"
 title = "Final Fight (USA 900613)"
 board = "capcom-cps1"
+parent = "ffight"
 files = [
   { name = "ffu_30.11f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xed988977, load = "byte16" },
   { name = "ffu_35.11h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x07bf1c21, load = "byte16" },
@@ -354,6 +366,7 @@ files = [
 name = "ffightj"
 title = "Final Fight (Japan)"
 board = "capcom-cps1"
+parent = "ffight"
 files = [
   { name = "ff36.bin", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xf9a5ce83, load = "byte16" },
   { name = "ff42.bin", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x65f11215, load = "byte16" },
@@ -388,6 +401,7 @@ files = [
 name = "ffightj1"
 title = "Final Fight (Japan 900112)"
 board = "capcom-cps1"
+parent = "ffight"
 files = [
   { name = "ffj_36.12f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xe2a48af9, load = "byte16" },
   { name = "ffj_42.12h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xf4bb480e, load = "byte16" },
@@ -422,6 +436,7 @@ files = [
 name = "ffightj2"
 title = "Final Fight (Japan 900305)"
 board = "capcom-cps1"
+parent = "ffight"
 files = [
   { name = "ffj_36a.12f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x088ed1c9, load = "byte16" },
   { name = "ffj_42a.12h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xc4c491e6, load = "byte16" },
@@ -456,6 +471,7 @@ files = [
 name = "ffightj3"
 title = "Final Fight (Japan 900405)"
 board = "capcom-cps1"
+parent = "ffight"
 files = [
   { name = "ffj_36.12f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xe619eb30, load = "byte16" },
   { name = "ffj_42.12h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xbca85263, load = "byte16" },
@@ -490,6 +506,7 @@ files = [
 name = "ffightj4"
 title = "Final Fight (Japan 900613)"
 board = "capcom-cps1"
+parent = "ffight"
 files = [
   { name = "ff_36.12f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xed988977, load = "byte16" },
   { name = "ffj_42.12h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x07bf1c21, load = "byte16" },
@@ -554,6 +571,7 @@ files = [
 name = "sf2ea"
 title = "Street Fighter II: The World Warrior (World 910204)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf2e_30a.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xbc02c14c, load = "byte16" },
   { name = "sf2e_37a.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x1c1266b3, load = "byte16" },
@@ -584,6 +602,7 @@ files = [
 name = "sf2eb"
 title = "Street Fighter II: The World Warrior (World 910214)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf2e_30b.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x57bd7051, load = "byte16" },
   { name = "sf2e_37b.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x62691cdd, load = "byte16" },
@@ -614,6 +633,7 @@ files = [
 name = "sf2ed"
 title = "Street Fighter II: The World Warrior (World 910318)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf2e_30d.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x4bb2657c, load = "byte16" },
   { name = "sf2e_37d.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x102f4561, load = "byte16" },
@@ -644,6 +664,7 @@ files = [
 name = "sf2ee"
 title = "Street Fighter II: The World Warrior (World 910228)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf2e_30e.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xf37cd088, load = "byte16" },
   { name = "sf2e_37e.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xc39468e6, load = "byte16" },
@@ -674,6 +695,7 @@ files = [
 name = "sf2ef"
 title = "Street Fighter II: The World Warrior (World 910411)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf2e_30f.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xfe39ee33, load = "byte16" },
   { name = "sf2e_37f.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xb58a741b, load = "byte16" },
@@ -704,6 +726,7 @@ files = [
 name = "sf2em"
 title = "Street Fighter II: The World Warrior (World 910129)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf2e_30.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x997bdac4, load = "byte16" },
   { name = "sf2e_37.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xf11b3d64, load = "byte16" },
@@ -734,6 +757,7 @@ files = [
 name = "sf2en"
 title = "Street Fighter II: The World Warrior (World 910204, conversion)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "epr-b-05.12f", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xbc02c14c, load = "byte16" },
   { name = "epr-b-09.12h", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x1c1266b3, load = "byte16" },
@@ -776,6 +800,7 @@ files = [
 name = "sf2ua"
 title = "Street Fighter II: The World Warrior (USA 910206)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf2u_30a.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x08beb861, load = "byte16" },
   { name = "sf2u_37a.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xb7638d69, load = "byte16" },
@@ -806,6 +831,7 @@ files = [
 name = "sf2ub"
 title = "Street Fighter II: The World Warrior (USA 910214)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf2u_30b.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x57bd7051, load = "byte16" },
   { name = "sf2u_37b.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x4a54d479, load = "byte16" },
@@ -836,6 +862,7 @@ files = [
 name = "sf2uc"
 title = "Street Fighter II: The World Warrior (USA 910306)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf2u_30c.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x6cb59385, load = "byte16" },
   { name = "sf2u_37c.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x32e2c278, load = "byte16" },
@@ -866,6 +893,7 @@ files = [
 name = "sf2ud"
 title = "Street Fighter II: The World Warrior (USA 910318)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf2u_30d.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x4bb2657c, load = "byte16" },
   { name = "sf2u_37d.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xb33b42f2, load = "byte16" },
@@ -896,6 +924,7 @@ files = [
 name = "sf2ue"
 title = "Street Fighter II: The World Warrior (USA 910228)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf2u_30e.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xf37cd088, load = "byte16" },
   { name = "sf2u_37e.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x6c61a513, load = "byte16" },
@@ -926,6 +955,7 @@ files = [
 name = "sf2uf"
 title = "Street Fighter II: The World Warrior (USA 910411)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf2u_30f.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xfe39ee33, load = "byte16" },
   { name = "sf2u_37f.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x169e7388, load = "byte16" },
@@ -956,6 +986,7 @@ files = [
 name = "sf2ug"
 title = "Street Fighter II: The World Warrior (USA 910522, Rev. G)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf2u_30g.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xfe39ee33, load = "byte16" },
   { name = "sf2u_37g.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x5886cae7, load = "byte16" },
@@ -986,6 +1017,7 @@ files = [
 name = "sf2uh"
 title = "Street Fighter II: The World Warrior (USA 910522, Rev. H)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf2u_30h.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xfe39ee33, load = "byte16" },
   { name = "sf2u_37h.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xe4dffbfe, load = "byte16" },
@@ -1016,6 +1048,7 @@ files = [
 name = "sf2ui"
 title = "Street Fighter II: The World Warrior (USA 910522, Rev. I)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf2u_30i.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xfe39ee33, load = "byte16" },
   { name = "sf2u_37i.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x9df707dd, load = "byte16" },
@@ -1046,6 +1079,7 @@ files = [
 name = "sf2uk"
 title = "Street Fighter II: The World Warrior (USA 911101)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf2u_30k.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x8f66076c, load = "byte16" },
   { name = "sf2u_37k.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x4e1f6a83, load = "byte16" },
@@ -1076,6 +1110,7 @@ files = [
 name = "sf2um"
 title = "Street Fighter II: The World Warrior (USA 920312)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf-2u_30m.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x34a1ce02, load = "byte16" },
   { name = "sf-2u_37m.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x8cbff19c, load = "byte16" },
@@ -1106,6 +1141,7 @@ files = [
 name = "sf2j"
 title = "Street Fighter II: The World Warrior (Japan 911210, CPS-B-13)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf2j30.bin", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x79022b31, load = "byte16" },
   { name = "sf2j37.bin", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x516776ec, load = "byte16" },
@@ -1136,6 +1172,7 @@ files = [
 name = "sf2j17"
 title = "Street Fighter II: The World Warrior (Japan 911210, CPS-B-17)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf2_30l.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x79022b31, load = "byte16" },
   { name = "sf2j_37l.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x04ba20c7, load = "byte16" },
@@ -1166,6 +1203,7 @@ files = [
 name = "sf2ja"
 title = "Street Fighter II: The World Warrior (Japan 910214)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf2j_30a.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x57bd7051, load = "byte16" },
   { name = "sf2j_37a.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x1e1f6844, load = "byte16" },
@@ -1196,6 +1234,7 @@ files = [
 name = "sf2jc"
 title = "Street Fighter II: The World Warrior (Japan 910306)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf2j_30c.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x8add35ec, load = "byte16" },
   { name = "sf2j_37c.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x0d74a256, load = "byte16" },
@@ -1226,6 +1265,7 @@ files = [
 name = "sf2jf"
 title = "Street Fighter II: The World Warrior (Japan 910411)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf2j_30f.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xfe39ee33, load = "byte16" },
   { name = "sf2j_37f.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0xc1428cc6, load = "byte16" },
@@ -1256,6 +1296,7 @@ files = [
 name = "sf2jh"
 title = "Street Fighter II: The World Warrior (Japan 910522)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf2j_30h.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0xfe39ee33, load = "byte16" },
   { name = "sf2j_37h.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x330304b0, load = "byte16" },
@@ -1286,6 +1327,7 @@ files = [
 name = "sf2jl"
 title = "Street Fighter II: The World Warrior (Japan 920312)"
 board = "capcom-cps1"
+parent = "sf2"
 files = [
   { name = "sf-2_30l.11e", region = "maincpu", offset = 0x00000, size = 0x20000, crc = 0x34a1ce02, load = "byte16" },
   { name = "sf-2_37l.11f", region = "maincpu", offset = 0x00001, size = 0x20000, crc = 0x5b630ed2, load = "byte16" },
@@ -1341,6 +1383,7 @@ files = [
 name = "sf2ceea"
 title = "Street Fighter II': Champion Edition (World 920313)"
 board = "capcom-cps1"
+parent = "sf2ce"
 files = [
   { name = "s92e_23a.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x3f846b74, load = "swap16" },
   { name = "s92_22a.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x99f1cca4, load = "swap16" },
@@ -1366,6 +1409,7 @@ files = [
 name = "sf2ceec"
 title = "Street Fighter II': Champion Edition (World 920803)"
 board = "capcom-cps1"
+parent = "sf2ce"
 files = [
   { name = "s92e_23c.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x994b408d, load = "swap16" },
   { name = "s92_22c.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x5fd8630b, load = "swap16" },
@@ -1391,6 +1435,7 @@ files = [
 name = "sf2ceua"
 title = "Street Fighter II': Champion Edition (USA 920313)"
 board = "capcom-cps1"
+parent = "sf2ce"
 files = [
   { name = "s92u_23a.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xac44415b, load = "swap16" },
   { name = "s92_22a.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x99f1cca4, load = "swap16" },
@@ -1416,6 +1461,7 @@ files = [
 name = "sf2ceub"
 title = "Street Fighter II': Champion Edition (USA 920513)"
 board = "capcom-cps1"
+parent = "sf2ce"
 files = [
   { name = "s92u_23b.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x996a3015, load = "swap16" },
   { name = "s92_22b.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x2bbe15ed, load = "swap16" },
@@ -1441,6 +1487,7 @@ files = [
 name = "sf2ceuc"
 title = "Street Fighter II': Champion Edition (USA 920803)"
 board = "capcom-cps1"
+parent = "sf2ce"
 files = [
   { name = "s92u_23c.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x0a8b6aa2, load = "swap16" },
   { name = "s92_22c.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x5fd8630b, load = "swap16" },
@@ -1466,6 +1513,7 @@ files = [
 name = "sf2cet"
 title = "Street Fighter II': Champion Edition (Taiwan 920313)"
 board = "capcom-cps1"
+parent = "sf2ce"
 files = [
   { name = "s92t_23a.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xd7c28ade, load = "swap16" },
   { name = "s92_22a.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x99f1cca4, load = "swap16" },
@@ -1491,6 +1539,7 @@ files = [
 name = "sf2ceja"
 title = "Street Fighter II': Champion Edition (Japan 920322)"
 board = "capcom-cps1"
+parent = "sf2ce"
 files = [
   { name = "s92j_23a.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x4f42bb5a, load = "swap16" },
   { name = "s92j_22a.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xc4f64bcd, load = "swap16" },
@@ -1516,6 +1565,7 @@ files = [
 name = "sf2cejb"
 title = "Street Fighter II': Champion Edition (Japan 920513)"
 board = "capcom-cps1"
+parent = "sf2ce"
 files = [
   { name = "s92j_23b.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x140876c5, load = "swap16" },
   { name = "s92j_22b.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x2fbb3bfe, load = "swap16" },
@@ -1541,6 +1591,7 @@ files = [
 name = "sf2cejc"
 title = "Street Fighter II': Champion Edition (Japan 920803)"
 board = "capcom-cps1"
+parent = "sf2ce"
 files = [
   { name = "s92j_23c.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xf0120635, load = "swap16" },
   { name = "s92j_22c.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x8c0b2ed6, load = "swap16" },
@@ -1591,6 +1642,7 @@ files = [
 name = "sf2hfu"
 title = "Street Fighter II': Hyper Fighting (USA 921209)"
 board = "capcom-cps1"
+parent = "sf2hf"
 files = [
   { name = "s2tu_23.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x89a1fc38, load = "swap16" },
   { name = "s2tu_22.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xaea6e035, load = "swap16" },
@@ -1616,6 +1668,7 @@ files = [
 name = "sf2hfj"
 title = "Street Fighter II' Turbo: Hyper Fighting (Japan 921209)"
 board = "capcom-cps1"
+parent = "sf2hf"
 files = [
   { name = "s2tj_23.8f", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xea73b4dc, load = "swap16" },
   { name = "s2tj_22.7f", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xaea6e035, load = "swap16" },

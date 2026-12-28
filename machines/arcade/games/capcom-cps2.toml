@@ -29,6 +29,7 @@ files = [
 name = "19xxu"
 title = "19XX: The War Against Destiny (USA 951207)"
 board = "capcom-cps2"
+parent = "19xx"
 files = [
   { name = "19xu.03", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x05955268, load = "swap16" },
   { name = "19xu.04", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x3111ab7f, load = "swap16" },
@@ -54,6 +55,7 @@ files = [
 name = "19xxa"
 title = "19XX: The War Against Destiny (Asia 960104)"
 board = "capcom-cps2"
+parent = "19xx"
 files = [
   { name = "09xa.03b", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x2e994897, load = "swap16" },
   { name = "09xa.04b", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x6364d001, load = "swap16" },
@@ -79,6 +81,7 @@ files = [
 name = "19xxar1"
 title = "19XX: The War Against Destiny (Asia 951207)"
 board = "capcom-cps2"
+parent = "19xx"
 files = [
   { name = "19xa.03", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x0c20fd50, load = "swap16" },
   { name = "19xa.04", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x1fc37508, load = "swap16" },
@@ -104,6 +107,7 @@ files = [
 name = "19xxj"
 title = "19XX: The War Against Destiny (Japan 960104, yellow case)"
 board = "capcom-cps2"
+parent = "19xx"
 files = [
   { name = "19xj-03b.6a", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xbcad93dd, load = "swap16" },
   { name = "19xj-04b.7a", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x931882a1, load = "swap16" },
@@ -147,6 +151,7 @@ files = [
 name = "19xxjr1"
 title = "19XX: The War Against Destiny (Japan 951225)"
 board = "capcom-cps2"
+parent = "19xx"
 files = [
   { name = "19xj.03a", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xed08bdd1, load = "swap16" },
   { name = "19xj.04a", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xfb8e3f29, load = "swap16" },
@@ -172,6 +177,7 @@ files = [
 name = "19xxjr2"
 title = "19XX: The War Against Destiny (Japan 951207)"
 board = "capcom-cps2"
+parent = "19xx"
 files = [
   { name = "19xj.03", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x26a381ed, load = "swap16" },
   { name = "19xj.04", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x30100cca, load = "swap16" },
@@ -197,6 +203,7 @@ files = [
 name = "19xxh"
 title = "19XX: The War Against Destiny (Hispanic 951218)"
 board = "capcom-cps2"
+parent = "19xx"
 files = [
   { name = "19xh.03a", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x357be2ac, load = "swap16" },
   { name = "19xh.04a", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xbb13ea3b, load = "swap16" },
@@ -222,6 +229,7 @@ files = [
 name = "19xxb"
 title = "19XX: The War Against Destiny (Brazil 951218)"
 board = "capcom-cps2"
+parent = "19xx"
 files = [
   { name = "19xb.03a", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x341bdf4a, load = "swap16" },
   { name = "19xb.04a", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xdff8069e, load = "swap16" },
@@ -266,6 +274,7 @@ files = [
 name = "gigawingj"
 title = "Giga Wing (Japan 990223)"
 board = "capcom-cps2"
+parent = "gigawing"
 files = [
   { name = "ggwj.03a", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xfdd23b91, load = "swap16" },
   { name = "ggwj.04a", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x8c6e093c, load = "swap16" },
@@ -285,6 +294,7 @@ files = [
 name = "gigawinga"
 title = "Giga Wing (Asia 990222)"
 board = "capcom-cps2"
+parent = "gigawing"
 files = [
   { name = "ggwa.03a", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x116f8837, load = "swap16" },
   { name = "ggwa.04a", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xe6e3f0c4, load = "swap16" },
@@ -304,6 +314,7 @@ files = [
 name = "gigawingh"
 title = "Giga Wing (Hispanic 990222)"
 board = "capcom-cps2"
+parent = "gigawing"
 files = [
   { name = "ggwh.03a", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xb9ee36eb, load = "swap16" },
   { name = "ggwh.04a", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x72e548fe, load = "swap16" },
@@ -323,6 +334,7 @@ files = [
 name = "gigawingb"
 title = "Giga Wing (Brazil 990222)"
 board = "capcom-cps2"
+parent = "gigawing"
 files = [
   { name = "ggwb.03", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xa1f8a448, load = "swap16" },
   { name = "ggwb.04", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x6a423e76, load = "swap16" },
@@ -369,6 +381,7 @@ files = [
 name = "sfa2u"
 title = "Street Fighter Alpha 2 (USA 960430)"
 board = "capcom-cps2"
+parent = "sfa2"
 files = [
   { name = "sz2u.03a", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xd03e504f, load = "swap16" },
   { name = "sz2u.04a", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xfae0e9c3, load = "swap16" },
@@ -396,6 +409,7 @@ files = [
 name = "sfa2ur1"
 title = "Street Fighter Alpha 2 (USA 960306)"
 board = "capcom-cps2"
+parent = "sfa2"
 files = [
   { name = "sz2u.03", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x84a09006, load = "swap16" },
   { name = "sz2u.04", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xac46e5ed, load = "swap16" },
@@ -423,6 +437,7 @@ files = [
 name = "sfz2j"
 title = "Street Fighter Zero 2 (Japan 960430)"
 board = "capcom-cps2"
+parent = "sfa2"
 files = [
   { name = "sz2j.03b", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x3e1e2e85, load = "swap16" },
   { name = "sz2j.04b", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xf53d6c45, load = "swap16" },
@@ -450,6 +465,7 @@ files = [
 name = "sfz2jr1"
 title = "Street Fighter Zero 2 (Japan 960227)"
 board = "capcom-cps2"
+parent = "sfa2"
 files = [
   { name = "sz2j.03a", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x97461e28, load = "swap16" },
   { name = "sz2j.04a", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xae4851a9, load = "swap16" },
@@ -477,6 +493,7 @@ files = [
 name = "sfz2a"
 title = "Street Fighter Zero 2 (Asia 960227)"
 board = "capcom-cps2"
+parent = "sfa2"
 files = [
   { name = "sz2a.03a", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x30d2099f, load = "swap16" },
   { name = "sz2a.04a", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x1cc94db1, load = "swap16" },
@@ -504,6 +521,7 @@ files = [
 name = "sfz2b"
 title = "Street Fighter Zero 2 (Brazil 960531)"
 board = "capcom-cps2"
+parent = "sfa2"
 files = [
   { name = "sz2b.03b", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x1ac12812, load = "swap16" },
   { name = "sz2b.04b", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xe4ffaf68, load = "swap16" },
@@ -531,6 +549,7 @@ files = [
 name = "sfz2br1"
 title = "Street Fighter Zero 2 (Brazil 960304)"
 board = "capcom-cps2"
+parent = "sfa2"
 files = [
   { name = "sz2b.03", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xe6ce530b, load = "swap16" },
   { name = "sz2b.04", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x1605a0cb, load = "swap16" },
@@ -558,6 +577,7 @@ files = [
 name = "sfz2h"
 title = "Street Fighter Zero 2 (Hispanic 960304)"
 board = "capcom-cps2"
+parent = "sfa2"
 files = [
   { name = "sz2h.03", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xbfeddf5b, load = "swap16" },
   { name = "sz2h.04", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xea5009fb, load = "swap16" },
@@ -585,6 +605,7 @@ files = [
 name = "sfz2n"
 title = "Street Fighter Zero 2 (Oceania 960229)"
 board = "capcom-cps2"
+parent = "sfa2"
 files = [
   { name = "sz2n.03", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x58924741, load = "swap16" },
   { name = "sz2n.04", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x592a17c5, load = "swap16" },
@@ -639,6 +660,7 @@ files = [
 name = "sfz2alr1"
 title = "Street Fighter Zero 2 Alpha (Asia 960805)"
 board = "capcom-cps2"
+parent = "sfz2al"
 files = [
   { name = "szaa.03a", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x9f67c585, load = "swap16" },
   { name = "szaa.04a", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x5a447a54, load = "swap16" },
@@ -666,6 +688,7 @@ files = [
 name = "sfz2alj"
 title = "Street Fighter Zero 2 Alpha (Japan 960805)"
 board = "capcom-cps2"
+parent = "sfz2al"
 files = [
   { name = "szaj.03a", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xa3802fe3, load = "swap16" },
   { name = "szaj.04a", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xe7ca87c7, load = "swap16" },
@@ -693,6 +716,7 @@ files = [
 name = "sfz2alh"
 title = "Street Fighter Zero 2 Alpha (Hispanic 960813)"
 board = "capcom-cps2"
+parent = "sfz2al"
 files = [
   { name = "szah.03", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x06f93d1d, load = "swap16" },
   { name = "szah.04", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xe62ee914, load = "swap16" },
@@ -720,6 +744,7 @@ files = [
 name = "sfz2alb"
 title = "Street Fighter Zero 2 Alpha (Brazil 960813)"
 board = "capcom-cps2"
+parent = "sfz2al"
 files = [
   { name = "szab.03", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xcb436eca, load = "swap16" },
   { name = "szab.04", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x14534bea, load = "swap16" },
@@ -776,6 +801,7 @@ files = [
 name = "sfa3u"
 title = "Street Fighter Alpha 3 (USA 980904)"
 board = "capcom-cps2"
+parent = "sfa3"
 files = [
   { name = "sz3u.03c", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xe007da2e, load = "swap16" },
   { name = "sz3u.04c", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x5f78f0e7, load = "swap16" },
@@ -805,6 +831,7 @@ files = [
 name = "sfa3ur1"
 title = "Street Fighter Alpha 3 (USA 980629)"
 board = "capcom-cps2"
+parent = "sfa3"
 files = [
   { name = "sz3u.03", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xb5984a19, load = "swap16" },
   { name = "sz3u.04", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x7e8158ba, load = "swap16" },
@@ -834,6 +861,7 @@ files = [
 name = "sfa3us"
 title = "Street Fighter Alpha 3 (USA 980616, SAMPLE Version)"
 board = "capcom-cps2"
+parent = "sfa3"
 files = [
   { name = "sz3-usam_03.6a", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x14319e29, load = "swap16" },
   { name = "sz3-usam_04.7a", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x65fbc272, load = "swap16" },
@@ -863,6 +891,7 @@ files = [
 name = "sfa3h"
 title = "Street Fighter Alpha 3 (Hispanic 980904)"
 board = "capcom-cps2"
+parent = "sfa3"
 files = [
   { name = "sz3h.03c", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xb3b563a3, load = "swap16" },
   { name = "sz3h.04c", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x47891fec, load = "swap16" },
@@ -892,6 +921,7 @@ files = [
 name = "sfa3hr1"
 title = "Street Fighter Alpha 3 (Hispanic 980629)"
 board = "capcom-cps2"
+parent = "sfa3"
 files = [
   { name = "sz3h.03", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x4b16cb3e, load = "swap16" },
   { name = "sz3h.04", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x88ad2e6a, load = "swap16" },
@@ -921,6 +951,7 @@ files = [
 name = "sfa3b"
 title = "Street Fighter Alpha 3 (Brazil 980629)"
 board = "capcom-cps2"
+parent = "sfa3"
 files = [
   { name = "sz3b.03", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x046c9b4d, load = "swap16" },
   { name = "sz3b.04", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xda211919, load = "swap16" },
@@ -950,6 +981,7 @@ files = [
 name = "sfz3j"
 title = "Street Fighter Zero 3 (Japan 980904)"
 board = "capcom-cps2"
+parent = "sfa3"
 files = [
   { name = "sz3j.03c", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xcadf4a51, load = "swap16" },
   { name = "sz3j.04c", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xfcb31228, load = "swap16" },
@@ -979,6 +1011,7 @@ files = [
 name = "sfz3jr1"
 title = "Street Fighter Zero 3 (Japan 980727)"
 board = "capcom-cps2"
+parent = "sfa3"
 files = [
   { name = "sz3j.03a", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x6ee0beae, load = "swap16" },
   { name = "sz3j.04a", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xa6e2978d, load = "swap16" },
@@ -1008,6 +1041,7 @@ files = [
 name = "sfz3jr2"
 title = "Street Fighter Zero 3 (Japan 980629)"
 board = "capcom-cps2"
+parent = "sfa3"
 files = [
   { name = "sz3j.03", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xf7cb4b13, load = "swap16" },
   { name = "sz3j.04", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x0846c29d, load = "swap16" },
@@ -1037,6 +1071,7 @@ files = [
 name = "sfz3a"
 title = "Street Fighter Zero 3 (Asia 980904)"
 board = "capcom-cps2"
+parent = "sfa3"
 files = [
   { name = "sz3a.03d", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0xd7e140d6, load = "swap16" },
   { name = "sz3a.04d", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xe06869a2, load = "swap16" },
@@ -1066,6 +1101,7 @@ files = [
 name = "sfz3ar1"
 title = "Street Fighter Zero 3 (Asia 980701)"
 board = "capcom-cps2"
+parent = "sfa3"
 files = [
   { name = "sz3a.03a", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x29c681fd, load = "swap16" },
   { name = "sz3a.04", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x9ddd1484, load = "swap16" },
@@ -1118,6 +1154,7 @@ files = [
 name = "1944j"
 title = "1944: The Loop Master (Japan 000620)"
 board = "capcom-cps2"
+parent = "1944"
 files = [
   { name = "nffj.03", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x247521ef, load = "swap16" },
   { name = "nffj.04", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xdba1c66e, load = "swap16" },
@@ -1141,6 +1178,7 @@ files = [
 name = "1944u"
 title = "1944: The Loop Master (USA 000620)"
 board = "capcom-cps2"
+parent = "1944"
 files = [
   { name = "nffu.03", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x9693cf8f, load = "swap16" },
   { name = "nff.04", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xdba1c66e, load = "swap16" },
@@ -1188,6 +1226,7 @@ files = [
 name = "avspu"
 title = "Alien vs. Predator (USA 940520)"
 board = "capcom-cps2"
+parent = "avsp"
 files = [
   { name = "avpu.03d", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x42757950, load = "swap16" },
   { name = "avpu.04d", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x5abcdee6, load = "swap16" },
@@ -1212,6 +1251,7 @@ files = [
 name = "avspj"
 title = "Alien vs. Predator (Japan 940520)"
 board = "capcom-cps2"
+parent = "avsp"
 files = [
   { name = "avpj.03d", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x49799119, load = "swap16" },
   { name = "avpj.04d", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x8cd2bba8, load = "swap16" },
@@ -1236,6 +1276,7 @@ files = [
 name = "avspa"
 title = "Alien vs. Predator (Asia 940520)"
 board = "capcom-cps2"
+parent = "avsp"
 files = [
   { name = "avpa.03d", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x6c1c1858, load = "swap16" },
   { name = "avpa.04d", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0x94f50b0c, load = "swap16" },
@@ -1260,6 +1301,7 @@ files = [
 name = "avsph"
 title = "Alien vs. Predator (Hispanic 940520)"
 board = "capcom-cps2"
+parent = "avsp"
 files = [
   { name = "avph.03d", region = "maincpu", offset = 0x00000, size = 0x80000, crc = 0x3e440447, load = "swap16" },
   { name = "avph.04d", region = "maincpu", offset = 0x80000, size = 0x80000, crc = 0xaf6fc82f, load = "swap16" },
