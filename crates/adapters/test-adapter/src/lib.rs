@@ -244,6 +244,7 @@ fn handle_machine_command(
     match command {
         MachineCommand::GetClockHz => Ok(MachineResponse::ClockHz(CLOCK_HZ)),
         MachineCommand::GetFrameHz => Ok(MachineResponse::FrameHz(FRAME_HZ)),
+        MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
         MachineCommand::GetFrameRate => match m.frame_rate {
             Some((num, den)) => Ok(MachineResponse::FrameRate(num, den)),
             None => Err("unsupported: GetFrameRate".to_string()),

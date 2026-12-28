@@ -791,6 +791,7 @@ impl Instance {
             #[cfg(feature = "debug")]
             MachineCommand::Debug(command)=>Ok(MachineResponse::Debug(self.debug(command)?)),
             // the frame length is the metadata's, fixed
+            MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
             MachineCommand::GetFrameRate => Err("unsupported: GetFrameRate".to_string()),
             MachineCommand::TakePortHit=>Ok(MachineResponse::PortHit(None)),
             _=>Err("unsupported Atari operation: raw/XEX Program, ATR/XFD on D1:/D2:, CAS playback, standard/XEGS cartridges, keyboard, digital joysticks, State and the debug contract are implemented".to_string()),

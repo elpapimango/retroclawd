@@ -184,6 +184,9 @@ pub struct InputConfig {
 pub struct KeymapFile {
     /// Layout this map is written for (the config's own `layout` wins).
     pub layout: Option<String>,
+    /// The country of this keyboard (`se`), for a machine with a `country` option: it then starts as that country's
+    /// version.
+    pub country: Option<String>,
     #[serde(default)]
     pub keys: HashMap<String, OneOrMany>,
     #[serde(default)]

@@ -511,6 +511,7 @@ fn handle_machine_command(
                 (m.clock_hz() + clocks / 2) / clocks,
             )))
         }
+        MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
         MachineCommand::GetFrameRate => {
             Ok(MachineResponse::FrameRate(m.clock_hz(), m.frame_clocks()))
         }

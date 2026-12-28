@@ -699,6 +699,10 @@ pub enum MachineCommand {
     /// registers set it): answered with `FrameRate`, in the units of `MachineMetadata::frame_rate`. The host spends a frame
     /// of that length and paces by it; a machine that does not answer keeps its metadata's rate.
     GetFrameRate,
+    /// The keys and the characters each types, for a machine that learns them from what it was given (its ROM's
+    /// keyboard tables): answered with `KeyNames`. It replaces the profile's `key_names` for typed characters; a machine
+    /// that does not answer keeps them.
+    GetKeyNames,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -708,6 +712,8 @@ pub enum MachineResponse {
     FrameHz(u64),
     /// Answer to `GetFrameRate`: (numerator, denominator) as `MachineMetadata::frame_rate`.
     FrameRate(u32, u32),
+    /// Answer to `GetKeyNames`. Where two keys declare a character, the first wins.
+    KeyNames(Vec<MachineKeyInfo>),
     Step(StepResult),
     Halted(bool),
     Pc(u64),

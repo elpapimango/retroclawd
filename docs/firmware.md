@@ -6,7 +6,7 @@ it but we have not run with it. Preferred files come first; `region` is the cons
 `rcd firmware check <folder>` tells which of these a folder of yours holds, and `--firmware auto` fetches them from a RomM server.
 The last column is the file's path in the [RetroBIOS](https://github.com/Abdess/retrobios) collection, where one exists.
 
-## Start here: 39 files that run everything we have tested
+## Start here: 46 files that run everything we have tested
 
 One file per machine and option, the preferred and tested one. Variants and regions follow in the per-family tables.
 
@@ -38,10 +38,10 @@ One file per machine and option, the preferred and tested one. Variants and regi
 | atari-800xl, atari-65xe, atari-130xe | rom_os | altirraos_xl.rom | 16384 | `738b9590a29f424ad2c9d3f9cb1d170de79241f7` |
 | atari-ste | rom | b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72.bin | 262144 | `b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72` |
 | atari-ste | rom | 2e0a0160d14e5340913b330aa7fe817adcf62365.bin | 262144 | `2e0a0160d14e5340913b330aa7fe817adcf62365` |
-| atari-lynx | rom_bios | lynxboot.img | 512 | `e4ed47fae31693e016b081c6bda48da5b70d7ccb` |
 | atari-5200 | rom_os | atari5200.bin | 2048 | `6ad7a1e8c9fad486fbec9498cb48bf5bc3adc530` |
 | atari-7800 | rom_bios | atari7800-eu.bin | 16384 | `5a140136a16d1d83e4ff32a19409ca376a8df874` |
 | atari-7800 | rom_bios | atari7800-us.bin | 4096 | `d9d134bb6b36907c615a594cc7688f7bfcef5b43` |
+| atari-lynx | rom_bios | lynxboot.img | 512 | `e4ed47fae31693e016b081c6bda48da5b70d7ccb` |
 | sega-cd | rom_bios | us_scd2_9306.bin | 131072 | `5adb6c3af218c60868e6b723ec47e36bbdf5e6f0` |
 | sega-32x | rom_bios_68k | 32X_G_BIOS.BIN | 256 | `dbebd76a448447cb6e524ac3cb0fd19fc065d944` |
 | sega-32x | rom_bios_master | 32X_M_BIOS.BIN | 2048 | `1e5b0b2441a4979b6966d942b20cc76c413b8c5e` |
@@ -131,10 +131,34 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | atari-800xl, atari-65xe, atari-130xe | rom_os | altirraos_xl.rom | any | preferred | 16384 | `738b9590a29f424ad2c9d3f9cb1d170de79241f7` | `9de5a313fe3946f04fe236a8d3ceacb471fbed4ec5fc5db009732e1169946ccf` | tested | - |
 | atari-ste | rom | b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72.bin | region=pal | preferred | 262144 | `b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72` | `3bfdc561eb193a8f65aa772169aa2aca241015a2bad9388a2fea3326b1b0aeb0` | tested | - |
 | atari-ste | rom | 2e0a0160d14e5340913b330aa7fe817adcf62365.bin | region=ntsc | preferred | 262144 | `2e0a0160d14e5340913b330aa7fe817adcf62365` | `f1fe68360db345551231791edc6a7769e825edadf3632f59b10f3b2100ed75b3` | tested | - |
-| atari-lynx | rom_bios | lynxboot.img | any | preferred | 512 | `e4ed47fae31693e016b081c6bda48da5b70d7ccb` | `c26a36c1990bcf841155e5a6fea4d2ee1a4d53b3cc772e70f257a962ad43b383` | tested | - |
 | atari-5200 | rom_os | atari5200.bin | any | preferred | 2048 | `6ad7a1e8c9fad486fbec9498cb48bf5bc3adc530` | `06b250f18983d058c0f156ce7ee88ae48b6eaf11e6f10f21dccf6ac7ffb6a6af` | tested | - |
 | atari-7800 | rom_bios | atari7800-eu.bin | bios=on, tv=pal | preferred | 16384 | `5a140136a16d1d83e4ff32a19409ca376a8df874` | `63e1884e27c89d47e968e2c31dd268e17b415be590865739d5b366c76c123c48` | tested | - |
 | atari-7800 | rom_bios | atari7800-us.bin | bios=on | preferred | 4096 | `d9d134bb6b36907c615a594cc7688f7bfcef5b43` | `7d94551defcd8e7b045a34255654d6d169a683f63062d51dee3eedabf2042db0` | tested | - |
+| atari-lynx | rom_bios | lynxboot.img | any | preferred | 512 | `e4ed47fae31693e016b081c6bda48da5b70d7ccb` | `c26a36c1990bcf841155e5a6fea4d2ee1a4d53b3cc772e70f257a962ad43b383` | tested | - |
+| atari-st, atari-mega-st | rom | etos192us.img | country=us | preferred | 196608 | `c03ae6379c88b31303dd6ebe63087054f716cba0` | `8fbbf8b44fc3e34281eaf8cda5265510e9af9ccda0e3e409111648060d244cfc` | accepted | - |
+| atari-st, atari-mega-st | rom | 904ea9dc09ff8286f6e0272c12255dfe85beb17a.bin | country=uk | preferred | 196608 | `904ea9dc09ff8286f6e0272c12255dfe85beb17a` | `2d6f3f6f304c9ba340aff8d47ba72b274ae29b8fbe6214138846dada97edf0f3` | tested | - |
+| atari-st, atari-mega-st | rom | etos192de.img | country=de | preferred | 196608 | `8bd958c6e90b6735694491eba402d15110e5273e` | `168e90ddbdfb8312174b72106f6431cfeb0f52c36e8d51d7647515fe3bdad447` | accepted | - |
+| atari-st, atari-mega-st | rom | etos192fr.img | country=fr | preferred | 196608 | `c4241b0e55c02e9171d407615b6e1d5bd76cdcb4` | `9fe2fc9c4458818bd0d401fc7a5ad5d487c83a5d5501d75f7737fbb84b9a7692` | accepted | - |
+| atari-st, atari-mega-st | rom | etos192es.img | country=es | preferred | 196608 | `7baea8bec86732a273f52e5a12608fb968df97db` | `24f0d434b130166b4db72ed91980ebec1be7259d7482b668e5203ada602e4029` | accepted | - |
+| atari-st, atari-mega-st | rom | etos192it.img | country=it | preferred | 196608 | `12baec95912dc949d8d5f2093c69d8592f40f008` | `efe68abe79249846cb1d65f7c94ffaf719b95e0838c3c3a07b79a9b67e302a90` | accepted | - |
+| atari-st, atari-mega-st | rom | etos192se.img | country=se | preferred | 196608 | `13f32055ff5afaa73b8cec1add8a2b010733ac6c` | `01caecb14324ce53e8041cedecc8b0aca30894fed447a5a9fb0296309860935f` | accepted | - |
+| atari-st, atari-mega-st | rom | etos192fi.img | country=fi | preferred | 196608 | `40c4330e67f35d87a59799a4c633a40e037b3d3e` | `21f339052d8dbc77585c0d4d9577b70bb0551ddbe98f8966cb247f32ba6f4bee` | accepted | - |
+| atari-st, atari-mega-st | rom | etos192sg.img | country=sg | preferred | 196608 | `bb9d0bf384cc8688534d05e17172da42a0eec9ab` | `aa590d28def3901fc505275593a17b4d612df579175f9afc28e99a396be3496d` | accepted | - |
+| atari-st, atari-mega-st | rom | etos192no.img | country=no | preferred | 196608 | `fb9cb597b8e96c05799aaca1dde22fb34ef7b749` | `059b0f02838833d97e09778978f96938da9c00a43a2e5dcd6e4fe0ac9772fed1` | accepted | - |
+| atari-st, atari-mega-st | rom | etos192nl.img | country=nl | preferred | 196608 | `4a6e7a317af741a0d660faeccbd07b86d42c6f66` | `d6e04f2f7c1968bad1a82eef04e092b97af42e8238af075cd8e10fbbc7418830` | accepted | - |
+| atari-st, atari-mega-st | rom | etos192ca.img | country=ca | preferred | 196608 | `d84a22cf6b872885e72bbb836e242afdc3a7eba1` | `c4fec6f77c0d17056a1f4ea0948a970143085a76a3fd3570dae5a79decb24b38` | accepted | - |
+| atari-ste | rom | 2e0a0160d14e5340913b330aa7fe817adcf62365.bin | country=us | preferred | 262144 | `2e0a0160d14e5340913b330aa7fe817adcf62365` | `f1fe68360db345551231791edc6a7769e825edadf3632f59b10f3b2100ed75b3` | tested | - |
+| atari-ste | rom | b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72.bin | country=uk | preferred | 262144 | `b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72` | `3bfdc561eb193a8f65aa772169aa2aca241015a2bad9388a2fea3326b1b0aeb0` | tested | - |
+| atari-ste | rom | etos256de.img | country=de | preferred | 262144 | `d513f9fe9e0012023f6721cf41218b092d8fa67d` | `93d4ba5a322afb059b622d07bb5f3c572ab79f2127a5a53a62fe9cc4a045f3e8` | accepted | - |
+| atari-ste | rom | etos256fr.img | country=fr | preferred | 262144 | `cb1d3b98074c7edbf0fb0c86be9813ff3caa5ab6` | `8a4c114ec850821260ac10d36fa9f62c7937053f8ebad84bc605cde229f3c3f5` | accepted | - |
+| atari-ste | rom | etos256es.img | country=es | preferred | 262144 | `d6598355a67c53151835c754f3535a855e2f3248` | `e0fbbdf5e611a0bd6a2598a96b0c221e5411467bed3a3d48e89aab3bc9b92ed3` | accepted | - |
+| atari-ste | rom | etos256it.img | country=it | preferred | 262144 | `7f73d4f984735175ecdbe0c67cb20c3c88bb615c` | `6603e23e36bc910665cf1a92b999a2e653547b26b30f6b144dc44f462123011f` | accepted | - |
+| atari-ste | rom | etos256se.img | country=se | preferred | 262144 | `2564c15eda04d022df46117031c511b5f95aad26` | `1a0277ea241b9e08d7ab71449a5b0aa5c4f72a13157890444e97fee37d410b3a` | accepted | - |
+| atari-ste | rom | etos256fi.img | country=fi | preferred | 262144 | `58faf75a21a5b88319774d81eb0cd0f8e34f2e87` | `a7853caffb9e51709f1df69b95c2b31d5c24a73bcd7a4e434db3312ae2e546e1` | accepted | - |
+| atari-ste | rom | etos256sg.img | country=sg | preferred | 262144 | `582e68bf488a13085bbdea486b105a46689f447e` | `f310ed8cf88fbae1eb6d254278303d5bd3ef65a4fde414ae11846d453ffc84db` | accepted | - |
+| atari-ste | rom | etos256no.img | country=no | preferred | 262144 | `761881dbcc0c308259add4faf4509d8999a6929a` | `0d629d17699e5f3eda99ad28197bf72b9f05e25f61f963876e5508d3b2e87341` | accepted | - |
+| atari-ste | rom | etos256nl.img | country=nl | preferred | 262144 | `404fb67e66b74028e13891b58d1bfe287e500b41` | `d7102dd44338778c2989f32a6ff4d6f268fb13e0a260a5cbc333d132758ee3c4` | accepted | - |
+| atari-ste | rom | etos256ca.img | country=ca | preferred | 262144 | `e4c2b6d15125beaf6f18097f215f7e0873f5c18c` | `69d5a2a8cd518f9a5574a703bdfe6299f4c70fa4e5f8a531f0f2825a36ff2f5e` | accepted | - |
 
 ## sega
 
@@ -184,8 +208,8 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 |---|---|---|---|---|---|---|---|---|---|
 | amiga-500 | rom_kickstart | Kickstart-v1.3-rev34.5-1987-Commodore-A500-A1000-A2000-CDTV.rom | any | preferred | 262144 | `891e9a547772fe0c6c19b610baf8bc4ea7fcb785` | `ee05862d8102a08436ac4056da7d549db31625c7d47b24dfb7b3c9a5c113ca53` | tested | Commodore/Amiga/Kickstart-v1.3-rev34.5-1987-Commodore-A500-A1000-A2000-CDTV.rom |
 | amiga-500 | rom_kickstart | amiga-os-204.rom | any | alternate | 524288 | `c5839f5cb98a7a8947065c3ed2f14f5f42e334a1` | `d0b70e8a1772614b897f92c33cb299bed3fc8e3de488fc12f67f97fc2486eb79` | accepted | Commodore/Amiga/amiga-os-204.rom |
-| amiga-500plus | rom_kickstart | amiga-os-204.rom | any | preferred | 524288 | `c5839f5cb98a7a8947065c3ed2f14f5f42e334a1` | `d0b70e8a1772614b897f92c33cb299bed3fc8e3de488fc12f67f97fc2486eb79` | accepted | Commodore/Amiga/amiga-os-204.rom |
 | amiga-500 | rom_kickstart | amiga-os-120.rom | any | alternate | 262144 | `11f9e62cf299f72184835b7b2a70a16333fc0d88` | `87cddb1f499e32758de20145e73031a84bab299e3f6e5c8487e76d02b2ee9d16` | accepted | Commodore/Amiga/amiga-os-120.rom |
+| amiga-500plus | rom_kickstart | amiga-os-204.rom | any | preferred | 524288 | `c5839f5cb98a7a8947065c3ed2f14f5f42e334a1` | `d0b70e8a1772614b897f92c33cb299bed3fc8e3de488fc12f67f97fc2486eb79` | accepted | Commodore/Amiga/amiga-os-204.rom |
 | amiga-1200 | rom_kickstart | amiga-os-310-a1200.rom | any | preferred | 524288 | `e21545723fe8374e91342617604f1b3d703094f1` | `6d43840d4099a74170ea0f0425b6257c3891ebcaa39c4d1840075a9ab22b5707` | tested | Commodore/Amiga/amiga-os-310-a1200.rom |
 | amiga-cd32 | rom_kickstart | amiga-os-310-cd32.rom | any | preferred | 524288 | `3525be8887f79b5929e017b42380a79edfee542d` | `3586355514947b5ab48c8755dc004fab94f188b19e7bce491c8f9693499e830b` | tested | - |
 | amiga-cd32 | rom_extended | amiga-ext-310-cd32.rom | any | preferred | 524288 | `5bef3d628ce59cc02a66e6e4ae0da48f60e78f7f` | `d964826432559994ffe329f643fd4e42dbbff313362d9434945725d7119cae87` | tested | - |
@@ -210,7 +234,7 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 
 ## Not yet in RetroBIOS
 
-30 of the 84 distinct files are not in the [RetroBIOS](https://github.com/Abdess/retrobios) collection by hash: candidates to submit (`bios/Manufacturer/Console/filename`, see its CONTRIBUTING.md). EmuTOS and the Altirra OS/BASIC replacements are free software.
+57 of the 108 distinct files are not in the [RetroBIOS](https://github.com/Abdess/retrobios) collection by hash: candidates to submit (`bios/Manufacturer/Console/filename`, see its CONTRIBUTING.md). EmuTOS and the Altirra OS/BASIC replacements are free software.
 
 | file | machines | status | size | SHA-1 |
 |---|---|---|---|---|
@@ -235,10 +259,33 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | altirraos_xl.rom | atari-800xl, atari-65xe, atari-130xe | tested | 16384 | `738b9590a29f424ad2c9d3f9cb1d170de79241f7` |
 | b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72.bin | atari-ste | tested | 262144 | `b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72` |
 | 2e0a0160d14e5340913b330aa7fe817adcf62365.bin | atari-ste | tested | 262144 | `2e0a0160d14e5340913b330aa7fe817adcf62365` |
-| lynxboot.img | atari-lynx | tested | 512 | `e4ed47fae31693e016b081c6bda48da5b70d7ccb` |
 | atari5200.bin | atari-5200 | tested | 2048 | `6ad7a1e8c9fad486fbec9498cb48bf5bc3adc530` |
 | atari7800-eu.bin | atari-7800 | tested | 16384 | `5a140136a16d1d83e4ff32a19409ca376a8df874` |
 | atari7800-us.bin | atari-7800 | tested | 4096 | `d9d134bb6b36907c615a594cc7688f7bfcef5b43` |
+| lynxboot.img | atari-lynx | tested | 512 | `e4ed47fae31693e016b081c6bda48da5b70d7ccb` |
+| etos192de.img | atari-st, atari-mega-st | accepted | 196608 | `8bd958c6e90b6735694491eba402d15110e5273e` |
+| etos192fr.img | atari-st, atari-mega-st | accepted | 196608 | `c4241b0e55c02e9171d407615b6e1d5bd76cdcb4` |
+| etos192es.img | atari-st, atari-mega-st | accepted | 196608 | `7baea8bec86732a273f52e5a12608fb968df97db` |
+| etos192it.img | atari-st, atari-mega-st | accepted | 196608 | `12baec95912dc949d8d5f2093c69d8592f40f008` |
+| etos192se.img | atari-st, atari-mega-st | accepted | 196608 | `13f32055ff5afaa73b8cec1add8a2b010733ac6c` |
+| etos192fi.img | atari-st, atari-mega-st | accepted | 196608 | `40c4330e67f35d87a59799a4c633a40e037b3d3e` |
+| etos192sg.img | atari-st, atari-mega-st | accepted | 196608 | `bb9d0bf384cc8688534d05e17172da42a0eec9ab` |
+| etos192no.img | atari-st, atari-mega-st | accepted | 196608 | `fb9cb597b8e96c05799aaca1dde22fb34ef7b749` |
+| etos192nl.img | atari-st, atari-mega-st | accepted | 196608 | `4a6e7a317af741a0d660faeccbd07b86d42c6f66` |
+| etos192ca.img | atari-st, atari-mega-st | accepted | 196608 | `d84a22cf6b872885e72bbb836e242afdc3a7eba1` |
+| etos256de.img | atari-ste | accepted | 262144 | `d513f9fe9e0012023f6721cf41218b092d8fa67d` |
+| etos256fr.img | atari-ste | accepted | 262144 | `cb1d3b98074c7edbf0fb0c86be9813ff3caa5ab6` |
+| etos256es.img | atari-ste | accepted | 262144 | `d6598355a67c53151835c754f3535a855e2f3248` |
+| etos256it.img | atari-ste | accepted | 262144 | `7f73d4f984735175ecdbe0c67cb20c3c88bb615c` |
+| etos256se.img | atari-ste | accepted | 262144 | `2564c15eda04d022df46117031c511b5f95aad26` |
+| etos256fi.img | atari-ste | accepted | 262144 | `58faf75a21a5b88319774d81eb0cd0f8e34f2e87` |
+| etos256sg.img | atari-ste | accepted | 262144 | `582e68bf488a13085bbdea486b105a46689f447e` |
+| etos256no.img | atari-ste | accepted | 262144 | `761881dbcc0c308259add4faf4509d8999a6929a` |
+| etos256nl.img | atari-ste | accepted | 262144 | `404fb67e66b74028e13891b58d1bfe287e500b41` |
+| etos256ca.img | atari-ste | accepted | 262144 | `e4c2b6d15125beaf6f18097f215f7e0873f5c18c` |
+| 32X_G_BIOS.BIN | sega-32x | tested | 256 | `dbebd76a448447cb6e524ac3cb0fd19fc065d944` |
+| 32X_M_BIOS.BIN | sega-32x | tested | 2048 | `1e5b0b2441a4979b6966d942b20cc76c413b8c5e` |
+| 32X_S_BIOS.BIN | sega-32x | tested | 1024 | `4103668c1bbd66c5e24558e73d4f3f92061a109a` |
 | amiga-os-310-cd32.rom | amiga-cd32 | tested | 524288 | `3525be8887f79b5929e017b42380a79edfee542d` |
 | amiga-ext-310-cd32.rom | amiga-cd32 | tested | 524288 | `5bef3d628ce59cc02a66e6e4ae0da48f60e78f7f` |
 | dsp1b.rom | nintendo-snes | tested | 8192 | `78b724811f5f18d8c67669d9390397eb1a47a5e2` |

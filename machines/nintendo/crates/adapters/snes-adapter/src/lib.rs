@@ -551,6 +551,7 @@ fn handle_machine_command(
     match command {
         MachineCommand::GetClockHz => Ok(MachineResponse::ClockHz(MASTER_HZ as u64)),
         MachineCommand::GetFrameHz => Ok(MachineResponse::FrameHz(60)),
+        MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
         MachineCommand::GetFrameRate => Ok(MachineResponse::FrameRate(MASTER_HZ as u32, 357_368)),
         MachineCommand::RequestInterrupt => Ok(MachineResponse::Ack),
         MachineCommand::Reset => {
