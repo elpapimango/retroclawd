@@ -688,8 +688,8 @@ west = "Joy2Fire3"
 
 [machines.arcade]
 # One game can have its own settings, over the ones here. Name the section after the game as machines/arcade/games/*.toml
-# does (the MAME set name). It is used for a file of that name (willow.zip), and `rcd arcade --rom willow` takes the file the
-# section names. Sections: [machines.arcade.<game>] and .hotkeys, .input, .keys, .pads.1. For example:
+# does (the MAME set name). It is used when that game is found in the zip (a path or romm:<id>), and `rcd arcade --rom willow`
+# takes the file the section names. Sections: [machines.arcade.<game>] and .hotkeys, .input, .keys, .pads.1. For example:
 #   [machines.arcade.willow]
 #   rom = "D:/roms/mame/willow.zip"
 #   [machines.arcade.willow.keys]

@@ -7,6 +7,7 @@
 
 pub mod adapter_bridge;
 pub mod adapters;
+pub mod arcade_games;
 pub mod builtin_keymaps;
 #[cfg(feature = "debug-pipe")]
 pub mod debug_session;

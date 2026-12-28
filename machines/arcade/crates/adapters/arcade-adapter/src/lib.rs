@@ -15,7 +15,7 @@ use adapter_api::{
     MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse, MediaKind,
     REQUIRED_MACHINE_DEBUG_CAPABILITIES,
 };
-use arcade_set::Game;
+use arcade_set::{Game, MAX_ZIP};
 
 mod boards;
 use boards::{Banks, Board, Dip, Regions};
@@ -23,8 +23,6 @@ use boards::{Banks, Board, Dip, Regions};
 const MACHINE_ID: &str = "arcade";
 const ADAPTER_ID: &str = "retroclawd.arcade.machine";
 const ADAPTER_VERSION: &str = build_info::version_tag!();
-/// The most a game's zip may be.
-const MAX_ZIP: u64 = 64 << 20;
 
 /// The switch banks for a `name=value,name=value` text, on top of the board's factory settings.
 fn parse_dips(dips: &[Dip], mut banks: Banks, text: &str) -> Result<Banks, String> {

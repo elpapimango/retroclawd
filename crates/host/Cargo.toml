@@ -45,6 +45,7 @@ atari-8bit-adapter = { path = "../../machines/atari/crates/adapters/atari-8bit-a
 atari-console-adapter = { path = "../../machines/atari/crates/adapters/atari-console-adapter", optional = true }
 neogeo-adapter = { path = "../../machines/snk/crates/adapters/neogeo-adapter", optional = true }
 arcade-adapter = { path = "../../machines/arcade/crates/adapters/arcade-adapter", optional = true }
+arcade-set = { path = "../../machines/arcade/crates/formats/arcade-set", optional = true }
 sega-adapter = { path = "../../machines/sega/crates/adapters/sega-adapter", optional = true }
 sms-adapter = { path = "../../machines/sega/crates/adapters/sms-adapter", optional = true }
 x68000-adapter = { path = "../../machines/sharp/crates/adapters/x68000-adapter", optional = true }
@@ -76,7 +77,7 @@ atari = ["dep:atari-st-adapter", "dep:atari-8bit-adapter"]
 # The 5200 shares the computers' crates; the console-only program links it without them.
 atari-consoles = ["dep:atari-8bit-adapter", "dep:atari-console-adapter"]
 snk = ["dep:neogeo-adapter"]
-arcade-boards = ["dep:arcade-adapter"]
+arcade-boards = ["dep:arcade-adapter", "dep:arcade-set"]
 sega = ["dep:sega-adapter", "dep:sms-adapter"]
 nec = ["dep:pcengine-adapter"]
 nintendo = ["dep:nes-adapter", "dep:snes-adapter"]

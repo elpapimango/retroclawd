@@ -6230,6 +6230,7 @@ dependencies = [
  "amiga-adapter",
  "app-config",
  "arcade-adapter",
+ "arcade-set",
  "atari-8bit-adapter",
  "atari-console-adapter",
  "atari-st-adapter",
