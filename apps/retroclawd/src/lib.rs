@@ -4,9 +4,9 @@ mod overrides;
 use host::util::machine_option_value_hint;
 use host::util::write_png;
 use host::{
-    adapter_bridge, adapters, builtin_keymaps, debuggers, dialogs, emu_thread, firmware,
-    firmware_list, host_files, inputs, listing, media_set, playlist, program, romm, scripted,
-    speed, version, video_out,
+    adapter_bridge, adapters, arcade_games, builtin_keymaps, debuggers, dialogs, emu_thread,
+    firmware, firmware_list, host_files, inputs, listing, media_set, playlist, program, romm,
+    scripted, speed, version, video_out,
 };
 #[cfg(feature = "debug")]
 use host::{debug_source, debug_symbols, dump};
@@ -2876,7 +2876,14 @@ pub fn run() -> ExitCode {
 
     romm::configure(&app_config.romm);
 
-    // `[machines.arcade.<game>]`: the game is named by its file, `.../willow.zip`, or by `--rom willow`.
+    // `[machines.arcade.<game>]`: the game is the one found in the `--rom` zip, or the one `--rom willow` names.
+    if resolved.machine_id == "arcade" {
+        for section in unknown_game_sections(&app_config, &arcade_games::names()) {
+            eprintln!(
+                "--config: [machines.arcade.{section}] names no arcade game (see machines/arcade/games); it is ignored"
+            );
+        }
+    }
     let game_name = (resolved.machine_id == "arcade")
         .then(|| arcade_game_name(&matches, &app_config))
         .flatten();
@@ -3638,8 +3645,24 @@ fn game_option(machine_id: &str, options: &ResolvedMachineOptions) -> Option<Gam
     text("disc").or_else(|| text("rom")).or_else(file)
 }
 
+/// The game sections of `[machines.arcade]` that are named after none of `games`, sorted.
+fn unknown_game_sections<'a>(config: &'a AppConfig, games: &[&str]) -> Vec<&'a str> {
+    let mut unknown: Vec<&str> = config
+        .machines
+        .get("arcade")
+        .into_iter()
+        .flat_map(|section| &section.options)
+        .filter(|(name, value)| {
+            value.is_table() && !games.iter().any(|game| game.eq_ignore_ascii_case(name))
+        })
+        .map(|(name, _)| name.as_str())
+        .collect();
+    unknown.sort_unstable();
+    unknown
+}
+
 /// The game an arcade run is for, before its settings are chosen: what `--rom` (else `rom` in `[machines.arcade]`) says, and
-/// that text's file name without folder and extension, which is the game's name in the game tables.
+/// the game found in that zip, else (`--rom willow`, a file that cannot be read) its file name without folder and extension.
 fn arcade_game_name(matches: &clap::ArgMatches, config: &AppConfig) -> Option<(String, String)> {
     let given = matches
         .try_get_one::<String>("rom")
@@ -3650,9 +3673,15 @@ fn arcade_game_name(matches: &clap::ArgMatches, config: &AppConfig) -> Option<(S
             let section = config.machines.get("arcade")?;
             section.options.get("rom")?.as_str().map(str::to_string)
         })?;
-    let file = given.rsplit(['/', '\\']).next()?;
-    let name = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
-    let name = name.to_string();
+    let name = match arcade_games::identify(&given) {
+        Some(game) => game.to_string(),
+        None => {
+            let file = given.rsplit(['/', '\\']).next()?;
+            file.rsplit_once('.')
+                .map_or(file, |(stem, _)| stem)
+                .to_string()
+        }
+    };
     Some((given, name))
 }
 
@@ -4147,6 +4176,15 @@ fn run_headless(
 mod tests {
     /// What each machine declares it takes. `--help` lists the media options by this, so an adapter that starts taking another kind of
     /// media (or stops) must change its declaration and this table together, or its option vanishes from (or lingers in) the help.
+    #[test]
+    fn a_game_section_naming_no_game_is_reported() {
+        let config: AppConfig = toml::from_str(
+            "[machines.arcade]\ndips = \"0\"\n[machines.arcade.Willow]\n[machines.arcade.wilow]\n",
+        )
+        .unwrap();
+        assert_eq!(unknown_game_sections(&config, &["willow"]), ["wilow"]);
+    }
+
     #[test]
     fn every_machine_declares_the_media_it_takes() {
         use MediaKind::{Cartridge, Disk, Program, RomSet, Snapshot, Tape};
