@@ -1,6 +1,6 @@
 //! The board's state as bytes. The ROMs are not in it: a state goes back into a board built from the same game.
 
-use crate::{Cps1, LINES, Z80_HZ};
+use crate::{AUDIO_LINES, Cps1, LINES, Z80_HZ};
 
 /// Far above what a state is: 320 KB of RAM and the chips.
 const LIMIT: usize = 1 << 21;
@@ -19,12 +19,15 @@ impl Cps1 {
         let (mut new, used): (Cps1, usize) = bincode::serde::decode_from_slice(bytes, config())
             .map_err(|e| format!("damaged state: {e}"))?;
         new.cabinet = self.cabinet;
+        // a state saved in the middle of a frame has the Z80 behind by up to `AUDIO_LINES` lines, and by a few more
+        // where the line number starts again at 0
+        let most_owed = (new.cabinet.line_clocks() * u64::from(2 * AUDIO_LINES) * Z80_HZ) as i64;
         let fits = used == bytes.len()
             && new.bus.fits()
             && new.sound.fits()
             && u64::from(new.line) < LINES
             // the Z80 is never left far behind or ahead, or it would run for ever
-            && (-(64 * new.clock_hz() as i64)..=64 * Z80_HZ as i64).contains(&new.audio_owed)
+            && (-(64 * new.clock_hz() as i64)..=most_owed).contains(&new.audio_owed)
             // 2^62 clocks are thousands of years: beyond that the counters could wrap
             && new.clock < 1 << 62
             && new.next_line_at > new.clock
@@ -37,5 +40,33 @@ impl Cps1 {
         new.video = self.video.clone();
         *self = new;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A debugger can stop the board, and save it, anywhere in a frame.
+    #[test]
+    fn a_state_saved_at_any_line_loads() {
+        let regions = [
+            ("maincpu", 0x10_0000),
+            ("audiocpu", 0x1_8000),
+            ("oki", 0x4_0000),
+            ("gfx", 0x60_0000),
+        ]
+        .map(|(name, len)| (name.to_string(), vec![0; len]))
+        .into();
+        let mut machine = Cps1::new("ffight", &regions).unwrap();
+        let mut line = machine.line;
+        for _ in 0..LINES {
+            while machine.line == line {
+                machine.step();
+            }
+            line = machine.line;
+            let state = machine.save_state();
+            machine.load_state(&state).unwrap();
+        }
     }
 }
