@@ -5722,9 +5722,9 @@ checksum = "f170f5c625b99b23841b444a864fd040618cc87e999623625f3fd7a47b58982d"
 
 [[package]]
 name = "rc-m68k"
-version = "0.4.4"
+version = "0.4.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1251b590a52d5694f94fbb9de98016d1d4c720a3235c62c70c65e7acc0251d4e"
+checksum = "bf9ae1d86024947370df45d1dc99eceb33328826eda67923bb7b13942243eb4b"
 dependencies = [
  "serde",
 ]
