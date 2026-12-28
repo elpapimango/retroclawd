@@ -120,8 +120,10 @@ Machine, Host media route or hardware cassette playback is implemented yet.
 ## Keymaps and typed characters (2026-10-30)
 
 `assets/keymaps/{uk,us,es,de,fr,sv,no,da}.toml` and `us-c64.toml` ship inside the program (`apps/retroclawd/src/builtin_keymaps.rs`, selected by
-name with `--keymap de` or `[input] keymap`; a file of that name next to the config wins). Each selects the symbolic layout; the Atari ST adapter's
-files also carry explicit bindings (the ST keys are the US positions). The symbolic layout turns the *typed character* into the machine key
+name with `--keymap de` or `[input] keymap`; a file of that name next to the config wins). Each selects the symbolic layout; a keymap may name a `country`
+(`se` in `sv`, `de`, `es`, `fr`, `no`), which starts an Atari ST with that country's EmuTOS (`--country` and `[machines.<id>] country` beat it, `--rom`
+is never replaced, NTSC keeps the region's image). The ST has no bindings in these files: after it is created it answers `GetKeyNames` with the
+characters its ROM's key tables type (`atari-st-adapter`: `keytables.rs`, `virtualkeys.rs`), and the host uses those for typing. The symbolic layout turns the *typed character* into the machine key
 whatever Shift/AltGr or physical key produced it, so the AltGr layer and the ISO key left of Z work wherever the adapter declares the character
 (`KC_NUBS` binds that key by name); `ß Æ Œ` type two letters one frame apart (`Held::follow` in `gui/keys.rs`). The ZX Spectrum adapter types
 `\ | { } ~ [ ]` and `(c)` as the ROM's extended-mode sequence in machine time (`extended.rs`, other key events wait behind it in order); the CPC

@@ -170,6 +170,14 @@ modified by being read. Never committed; without the variable the tests pass and
   LMC1992 data sheets (below) are done. Not done: P35 and Hatari's other wake-up states (P04 differs from ws3 by 2-4 clocks of
   counter in ws2/ws4 and everywhere in ws1: each needs its own fit, with no hardware source).
 
+## National keyboards (2026-12-28, issue 340)
+
+- `--country` (us uk de fr es it se fi sg no nl ca) picks the EmuTOS image (`firmware.toml` `when = { country = .. }`); the keymap names it otherwise.
+- Typing: `keytables.rs` finds the ROM's tables (EmuTOS' struct of pointers; a ROM without it gives plain and Shift only), `virtualkeys.rs`
+  names a key `Char00E5` for each character and presses the scancodes with Shift, Alternate or a dead key; `GetKeyNames` lists them first.
+- Checks: `RC_TOS_DIR=<EmuTOS images> cargo test -p atari-st-adapter -- --ignored` (every image types ASCII);
+  `scenarios/keyboard/run.sh` types into a running EmuTOS and reads GEMDOS back (`se`, `de`, `fr`).
+
 ## Data sheets added 2026-10-24
 
 - The RP5C15 (`docs/RP5C15.pdf` in the application repository) and LMC1992/3 (`docs/LMC1993.pdf`) data sheets are in; the PDFs are
