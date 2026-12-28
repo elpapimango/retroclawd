@@ -567,7 +567,7 @@ The notes below were written in the host repository before the split and refer t
   program and refuses it (no ZX80 is emulated); a ZX80 machine would need its own 4K ROM.
 - **Covox and SpecDrum DACs (2026-12-19, issue 105)**: option `dac` (`none`, `covox` = port `0xFB`, `specdrum` = port `0xDF`), `zx_spectrum::dac`, an 8-bit
   latch mixed beside the beeper (both ears in a stereo layout), saved in the state. Facts D1-D4 in `docs/ay-stereo.md`; the ports come from the
-  ZX Spectrum Next's port table (secondary), decoding precision and power-on level are decisions. Not done: Currah uSpeech, other DAC boards.
+  ZX Spectrum Next's port table (secondary), decoding precision and power-on level are decisions.
 - **+3e IDE and ZXMMC (2026-12-18, issue 102)**: `zx_spectrum::ide`, `mmc` and `storage` (the backing: `BlockStore`, `FileStore` writes the image
   in place, `MemStore` for tests). Options `ide_image`, `mmc_image` (paths, raw 512-byte sectors) and `storage_read_only`; on every Spectrum
   model, meant for the `plus3e_*` ROMs (`--rom`). Facts and sources: `docs/disk-interface-facts.md` (I1-I6 for the IDE, M1-M5 for the ZXMMC);
