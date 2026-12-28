@@ -579,10 +579,14 @@ pub fn fill_from(
         if info.kind != MachineOptionKind::File || have.contains(&info.key) {
             continue;
         }
-        let applicable: Vec<&Entry> = entries
+        let mut applicable: Vec<&Entry> = entries
             .iter()
             .filter(|e| applies(e, machine, &info.key, &values))
             .collect();
+        // a national image replaces the general ones: never fall back to them
+        if applicable.iter().any(|e| e.when.contains_key("country")) {
+            applicable.retain(|e| e.when.contains_key("country"));
+        }
         if applicable.is_empty() {
             continue;
         }
@@ -1171,6 +1175,91 @@ url=\"https://x/e.zip\"
         let again = fill(&entries, "pal", &fetcher, cache.path()).unwrap();
         assert_eq!(again[0].bytes, ROM);
         assert_eq!(fetcher.calls.get(), 1, "the second run uses the cache");
+    }
+
+    fn country_entries(se_zip: &[u8], uk_zip: &[u8]) -> [Entry; 2] {
+        let uk = url_entry("pal", &sha1_hex(uk_zip), &sha1_hex(ROM));
+        let mut se = url_entry("se", &sha1_hex(se_zip), &sha1_hex(SE_ROM));
+        se.when = BTreeMap::from([("country".to_string(), "se".to_string())]);
+        // the region entry is listed first: the order in the file must not decide
+        [uk, se]
+    }
+
+    const SE_ROM: &[u8] = b"pretend this is the Swedish image";
+
+    struct ByUrl {
+        se: Vec<u8>,
+        uk: Vec<u8>,
+    }
+
+    impl Fetcher for ByUrl {
+        fn get(&self, url: &str) -> Result<Vec<u8>, String> {
+            let se = url.ends_with("emutos-se.zip");
+            Ok(if se { &self.se } else { &self.uk }.clone())
+        }
+    }
+
+    fn fill_country(
+        entries: &[Entry],
+        country: Option<&str>,
+        fetcher: &dyn Fetcher,
+    ) -> Result<Vec<BinaryBlob>, String> {
+        let cache = tempfile::tempdir().unwrap();
+        let values = country
+            .map(|c| ("country".to_string(), DebugValue::Text(c.to_string())))
+            .into_iter()
+            .collect();
+        fill_from(
+            entries,
+            "atari-st",
+            "pal",
+            &[file_option("rom", true)],
+            &values,
+            &HashSet::new(),
+            &[],
+            fetcher,
+            cache.path(),
+        )
+    }
+
+    #[test]
+    fn a_country_entry_beats_the_region_entry() {
+        let se = zip_with("emutos/se.img", SE_ROM);
+        let uk = zip_with("emutos/pal.img", ROM);
+        let entries = country_entries(&se, &uk);
+        // both downloads work, so only the choice of entry decides what comes back
+        let fetcher = ByUrl { se, uk };
+        let blobs = fill_country(&entries, Some("se"), &fetcher).unwrap();
+        assert_eq!(blobs[0].bytes, SE_ROM);
+    }
+
+    #[test]
+    fn without_a_country_the_region_entry_is_used() {
+        let uk = zip_with("emutos/pal.img", ROM);
+        let entries = country_entries(&zip_with("emutos/se.img", SE_ROM), &uk);
+        let fetcher = FakeFetcher {
+            body: Ok(uk),
+            calls: Default::default(),
+        };
+        let blobs = fill_country(&entries, None, &fetcher).unwrap();
+        assert_eq!(blobs[0].bytes, ROM);
+    }
+
+    #[test]
+    fn a_country_image_that_cannot_be_fetched_is_an_error() {
+        let entries = country_entries(
+            &zip_with("emutos/se.img", SE_ROM),
+            &zip_with("emutos/pal.img", ROM),
+        );
+        let fetcher = FakeFetcher {
+            body: Err("offline".into()),
+            calls: Default::default(),
+        };
+        let err = fill_country(&entries, Some("se"), &fetcher).unwrap_err();
+        assert!(
+            err.contains("EmuTOS (se)") && !err.contains("(pal)"),
+            "{err}"
+        );
     }
 
     #[test]
