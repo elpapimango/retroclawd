@@ -1,17 +1,26 @@
 //! What the host asks of the arcade game tables before the machine starts: a game's settings are chosen by its name.
 
-/// Every game's name, as in `machines/arcade/games/*.toml`; none in a build without the arcade boards.
+#[cfg(feature = "arcade-boards")]
+use crate::adapters::ARCADE;
+
+/// Every game's name, as in `machines/arcade/games/*.toml`; none in a program without the arcade boards.
 #[cfg(feature = "arcade-boards")]
 pub fn names() -> Vec<&'static str> {
+    if !ARCADE {
+        return Vec::new();
+    }
     arcade_set::games()
         .iter()
         .map(|game| game.name.as_str())
         .collect()
 }
 
-/// Every parent game with the names of its clones, in the order of the tables; none in a build without the arcade boards.
+/// Every parent game with the names of its clones, in the order of the tables; none in a program without the arcade boards.
 #[cfg(feature = "arcade-boards")]
 pub fn families() -> Vec<(&'static str, Vec<&'static str>)> {
+    if !ARCADE {
+        return Vec::new();
+    }
     arcade_set::families()
 }
 
@@ -20,6 +29,9 @@ pub fn families() -> Vec<(&'static str, Vec<&'static str>)> {
 #[cfg(feature = "arcade-boards")]
 pub fn identify(source: &str) -> Option<&'static str> {
     use std::io::Read;
+    if !ARCADE {
+        return None;
+    }
     let path = match crate::romm::parse_source(source) {
         Some(item) => crate::romm::fetch(item.ok()?).ok()?,
         None => source.into(),

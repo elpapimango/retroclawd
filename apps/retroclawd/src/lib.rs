@@ -4266,7 +4266,10 @@ mod tests {
         assert_eq!(listing_line("no-such-machine"), "- no-such-machine\n");
     }
 
-    #[cfg(feature = "arcade-boards")]
+    #[cfg(all(
+        feature = "arcade-boards",
+        not(any(feature = "variant-home", feature = "variant-console"))
+    ))]
     #[test]
     fn the_machine_list_names_the_arcade_games_with_their_clones() {
         let lines = arcade_lines();
@@ -5150,6 +5153,11 @@ mod tests {
         assert_eq!(unescape_typed("plain"), "plain");
     }
 
+    #[cfg(not(any(
+        feature = "variant-arcade",
+        feature = "variant-console",
+        feature = "variant-home"
+    )))]
     #[test]
     fn a_rom_option_names_the_game_on_a_console_and_not_on_a_home_computer() {
         let options = |values: &[(&str, &str)], roms: &[(&str, &str)]| ResolvedMachineOptions {
