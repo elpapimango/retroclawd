@@ -205,7 +205,8 @@ fn profile(model: Profile) -> MachineProfile {
                 },
             ),
             file("rom_basic", false, "Optional 8192-byte BASIC ROM cartridge"),
-            ExecutionMode::option(
+            ExecutionMode::option_defaulting(
+                ExecutionMode::Fast,
                 "fast (default): instruction-batched accesses, not raster-exact; accurate: per-bus-cycle Chip clocks, DMA HALT, WSYNC and interrupt polling",
             ),
         ],

@@ -72,6 +72,29 @@ const TEMPLATE: &[(&str, &str, &str)] = &[
     ),
 ];
 
+/// What leaving a setting out means, where the profile declares no default on purpose: a value in the file would not be the
+/// same as none (a second setting says it too, or the path comes from the cartridge).
+const UNSET: &[(&str, &str, &str)] = &[
+    ("commodore-c128", "execution_mode", "accurate"),
+    ("commodore-c128", "vic_accuracy", "as execution_mode says"),
+    ("commodore-c64", "execution_mode", "accurate"),
+    ("commodore-c64", "vic_accuracy", "as execution_mode says"),
+    ("nintendo-nes", "sram", "a file in saves/ per cartridge"),
+    ("nintendo-snes", "sram", "a file in saves/ per cartridge"),
+    ("sega-32x", "sram_file", "a file in saves/ per cartridge"),
+    ("sega-game-gear", "sram", "a file in saves/ per cartridge"),
+    (
+        "sega-genesis",
+        "sram_file",
+        "a file in saves/ per cartridge",
+    ),
+    (
+        "sega-master-system",
+        "sram",
+        "a file in saves/ per cartridge",
+    ),
+];
+
 /// What a section's settings mean, written under its header.
 const NOTES: &[(&str, &str)] = &[
     (
@@ -284,7 +307,14 @@ fn machine(out: &mut String, profile: &MachineProfile) {
                 }
                 settings.push(set(&option.key, text));
             }
-            None => unset.push(set(&option.key, hint(option))),
+            None => {
+                let mut text = hint(option);
+                for (_, _, meaning) in UNSET.iter().filter(|(m, k, _)| m == id && *k == option.key)
+                {
+                    write!(text, "; left out: {meaning}").unwrap();
+                }
+                unset.push(set(&option.key, text));
+            }
         }
     }
     section(out, &name, &settings, &unset);
@@ -388,6 +418,19 @@ fn the_example_configuration_changes_no_control_hotkey_or_typing_speed() {
                 "{id} {host}"
             );
         }
+    }
+}
+
+/// `UNSET` names only options that exist and declare no default.
+#[test]
+fn every_unset_meaning_names_an_option_without_a_default() {
+    let all = profiles();
+    for (id, key, _) in UNSET {
+        let option = all
+            .iter()
+            .find(|p| p.machine_id == *id)
+            .and_then(|p| p.options.iter().find(|o| o.key == *key));
+        assert!(option.is_some_and(|o| o.default.is_none()), "{id} {key}");
     }
 }
 

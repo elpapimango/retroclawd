@@ -39,6 +39,19 @@ impl ExecutionMode {
         }
     }
 
+    /// The common Option with `default` declared as its value, for an Adapter where naming the default and leaving the
+    /// Option out are the same (no second Option selects the mode).
+    pub fn option_defaulting(default: Self, description: impl Into<String>) -> MachineOptionInfo {
+        let text = match default {
+            Self::Fast => "fast",
+            Self::Accurate => "accurate",
+        };
+        MachineOptionInfo {
+            default: Some(DebugValue::Text(text.to_string())),
+            ..Self::option(description)
+        }
+    }
+
     /// Read an explicit selection, preserving absence for legacy resolution.
     /// Reject malformed requests even when no Host schema validation ran.
     pub fn from_options(options: &[NamedValue]) -> Result<Option<Self>, String> {

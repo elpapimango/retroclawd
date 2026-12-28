@@ -140,7 +140,8 @@ fn profile() -> MachineProfile {
                 kind: MachineOptionKind::Bool, default: Some(DebugValue::Bool(false)), required: false,
                 description: "Start an attached .prg: it is loaded again once BASIC is at its prompt, linked when it is a BASIC program, and RUN is typed".to_string(),
             },
-            ExecutionMode::option("fast (default): instruction-batched Chips; accurate: Chips advance on each CPU bus cycle, including dummy accesses. VIC-I sub-clock effects and interlace remain unimplemented"),
+            ExecutionMode::option_defaulting(
+ExecutionMode::Fast,"fast (default): instruction-batched Chips; accurate: Chips advance on each CPU bus cycle, including dummy accesses. VIC-I sub-clock effects and interlace remain unimplemented"),
             MachineOptionInfo {
                 key: "ram_expansion".to_string(), flag: "ram-expansion".to_string(), short: None,
                 kind: MachineOptionKind::Enum { choices: ["none", "3k", "8k", "16k", "24k", "32k", "35k"].map(str::to_string).to_vec() },

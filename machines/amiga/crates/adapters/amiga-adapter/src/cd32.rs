@@ -53,11 +53,12 @@ pub(crate) fn options() -> Vec<MachineOptionInfo> {
         option(
             "backup_ram",
             MachineOptionKind::Text,
-            None,
+            Some(DebugValue::Text(DEFAULT_BACKUP.to_string())),
             false,
             "File of the 1 KiB save memory (default saves/amiga-cd32-backup.bin), written at exit when it changed; none: no file",
         ),
-        adapter_api::ExecutionMode::option(
+        adapter_api::ExecutionMode::option_defaulting(
+            adapter_api::ExecutionMode::Accurate,
             "accurate (the default) times the 68EC020's cache and bus and the drive; fast uses a flat estimate and a drive at double speed",
         ),
     ]

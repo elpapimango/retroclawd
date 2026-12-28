@@ -170,7 +170,7 @@ fn machine_profile() -> MachineProfile {
                 flag: "backup-ram".to_string(),
                 short: None,
                 kind: MachineOptionKind::Text,
-                default: None,
+                default: Some(DebugValue::Text(DEFAULT_BACKUP.to_string())),
                 required: false,
                 description: "The backup unit's 2 KB RAM (game saves): its file (default saves/pcengine-backup.bin; a missing file is a newly formatted RAM), read at start and written at exit when it changed; none: the unit with no file; off: no backup unit".to_string(),
             },
@@ -197,6 +197,7 @@ fn cd_profile() -> MachineProfile {
         .retain(|o| matches!(o.key.as_str(), "console" | "multitap" | "backup_ram"));
     for o in &mut p.options {
         if o.key == "backup_ram" {
+            o.default = Some(DebugValue::Text(DEFAULT_CD_BACKUP.to_string()));
             o.description = "The CD unit's 2 KB backup RAM (game saves): its file (default saves/pcengine-cd-backup.bin; a missing file is a newly formatted RAM), read at start and written at exit when it changed; none: no file".to_string();
         }
     }
