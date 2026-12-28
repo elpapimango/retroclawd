@@ -140,6 +140,8 @@ impl Keyboard {
             Ok(())
         } else if self.physical.remove(modifier) {
             self.release(modifier, emit)
+        } else if self.holders.get(modifier).is_some_and(|&n| n > 0) {
+            Ok(()) // a typed character still holds it
         } else {
             emit(modifier, false)
         }
@@ -246,6 +248,13 @@ mod tests {
             ],
         );
         assert_eq!(sent, ["+ShiftLeft", "+Digit7", "-Digit7", "-ShiftLeft"]);
+    }
+
+    #[test]
+    fn a_release_the_host_never_pressed_leaves_a_held_modifier_down() {
+        let mut k = keyboard();
+        let sent = run(&mut k, &[("Char002F", true), ("ShiftLeft", false)]);
+        assert_eq!(sent, ["+ShiftLeft", "+Digit7"]);
     }
 
     #[test]
