@@ -13,11 +13,21 @@ pub fn names() -> Vec<&'static str> {
 /// there is no such zip or no known game in it: the machine reports that when it loads it.
 #[cfg(feature = "arcade-boards")]
 pub fn identify(source: &str) -> Option<&'static str> {
+    use std::io::Read;
     let path = match crate::romm::parse_source(source) {
         Some(item) => crate::romm::fetch(item.ok()?).ok()?,
         None => source.into(),
     };
-    let zip = std::fs::read(path).ok()?;
+    // no more than the machine would read, whatever the file is
+    let mut zip = Vec::new();
+    std::fs::File::open(path)
+        .ok()?
+        .take(arcade_set::MAX_ZIP + 1)
+        .read_to_end(&mut zip)
+        .ok()?;
+    if zip.len() as u64 > arcade_set::MAX_ZIP {
+        return None;
+    }
     let set = arcade_set::load(&zip).ok()?;
     Some(set.game.name.as_str())
 }

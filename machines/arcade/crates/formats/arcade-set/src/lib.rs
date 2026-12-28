@@ -9,6 +9,8 @@ use std::sync::OnceLock;
 
 /// The most entries a zip may hold.
 pub const MAX_ENTRIES: usize = 256;
+/// The largest zip file read for a game set.
+pub const MAX_ZIP: u64 = 64 << 20;
 /// The most a zip may expand to.
 pub const MAX_BYTES: u64 = 64 << 20;
 
