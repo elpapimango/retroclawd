@@ -83,7 +83,7 @@ pub fn find(rom: &[u8]) -> Option<KeyTables> {
     let structure = plain.iter().find_map(|&at| {
         let first = base.checked_add(u32::try_from(at).ok()?)?;
         let mut wanted = [0u8; 12];
-        for (i, chunk) in wanted.chunks_exact_mut(4).enumerate() {
+        for (i, chunk) in wanted.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             chunk.copy_from_slice(&first.wrapping_add(128 * i as u32).to_be_bytes());
         }
         let found = rom.windows(12).position(|w| w == wanted)?;

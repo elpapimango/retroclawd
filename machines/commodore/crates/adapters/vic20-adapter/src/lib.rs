@@ -900,6 +900,7 @@ impl Instance {
             #[cfg(feature = "debug")]
             MachineCommand::Debug(command) => Ok(MachineResponse::Debug(self.debug(command)?)),
             // the frame length is the metadata's, fixed
+            MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
             MachineCommand::GetFrameRate => Err("unsupported: GetFrameRate".to_string()),
             MachineCommand::TakePortHit => Ok(MachineResponse::PortHit(None)),
             MachineCommand::WriteIo { .. } | MachineCommand::SetPortWatches { .. } => Err(

@@ -799,6 +799,7 @@ fn handle_machine_command(
                 60
             },
         )),
+        MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
         MachineCommand::GetFrameRate => Ok(MachineResponse::FrameRate(
             record.machine.sys.tv.clock_hz() as u32,
             record.machine.frame_cycles(),

@@ -488,6 +488,7 @@ fn handle_machine_command(
             Ok(MachineResponse::Ack)
         }
         // the frame length is the metadata's, fixed
+        MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
         MachineCommand::GetFrameRate => Err("unsupported: GetFrameRate".to_string()),
         MachineCommand::TakePortHit => Ok(MachineResponse::PortHit(
             record

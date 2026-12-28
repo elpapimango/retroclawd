@@ -2261,7 +2261,9 @@ fn apply_keymap_country(
         return;
     };
     if matches!(region, RegionArg::Ntsc) {
-        eprintln!("keymap country \"{country}\" is not used with --region ntsc (give --country to use it)");
+        eprintln!(
+            "keymap country \"{country}\" is not used with --region ntsc (give --country to use it)"
+        );
         return;
     }
     values.insert("country".to_string(), DebugValue::Text(country));
@@ -3215,6 +3217,9 @@ pub fn run() -> ExitCode {
         }
     };
     machine.set_border(!args.no_border);
+    if let Some(names) = machine.key_names() {
+        app_settings.symbols = gui::keys::SymbolMap::from_names(&names);
+    }
 
     #[cfg(feature = "debug")]
     if !args.log_writes.is_empty() {

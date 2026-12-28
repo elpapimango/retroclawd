@@ -27,7 +27,8 @@
 # WHICH MACHINES
 #   All the home computers that say what their keys type use this file with no lines of their own: Amiga, Amstrad CPC,
 #   Atari 8-bit, C64, C128, VIC-20, ZX81 and ZX Spectrum. So a [machines.<id>.keys] section is only here where a machine
-#   needs help, as the Atari ST does. Not covered yet: Sharp X68000 and Sega SC-3000 (#339). A national version of a machine,
+#   needs help. The Atari ST takes its characters from its ROM. Not covered yet: Sharp X68000 and Sega SC-3000 (#339).
+#   A national version of a machine,
 #   with its own ROM and keycaps (a Spanish CPC with its N-tilde, a Swedish Amiga), is not covered either (#340).
 
 layout = "symbolic"
@@ -35,69 +36,4 @@ layout = "symbolic"
 # This keyboard's country: an Atari ST then starts with that country's EmuTOS (`--country` overrides it).
 country = "no"
 
-# Atari ST, Mega ST and STE: the ST keyboard has the US key positions and EmuTOS' default keyboard table is
-# the US one, so a character this keyboard types is typed there with the US key (and Shift) that makes it. A
-# character the US table has no key for types nothing. Letters, digits and accented letters are left to the
-# symbolic layout.
-[machines.atari-st.keys]
-"KC_GRV" = ["ShiftLeft", "Backslash"]
-"shift+KC_GRV" = "none"
-"shift+KC_2" = ["ShiftLeft", "Quote"]
-"shift+KC_4" = "none"
-"shift+KC_6" = ["ShiftLeft", "Digit7"]
-"shift+KC_7" = "Slash"
-"shift+KC_8" = ["ShiftLeft", "Digit9"]
-"shift+KC_9" = ["ShiftLeft", "Digit0"]
-"shift+KC_0" = "Equal"
-"KC_MINS" = ["ShiftLeft", "Equal"]
-"shift+KC_MINS" = ["ShiftLeft", "Slash"]
-"KC_EQL" = "Backslash"
-"shift+KC_EQL" = "none"
-"KC_BSLS" = "Quote"
-"shift+KC_BSLS" = ["ShiftLeft", "Digit8"]
-"shift+KC_COMM" = "Semicolon"
-"shift+KC_DOT" = ["ShiftLeft", "Semicolon"]
-"KC_SLSH" = "Minus"
-"shift+KC_SLSH" = ["ShiftLeft", "Minus"]
-
-[machines.atari-mega-st.keys]
-"KC_GRV" = ["ShiftLeft", "Backslash"]
-"shift+KC_GRV" = "none"
-"shift+KC_2" = ["ShiftLeft", "Quote"]
-"shift+KC_4" = "none"
-"shift+KC_6" = ["ShiftLeft", "Digit7"]
-"shift+KC_7" = "Slash"
-"shift+KC_8" = ["ShiftLeft", "Digit9"]
-"shift+KC_9" = ["ShiftLeft", "Digit0"]
-"shift+KC_0" = "Equal"
-"KC_MINS" = ["ShiftLeft", "Equal"]
-"shift+KC_MINS" = ["ShiftLeft", "Slash"]
-"KC_EQL" = "Backslash"
-"shift+KC_EQL" = "none"
-"KC_BSLS" = "Quote"
-"shift+KC_BSLS" = ["ShiftLeft", "Digit8"]
-"shift+KC_COMM" = "Semicolon"
-"shift+KC_DOT" = ["ShiftLeft", "Semicolon"]
-"KC_SLSH" = "Minus"
-"shift+KC_SLSH" = ["ShiftLeft", "Minus"]
-
-[machines.atari-ste.keys]
-"KC_GRV" = ["ShiftLeft", "Backslash"]
-"shift+KC_GRV" = "none"
-"shift+KC_2" = ["ShiftLeft", "Quote"]
-"shift+KC_4" = "none"
-"shift+KC_6" = ["ShiftLeft", "Digit7"]
-"shift+KC_7" = "Slash"
-"shift+KC_8" = ["ShiftLeft", "Digit9"]
-"shift+KC_9" = ["ShiftLeft", "Digit0"]
-"shift+KC_0" = "Equal"
-"KC_MINS" = ["ShiftLeft", "Equal"]
-"shift+KC_MINS" = ["ShiftLeft", "Slash"]
-"KC_EQL" = "Backslash"
-"shift+KC_EQL" = "none"
-"KC_BSLS" = "Quote"
-"shift+KC_BSLS" = ["ShiftLeft", "Digit8"]
-"shift+KC_COMM" = "Semicolon"
-"shift+KC_DOT" = ["ShiftLeft", "Semicolon"]
-"KC_SLSH" = "Minus"
-"shift+KC_SLSH" = ["ShiftLeft", "Minus"]
+# The Atari ST needs no section here: it reads which keys type what from its ROM.

@@ -1074,6 +1074,15 @@ impl HostedMachine {
             .map(|resp| resp.response)
     }
 
+    /// The keys and the characters they type, from a machine that learns them from what it was given (an Atari ST's ROM);
+    /// `None` when the profile's names stand.
+    pub fn key_names(&self) -> Option<Vec<adapter_api::MachineKeyInfo>> {
+        match self.call_machine(MachineCommand::GetKeyNames) {
+            Ok(MachineResponse::KeyNames(names)) => Some(names),
+            _ => None,
+        }
+    }
+
     /// The text of the panic that killed the machine's adapter, if it has crashed: a crashed adapter answers every call with an error
     /// naming the panic (`adapter_api::guard`), so one cheap call is the probe. `None` while it is healthy (or when the failure is
     /// some other error, which the caller of that call reports itself).
