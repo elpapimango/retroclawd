@@ -61,7 +61,7 @@ impl Cartridge {
             ));
         }
         let mut tape = Vec::with_capacity(LOOP);
-        for sector in mdr.chunks_exact(MDR_SECTOR) {
+        for sector in mdr.as_chunks::<MDR_SECTOR>().0 {
             let start = tape.len();
             // A sector of zeros was never formatted.
             if sector.iter().any(|&b| b != 0) {
@@ -265,7 +265,7 @@ impl Interface1 {
     }
 
     fn read_control(&mut self) -> u8 {
-        let mut value = 0xFF & !(PROTECT | 0x08);
+        let mut value = !(PROTECT | 0x08);
         if let Some(c) = self.turning() {
             if !c.protected {
                 value |= PROTECT;

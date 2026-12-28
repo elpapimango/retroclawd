@@ -89,14 +89,14 @@ impl MgtDisk<'_> {
     }
 
     /// The directory entries in use.
-    fn entries(&self) -> impl Iterator<Item = &[u8]> {
+    fn entries(&self) -> impl Iterator<Item = &[u8; 256]> {
         (0..DIRECTORY_TRACKS * SECTORS)
             .filter_map(|n| self.sector((n / SECTORS) as u8, (n % SECTORS) as u8 + 1))
-            .flat_map(|s| s.chunks_exact(256))
+            .flat_map(|s| s.as_chunks::<256>().0)
             .filter(|entry| entry[0] != 0)
     }
 
-    fn file(&self, entry: &[u8], length: usize) -> Result<Vec<u8>, String> {
+    fn file(&self, entry: &[u8; 256], length: usize) -> Result<Vec<u8>, String> {
         let mut data = Vec::with_capacity(length + SECTOR);
         let (mut track, mut sector) = (entry[13], entry[14]);
         // The loop ends: every turn adds 510 bytes.
@@ -112,7 +112,7 @@ impl MgtDisk<'_> {
     }
 }
 
-fn entry_name(entry: &[u8]) -> String {
+fn entry_name(entry: &[u8; 256]) -> String {
     String::from_utf8_lossy(&entry[1..11])
         .trim_end()
         .to_string()
@@ -127,7 +127,7 @@ pub fn parse_mgt(bytes: &[u8], extension: &str, name: Option<&str>) -> Result<Sn
         bytes,
         sides_alternate: extension == "mgt",
     };
-    let snapshots: Vec<&[u8]> = disk
+    let snapshots: Vec<&[u8; 256]> = disk
         .entries()
         .filter(|e| matches!(e[0] & 0x3F, SNAPSHOT_48K | SNAPSHOT_128K))
         .collect();
@@ -189,7 +189,9 @@ pub fn parse_mgt(bytes: &[u8], extension: &str, name: Option<&str>) -> Result<Sn
     cpu.sp = stacked_at.wrapping_add(6);
     let memory = if is_128k {
         memory
-            .chunks_exact(RAM)
+            .as_chunks::<RAM>()
+            .0
+            .iter()
             .enumerate()
             .map(|(bank, data)| MemoryBlock::RamBank {
                 bank: bank as u8,

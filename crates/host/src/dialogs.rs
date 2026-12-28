@@ -180,7 +180,9 @@ pub fn kind_of_extension(path: &str) -> Option<FileKind> {
         "dsk" | "edsk" | "d64" | "d71" | "d81" | "g64" | "x64" | "nib" | "atr" | "xfd" | "st"
         | "msa" | "adf" | "adz" | "xdf" | "dim" | "hdm" | "2hd" | "d88" | "trd" | "scl" | "mgt"
         | "opd" | "opu" | "d40" | "d80" | "mdr" => Some(FileKind::Disk),
-        "z80" | "sna" | "szx" | "sp" | "rzx" | "p" | "p81" | "81" | "o" | "80" => Some(FileKind::Snapshot),
+        "z80" | "sna" | "szx" | "sp" | "rzx" | "p" | "p81" | "81" | "o" | "80" => {
+            Some(FileKind::Snapshot)
+        }
         "state" => Some(FileKind::State),
         _ => None,
     }

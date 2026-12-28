@@ -1,0 +1,44 @@
+machine = "sinclair-zx80"
+# The goldens are the 256 x 192 picture only, cut at 48,40 where ZEsarUX has it; every ink dot agrees (2026-12-28).
+args = ["--no-border"]
+
+# No S6: the ZX80's picture has no fixed length, its ROM makes it between two looks at the keyboard. No S7: there is no ZX80 hardware
+# test ROM. S5 has no reference: it checks the machine against itself.
+
+[reference]
+emulator = "zesarux"
+version = "13.0"
+command = "rctools/scripts/capture_zesarux_screen.py ZX80 6 OUT.png --crop 48,40,256,192 [--keys 'o1234\\n' --key-ms 450 --after 2]"
+
+[files]
+rom = "sinclair/roms/zx80/zx80.rom"
+
+[[scenario]]
+id = "S1"
+kind = "screen"
+frames = 150
+golden = "zx80/S1-boot.png"
+golden_sha256 = "33be30cddeda025d88d256a33d2ff8d62124651aae42c994a73d905ea9d3dacf"
+compare = { mode = "similarity", max_mad = 2.0, crop = [0.0, 0.9, 0.1, 1.0], reason = "palette and rasteriser of another emulator; the crop is the bottom-left cell with the K cursor" }
+
+[[scenario]]
+id = "S2"
+kind = "screen"
+frames = 500
+args = ["--type-delay", "200", "--type", "O1234\n"]
+golden = "zx80/S2-print.png"
+golden_sha256 = "2ee543605906175181bdc25934209315f5752abcab7df553ad43086f6da33690"
+compare = { mode = "similarity", max_mad = 2.0, crop = [0.0, 0.0, 0.16, 0.06], reason = "palette and rasteriser of another emulator; the crop is the top-left cells where PRINT 1234 prints" }
+
+[[scenario]]
+id = "S4"
+kind = "audio"
+frames = 300
+audio = { from_s = 1.0, to_s = 6.0, silent_below_rms = 0.005 }
+
+[[scenario]]
+id = "S5"
+kind = "state"
+frames = 500
+more_frames = 100
+args = ["--type-delay", "200", "--type", "O1234\n"]
