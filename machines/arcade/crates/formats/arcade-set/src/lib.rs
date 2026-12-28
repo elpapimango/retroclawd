@@ -64,6 +64,9 @@ pub struct Game {
     pub name: String,
     pub title: String,
     pub board: String,
+    /// The game this is a clone of, as MAME names it.
+    #[serde(default)]
+    pub parent: Option<String>,
     pub files: Vec<RomFile>,
 }
 
@@ -141,6 +144,22 @@ pub fn games() -> &'static [Game] {
             .flat_map(|t| toml::from_str::<Table>(t).expect("shipped game table").game)
             .collect()
     })
+}
+
+/// Every parent with the names of its clones, both in the order of the tables.
+pub fn families() -> Vec<(&'static str, Vec<&'static str>)> {
+    games()
+        .iter()
+        .filter(|g| g.parent.is_none())
+        .map(|parent| {
+            let clones = games()
+                .iter()
+                .filter(|g| g.parent.as_ref() == Some(&parent.name))
+                .map(|g| g.name.as_str())
+                .collect();
+            (parent.name.as_str(), clones)
+        })
+        .collect()
 }
 
 /// How well a game is known to run: set by hand in `games/status.toml` after it was checked.
@@ -305,8 +324,19 @@ mod tests {
             name: name.into(),
             title: name.into(),
             board: "test".into(),
+            parent: None,
             files,
         }
+    }
+
+    #[test]
+    fn a_family_is_a_parent_with_its_clones_in_table_order() {
+        let families = families();
+        let willow = families.iter().find(|f| f.0 == "willow").unwrap();
+        assert_eq!(willow.1, ["willowu", "willowuo", "willowj"]);
+        // every game is named once, so no clone's parent is missing from the tables
+        let named: usize = families.iter().map(|f| 1 + f.1.len()).sum();
+        assert_eq!(named, games().len());
     }
 
     #[test]

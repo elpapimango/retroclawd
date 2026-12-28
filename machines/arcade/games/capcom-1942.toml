@@ -38,6 +38,7 @@ files = [
 name = "1942a"
 title = "1942 (Revision A)"
 board = "capcom-1942"
+parent = "1942"
 files = [
   { name = "sra-03.m3", region = "maincpu", offset = 0x00000, size = 0x4000, crc = 0x40201bab },
   { name = "sr-04.m4", region = "maincpu", offset = 0x04000, size = 0x4000, crc = 0xa60ac644 },
@@ -72,6 +73,7 @@ files = [
 name = "1942b"
 title = "1942 (First Version)"
 board = "capcom-1942"
+parent = "1942"
 files = [
   { name = "sr-03.m3", region = "maincpu", offset = 0x00000, size = 0x4000, crc = 0x612975f2 },
   { name = "sr-04.m4", region = "maincpu", offset = 0x04000, size = 0x4000, crc = 0xa60ac644 },
@@ -106,6 +108,7 @@ files = [
 name = "1942w"
 title = "1942 (Williams Electronics license)"
 board = "capcom-1942"
+parent = "1942"
 files = [
   { name = "sw-03.m3", region = "maincpu", offset = 0x00000, size = 0x4000, crc = 0xafd79770 },
   { name = "sw-04.m4", region = "maincpu", offset = 0x04000, size = 0x4000, crc = 0x933d9910 },
@@ -140,6 +143,7 @@ files = [
 name = "1942h"
 title = "Supercharger 1942"
 board = "capcom-1942"
+parent = "1942"
 files = [
   { name = "supercharger_1942_@3.m3", region = "maincpu", offset = 0x00000, size = 0x4000, crc = 0xec70785f },
   { name = "supercharger_1942_@4.m4", region = "maincpu", offset = 0x04000, size = 0x4000, crc = 0xcc11355f },

@@ -62,6 +62,11 @@ fn a_renamed_program_names_itself() {
 }
 
 /// `rcd romm platforms` reads the config before it does anything else: a broken one is reported with its path.
+#[cfg(not(any(
+    feature = "variant-arcade",
+    feature = "variant-console",
+    feature = "variant-home"
+)))]
 #[test]
 fn the_config_folder_is_read_when_the_current_directory_has_no_config() {
     let dir = scratch("cwd");

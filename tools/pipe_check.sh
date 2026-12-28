@@ -56,7 +56,8 @@ args_for() {
 }
 
 if [[ $# -gt 0 ]]; then MACHINES=("$@"); else
-  mapfile -t MACHINES < <("$APP" --list-machine | tr -d '\r' | sed -n 's/^- \([a-z0-9-]*\).*/\1/p')
+  mapfile -t MACHINES < <("$APP" --list-machine | tr -d '\r' |
+    awk '/^arcade:/ { print "arcade"; games = 1; next } /^[a-z]/ { games = 0 } !games && /^- / { print $2 }')
 fi
 [[ ${#MACHINES[@]} -gt 0 ]] || { echo "no machines listed" >&2; exit 1; }
 

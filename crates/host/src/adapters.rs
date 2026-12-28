@@ -2,51 +2,25 @@
 
 use adapter_api::MachineAdapter;
 
-#[cfg(all(
+// `rcda`, `rcdc` and `rcdh` hold machines of one kind whatever else the features link: cargo features only add up, so a
+// `--features variant-arcade` without `--no-default-features` has every machine's crate too. What these leave out is
+// never called, and the linker drops it.
+const ONE_KIND: bool = cfg!(any(
     feature = "variant-arcade",
-    any(
-        feature = "sinclair",
-        feature = "amstrad",
-        feature = "commodore",
-        feature = "atari",
-        feature = "amiga",
-        feature = "sharp",
-        feature = "atari-consoles",
-        feature = "sega",
-        feature = "nec",
-        feature = "nintendo"
-    )
-))]
-compile_error!(
-    "rcda is the arcade-only program: build it with --no-default-features --features variant-arcade"
-);
-#[cfg(all(
     feature = "variant-console",
-    any(
-        feature = "sinclair",
-        feature = "amstrad",
-        feature = "commodore",
-        feature = "atari",
-        feature = "amiga",
-        feature = "sharp"
-    )
+    feature = "variant-home"
+));
+const HOME: bool = !ONE_KIND || cfg!(feature = "variant-home");
+const CONSOLE: bool = !ONE_KIND || cfg!(feature = "variant-console");
+/// Whether this program has the arcade machines.
+pub(crate) const ARCADE: bool = !ONE_KIND || cfg!(feature = "variant-arcade");
+
+#[cfg(any(
+    all(feature = "variant-arcade", feature = "variant-console"),
+    all(feature = "variant-arcade", feature = "variant-home"),
+    all(feature = "variant-console", feature = "variant-home")
 ))]
-compile_error!(
-    "rcdc is the console-only program: build it with --no-default-features --features variant-console"
-);
-#[cfg(all(
-    feature = "variant-home",
-    any(
-        feature = "sega",
-        feature = "snk",
-        feature = "nec",
-        feature = "nintendo",
-        feature = "atari-consoles"
-    )
-))]
-compile_error!(
-    "rcdh is the home-computer-only program: build it with --no-default-features --features variant-home"
-);
+compile_error!("rcda, rcdc and rcdh are separate programs: build them one at a time");
 
 // The single-kind programs are players, like rcd: all debugging is rcdd's.
 #[cfg(all(
@@ -83,6 +57,7 @@ impl MachineKind {
 /// arcade board; the GX4000 is the Amstrad's console and stays one wherever the Amstrad family is linked (`rcdh`).
 pub fn machine_kind(id: &str) -> MachineKind {
     match id {
+        "arcade" => MachineKind::Arcade,
         "snk-neo-geo" if cfg!(feature = "variant-arcade") => MachineKind::Arcade,
         "amiga-cd32" | "amstrad-gx4000" | "sega-genesis" | "sega-cd" | "sega-32x"
         | "sega-master-system" | "sega-game-gear" | "sega-sg-1000" | "sega-sc-3000"
@@ -118,47 +93,63 @@ pub fn group_by_kind<'a>(
 pub fn all() -> Vec<&'static dyn MachineAdapter> {
     let mut adapters: Vec<&'static dyn MachineAdapter> = Vec::new();
     #[cfg(feature = "sinclair")]
-    {
+    if HOME {
         adapters.push(zx81_adapter_impl::adapter());
         adapters.push(zx_spectrum_adapter_impl::adapter());
     }
     #[cfg(feature = "amstrad")]
-    adapters.push(cpc_adapter_impl::adapter());
+    if HOME {
+        adapters.push(cpc_adapter_impl::adapter());
+    }
     #[cfg(feature = "commodore")]
-    {
+    if HOME {
         adapters.push(c64_adapter_impl::adapter());
         adapters.push(c128_adapter_impl::adapter());
         adapters.push(vic20_adapter_impl::adapter());
     }
     #[cfg(feature = "atari")]
-    {
+    if HOME {
         adapters.push(atari_st_adapter_impl::adapter());
         adapters.push(atari_8bit_adapter_impl::adapter());
     }
     #[cfg(feature = "atari-consoles")]
-    {
+    if CONSOLE {
         adapters.push(atari_8bit_adapter_impl::console_adapter());
         adapters.push(atari_console_adapter_impl::adapter());
     }
     #[cfg(feature = "amiga")]
-    adapters.push(amiga_adapter_impl::adapter());
+    if HOME {
+        adapters.push(amiga_adapter_impl::adapter());
+    }
     #[cfg(feature = "sharp")]
-    adapters.push(x68000_adapter_impl::adapter());
+    if HOME {
+        adapters.push(x68000_adapter_impl::adapter());
+    }
     #[cfg(feature = "snk")]
-    adapters.push(neogeo_adapter_impl::adapter());
+    if CONSOLE || ARCADE {
+        adapters.push(neogeo_adapter_impl::adapter());
+    }
     #[cfg(feature = "arcade-boards")]
-    adapters.push(arcade_adapter_impl::adapter());
+    if ARCADE {
+        adapters.push(arcade_adapter_impl::adapter());
+    }
     #[cfg(feature = "sega")]
-    {
+    if CONSOLE {
         adapters.push(sega_adapter_impl::adapter());
         adapters.push(sms_adapter_impl::adapter());
     }
     #[cfg(feature = "nec")]
-    adapters.push(pcengine_adapter_impl::adapter());
+    if CONSOLE {
+        adapters.push(pcengine_adapter_impl::adapter());
+    }
     #[cfg(feature = "nintendo")]
-    adapters.push(nes_adapter_impl::adapter());
+    if CONSOLE {
+        adapters.push(nes_adapter_impl::adapter());
+    }
     #[cfg(feature = "nintendo")]
-    adapters.push(snes_adapter_impl::adapter());
+    if CONSOLE {
+        adapters.push(snes_adapter_impl::adapter());
+    }
     adapters
 }
 
@@ -168,55 +159,75 @@ pub fn all() -> Vec<&'static dyn MachineAdapter> {
 pub fn firmware_manifests() -> Vec<(&'static str, &'static str)> {
     let mut manifests: Vec<(&'static str, &'static str)> = Vec::new();
     #[cfg(feature = "sinclair")]
-    manifests.push((
-        "machines/sinclair/firmware.toml",
-        include_str!("../../../machines/sinclair/firmware.toml"),
-    ));
+    if HOME {
+        manifests.push((
+            "machines/sinclair/firmware.toml",
+            include_str!("../../../machines/sinclair/firmware.toml"),
+        ));
+    }
     #[cfg(feature = "amstrad")]
-    manifests.push((
-        "machines/amstrad/firmware.toml",
-        include_str!("../../../machines/amstrad/firmware.toml"),
-    ));
+    if HOME {
+        manifests.push((
+            "machines/amstrad/firmware.toml",
+            include_str!("../../../machines/amstrad/firmware.toml"),
+        ));
+    }
     #[cfg(feature = "commodore")]
-    manifests.push((
-        "machines/commodore/firmware.toml",
-        include_str!("../../../machines/commodore/firmware.toml"),
-    ));
+    if HOME {
+        manifests.push((
+            "machines/commodore/firmware.toml",
+            include_str!("../../../machines/commodore/firmware.toml"),
+        ));
+    }
     #[cfg(any(feature = "atari", feature = "atari-consoles"))]
-    manifests.push((
-        "machines/atari/firmware.toml",
-        include_str!("../../../machines/atari/firmware.toml"),
-    ));
+    if HOME || CONSOLE {
+        manifests.push((
+            "machines/atari/firmware.toml",
+            include_str!("../../../machines/atari/firmware.toml"),
+        ));
+    }
     #[cfg(feature = "amiga")]
-    manifests.push((
-        "machines/amiga/firmware.toml",
-        include_str!("../../../machines/amiga/firmware.toml"),
-    ));
+    if HOME {
+        manifests.push((
+            "machines/amiga/firmware.toml",
+            include_str!("../../../machines/amiga/firmware.toml"),
+        ));
+    }
     #[cfg(feature = "sharp")]
-    manifests.push((
-        "machines/sharp/firmware.toml",
-        include_str!("../../../machines/sharp/firmware.toml"),
-    ));
+    if HOME {
+        manifests.push((
+            "machines/sharp/firmware.toml",
+            include_str!("../../../machines/sharp/firmware.toml"),
+        ));
+    }
     #[cfg(feature = "snk")]
-    manifests.push((
-        "machines/snk/firmware.toml",
-        include_str!("../../../machines/snk/firmware.toml"),
-    ));
+    if CONSOLE || ARCADE {
+        manifests.push((
+            "machines/snk/firmware.toml",
+            include_str!("../../../machines/snk/firmware.toml"),
+        ));
+    }
     #[cfg(feature = "sega")]
-    manifests.push((
-        "machines/sega/firmware.toml",
-        include_str!("../../../machines/sega/firmware.toml"),
-    ));
+    if CONSOLE {
+        manifests.push((
+            "machines/sega/firmware.toml",
+            include_str!("../../../machines/sega/firmware.toml"),
+        ));
+    }
     #[cfg(feature = "nec")]
-    manifests.push((
-        "machines/nec/firmware.toml",
-        include_str!("../../../machines/nec/firmware.toml"),
-    ));
+    if CONSOLE {
+        manifests.push((
+            "machines/nec/firmware.toml",
+            include_str!("../../../machines/nec/firmware.toml"),
+        ));
+    }
     #[cfg(feature = "nintendo")]
-    manifests.push((
-        "machines/nintendo/firmware.toml",
-        include_str!("../../../machines/nintendo/firmware.toml"),
-    ));
+    if CONSOLE {
+        manifests.push((
+            "machines/nintendo/firmware.toml",
+            include_str!("../../../machines/nintendo/firmware.toml"),
+        ));
+    }
     manifests
 }
 
@@ -259,6 +270,11 @@ mod tests {
     }
 
     #[test]
+    fn the_arcade_machine_has_the_arcade_heading() {
+        assert_eq!(group_by_kind(["arcade"]), vec![("arcade", vec!["arcade"])]);
+    }
+
+    #[test]
     fn the_neo_geo_is_a_console_except_in_the_arcade_program() {
         let expected = if cfg!(feature = "variant-arcade") {
             MachineKind::Arcade
@@ -267,5 +283,34 @@ mod tests {
         };
         assert_eq!(machine_kind("snk-neo-geo"), expected);
         assert_eq!(machine_kind("atari-st"), MachineKind::Home);
+    }
+
+    #[test]
+    fn a_single_kind_program_has_machines_of_its_kind_only() {
+        let kind = if cfg!(feature = "variant-arcade") {
+            MachineKind::Arcade
+        } else if cfg!(feature = "variant-console") {
+            MachineKind::Console
+        } else if cfg!(feature = "variant-home") {
+            MachineKind::Home
+        } else {
+            return;
+        };
+        let report = crate::adapter_bridge::startup_report().expect("the machines start");
+        let ids: Vec<&str> = report
+            .profiles
+            .iter()
+            .map(|p| p.machine_id.as_str())
+            // the GX4000 comes with the CPC and the CD32 with the Amiga, the test machine with the tests
+            .filter(|id| {
+                !["amstrad-gx4000", "amiga-cd32"].contains(id)
+                    && *id != test_adapter_impl::MACHINE_ID
+            })
+            .collect();
+        assert!(!ids.is_empty());
+        for id in ids {
+            assert_eq!(machine_kind(id), kind, "{id}");
+        }
+        assert_eq!(!crate::arcade_games::names().is_empty(), ARCADE);
     }
 }

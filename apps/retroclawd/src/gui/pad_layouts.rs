@@ -263,7 +263,15 @@ mod tests {
 }
 
 /// Every linked machine against the shipped layouts: is each of its controls on a key or a pad button?
-#[cfg(all(test, feature = "all-machines"))]
+#[cfg(all(
+    test,
+    feature = "all-machines",
+    not(any(
+        feature = "variant-arcade",
+        feature = "variant-console",
+        feature = "variant-home"
+    ))
+))]
 pub(super) mod machine_tests {
     use std::collections::BTreeSet;
 
