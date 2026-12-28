@@ -221,7 +221,8 @@ fn machine_profile() -> MachineProfile {
                 None,
                 "A cartridge to lock onto a Sonic & Knuckles cartridge (Sonic 3 for the combined game): its ROM shows from $200000. Ignored unless the main cartridge is Sonic & Knuckles",
             ),
-            adapter_api::ExecutionMode::option(
+            adapter_api::ExecutionMode::option_defaulting(
+                adapter_api::ExecutionMode::Accurate,
                 "Execution policy: accurate (the default: the 68000's bus refresh, the Z80's accesses to the 68000's bus and the VDP's FIFO slots hold the 68000 up, as Genesis Plus GX and BlastEm do) or fast (none of these: slightly faster, and the way emulators without them behave, MAME among them)",
             ),
             option(
@@ -358,7 +359,7 @@ fn segacd_profile() -> MachineProfile {
         option(
             "backup_ram",
             MachineOptionKind::Text,
-            None,
+            Some(DebugValue::Text("saves/segacd-backup.brm".to_string())),
             "Where the internal backup RAM (8 KB) is kept between sessions (default saves/segacd-backup.brm); read at start, written at exit when the game changed it. The BIOS asks to format an empty one; a formatted image (scd_U.brm on RomM) can be copied there",
         ),
     );

@@ -277,7 +277,8 @@ fn machine_profile_for(chipset: Chipset) -> MachineProfile {
                 text("stfm"),
                 "Model (metadata; the models differ only in drives and the TV modulator)",
             ),
-            ExecutionMode::option(
+            ExecutionMode::option_defaulting(
+ExecutionMode::Fast,
                 "Emulation granularity: fast (default) batches whole instructions, accurate follows every bus cycle",
             ),
             option(

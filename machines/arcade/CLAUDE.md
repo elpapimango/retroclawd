@@ -10,7 +10,7 @@ One machine id for every arcade board: `rcd arcade --rom <zip | romm:id> [--dips
 | `crates/formats/arcade-set` | the game table and the zip loader |
 | `crates/boards/<board>` | one crate per board (hardware), not per game. A clone or a game on the same hardware is a table entry |
 | `crates/adapters/arcade-adapter` | the machine: options, DIP switches, save states, debugger (`main`, `sound`); `boards.rs` holds the `Board` trait and each board's switches |
-| `crates/chips/okim6295` | the sample player (the YM2151 is shared, `shared/crates/chips/ym2151`) |
+| `crates/chips` | chips only arcade boards use: `okim6295`, `qsound`, `eeprom-93c46`, `cps2-crypt`, `cps-video` (tiles, sprites and registers of CPS1 and CPS2), `m68000-irq` (when a 68000 sees an interrupt, fact C9). The YM2151 is shared, `shared/crates/chips/ym2151` |
 
 Use the `add-arcade-game` skill (`.claude/skills/add-arcade-game/SKILL.md`) to add a game or a board.
 
@@ -23,6 +23,15 @@ board choice, an implementation of `Board` in the adapter's `boards.rs`, and a `
 **Boards:** `capcom-1942` (two Z80) and `capcom-cps1` (68000, Z80, YM2151, M6295; `Willow`, `1941`, `Final Fight`, `Street Fighter II` to `Hyper Fighting` and their clones; issue #286).
 Another CPS1 game needs its CPS-B and bank settings, clock, factory switches, `Title` and monitor orientation in
 `boards/capcom-cps1/src/config.rs`, and its title's DIP switch table in the adapter's `boards.rs`.
+
+`capcom-cps2` (68000 with an encrypted program, Z80, QSound; `19XX`, `Giga Wing`, `Street Fighter Alpha 2` and `3`, `1944`,
+`Alien vs. Predator` and their clones; issue #287). Another CPS2 game needs its controls and monitor orientation in
+`boards/capcom-cps2/src/config.rs`. It has no DIP switches: settings are made in the test menu (`--dips service=on`) and kept in
+the EEPROM, the option `nvram` (default `saves/arcade-<game>.nv`, `none` for memory only: use it in every comparison).
+
+**CPS2 timing:** fight demos pick their fighters by a random number that steps once a frame, so one lost frame while a scene loads
+changes the picture minutes later. Compare the time of the Z80's writes to the shared RAM and of the 68000's random number with
+MAME's (Lua write taps) before looking at the video code.
 
 **CPS1 timing (fact C9):** the frames only match MAME with its interrupt timing. If a picture differs by one step of an
 animation, compare where the vertical blank interrupt lands frame by frame (a read tap on the autovector in MAME's Lua)

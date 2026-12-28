@@ -192,13 +192,13 @@ fn machine_profile() -> MachineProfile {
             option(
                 "backup_ram",
                 MachineOptionKind::Text,
-                None,
+                Some(DebugValue::Text(DEFAULT_BACKUP.to_string())),
                 "Where the board's 64 KB backup RAM (settings, bookkeeping, game saves) is kept between sessions (default saves/neogeo-backup.bin; none: no file, the RAM starts empty each time); read at start, written at exit when it changed",
             ),
             option(
                 "rtc_time",
                 MachineOptionKind::Text,
-                None,
+                Some(DebugValue::Text("2000-01-01 00:00:00".to_string())),
                 "The calendar chip's date and time at power-on, YYYY-MM-DD HH:MM:SS (2000 to 2099; default 2000-01-01 00:00:00); it counts machine time from there, and the BIOS can set it",
             ),
             option(

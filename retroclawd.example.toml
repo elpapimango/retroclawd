@@ -98,7 +98,7 @@ firmware = "off"
 
 [machines.amiga-1200]
 chip_ram = 2048
-# execution_mode =  # fast | accurate
+execution_mode = "accurate"  # fast | accurate
 fast_ram = 2048
 # rom_kickstart =  # a file
 rtc_time = 946684800
@@ -157,7 +157,7 @@ west = "Joy2Fire1"
 
 [machines.amiga-500]
 chip_ram = 512
-# execution_mode =  # fast | accurate
+execution_mode = "accurate"  # fast | accurate
 fast_ram = 1024
 # rom_kickstart =  # a file
 rtc_time = 946684800
@@ -216,7 +216,7 @@ west = "Joy2Fire1"
 
 [machines.amiga-500plus]
 chip_ram = 1024
-# execution_mode =  # fast | accurate
+execution_mode = "accurate"  # fast | accurate
 fast_ram = 1024
 # rom_kickstart =  # a file
 rtc_time = 946684800
@@ -274,10 +274,10 @@ up = "Joy2Up"
 west = "Joy2Fire1"
 
 [machines.amiga-cd32]
-# backup_ram =  # text
+backup_ram = "saves/amiga-cd32-backup.bin"
 cd_speed = "drive"  # drive | double
 # disc =  # text
-# execution_mode =  # fast | accurate
+execution_mode = "accurate"  # fast | accurate
 # rom_extended =  # a file
 # rom_kickstart =  # a file
 
@@ -340,7 +340,7 @@ west = "Joy2Green"
 
 [machines.amstrad-cpc464]
 amx_mouse = false
-# crtc_type =  # 0 to 4
+crtc_type = 0
 rom = "machines/amstrad/roms/cpc/cpc464.rom"
 # rom_slot =  # slot = file, slots 1 to 15
 run = false
@@ -391,7 +391,7 @@ west = "Joy2Fire3"
 
 [machines.amstrad-cpc464plus]
 amx_mouse = false
-# crtc_type =  # 0 to 4
+crtc_type = 3
 # rom =  # a file
 # rom_slot =  # slot = file, slots 1 to 15
 run = false
@@ -442,7 +442,7 @@ west = "Joy2Fire3"
 
 [machines.amstrad-cpc6128]
 amx_mouse = false
-# crtc_type =  # 0 to 4
+crtc_type = 1
 ram_banks = 0
 rom = "machines/amstrad/roms/cpc/cpc6128.rom"
 # rom_slot =  # slot = file, slots 1 to 15
@@ -494,7 +494,7 @@ west = "Joy2Fire3"
 
 [machines.amstrad-cpc6128plus]
 amx_mouse = false
-# crtc_type =  # 0 to 4
+crtc_type = 3
 ram_banks = 0
 # rom =  # a file
 # rom_slot =  # slot = file, slots 1 to 15
@@ -546,7 +546,7 @@ west = "Joy2Fire3"
 
 [machines.amstrad-cpc664]
 amx_mouse = false
-# crtc_type =  # 0 to 4
+crtc_type = 0
 rom = "machines/amstrad/roms/cpc/cpc664.rom"
 # rom_slot =  # slot = file, slots 1 to 15
 run = false
@@ -597,7 +597,7 @@ west = "Joy2Fire3"
 
 [machines.amstrad-gx4000]
 amx_mouse = false
-# crtc_type =  # 0 to 4
+crtc_type = 3
 # rom =  # a file
 
 [machines.amstrad-gx4000.hotkeys]
@@ -644,6 +644,7 @@ west = "Joy2Fire3"
 
 [machines.arcade]
 # dips =  # text
+# nvram =  # text
 # rom =  # text
 
 [machines.arcade.hotkeys]
@@ -710,8 +711,24 @@ stick_up = "Joy2Up"
 up = "Joy2Up"
 west = "Joy2A"
 
+[machines.arcade.pads.3]
+down = "Joy3Down"
+east = "Joy3B"
+left = "Joy3Left"
+north = "Joy3C"
+right = "Joy3Right"
+select = "Coin3"
+south = "Joy3A"
+start = "Start3"
+stick_down = "Joy3Down"
+stick_left = "Joy3Left"
+stick_right = "Joy3Right"
+stick_up = "Joy3Up"
+up = "Joy3Up"
+west = "Joy3A"
+
 [machines.atari-130xe]
-# execution_mode =  # fast | accurate
+execution_mode = "fast"  # fast | accurate
 # rom_basic =  # a file
 # rom_os =  # a file
 
@@ -852,7 +869,7 @@ select = "Select"
 start = "Reset"
 
 [machines.atari-5200]
-# execution_mode =  # fast | accurate
+execution_mode = "fast"  # fast | accurate
 # rom =  # a file
 # rom_os =  # a file
 
@@ -956,7 +973,7 @@ up = "Joy4Up"
 west = "Joy4Key1"
 
 [machines.atari-65xe]
-# execution_mode =  # fast | accurate
+execution_mode = "fast"  # fast | accurate
 # rom_basic =  # a file
 # rom_os =  # a file
 
@@ -1105,7 +1122,7 @@ select = "Select"
 start = "Pause"
 
 [machines.atari-800]
-# execution_mode =  # fast | accurate
+execution_mode = "fast"  # fast | accurate
 # rom_basic =  # a file
 # rom_os =  # a file
 
@@ -1209,7 +1226,7 @@ up = "Joy4Up"
 west = "Joy4Fire1"
 
 [machines.atari-800xl]
-# execution_mode =  # fast | accurate
+execution_mode = "fast"  # fast | accurate
 # rom_basic =  # a file
 # rom_os =  # a file
 
@@ -1385,7 +1402,7 @@ west = "B"
 borders = "off"  # off | on
 # centronics_out =  # text
 drives = 2
-# execution_mode =  # fast | accurate
+execution_mode = "fast"  # fast | accurate
 # midi_in =  # text
 midi_loopback = false
 # midi_out =  # text
@@ -1459,7 +1476,7 @@ west = "Joy2Fire1"
 borders = "off"  # off | on
 # centronics_out =  # text
 drives = 2
-# execution_mode =  # fast | accurate
+execution_mode = "fast"  # fast | accurate
 # midi_in =  # text
 midi_loopback = false
 # midi_out =  # text
@@ -1531,7 +1548,7 @@ west = "Joy2Fire1"
 borders = "off"  # off | on
 # centronics_out =  # text
 drives = 2
-# execution_mode =  # fast | accurate
+execution_mode = "fast"  # fast | accurate
 # midi_in =  # text
 midi_loopback = false
 # midi_out =  # text
@@ -1598,13 +1615,13 @@ west = "Joy2PadC"
 # char =  # a file
 display = "40"  # 40 | 80
 drive_type = "1571"  # 1541 | 1570 | 1571 | 1581
-# execution_mode =  # fast | accurate
+# execution_mode =  # fast | accurate; left out: accurate
 # kernal =  # a file
 mode = "c128"  # c128 | c64
 # rom_1541 =  # a file
 run = false
 true_drive = false
-# vic_accuracy =  # line | cycle
+# vic_accuracy =  # line | cycle; left out: as execution_mode says
 
 [machines.commodore-c128.hotkeys]
 
@@ -1655,7 +1672,7 @@ west = "Joy2Fire1"
 basic = "machines/commodore/roms/c64/basic-901226-01.bin"
 char = "machines/commodore/roms/c64/chargen-901225-01.bin"
 drive_type = "1541"  # 1541 | 1570 | 1571 | 1581
-# execution_mode =  # fast | accurate
+# execution_mode =  # fast | accurate; left out: accurate
 expert_switch = "prg"  # prg | on | off
 fast_tape_load = true
 georam = "off"  # off | 512 | 1024 | 2048 | 4096
@@ -1671,7 +1688,7 @@ serial = "off"  # off | swiftlink | turbo232
 serial_net = ""
 sid_model = "6581"  # 6581 | 8580
 true_drive = false
-# vic_accuracy =  # line | cycle
+# vic_accuracy =  # line | cycle; left out: as execution_mode says
 
 [machines.commodore-c64.hotkeys]
 
@@ -1720,7 +1737,7 @@ west = "Joy2Fire1"
 [machines.commodore-vic20]
 # basic =  # a file
 # char =  # a file
-# execution_mode =  # fast | accurate
+execution_mode = "fast"  # fast | accurate
 # kernal =  # a file
 ram_expansion = "none"  # none | 3k | 8k | 16k | 24k | 32k | 35k
 # rom_1541 =  # a file
@@ -1756,7 +1773,7 @@ up = "Joy1Up"
 west = "Joy1Fire1"
 
 [machines.nec-pc-engine]
-# backup_ram =  # text
+backup_ram = "saves/pcengine-backup.bin"
 console = "tg16"  # pce | tg16
 multitap = false
 # rom =  # a file
@@ -1809,7 +1826,7 @@ up = "Joy2Up"
 west = "Joy2II"
 
 [machines.nec-pc-engine-cd]
-# backup_ram =  # text
+backup_ram = "saves/pcengine-cd-backup.bin"
 console = "tg16"  # pce | tg16
 # disc =  # text
 multitap = false
@@ -1864,7 +1881,7 @@ west = "Joy2II"
 
 [machines.nintendo-nes]
 # rom =  # a file
-# sram =  # text
+# sram =  # text; left out: a file in saves/ per cartridge
 tv = "auto"  # auto | ntsc | pal
 
 [machines.nintendo-nes.hotkeys]
@@ -1916,7 +1933,7 @@ west = "Joy2B"
 [machines.nintendo-snes]
 # rom =  # a file
 # rom_dsp =  # a file
-# sram =  # text
+# sram =  # text; left out: a file in saves/ per cartridge
 
 [machines.nintendo-snes.hotkeys]
 
@@ -1979,14 +1996,14 @@ west = "Joy2Y"
 [machines.sega-32x]
 # cheats =  # text
 console_region = "auto"  # auto | japan | usa | europe
-# execution_mode =  # fast | accurate
+execution_mode = "accurate"  # fast | accurate
 port1 = "six"  # six | three | mouse | none | 4way
 port2 = "six"  # six | three | mouse | none | menacer
 # rom =  # a file
 # rom_bios_68k =  # a file
 # rom_bios_master =  # a file
 # rom_bios_slave =  # a file
-# sram_file =  # text
+# sram_file =  # text; left out: a file in saves/ per cartridge
 
 [machines.sega-32x.hotkeys]
 
@@ -2069,10 +2086,10 @@ up = "Joy4Up"
 west = "Joy4A"
 
 [machines.sega-cd]
-# backup_ram =  # text
+backup_ram = "saves/segacd-backup.brm"
 console_region = "auto"  # auto | japan | usa | europe
 # disc =  # text
-# execution_mode =  # fast | accurate
+execution_mode = "accurate"  # fast | accurate
 port1 = "six"  # six | three | mouse | none | 4way
 port2 = "six"  # six | three | mouse | none | menacer
 # rom_bios =  # a file
@@ -2165,7 +2182,7 @@ gg_screen = "full"  # full | lcd
 mapper = "auto"  # auto | sega | codemasters | korean | msx | nemesis | janggun
 # rom =  # a file
 # rom_bios =  # a file
-# sram =  # text
+# sram =  # text; left out: a file in saves/ per cartridge
 tv = "auto"  # auto | ntsc | pal
 
 [machines.sega-game-gear.hotkeys]
@@ -2213,7 +2230,7 @@ west = "Joy2A"
 [machines.sega-genesis]
 # cheats =  # text
 console_region = "auto"  # auto | japan | usa | europe
-# execution_mode =  # fast | accurate
+execution_mode = "accurate"  # fast | accurate
 interlace_output = "field"  # field | weave
 # lock_on =  # a file
 # lock_on_chip =  # a file
@@ -2221,7 +2238,7 @@ port1 = "six"  # six | three | mouse | none | 4way
 port2 = "six"  # six | three | mouse | none | menacer
 # rom =  # a file
 # rom_tmss =  # a file
-# sram_file =  # text
+# sram_file =  # text; left out: a file in saves/ per cartridge
 tmss = "auto"  # auto | off | on
 
 [machines.sega-genesis.hotkeys]
@@ -2312,7 +2329,7 @@ port1 = "pad"  # pad | phaser | paddle
 port2 = "pad"  # pad | phaser | paddle
 # rom =  # a file
 # rom_bios =  # a file
-# sram =  # text
+# sram =  # text; left out: a file in saves/ per cartridge
 tv = "auto"  # auto | ntsc | pal
 
 [machines.sega-master-system.hotkeys]
@@ -2465,12 +2482,12 @@ west = "Joy2A"
 
 [machines.sharp-x68000]
 clock = 10
-# execution_mode =  # fast | accurate
+execution_mode = "accurate"  # fast | accurate
 ram = 4
 # rom_cg =  # a file
 # rom_ipl =  # a file
 rtc_time = 946684800
-# sram_file =  # text
+sram_file = "saves/sharp-x68000.sram"
 write_protect = false
 
 [machines.sharp-x68000.hotkeys]
@@ -2533,7 +2550,7 @@ ram = 4
 # rom_cg =  # a file
 # rom_ipl =  # a file
 rtc_time = 946684800
-# sram_file =  # text
+sram_file = "saves/sharp-x68030.sram"
 write_protect = false
 
 [machines.sharp-x68030.hotkeys]
@@ -2723,12 +2740,12 @@ paste_delay_ms = 120
 [machines.sinclair-zx81.keys]
 
 [machines.snk-neo-geo]
-# backup_ram =  # text
+backup_ram = "saves/neogeo-backup.bin"
 # memory_card =  # text
 memory_card_protect = false
 # rom =  # text
 # rom_bios =  # a file
-# rtc_time =  # text
+rtc_time = "2000-01-01 00:00:00"
 
 [machines.snk-neo-geo.hotkeys]
 

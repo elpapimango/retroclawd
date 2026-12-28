@@ -17,10 +17,12 @@ from pathlib import Path
 
 WINDOW = 2
 # our control names and MAME's input fields
-FIELDS = {"Coin1": "Coin 1", "Coin2": "Coin 2", "Start1": "1 Player Start", "Start2": "2 Players Start"}
-for n in (1, 2):
+FIELDS = {"Coin1": "Coin 1", "Coin2": "Coin 2", "Start1": "1 Player Start", "Start2": "2 Players Start",
+          "Coin3": "Coin 3", "Start3": "3 Players Start", "Service": "Service 1"}
+for n in (1, 2, 3):
     for mine, theirs in (("Up", "Up"), ("Down", "Down"), ("Left", "Left"), ("Right", "Right"),
-                         ("A", "Button 1"), ("B", "Button 2"), ("C", "Button 3")):
+                         ("A", "Button 1"), ("B", "Button 2"), ("C", "Button 3"), ("D", "Button 4"),
+                         ("E", "Button 5"), ("F", "Button 6")):
         FIELDS[f"Joy{n}{mine}"] = f"P{n} {theirs}"
     # Street Fighter II names its six buttons: a field may have several names, the one the game has is pressed
     for mine, theirs in (("A", "Jab Punch"), ("B", "Strong Punch"), ("C", "Fierce Punch"), ("D", "Short Kick"),
@@ -104,7 +106,7 @@ def main() -> int:
     )
     seconds = wanted[-1] // 59 + 2
     subprocess.run(
-        [a.mame, a.game, "-rompath", a.roms, "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
+        [a.mame, a.game, "-rompath", str(Path(a.roms).resolve()), "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
          "-cfg_directory", str(out / "cfg"), "-nvram_directory", str(out / "nvram"), "-snapshot_directory", str(out),
          "-snapview", "native", "-autoboot_delay", "0", "-autoboot_script", str(lua),
          "-seconds_to_run", str(seconds)],
@@ -119,7 +121,7 @@ def main() -> int:
         ours = out / f"rcd-{frame}.png"
         ran = subprocess.run(
             [str(Path(a.compare).resolve()), "arcade", "--rom", os.path.join(a.roms, f"{a.game}.zip"), "--headless", "--frames",
-             str(frame), "--dump-screen", str(ours), *(["--dips", a.dips] if a.dips else []),
+             str(frame), "--nvram", "none", "--dump-screen", str(ours), *(["--dips", a.dips] if a.dips else []),
              *pressed_before(a.input, frame)],
             check=False, capture_output=True, text=True,
         )

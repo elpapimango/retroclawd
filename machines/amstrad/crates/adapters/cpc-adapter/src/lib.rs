@@ -283,8 +283,7 @@ fn cpc_options(kind: CpcKind) -> Vec<MachineOptionInfo> {
         },
     }];
 
-    // No declared default: when absent the model's own default applies
-    // (`cpc::Model::default_crtc_type`).
+    // The model's own chip, the same as leaving the option out.
     options.push(MachineOptionInfo {
         key: "crtc_type".to_string(),
         flag: "crtc-type".to_string(),
@@ -293,7 +292,9 @@ fn cpc_options(kind: CpcKind) -> Vec<MachineOptionInfo> {
             min: Some(0),
             max: Some(4),
         },
-        default: None,
+        default: Some(DebugValue::U64(u64::from(
+            kind.model().default_crtc_type().index(),
+        ))),
         required: false,
         description: "CRTC silicon variant: 0 HD6845S/UM6845, 1 UM6845R, 2 MC6845, \
             3 AMS40489 (CPC+ ASIC), 4 AMS40226 (cost-down 6128); default depends on the model"
@@ -2031,13 +2032,14 @@ mod tests {
         host_mouse_events_drive_line_9_only_when_the_amx_mouse_is_enabled();
     }
 
-    fn crtc_type_option_is_declared_for_every_model_without_a_forced_default() {
+    fn crtc_type_option_declares_each_models_own_chip() {
         for kind in CpcKind::all() {
             let option = cpc_options(kind)
                 .into_iter()
                 .find(|option| option.key == "crtc_type")
                 .unwrap_or_else(|| panic!("{} declares crtc_type", kind.machine_id()));
-            assert!(option.default.is_none(), "model default must apply");
+            let chip = kind.model().default_crtc_type().index();
+            assert_eq!(option.default, Some(DebugValue::U64(u64::from(chip))));
             assert!(matches!(
                 option.kind,
                 MachineOptionKind::Int {
@@ -2062,10 +2064,10 @@ mod tests {
                 .contains("out of range")
         );
     }
-    /// Merged (every check kept): `crtc_type_option_is_declared_for_every_model_without_a_forced_default`, `crtc_type_defaults_per_model_and_can_be_overridden`.
+    /// Merged (every check kept): `crtc_type_option_declares_each_models_own_chip`, `crtc_type_defaults_per_model_and_can_be_overridden`.
     #[test]
     fn crtc_type_option() {
-        crtc_type_option_is_declared_for_every_model_without_a_forced_default();
+        crtc_type_option_declares_each_models_own_chip();
         crtc_type_defaults_per_model_and_can_be_overridden();
     }
 
