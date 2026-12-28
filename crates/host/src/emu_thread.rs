@@ -2233,7 +2233,7 @@ mod tests {
             advance_one_frame(&mut rig.machine, |_| false);
             rig.control.rewind_capture(&rig.machine);
             if (frame + 1) % REWIND_EVERY_TICKS == 0 {
-                at.push(rig.machine.registers());
+                at.push(rig.machine.save_state());
             }
         }
         assert_eq!(at.len(), 3);
@@ -2243,11 +2243,11 @@ mod tests {
         rig.apply(EmuCommand::Rewind(true));
         // The newest saved state is the one at the last capture, then one earlier, then the first.
         assert!(rig.control.rewind_step(&mut rig.machine));
-        assert_eq!(rig.machine.registers(), at[2]);
+        assert_eq!(rig.machine.save_state(), at[2]);
         assert!(rig.control.rewind_step(&mut rig.machine));
-        assert_eq!(rig.machine.registers(), at[1]);
+        assert_eq!(rig.machine.save_state(), at[1]);
         assert!(rig.control.rewind_step(&mut rig.machine));
-        assert_eq!(rig.machine.registers(), at[0]);
+        assert_eq!(rig.machine.save_state(), at[0]);
         assert!(
             !rig.control.rewind_step(&mut rig.machine),
             "the past is used up"

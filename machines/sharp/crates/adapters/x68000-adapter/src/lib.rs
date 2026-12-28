@@ -260,7 +260,7 @@ fn profile_for(model: Model) -> MachineProfile {
         option(
             "sram_file",
             MachineOptionKind::Text,
-            None,
+            Some(DebugValue::Text(format!("saves/{}.sram", id_of(model)))),
             &format!(
                 "Where the battery-backed settings are kept (default saves/{}.sram; none: not kept)",
                 id_of(model)
@@ -284,7 +284,8 @@ fn profile_for(model: Model) -> MachineProfile {
     ]);
     // the X68030 is timed one way only
     if model == Model::X68000 {
-        options.push(adapter_api::ExecutionMode::option(
+        options.push(adapter_api::ExecutionMode::option_defaulting(
+            adapter_api::ExecutionMode::Accurate,
             "accurate (the default): with the wait states; fast: without",
         ));
     }
