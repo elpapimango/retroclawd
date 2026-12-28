@@ -23,6 +23,12 @@
 #                   (list: https://docs.qmk.fm/keycodes_basic)
 #     machine key   a name from `rcd <machine> --list-keys`; a list ["ShiftLeft", "Quote"] presses both; "none" does nothing
 #   Later wins: keymap files named in [input], then [keys] and [machines.<id>.keys] of retroclawd.toml, then --keymap.
+#
+# WHICH MACHINES
+#   All the home computers that say what their keys type use this file with no lines of their own: Amiga, Amstrad CPC,
+#   Atari 8-bit, C64, C128, VIC-20, ZX81 and ZX Spectrum. So a [machines.<id>.keys] section is only here where a machine
+#   needs help, as the Atari ST does. Not covered yet: Sharp X68000 and Sega SC-3000 (#339). A national version of a machine,
+#   with its own ROM and keycaps (a Spanish CPC with its N-tilde, a Swedish Amiga), is not covered either (#340).
 
 layout = "symbolic"
 

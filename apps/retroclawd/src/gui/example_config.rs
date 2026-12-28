@@ -98,6 +98,29 @@ const UNSET: &[(&str, &str, &str)] = &[
 /// What a section's settings mean, written under its header.
 const NOTES: &[(&str, &str)] = &[
     (
+        "input",
+        r#"# The keyboard of this computer. keymap names a keyboard layout that ships with the program:
+#   keymap = "us"        keymap = "uk"        keymap = "sv"        keymap = "no"        keymap = "da"
+#   keymap = "de"        keymap = "fr"        keymap = "es"
+#   keymap = "us-c64"    keymap = "us-amiga"  (the arrow keys are the joystick)
+#   keymap = "my-keys.toml"                   your own file, next to this one
+#   keymap = ["sv", "my-keys.toml"]           several; a later one wins
+# Such a layout types, on the emulated computer, what your keycaps say. layout = "symbolic" does that without a keymap;
+# layout = "positional" presses the machine key at the same place as yours.
+"#,
+    ),
+    (
+        "machines.arcade",
+        r#"# One game can have its own settings, over the ones here. Name the section after the game as machines/arcade/games/*.toml
+# does (the MAME set name). It is used for a file of that name (willow.zip), and `rcd arcade --rom willow` takes the file the
+# section names. Sections: [machines.arcade.<game>] and .hotkeys, .input, .keys, .pads.1. For example:
+#   [machines.arcade.willow]
+#   rom = "D:/roms/mame/willow.zip"
+#   [machines.arcade.willow.keys]
+#   KC_A = "Joy2Right"
+"#,
+    ),
+    (
         "network",
         r#"# How downloads (RomM, firmware, URLs) reach the network; the same as --proxy.
 #   proxy = "system"    HTTP_PROXY / HTTPS_PROXY / NO_PROXY when set, else the Windows or macOS proxy settings
@@ -182,6 +205,19 @@ fn section(
     writeln!(out, "\n[{name}]").unwrap();
     for (_, note) in NOTES.iter().filter(|(section, _)| *section == name) {
         out.push_str(note);
+    }
+    if let Some(rest) = name.strip_prefix("machines.") {
+        match rest.rsplit_once('.').map(|(_, kind)| kind) {
+            Some("input") => out.push_str(
+                "# Over [input], for this machine: keymap = \"sv\" (or uk, us, de, fr, es, no, da, or your own file),\n\
+                 # layout = \"symbolic\" | \"positional\", paste_case, paste_delay_ms. See [input].\n",
+            ),
+            Some(kind @ ("hotkeys" | "keys")) if lines.is_empty() => {
+                writeln!(out, "# Nothing here: [{kind}] applies. A line here overrides it for this machine.")
+                    .unwrap();
+            }
+            _ => {}
+        }
     }
     for (key, value) in lines {
         if value.starts_with('#') {

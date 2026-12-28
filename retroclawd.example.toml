@@ -27,6 +27,14 @@ vsync = false
 # KC_SCLN =  # a host key or chord = a machine key, for every machine
 
 [input]
+# The keyboard of this computer. keymap names a keyboard layout that ships with the program:
+#   keymap = "us"        keymap = "uk"        keymap = "sv"        keymap = "no"        keymap = "da"
+#   keymap = "de"        keymap = "fr"        keymap = "es"
+#   keymap = "us-c64"    keymap = "us-amiga"  (the arrow keys are the joystick)
+#   keymap = "my-keys.toml"                   your own file, next to this one
+#   keymap = ["sv", "my-keys.toml"]           several; a later one wins
+# Such a layout types, on the emulated computer, what your keycaps say. layout = "symbolic" does that without a keymap;
+# layout = "positional" presses the machine key at the same place as yours.
 # keymap =  # keymap files; uk, us, de, fr, es, sv, no and da ship with the program
 # layout =  # positional | symbolic; positional, or what a keymap file says
 paste_case = "fold"
@@ -106,8 +114,11 @@ rtc_time = 946684800
 slow_ram = 0
 
 [machines.amiga-1200.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.amiga-1200.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.amiga-1200.keys]
 KC_END = "NumpadParenLeft"
@@ -165,8 +176,11 @@ rtc_time = 946684800
 slow_ram = 1024
 
 [machines.amiga-500.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.amiga-500.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.amiga-500.keys]
 KC_END = "NumpadParenLeft"
@@ -224,8 +238,11 @@ rtc_time = 946684800
 slow_ram = 0
 
 [machines.amiga-500plus.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.amiga-500plus.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.amiga-500plus.keys]
 KC_END = "NumpadParenLeft"
@@ -282,8 +299,11 @@ execution_mode = "accurate"  # fast | accurate
 # rom_kickstart =  # a file
 
 [machines.amiga-cd32.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.amiga-cd32.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.amiga-cd32.keys]
 KC_A = "Joy1Green"
@@ -348,10 +368,14 @@ tape_leader = 2000
 tape_mode = "caprice"  # zesarux | caprice
 
 [machines.amstrad-cpc464.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.amstrad-cpc464.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.amstrad-cpc464.keys]
+# Nothing here: [keys] applies. A line here overrides it for this machine.
 
 [machines.amstrad-cpc464.pads.1]
 down = "Joy1Down"
@@ -399,10 +423,14 @@ tape_leader = 2000
 tape_mode = "caprice"  # zesarux | caprice
 
 [machines.amstrad-cpc464plus.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.amstrad-cpc464plus.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.amstrad-cpc464plus.keys]
+# Nothing here: [keys] applies. A line here overrides it for this machine.
 
 [machines.amstrad-cpc464plus.pads.1]
 down = "Joy1Down"
@@ -451,10 +479,14 @@ tape_leader = 2000
 tape_mode = "caprice"  # zesarux | caprice
 
 [machines.amstrad-cpc6128.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.amstrad-cpc6128.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.amstrad-cpc6128.keys]
+# Nothing here: [keys] applies. A line here overrides it for this machine.
 
 [machines.amstrad-cpc6128.pads.1]
 down = "Joy1Down"
@@ -503,10 +535,14 @@ tape_leader = 2000
 tape_mode = "caprice"  # zesarux | caprice
 
 [machines.amstrad-cpc6128plus.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.amstrad-cpc6128plus.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.amstrad-cpc6128plus.keys]
+# Nothing here: [keys] applies. A line here overrides it for this machine.
 
 [machines.amstrad-cpc6128plus.pads.1]
 down = "Joy1Down"
@@ -554,10 +590,14 @@ tape_leader = 2000
 tape_mode = "caprice"  # zesarux | caprice
 
 [machines.amstrad-cpc664.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.amstrad-cpc664.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.amstrad-cpc664.keys]
+# Nothing here: [keys] applies. A line here overrides it for this machine.
 
 [machines.amstrad-cpc664.pads.1]
 down = "Joy1Down"
@@ -601,10 +641,14 @@ crtc_type = 3
 # rom =  # a file
 
 [machines.amstrad-gx4000.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.amstrad-gx4000.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.amstrad-gx4000.keys]
+# Nothing here: [keys] applies. A line here overrides it for this machine.
 
 [machines.amstrad-gx4000.pads.1]
 down = "Joy1Down"
@@ -643,13 +687,23 @@ up = "Joy2Up"
 west = "Joy2Fire3"
 
 [machines.arcade]
+# One game can have its own settings, over the ones here. Name the section after the game as machines/arcade/games/*.toml
+# does (the MAME set name). It is used for a file of that name (willow.zip), and `rcd arcade --rom willow` takes the file the
+# section names. Sections: [machines.arcade.<game>] and .hotkeys, .input, .keys, .pads.1. For example:
+#   [machines.arcade.willow]
+#   rom = "D:/roms/mame/willow.zip"
+#   [machines.arcade.willow.keys]
+#   KC_A = "Joy2Right"
 # dips =  # text
 # nvram =  # text
 # rom =  # text
 
 [machines.arcade.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.arcade.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.arcade.keys]
 KC_A = "Joy2Left"
@@ -733,8 +787,11 @@ execution_mode = "fast"  # fast | accurate
 # rom_os =  # a file
 
 [machines.atari-130xe.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.atari-130xe.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.atari-130xe.keys]
 KC_F1 = "Help"
@@ -807,8 +864,11 @@ mapper = "auto"  # auto | plain | f8 | f6 | f4 | fa | fe | e0 | 3f | e7 | f0 | u
 tv = "auto"  # auto | ntsc | pal
 
 [machines.atari-2600.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.atari-2600.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.atari-2600.keys]
 KC_DOWN = "Joy1Down"
@@ -874,8 +934,11 @@ execution_mode = "fast"  # fast | accurate
 # rom_os =  # a file
 
 [machines.atari-5200.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.atari-5200.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.atari-5200.keys]
 KC_DOWN = "Joy1Down"
@@ -978,8 +1041,11 @@ execution_mode = "fast"  # fast | accurate
 # rom_os =  # a file
 
 [machines.atari-65xe.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.atari-65xe.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.atari-65xe.keys]
 KC_F1 = "Help"
@@ -1053,8 +1119,11 @@ pokey = "auto"  # auto | off | 4000 | 450
 tv = "auto"  # auto | ntsc | pal
 
 [machines.atari-7800.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.atari-7800.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.atari-7800.keys]
 KC_DOWN = "Joy1Down"
@@ -1127,8 +1196,11 @@ execution_mode = "fast"  # fast | accurate
 # rom_os =  # a file
 
 [machines.atari-800.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.atari-800.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.atari-800.keys]
 KC_F2 = "Start"
@@ -1231,8 +1303,11 @@ execution_mode = "fast"  # fast | accurate
 # rom_os =  # a file
 
 [machines.atari-800xl.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.atari-800xl.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.atari-800xl.keys]
 KC_F1 = "Help"
@@ -1304,8 +1379,11 @@ start = "Start"
 rotate = "auto"  # auto | none | left | right
 
 [machines.atari-lynx.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.atari-lynx.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.atari-lynx.keys]
 KC_DOWN = "Down"
@@ -1419,8 +1497,11 @@ serial_loopback = false
 write_protect = false
 
 [machines.atari-mega-st.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.atari-mega-st.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.atari-mega-st.keys]
 KC_END = "NumpadParenLeft"
@@ -1491,8 +1572,11 @@ serial_loopback = false
 write_protect = false
 
 [machines.atari-st.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.atari-st.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.atari-st.keys]
 KC_END = "NumpadParenLeft"
@@ -1563,8 +1647,11 @@ serial_loopback = false
 write_protect = false
 
 [machines.atari-ste.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.atari-ste.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.atari-ste.keys]
 KC_END = "NumpadParenLeft"
@@ -1624,8 +1711,11 @@ true_drive = false
 # vic_accuracy =  # line | cycle; left out: as execution_mode says
 
 [machines.commodore-c128.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.commodore-c128.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.commodore-c128.keys]
 KC_END = "Display4080"
@@ -1691,8 +1781,11 @@ true_drive = false
 # vic_accuracy =  # line | cycle; left out: as execution_mode says
 
 [machines.commodore-c64.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.commodore-c64.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 keymap = "us-c64"
 
 [machines.commodore-c64.keys]
@@ -1745,8 +1838,11 @@ run = false
 true_drive = false
 
 [machines.commodore-vic20.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.commodore-vic20.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.commodore-vic20.keys]
 KC_ESC = "RunStop"
@@ -1780,8 +1876,11 @@ multitap = false
 supergrafx = false
 
 [machines.nec-pc-engine.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.nec-pc-engine.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.nec-pc-engine.keys]
 KC_DOWN = "Joy1Down"
@@ -1834,8 +1933,11 @@ multitap = false
 system_card = "3"  # 1 | 2 | 3
 
 [machines.nec-pc-engine-cd.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.nec-pc-engine-cd.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.nec-pc-engine-cd.keys]
 KC_DOWN = "Joy1Down"
@@ -1885,8 +1987,11 @@ west = "Joy2II"
 tv = "auto"  # auto | ntsc | pal
 
 [machines.nintendo-nes.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.nintendo-nes.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.nintendo-nes.keys]
 KC_DOWN = "Joy1Down"
@@ -1936,8 +2041,11 @@ west = "Joy2B"
 # sram =  # text; left out: a file in saves/ per cartridge
 
 [machines.nintendo-snes.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.nintendo-snes.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.nintendo-snes.keys]
 KC_A = "Joy1Y"
@@ -2006,8 +2114,11 @@ port2 = "six"  # six | three | mouse | none | menacer
 # sram_file =  # text; left out: a file in saves/ per cartridge
 
 [machines.sega-32x.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.sega-32x.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.sega-32x.keys]
 KC_ENT = "Joy1Start"
@@ -2095,8 +2206,11 @@ port2 = "six"  # six | three | mouse | none | menacer
 # rom_bios =  # a file
 
 [machines.sega-cd.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.sega-cd.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.sega-cd.keys]
 KC_ENT = "Joy1Start"
@@ -2186,8 +2300,11 @@ mapper = "auto"  # auto | sega | codemasters | korean | msx | nemesis | janggun
 tv = "auto"  # auto | ntsc | pal
 
 [machines.sega-game-gear.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.sega-game-gear.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.sega-game-gear.keys]
 KC_DOWN = "Joy1Down"
@@ -2242,8 +2359,11 @@ port2 = "six"  # six | three | mouse | none | menacer
 tmss = "auto"  # auto | off | on
 
 [machines.sega-genesis.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.sega-genesis.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.sega-genesis.keys]
 KC_ENT = "Joy1Start"
@@ -2333,8 +2453,11 @@ port2 = "pad"  # pad | phaser | paddle
 tv = "auto"  # auto | ntsc | pal
 
 [machines.sega-master-system.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.sega-master-system.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.sega-master-system.keys]
 KC_DOWN = "Joy1Down"
@@ -2379,8 +2502,11 @@ west = "Joy2A"
 tv = "ntsc"  # ntsc | pal
 
 [machines.sega-sc-3000.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.sega-sc-3000.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.sega-sc-3000.keys]
 KC_BSLS = "KbdYen"
@@ -2439,8 +2565,11 @@ west = "Joy2A"
 tv = "ntsc"  # ntsc | pal
 
 [machines.sega-sg-1000.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.sega-sg-1000.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.sega-sg-1000.keys]
 KC_DOWN = "Joy1Down"
@@ -2491,8 +2620,11 @@ sram_file = "saves/sharp-x68000.sram"
 write_protect = false
 
 [machines.sharp-x68000.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.sharp-x68000.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.sharp-x68000.keys]
 KC_LALT = "Opt1"
@@ -2554,8 +2686,11 @@ sram_file = "saves/sharp-x68030.sram"
 write_protect = false
 
 [machines.sharp-x68030.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.sharp-x68030.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.sharp-x68030.keys]
 KC_LALT = "Opt1"
@@ -2622,11 +2757,15 @@ tape_start = "rom-load"  # rom-load | any-read
 ulaplus = false
 
 [machines.sinclair-zx-spectrum.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.sinclair-zx-spectrum.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 paste_delay_ms = 120
 
 [machines.sinclair-zx-spectrum.keys]
+# Nothing here: [keys] applies. A line here overrides it for this machine.
 
 [machines.sinclair-zx-spectrum.pads.1]
 down = "Joy1Down"
@@ -2663,11 +2802,15 @@ turbosound = false
 ulaplus = false
 
 [machines.sinclair-zx-spectrum-128.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.sinclair-zx-spectrum-128.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 paste_delay_ms = 120
 
 [machines.sinclair-zx-spectrum-128.keys]
+# Nothing here: [keys] applies. A line here overrides it for this machine.
 
 [machines.sinclair-zx-spectrum-128.pads.1]
 down = "Joy1Down"
@@ -2703,11 +2846,15 @@ turbosound = false
 ulaplus = false
 
 [machines.sinclair-zx-spectrum-2a3.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.sinclair-zx-spectrum-2a3.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 paste_delay_ms = 120
 
 [machines.sinclair-zx-spectrum-2a3.keys]
+# Nothing here: [keys] applies. A line here overrides it for this machine.
 
 [machines.sinclair-zx-spectrum-2a3.pads.1]
 down = "Joy1Down"
@@ -2733,11 +2880,15 @@ ram_kb = "1"  # 1 | 2 | 16 | 32 | 48 | 56
 rom = "machines/sinclair/roms/zx81/zx81.rom"
 
 [machines.sinclair-zx81.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.sinclair-zx81.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 paste_delay_ms = 120
 
 [machines.sinclair-zx81.keys]
+# Nothing here: [keys] applies. A line here overrides it for this machine.
 
 [machines.snk-neo-geo]
 backup_ram = "saves/neogeo-backup.bin"
@@ -2748,8 +2899,11 @@ memory_card_protect = false
 rtc_time = "2000-01-01 00:00:00"
 
 [machines.snk-neo-geo.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
 
 [machines.snk-neo-geo.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
 
 [machines.snk-neo-geo.keys]
 KC_A = "Joy2Left"
