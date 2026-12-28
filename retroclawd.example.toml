@@ -77,9 +77,22 @@ volume_down = "ctrl+KC_F9"
 volume_up = "ctrl+KC_F10"
 
 [network]
+# How downloads (RomM, firmware, URLs) reach the network; the same as --proxy.
+#   proxy = "system"    HTTP_PROXY / HTTPS_PROXY / NO_PROXY when set, else the Windows or macOS proxy settings
+#                       (a setup script, PAC, too)
+#   proxy = "none"      connect directly
+#   proxy = "http://proxy.example:8080"                  this proxy
+#   proxy = "http://user:password@proxy.example:8080"    this proxy, with a sign-in (not NTLM or Negotiate)
 proxy = "system"
 
 [romm]
+# firmware: where ROM / BIOS files you have not named come from; the same as --firmware. For all machines.
+#   "off"     only the files you name, such as rom_kickstart = "roms/kick13.rom" in a machine's section
+#   "auto"    the program finds them by checksum: its cache, your RomM server, and for some a public download.
+#             A file you name still wins. Known fault: a machine with no firmware list (NES, PC Engine,
+#             Amiga 500+, ...) then stops with an error; leave this "off" and use --firmware auto where it works.
+# url, token: your RomM server (https://romm.app) and a read-only API token. ROMM_URL / ROMM_TOKEN in the
+# environment win. A file on the server can also be named directly: rom_kickstart = "romm:fw/7".
 firmware = "off"
 # token =  # text; or ROMM_TOKEN, and keep it out of shared files
 # url =  # text; or ROMM_URL
