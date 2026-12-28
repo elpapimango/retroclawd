@@ -72,7 +72,14 @@ cargo build --release -p retroclawd --bin rcdd --features debug --target-dir tar
 Smaller builds pick their machines by cargo feature: `--no-default-features --features home` (Sinclair, Amstrad,
 Commodore, Atari, Amiga, Sharp), `console` (Sega, SNK, NEC), `arcade` (SNK), or one family (`sinclair`, `amstrad`, `commodore`, `atari`, `amiga`,
 `sharp`, `sega`, `snk`, `nec`). The separate `rcdd` target folder keeps both builds cached. `tools/build_all.sh --variant a|c|h` builds the
-single-kind programs `rcda` (arcade), `rcdc` (console) and `rcdh` (home computers).
+single-kind programs `rcda` (arcade), `rcdc` (console) and `rcdh` (home computers); with plain cargo:
+
+```
+cargo build --release -p retroclawd --bin rcda --no-default-features --features variant-arcade
+```
+
+(`rcdc` with `variant-console`, `rcdh` with `variant-home`). Without `--no-default-features` the program is the same, but
+cargo compiles every other machine first.
 
 The repository is one cargo workspace:
 

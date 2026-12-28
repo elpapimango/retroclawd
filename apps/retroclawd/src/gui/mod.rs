@@ -6,7 +6,16 @@ mod audio_core;
 pub(crate) mod autorun;
 pub(crate) mod bezel;
 mod controllers;
-#[cfg(all(test, feature = "all-machines", not(feature = "debug")))]
+#[cfg(all(
+    test,
+    feature = "all-machines",
+    not(feature = "debug"),
+    not(any(
+        feature = "variant-arcade",
+        feature = "variant-console",
+        feature = "variant-home"
+    ))
+))]
 mod example_config;
 mod fold;
 pub(crate) mod hotkeys;
