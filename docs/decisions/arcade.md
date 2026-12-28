@@ -47,8 +47,10 @@
 - Sound (`check_sound.py ... willow`): loudness correlates 0.99, no delay, pitch ratio 1.03; the sampled effect's channel
   correlates 0.998 with MAME's and has the same level. Ours has more above 8 kHz (MAME's resampler filters it out).
 - Speed: 20.9x real time against MAME's 27x, a miss (`docs/bench/arcade.md`, issue #316).
-- CPS1 sprites are drawn once a frame into their own buffer and a tile's map entry is looked up once a frame, not MAME's
-  cached tile layers | it removes the repeated work without tracking video RAM writes; pictures unchanged.
+- CPS1 sprites are drawn once a frame into their own buffer | it removes the repeated work; pictures unchanged.
+- CPS1 tile layers are kept drawn (issue #330, 2026-12-27): once a frame each tile shown compares its map entry with the
+  one it was drawn from | no video RAM write, map address change or loaded state has to be tracked; 16-22% less time a
+  frame for 11 MB. Copies of the board share the drawn tiles, so run-ahead does not copy them every frame.
 - Debugger writes (issue #318): registers and the program counter of the main CPU, and bytes of its RAM; ROM, hardware
   registers and the sound CPU are refused | a debugger write must not drive the hardware or be silently lost.
 

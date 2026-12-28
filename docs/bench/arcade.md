@@ -12,6 +12,27 @@ pacing, no audio device.
 | Input | `tools/bench/scripts/willow-play.txt` (coin, start, walking right with attacks and jumps) |
 | Frames | 3600 (about 60 s of emulated time); ours: 12 runs, each frame's least time (`--frame-times`) |
 
+## Tile layers kept drawn (2026-12-27, issue #330)
+
+A tile is drawn again only when its map entry changes. 3600 frames of each game's play script, five rounds with old,
+new and MAME in turns on a quiet computer; medians of the mean frame time (MAME 0.289 `-bench 60`, same input).
+
+| Game | Before, ms a frame | After | Change | Real time before | After | MAME |
+|---|---|---|---|---|---|---|
+| `sf2` | 0.857 | 0.718 | -16% | 19.6x | 23.4x | 25.3x |
+| `sf2hf` | 0.953 | 0.776 | -19% | 17.6x | 21.6x | 23.2x |
+| `willow` | 0.796 | 0.629 | -21% | 21.1x | 26.7x | 26.8x |
+| `1941` | 0.896 | 0.715 | -20% | 18.7x | 23.5x | 26.9x |
+| `ffight` | 0.862 | 0.675 | -22% | 19.5x | 24.8x | 27.6x |
+
+**Target still missed, but close:** 87-99% of MAME's speed. Runs of one program were within about 6% of each other, and no old
+run was as fast as any new one. Cost: 11 MB more heap (`sf2` 36 to 47 MB); the first frame, which draws every visible tile,
+takes 4-5 ms instead of about 3.
+
+Pictures: ten frames of each game's play, with the screen normal and flipped, equal MAME's (100 frames, no pixel
+differs), and all 3600 frames with their sound are byte-identical to the build before. The sections below are from before
+this change.
+
 ## Capcom CPS1: Willow (2026-12-26)
 
 | Program | Real-time factor, median of 5 (2026-12-27) | What it drew and played |
