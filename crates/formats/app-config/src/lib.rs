@@ -297,6 +297,80 @@ pub fn parse(text: &str) -> Result<AppConfig, toml::de::Error> {
     Ok(config)
 }
 
+/// A table inside `[machines.<machine>]` is the settings of one game, `[machines.arcade.willow]`, named as the game is. Takes
+/// all of them out of the machine's options and lays the one for `game` over the machine's settings; returns that game's own
+/// options, for the caller that needs to know which values came from it.
+///
+/// # Errors
+/// When a game's table holds something a machine section cannot.
+pub fn apply_game_section(
+    config: &mut AppConfig,
+    machine: &str,
+    game: Option<&str>,
+) -> Result<HashMap<String, toml::Value>, String> {
+    let Some(base) = config.machines.get_mut(machine) else {
+        return Ok(HashMap::new());
+    };
+    let names: Vec<String> = base
+        .options
+        .iter()
+        .filter(|(_, value)| value.is_table())
+        .map(|(name, _)| name.clone())
+        .collect();
+    let mut chosen = None;
+    for name in names {
+        let table = base.options.remove(&name).expect("just listed");
+        // every game's table is read, so that a mistake shows whichever game runs
+        let settings: MachineSettings = table
+            .try_into()
+            .map_err(|e| format!("[machines.{machine}.{name}]: {e}"))?;
+        if game.is_some_and(|game| game.eq_ignore_ascii_case(&name)) {
+            chosen = Some(settings);
+        }
+    }
+    let Some(over) = chosen else {
+        return Ok(HashMap::new());
+    };
+    let options = over.options.clone();
+    base.overlay(over);
+    Ok(options)
+}
+
+impl MachineSettings {
+    /// `over`'s settings on top of these.
+    fn overlay(&mut self, over: MachineSettings) {
+        macro_rules! take {
+            ($($field:ident).+) => {
+                if over.$($field).+.is_some() {
+                    self.$($field).+ = over.$($field).+;
+                }
+            };
+        }
+        take!(shader);
+        take!(shader_intensity);
+        take!(scanline_intensity);
+        take!(window_scale_percent);
+        take!(window_size);
+        take!(bezel);
+        take!(fullscreen);
+        take!(vsync);
+        take!(max_fps);
+        take!(present_mode);
+        take!(hotkeys.modifier);
+        take!(pads.deadzone);
+        take!(input.layout);
+        take!(input.keymap);
+        take!(input.paste_case);
+        take!(input.paste_delay_ms);
+        self.hotkeys.bindings.extend(over.hotkeys.bindings);
+        self.keys.extend(over.keys);
+        for (slot, buttons) in over.pads.slots {
+            self.pads.slots.entry(slot).or_default().extend(buttons);
+        }
+        self.options.extend(over.options);
+    }
+}
+
 /// The per-user folder `retroclawd.toml` is looked for in: `RETROCLAWD_CONFIG_DIR` when set, else `%APPDATA%\retroclawd`
 /// (Windows), `~/Library/Application Support/retroclawd` (macOS), or `$XDG_CONFIG_HOME/retroclawd`, else
 /// `~/.config/retroclawd`. `env` reads an environment variable and `os` is `std::env::consts::OS`.
@@ -392,6 +466,37 @@ mod tests {
                 .unwrap()
                 .machines["sega-cd"]
         );
+    }
+
+    #[test]
+    fn a_games_section_lies_over_its_machine() {
+        let text = "[machines.arcade]\nshader = \"crt\"\ndips = \"a\"\n[machines.arcade.keys]\nKC_A = \"Up\"\nKC_B = \"Down\"\n\
+                    [machines.arcade.willow]\ndips = \"b\"\n[machines.arcade.willow.keys]\nKC_A = \"Joy2Right\"\n";
+        let mut config = parse(text).unwrap();
+        let game = apply_game_section(&mut config, "arcade", Some("Willow")).unwrap();
+        assert_eq!(game["dips"].as_str(), Some("b"));
+        let arcade = &config.machines["arcade"];
+        assert_eq!(arcade.options["dips"].as_str(), Some("b"));
+        assert!(!arcade.options.contains_key("willow"));
+        assert_eq!(arcade.shader.as_deref(), Some("crt"));
+        assert_eq!(arcade.keys["KC_A"].as_slice(), ["Joy2Right"]);
+        assert_eq!(arcade.keys["KC_B"].as_slice(), ["Down"]);
+
+        // another game: the section is taken out and changes nothing
+        let mut config = parse(text).unwrap();
+        assert!(
+            apply_game_section(&mut config, "arcade", Some("1942"))
+                .unwrap()
+                .is_empty()
+        );
+        let arcade = &config.machines["arcade"];
+        assert_eq!(arcade.options.len(), 1);
+        assert_eq!(arcade.keys["KC_A"].as_slice(), ["Up"]);
+
+        let mut bad =
+            parse("[machines.arcade.willow]\n[machines.arcade.willow.keys]\nKC_A = 1\n").unwrap();
+        let error = apply_game_section(&mut bad, "arcade", None).unwrap_err();
+        assert!(error.contains("[machines.arcade.willow]"), "{error}");
     }
 
     fn parses_default_section() {

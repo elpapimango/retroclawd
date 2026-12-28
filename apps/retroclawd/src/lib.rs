@@ -2876,6 +2876,22 @@ pub fn run() -> ExitCode {
 
     romm::configure(&app_config.romm);
 
+    // `[machines.arcade.<game>]`: the game is named by its file, `.../willow.zip`, or by `--rom willow`.
+    let game_name = (resolved.machine_id == "arcade")
+        .then(|| arcade_game_name(&matches, &app_config))
+        .flatten();
+    let game_section = match app_config::apply_game_section(
+        &mut app_config,
+        &resolved.machine_id,
+        game_name.as_ref().map(|(_, name)| name.as_str()),
+    ) {
+        Ok(options) => options,
+        Err(e) => {
+            eprintln!("--config: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+
     if let Err(e) = validate_app_config(&app_config) {
         eprintln!("{e}");
         return ExitCode::FAILURE;
@@ -2995,6 +3011,15 @@ pub fn run() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    // `--rom willow`: the file is the one the game's own section names.
+    if let Some((given, name)) = &game_name
+        && given == name
+        && let Some(rom) = game_section.get("rom").and_then(toml::Value::as_str)
+    {
+        resolved_options
+            .values
+            .insert("rom".to_string(), DebugValue::Text(rom.to_string()));
+    }
     let machine_id_for_gx4000_check = resolved.machine_id.clone();
     promote_gx4000_cpr_media(
         &machine_id_for_gx4000_check,
@@ -3611,6 +3636,24 @@ fn game_option(machine_id: &str, options: &ResolvedMachineOptions) -> Option<Gam
         (cartridge || !firmware::is_system_rom(machine_id, "rom")).then_some(GameOption::File(path))
     };
     text("disc").or_else(|| text("rom")).or_else(file)
+}
+
+/// The game an arcade run is for, before its settings are chosen: what `--rom` (else `rom` in `[machines.arcade]`) says, and
+/// that text's file name without folder and extension, which is the game's name in the game tables.
+fn arcade_game_name(matches: &clap::ArgMatches, config: &AppConfig) -> Option<(String, String)> {
+    let given = matches
+        .try_get_one::<String>("rom")
+        .ok()
+        .flatten()
+        .cloned()
+        .or_else(|| {
+            let section = config.machines.get("arcade")?;
+            section.options.get("rom")?.as_str().map(str::to_string)
+        })?;
+    let file = given.rsplit(['/', '\\']).next()?;
+    let name = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
+    let name = name.to_string();
+    Some((given, name))
 }
 
 /// A game an option named.

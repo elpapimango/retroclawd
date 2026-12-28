@@ -523,6 +523,10 @@ which types nothing useful, because the C64 has its own `+`, `:`, `@`, `*` keys 
 a different Shift row (Shift+2 is `"` there). Copy it as the starting point for
 another keyboard.
 
+**One arcade game's own settings:** a `[machines.arcade.<game>]` section (with `.keys`, `.hotkeys`, `.input`, `.pads.1`),
+named as in `machines/arcade/games/*.toml`, lies over `[machines.arcade]` when that game runs: for a file of that name
+(`willow.zip`), or with `rcd arcade --rom willow` and `rom = "..."` in the section.
+
 A **keymap file** is a standalone TOML file with the same `[keys]` /
 `[machines.<id>.keys]` tables as `retroclawd.toml` plus an optional `layout`, so a
 mapping can be kept per keyboard or shared:
