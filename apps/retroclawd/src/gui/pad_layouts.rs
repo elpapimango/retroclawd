@@ -262,21 +262,15 @@ mod tests {
     }
 }
 
-/// Every linked machine against the shipped layouts: is each of its controls on a key or a pad button, and does
-/// `retroclawd.example.toml` say which?
+/// Every linked machine against the shipped layouts: is each of its controls on a key or a pad button?
 #[cfg(all(test, feature = "all-machines"))]
-mod machine_tests {
+pub(super) mod machine_tests {
     use std::collections::BTreeSet;
-    use std::fmt::Write as _;
 
     use adapter_api::MachineKeyInfo;
 
     use super::super::hotkeys::{BINDABLE_KEYS, key_display_name};
     use super::*;
-
-    const EXAMPLE: &str = "../../retroclawd.example.toml";
-    const START: &str = "# --- controls of every machine";
-    const END: &str = "# --- end of the controls";
 
     /// Controls no default reaches, and why that is right: (machine id prefix, key name prefix, reason).
     const NOT_BOUND: &[(&str, &str, &str)] = &[
@@ -326,7 +320,7 @@ mod machine_tests {
         ("amstrad", "FDot", "second name of NumpadDecimal"),
     ];
 
-    fn machines() -> Vec<(String, KeyNames)> {
+    pub(in super::super) fn machines() -> Vec<(String, KeyNames)> {
         crate::adapter_bridge::startup_report()
             .unwrap()
             .profiles
@@ -347,7 +341,7 @@ mod machine_tests {
     }
 
     /// Host key (as config text) -> machine key, for everything the keyboard does without configuration.
-    fn keyboard(machine: &str, names: &KeyNames) -> BTreeMap<String, String> {
+    pub(in super::super) fn keyboard(machine: &str, names: &KeyNames) -> BTreeMap<String, String> {
         let mut map: BTreeMap<String, String> = BINDABLE_KEYS
             .iter()
             .filter_map(|&key| {
@@ -399,95 +393,6 @@ mod machine_tests {
                 });
                 assert!(known, "{:?} has no key {key}", k.machines);
             }
-        }
-    }
-
-    fn toml_list(keys: &[String]) -> String {
-        match keys {
-            [one] => format!("{one:?}"),
-            many => format!("{many:?}"),
-        }
-    }
-
-    /// The part of the example file between START and END.
-    fn controls() -> String {
-        let mut out = String::new();
-        for (id, names) in machines() {
-            let shipped: BTreeSet<String> = key_bindings(&id, &names)
-                .into_keys()
-                .map(Chord::to_text)
-                .collect();
-            let keys: Vec<(String, String)> = keyboard(&id, &names)
-                .into_iter()
-                .filter(|(host, key)| key.starts_with("Joy") || shipped.contains(host))
-                .collect();
-            if !keys.is_empty() {
-                writeln!(out, "\n# [machines.{id}.keys]").unwrap();
-                for (host, key) in keys {
-                    let host = if host.contains('+') {
-                        format!("{host:?}")
-                    } else {
-                        host
-                    };
-                    writeln!(out, "# {host} = {key:?}").unwrap();
-                }
-            }
-            let pads = bindings(&id, &names);
-            let mut slots: Vec<u8> = pads.keys().map(|(slot, _)| *slot).collect();
-            slots.sort_unstable();
-            slots.dedup();
-            if slots.is_empty() {
-                continue;
-            }
-            writeln!(out, "\n# [machines.{id}.pads]").unwrap();
-            for slot in slots {
-                let list: Vec<String> = PadButton::ALL
-                    .iter()
-                    .filter_map(|b| {
-                        let keys = pads.get(&(slot, *b))?;
-                        Some(format!("{} = {}", b.name(), toml_list(keys)))
-                    })
-                    .collect();
-                writeln!(out, "# {slot} = {{ {} }}", list.join(", ")).unwrap();
-            }
-        }
-        out
-    }
-
-    #[test]
-    fn the_example_configuration_lists_the_controls_of_every_machine() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(EXAMPLE);
-        let text = std::fs::read_to_string(&path).unwrap().replace('\r', "");
-        let start = text.find(START).expect("the start line");
-        let start = start + text[start..].find("\n\n").expect("an empty line") + 1;
-        let end = text.find(END).expect("the end line");
-        let want = controls() + "\n";
-        if text[start..end] != want {
-            if std::env::var_os("RC_UPDATE_EXAMPLE").is_some() {
-                std::fs::write(&path, format!("{}{want}{}", &text[..start], &text[end..])).unwrap();
-                return;
-            }
-            panic!(
-                "retroclawd.example.toml does not list the controls as they are: run this test with RC_UPDATE_EXAMPLE=1"
-            );
-        }
-        // with the comment marks off it is a configuration that changes nothing
-        let active: String = want
-            .lines()
-            .map(|l| format!("{}\n", l.trim_start_matches("# ")))
-            .collect();
-        let config = app_config::parse(&active).unwrap();
-        let hotkeys =
-            super::super::hotkeys::Hotkeys::resolve(&app_config::AppConfig::default(), "x")
-                .unwrap();
-        for (id, names) in machines() {
-            super::super::keys::KeyBindings::resolve(&config, &id, &names, &hotkeys, &[]).unwrap();
-            let resolve = |c| super::super::pads::PadBindings::resolve(c, &id, &names).unwrap();
-            assert_eq!(
-                resolve(&config).describe(),
-                resolve(&app_config::AppConfig::default()).describe(),
-                "{id}"
-            );
         }
     }
 }

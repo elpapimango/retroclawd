@@ -644,7 +644,7 @@ pub fn auto_fill(
     values: &HashMap<String, DebugValue>,
     have: &HashSet<String>,
 ) -> Result<Vec<BinaryBlob>, String> {
-    let (entries, warnings, searched) = discover();
+    let (entries, warnings, _) = discover();
     for warning in warnings {
         eprintln!("firmware: {warning}");
     }
@@ -652,12 +652,9 @@ pub fn auto_fill(
         .iter()
         .filter(|e| e.machines.iter().any(|m| m == machine))
         .collect();
+    // no list names this machine: nothing to fill; a required file is still reported as missing
     if mine.is_empty() {
-        return Err(format!(
-            "--firmware auto: no firmware.toml next to the machine libraries lists \"{machine}\" \
-             (searched {})",
-            searched.join(", ")
-        ));
+        return Ok(Vec::new());
     }
     for entry in &mine {
         if names_undeclared_option(entry, declared) {
@@ -798,6 +795,20 @@ mod tests {
             when: BTreeMap::new(),
             source: None,
         }
+    }
+
+    #[test]
+    fn a_machine_no_firmware_list_names_has_nothing_to_fill() {
+        // A global `[romm] firmware = "auto"` must not stop a machine that needs none.
+        let declared = [file_option("rom", false)];
+        let blobs = auto_fill(
+            "a-machine-without-firmware",
+            "pal",
+            &declared,
+            &HashMap::new(),
+            &HashSet::new(),
+        );
+        assert!(blobs.expect("not an error").is_empty());
     }
 
     #[test]
