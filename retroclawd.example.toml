@@ -89,8 +89,7 @@ proxy = "system"
 # firmware: where ROM / BIOS files you have not named come from; the same as --firmware. For all machines.
 #   "off"     only the files you name, such as rom_kickstart = "roms/kick13.rom" in a machine's section
 #   "auto"    the program finds them by checksum: its cache, your RomM server, and for some a public download.
-#             A file you name still wins. Known fault: a machine with no firmware list (NES, PC Engine,
-#             Amiga 500+, ...) then stops with an error; leave this "off" and use --firmware auto where it works.
+#             A file you name still wins. A machine that needs no firmware is not affected.
 # url, token: your RomM server (https://romm.app) and a read-only API token. ROMM_URL / ROMM_TOKEN in the
 # environment win. A file on the server can also be named directly: rom_kickstart = "romm:fw/7".
 firmware = "off"

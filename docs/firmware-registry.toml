@@ -1342,7 +1342,7 @@ sha256 = "d0b70e8a1772614b897f92c33cb299bed3fc8e3de488fc12f67f97fc2486eb79"
 crc32 = "c3bdb240"
 status = "accepted"
 retrobios = "bios/Commodore/Amiga/amiga-os-204.rom"
-machines = ["amiga-500"]
+machines = ["amiga-500", "amiga-500plus"]
 size = 524288
 
 [[file]]
