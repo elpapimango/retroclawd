@@ -1,4 +1,4 @@
-//! What the adapter needs of a board, and the two it has. Everything that differs between boards is here: DIP
+//! What the adapter needs of a board, and the ones it has. Everything that differs between boards is here: DIP
 //! switches, timing, picture shape, address spaces and what the debugger sees.
 
 use std::collections::BTreeMap;
@@ -8,6 +8,7 @@ use adapter_api::{ChipSnapshot, CpuFamily, DisassemblyLine, RegisterField, Regis
 use arcade_set::Game;
 use capcom_1942::Capcom1942;
 use capcom_cps1::{Cps1, Title};
+use capcom_cps2::Cps2;
 
 pub(crate) type Regions = BTreeMap<String, Vec<u8>>;
 
@@ -19,11 +20,12 @@ pub(crate) type Banks = [u8; 4];
 
 pub(crate) struct BoardInfo {
     pub clock_hz: u64,
-    /// Clocks of one frame.
-    pub frame_clocks: u64,
+    /// Frames a second, as a fraction.
+    pub frame_rate: (u32, u32),
     /// Width:height of a pixel.
     pub pixel_aspect: (u16, u16),
     pub audio_rate: u32,
+    pub audio_channels: u8,
     pub dips: &'static [Dip],
     pub default_dips: Banks,
     /// Address bits of the main CPU.
@@ -54,6 +56,14 @@ pub(crate) trait Board: Send {
     /// A byte of the sound CPU's address space, without side effects.
     #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     fn audio_peek(&self, address: u64) -> u8;
+    /// What the board keeps with the power off; `None` when it keeps nothing.
+    fn nvram(&self) -> Option<Vec<u8>> {
+        None
+    }
+    /// Puts that back; `false` when the length is wrong.
+    fn set_nvram(&mut self, _bytes: &[u8]) -> bool {
+        false
+    }
     fn clone_board(&self) -> Box<dyn Board>;
     #[cfg(feature = "debug")]
     fn main_registers(&self) -> RegisterSnapshot;
@@ -71,6 +81,7 @@ pub(crate) fn build(game: &Game, regions: &Regions) -> Result<Box<dyn Board>, St
     match game.board.as_str() {
         "capcom-1942" => Ok(Box::new(Capcom1942::new(regions)?)),
         "capcom-cps1" => Ok(Box::new(Cps1::new(&game.name, regions)?)),
+        "capcom-cps2" => Ok(Box::new(Cps2::new(&game.name, regions)?)),
         other => Err(format!(
             "{} needs the board \"{other}\", which this program does not have",
             game.name
@@ -113,6 +124,84 @@ pub(crate) fn z80_instruction(peek: impl Fn(u64) -> u8, address: u64) -> Disasse
     }
 }
 
+/// Sets a register of a 68000. `queue` holds the two words at `value`, which are already fetched when an instruction
+/// starts there.
+#[cfg(feature = "debug")]
+fn m68000_set_register(
+    c: &mut capcom_cps2::M68000,
+    name: &str,
+    value: u64,
+    queue: [u16; 2],
+) -> Result<(), String> {
+    let name = name.trim().to_ascii_uppercase();
+    let long =
+        u32::try_from(value).map_err(|_| format!("value out of range for register {name}"))?;
+    let number = |prefix: char| name.strip_prefix(prefix)?.parse::<usize>().ok();
+    match (name.as_str(), number('D'), number('A')) {
+        ("PC", ..) => {
+            if long & 1 != 0 || long > 0xFF_FFFF {
+                return Err(format!("the 68000 cannot run from ${long:X}"));
+            }
+            c.pc = long;
+            c.set_prefetch(queue);
+        }
+        ("SR", ..) => c.set_sr(
+            u16::try_from(long).map_err(|_| "value out of range for register SR".to_string())?,
+        ),
+        ("USP", ..) => c.usp = long,
+        ("SSP", ..) => c.ssp = long,
+        // A7 is the stack pointer of the mode the CPU is in
+        ("A7", ..) if c.sr() & 0x2000 != 0 => c.ssp = long,
+        ("A7", ..) => c.usp = long,
+        (_, Some(n @ 0..8), _) => c.d[n] = long,
+        (_, _, Some(n @ 0..7)) => c.a[n] = long,
+        _ => return Err(format!("the 68000 has no register {name}")),
+    }
+    Ok(())
+}
+
+#[cfg(feature = "debug")]
+fn m68000_registers(c: &capcom_cps2::M68000) -> RegisterSnapshot {
+    const D: [&str; 8] = ["D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7"];
+    const A: [&str; 7] = ["A0", "A1", "A2", "A3", "A4", "A5", "A6"];
+    let field = |name: &str, value: u32, width_bits: u16| RegisterField {
+        bank: "main".to_string(),
+        name: name.to_string(),
+        value: u64::from(value),
+        width_bits,
+    };
+    let mut registers: Vec<RegisterField> =
+        D.iter().zip(c.d).map(|(n, v)| field(n, v, 32)).collect();
+    registers.extend(A.iter().zip(c.a).map(|(n, v)| field(n, v, 32)));
+    registers.push(field("A7", c.a7(), 32));
+    registers.push(field("PC", c.pc, 24));
+    registers.push(field("SR", u32::from(c.sr()), 16));
+    RegisterSnapshot {
+        cpu_family: CpuFamily::M68k,
+        registers,
+        flags: Vec::new(),
+    }
+}
+
+/// The 68000 instruction at `address`, from its memory as `peek` shows it.
+#[cfg(feature = "debug")]
+fn m68000_instruction(peek: impl Fn(u32) -> u8, address: u64) -> DisassemblyLine {
+    let at = address & 0xFF_FFFF;
+    let raw: [u8; 10] = std::array::from_fn(|i| peek((at as u32 + i as u32) & 0xFF_FFFF));
+    let (text, len) = m68k::disassemble::disassemble(&raw, at as u32, m68k::Model::M68000);
+    DisassemblyLine {
+        address: at,
+        bytes: raw[..len.clamp(2, 10)].to_vec(),
+        text,
+    }
+}
+
+#[cfg(feature = "debug")]
+fn register_words(chip: &str, registers: &[u16]) -> ChipSnapshot {
+    let bytes: Vec<u8> = registers.iter().flat_map(|w| w.to_be_bytes()).collect();
+    ChipSnapshot::new(chip, Vec::new()).with_blob("registers", bytes)
+}
+
 /// The coin switches of Capcom's early boards (fact A13).
 const COINS_1942: &[(&str, u8)] = &[
     ("4c1c", 1),
@@ -127,10 +216,14 @@ const COINS_1942: &[(&str, u8)] = &[
 
 static INFO_1942: BoardInfo = BoardInfo {
     clock_hz: capcom_1942::MASTER_HZ,
-    frame_clocks: capcom_1942::FRAME_CLOCKS,
+    frame_rate: (
+        capcom_1942::MASTER_HZ as u32,
+        capcom_1942::FRAME_CLOCKS as u32,
+    ),
     // a 4:3 monitor on its side, showing 224 x 256
     pixel_aspect: (6, 7),
     audio_rate: capcom_1942::RATE,
+    audio_channels: 1,
     dips: &[
         ("coin_a", 0, 0x07, COINS_1942),
         ("cabinet", 0, 0x08, &[("upright", 0), ("cocktail", 0x08)]),
@@ -261,10 +354,14 @@ macro_rules! coins {
 
 static INFO_CPS1: BoardInfo = BoardInfo {
     clock_hz: capcom_cps1::MASTER_HZ,
-    frame_clocks: capcom_cps1::FRAME_CLOCKS,
+    frame_rate: (
+        capcom_cps1::MASTER_HZ as u32,
+        capcom_cps1::FRAME_CLOCKS as u32,
+    ),
     // a 4:3 monitor showing 384 x 224
     pixel_aspect: (7, 9),
     audio_rate: capcom_cps1::RATE,
+    audio_channels: 1,
     // Willow's switches; every other CPS1 title has its own table
     dips: &[
         ("coin_a", 0, 0x07, coins!(0)),
@@ -360,9 +457,13 @@ const fn cps1_info(
     BoardInfo {
         clock_hz,
         // 262 lines of 64 us
-        frame_clocks: clock_hz * 64 / 1_000_000 * capcom_cps1::LINES,
+        frame_rate: (
+            clock_hz as u32,
+            (clock_hz * 64 / 1_000_000 * capcom_cps1::LINES) as u32,
+        ),
         pixel_aspect,
         audio_rate: capcom_cps1::RATE,
+        audio_channels: 1,
         dips,
         default_dips,
         main_bits: 24,
@@ -487,37 +588,11 @@ impl Board for Cps1 {
     }
     #[cfg(feature = "debug")]
     fn set_register(&mut self, name: &str, value: u64) -> Result<(), String> {
-        let name = name.trim().to_ascii_uppercase();
-        let long =
-            u32::try_from(value).map_err(|_| format!("value out of range for register {name}"))?;
-        let number = |prefix: char| name.strip_prefix(prefix)?.parse::<usize>().ok();
-        let c = &mut self.cpu;
-        match (name.as_str(), number('D'), number('A')) {
-            ("PC", ..) => {
-                if long & 1 != 0 || long > 0xFF_FFFF {
-                    return Err(format!("the 68000 cannot run from ${long:X}"));
-                }
-                // the two words at the program counter are already fetched when an instruction starts
-                let word =
-                    |a: u32| u16::from_be_bytes([Cps1::peek(self, a), Cps1::peek(self, a + 1)]);
-                let queue = [word(long), word((long + 2) & 0xFF_FFFF)];
-                self.cpu.pc = long;
-                self.cpu.set_prefetch(queue);
-            }
-            ("SR", ..) => c.set_sr(
-                u16::try_from(long)
-                    .map_err(|_| "value out of range for register SR".to_string())?,
-            ),
-            ("USP", ..) => c.usp = long,
-            ("SSP", ..) => c.ssp = long,
-            // A7 is the stack pointer of the mode the CPU is in
-            ("A7", ..) if c.sr() & 0x2000 != 0 => c.ssp = long,
-            ("A7", ..) => c.usp = long,
-            (_, Some(n @ 0..8), _) => c.d[n] = long,
-            (_, _, Some(n @ 0..7)) => c.a[n] = long,
-            _ => return Err(format!("the 68000 has no register {name}")),
-        }
-        Ok(())
+        let word = [0, 2].map(|i| {
+            let at = (value as u32).wrapping_add(i) & 0xFF_FFFF;
+            u16::from_be_bytes([Cps1::peek(self, at), Cps1::peek(self, at | 1)])
+        });
+        m68000_set_register(&mut self.cpu, name, value, word)
     }
     #[cfg(feature = "debug")]
     fn poke(&mut self, address: u64, value: u8) -> bool {
@@ -531,26 +606,7 @@ impl Board for Cps1 {
     }
     #[cfg(feature = "debug")]
     fn main_registers(&self) -> RegisterSnapshot {
-        const D: [&str; 8] = ["D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7"];
-        const A: [&str; 7] = ["A0", "A1", "A2", "A3", "A4", "A5", "A6"];
-        let c = &self.cpu;
-        let field = |name: &str, value: u32, width_bits: u16| RegisterField {
-            bank: "main".to_string(),
-            name: name.to_string(),
-            value: u64::from(value),
-            width_bits,
-        };
-        let mut registers: Vec<RegisterField> =
-            D.iter().zip(c.d).map(|(n, v)| field(n, v, 32)).collect();
-        registers.extend(A.iter().zip(c.a).map(|(n, v)| field(n, v, 32)));
-        registers.push(field("A7", c.a7(), 32));
-        registers.push(field("PC", c.pc, 24));
-        registers.push(field("SR", u32::from(c.sr()), 16));
-        RegisterSnapshot {
-            cpu_family: CpuFamily::M68k,
-            registers,
-            flags: Vec::new(),
-        }
+        m68000_registers(&self.cpu)
     }
     #[cfg(feature = "debug")]
     fn sound_registers(&self) -> RegisterSnapshot {
@@ -558,31 +614,127 @@ impl Board for Cps1 {
     }
     #[cfg(feature = "debug")]
     fn main_instruction(&self, address: u64) -> DisassemblyLine {
-        let at = address & 0xFF_FFFF;
-        let raw: [u8; 10] = std::array::from_fn(|i| Board::peek(self, (at + i as u64) & 0xFF_FFFF));
-        let (text, len) = m68k::disassemble::disassemble(&raw, at as u32, m68k::Model::M68000);
-        DisassemblyLine {
-            address: at,
-            bytes: raw[..len.clamp(2, 10)].to_vec(),
-            text,
-        }
+        m68000_instruction(|a| Cps1::peek(self, a), address)
     }
     #[cfg(feature = "debug")]
     fn chips(&self) -> Vec<ChipSnapshot> {
-        let words = |registers: &[u16; 32]| {
-            registers
-                .iter()
-                .flat_map(|w| w.to_be_bytes())
-                .collect::<Vec<u8>>()
-        };
         let (a, b) = self.video_registers();
         vec![
-            ChipSnapshot::new("cps-a", Vec::new()).with_blob("registers", words(a)),
-            ChipSnapshot::new("cps-b", Vec::new()).with_blob("registers", words(b)),
+            register_words("cps-a", a),
+            register_words("cps-b", b),
             ChipSnapshot::new("ym2151", Vec::new())
                 .with_blob("registers", self.sound.ym.registers().to_vec()),
             ChipSnapshot::new("okim6295", Vec::new())
                 .with_blob("status", vec![self.sound.oki.status()]),
+        ]
+    }
+}
+
+/// The CPS2 games keep their settings in the EEPROM, set in the test menu; the board has no DIP switches.
+const fn cps2_info(pixel_aspect: (u16, u16)) -> BoardInfo {
+    BoardInfo {
+        clock_hz: capcom_cps2::MASTER_HZ / capcom_cps2::CLOCK,
+        // both are multiples of 8
+        frame_rate: (
+            (capcom_cps2::MASTER_HZ / 8) as u32,
+            (capcom_cps2::FRAME / 8) as u32,
+        ),
+        pixel_aspect,
+        audio_rate: capcom_cps2::RATE,
+        audio_channels: 2,
+        dips: &[("service", 0, 0x01, &[("off", 0), ("on", 1)])],
+        default_dips: [0; 4],
+        main_bits: 24,
+    }
+}
+
+static INFO_CPS2: BoardInfo = cps2_info((7, 9));
+static INFO_CPS2_VERTICAL: BoardInfo = cps2_info((9, 7));
+
+impl Board for Cps2 {
+    fn info(&self) -> &'static BoardInfo {
+        if self.cabinet().vertical {
+            &INFO_CPS2_VERTICAL
+        } else {
+            &INFO_CPS2
+        }
+    }
+    fn step(&mut self) -> (u32, bool) {
+        Cps2::step(self)
+    }
+    fn set_dips(&mut self, banks: Banks) {
+        self.set_test_switch(banks[0] & 1 != 0);
+    }
+    fn set_key(&mut self, key: &str, down: bool) -> bool {
+        Cps2::set_key(self, key, down)
+    }
+    fn render_rgb(&self) -> (u32, u32, Vec<u8>) {
+        Cps2::render_rgb(self)
+    }
+    fn drain_audio(&mut self) -> Vec<f32> {
+        Cps2::drain_audio(self)
+    }
+    fn save_state(&self) -> Vec<u8> {
+        Cps2::save_state(self)
+    }
+    fn load_state(&mut self, bytes: &[u8]) -> Result<(), String> {
+        Cps2::load_state(self, bytes)
+    }
+    fn pc(&self) -> u64 {
+        u64::from(self.cpu.pc)
+    }
+    fn peek(&self, address: u64) -> u8 {
+        Cps2::peek(self, address as u32)
+    }
+    #[cfg(feature = "debug")]
+    fn set_register(&mut self, name: &str, value: u64) -> Result<(), String> {
+        let word = [0, 2].map(|i| {
+            let at = (value as u32).wrapping_add(i) & 0xFF_FFFF;
+            u16::from_be_bytes([self.peek_program(at), self.peek_program(at | 1)])
+        });
+        m68000_set_register(&mut self.cpu, name, value, word)
+    }
+    #[cfg(feature = "debug")]
+    fn poke(&mut self, address: u64, value: u8) -> bool {
+        u32::try_from(address).is_ok_and(|a| Cps2::poke(self, a, value))
+    }
+    fn audio_peek(&self, address: u64) -> u8 {
+        Cps2::audio_peek(self, address as u16)
+    }
+    /// The EEPROM's words, low byte first.
+    fn nvram(&self) -> Option<Vec<u8>> {
+        let cells = self.eeprom().cells();
+        Some(cells.iter().flat_map(|w| w.to_le_bytes()).collect())
+    }
+    fn set_nvram(&mut self, bytes: &[u8]) -> bool {
+        let (words, rest) = bytes.as_chunks::<2>();
+        let cells: Vec<u16> = words.iter().map(|&w| u16::from_le_bytes(w)).collect();
+        rest.is_empty() && self.eeprom_mut().restore(&cells)
+    }
+    fn clone_board(&self) -> Box<dyn Board> {
+        Box::new(self.clone())
+    }
+    #[cfg(feature = "debug")]
+    fn main_registers(&self) -> RegisterSnapshot {
+        m68000_registers(&self.cpu)
+    }
+    #[cfg(feature = "debug")]
+    fn sound_registers(&self) -> RegisterSnapshot {
+        z80_registers(&self.audio_cpu)
+    }
+    /// The program is shown decrypted; memory reads show the ROM as data accesses see it.
+    #[cfg(feature = "debug")]
+    fn main_instruction(&self, address: u64) -> DisassemblyLine {
+        m68000_instruction(|a| self.peek_program(a), address)
+    }
+    #[cfg(feature = "debug")]
+    fn chips(&self) -> Vec<ChipSnapshot> {
+        let (a, b, output) = self.video_registers();
+        vec![
+            register_words("cps-a", a),
+            register_words("cps-b", b),
+            register_words("objects", output),
+            register_words("eeprom", self.eeprom().cells()),
         ]
     }
 }

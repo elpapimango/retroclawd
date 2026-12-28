@@ -13,6 +13,7 @@ atari-8bit = { path = "../../machines/atari/crates/machines/atari-8bit" }
 atari-lynx = { path = "../../machines/atari/crates/machines/atari-lynx" }
 capcom-1942 = { path = "../../machines/arcade/crates/boards/capcom-1942" }
 capcom-cps1 = { path = "../../machines/arcade/crates/boards/capcom-cps1" }
+capcom-cps2 = { path = "../../machines/arcade/crates/boards/capcom-cps2" }
 amiga = { path = "../../machines/amiga/crates/machines/amiga" }
 genesis = { path = "../../machines/sega/crates/machines/genesis" }
 machine = { package = "rc-machine", version = "0.1" }

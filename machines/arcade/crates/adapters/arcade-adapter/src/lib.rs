@@ -2,6 +2,7 @@
 //! (`arcade-set`) and names its board.
 #![forbid(unsafe_code)]
 
+use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
 #[cfg(feature = "debug")]
@@ -55,6 +56,29 @@ struct InstanceRecord {
     regions: std::sync::Arc<Regions>,
     dips: Banks,
     breakpoints: Vec<u64>,
+    /// Where the board's settings memory is kept, and what the file holds.
+    nvram: Option<(PathBuf, Vec<u8>)>,
+}
+
+impl Drop for InstanceRecord {
+    /// Writes the settings memory to its file when the game changed it (to a temporary file, then renamed).
+    fn drop(&mut self) {
+        let (Some((path, saved)), Some(now)) = (&self.nvram, self.machine.nvram()) else {
+            return;
+        };
+        if now == *saved {
+            return;
+        }
+        let part = path.with_extension("nv.part");
+        let written = path
+            .parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .and_then(|()| std::fs::write(&part, now))
+            .and_then(|()| std::fs::rename(&part, path));
+        if let Err(e) = written {
+            eprintln!("arcade: could not save {}: {e}", path.display());
+        }
+    }
 }
 
 /// What a state starts with: it goes back only into the game it was saved from.
@@ -72,7 +96,33 @@ impl InstanceRecord {
             regions: std::sync::Arc::new(regions),
             dips,
             breakpoints: Vec::new(),
+            nvram: None,
         })
+    }
+
+    /// Reads the settings memory from the file `option` names and keeps it there from now on; "none" keeps it in memory
+    /// only. A board without such a memory takes no notice.
+    fn keep_nvram(&mut self, option: Option<String>) -> Result<(), String> {
+        let path = option.unwrap_or_else(|| format!("saves/arcade-{}.nv", self.game.name));
+        let Some(blank) = self.machine.nvram().filter(|_| path != "none") else {
+            return Ok(());
+        };
+        let path = PathBuf::from(path);
+        let fail = |e: &dyn std::fmt::Display| format!("option \"nvram\": {}: {e}", path.display());
+        let saved = match std::fs::read(&path) {
+            Ok(bytes) if self.machine.set_nvram(&bytes) => bytes,
+            Ok(bytes) => {
+                return Err(fail(&format!(
+                    "{} bytes, the board keeps {}",
+                    bytes.len(),
+                    blank.len()
+                )));
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => blank,
+            Err(e) => return Err(fail(&e)),
+        };
+        self.nvram = Some((path, saved));
+        Ok(())
     }
 
     /// The game's name and the checksums of its files.
@@ -138,7 +188,7 @@ fn lock() -> Result<std::sync::MutexGuard<'static, AdapterState>, String> {
 }
 
 /// The cabinet's controls and the host keys that press them unbound: the same as the Neo Geo's.
-const KEYS: [(&str, &[&str]); 25] = [
+const KEYS: [(&str, &[&str]); 34] = [
     ("Joy1Up", &["up", "arrowup"]),
     ("Joy1Down", &["down", "arrowdown"]),
     ("Joy1Left", &["left", "arrowleft"]),
@@ -164,6 +214,16 @@ const KEYS: [(&str, &[&str]); 25] = [
     ("Joy2E", &["k", "keyk"]),
     ("Joy2F", &["l", "keyl"]),
     ("Start2", &["2", "digit2"]),
+    // a third player has a pad: the keyboard is used up
+    ("Joy3Up", &[]),
+    ("Joy3Down", &[]),
+    ("Joy3Left", &[]),
+    ("Joy3Right", &[]),
+    ("Joy3A", &[]),
+    ("Joy3B", &[]),
+    ("Joy3C", &[]),
+    ("Start3", &["3", "digit3"]),
+    ("Coin3", &["7", "digit7"]),
 ];
 
 fn key_names() -> Vec<MachineKeyInfo> {
@@ -216,6 +276,11 @@ fn machine_profile() -> MachineProfile {
                 false,
                 "DIP switches as name=value,... (lives, difficulty, coin_a, ...; a wrong name lists the game's switches)",
             ),
+            option(
+                "nvram",
+                false,
+                "File for the settings and scores a board keeps with the power off (default saves/arcade-<game>.nv; none: keep them in memory only)",
+            ),
         ],
         key_names: key_names(),
         cpus: vec![cpu("main", "Z80 or 68000"), cpu("sound", "Z80")],
@@ -229,9 +294,9 @@ fn metadata(record: &InstanceRecord) -> MachineMetadata {
     MachineMetadata {
         machine_id: MACHINE_ID.to_string(),
         model: Some(record.game.title.clone()),
-        frame_rate: (info.clock_hz as u32, info.frame_clocks as u32),
+        frame_rate: info.frame_rate,
         pixel_aspect: info.pixel_aspect,
-        audio_channels: 1,
+        audio_channels: info.audio_channels,
         audio_sample_rate: info.audio_rate,
         ..MachineMetadata::default()
     }
@@ -243,10 +308,12 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     }
     let mut path = None;
     let mut dips = String::new();
+    let mut nvram = None;
     for option in &req.options {
         match (option.key.as_str(), &option.value) {
             ("rom", DebugValue::Text(v)) => path = Some(v.clone()),
             ("dips", DebugValue::Text(v)) => dips.clone_from(v),
+            ("nvram", DebugValue::Text(v)) => nvram = Some(v.clone()),
             ("execution_mode", _) => {}
             (key, _) => return Err(format!("unsupported machine-create option \"{key}\"")),
         }
@@ -258,7 +325,8 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     }
     let bytes = std::fs::read(&path).map_err(|e| fail(&e))?;
     let set = arcade_set::load(&bytes).map_err(|e| fail(&e))?;
-    let record = InstanceRecord::new(set.game, set.regions, &dips)?;
+    let mut record = InstanceRecord::new(set.game, set.regions, &dips)?;
+    record.keep_nvram(nvram)?;
     let metadata = metadata(&record);
     Ok(MachineCreateResponse {
         instance: lock()?.insert(record),
@@ -423,6 +491,9 @@ fn handle_machine_command(
         MachineCommand::Reset => {
             let mut fresh = boards::build(record.game, &record.regions)?;
             fresh.set_dips(record.dips);
+            if let Some(kept) = record.machine.nvram() {
+                fresh.set_nvram(&kept);
+            }
             record.machine = fresh;
             Ok(MachineResponse::Ack)
         }
@@ -474,7 +545,7 @@ fn handle_machine_command(
             Ok(MachineResponse::Frame { width, height, rgb })
         }
         MachineCommand::DrainAudio => Ok(MachineResponse::AudioPcm {
-            channels: 1,
+            channels: record.machine.info().audio_channels,
             sample_rate: record.machine.info().audio_rate,
             samples: record.machine.drain_audio(),
         }),
@@ -563,6 +634,8 @@ fn clone_instance(
         regions: r.regions.clone(),
         dips: r.dips,
         breakpoints: r.breakpoints.clone(),
+        // the copy must not write the file
+        nvram: None,
     };
     Some(Ok(state.insert(copy)))
 }
@@ -627,6 +700,20 @@ mod tests {
         .into_iter()
         .map(|(n, len)| (n.to_string(), vec![0u8; len]))
         .collect()
+    }
+
+    /// Blank ROMs and the key of a board without encryption.
+    fn cps2(name: &str) -> InstanceRecord {
+        let regions = [
+            ("maincpu", 0x400000, 0),
+            ("audiocpu", 0x50000, 0),
+            ("gfx", 0x200000, 0),
+            ("qsound", 0x10000, 0),
+            ("key", 0x14, 0xFF),
+            ("dsp", 0x6000, 0),
+        ];
+        let regions = regions.map(|(n, len, fill)| (n.to_string(), vec![fill; len]));
+        InstanceRecord::new(game(name), regions.into_iter().collect(), "").unwrap()
     }
 
     fn dips_1942(text: &str) -> Result<Banks, String> {
@@ -744,6 +831,52 @@ mod tests {
     }
 
     #[test]
+    fn a_cps2_state_round_trip_continues_identically_and_stays_with_its_game() {
+        let mut a = cps2("sfa3");
+        for _ in 0..50_000 {
+            a.machine.step();
+        }
+        let state = a.save();
+        let mut b = cps2("sfa3");
+        b.load(&state).unwrap();
+        for _ in 0..50_000 {
+            a.machine.step();
+            b.machine.step();
+        }
+        assert_eq!(a.save(), b.save());
+        assert!(cps2("sfa2").load(&state).is_err());
+        assert!(cps2("sfa3").load(&state[..state.len() - 1]).is_err());
+    }
+
+    #[test]
+    fn the_settings_memory_is_kept_in_its_file() {
+        let folder = std::env::temp_dir().join(format!("arcade-nvram-{}", std::process::id()));
+        let path = folder.join("game.nv");
+        let option = || Some(path.to_str().unwrap().to_string());
+        let mut game = cps2("19xx");
+        game.keep_nvram(option()).unwrap();
+        drop(game);
+        assert!(!path.exists(), "nothing changed, nothing to write");
+
+        let mut game = cps2("19xx");
+        game.keep_nvram(option()).unwrap();
+        let mut settings = game.machine.nvram().unwrap();
+        settings[3] ^= 0x5A;
+        assert!(game.machine.set_nvram(&settings));
+        handle_machine_command(&mut game, MachineCommand::Reset).unwrap();
+        drop(game);
+        assert_eq!(std::fs::read(&path).unwrap(), settings);
+
+        let mut again = cps2("19xx");
+        again.keep_nvram(option()).unwrap();
+        assert_eq!(again.machine.nvram().unwrap(), settings);
+        std::fs::write(&path, [1, 2, 3]).unwrap();
+        assert!(cps2("19xx").keep_nvram(option()).is_err());
+        drop(again);
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
     fn a_state_round_trip_continues_identically() {
         let mut a = record("1942");
         for _ in 0..5000 {
@@ -782,7 +915,7 @@ mod tests {
 
     #[cfg(feature = "debug")]
     #[test]
-    fn a_debugger_writes_registers_and_memory_on_both_boards() {
+    fn a_debugger_writes_registers_and_memory_on_every_board() {
         let value = |r: &mut InstanceRecord, name: &str| {
             let registers = r.machine.main_registers().registers;
             registers.iter().find(|f| f.name == name).unwrap().value
@@ -809,6 +942,7 @@ mod tests {
         for (mut r, ram, register, byte) in [
             (record("1942"), 0xE000, "HL", 0x34),
             (willow, 0xFF_0001, "d3", 0x34),
+            (cps2("avsp"), 0xFF_0001, "d3", 0x34),
         ] {
             handle_machine_command(&mut r, MachineCommand::SetPc { address: 0x100 }).unwrap();
             assert_eq!(r.machine.pc(), 0x100);

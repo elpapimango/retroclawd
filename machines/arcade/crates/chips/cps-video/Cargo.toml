@@ -1,0 +1,10 @@
+[package]
+name = "cps-video"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "Capcom's CPS-A and CPS-B video chips: registers, video RAM, palette and the three tile layers"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }

@@ -1,0 +1,353 @@
+# Fixed input for the arcade bench (RetroPad names): a coin, start, then flying in a square and firing (b), a bomb (a) in each round.
+700 select
+706
+760 start
+766
+900 right,b
+908 right
+914 right,b
+922
+930 up,b
+938 up
+944 up,b
+952
+960 left,b
+968 left
+974 left,b
+982
+990 down,b
+998 down
+1004 down,a
+1012
+1020 right,b
+1028 right
+1034 right,b
+1042
+1050 up,b
+1058 up
+1064 up,b
+1072
+1080 left,b
+1088 left
+1094 left,b
+1102
+1110 down,b
+1118 down
+1124 down,a
+1132
+1140 right,b
+1148 right
+1154 right,b
+1162
+1170 up,b
+1178 up
+1184 up,b
+1192
+1200 left,b
+1208 left
+1214 left,b
+1222
+1230 down,b
+1238 down
+1244 down,a
+1252
+1260 right,b
+1268 right
+1274 right,b
+1282
+1290 up,b
+1298 up
+1304 up,b
+1312
+1320 left,b
+1328 left
+1334 left,b
+1342
+1350 down,b
+1358 down
+1364 down,a
+1372
+1380 right,b
+1388 right
+1394 right,b
+1402
+1410 up,b
+1418 up
+1424 up,b
+1432
+1440 left,b
+1448 left
+1454 left,b
+1462
+1470 down,b
+1478 down
+1484 down,a
+1492
+1500 right,b
+1508 right
+1514 right,b
+1522
+1530 up,b
+1538 up
+1544 up,b
+1552
+1560 left,b
+1568 left
+1574 left,b
+1582
+1590 down,b
+1598 down
+1604 down,a
+1612
+1620 right,b
+1628 right
+1634 right,b
+1642
+1650 up,b
+1658 up
+1664 up,b
+1672
+1680 left,b
+1688 left
+1694 left,b
+1702
+1710 down,b
+1718 down
+1724 down,a
+1732
+1740 right,b
+1748 right
+1754 right,b
+1762
+1770 up,b
+1778 up
+1784 up,b
+1792
+1800 left,b
+1808 left
+1814 left,b
+1822
+1830 down,b
+1838 down
+1844 down,a
+1852
+1860 right,b
+1868 right
+1874 right,b
+1882
+1890 up,b
+1898 up
+1904 up,b
+1912
+1920 left,b
+1928 left
+1934 left,b
+1942
+1950 down,b
+1958 down
+1964 down,a
+1972
+1980 right,b
+1988 right
+1994 right,b
+2002
+2010 up,b
+2018 up
+2024 up,b
+2032
+2040 left,b
+2048 left
+2054 left,b
+2062
+2070 down,b
+2078 down
+2084 down,a
+2092
+2100 right,b
+2108 right
+2114 right,b
+2122
+2130 up,b
+2138 up
+2144 up,b
+2152
+2160 left,b
+2168 left
+2174 left,b
+2182
+2190 down,b
+2198 down
+2204 down,a
+2212
+2220 right,b
+2228 right
+2234 right,b
+2242
+2250 up,b
+2258 up
+2264 up,b
+2272
+2280 left,b
+2288 left
+2294 left,b
+2302
+2310 down,b
+2318 down
+2324 down,a
+2332
+2340 right,b
+2348 right
+2354 right,b
+2362
+2370 up,b
+2378 up
+2384 up,b
+2392
+2400 left,b
+2408 left
+2414 left,b
+2422
+2430 down,b
+2438 down
+2444 down,a
+2452
+2460 right,b
+2468 right
+2474 right,b
+2482
+2490 up,b
+2498 up
+2504 up,b
+2512
+2520 left,b
+2528 left
+2534 left,b
+2542
+2550 down,b
+2558 down
+2564 down,a
+2572
+2580 right,b
+2588 right
+2594 right,b
+2602
+2610 up,b
+2618 up
+2624 up,b
+2632
+2640 left,b
+2648 left
+2654 left,b
+2662
+2670 down,b
+2678 down
+2684 down,a
+2692
+2700 right,b
+2708 right
+2714 right,b
+2722
+2730 up,b
+2738 up
+2744 up,b
+2752
+2760 left,b
+2768 left
+2774 left,b
+2782
+2790 down,b
+2798 down
+2804 down,a
+2812
+2820 right,b
+2828 right
+2834 right,b
+2842
+2850 up,b
+2858 up
+2864 up,b
+2872
+2880 left,b
+2888 left
+2894 left,b
+2902
+2910 down,b
+2918 down
+2924 down,a
+2932
+2940 right,b
+2948 right
+2954 right,b
+2962
+2970 up,b
+2978 up
+2984 up,b
+2992
+3000 left,b
+3008 left
+3014 left,b
+3022
+3030 down,b
+3038 down
+3044 down,a
+3052
+3060 right,b
+3068 right
+3074 right,b
+3082
+3090 up,b
+3098 up
+3104 up,b
+3112
+3120 left,b
+3128 left
+3134 left,b
+3142
+3150 down,b
+3158 down
+3164 down,a
+3172
+3180 right,b
+3188 right
+3194 right,b
+3202
+3210 up,b
+3218 up
+3224 up,b
+3232
+3240 left,b
+3248 left
+3254 left,b
+3262
+3270 down,b
+3278 down
+3284 down,a
+3292
+3300 right,b
+3308 right
+3314 right,b
+3322
+3330 up,b
+3338 up
+3344 up,b
+3352
+3360 left,b
+3368 left
+3374 left,b
+3382
+3390 down,b
+3398 down
+3404 down,a
+3412
+3420 right,b
+3428 right
+3434 right,b
+3442
+3450 up,b
+3458 up
+3464 up,b
+3472
+3480 left,b
+3488 left
+3494 left,b
+3502

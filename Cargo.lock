@@ -352,6 +352,7 @@ dependencies = [
  "build-info",
  "capcom-1942",
  "capcom-cps1",
+ "capcom-cps2",
  "rc-m68k",
  "rc-z80",
 ]
@@ -2375,12 +2376,30 @@ name = "capcom-cps1"
 version = "0.1.0"
 dependencies = [
  "bincode",
+ "cps-video",
+ "m68000-irq",
  "okim6295",
  "rc-m68k",
  "rc-machine",
  "rc-z80",
  "serde",
  "ym2151",
+]
+
+[[package]]
+name = "capcom-cps2"
+version = "0.1.0"
+dependencies = [
+ "bincode",
+ "cps-video",
+ "cps2-crypt",
+ "eeprom-93c46",
+ "m68000-irq",
+ "qsound",
+ "rc-m68k",
+ "rc-machine",
+ "rc-z80",
+ "serde",
 ]
 
 [[package]]
@@ -2746,6 +2765,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "cps-video"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "cps2-crypt"
+version = "0.1.0"
+
+[[package]]
 name = "cpu-65sc02"
 version = "0.1.0"
 dependencies = [
@@ -3013,6 +3043,13 @@ dependencies = [
  "rc-d71",
  "rc-d81",
  "rc-machine",
+ "serde",
+]
+
+[[package]]
+name = "eeprom-93c46"
+version = "0.1.0"
+dependencies = [
  "serde",
 ]
 
@@ -4292,6 +4329,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20067898f0c218545f6e00c366a15d9e266ef4214de13dd68923f4d57a62ce9f"
 
 [[package]]
+name = "m68000-irq"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "mach2"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5442,6 +5486,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9d5207175643fe365c695fd1305b42d6092df342c55a9e9468fed7f65b6ad54f"
 
 [[package]]
+name = "qsound"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "quick-xml"
 version = "0.41.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5904,6 +5955,7 @@ dependencies = [
  "atari-lynx",
  "capcom-1942",
  "capcom-cps1",
+ "capcom-cps2",
  "genesis",
  "nes",
  "rc-machine",

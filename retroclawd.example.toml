@@ -644,6 +644,7 @@ west = "Joy2Fire3"
 
 [machines.arcade]
 # dips =  # text
+# nvram =  # text
 # rom =  # text
 
 [machines.arcade.hotkeys]
@@ -709,6 +710,22 @@ stick_right = "Joy2Right"
 stick_up = "Joy2Up"
 up = "Joy2Up"
 west = "Joy2A"
+
+[machines.arcade.pads.3]
+down = "Joy3Down"
+east = "Joy3B"
+left = "Joy3Left"
+north = "Joy3C"
+right = "Joy3Right"
+select = "Coin3"
+south = "Joy3A"
+start = "Start3"
+stick_down = "Joy3Down"
+stick_left = "Joy3Left"
+stick_right = "Joy3Right"
+stick_up = "Joy3Up"
+up = "Joy3Up"
+west = "Joy3A"
 
 [machines.atari-130xe]
 # execution_mode =  # fast | accurate

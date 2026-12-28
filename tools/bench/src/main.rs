@@ -274,7 +274,7 @@ fn main() {
         "sms" | "gg" | "32x" => 59.9227,
         "x68000" | "x68030" => 55.46,
         "cd32" => 7_093_790.0 / 142_102.0,
-        // Willow's board; a 1942 set takes its own below
+        // the CPS1's; the other boards take their own below
         "arcade" => capcom_cps1::MASTER_HZ as f64 / capcom_cps1::FRAME_CLOCKS as f64,
         _ => 60.0988,
     };
@@ -446,6 +446,18 @@ fn main() {
             if set.game.board == "capcom-1942" {
                 let mut m = capcom_1942::Capcom1942::new(&set.regions).unwrap_or_else(|e| fail(e));
                 hz = capcom_1942::MASTER_HZ as f64 / capcom_1942::FRAME_CLOCKS as f64;
+                arcade(frames, &script, &mut times, |keys| {
+                    for (key, down) in keys {
+                        m.set_key(key, down);
+                    }
+                    while !m.step().1 {}
+                    std::hint::black_box(m.render_rgb());
+                    m.drain_audio();
+                });
+            } else if set.game.board == "capcom-cps2" {
+                let mut m = capcom_cps2::Cps2::new(&set.game.name, &set.regions)
+                    .unwrap_or_else(|e| fail(e));
+                hz = capcom_cps2::MASTER_HZ as f64 / capcom_cps2::FRAME as f64;
                 arcade(frames, &script, &mut times, |keys| {
                     for (key, down) in keys {
                         m.set_key(key, down);

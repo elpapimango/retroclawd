@@ -107,3 +107,135 @@ files = { rom = "arcade/software/sf2hf.zip" }
 golden = "arcade/S1-sf2hf-3600.png"
 golden_sha256 = "64e9597e0f5affc04abef87ce7397729877b3627295ac209255f3b90fa7710d4"
 compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 599
+[[scenario]]
+id = "S1-19xx-600"
+kind = "screen"
+frames = 600
+args = ["--nvram", "none"]
+files = { rom = "arcade/software/19xx.zip" }
+golden = "arcade/S1-19xx-600.png"
+golden_sha256 = "e11e97d1f3a5ae2aeddd569fb1de57c392ca1475afa91c91868acb6d419b0ad9"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 3598
+[[scenario]]
+id = "S1-19xx-3600"
+kind = "screen"
+frames = 3600
+args = ["--nvram", "none"]
+files = { rom = "arcade/software/19xx.zip" }
+golden = "arcade/S1-19xx-3600.png"
+golden_sha256 = "82a9c13abbf877195456995b9574a89db633848872a416056a1f1e2737de5eb9"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 598
+[[scenario]]
+id = "S1-gigawing-600"
+kind = "screen"
+frames = 600
+args = ["--nvram", "none"]
+files = { rom = "arcade/software/gigawing.zip" }
+golden = "arcade/S1-gigawing-600.png"
+golden_sha256 = "bf52d2fba35461cfa3f9d5eafdd32039b07472c61663c6a9ad739c3420a56125"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 3599
+[[scenario]]
+id = "S1-gigawing-3600"
+kind = "screen"
+frames = 3600
+args = ["--nvram", "none"]
+files = { rom = "arcade/software/gigawing.zip" }
+golden = "arcade/S1-gigawing-3600.png"
+golden_sha256 = "4a4eb613712af8b201bab1c0b36b4d768b674795d08fcd147360411350b066c9"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 598
+[[scenario]]
+id = "S1-sfa2-600"
+kind = "screen"
+frames = 600
+args = ["--nvram", "none"]
+files = { rom = "arcade/software/sfa2.zip" }
+golden = "arcade/S1-sfa2-600.png"
+golden_sha256 = "c30380840c5da854c6d822f4602b254cc8965ba38c1afdb639774446651e5c8b"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 3599
+[[scenario]]
+id = "S1-sfa2-3600"
+kind = "screen"
+frames = 3600
+args = ["--nvram", "none"]
+files = { rom = "arcade/software/sfa2.zip" }
+golden = "arcade/S1-sfa2-3600.png"
+golden_sha256 = "5d400bec35bf6bc228da648cea22bb8d4ad741a012c4306fa67eb6998351521f"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 598
+[[scenario]]
+id = "S1-sfa3-600"
+kind = "screen"
+frames = 600
+args = ["--nvram", "none"]
+files = { rom = "arcade/software/sfa3.zip" }
+golden = "arcade/S1-sfa3-600.png"
+golden_sha256 = "8201d54c8c87167bbb67cf53b3af936607f681b900ab4f243d03457f1ed7882a"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 3599
+[[scenario]]
+id = "S1-sfa3-3600"
+kind = "screen"
+frames = 3600
+args = ["--nvram", "none"]
+files = { rom = "arcade/software/sfa3.zip" }
+golden = "arcade/S1-sfa3-3600.png"
+golden_sha256 = "f3f20dd117f4a19bfe72e56eb606d548a9a94fad5e926dcae1426b414fd29015"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 598
+[[scenario]]
+id = "S1-1944-600"
+kind = "screen"
+frames = 600
+args = ["--nvram", "none"]
+files = { rom = "arcade/software/1944.zip" }
+golden = "arcade/S1-1944-600.png"
+golden_sha256 = "bdf7e09f1b0bda0816a0c9567419ab46fc34ccd0f3f0c5108b6d8c2d256064fe"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 3599
+[[scenario]]
+id = "S1-1944-3600"
+kind = "screen"
+frames = 3600
+args = ["--nvram", "none"]
+files = { rom = "arcade/software/1944.zip" }
+golden = "arcade/S1-1944-3600.png"
+golden_sha256 = "bbf7a57fd1989b02c247adaf24c22d82d57ca3e020e34173f7d5a13dbb0aafe4"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 598
+[[scenario]]
+id = "S1-avsp-600"
+kind = "screen"
+frames = 600
+args = ["--nvram", "none"]
+files = { rom = "arcade/software/avsp.zip" }
+golden = "arcade/S1-avsp-600.png"
+golden_sha256 = "8dfd56e727d4fe3ad6019a5525cb3563217bc2bd3f8a5f4ef66b0982a4d3c7c8"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 3598
+[[scenario]]
+id = "S1-avsp-3600"
+kind = "screen"
+frames = 3600
+args = ["--nvram", "none"]
+files = { rom = "arcade/software/avsp.zip" }
+golden = "arcade/S1-avsp-3600.png"
+golden_sha256 = "9191598cbd2bc2fd916af161b4cf71d080a0ae25c665a776831eed8c1c3674f6"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }

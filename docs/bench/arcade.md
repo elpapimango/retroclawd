@@ -12,6 +12,30 @@ pacing, no audio device.
 | Input | `tools/bench/scripts/willow-play.txt` (coin, start, walking right with attacks and jumps) |
 | Frames | 3600 (about 60 s of emulated time); ours: 12 runs, each frame's least time (`--frame-times`) |
 
+## Capcom CPS2 (2026-12-27, issue #287)
+
+3600 frames of each game's play script (`tools/bench/scripts/<game>-play.txt`: coin, start, play from frame 900), five rounds
+with ours and MAME in turns; medians, range in brackets. MAME 0.289 `-bench 60` with the same input by a Lua script: no
+window and no sound output. Ours: every frame drawn and copied out, every sample made and drained. Branch `arcade-287-cps2`.
+
+| Game | Ours | ms a frame | MAME | Ours / MAME | Peak heap |
+|---|---|---|---|---|---|
+| `19xx` | 21.7x (20.5-22.0) | 0.77 | 18.9x (18.1-19.2) | 1.15 | 126 MB |
+| `gigawing` | 23.5x (22.4-24.1) | 0.71 | 19.0x (18.2-19.1) | 1.24 | 139 MB |
+| `sfa2` | 26.4x (25.9-26.5) | 0.64 | 20.0x (18.2-20.3) | 1.32 | 144 MB |
+| `sfa3` | 25.5x (25.0-25.8) | 0.66 | 19.5x (18.8-20.1) | 1.31 | 234 MB |
+| `1944` | 24.8x (21.3-25.2) | 0.68 | 20.5x (20.0-20.7) | 1.21 | 154 MB |
+| `avsp` | 20.7x (19.8-20.8) | 0.81 | 17.7x (17.0-17.9) | 1.17 | 98 MB |
+
+**Target met: 15-32% faster than MAME in every game.** Slowest frame: 3-4 ms, the first one. FBNeo was not timed.
+
+Two changes after profiling gave 9-18% (three rounds of old and new in turns): the rounds of the Z80's waiting loop that
+change nothing are left out (a test compares with running each one), and stretches of a line without sprites are passed over
+16 pixels at a time. 2400 frames of all six games with their sound are byte-identical before and after.
+
+The tile, sprite and 68000 interrupt code CPS1 now shares with CPS2 left its speed as it was (four games, three rounds, within
+the noise of about 5%).
+
 ## Tile layers kept drawn (2026-12-27, issue #330)
 
 A tile is drawn again only when its map entry changes. 3600 frames of each game's play script, five rounds with old,

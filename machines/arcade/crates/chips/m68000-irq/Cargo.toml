@@ -1,0 +1,10 @@
+[package]
+name = "m68000-irq"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "When a 68000 on an arcade board notices an interrupt request"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }

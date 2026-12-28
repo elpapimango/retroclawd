@@ -7,7 +7,8 @@ silence, so it is compared as it is. The fire sound plays over the music, so wha
 the run with fire and the run without. Levels differ (the board's analogue filters are not modelled): the loudness
 curves are compared by correlation.
 
-A CPS1 game has music all the time: the loudness curve and the pitch of the whole run are compared.
+A CPS1 or CPS2 game has music all the time: the loudness curve and the pitch of the whole run are compared, on CPS2
+for each of its two channels.
 """
 import itertools
 import math
@@ -31,29 +32,34 @@ WINDOW = 960  # 20 ms at 48 kHz
 
 
 # game: the ports of the coin and start, of the buttons, and the frames our input lands after MAME's
-BOARDS = {"1942": (":SYSTEM", ":P1", SHIFT), "willow": (":IN0", ":IN1", SHIFT), "sf2": (":IN0", ":IN1", SHIFT)}
+BOARDS = {"1942": (":SYSTEM", ":P1", SHIFT), "willow": (":IN0", ":IN1", SHIFT), "sf2": (":IN0", ":IN1", SHIFT),
+          "cps2": (":IN2", ":IN0", SHIFT)}
+CPS2 = {"19xx": "Button 1", "1944": "Button 1", "gigawing": "Button 1", "sfa2": "Jab Punch", "sfa3": "Jab Punch",
+        "avsp": "Button 1"}
+button = "P1 Button 1"
 board = BOARDS["1942"]
 
 
 def presses(fire):
     """(frame, down?, our key, MAME port, MAME field)"""
     system, player, _ = board
-    # Street Fighter II names its buttons; a field MAME does not have is never pressed
-    button = "P1 Jab Punch" if board is BOARDS["sf2"] else "P1 Button 1"
     out = [(COIN, "Coin1", system, "Coin 1"), (START, "Start1", system, "1 Player Start")]
     if fire:
         out += [(f, "Joy1A", player, button) for f in FIRE]
     return [(f + d, d == 0, k, port, field) for f, k, port, field in out for d in (0, HOLD)]
 
 
-def run_ours(rcd, rom, out, fire):
+def run_ours(rcd, rom, out, fire, channel=0):
     avi = out / f"ours-{fire}.avi"
     at = []
     for frame, down, key, _, _ in presses(fire):
         at += ["--at", f"{frame + board[2]}:key_{'down' if down else 'up'}={key}"]
-    subprocess.run([rcd, "arcade", "--rom", rom, "--headless", "--frames", str(FRAMES), "--video-out", str(avi), *at],
+    subprocess.run([rcd, "arcade", "--rom", rom, "--nvram", "none", "--headless", "--frames", str(FRAMES), "--video-out", str(avi), *at],
                    check=True, capture_output=True)
     data = avi.read_bytes()
+    # the sound stream's format: its tag, its channels and its rate
+    auds = data.index(b"auds")
+    channels, rate = struct.unpack("<HI", data[data.index(b"strf", auds) + 10:][:6])
     i, pcm = data.find(b"movi") + 4, bytearray()
     while i + 8 <= len(data):
         tag, n = data[i:i + 4], struct.unpack("<I", data[i + 4:i + 8])[0]
@@ -65,10 +71,16 @@ def run_ours(rcd, rom, out, fire):
         if tag[2:] == b"wb":
             pcm += data[i + 8:i + 8 + n]
         i += 8 + n + (n & 1)
-    return array("h", bytes(pcm))
+    pcm = array("h", bytes(pcm))[channel % channels::channels]
+    if rate == 48000:
+        return pcm
+    # a line between each two samples
+    out_len = (len(pcm) - 1) * 48000 // rate
+    at = ((i * rate // 48000, i * rate % 48000) for i in range(out_len))
+    return array("h", (pcm[n] + (pcm[n + 1] - pcm[n]) * part // 48000 for n, part in at))
 
 
-def run_mame(mame, roms, game, out, fire):
+def run_mame(mame, roms, game, out, fire, channel=0):
     lua = out / f"mame-{fire}.lua"
     lua.write_text(
         "local screen = manager.machine.screens[':screen']\n"
@@ -92,7 +104,7 @@ def run_mame(mame, roms, game, out, fire):
     )
     with wave.open(str(wav)) as w:
         assert w.getframerate() == 48000
-        return array("h", w.readframes(w.getnframes()))[:: w.getnchannels()]
+        return array("h", w.readframes(w.getnframes()))[channel % w.getnchannels():: w.getnchannels()]
 
 
 def envelope(pcm, first, last):
@@ -126,27 +138,30 @@ def compare(name, ours, mame, need):
 
 def crossings(pcm, first, last):
     """Upward zero crossings a second in each half second: a pitch that survives a difference of level. Taken below
-    about 1 kHz (a running mean of 1 ms), where the two resamplers' differences above hearing's core do not reach."""
+    about 1 kHz (a running mean of 1 ms), where the two resamplers' differences above hearing's core do not reach. With
+    each its loudness: a silence has no pitch."""
     size = 24000
     out = []
     for i in range(int(first / FPS * 48000), int(last / FPS * 48000) - size, size):
         sums = list(itertools.accumulate(pcm[i:i + size], initial=0))
         w = [(sums[k + 48] - sums[k]) / 48 for k in range(size - 48)]
         m = sum(w) / len(w)
-        out.append(2 * sum(1 for a, b in zip(w, w[1:]) if a <= m < b))
+        loud = math.sqrt(sum((x - m) ** 2 for x in w) / len(w))
+        out.append((2 * sum(1 for a, b in zip(w, w[1:]) if a <= m < b), loud))
     return out
 
 
 def whole(ours, mame) -> bool:
     ok = compare("whole run", envelope(ours, 60, FRAMES - 10), envelope(mame, 60, FRAMES - 10), 0.9)
-    pairs = [(a, b) for a, b in zip(crossings(ours, 60, FRAMES - 10), crossings(mame, 60, FRAMES - 10)) if b > 50]
-    ratio = sorted(a / b for a, b in pairs)[len(pairs) // 2]
+    pairs = [(a, b) for a, b in zip(crossings(ours, 60, FRAMES - 10), crossings(mame, 60, FRAMES - 10))
+             if b[0] > 50 and max(a[1], b[1]) > 10]
+    ratio = sorted(a[0] / b[0] for a, b in pairs)[len(pairs) // 2]
     print(f"pitch: median ratio of zero crossings ours/MAME {ratio:.3f}")
     return ok and 0.95 < ratio < 1.05
 
 
 def main() -> int:
-    global board
+    global board, button
     if len(sys.argv) != 6:
         print(__doc__)
         return 2
@@ -155,8 +170,13 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     rcd = str(Path(rcd).resolve())
     cps1 = not game.startswith("1942")
-    board = BOARDS["1942" if not cps1 else "sf2" if game.startswith("sf2") else "willow"]
+    board = BOARDS["1942" if not cps1 else "cps2" if game in CPS2 else "sf2" if game.startswith("sf2") else "willow"]
+    # some games name their buttons
+    button = "P1 " + (CPS2.get(game) or ("Jab Punch" if game.startswith("sf2") else "Button 1"))
     rom = os.path.join(roms, f"{game}.zip")
+    if game in CPS2:
+        good = [whole(run_ours(rcd, rom, out, 1, c), run_mame(mame, roms, game, out, 1, c)) for c in (0, 1)]
+        return 0 if all(good) else 1
     ours = [run_ours(rcd, rom, out, f) for f in (0, 1)]
     theirs = [run_mame(mame, roms, game, out, f) for f in (0, 1)]
     if cps1:

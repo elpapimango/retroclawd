@@ -4,7 +4,7 @@ Written by `RC_UPDATE=1 cargo test -p arcade-set` from `games/*.toml`; do not ed
 
 | Game | Title | Board | Status | Checked | Note |
 |---|---|---|---|---|---|
-| `1942` | 1942 (Revision B) | capcom-1942 | working | pictures equal MAME 0.289's in attract mode; coin, start and play, flip screen and sound also compared (2026-12-25) | the board's analogue sound filters are not modelled |
+| `1942` | 1942 (Revision B) | capcom-1942 | working | pictures equal MAME 0.289's in attract mode; coin, start and play, flip screen and sound also compared (2026-12-25) | the board's analogue sound filters are not modelled; one attract frame (4000) differs in 212 pixels (#335) |
 | `1942a` | 1942 (Revision A) | capcom-1942 | working | pictures equal MAME 0.289's in attract mode (2026-12-25) | the board's analogue sound filters are not modelled |
 | `1942b` | 1942 (First Version) | capcom-1942 | working | pictures equal MAME 0.289's in attract mode (2026-12-25) | the board's analogue sound filters are not modelled |
 | `1942w` | 1942 (Williams Electronics license) | capcom-1942 | working | pictures equal MAME 0.289's in attract mode (2026-12-25) | the board's analogue sound filters are not modelled |
@@ -68,3 +68,52 @@ Written by `RC_UPDATE=1 cargo test -p arcade-set` from `games/*.toml`; do not ed
 | `sf2hf` | Street Fighter II': Hyper Fighting (World 921209) | capcom-cps1 | working | pictures equal MAME 0.289's in attract mode, in scripted fights with all six buttons (2026-12-27) | the board's analogue sound filters are not modelled |
 | `sf2hfu` | Street Fighter II': Hyper Fighting (USA 921209) | capcom-cps1 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) | the board's analogue sound filters are not modelled |
 | `sf2hfj` | Street Fighter II' Turbo: Hyper Fighting (Japan 921209) | capcom-cps1 | working | pictures equal MAME 0.289's in attract mode, in scripted fights with all six buttons (2026-12-27) | the board's analogue sound filters are not modelled |
+| `19xx` | 19XX: The War Against Destiny (Europe 960104) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode up to frame 9000, coin, start and play with two players, and the test menu; FBNeo's agree within 4 of 255 a channel in attract mode; sound compared (2026-12-27) |  |
+| `19xxu` | 19XX: The War Against Destiny (USA 951207) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `19xxa` | 19XX: The War Against Destiny (Asia 960104) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `19xxar1` | 19XX: The War Against Destiny (Asia 951207) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `19xxj` | 19XX: The War Against Destiny (Japan 960104, yellow case) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `19xxjr1` | 19XX: The War Against Destiny (Japan 951225) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `19xxjr2` | 19XX: The War Against Destiny (Japan 951207) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `19xxh` | 19XX: The War Against Destiny (Hispanic 951218) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `19xxb` | 19XX: The War Against Destiny (Brazil 951218) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `gigawing` | Giga Wing (USA 990222) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode up to frame 9000, coin, start and play with two players, and the test menu; FBNeo's agree within 4 of 255 a channel in attract mode; sound compared (2026-12-27) |  |
+| `gigawingj` | Giga Wing (Japan 990223) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `gigawinga` | Giga Wing (Asia 990222) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `gigawingh` | Giga Wing (Hispanic 990222) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `gigawingb` | Giga Wing (Brazil 990222) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfa2` | Street Fighter Alpha 2 (Europe 960229) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode up to frame 9000, coin, start and play with two players, and the test menu; FBNeo's agree within 4 of 255 a channel in attract mode; sound compared (2026-12-27) |  |
+| `sfa2u` | Street Fighter Alpha 2 (USA 960430) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfa2ur1` | Street Fighter Alpha 2 (USA 960306) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfz2j` | Street Fighter Zero 2 (Japan 960430) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfz2jr1` | Street Fighter Zero 2 (Japan 960227) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfz2a` | Street Fighter Zero 2 (Asia 960227) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfz2b` | Street Fighter Zero 2 (Brazil 960531) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfz2br1` | Street Fighter Zero 2 (Brazil 960304) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfz2h` | Street Fighter Zero 2 (Hispanic 960304) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfz2n` | Street Fighter Zero 2 (Oceania 960229) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfz2al` | Street Fighter Zero 2 Alpha (Asia 960826) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfz2alr1` | Street Fighter Zero 2 Alpha (Asia 960805) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfz2alj` | Street Fighter Zero 2 Alpha (Japan 960805) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfz2alh` | Street Fighter Zero 2 Alpha (Hispanic 960813) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfz2alb` | Street Fighter Zero 2 Alpha (Brazil 960813) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfa3` | Street Fighter Alpha 3 (Europe 980904) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode up to frame 9000, coin, start and play with two players, and the test menu; FBNeo's agree within 4 of 255 a channel in attract mode; sound compared (2026-12-27) |  |
+| `sfa3u` | Street Fighter Alpha 3 (USA 980904) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfa3ur1` | Street Fighter Alpha 3 (USA 980629) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfa3us` | Street Fighter Alpha 3 (USA 980616, SAMPLE Version) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfa3h` | Street Fighter Alpha 3 (Hispanic 980904) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfa3hr1` | Street Fighter Alpha 3 (Hispanic 980629) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfa3b` | Street Fighter Alpha 3 (Brazil 980629) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfz3j` | Street Fighter Zero 3 (Japan 980904) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfz3jr1` | Street Fighter Zero 3 (Japan 980727) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfz3jr2` | Street Fighter Zero 3 (Japan 980629) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfz3a` | Street Fighter Zero 3 (Asia 980904) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `sfz3ar1` | Street Fighter Zero 3 (Asia 980701) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `1944` | 1944: The Loop Master (Europe 000620) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode up to frame 9000, coin, start and play with two players, and the test menu; FBNeo's agree within 4 of 255 a channel in attract mode; sound compared (2026-12-27) |  |
+| `1944j` | 1944: The Loop Master (Japan 000620) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `1944u` | 1944: The Loop Master (USA 000620) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `avsp` | Alien vs. Predator (Europe 940520) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode up to frame 9000, coin, start and play with three players, and the test menu; FBNeo's agree within 4 of 255 a channel in attract mode; sound compared (2026-12-27) |  |
+| `avspu` | Alien vs. Predator (USA 940520) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `avspj` | Alien vs. Predator (Japan 940520) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `avspa` | Alien vs. Predator (Asia 940520) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
+| `avsph` | Alien vs. Predator (Hispanic 940520) | capcom-cps2 | working | pictures equal MAME 0.289's in attract mode (2026-12-27) |  |
