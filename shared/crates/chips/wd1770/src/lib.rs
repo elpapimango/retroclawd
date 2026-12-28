@@ -180,6 +180,8 @@ pub struct Wd1770<F: Floppy> {
     is1772: bool,
     /// An FD179x (or WD279x): no motor line and no spin-up, status bit 7 is "not ready".
     is179x: bool,
+    /// Force Interrupt turns the motor on; configuration, not state.
+    force_interrupt_motor: bool,
     /// Clocks between a Read Sector's last CRC byte and the end of the command (INTRQ); configuration, not state.
     read_end_delay: u64,
 }
@@ -209,6 +211,7 @@ impl<F: Floppy> Wd1770<F> {
             mhz: cpu_mhz.max(1),
             is1772,
             is179x: false,
+            force_interrupt_motor: false,
             read_end_delay: 0,
         }
     }
@@ -223,6 +226,13 @@ impl<F: Floppy> Wd1770<F> {
             is179x: true,
             ..Self::new(floppy, cpu_mhz, false)
         }
+    }
+
+    /// Lets a Force Interrupt turn the motor on, which then stops after its ten idle revolutions. The data sheet does not say
+    /// so, but the ROMs of the MGT disk interfaces count on it (they send `D0` to a stopped drive and wait for index pulses)
+    /// and MAME's WD1772 does it. Off by default: the Atari ST model is matched to Hatari without it.
+    pub fn set_force_interrupt_motor(&mut self, on: bool) {
+        self.force_interrupt_motor = on;
     }
 
     /// The disk passes the index sensor: the motor is on (FD179x: the drive is ready).
@@ -376,6 +386,11 @@ impl<F: Floppy> Wd1770<F> {
         // index" there; P48).
         if (1..=3).contains(&ty) && self.st.status & MO == 0 {
             self.floppy.motor_started(self.st.now - self.st.clk);
+        }
+        if self.force_interrupt_motor && ty == 4 && self.st.status & (MO | BSY) == 0 {
+            self.st.status |= MO;
+            self.floppy.motor_started(self.st.now - self.st.clk);
+            self.floppy.index_count_reset();
         }
         // From the write of a type II or III command the status has that type's meaning: bit 1 is the data request, not
         // the index pulse of the type I status (a DMA reading the request would otherwise take the index hole for data).

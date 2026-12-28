@@ -107,7 +107,12 @@ impl Disk {
         let fdc = match kind {
             DiskInterface::Beta128 => Wd1770::new_179x(Drives::new(4), 7),
             DiskInterface::Didaktik => Wd1770::new_179x(Drives::new(2), 7),
-            DiskInterface::PlusD | DiskInterface::Disciple => Wd1770::new(Drives::new(2), 7, true),
+            DiskInterface::PlusD | DiskInterface::Disciple => {
+                let mut fdc = Wd1770::new(Drives::new(2), 7, true);
+                // The ROM sends a Force Interrupt to a stopped drive and waits for index pulses.
+                fdc.set_force_interrupt_motor(true);
+                fdc
+            }
             DiskInterface::Opus => Wd1770::new(Drives::new(2), 7, false),
         };
         let ram = match kind {

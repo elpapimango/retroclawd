@@ -16,7 +16,7 @@ const LAST_CYLINDER: u8 = 85;
 const SYNC: u16 = 0x1A1;
 
 /// The order of the tracks in an image file.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Order {
     /// Side 0 and side 1 of a cylinder together.
     Cylinders,
@@ -25,7 +25,7 @@ enum Order {
 }
 
 /// How a disk is divided, and the file it came from.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone)]
 pub(crate) struct Image {
     extension: String,
     cylinders: u8,
@@ -109,6 +109,20 @@ impl Image {
             }
             other => return Err(format!("no disk interface takes a .{other} file")),
         };
+        Ok(image)
+    }
+
+    /// An image from its sectors, as a save state has them: an `.scl` is a TR-DOS disk by then.
+    fn from_sectors(extension: &str, data: Vec<u8>) -> Result<Self, String> {
+        let size = data.len();
+        let image = if extension == "scl" {
+            Self::trd("scl", data)?
+        } else {
+            Self::new(extension, &data)?
+        };
+        if image.data.len() != size {
+            return Err("the state holds a disk of an impossible size".to_string());
+        }
         Ok(image)
     }
 
@@ -397,11 +411,19 @@ pub(crate) struct Drives {
     index_count: u32,
 }
 
+/// The geometry follows from the extension and the size, so a state cannot hold an impossible one.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct DiskState {
+    extension: String,
+    data: Vec<u8>,
+    written: BTreeMap<Place, Vec<u16>>,
+}
+
 /// A drive's cylinder, and its disk once something was written to it.
 #[derive(serde::Serialize, serde::Deserialize)]
 struct DriveState {
     cylinder: u8,
-    disk: Option<(Image, BTreeMap<Place, Vec<u16>>)>,
+    disk: Option<DiskState>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -490,9 +512,13 @@ impl Drives {
                     cylinder: d.cylinder,
                     disk: d
                         .image
-                        .clone()
+                        .as_ref()
                         .filter(|_| !d.written.is_empty())
-                        .map(|image| (image, d.written.clone())),
+                        .map(|image| DiskState {
+                            extension: image.extension.clone(),
+                            data: image.data.clone(),
+                            written: d.written.clone(),
+                        }),
                 })
                 .collect(),
             selected: self.selected,
@@ -504,17 +530,20 @@ impl Drives {
     }
 
     pub(crate) fn restore(&mut self, state: DrivesState) -> Result<(), String> {
-        for (image, written) in state.drives.iter().filter_map(|d| d.disk.as_ref()) {
-            let tracks = usize::from(image.cylinders) * usize::from(image.sides);
-            if image.size > 3
-                || image.data.len() != image.track_len() * tracks
-                || written.values().any(|t| t.len() != TRACK_BYTES)
-            {
-                return Err("the state holds a disk of an impossible size".to_string());
-            }
+        // All of it is checked before any of it is used.
+        let mut disks = Vec::new();
+        for drive in state.drives {
+            let disk = match drive.disk {
+                Some(d) if d.written.values().any(|t| t.len() != TRACK_BYTES) => {
+                    return Err("the state holds a track of an impossible length".to_string());
+                }
+                Some(d) => Some((Image::from_sectors(&d.extension, d.data)?, d.written)),
+                None => None,
+            };
+            disks.push((drive.cylinder, disk));
         }
-        for (slot, drive) in self.drives.iter_mut().zip(state.drives) {
-            if let Some((image, written)) = drive.disk {
+        for (slot, (cylinder, disk)) in self.drives.iter_mut().zip(disks) {
+            if let Some((image, written)) = disk {
                 slot.insert(Some(image));
                 slot.written = written;
                 slot.modified = true;
@@ -522,7 +551,7 @@ impl Drives {
                 let image = slot.image.take();
                 slot.insert(image);
             }
-            slot.cylinder = drive.cylinder.min(LAST_CYLINDER);
+            slot.cylinder = cylinder.min(LAST_CYLINDER);
         }
         self.selected = state.selected.filter(|&d| d < self.drives.len());
         self.side = state.side & 1;
@@ -673,6 +702,42 @@ mod tests {
             ("d80", vec![0; 1]),
         ] {
             assert!(Image::new(extension, &bytes).is_err(), "{extension}");
+        }
+    }
+
+    #[test]
+    fn a_state_with_an_impossible_disk_is_refused() {
+        let state = |extension: &str, data: usize, track: usize| DrivesState {
+            drives: vec![DriveState {
+                cylinder: 255,
+                disk: Some(DiskState {
+                    extension: extension.to_string(),
+                    data: vec![0; data],
+                    written: BTreeMap::from([((255, 255), vec![0; track])]),
+                }),
+            }],
+            ..Drives::new(1).state()
+        };
+        for (extension, data, track) in [
+            ("trd", 0, TRACK_BYTES),
+            ("trd", 256, TRACK_BYTES),
+            ("scl", 4096, TRACK_BYTES),
+            ("mgt", 100, TRACK_BYTES),
+            ("xyz", 655_360, TRACK_BYTES),
+            ("trd", 655_360, 1),
+        ] {
+            assert!(
+                Drives::new(1)
+                    .restore(state(extension, data, track))
+                    .is_err()
+            );
+        }
+        for extension in ["trd", "scl"] {
+            let mut drives = Drives::new(1);
+            drives
+                .restore(state(extension, 655_360, TRACK_BYTES))
+                .unwrap();
+            assert!(drives.file(0).is_some());
         }
     }
 }
