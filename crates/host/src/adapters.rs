@@ -83,6 +83,7 @@ impl MachineKind {
 /// arcade board; the GX4000 is the Amstrad's console and stays one wherever the Amstrad family is linked (`rcdh`).
 pub fn machine_kind(id: &str) -> MachineKind {
     match id {
+        "arcade" => MachineKind::Arcade,
         "snk-neo-geo" if cfg!(feature = "variant-arcade") => MachineKind::Arcade,
         "amiga-cd32" | "amstrad-gx4000" | "sega-genesis" | "sega-cd" | "sega-32x"
         | "sega-master-system" | "sega-game-gear" | "sega-sg-1000" | "sega-sc-3000"

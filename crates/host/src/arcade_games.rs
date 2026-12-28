@@ -9,6 +9,12 @@ pub fn names() -> Vec<&'static str> {
         .collect()
 }
 
+/// Every parent game with the names of its clones, in the order of the tables; none in a build without the arcade boards.
+#[cfg(feature = "arcade-boards")]
+pub fn families() -> Vec<(&'static str, Vec<&'static str>)> {
+    arcade_set::families()
+}
+
 /// The game in the zip `source` names (a path or `romm:<id>`), found by checksum as the machine finds it. `None` when
 /// there is no such zip or no known game in it: the machine reports that when it loads it.
 #[cfg(feature = "arcade-boards")]
@@ -34,6 +40,11 @@ pub fn identify(source: &str) -> Option<&'static str> {
 
 #[cfg(not(feature = "arcade-boards"))]
 pub fn names() -> Vec<&'static str> {
+    Vec::new()
+}
+
+#[cfg(not(feature = "arcade-boards"))]
+pub fn families() -> Vec<(&'static str, Vec<&'static str>)> {
     Vec::new()
 }
 

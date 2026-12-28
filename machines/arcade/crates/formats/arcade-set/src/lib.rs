@@ -64,6 +64,9 @@ pub struct Game {
     pub name: String,
     pub title: String,
     pub board: String,
+    /// The game this is a clone of, as MAME names it.
+    #[serde(default)]
+    pub parent: Option<String>,
     pub files: Vec<RomFile>,
 }
 
@@ -141,6 +144,22 @@ pub fn games() -> &'static [Game] {
             .flat_map(|t| toml::from_str::<Table>(t).expect("shipped game table").game)
             .collect()
     })
+}
+
+/// Every parent with the names of its clones, both in the order of the tables.
+pub fn families() -> Vec<(&'static str, Vec<&'static str>)> {
+    games()
+        .iter()
+        .filter(|g| g.parent.is_none())
+        .map(|parent| {
+            let clones = games()
+                .iter()
+                .filter(|g| g.parent.as_ref() == Some(&parent.name))
+                .map(|g| g.name.as_str())
+                .collect();
+            (parent.name.as_str(), clones)
+        })
+        .collect()
 }
 
 /// How well a game is known to run: set by hand in `games/status.toml` after it was checked.
@@ -305,6 +324,7 @@ mod tests {
             name: name.into(),
             title: name.into(),
             board: "test".into(),
+            parent: None,
             files,
         }
     }
