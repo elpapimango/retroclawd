@@ -140,6 +140,32 @@ struct InstanceRecord {
     pending_keys: std::collections::VecDeque<(String, bool)>,
     /// T-states before the next waiting event may play: each is held for a keyboard scan or two, like a typed key.
     key_wait: u32,
+    /// Where the ZX Printer's paper goes when the machine ends.
+    printer_file: Option<std::path::PathBuf>,
+}
+
+/// Writes what the ZX Printer printed, if anything, as a black and white picture.
+fn write_printout(record: &InstanceRecord) -> Result<(), String> {
+    let (Some(path), Some(paper)) = (&record.printer_file, record.machine.printed()) else {
+        return Ok(());
+    };
+    if paper.is_empty() {
+        return Ok(());
+    }
+    let width = zx_spectrum::PRINTER_WIDTH;
+    let write = || -> Result<(), Box<dyn std::error::Error>> {
+        let file = std::io::BufWriter::new(std::fs::File::create(path)?);
+        let mut encoder = png::Encoder::new(file, width as u32, (paper.len() / width) as u32);
+        encoder.set_color(png::ColorType::Grayscale);
+        encoder.set_depth(png::BitDepth::Eight);
+        let dots: Vec<u8> = paper
+            .iter()
+            .map(|&d| if d == 0 { 255 } else { 0 })
+            .collect();
+        encoder.write_header()?.write_image_data(&dots)?;
+        Ok(())
+    };
+    write().map_err(|e| format!("zx_printer \"{}\": {e}", path.display()))
 }
 
 impl AdapterState {
@@ -358,6 +384,52 @@ fn zx_spectrum_options(kind: SpectrumKind) -> Vec<MachineOptionInfo> {
             .to_string(),
     });
     options.push(rom_option("rom_interface1", "The Interface 1's 8 KB ROM"));
+    let choice = |key: &str, values: &[&str], description: &str| MachineOptionInfo {
+        key: key.to_string(),
+        flag: key.replace('_', "-"),
+        short: None,
+        kind: MachineOptionKind::Enum {
+            choices: values.iter().map(|v| (*v).to_string()).collect(),
+        },
+        default: Some(DebugValue::Text("none".to_string())),
+        required: false,
+        description: description.to_string(),
+    };
+    options.push(choice(
+        "multiface",
+        &["none", "1", "128", "3"],
+        "A Romantic Robot Multiface (needs rom_multiface): 1 for the 48K, 128 for the 48K and 128K, 3 for the +2A and +3. The \
+         key InterfaceButton presses its button",
+    ));
+    options.push(rom_option("rom_multiface", "The Multiface's 8 KB ROM"));
+    options.push(choice(
+        "div_interface",
+        &["none", "divide", "divmmc"],
+        "A DivIDE with the drive ide_image or a DivMMC with the card mmc_image (needs rom_div, an ESXDOS ROM). The key \
+         InterfaceButton presses its button",
+    ));
+    options.push(rom_option("rom_div", "The DivIDE's or DivMMC's 8 KB ROM"));
+    options.push(MachineOptionInfo {
+        key: "zx_printer".to_string(),
+        flag: "zx-printer".to_string(),
+        short: None,
+        kind: MachineOptionKind::Text,
+        default: None,
+        required: false,
+        description: "Fit a ZX Printer; what it printed is written to this .png file at the end"
+            .to_string(),
+    });
+    options.push(MachineOptionInfo {
+        key: "overwrite_outputs".to_string(),
+        flag: "overwrite-outputs".to_string(),
+        short: None,
+        kind: MachineOptionKind::Bool,
+        default: Some(DebugValue::Bool(false)),
+        required: false,
+        description:
+            "Let zx_printer replace a file that already exists (otherwise that is an error)"
+                .to_string(),
+    });
     options.push(MachineOptionInfo {
         key: "uspeech".to_string(),
         flag: "uspeech".to_string(),
@@ -675,6 +747,25 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     if option_bool(&req.options, "interface1")?.unwrap_or(false) {
         machine.fit_interface1(device_rom(&req.roms, "interface1", "rom_interface1")?)?;
     }
+    if let Some(name) = option_text(&req.options, "multiface")?.filter(|n| n != "none") {
+        let (_, kind) = zx_spectrum::MultifaceKind::ALL
+            .into_iter()
+            .find(|(candidate, _)| *candidate == name)
+            .ok_or_else(|| format!("unsupported multiface \"{name}\""))?;
+        machine.fit_multiface(kind, device_rom(&req.roms, "multiface", "rom_multiface")?)?;
+    }
+    let printer_file = option_text(&req.options, "zx_printer")?
+        .filter(|p| !p.is_empty())
+        .map(std::path::PathBuf::from);
+    if let Some(path) = &printer_file {
+        if path.exists() && !option_bool(&req.options, "overwrite_outputs")?.unwrap_or(false) {
+            return Err(format!(
+                "zx_printer \"{}\": the file exists (--overwrite-outputs replaces it)",
+                path.display()
+            ));
+        }
+        machine.fit_zx_printer();
+    }
     if option_bool(&req.options, "uspeech")?.unwrap_or(false) {
         machine.fit_uspeech(
             device_rom(&req.roms, "uspeech", "rom_uspeech")?,
@@ -692,11 +783,36 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     }
 
     let read_only = option_bool(&req.options, "storage_read_only")?.unwrap_or(false);
-    if let Some(path) = option_text(&req.options, "ide_image")?.filter(|p| !p.is_empty()) {
-        machine.attach_ide(open_image("ide_image", &path, read_only)?);
+    let image = |key: &str| -> Result<Option<Box<dyn zx_spectrum::storage::BlockStore>>, String> {
+        option_text(&req.options, key)?
+            .filter(|p| !p.is_empty())
+            .map(|path| open_image(key, &path, read_only))
+            .transpose()
+    };
+    let mut ide = image("ide_image")?;
+    let mut mmc = image("mmc_image")?;
+    match option_text(&req.options, "div_interface")?.as_deref() {
+        None | Some("none") => {}
+        Some(name @ ("divide" | "divmmc")) => {
+            let is_mmc = name == "divmmc";
+            let (store, key) = if is_mmc {
+                (mmc.take(), "mmc_image")
+            } else {
+                (ide.take(), "ide_image")
+            };
+            machine.fit_div(
+                is_mmc,
+                device_rom(&req.roms, "div_interface", "rom_div")?,
+                store.ok_or_else(|| format!("div_interface {name} needs {key}"))?,
+            )?;
+        }
+        Some(other) => return Err(format!("unsupported div_interface \"{other}\"")),
     }
-    if let Some(path) = option_text(&req.options, "mmc_image")?.filter(|p| !p.is_empty()) {
-        machine.attach_mmc(open_image("mmc_image", &path, read_only)?);
+    if let Some(store) = ide {
+        machine.attach_ide(store);
+    }
+    if let Some(store) = mmc {
+        machine.attach_mmc(store);
     }
 
     let audio_channels = machine.audio_channels();
@@ -718,6 +834,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
             extended: extended::ExtendedKeys::default(),
             pending_keys: std::collections::VecDeque::new(),
             key_wait: 0,
+            printer_file,
         },
     );
 
@@ -1865,11 +1982,12 @@ fn adapter_destroy_instance(instance: MachineInstanceHandle) -> Result<(), Strin
         let mut state = state()
             .lock()
             .map_err(|_| "adapter state mutex poisoned".to_string())?;
-        if state.instances.remove(&instance).is_some() {
-            Ok(())
-        } else {
-            Err(format!("unknown machine instance handle {instance}"))
-        }
+        let record = state
+            .instances
+            .remove(&instance)
+            .ok_or_else(|| format!("unknown machine instance handle {instance}"))?;
+        drop(state);
+        write_printout(&record)
     })
 }
 

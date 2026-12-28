@@ -5,8 +5,11 @@
 //! Facts and sources are in `machines/sinclair/docs/` (`disk-interface-facts.md`, `expansions.md`).
 
 pub(crate) mod disk;
+pub(crate) mod div;
 mod floppy;
 pub(crate) mod interface1;
+pub(crate) mod multiface;
+pub(crate) mod printer;
 pub(crate) mod uspeech;
 
 use crate::save_state::Parts;
@@ -83,6 +86,11 @@ pub(crate) trait Expansion: Send {
     /// Its sound, -1 to 1.
     fn audio(&self) -> f32 {
         0.0
+    }
+
+    /// What a printer has printed, a byte a dot.
+    fn paper(&self) -> Option<&[u8]> {
+        None
     }
 
     fn save(&self, _parts: &mut Parts) {}

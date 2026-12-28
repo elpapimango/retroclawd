@@ -9030,6 +9030,7 @@ version = "0.1.0"
 dependencies = [
  "adapter-api",
  "build-info",
+ "png",
  "rc-dsk",
  "rc-machine",
  "rc-sna-snapshot",

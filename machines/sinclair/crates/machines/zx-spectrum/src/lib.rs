@@ -2,6 +2,8 @@ mod bus;
 mod expansion;
 pub use bus::LOG_CHIPS;
 pub use expansion::disk::DiskInterface;
+pub use expansion::multiface::MultifaceKind;
+pub use expansion::printer::WIDTH as PRINTER_WIDTH;
 pub mod dac;
 mod ide;
 mod keyboard;
@@ -513,6 +515,35 @@ impl ZxSpectrum {
         let device = expansion::interface1::Interface1::new(rom)?;
         self.bus.fit(Box::new(device));
         Ok(())
+    }
+
+    /// Fits a Multiface with its ROM.
+    pub fn fit_multiface(&mut self, kind: MultifaceKind, rom: Vec<u8>) -> Result<(), String> {
+        let device = expansion::multiface::Multiface::new(kind, rom)?;
+        self.bus.fit(Box::new(device));
+        Ok(())
+    }
+
+    /// Fits a DivMMC (an SD card) or a DivIDE (an IDE drive) with its ROM and the image of the card or drive.
+    pub fn fit_div(
+        &mut self,
+        mmc: bool,
+        rom: Vec<u8>,
+        store: Box<dyn storage::BlockStore>,
+    ) -> Result<(), String> {
+        let device = expansion::div::Div::new(mmc, rom, store)?;
+        self.bus.fit(Box::new(device));
+        Ok(())
+    }
+
+    /// Fits a ZX Printer (port `0xFB`).
+    pub fn fit_zx_printer(&mut self) {
+        self.bus.fit(Box::new(expansion::printer::Printer::new()));
+    }
+
+    /// What the ZX Printer has printed: 256 dots a line, a byte each, 1 for black.
+    pub fn printed(&self) -> Option<&[u8]> {
+        self.bus.expansions().iter().find_map(|d| d.paper())
     }
 
     /// Presses the button of the first device that has one (Multiface, +D, DISCiPLE, Beta 128); false when none has.

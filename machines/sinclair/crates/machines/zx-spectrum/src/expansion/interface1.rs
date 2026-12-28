@@ -1,6 +1,6 @@
 //! The ZX Interface 1 with up to eight Microdrives.
 //!
-//! Facts F1-F8, R1-R8 and V1-V8 in `machines/sinclair/docs/disk-interface-facts.md`; most were read from the ROM. The RS232
+//! Facts F1-F8, R1-R8 and N1-N9 in `machines/sinclair/docs/disk-interface-facts.md`; most were read from the ROM. The RS232
 //! socket and the network have nothing plugged in.
 
 use super::{Expansion, Media};
@@ -9,7 +9,7 @@ use crate::save_state::Parts;
 pub const ROM_SIZE: usize = 8192;
 pub const DRIVES: usize = 8;
 
-/// T-states for one byte under the head (V1).
+/// T-states for one byte under the head (N1).
 const BYTE: u32 = 168;
 /// A slot of the tape with nothing recorded.
 const BLANK: u16 = 0x100;
@@ -18,7 +18,7 @@ const SECTORS: usize = 254;
 const HEADER: usize = 15;
 const RECORD: usize = 528;
 const MDR_SECTOR: usize = HEADER + RECORD;
-/// What the ROM's FORMAT leaves on the tape for each sector (V2): the header, a gap, the record and its filler, a gap.
+/// What the ROM's FORMAT leaves on the tape for each sector (N2): the header, a gap, the record and its filler, a gap.
 const HEADER_GAP: usize = 68;
 const RECORD_AREA: usize = 641;
 const SECTOR_GAP: usize = 42;
@@ -26,7 +26,7 @@ const SECTOR_SLOTS: usize = PREAMBLE.len() + HEADER + HEADER_GAP + RECORD_AREA +
 const LOOP: usize = SECTORS * SECTOR_SLOTS;
 /// A preamble counts when it starts this close to the start of a recording: what an old block leaves in front of a new one.
 const LEAD_IN: usize = 40;
-/// The longest the CPU is held for a byte that does not come. The real one hangs for good (V6).
+/// The longest the CPU is held for a byte that does not come. The real one hangs for good (N6).
 const LONGEST_WAIT: u32 = 400;
 
 // Port 0xEF.
@@ -190,7 +190,7 @@ enum Port {
     Serial,
 }
 
-/// Address lines 3 and 4 choose the port (V5).
+/// Address lines 3 and 4 choose the port (N5).
 fn port_for(port: u16) -> Option<Port> {
     match port & 0x18 {
         0x00 => Some(Port::Data),
@@ -304,7 +304,7 @@ impl Expansion for Interface1 {
         self.stall = 0;
     }
 
-    /// The instruction at the entry points is still the Spectrum's (V4); the `RET` at 0x0700 is the Interface 1's last.
+    /// The instruction at the entry points is still the Spectrum's (N4); the `RET` at 0x0700 is the Interface 1's last.
     fn after_fetch(&mut self, addr: u16) {
         match addr {
             0x0008 | 0x1708 => self.paged = true,

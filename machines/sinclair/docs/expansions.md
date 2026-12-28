@@ -29,3 +29,13 @@ Options `uspeech`, `rom_uspeech` (2 KB), `rom_sp0256` (2 KB). Source of P1-P7: h
 - **Y1 [H]** `melodik`: an AY-3-8910 at the 128K's ports `0xFFFD` and `0xBFFD`. `fuller`: the Fuller Audio Box, `0x3F` selects a register and
   reads it, `0x5F` writes it; its joystick (`0x7F`) is `joystick = fuller`. Source: the World of Spectrum port table.
 - **Y2 [?]** Both chips run at half the CPU clock, like the 128K's. `ay_stereo` applies to them.
+
+## ZX Printer (`zx_printer FILE.png`)
+
+- **Z1 [H]** Port `0xFB`. Write: bit 7 the stylus is on, bit 2 stops the motor, bit 1 slows it. Read: bit 0 the next dot is due, bit 6 low
+  a printer is there, bit 7 the start of a line; a write clears both pulses.
+- **Z2 [H]** 256 dots a line. Sources: Martin Korth's ZX documentation, the World of Spectrum port table.
+- **Z3 [?]** Only the exact low byte `0xFB` answers.
+- **Z4 [?]** A dot takes 250 T-states, twice that at the slow speed; the belt needs another half line to come round. The paper is written as
+  a PNG when the machine ends, and an existing file is refused without `overwrite_outputs`.
+- `LPRINT`, `COPY` and `LLIST` from the 48K ROM print what the screen shows.
