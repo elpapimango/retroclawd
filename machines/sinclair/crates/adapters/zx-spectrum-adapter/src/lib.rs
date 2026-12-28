@@ -347,6 +347,18 @@ fn zx_spectrum_options(kind: SpectrumKind) -> Vec<MachineOptionInfo> {
         "The disk interface's ROM (16 KB for beta128 and didaktik, 8 KB for the others)",
     ));
     options.push(MachineOptionInfo {
+        key: "interface1".to_string(),
+        flag: "interface1".to_string(),
+        short: None,
+        kind: MachineOptionKind::Bool,
+        default: Some(DebugValue::Bool(false)),
+        required: false,
+        description: "Fit a ZX Interface 1 with eight Microdrives (needs rom_interface1; cartridges are .mdr files, an empty \
+                      file is a blank one)"
+            .to_string(),
+    });
+    options.push(rom_option("rom_interface1", "The Interface 1's 8 KB ROM"));
+    options.push(MachineOptionInfo {
         key: "uspeech".to_string(),
         flag: "uspeech".to_string(),
         short: None,
@@ -660,6 +672,9 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
             device_rom(&req.roms, "disk_interface", "rom_disk_interface")?,
         )?;
     }
+    if option_bool(&req.options, "interface1")?.unwrap_or(false) {
+        machine.fit_interface1(device_rom(&req.roms, "interface1", "rom_interface1")?)?;
+    }
     if option_bool(&req.options, "uspeech")?.unwrap_or(false) {
         machine.fit_uspeech(
             device_rom(&req.roms, "uspeech", "rom_uspeech")?,
@@ -894,7 +909,10 @@ fn interface_hint(extension: &str) -> String {
         .iter()
         .find(|(_, kind)| kind.extensions().contains(&extension))
         .map_or_else(
-            || "no interface here takes it".to_string(),
+            || match extension {
+                "mdr" => "--interface1".to_string(),
+                _ => "no interface here takes it".to_string(),
+            },
             |(name, _)| format!("--disk-interface {name}"),
         )
 }

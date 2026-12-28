@@ -508,6 +508,13 @@ impl ZxSpectrum {
         Ok(())
     }
 
+    /// Fits an Interface 1 with its ROM and eight Microdrives.
+    pub fn fit_interface1(&mut self, rom: Vec<u8>) -> Result<(), String> {
+        let device = expansion::interface1::Interface1::new(rom)?;
+        self.bus.fit(Box::new(device));
+        Ok(())
+    }
+
     /// Presses the button of the first device that has one (Multiface, +D, DISCiPLE, Beta 128); false when none has.
     pub fn press_button(&mut self) -> bool {
         self.bus
@@ -1660,11 +1667,19 @@ impl Machine for ZxSpectrum {
         };
 
         if !self.bus.expansions().is_empty() {
+            // A device that held the CPU has already moved its own time on; the others see the wait too.
+            let held: u32 = self
+                .bus
+                .expansions_mut()
+                .iter_mut()
+                .map(|device| {
+                    let own = device.take_stall();
+                    device.tick(cycles);
+                    own
+                })
+                .sum();
+            cycles += held;
             for device in self.bus.expansions_mut() {
-                // A device ticks the time it held the CPU for by itself.
-                let held = device.take_stall();
-                device.tick(cycles);
-                cycles += held;
                 if device.take_nmi() {
                     self.cpu.request_nmi();
                 }

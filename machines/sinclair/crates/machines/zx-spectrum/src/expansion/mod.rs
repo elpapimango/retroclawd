@@ -6,6 +6,7 @@
 
 pub(crate) mod disk;
 mod floppy;
+pub(crate) mod interface1;
 pub(crate) mod uspeech;
 
 use crate::save_state::Parts;
