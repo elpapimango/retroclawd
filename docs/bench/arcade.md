@@ -12,6 +12,25 @@ pacing, no audio device.
 | Input | `tools/bench/scripts/willow-play.txt` (coin, start, walking right with attacks and jumps) |
 | Frames | 3600 (about 60 s of emulated time); ours: 12 runs, each frame's least time (`--frame-times`) |
 
+## The Z80's waiting loop on CPS1 (2026-12-28, issue #334)
+
+The sound drivers poll the YM2151's status for a timer, in a loop that changes nothing (9 to 113 clocks a round). The rounds
+until a timer runs out are left out, and the Z80 is brought up to the 68000 every 16 lines, not every line. 3600 frames of
+each play script, four runs of old and new in turns; mean of each frame's least time (`--frame-times`).
+
+| Game | Before, ms a frame | After | Change |
+|---|---|---|---|
+| `willow` | 0.660 | 0.648 | -1.9% |
+| `1941` | 0.750 | 0.693 | -7.5% |
+| `ffight` | 0.705 | 0.648 | -8.2% |
+| `sf2` | 0.740 | 0.726 | -1.9% |
+| `sf2hf` | 0.836 | 0.822 | -1.7% |
+
+Less than on CPS2 (9-18%): the sound chips still take every step of a round left out, as the mix is summed in those steps
+and would round differently otherwise. With a stretch of one line nothing was gained (under 1%); 16 lines without
+leaving out rounds gave about 3% on `1941`, `sf2` and `willow`, and leaving them out adds to that only on `1941`. MAME was not
+timed again. Pictures, sound and saved state of all 3600 frames of the five games are byte-identical to the build before.
+
 ## Capcom CPS2 (2026-12-27, issue #287)
 
 3600 frames of each game's play script (`tools/bench/scripts/<game>-play.txt`: coin, start, play from frame 900), five rounds

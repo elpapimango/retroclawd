@@ -29,6 +29,9 @@ pub const LINES: u64 = 262;
 pub const FRAME_CLOCKS: u64 = LINE_CLOCKS * LINES;
 /// The line at which the vertical blank starts (C7).
 const VBLANK: u16 = 240;
+/// The Z80 is brought up to the 68000 once in this many lines; the vertical blank starts at a multiple of it.
+const AUDIO_LINES: u16 = 16;
+const _: () = assert!(VBLANK.is_multiple_of(AUDIO_LINES));
 
 /// What a game's board fixes and the running machine does not change.
 #[derive(Clone, Copy, Default)]
@@ -67,8 +70,11 @@ pub struct Cps1 {
     irq_at: u64,
     /// The address of the last instruction run.
     last_pc: u32,
-    /// How far the Z80 is behind, in 68000 clocks times `Z80_HZ`; not above 0 between instructions.
+    /// How far the Z80 is behind, in 68000 clocks times `Z80_HZ`; not above 0 when it has just been brought up.
     audio_owed: i64,
+    /// The loop the Z80 is in, to leave out the rounds of a wait.
+    #[serde(skip)]
+    round: sound::Round,
 }
 
 impl Cps1 {
@@ -100,6 +106,7 @@ impl Cps1 {
             irq_at: 0,
             last_pc: 0,
             audio_owed: 0,
+            round: sound::Round::default(),
         };
         machine.cpu.reset(&mut machine.bus);
         Ok(machine)
@@ -163,14 +170,16 @@ impl Cps1 {
             cycles += e_clock_wait(self.clock);
         }
         // The Z80 is brought up to the 68000 only where that can be told apart: before a new command reaches it, and
-        // once a scan line, which is also where a frame ends. It runs the same instructions either way.
+        // every few scan lines, which is also where a frame ends. It runs the same instructions either way, and the
+        // longer the stretch, the more rounds of its waiting loop can be left out.
         if self.sound.latches != self.bus.latches {
             self.run_audio();
             self.sound.latches = self.bus.latches;
+            self.round.forget();
         }
         self.clock += u64::from(cycles);
         self.audio_owed += i64::from(cycles) * Z80_HZ as i64;
-        if self.clock >= self.next_line_at {
+        if self.clock >= self.next_line_at && self.line % AUDIO_LINES == AUDIO_LINES - 1 {
             self.run_audio();
         }
         (cycles, self.start_lines())
@@ -178,15 +187,12 @@ impl Cps1 {
 
     /// Runs the Z80 and the sound chips for the time the 68000 is ahead.
     fn run_audio(&mut self) {
-        while self.audio_owed > 0 {
-            // the YM2151's interrupt output is a level: asked for only while the Z80 takes it, so none stays behind
-            if self.sound.ym.irq() && self.audio_cpu.iff1 {
-                self.audio_cpu.request_interrupt();
-            }
-            let t = self.audio_cpu.step(&mut self.sound).max(1);
-            self.sound.advance(u32::from(t));
-            self.audio_owed -= i64::from(t) * self.cabinet.clock_hz as i64;
-        }
+        self.sound.run(
+            &mut self.audio_cpu,
+            &mut self.round,
+            &mut self.audio_owed,
+            self.cabinet.clock_hz as i64,
+        );
     }
 
     /// A byte of the 68000's address space, without side effects.
