@@ -32,6 +32,9 @@
 
 layout = "symbolic"
 
+# This keyboard's country: an Atari ST then starts with that country's EmuTOS (`--country` overrides it).
+country = "fr"
+
 # Atari ST, Mega ST and STE: the ST keyboard has the US key positions and EmuTOS' default keyboard table is
 # the US one, so a character this keyboard types is typed there with the US key (and Shift) that makes it. A
 # character the US table has no key for types nothing. Letters, digits and accented letters are left to the

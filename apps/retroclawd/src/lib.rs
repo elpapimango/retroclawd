@@ -2246,6 +2246,27 @@ fn load_keymaps(
     Ok(loaded)
 }
 
+/// Gives a machine that declares a `country` option the country of the last keymap that names one, unless the option
+/// was given. Not under NTSC: the national system ROMs are PAL builds.
+fn apply_keymap_country(
+    declared: &[MachineOptionInfo],
+    keymaps: &[gui::keys::LoadedKeymap],
+    region: RegionArg,
+    values: &mut HashMap<String, DebugValue>,
+) {
+    if values.contains_key("country") || !declared.iter().any(|o| o.key == "country") {
+        return;
+    }
+    let Some(country) = keymaps.iter().rev().find_map(|k| k.file.country.clone()) else {
+        return;
+    };
+    if matches!(region, RegionArg::Ntsc) {
+        eprintln!("keymap country \"{country}\" is not used with --region ntsc (give --country to use it)");
+        return;
+    }
+    values.insert("country".to_string(), DebugValue::Text(country));
+}
+
 /// `--layout`, else the machine's `[machines.<id>.input] layout`, else
 /// `[input] layout`, else the last keymap file that names one, else
 /// positional.
@@ -3029,6 +3050,20 @@ pub fn run() -> ExitCode {
 
     let game_option = game_option(&resolved.machine_id, &resolved_options);
 
+    let keymaps = match load_keymaps(&args, &app_config, &resolved.machine_id) {
+        Ok(files) => files,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    apply_keymap_country(
+        &declared_options,
+        &keymaps,
+        resolved.region,
+        &mut resolved_options.values,
+    );
+
     let mut firmware_blobs = Vec::new();
     if firmware_mode == FirmwareMode::Auto {
         let have: std::collections::HashSet<String> = resolved_options
@@ -3091,13 +3126,6 @@ pub fn run() -> ExitCode {
         debug_source::set_base(base);
     }
 
-    let keymaps = match load_keymaps(&args, &app_config, &resolved.machine_id) {
-        Ok(files) => files,
-        Err(e) => {
-            eprintln!("{e}");
-            return ExitCode::FAILURE;
-        }
-    };
     let mut app_settings = match resolve_app_settings(
         &args,
         &app_config,
@@ -4591,6 +4619,68 @@ mod tests {
         )
         .unwrap_err();
         assert!(err.contains("[input] layout"), "{err}");
+    }
+
+    fn keymaps_named(names: &[&str]) -> Vec<gui::keys::LoadedKeymap> {
+        let mut args = args_with(&[]);
+        args.keymap = names.iter().map(PathBuf::from).collect();
+        load_keymaps(&args, &app_config::parse("").unwrap(), "atari-st").unwrap()
+    }
+
+    fn country_option() -> Vec<MachineOptionInfo> {
+        vec![enum_option("country", "country", &["uk", "de", "se"], "uk")]
+    }
+
+    #[test]
+    fn a_keymap_country_fills_the_option_the_machine_declares() {
+        let mut values = HashMap::new();
+        let keymaps = keymaps_named(&["de", "sv", "us"]);
+        apply_keymap_country(&country_option(), &keymaps, RegionArg::Pal, &mut values);
+        assert_eq!(values.get("country"), Some(&DebugValue::Text("se".into())));
+    }
+
+    #[test]
+    fn an_explicit_country_beats_the_keymap_country() {
+        let mut values = HashMap::from([("country".to_string(), DebugValue::Text("uk".into()))]);
+        apply_keymap_country(
+            &country_option(),
+            &keymaps_named(&["sv"]),
+            RegionArg::Pal,
+            &mut values,
+        );
+        assert_eq!(values["country"], DebugValue::Text("uk".into()));
+    }
+
+    #[test]
+    fn ntsc_keeps_the_keymap_country_out() {
+        let mut values = HashMap::new();
+        apply_keymap_country(
+            &country_option(),
+            &keymaps_named(&["sv"]),
+            RegionArg::Ntsc,
+            &mut values,
+        );
+        assert!(values.is_empty());
+    }
+
+    #[test]
+    fn a_machine_without_the_option_ignores_the_keymap_country() {
+        let mut values = HashMap::new();
+        apply_keymap_country(&[], &keymaps_named(&["sv"]), RegionArg::Pal, &mut values);
+        assert!(values.is_empty());
+    }
+
+    #[test]
+    fn the_shipped_keymaps_name_their_countries() {
+        for name in builtin_keymaps::names() {
+            let wanted = match name {
+                "sv" => Some("se"),
+                "de" | "es" | "fr" | "no" => Some(name),
+                _ => None,
+            };
+            let file = app_config::parse_keymap(builtin_keymaps::find(name).unwrap()).unwrap();
+            assert_eq!(file.country.as_deref(), wanted, "{name}");
+        }
     }
 
     #[test]
