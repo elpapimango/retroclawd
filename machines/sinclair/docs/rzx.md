@@ -52,11 +52,9 @@ recording on one machine and replaying on a fresh one to identical registers and
 - The replay runs one instruction past the last frame before it reports it is over, and delivers each frame's interrupt at the start of the
   next frame, so the last frame's own interrupt is never raised.
 
-## Not done in issue 103
+- The key `RzxRecord` (bind it in `[machines.<id>.keys]`; it has no default) starts a recording in the window. A snapshot save whose name
+  ends in `.rzx` ends it.
+- **Z16 [?]** Decision: the security blocks stay skipped. A signature only proves which emulator made a recording for a competition; it changes nothing
+  in the replay. A recording that is encrypted is refused.
 
-- The security blocks (signing, protected recordings) and comment blocks beyond skipping them; a hotkey to start and
-  stop a recording in the window.
-- Tape saving through MIC, and the extra snapshot and tape formats (`.spc`, `.sta`, `.ltp`, `.zxs`, `.sp`, `.snp`, `.S`, +D):
-  the backlog says to do them only with sample files and verified machine semantics, and there are none here.
-
-Rewind is host-wide, not part of this document: `--rewind SECONDS` and the `rewind` hotkey (see the README).
+Tape saving through MIC is in `tape-save.md`, the snapshot formats in `snapshots.md`.

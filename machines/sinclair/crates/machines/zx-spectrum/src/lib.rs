@@ -11,6 +11,7 @@ mod mmc;
 mod raster;
 mod rzx;
 mod save_state;
+pub mod snapshot_files;
 pub mod storage;
 mod tape_recorder;
 mod ulaplus;
@@ -3448,5 +3449,113 @@ mod tape_save_tests {
         let back = zx_tape::parse_tzx(&tzx).unwrap();
         // The writer may add a 1 T-state pulse where a level has to be flipped.
         assert!(back.total_cycles().abs_diff(tape.total_cycles()) <= tape.event_count() as u64);
+    }
+}
+
+#[cfg(test)]
+mod device_state_tests {
+    use super::*;
+
+    const DEVICES: usize = 15;
+
+    /// A 48K with device `n` fitted and a medium in it, and a program at 0x8000 that reads and writes every port in turn
+    /// (sixteen low bytes apart, so that data ports see several bytes running) with changing values.
+    fn machine(n: usize) -> ZxSpectrum {
+        // Every ROM is NOPs with a RET at the end of each 256 bytes: whatever a device pages in, the program goes on.
+        let rom = |size: usize| -> Vec<u8> {
+            (0..size)
+                .map(|a| if a & 0xFF == 0xFF { 0xC9 } else { 0 })
+                .collect()
+        };
+        let mut m = ZxSpectrum::new(rom(0x4000), Region::Pal, Model::Spectrum48);
+        match n {
+            0..5 => {
+                let (_, kind) = DiskInterface::ALL[n];
+                m.fit_disk_interface(kind, rom(kind.rom_size())).unwrap();
+                let (extension, size) = match kind {
+                    DiskInterface::Beta128 => ("trd", 655_360),
+                    DiskInterface::PlusD | DiskInterface::Disciple => ("mgt", 819_200),
+                    DiskInterface::Opus => ("opd", 184_320),
+                    DiskInterface::Didaktik => ("d80", 737_280),
+                };
+                let image: Vec<u8> = (0..size).map(|i| (i / 256) as u8 ^ i as u8).collect();
+                m.insert_media(0, extension, &image).unwrap();
+            }
+            5 => {
+                m.fit_interface1(rom(8192)).unwrap();
+                let mut cartridge = vec![0x5Au8; 137_923];
+                cartridge[137_922] = 0;
+                m.insert_media(0, "mdr", &cartridge).unwrap();
+            }
+            6 => m.fit_multiface(MultifaceKind::One, rom(8192)).unwrap(),
+            7 => m.fit_multiface(MultifaceKind::M128, rom(8192)).unwrap(),
+            8 | 9 => {
+                let store = storage::MemStore::new(vec![0x3C; 1 << 20], false);
+                m.fit_div(n == 8, rom(8192), Box::new(store)).unwrap();
+            }
+            10 => m.fit_zx_printer(),
+            11 => m.fit_uspeech(rom(2048), rom(2048)).unwrap(),
+            12 => m.fit_ay_box(AyBox::Fuller),
+            13 => m.set_dac(Some(dac::DacKind::StereoCovox)),
+            _ => m.set_ulaplus(true),
+        }
+        m.load(
+            0x8000,
+            &[
+                0xF3, 0x31, 0x00, 0xF0, // DI; LD SP,F000
+                0x1E, 0x10, // LD E,16
+                0xED, 0x78, // loop: IN A,(C)
+                0x82, 0x57, // ADD A,D; LD D,A
+                0xED, 0x79, // OUT (C),A
+                0x04, 0x1D, // INC B; DEC E
+                0x20, 0xF6, // JR NZ,loop
+                0x0C, // INC C
+                0x18, 0xF1, // JR to LD E,16
+            ],
+        );
+        m.set_pc(0x8000);
+        m
+    }
+
+    /// Runs `count` instructions. A paged-in ROM or a device's NMI may take the program away: it is put back.
+    fn run(m: &mut ZxSpectrum, count: usize) {
+        for i in 0..count {
+            m.step();
+            if i % 5000 == 4999 {
+                m.press_button();
+            }
+            if m.pc() < 0x4000 && i % 50 == 0 {
+                m.set_pc(0x8000);
+            }
+        }
+    }
+
+    #[test]
+    fn a_state_resumes_every_expansion_exactly() {
+        for n in 0..DEVICES {
+            let mut a = machine(n);
+            run(&mut a, 60_000);
+            let state = Machine::save_state(&a);
+            let mut b = machine(n);
+            assert!(
+                Machine::save_state(&b) != state,
+                "device {n}: the program did nothing"
+            );
+            Machine::load_state(&mut b, &state).unwrap();
+            assert!(
+                Machine::save_state(&b) == state,
+                "device {n}: not the same after loading"
+            );
+            run(&mut a, 60_000);
+            run(&mut b, 60_000);
+            assert!(
+                Machine::save_state(&a) == Machine::save_state(&b),
+                "device {n}: it went another way"
+            );
+            assert!(
+                a.media_image(0) == b.media_image(0),
+                "device {n}: the medium differs"
+            );
+        }
     }
 }

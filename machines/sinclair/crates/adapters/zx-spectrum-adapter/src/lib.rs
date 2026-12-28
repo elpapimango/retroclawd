@@ -142,6 +142,8 @@ struct InstanceRecord {
     key_wait: u32,
     /// Where the ZX Printer's paper goes when the machine ends.
     printer_file: Option<std::path::PathBuf>,
+    /// The option `snapshot_file`: which snapshot of a +D disk image to load.
+    snapshot_file: Option<String>,
 }
 
 /// Writes what the ZX Printer printed, if anything, as a black and white picture.
@@ -460,13 +462,24 @@ fn zx_spectrum_options(kind: SpectrumKind) -> Vec<MachineOptionInfo> {
             .to_string(),
     });
     options.push(MachineOptionInfo {
+        key: "snapshot_file".to_string(),
+        flag: "snapshot-file".to_string(),
+        short: None,
+        kind: MachineOptionKind::Text,
+        default: None,
+        required: false,
+        description: "With a +D or DISCiPLE disk image (.mgt/.img) as the snapshot: the name of the snapshot file on it (the \
+            first one if not given)"
+            .to_string(),
+    });
+    options.push(MachineOptionInfo {
         key: "rzx_record".to_string(),
         flag: "rzx-record".to_string(),
         short: None,
         kind: MachineOptionKind::Bool,
         default: Some(DebugValue::Bool(false)),
         required: false,
-        description: "Record an RZX input recording from the first instruction; save it with a snapshot save to a .rzx file"
+        description: "Record an RZX input recording from the first instruction; save it with a snapshot save to a .rzx file. The key RzxRecord starts one later"
             .to_string(),
     });
     options.push(MachineOptionInfo {
@@ -835,6 +848,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
             pending_keys: std::collections::VecDeque::new(),
             key_wait: 0,
             printer_file,
+            snapshot_file: option_text(&req.options, "snapshot_file")?.filter(|n| !n.is_empty()),
         },
     );
 
@@ -906,10 +920,23 @@ fn load_snapshot_bytes(
             let snapshot = szx_snapshot::parse(bytes).map_err(|e| e.to_string())?;
             record.machine.load_szx_snapshot(snapshot)
         }
+        "sp" => {
+            let snapshot = zx_spectrum::snapshot_files::parse_sp(bytes)?;
+            record.machine.load_snapshot(snapshot)
+        }
+        // A +D or DISCiPLE disk with a snapshot file on it.
+        "mgt" | "img" => {
+            let snapshot = zx_spectrum::snapshot_files::parse_mgt(
+                bytes,
+                extension,
+                record.snapshot_file.as_deref(),
+            )?;
+            record.machine.load_snapshot(snapshot)
+        }
         // An input recording to replay, not a snapshot: it loads its own snapshot first.
         "rzx" => record.machine.start_rzx(bytes),
         other => Err(format!(
-            "unsupported snapshot extension for zx-spectrum adapter: .{other} (expected .z80, .sna, or .szx)"
+            "unsupported snapshot extension for zx-spectrum adapter: .{other} (expected .z80, .sna, .szx, .sp, .rzx, or a +D disk's .mgt or .img)"
         )),
     }
 }
@@ -1226,7 +1253,7 @@ fn key_names() -> Vec<adapter_api::MachineKeyInfo> {
             .chain(spectrum_combo_table().iter().map(|(name, _)| *name))
             .chain(spectrum_extended_table().iter().map(|(name, _)| *name))
             .chain(JOYSTICK_KEYS.iter().map(|(name, _)| *name))
-            .chain([BUTTON_KEY]),
+            .chain([BUTTON_KEY, RECORD_KEY]),
     );
     adapter_api::set_key_chars(&mut infos, SPECTRUM_CHARS);
     infos
@@ -1274,6 +1301,8 @@ const SPECTRUM_CHARS: &[(&str, &str)] = &[
 
 /// The button of the fitted interface: the Multiface's, the +D's and DISCiPLE's snapshot button, the Beta 128's magic button.
 const BUTTON_KEY: &str = "InterfaceButton";
+/// Starts an RZX recording from here; a snapshot save to a `.rzx` file ends it.
+const RECORD_KEY: &str = "RzxRecord";
 
 /// Joystick-only key names (`[pads]` and `[keys]` can bind to these): each
 /// drives the joystick the `joystick_type` option selected (Kempston, Fuller,
@@ -1464,6 +1493,15 @@ fn apply_key_now(record: &mut InstanceRecord, key: &str, pressed: bool) {
     if adapter_api::normalize_key_name(key) == adapter_api::normalize_key_name(BUTTON_KEY) {
         if pressed {
             record.machine.press_button();
+        }
+        return;
+    }
+    if adapter_api::normalize_key_name(key) == adapter_api::normalize_key_name(RECORD_KEY) {
+        if pressed {
+            match record.machine.start_rzx_recording() {
+                Ok(()) => eprintln!("RZX recording started: save a snapshot as .rzx to end it"),
+                Err(error) => eprintln!("{error}"),
+            }
         }
         return;
     }
