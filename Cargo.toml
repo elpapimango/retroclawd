@@ -18,6 +18,7 @@ members = [
   "machines/nec/crates/adapters/pcengine-adapter",
   "shared/crates/chips/ay-3-8910",
   "shared/crates/chips/mc6850",
+  "shared/crates/chips/sp0256",
   "shared/crates/chips/rp5c15",
   "shared/crates/chips/nec765",
   "shared/crates/chips/pia-6520",

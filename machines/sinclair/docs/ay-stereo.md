@@ -1,6 +1,6 @@
 # AY stereo layouts (issue 105)
 
-Option `ay_stereo` (`mono`, `abc`, `acb`; 128K, +2 and +2A/+3 only; default `mono`).
+Option `ay_stereo` (`mono`, `abc`, `acb`; default `mono`; on a 48K it is for the AY of `ay_box`).
 
 - **S1 [H]** The layout names say where the channels go: ABC is A left, B centre, C right; ACB is A left, C centre, B right.
   Not checked against a reference emulator or a stereo program.
@@ -17,7 +17,7 @@ Option `ay_stereo` (`mono`, `abc`, `acb`; 128K, +2 and +2A/+3 only; default `mon
 
 ## DAC peripherals: Covox and SpecDrum (2026-12-19)
 
-Option `--dac none|covox|specdrum` (every model). Sources: the ZX Spectrum Next's port table
+Option `--dac` (every model): `covox`, `specdrum`, and since 2026-12-28 `gs-covox`, `stereo-covox`, `profi-covox`, `soundrive1`, `soundrive2` (D5). Sources: the ZX Spectrum Next's port table
 (`https://github.com/MrKWatkins/ZXSpectrumNextTests/blob/develop/ports.txt`, "These i/o ports originate in various spectrum
 peripherals and are mapped to the four DACs"), a secondary source `[H]`. The page lists the SpecDrum at `0xDF` and the Pentagon/ATM
 Covox at `0xFB`, both feeding the mono pair of channels. The Sinclair Wiki pages for both are empty and the World of Spectrum FAQ
@@ -25,7 +25,10 @@ pages have no ports.
 
 - **D1 [H]** SpecDrum: an 8-bit DAC latch written on port `0xDF`.
 - **D2 [H]** Covox: an 8-bit DAC latch written on port `0xFB` (the Pentagon and ATM board; the Next table also lists other boards'
-  ports, for example `0x0F`/`0x4F`/`0x5F` for the Soundrive and `0xB3` for the GS Covox, none done here).
+  ports: D5).
+- **D5 [H]** The same table's other boards, by ear: GS Covox `0xB3` both; stereo Covox `0x0F` left, `0x4F` right; Profi Covox `0x3F` left, `0x5F`
+  right; Soundrive mode 1 `0x1F` and `0x0F` left, `0x4F` and `0x5F` right; mode 2 `0xF1` and `0xF3` left, `0xF9` and `0xFB` right. Two latches
+  on one ear are averaged `[?]`. In a mono layout both ears are.
 - **D3 [?]** How many address lines each board decodes is not given; the whole low byte is compared, the high byte is not.
 - **D4 [?]** The latch's power-on value, the output level and the filtering are not documented. Decisions: the latch starts at `0x80`
   (so a fitted DAC is silent until written), the output is `(level - 128) / 128 * 0.5` added to the beeper's place in the mix (on both
@@ -35,9 +38,4 @@ pages have no ports.
   Not heard with a real board or compared with another emulator; no program that plays samples through either was on hand.
 - Save states carry the latch (a third value after the storage part; older states still load).
 
-## Not done
-
-- **Currah uSpeech:** an SP0256-AL2 allophone speech chip. No page gave its ports or how the expansion decodes them, and the chip's ROM
-  and filter would be a separate emulation: kept in the backlog.
-- The Fuller Audio Box AY (ports `0x3F` select and read, `0x5F` data, joystick on `0x7F` already done) and the Melodik (an AY at the 128K
-  ports on a 48K) have documented ports and are not built.
+The Currah uSpeech, the Fuller box and the Melodik: `expansions.md`.

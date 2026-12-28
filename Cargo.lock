@@ -6918,6 +6918,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sp0256"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "spin"
 version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9011,6 +9018,7 @@ dependencies = [
  "rc-zx-tape",
  "serde",
  "sinclair-keyboard",
+ "sp0256",
  "write-log",
 ]
 

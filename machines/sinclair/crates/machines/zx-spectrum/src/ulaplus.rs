@@ -20,6 +20,9 @@ pub(crate) struct UlaPlus {
     /// One G3R3B2 byte per entry: bits 7-5 green, 4-2 red, 1-0 blue.
     palette: Vec<u8>,
     on: bool,
+    /// Mode bit 1. Not in the state's ULAplus part (states from before it must load): `save_state::Extras` has it.
+    #[serde(skip)]
+    gray: bool,
 }
 
 impl Default for UlaPlus {
@@ -28,6 +31,7 @@ impl Default for UlaPlus {
             register: 0,
             palette: vec![0; 64],
             on: false,
+            gray: false,
         }
     }
 }
@@ -43,7 +47,10 @@ impl UlaPlus {
     pub(crate) fn write_data(&mut self, value: u8) {
         match self.register >> 6 {
             GROUP_PALETTE => self.palette[usize::from(self.register & 0x3F)] = value,
-            GROUP_MODE => self.on = value & 1 != 0,
+            GROUP_MODE => {
+                self.on = value & 1 != 0;
+                self.gray = value & 2 != 0;
+            }
             _ => {}
         }
     }
@@ -53,9 +60,18 @@ impl UlaPlus {
     pub(crate) fn read_data(&self) -> u8 {
         match self.register >> 6 {
             GROUP_PALETTE => self.palette[usize::from(self.register & 0x3F)],
-            GROUP_MODE => u8::from(self.on),
+            GROUP_MODE => u8::from(self.on) | u8::from(self.gray) << 1,
             _ => 0xFF,
         }
+    }
+
+    /// Grayscale: a palette entry is an intensity, the standard colours lose their colour.
+    pub(crate) fn is_gray(&self) -> bool {
+        self.gray
+    }
+
+    pub(crate) fn set_gray(&mut self, on: bool) {
+        self.gray = on;
     }
 
     pub(crate) fn is_on(&self) -> bool {
@@ -67,6 +83,9 @@ impl UlaPlus {
     /// the OR of the other two, then widens the same way.
     pub(crate) fn rgb(&self, index: usize) -> [u8; 3] {
         let value = self.palette[index & 0x3F];
+        if self.gray {
+            return [value; 3];
+        }
         let green = (value >> 5) & 7;
         let red = (value >> 2) & 7;
         let b2 = value & 3;

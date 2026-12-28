@@ -206,6 +206,29 @@ fn machine_profile(kind: SpectrumKind) -> MachineProfile {
     }
 }
 
+/// A device's ROM file, `rom_name` as an option and `--rom-name` on the command line.
+fn rom_option(key: &str, description: &str) -> MachineOptionInfo {
+    MachineOptionInfo {
+        key: key.to_string(),
+        flag: key.replace('_', "-"),
+        short: None,
+        kind: MachineOptionKind::File,
+        default: None,
+        required: false,
+        description: description.to_string(),
+    }
+}
+
+/// The ROM of a device that an option asked for.
+fn device_rom(roms: &[BinaryBlob], option: &str, key: &str) -> Result<Vec<u8>, String> {
+    blob(roms, key).map(<[u8]>::to_vec).ok_or_else(|| {
+        format!(
+            "{option} needs the ROM option {key} (--{}, or --firmware auto)",
+            key.replace('_', "-")
+        )
+    })
+}
+
 fn zx_spectrum_options(kind: SpectrumKind) -> Vec<MachineOptionInfo> {
     let mut options = vec![
         MachineOptionInfo {
@@ -274,30 +297,61 @@ fn zx_spectrum_options(kind: SpectrumKind) -> Vec<MachineOptionInfo> {
         },
     ];
 
-    if matches!(kind, SpectrumKind::Spectrum128 | SpectrumKind::Spectrum2A3) {
+    options.push(MachineOptionInfo {
+        key: "ay_stereo".to_string(),
+        flag: "ay-stereo".to_string(),
+        short: None,
+        kind: MachineOptionKind::Enum {
+            choices: vec!["mono".to_string(), "abc".to_string(), "acb".to_string()],
+        },
+        default: Some(DebugValue::Text("mono".to_string())),
+        required: false,
+        description: "Where the AY channels sit: mono, abc (A left, B centre, C right) or acb (A left, C centre, B right); \
+            on a 48K, for the AY of ay_box"
+            .to_string(),
+    });
+    if kind == SpectrumKind::Spectrum48 {
         options.push(MachineOptionInfo {
-            key: "ay_stereo".to_string(),
-            flag: "ay-stereo".to_string(),
+            key: "ay_box".to_string(),
+            flag: "ay-box".to_string(),
             short: None,
             kind: MachineOptionKind::Enum {
-                choices: vec!["mono".to_string(), "abc".to_string(), "acb".to_string()],
+                choices: vec!["none".to_string(), "melodik".to_string(), "fuller".to_string()],
             },
-            default: Some(DebugValue::Text("mono".to_string())),
+            default: Some(DebugValue::Text("none".to_string())),
             required: false,
-            description: "Where the AY channels sit: mono, abc (A left, B centre, C right) or acb (A left, C centre, B right)"
+            description: "An add-on with an AY-3-8910: melodik (the 128K's ports) or fuller (the Fuller Audio Box, ports \
+                0x3F and 0x5F; its joystick is joystick = fuller)"
                 .to_string(),
         });
     }
+    options.push(MachineOptionInfo {
+        key: "uspeech".to_string(),
+        flag: "uspeech".to_string(),
+        short: None,
+        kind: MachineOptionKind::Bool,
+        default: Some(DebugValue::Bool(false)),
+        required: false,
+        description: "Fit a Currah uSpeech speech synthesiser (needs rom_uspeech and rom_sp0256)"
+            .to_string(),
+    });
+    options.push(rom_option("rom_uspeech", "The Currah uSpeech's 2 KB ROM"));
+    options.push(rom_option(
+        "rom_sp0256",
+        "The 2 KB ROM inside the uSpeech's SP0256-AL2 speech chip",
+    ));
     options.push(MachineOptionInfo {
         key: "dac".to_string(),
         flag: "dac".to_string(),
         short: None,
         kind: MachineOptionKind::Enum {
-            choices: vec!["none".to_string(), "covox".to_string(), "specdrum".to_string()],
+            choices: DAC_BOARDS.iter().map(|(name, _)| (*name).to_string()).collect(),
         },
         default: Some(DebugValue::Text("none".to_string())),
         required: false,
-        description: "An 8-bit DAC peripheral mixed into the sound: covox (port 0xFB) or specdrum (port 0xDF)"
+        description: "An 8-bit DAC board mixed into the sound: covox (port 0xFB), specdrum (0xDF), gs-covox (0xB3), \
+            stereo-covox (0x0F/0x4F), profi-covox (0x3F/0x5F), soundrive1 (0x1F 0x0F 0x4F 0x5F) or soundrive2 (0xF1 0xF3 \
+            0xF9 0xFB); a stereo board needs ay_stereo to be heard in stereo"
             .to_string(),
     });
     options.push(MachineOptionInfo {
@@ -320,6 +374,18 @@ fn zx_spectrum_options(kind: SpectrumKind) -> Vec<MachineOptionInfo> {
         description:
             "Fit ULAplus: a 64-colour palette on ports 0xBF3B and 0xFF3B that a program switches on"
                 .to_string(),
+    });
+
+    options.push(MachineOptionInfo {
+        key: "timex_video".to_string(),
+        flag: "timex-video".to_string(),
+        short: None,
+        kind: MachineOptionKind::Bool,
+        default: Some(DebugValue::Bool(false)),
+        required: false,
+        description: "Add the Timex screen modes on port 0xFF: second screen, 8x1 colour cells and 512x192; with \
+            ulaplus its mode group sets them too"
+            .to_string(),
     });
 
     if matches!(kind, SpectrumKind::Spectrum128 | SpectrumKind::Spectrum2A3) {
@@ -464,16 +530,29 @@ fn parse_speaker_type(value: &str) -> Result<SpeakerType, String> {
     }
 }
 
-fn parse_dac(value: &str) -> Result<Option<zx_spectrum::dac::DacKind>, String> {
+const DAC_BOARDS: [(&str, Option<zx_spectrum::dac::DacKind>); 8] = {
     use zx_spectrum::dac::DacKind;
-    match value {
-        "none" => Ok(None),
-        "covox" => Ok(Some(DacKind::Covox)),
-        "specdrum" => Ok(Some(DacKind::SpecDrum)),
-        other => Err(format!(
-            "unsupported dac \"{other}\" (none, covox or specdrum)"
-        )),
-    }
+    [
+        ("none", None),
+        ("covox", Some(DacKind::Covox)),
+        ("specdrum", Some(DacKind::SpecDrum)),
+        ("gs-covox", Some(DacKind::GsCovox)),
+        ("stereo-covox", Some(DacKind::StereoCovox)),
+        ("profi-covox", Some(DacKind::ProfiCovox)),
+        ("soundrive1", Some(DacKind::Soundrive1)),
+        ("soundrive2", Some(DacKind::Soundrive2)),
+    ]
+};
+
+fn parse_dac(value: &str) -> Result<Option<zx_spectrum::dac::DacKind>, String> {
+    DAC_BOARDS
+        .iter()
+        .find(|(name, _)| *name == value)
+        .map(|(_, kind)| *kind)
+        .ok_or_else(|| {
+            let names: Vec<&str> = DAC_BOARDS.iter().map(|(name, _)| *name).collect();
+            format!("unsupported dac \"{value}\" ({})", names.join(", "))
+        })
 }
 
 fn parse_ay_stereo(value: &str) -> Result<AyStereo, String> {
@@ -544,11 +623,26 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     if let Some(kind) = option_text(&req.options, "dac")? {
         machine.set_dac(parse_dac(&kind)?);
     }
+    match option_text(&req.options, "ay_box")?.as_deref() {
+        None | Some("none") => {}
+        Some("melodik") => machine.fit_ay_box(zx_spectrum::AyBox::Melodik),
+        Some("fuller") => machine.fit_ay_box(zx_spectrum::AyBox::Fuller),
+        Some(other) => return Err(format!("unsupported ay_box \"{other}\"")),
+    }
+    if option_bool(&req.options, "uspeech")?.unwrap_or(false) {
+        machine.fit_uspeech(
+            device_rom(&req.roms, "uspeech", "rom_uspeech")?,
+            device_rom(&req.roms, "uspeech", "rom_sp0256")?,
+        )?;
+    }
     if option_bool(&req.options, "rzx_record")?.unwrap_or(false) {
         machine.arm_rzx_recording();
     }
     if let Some(enabled) = option_bool(&req.options, "ulaplus")? {
         machine.set_ulaplus(enabled);
+    }
+    if let Some(enabled) = option_bool(&req.options, "timex_video")? {
+        machine.set_timex_video(enabled);
     }
 
     let read_only = option_bool(&req.options, "storage_read_only")?.unwrap_or(false);
@@ -1666,24 +1760,29 @@ fn adapter_instance_call(
 }
 
 fn adapter_step_v1(instance: MachineInstanceHandle) -> u32 {
-    if adapter_api::guard::has_crashed() {
-        // A crashed machine idles like a halted CPU; 0 would spin the host.
-        return 4;
-    }
-    adapter_api::guard::guarded("step", 4, || adapter_step_inner(instance))
+    adapter_step_frame(instance).0
 }
 
-fn adapter_step_inner(instance: MachineInstanceHandle) -> u32 {
+/// One instruction, and whether the video frame ended in it.
+fn adapter_step_frame(instance: MachineInstanceHandle) -> (u32, bool) {
+    if adapter_api::guard::has_crashed() {
+        // A crashed machine idles like a halted CPU; 0 would spin the host.
+        return (4, false);
+    }
+    adapter_api::guard::guarded("step", (4, false), || adapter_step_inner(instance))
+}
+
+fn adapter_step_inner(instance: MachineInstanceHandle) -> (u32, bool) {
     let Ok(mut state) = state().lock() else {
-        return 0;
+        return (0, false);
     };
     match state.instances.get_mut(&instance) {
         Some(record) => {
             let cycles = record.machine.step();
             advance_keys(record, cycles);
-            cycles
+            (cycles, record.machine.take_frame_end())
         }
-        None => 0,
+        None => (0, false),
     }
 }
 
@@ -1732,7 +1831,7 @@ static ADAPTER: FnAdapter = FnAdapter {
     step: adapter_step_v1,
     halted: adapter_halted,
     pc: adapter_pc_wide_v1,
-    step_frame: None,
+    step_frame: Some(adapter_step_frame),
     clone_instance: None,
 };
 

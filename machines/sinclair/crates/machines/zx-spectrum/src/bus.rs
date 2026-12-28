@@ -1,3 +1,4 @@
+use crate::expansion::{Access, Expansion, Lines};
 use machine::{Bus, MemoryBus};
 use sinclair_keyboard::KeyboardMatrix;
 
@@ -318,6 +319,21 @@ pub(crate) struct ZxSpectrumBus {
     mouse_buttons: u8,
     /// ULAplus, when the machine has it (the `ulaplus` option): the palette and its two ports.
     ulaplus: Option<crate::ulaplus::UlaPlus>,
+    /// The Timex video modes (the `timex_video` option): the last byte written to port 0xFF.
+    timex: Option<crate::raster::TimexMode>,
+    /// What is on the expansion connector and pages memory or answers on ports, in the order it was fitted.
+    expansions: Vec<Box<dyn Expansion>>,
+    /// The AY sits at the Fuller box's ports instead of the 128K's.
+    ay_at_fuller: bool,
+    /// The last bytes written to ports 0x7FFD and 0x1FFD, for the Multifaces.
+    paging_writes: (u8, u8),
+    /// The picture as the beam draws it.
+    raster: Box<crate::raster::Raster>,
+    /// The half of the FLASH cycle that swaps ink and paper (`ZxSpectrum` counts the frames).
+    pub(crate) flash_phase: bool,
+    /// The frame's length in T-states, and whether this frame has reached it (`ZxSpectrum::take_frame_end`).
+    pub(crate) frame_length: u32,
+    pub(crate) frame_over: bool,
     /// An RZX recording being replayed (`ZxSpectrum::start_rzx`): every IN returns the recorded byte.
     replay: Option<crate::rzx::Replay>,
     /// An RZX recording being made (`ZxSpectrum::start_rzx_recording`): every IN's value is logged.
@@ -538,6 +554,14 @@ impl ZxSpectrumBus {
             mouse_y: 0,
             mouse_buttons: 0,
             ulaplus: None,
+            timex: None,
+            expansions: Vec::new(),
+            ay_at_fuller: false,
+            paging_writes: (0, 0),
+            raster: Box::default(),
+            flash_phase: false,
+            frame_length: 69_888,
+            frame_over: false,
             replay: None,
             recorder: None,
             tape_clock: 0,
@@ -556,12 +580,143 @@ impl ZxSpectrumBus {
         }
     }
 
-    /// Resets the contended-memory frame-position counter -- called once per
-    /// real video frame (`ZxSpectrum::request_interrupt`), matching the real
-    /// ULA/gate array's contention pattern restarting at the same point
-    /// every frame.
-    pub(crate) fn reset_frame_tstate(&mut self) {
-        self.frame_tstate = 0;
+    /// A new video frame starts. `frame` is the frame's length in T-states: the interrupt is noticed at the end of an
+    /// instruction, and the few T-states it came late by belong to the new frame.
+    pub(crate) fn start_frame(&mut self, frame: u32) {
+        self.frame_length = frame;
+        self.frame_over = false;
+        self.finish_picture();
+        self.raster.restart();
+        let late = self.frame_tstate.wrapping_sub(frame);
+        self.frame_tstate = if late < 64 { late } else { 0 };
+    }
+
+    fn raster_timing(&self) -> crate::raster::Timing {
+        let profile = self.contention_profile();
+        crate::raster::Timing {
+            start: profile.start,
+            line: profile.period,
+        }
+    }
+
+    /// Something the picture shows is about to change: the beam draws up to here first.
+    pub(crate) fn before_visible_change(&mut self) {
+        let timing = self.raster_timing();
+        if !self.raster.concerned(timing, self.frame_tstate) {
+            return;
+        }
+        let mut raster = std::mem::take(&mut self.raster);
+        raster.run_to(self, timing, self.frame_tstate);
+        self.raster = raster;
+    }
+
+    fn finish_picture(&mut self) {
+        let mut raster = std::mem::take(&mut self.raster);
+        raster.finish(self);
+        self.raster = raster;
+    }
+
+    /// The instruction that started at frame T-state `start` took `cycles`: the memory accesses alone
+    /// (`advance_tstates`) leave out its internal cycles.
+    pub(crate) fn end_instruction(&mut self, start: u32, cycles: u32) {
+        self.frame_tstate = start + cycles;
+        self.frame_over |= start < self.frame_length && self.frame_tstate >= self.frame_length;
+        let timing = self.raster_timing();
+        // The last line of the lower border ends the picture.
+        if self.frame_tstate >= timing.start + 225 * timing.line && !self.raster.finished() {
+            self.finish_picture();
+        }
+    }
+
+    pub(crate) fn raster(&self) -> &crate::raster::Raster {
+        &self.raster
+    }
+
+    pub(crate) fn clear_raster(&mut self) {
+        self.raster.clear();
+    }
+
+    pub(crate) fn set_timex_video(&mut self, enabled: bool) {
+        self.timex = enabled.then(Default::default);
+    }
+
+    pub(crate) fn timex_mode(&self) -> crate::raster::TimexMode {
+        self.timex.unwrap_or_default()
+    }
+
+    pub(crate) fn state_parts(&self) -> crate::save_state::Parts {
+        let mut parts = crate::save_state::Parts::default();
+        if let Some(timex) = &self.timex {
+            parts.put("timex", timex);
+        }
+        if let Some(u) = &self.ulaplus {
+            parts.put("ulaplus-gray", &u.is_gray());
+        }
+        if let Some(dac) = &self.dac {
+            parts.put("dac", &dac.levels());
+        }
+        if !self.expansions.is_empty() {
+            parts.put("paging-writes", &self.paging_writes);
+        }
+        for device in &self.expansions {
+            device.save(&mut parts);
+        }
+        parts
+    }
+
+    pub(crate) fn restore_state_parts(
+        &mut self,
+        parts: &crate::save_state::Parts,
+    ) -> Result<(), String> {
+        self.restore_timex_mode(parts.get("timex")?.unwrap_or_default());
+        let gray = parts.get("ulaplus-gray")?.unwrap_or(false);
+        if let Some(u) = &mut self.ulaplus {
+            u.set_gray(gray);
+        }
+        if let (Some(dac), Some(levels)) = (&mut self.dac, parts.get("dac")?) {
+            dac.set_levels(levels);
+        }
+        self.paging_writes = parts.get("paging-writes")?.unwrap_or_default();
+        for device in &mut self.expansions {
+            device.restore(parts)?;
+        }
+        Ok(())
+    }
+
+    fn restore_timex_mode(&mut self, mode: crate::raster::TimexMode) {
+        if let Some(timex) = &mut self.timex {
+            *timex = mode;
+        }
+    }
+
+    /// The byte at `offset` (0-0x3FFF) of the RAM the video chip shows.
+    #[inline]
+    pub(crate) fn video_byte(&self, offset: u16) -> u8 {
+        let bank7 = |shadow: bool| shadow || self.timex_mode().bank7();
+        match &self.memory {
+            Memory::Flat(mem) => mem.peek(0x4000 + offset),
+            Memory::Banked128(b) => {
+                b.ram[if bank7(b.paging.shadow_screen) { 7 } else { 5 }][usize::from(offset)]
+            }
+            Memory::Banked2A3(b) => {
+                b.ram[if bank7(b.paging.shadow_screen) { 7 } else { 5 }][usize::from(offset)]
+            }
+        }
+    }
+
+    /// Whether a write to `addr` can change the picture: the two screens' 0x3B00 bytes in the shown RAM bank.
+    #[inline]
+    fn is_shown(&self, addr: u16) -> bool {
+        if addr < 0x4000 && matches!(self.memory, Memory::Flat(_) | Memory::Banked128(_)) {
+            return false;
+        }
+        if addr & 0x3FFF >= 0x3B00 || (addr & 0x3FFF >= 0x1B00 && self.timex.is_none()) {
+            return false;
+        }
+        match self.resolve_ram_bank(addr) {
+            Some(bank) => bank == 5 || bank == 7,
+            None => addr & 0xC000 == 0x4000,
+        }
     }
 
     pub(crate) fn press_kempston(&mut self, button: KempstonButton) {
@@ -819,8 +974,15 @@ impl ZxSpectrumBus {
     }
 
     /// What the DAC adds to the mix, zero without one.
-    pub(crate) fn dac_output(&self) -> f32 {
-        self.dac.as_ref().map_or(0.0, |d| d.output())
+    /// The DAC board and the expansion devices, left and right.
+    pub(crate) fn extra_audio(&self) -> (f32, f32) {
+        let (mut left, mut right) = self.dac.as_ref().map_or((0.0, 0.0), |dac| dac.output());
+        for device in &self.expansions {
+            let level = device.audio();
+            left += level;
+            right += level;
+        }
+        (left, right)
     }
 
     pub(crate) fn attach_mmc(&mut self, store: Box<dyn crate::storage::BlockStore>) {
@@ -850,6 +1012,9 @@ impl ZxSpectrumBus {
 
     /// The Spectrum's /RESET reaches the IDE drive (fact I6); a card keeps its power.
     pub(crate) fn reset_storage(&mut self) {
+        for device in &mut self.expansions {
+            device.reset();
+        }
         if let Some(ide) = &mut self.ide {
             ide.reset();
         }
@@ -1139,6 +1304,11 @@ impl ZxSpectrumBus {
     }
 
     pub(crate) fn peek(&self, addr: u16) -> u8 {
+        if addr < 0x4000
+            && let Some(value) = self.expansions.iter().find_map(|d| d.peek(addr))
+        {
+            return value;
+        }
         match &self.memory {
             Memory::Flat(mem) => mem.peek(addr),
             Memory::Banked128(b) => banked128_peek(&b.rom, &b.ram, &b.paging, addr),
@@ -1614,27 +1784,41 @@ impl Bus for ZxSpectrumBus {
         self.frame_tstate += n as u32;
     }
 
-    fn read(&mut self, addr: u16) -> u8 {
-        match &mut self.memory {
-            Memory::Flat(mem) => mem.read(addr),
-            Memory::Banked128(b) => banked128_peek(&b.rom, &b.ram, &b.paging, addr),
-            Memory::Banked2A3(b) => banked2a3_peek(&b.rom, &b.ram, &b.paging, addr),
+    fn fetch_opcode(&mut self, addr: u16) -> u8 {
+        if self.expansions.is_empty() {
+            return self.read(addr);
         }
+        self.expansions_access(addr, Access::Fetch);
+        let value = self
+            .expansions_read(addr)
+            .unwrap_or_else(|| self.memory_read(addr));
+        for device in &mut self.expansions {
+            device.after_fetch(addr);
+        }
+        value
+    }
+
+    fn read(&mut self, addr: u16) -> u8 {
+        if !self.expansions.is_empty() {
+            self.expansions_access(addr, Access::Read);
+            if let Some(value) = self.expansions_read(addr) {
+                return value;
+            }
+        }
+        self.memory_read(addr)
     }
 
     fn write(&mut self, addr: u16, val: u8) {
-        match &mut self.memory {
-            Memory::Flat(mem) => mem.write(addr, val),
-            Memory::Banked128(b) => match addr {
-                0x0000..=0x3FFF => {} // ROM: writes dropped, matching MemoryBus's own convention.
-                0x4000..=0x7FFF => b.ram[5][(addr - 0x4000) as usize] = val,
-                0x8000..=0xBFFF => b.ram[2][(addr - 0x8000) as usize] = val,
-                0xC000..=0xFFFF => {
-                    b.ram[b.paging.ram_bank as usize][(addr - 0xC000) as usize] = val
-                }
-            },
-            Memory::Banked2A3(b) => banked2a3_write(&mut b.ram, &b.paging, addr, val),
+        if !self.expansions.is_empty() {
+            self.expansions_access(addr, Access::Write);
+            if addr < 0x4000 && self.expansions.iter_mut().any(|d| d.write(addr, val)) {
+                return;
+            }
         }
+        if self.is_shown(addr) && self.peek(addr) != val {
+            self.before_visible_change();
+        }
+        self.memory_write(addr, val);
     }
 
     fn read_io(&mut self, port: u16) -> u8 {
@@ -1654,6 +1838,16 @@ impl Bus for ZxSpectrumBus {
     fn write_io(&mut self, port: u16, val: u8) {
         #[cfg(feature = "debug")]
         self.log_port(port, val);
+        if !self.expansions.is_empty() {
+            if port & 0xF002 == 0x1000 && matches!(self.memory, Memory::Banked2A3(_)) {
+                self.paging_writes.1 = val;
+            } else if port & 0x8002 == 0 && !matches!(self.memory, Memory::Flat(_)) {
+                self.paging_writes.0 = val;
+            }
+            for device in &mut self.expansions {
+                device.io_write(port, val);
+            }
+        }
         if let Some(dac) = &mut self.dac {
             dac.write(port, val);
         }
@@ -1676,12 +1870,27 @@ impl Bus for ZxSpectrumBus {
         if let Some(u) = &mut self.ulaplus {
             if port == crate::ulaplus::REGISTER_PORT {
                 u.select(val);
+                // The mode group's sub-group mirrors port 0xFF, bits 0-5 (ULAplus 1.1).
+                if val >> 6 == 1
+                    && let Some(timex) = self.timex
+                {
+                    self.set_timex_mode(timex.0 & 0xC0 | val & 0x3F);
+                }
             } else if port == crate::ulaplus::DATA_PORT {
-                u.write_data(val);
+                self.before_visible_change();
+                if let Some(u) = &mut self.ulaplus {
+                    u.write_data(val);
+                }
             }
         }
+        if port & 0x00FF == 0x00FF && self.timex.is_some() {
+            self.set_timex_mode(val);
+        }
         if port & 0x0001 == 0 {
-            self.border_color = val & 0b111;
+            if self.border_color != val & 0b111 {
+                self.before_visible_change();
+                self.border_color = val & 0b111;
+            }
             self.speaker_level = val & 0b0001_0000 != 0;
             self.tape_recorder
                 .mic(self.tape_clock, val & 0b0000_1000 != 0);
@@ -1709,7 +1918,8 @@ impl Bus for ZxSpectrumBus {
         // does when asked to select a chip beyond how many it has
         // configured -- it just leaves the active chip unchanged.
         if self.ay.is_some() {
-            if port & 0xC002 == 0xC000 {
+            let ay_port = self.ay_port(port);
+            if ay_port == Some(AyPort::Select) {
                 if self.ay2.is_some() && val & 0x9C == 0x9C {
                     match val & 3 {
                         3 => self.active_ay_chip = false,
@@ -1719,7 +1929,7 @@ impl Bus for ZxSpectrumBus {
                 } else if let Some(ay) = self.active_ay_mut() {
                     ay.select_register(val);
                 }
-            } else if port & 0xC002 == 0x8000
+            } else if ay_port == Some(AyPort::Data)
                 && let Some(ay) = self.active_ay_mut()
             {
                 ay.write(val);
@@ -1733,6 +1943,10 @@ impl Bus for ZxSpectrumBus {
         // cross-check a port *decode* against; the ROM only ever executes
         // an `OUT` with the one address it expects, which is consistent
         // with this decode but doesn't prove no other bit matters).
+        if !matches!(self.memory, Memory::Flat(_)) && port & 0x8002 == 0 {
+            // The shown screen may change.
+            self.before_visible_change();
+        }
         if let Memory::Banked128(b) = &mut self.memory
             && port & 0x8002 == 0
             && !b.paging.locked
@@ -1790,8 +2004,111 @@ impl Bus for ZxSpectrumBus {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum AyPort {
+    Select,
+    Data,
+}
+
 impl ZxSpectrumBus {
+    fn memory_read(&mut self, addr: u16) -> u8 {
+        match &mut self.memory {
+            Memory::Flat(mem) => mem.read(addr),
+            Memory::Banked128(b) => banked128_peek(&b.rom, &b.ram, &b.paging, addr),
+            Memory::Banked2A3(b) => banked2a3_peek(&b.rom, &b.ram, &b.paging, addr),
+        }
+    }
+
+    fn memory_write(&mut self, addr: u16, val: u8) {
+        match &mut self.memory {
+            Memory::Flat(mem) => mem.write(addr, val),
+            Memory::Banked128(b) => match addr {
+                0x0000..=0x3FFF => {} // ROM: writes dropped, matching MemoryBus's own convention.
+                0x4000..=0x7FFF => b.ram[5][(addr - 0x4000) as usize] = val,
+                0x8000..=0xBFFF => b.ram[2][(addr - 0x8000) as usize] = val,
+                0xC000..=0xFFFF => {
+                    b.ram[b.paging.ram_bank as usize][(addr - 0xC000) as usize] = val
+                }
+            },
+            Memory::Banked2A3(b) => banked2a3_write(&mut b.ram, &b.paging, addr, val),
+        }
+    }
+
+    /// Everything on the expansion connector sees the access.
+    fn expansions_access(&mut self, addr: u16, access: Access) {
+        let lines = self.lines();
+        for device in &mut self.expansions {
+            device.before_access(addr, access, lines);
+        }
+    }
+
+    fn expansions_read(&mut self, addr: u16) -> Option<u8> {
+        if addr >= 0x4000 {
+            return None;
+        }
+        self.expansions.iter_mut().find_map(|d| d.read(addr))
+    }
+
+    fn lines(&self) -> Lines {
+        Lines {
+            basic48: match &self.memory {
+                Memory::Flat(_) => true,
+                Memory::Banked128(b) => b.paging.rom_bank == 1,
+                Memory::Banked2A3(b) => {
+                    !b.paging.special_mode && b.paging.rom_bit_lo && b.paging.rom_bit_hi()
+                }
+            },
+            paging: self.paging_writes,
+        }
+    }
+
+    pub(crate) fn fit(&mut self, device: Box<dyn Expansion>) {
+        self.expansions.push(device);
+    }
+
+    pub(crate) fn expansions(&self) -> &[Box<dyn Expansion>] {
+        &self.expansions
+    }
+
+    pub(crate) fn expansions_mut(&mut self) -> &mut [Box<dyn Expansion>] {
+        &mut self.expansions
+    }
+
+    /// Fits an AY-3-8910 to a machine without one: at the 128K's ports (the Melodik) or at the Fuller box's.
+    pub(crate) fn fit_ay(&mut self, at_fuller: bool) {
+        if self.ay.is_none() {
+            self.ay = Some(ay_3_8910::Ay3_8910::new());
+            self.ay_at_fuller = at_fuller;
+        }
+    }
+
+    /// The AY's register select port (also its read port), then its data port.
+    fn ay_port(&self, port: u16) -> Option<AyPort> {
+        if self.ay_at_fuller {
+            return match port & 0x00FF {
+                0x3F => Some(AyPort::Select),
+                0x5F => Some(AyPort::Data),
+                _ => None,
+            };
+        }
+        match port & 0xC002 {
+            0xC000 => Some(AyPort::Select),
+            0x8000 => Some(AyPort::Data),
+            _ => None,
+        }
+    }
+
+    fn set_timex_mode(&mut self, mode: u8) {
+        self.before_visible_change();
+        self.timex = Some(crate::raster::TimexMode(mode));
+    }
+
     fn device_read_io(&mut self, port: u16) -> u8 {
+        if !self.expansions.is_empty()
+            && let Some(value) = self.expansions.iter_mut().find_map(|d| d.io_read(port))
+        {
+            return value;
+        }
         // ULAplus data port: the whole 16-bit address is decoded, the specification names only 0xFF3B.
         if port == crate::ulaplus::DATA_PORT
             && let Some(u) = &self.ulaplus
@@ -1804,8 +2121,14 @@ impl ZxSpectrumBus {
         // with the keyboard's even-port decode below. Reads whichever chip
         // `active_ay_chip` currently points at -- see `write_io`'s own
         // Turbosound chip-select comment for how that's picked.
+        if port & 0x00FF == 0x00FF
+            && let Some(timex) = self.timex
+        {
+            // "reading 0xff on the Timex returns the last byte sent to the port"
+            return timex.0;
+        }
         if let Some(ay) = self.active_ay()
-            && port & 0xC002 == 0xC000
+            && self.ay_port(port) == Some(AyPort::Select)
         {
             return ay.read();
         }

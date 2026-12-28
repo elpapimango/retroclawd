@@ -1,9 +1,11 @@
 mod bus;
+mod expansion;
 pub use bus::LOG_CHIPS;
 pub mod dac;
 mod ide;
 mod keyboard;
 mod mmc;
+mod raster;
 mod rzx;
 mod save_state;
 pub mod storage;
@@ -200,6 +202,15 @@ pub struct ZxSpectrum {
     speaker_filter_state_r: f32,
     /// See `JoystickType`'s own doc comment.
     joystick_type: JoystickType,
+}
+
+/// An add-on box with an AY-3-8910 for the 48K.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AyBox {
+    /// Ports 0xFFFD and 0xBFFD, as on the 128K.
+    Melodik,
+    /// Ports 0x3F (select, read) and 0x5F (data).
+    Fuller,
 }
 
 impl ZxSpectrum {
@@ -409,14 +420,18 @@ impl ZxSpectrum {
 
     /// The frame interrupt and the per-frame counters it drives (the host's `request_interrupt`, or a replay's frame end).
     fn frame_interrupt(&mut self) {
-        self.cpu.request_interrupt();
-        self.irq_latched = true;
-        self.bus.reset_frame_tstate();
+        if !self.bus.timex_mode().interrupt_off() {
+            self.cpu.request_interrupt();
+            self.irq_latched = true;
+        }
+        self.bus
+            .start_frame((self.clock_hz() / self.frame_hz()) as u32);
 
         self.flash_counter += 1;
         if self.flash_counter >= video::FLASH_TOGGLE_FRAMES {
             self.flash_counter = 0;
             self.flash_phase = !self.flash_phase;
+            self.bus.flash_phase = self.flash_phase;
         }
     }
 
@@ -478,6 +493,19 @@ impl ZxSpectrum {
         self.bus.attach_ide(store);
     }
 
+    /// Fits a Currah uSpeech: its 2 KB ROM and the 2 KB ROM inside its SP0256-AL2.
+    pub fn fit_uspeech(&mut self, rom: Vec<u8>, speech_rom: Vec<u8>) -> Result<(), String> {
+        let device = expansion::uspeech::Uspeech::new(rom, speech_rom, self.clock_hz())?;
+        self.bus.fit(Box::new(device));
+        Ok(())
+    }
+
+    /// Fits an AY-3-8910 to a 48K (a machine that has one keeps it): `Melodik` at the 128K's ports, `Fuller` at the
+    /// Fuller Audio Box's.
+    pub fn fit_ay_box(&mut self, kind: AyBox) {
+        self.bus.fit_ay(kind == AyBox::Fuller);
+    }
+
     /// Attaches an SD/MMC card image to a ZXMMC interface (ports `$1F` select, `$3F` SPI data). The
     /// +3e ROMs with MMC support (`plus3e_mmc*`) use it.
     pub fn attach_mmc(&mut self, store: Box<dyn storage::BlockStore>) {
@@ -488,6 +516,17 @@ impl ZxSpectrum {
     /// model; the palette is off until the program writes the mode register.
     pub fn set_ulaplus(&mut self, enabled: bool) {
         self.bus.set_ulaplus(enabled);
+    }
+
+    /// Whether the video frame ended in the instruction just run: said once a frame. The host's frame ends there, so
+    /// frames are exactly as long as the hardware's on average (an instruction's overshoot counts for the next one).
+    pub fn take_frame_end(&mut self) -> bool {
+        std::mem::take(&mut self.bus.frame_over)
+    }
+
+    /// Fits the Timex video chip's extra modes on port 0xFF (off by default): the second screen, hi-colour and hi-res.
+    pub fn set_timex_video(&mut self, enabled: bool) {
+        self.bus.set_timex_video(enabled);
     }
 
     /// See `JoystickType`'s own doc comment.
@@ -860,8 +899,8 @@ impl ZxSpectrum {
             let l = self.mix_mono();
             return (l, l);
         }
-        let beeper = if self.bus.speaker_level() { 0.3 } else { 0.0 } + self.bus.dac_output();
-        let (mut left, mut right) = (0.0f32, 0.0f32);
+        let beeper = if self.bus.speaker_level() { 0.3 } else { 0.0 };
+        let (mut left, mut right) = self.bus.extra_audio();
         let layout = self.ay_stereo;
         for ay in [self.bus.ay(), self.bus.ay2()].into_iter().flatten() {
             let [a, b, c] = ay.channel_levels();
@@ -896,7 +935,8 @@ impl ZxSpectrum {
         // not a hardware fact" stance this function's own doc comment
         // already takes for the single-AY case.
         let ay2 = self.bus.ay2().map(|ay| ay.output() * 0.5).unwrap_or(0.0);
-        let raw = (beeper + ay + ay2 + self.bus.dac_output()).clamp(-1.0, 1.0);
+        let (left, right) = self.bus.extra_audio();
+        let raw = (beeper + ay + ay2 + (left + right) / 2.0).clamp(-1.0, 1.0);
 
         let Some(cutoff_hz) = self.speaker_type.cutoff_hz() else {
             return raw;
@@ -1453,6 +1493,8 @@ impl ZxSpectrum {
         }
         self.flash_counter = state.flash_counter;
         self.flash_phase = state.flash_phase;
+        self.bus.flash_phase = state.flash_phase;
+        self.bus.clear_raster();
         self.audio_cycle_accumulator = state.audio_cycle_accumulator;
         self.ay_cycle_debt = state.ay_cycle_debt;
         self.fast_tape_load = state.fast_tape_load;
@@ -1520,7 +1562,8 @@ impl Machine for ZxSpectrum {
         let r_before = self.cpu.r;
         let acks_before = self.bus.interrupt_acks();
         self.bus.tape_clock = self.total_tstates;
-        let cycles = if trapped {
+        let frame_start = self.bus.frame_tstate_raw();
+        let mut cycles = if trapped {
             // Near-zero: the entire point is collapsing what would be
             // thousands of real T-states of bit-banging into effectively
             // nothing, same as Fuse's own "instantly loads tape files"
@@ -1530,6 +1573,18 @@ impl Machine for ZxSpectrum {
             self.cpu.step(&mut self.bus) as u32
         };
 
+        if !self.bus.expansions().is_empty() {
+            for device in self.bus.expansions_mut() {
+                // A device ticks the time it held the CPU for by itself.
+                let held = device.take_stall();
+                device.tick(cycles);
+                cycles += held;
+                if device.take_nmi() {
+                    self.cpu.request_nmi();
+                }
+            }
+        }
+        self.bus.end_instruction(frame_start, cycles);
         self.total_tstates += u64::from(cycles);
         let acknowledged = self.bus.interrupt_acks() != acks_before;
         if acknowledged {
@@ -1628,11 +1683,7 @@ impl Machine for ZxSpectrum {
     }
 
     fn render_frame(&self) -> Option<(u32, u32, Vec<u8>)> {
-        Some(video::render_frame(
-            &self.bus,
-            self.border,
-            self.flash_phase,
-        ))
+        Some(video::render_frame(&self.bus, self.border))
     }
 
     fn drain_audio(&mut self) -> Vec<f32> {
@@ -1661,6 +1712,10 @@ impl Machine for ZxSpectrum {
             bincode::serde::encode_to_vec(self.bus.dac_level(), config)
                 .expect("an Option<u8> encodes"),
         );
+        bytes.extend(
+            bincode::serde::encode_to_vec(self.bus.state_parts(), config)
+                .expect("Parts has no types bincode can fail to encode"),
+        );
         bytes
     }
 
@@ -1683,8 +1738,16 @@ impl Machine for ZxSpectrum {
         let dac_level = if rest.is_empty() {
             None
         } else {
-            bincode::serde::decode_from_slice::<Option<u8>, _>(rest, config)
-                .map_err(|e| format!("failed to decode the DAC state: {e}"))?
+            let (level, n) = bincode::serde::decode_from_slice::<Option<u8>, _>(rest, config)
+                .map_err(|e| format!("failed to decode the DAC state: {e}"))?;
+            rest = &rest[n..];
+            level
+        };
+        let parts = if rest.is_empty() {
+            save_state::Parts::default()
+        } else {
+            bincode::serde::decode_from_slice::<save_state::Parts, _>(rest, config)
+                .map_err(|e| format!("failed to decode the state's extra parts: {e}"))?
                 .0
         };
         self.load_state(state)?;
@@ -1692,6 +1755,7 @@ impl Machine for ZxSpectrum {
             self.bus.set_dac_level(level);
         }
         self.bus.restore_storage_state(storage)?;
+        self.bus.restore_state_parts(&parts)?;
         self.rzx_restart();
         Ok(())
     }
