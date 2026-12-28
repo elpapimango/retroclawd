@@ -1876,12 +1876,15 @@ mod tests {
                 .and_then(|request| adapter_instance_call(instance, request)),
         )
     }
-    /// The shipped US-keyboard keymap (`keyboard/us_c64.toml`) may only name keys
+    /// The shipped US-keyboard keymap (`assets/keymaps/us-c64.toml`) may only name keys
     /// this machine lists, or the host rejects it at startup.
     #[test]
     fn the_shipped_us_keymap_only_names_listed_keys() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../keyboard/us_c64.toml");
-        let text = std::fs::read_to_string(path).expect("keyboard/us_c64.toml");
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../../../assets/keymaps/us-c64.toml"
+        );
+        let text = std::fs::read_to_string(path).expect("assets/keymaps/us-c64.toml");
         let listed: Vec<String> = key_names()
             .iter()
             .map(|info| adapter_api::normalize_key_name(&info.name))
@@ -1896,7 +1899,7 @@ mod tests {
                 let name = target.trim().trim_matches('"');
                 assert!(
                     listed.contains(&adapter_api::normalize_key_name(name)),
-                    "us_c64.toml names {name:?}, which the C64 does not list"
+                    "us-c64.toml names {name:?}, which the C64 does not list"
                 );
                 checked += 1;
             }

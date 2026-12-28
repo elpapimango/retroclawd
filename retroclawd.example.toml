@@ -1,790 +1,2804 @@
-# Persistent RetroClawd GUI settings.
+# RetroClawd settings, with the built-in default of every setting.
 #
-# `retroclawd.toml` is loaded automatically from the current directory, else
-# from your config folder: %APPDATA%\retroclawd (Windows),
-# ~/Library/Application Support/retroclawd (macOS) or ~/.config/retroclawd
-# (Linux). Relative ROM paths are relative to the current directory, so use
-# absolute ones in the config folder. Pass `--config <path>` to use a different
-# file. Command-line flags override the
-# corresponding values here.
+# Copy to `retroclawd.toml`: it is read from the current directory, else from %APPDATA%\retroclawd (Windows),
+# ~/Library/Application Support/retroclawd (macOS) or ~/.config/retroclawd (Linux); `--config <path>` names another file.
+# Command-line flags win over the file. Relative paths start at the directory retroclawd is started in (keymap files: at this
+# file's folder). Use forward slashes.
 #
-# Bundled shader names: "passthrough", "crt", "scanlines", "sharp-bilinear",
-# "crt-geom", "zfast-crt", and "crt-potato". Any other shader value is
-# treated as a path to a custom WGSL file. "crt-royale" and "mame_hlsl" are
-# deferred because their upstream libretro presets need multi-pass rendering.
+# This file is written by a test from the code, so edit your copy, not this one:
+#   RC_UPDATE_EXAMPLE=1 cargo test -p retroclawd the_example_configuration
+# A line that starts with `# name = ` is a setting with no default.
 #
-# Supported parameters:
-# - shader_intensity: 0.0-1.0. Used by crt, crt-geom, zfast-crt, and
-#   crt-potato. Ignored by passthrough, scanlines, and sharp-bilinear.
-# - scanline_intensity: 0.0-1.0. Used by crt, scanlines, crt-geom, zfast-crt,
-#   and crt-potato. Ignored by passthrough and sharp-bilinear.
-#
-# New shader ports keep upstream calibration values internally. No additional
-# shader-specific TOML keys exist yet: crt-geom has fixed progressive geometry
-# and classic aperture mask, zfast-crt has fixed scanline/mask defaults, and
-# crt-potato uses a procedural mask instead of its upstream PNG mask.
-#
-# ROM paths below point into the family repositories checked out as submodules under
-# machines/ (retroclawd-sinclair / -amstrad / -commodore, see tools/build_all.sh); point
-# them at your own copies if you keep the ROMs elsewhere.
-#
-# Each [machines.<id>] section holds everything for that machine, flat in one
-# place: the host settings (shader, shader_intensity, scanline_intensity,
-# fullscreen, vsync, max_fps) beside the machine's own adapter-declared options
-# (ROM paths, tape mode, RAM banks, speaker type, etc.) -- run
-# `retroclawd <id> --help` or `retroclawd -lf` to see the exact keys/flags/
-# value shapes a given machine declares. Setting ROM paths here is what lets a
-# machine boot from just its id and media, e.g. `retroclawd cpc6128 --disk
-# game.dsk` once `rom = "..."` is set below. Unknown keys in a machine section
-# are a clear runtime error naming the machine's real available options, not a
-# silent no-op. `--game-config`'s own `[options]` table uses the same keys and
-# overrides this file's per-machine values.
-#
-# Paths: forward slashes work on Windows, Linux and macOS alike -- prefer them.
-# A backslash is an escape in a normal TOML string, so write "roms\\cpc\\x.rom"
-# or use a literal string 'roms\cpc\x.rom'. Relative paths are resolved from
-# the directory retroclawd is started in, not from this file's location.
+# A [machines.<id>...] section beats the general section of the same name. `retroclawd <id> --help-long` describes a machine's
+# options, `--list-keys` its key and pad button names, `--list-hotkeys` the hotkeys.
 
 [default]
+bezel = "off"
+fullscreen = false
+max_fps = 60
+present_mode = "auto"
+scanline_intensity = 0.8
 shader = "crt-potato"
 shader_intensity = 0.6
-scanline_intensity = 0.8
-# Global only: per-machine window_scale_percent values are rejected.
-window_scale_percent = 60
-# Window / frame pacing (GUI only). Also settable per machine; the command-line
-# flags --fullscreen, --no-vsync and --max-fps override these.
-# fullscreen = false           # borderless fullscreen at startup (F11 toggles live)
-vsync = false                 # false = no display VSync (defaults max_fps to 60)
-# max_fps = 60                 # cap render/update rate, >= 1
-# present_mode = "auto"         # auto | fifo | mailbox | immediate (same as --present-mode)
+vsync = false
+# window_size =  # WIDTHxHEIGHT; the largest 4:3 size that fits
 
-# Each machine section may override shader, shader_intensity, scanline_intensity,
-# fullscreen, vsync and max_fps, and carries that machine's own options.
-# Uncomment the settings wanted for that machine.
+[keys]
+# KC_SCLN =  # a host key or chord = a machine key, for every machine
 
-[machines.sinclair-zx81]
-# Pasted text is typed at 120 ms a key press on the ZX81 and the ZX Spectrum (60 elsewhere), as fast as their ROMs can read:
-# [machines.sinclair-zx81.input]
-# paste_delay_ms = 120
-# shader = "crt"
-# shader_intensity = 0.6
-# scanline_intensity = 0.3
-# rom = "machines/sinclair/roms/zx81/zx81.rom"
+[input]
+# keymap =  # keymap files; uk, us, de, fr, es, sv, no and da ship with the program
+# layout =  # positional | symbolic; positional, or what a keymap file says
+paste_case = "fold"
+paste_delay_ms = 60
 
-[machines.sinclair-zx-spectrum]
-# shader = "crt"
-# shader_intensity = 0.6
-# scanline_intensity = 0.3
-rom = "machines/sinclair/roms/zx-spectrum/48.rom"
-# speaker_type = "unfiltered"  # unfiltered | beeper | tv-speaker
-# joystick_type = "kempston"   # kempston | sinclair1 | sinclair2 | cursor | fuller
-# fast_tape_load = false
-
-[machines.sinclair-zx-spectrum-128]
-# shader = "crt"
-# shader_intensity = 0.6
-scanline_intensity = 0.3
-# rom = "machines/sinclair/roms/zx-spectrum/128.rom"
-# speaker_type = "unfiltered"
-# joystick_type = "kempston"
-# fast_tape_load = false
-# turbosound = false           # 128K/+2A/+3 only, no AY on plain 48K
-
-[machines.sinclair-zx-spectrum-2a3]
-# shader = "crt"
-# shader_intensity = 0.6
-# scanline_intensity = 0.3
-# No +2A/+3 ROM is committed; supply one: rom = "machines/sinclair/roms/zx-spectrum/2a3.rom"
-# speaker_type = "unfiltered"
-# joystick_type = "kempston"
-# fast_tape_load = false
-# turbosound = false
-
-[machines.commodore-c64]
-# shader = "crt"
-# shader_intensity = 0.6
-# scanline_intensity = 0.3
-kernal = "machines/commodore/roms/c64/kernal.bin"
-basic = "machines/commodore/roms/c64/basic.bin"
-char = "machines/commodore/roms/c64/chargen.bin"
-
-# US keyboard -> C64 key map (+ : @ * ^ pound and the shifted number row type what
-# their keycaps say). Replace it with your own file for another keyboard.
-[machines.commodore-c64.input]
-keymap = "machines/commodore/keyboard/us_c64.toml"
-
-[machines.amstrad-cpc464]
-# shader = "crt"
-# shader_intensity = 0.6
-# scanline_intensity = 0.3
-rom = "machines/amstrad/roms/cpc/cpc464.rom"
-# tape_mode = "caprice"        # caprice | zesarux
-
-[machines.amstrad-cpc664]
-# shader = "crt"
-# shader_intensity = 0.6
-# scanline_intensity = 0.3
-rom = "machines/amstrad/roms/cpc/cpc664.rom"
-# tape_mode = "caprice"
-
-[machines.amstrad-cpc6128]
-# shader = "crt"
-# shader_intensity = 0.6
-# scanline_intensity = 0.3
-rom = "machines/amstrad/roms/cpc/cpc6128.rom"
-# tape_mode = "caprice"
-# ram_banks = 0                # 0-7, additional 64K Standard Memory Expansion banks
-#
-# Expansion ROM slots (1-6 or 8-15) are a nested slot=path table, not a
-# single value, mirroring the CLI's repeatable `--rom-slot N=path`:
-# [machines.amstrad-cpc6128.rom_slot]
-# 7 = "machines/amstrad/roms/cpc/amsdos.rom"
-
-# Emulator hotkeys: action = "chord". Keys are QMK keycodes
-# (https://docs.qmk.fm/keycodes_basic): KC_F12, KC_PAUS, KC_PSCR, KC_RALT, ...
-# Layers: built-in defaults, this table, then [machines.<id>.hotkeys], per
-# binding; "none" unbinds, a list binds several chords. `retroclawd
-# --list-hotkeys [machine]` prints the effective table. A chord is a key or
-# modifiers + key: "KC_F12", "shift+KC_F11", "ctrl+shift+KC_Q" (modifiers: ctrl,
-# shift, alt, super, or KC_LCTL/KC_LSFT/KC_LALT/KC_LGUI -- either side matches).
-# The older lower-case spellings ("f12", "alt_right") still work. Defaults shown;
-# they avoid every key a machine uses (the C64's F1/F3/F5/F7 included).
-# Downloads (RomM, firmware, URLs). "system" (the default) uses HTTP_PROXY / HTTPS_PROXY, else the Windows or macOS
-# proxy settings, including a Windows setup script (PAC). Also: --proxy.
-# [network]
-# proxy = "system"          # system | none | http://proxy.example:8080
+[pads]
+deadzone = 0.5
 
 [hotkeys]
-# modifier = "KC_RALT"         # hold this key to trigger any hotkey
-reset = "KC_F12"             # CPU reset, RAM kept
-# fullscreen = "KC_F11"
-# mute = "KC_F9"
-# volume_down = "ctrl+KC_F9"
-# volume_up = "ctrl+KC_F10"
-overlay = "KC_F10"           # show / hide the debug overlay
+eject_disk = "none"
+eject_disk_b = "none"
+eject_tape = "none"
+fast_forward = "KC_SCRL"
+freeze = "ctrl+KC_PAUS"
+fullscreen = "KC_F11"
+load_disk = "ctrl+shift+KC_F10"
+load_disk_b = "none"
+load_snapshot = "ctrl+shift+KC_F11"
+load_state = "none"
+load_tape = "ctrl+shift+KC_F9"
+modifier = "none"
+mute = "KC_F9"
+next_disk = "none"
+overlay = "KC_F10"
+paste = "shift+KC_INS"
 pause = "KC_PAUS"
-# screenshot = "KC_PSCR"       # screenshots/<machine>-<date>-<time>.png (UTC)
-quick_save = "shift+KC_F11"  # states/<machine>-slotN.state
+prev_disk = "none"
 quick_load = "shift+KC_F12"
-# state_slot_next = "shift+KC_F10"
-# state_slot_prev = "none"
-# fast_forward = "KC_SCRL"     # hold: run faster, also speeds up tape loading
-# rewind = "shift+KC_SCRL"     # hold: run backwards (start with --rewind SECONDS)
-shader_next = "ctrl+KC_F11"
-# shader_prev = "none"
+quick_save = "shift+KC_F11"
 quit = "ctrl+KC_F12"
+record = "shift+KC_PSCR"
+release_mouse = "ctrl+alt+KC_ENT"
+reset = "KC_F12"
+rewind = "shift+KC_SCRL"
+save_disk = "none"
+save_disk_b = "none"
+save_hd = "none"
+save_snapshot = "ctrl+shift+KC_F12"
+save_state = "none"
+save_tape = "none"
+screenshot = "KC_PSCR"
+shader_next = "ctrl+KC_F11"
+shader_prev = "none"
+state_slot_next = "shift+KC_F10"
+state_slot_prev = "none"
+version = "shift+KC_F9"
+volume_down = "ctrl+KC_F9"
+volume_up = "ctrl+KC_F10"
 
-# File dialogs (the machine pauses while one is open): choose a file to put in,
-# or where to save. Unbound ones: eject_tape, eject_disk, load_state, save_state,
-# save_tape, save_disk -- bind them here, e.g.
-# eject_disk = "ctrl+shift+KC_E"
-# load_tape = "ctrl+shift+KC_F9"
-# load_disk = "ctrl+shift+KC_F10"
-# load_snapshot = "ctrl+shift+KC_F11"
-# save_snapshot = "ctrl+shift+KC_F12"
+[network]
+# How downloads (RomM, firmware, URLs) reach the network; the same as --proxy.
+#   proxy = "system"    HTTP_PROXY / HTTPS_PROXY / NO_PROXY when set, else the Windows or macOS proxy settings
+#                       (a setup script, PAC, too)
+#   proxy = "none"      connect directly
+#   proxy = "http://proxy.example:8080"                  this proxy
+#   proxy = "http://user:password@proxy.example:8080"    this proxy, with a sign-in (not NTLM or Negotiate)
+proxy = "system"
 
-# Per-machine overrides, e.g. when a machine needs a default chord's key:
-# [machines.commodore-c64.hotkeys]
-# reset = "ctrl+KC_F8"
+[romm]
+# firmware: where ROM / BIOS files you have not named come from; the same as --firmware. For all machines.
+#   "off"     only the files you name, such as rom_kickstart = "roms/kick13.rom" in a machine's section
+#   "auto"    the program finds them by checksum: its cache, your RomM server, and for some a public download.
+#             A file you name still wins. A machine that needs no firmware is not affected.
+# url, token: your RomM server (https://romm.app) and a read-only API token. ROMM_URL / ROMM_TOKEN in the
+# environment win. A file on the server can also be named directly: rom_kickstart = "romm:fw/7".
+firmware = "off"
+# token =  # text; or ROMM_TOKEN, and keep it out of shared files
+# url =  # text; or ROMM_URL
 
-# Key bindings: which emulated key a host key presses. `host key or chord =
-# "machine key"` (or a list pressed together, or "none"). Machine key names
-# are checked at startup; `retroclawd <machine> --list-keys` lists them and the
-# host key names. A chord's modifiers are consumed: "shift+2" = "at" presses At
-# without a stray Shift. [keys] applies to every machine,
-# [machines.<id>.keys] overrides it per machine.
-[keys]
-# KC_SCLN = "colon"
-# KC_AT = "at"                 # Shift+2 on a US keyboard; the Shift is not sent
-# KC_GRV = "none"
+[machines.amiga-1200]
+chip_ram = 2048
+# execution_mode =  # fast | accurate
+fast_ram = 2048
+# rom_kickstart =  # a file
+rtc_time = 946684800
+# serial_out =  # text
+slow_ram = 0
 
-# [machines.sinclair-zx-spectrum.keys]
-# KC_CAPS = "symbol_shift"
-# [machines.commodore-c64.keys]
-# KC_LBRC = "at"
+[machines.amiga-1200.hotkeys]
 
-# Keyboard layout. "positional" (default): a host key is the machine key at the
-# same physical position. "symbolic": what the key types picks the machine key
-# (German/French keyboards type the right letters and punctuation). Per machine
-# in [machines.<id>.input]. `keymap` lists extra keymap files ([keys] tables in a
-# file of their own, paths relative to this file, e.g. machines/commodore/keyboard/us_c64.toml);
-# --keymap/--layout override.
-[input]
-# layout = "symbolic"
-# keymap = ["keymaps/german.toml"]
+[machines.amiga-1200.input]
 
-# Gamepads: with no configuration pad N drives the machine's JoyN* keys; the end of
-# this file lists every machine's buttons. [pads.N] rebinds a button of pad N to any
-# machine key (same names as [keys]; a list presses several, "none" unbinds).
-# `retroclawd <machine> --list-keys` shows the buttons and the bindings.
-[pads]
-# deadzone = 0.5
-# [pads.1]
-# start = "enter"
-# east = "none"
+[machines.amiga-1200.keys]
+KC_END = "NumpadParenLeft"
+KC_HOME = "MetaRight"
+KC_INS = "MetaLeft"
+KC_LGUI = "MetaLeft"
+KC_PGDN = "IntlHash"
+KC_PGUP = "Help"
+KC_RGUI = "MetaRight"
+"shift+KC_END" = "NumpadParenRight"
 
-# [machines.commodore-c64.pads.1]
-# west = "Joy2Fire1"
+[machines.amiga-1200.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire2"
+l1 = "Joy1Fire1"
+l2 = "Joy1Fire1"
+left = "Joy1Left"
+north = "Joy1Fire1"
+r1 = "Joy1Fire1"
+r2 = "Joy1Fire1"
+right = "Joy1Right"
+south = "Joy1Fire1"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Fire1"
 
-# Amiga CD32: `--firmware auto` finds both ROMs by hash (docs/firmware.md).
+[machines.amiga-1200.pads.2]
+down = "Joy2Down"
+east = "Joy2Fire2"
+l1 = "Joy2Fire1"
+l2 = "Joy2Fire1"
+left = "Joy2Left"
+north = "Joy2Fire1"
+r1 = "Joy2Fire1"
+r2 = "Joy2Fire1"
+right = "Joy2Right"
+south = "Joy2Fire1"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2Fire1"
+
+[machines.amiga-500]
+chip_ram = 512
+# execution_mode =  # fast | accurate
+fast_ram = 1024
+# rom_kickstart =  # a file
+rtc_time = 946684800
+# serial_out =  # text
+slow_ram = 1024
+
+[machines.amiga-500.hotkeys]
+
+[machines.amiga-500.input]
+
+[machines.amiga-500.keys]
+KC_END = "NumpadParenLeft"
+KC_HOME = "MetaRight"
+KC_INS = "MetaLeft"
+KC_LGUI = "MetaLeft"
+KC_PGDN = "IntlHash"
+KC_PGUP = "Help"
+KC_RGUI = "MetaRight"
+"shift+KC_END" = "NumpadParenRight"
+
+[machines.amiga-500.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire2"
+l1 = "Joy1Fire1"
+l2 = "Joy1Fire1"
+left = "Joy1Left"
+north = "Joy1Fire1"
+r1 = "Joy1Fire1"
+r2 = "Joy1Fire1"
+right = "Joy1Right"
+south = "Joy1Fire1"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Fire1"
+
+[machines.amiga-500.pads.2]
+down = "Joy2Down"
+east = "Joy2Fire2"
+l1 = "Joy2Fire1"
+l2 = "Joy2Fire1"
+left = "Joy2Left"
+north = "Joy2Fire1"
+r1 = "Joy2Fire1"
+r2 = "Joy2Fire1"
+right = "Joy2Right"
+south = "Joy2Fire1"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2Fire1"
+
+[machines.amiga-500plus]
+chip_ram = 1024
+# execution_mode =  # fast | accurate
+fast_ram = 1024
+# rom_kickstart =  # a file
+rtc_time = 946684800
+# serial_out =  # text
+slow_ram = 0
+
+[machines.amiga-500plus.hotkeys]
+
+[machines.amiga-500plus.input]
+
+[machines.amiga-500plus.keys]
+KC_END = "NumpadParenLeft"
+KC_HOME = "MetaRight"
+KC_INS = "MetaLeft"
+KC_LGUI = "MetaLeft"
+KC_PGDN = "IntlHash"
+KC_PGUP = "Help"
+KC_RGUI = "MetaRight"
+"shift+KC_END" = "NumpadParenRight"
+
+[machines.amiga-500plus.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire2"
+l1 = "Joy1Fire1"
+l2 = "Joy1Fire1"
+left = "Joy1Left"
+north = "Joy1Fire1"
+r1 = "Joy1Fire1"
+r2 = "Joy1Fire1"
+right = "Joy1Right"
+south = "Joy1Fire1"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Fire1"
+
+[machines.amiga-500plus.pads.2]
+down = "Joy2Down"
+east = "Joy2Fire2"
+l1 = "Joy2Fire1"
+l2 = "Joy2Fire1"
+left = "Joy2Left"
+north = "Joy2Fire1"
+r1 = "Joy2Fire1"
+r2 = "Joy2Fire1"
+right = "Joy2Right"
+south = "Joy2Fire1"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2Fire1"
+
 [machines.amiga-cd32]
-# rom_kickstart = "machines/amiga/roms/kick40060.CD32"
-# rom_extended = "machines/amiga/roms/kick40060.CD32.ext"
-# disc = "software/roms/cd32/game.chd"  # .chd, .cue, .iso, or "romm:<id>"; without one the CD player starts
-# cd_speed = "drive"                    # "double": always read at double speed
-# backup_ram = "saves/amiga-cd32-backup.bin"  # save memory file (this is the default); "none" keeps it in memory
-# Keys: arrows, X = red, Z = blue, S = yellow, A = green, Q = reverse, W = forward, Enter = play (pad 1). A gamepad's face buttons are
-# the CD32 diamond (south red, east blue, west green, north yellow), its shoulders reverse and forward. The host mouse is the Amiga mouse in port 1.
+# backup_ram =  # text
+cd_speed = "drive"  # drive | double
+# disc =  # text
+# execution_mode =  # fast | accurate
+# rom_extended =  # a file
+# rom_kickstart =  # a file
 
-# Nintendo: no firmware. The cartridge image comes from --rom or here.
+[machines.amiga-cd32.hotkeys]
+
+[machines.amiga-cd32.input]
+
+[machines.amiga-cd32.keys]
+KC_A = "Joy1Green"
+KC_DOWN = "Joy1Down"
+KC_ENT = "Joy1Play"
+KC_LEFT = "Joy1Left"
+KC_Q = "Joy1Reverse"
+KC_RGHT = "Joy1Right"
+KC_S = "Joy1Yellow"
+KC_UP = "Joy1Up"
+KC_W = "Joy1Forward"
+KC_X = "Joy1Red"
+KC_Z = "Joy1Blue"
+
+[machines.amiga-cd32.pads.1]
+down = "Joy1Down"
+east = "Joy1Blue"
+l1 = "Joy1Reverse"
+l2 = "Joy1Reverse"
+left = "Joy1Left"
+north = "Joy1Yellow"
+r1 = "Joy1Forward"
+r2 = "Joy1Forward"
+right = "Joy1Right"
+select = "Joy1Play"
+south = "Joy1Red"
+start = "Joy1Play"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Green"
+
+[machines.amiga-cd32.pads.2]
+down = "Joy2Down"
+east = "Joy2Blue"
+l1 = "Joy2Reverse"
+l2 = "Joy2Reverse"
+left = "Joy2Left"
+north = "Joy2Yellow"
+r1 = "Joy2Forward"
+r2 = "Joy2Forward"
+right = "Joy2Right"
+select = "Joy2Play"
+south = "Joy2Red"
+start = "Joy2Play"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2Green"
+
+[machines.amstrad-cpc464]
+amx_mouse = false
+# crtc_type =  # 0 to 4
+rom = "machines/amstrad/roms/cpc/cpc464.rom"
+# rom_slot =  # slot = file, slots 1 to 15
+run = false
+tape_leader = 2000
+tape_mode = "caprice"  # zesarux | caprice
+
+[machines.amstrad-cpc464.hotkeys]
+
+[machines.amstrad-cpc464.input]
+
+[machines.amstrad-cpc464.keys]
+
+[machines.amstrad-cpc464.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire2"
+l1 = "Joy1Fire2"
+l2 = "Joy1Fire1"
+left = "Joy1Left"
+north = "Joy1Fire1"
+r1 = "Joy1Fire3"
+r2 = "Joy1Fire1"
+right = "Joy1Right"
+south = "Joy1Fire1"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Fire3"
+
+[machines.amstrad-cpc464.pads.2]
+down = "Joy2Down"
+east = "Joy2Fire2"
+l1 = "Joy2Fire2"
+l2 = "Joy2Fire1"
+left = "Joy2Left"
+north = "Joy2Fire1"
+r1 = "Joy2Fire3"
+r2 = "Joy2Fire1"
+right = "Joy2Right"
+south = "Joy2Fire1"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2Fire3"
+
+[machines.amstrad-cpc464plus]
+amx_mouse = false
+# crtc_type =  # 0 to 4
+# rom =  # a file
+# rom_slot =  # slot = file, slots 1 to 15
+run = false
+tape_leader = 2000
+tape_mode = "caprice"  # zesarux | caprice
+
+[machines.amstrad-cpc464plus.hotkeys]
+
+[machines.amstrad-cpc464plus.input]
+
+[machines.amstrad-cpc464plus.keys]
+
+[machines.amstrad-cpc464plus.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire2"
+l1 = "Joy1Fire2"
+l2 = "Joy1Fire1"
+left = "Joy1Left"
+north = "Joy1Fire1"
+r1 = "Joy1Fire3"
+r2 = "Joy1Fire1"
+right = "Joy1Right"
+south = "Joy1Fire1"
+stick_down = ["Joy1Down", "AnalogJoy1Down"]
+stick_left = ["Joy1Left", "AnalogJoy1Left"]
+stick_right = ["Joy1Right", "AnalogJoy1Right"]
+stick_up = ["Joy1Up", "AnalogJoy1Up"]
+up = "Joy1Up"
+west = "Joy1Fire3"
+
+[machines.amstrad-cpc464plus.pads.2]
+down = "Joy2Down"
+east = "Joy2Fire2"
+l1 = "Joy2Fire2"
+l2 = "Joy2Fire1"
+left = "Joy2Left"
+north = "Joy2Fire1"
+r1 = "Joy2Fire3"
+r2 = "Joy2Fire1"
+right = "Joy2Right"
+south = "Joy2Fire1"
+stick_down = ["Joy2Down", "AnalogJoy2Down"]
+stick_left = ["Joy2Left", "AnalogJoy2Left"]
+stick_right = ["Joy2Right", "AnalogJoy2Right"]
+stick_up = ["Joy2Up", "AnalogJoy2Up"]
+up = "Joy2Up"
+west = "Joy2Fire3"
+
+[machines.amstrad-cpc6128]
+amx_mouse = false
+# crtc_type =  # 0 to 4
+ram_banks = 0
+rom = "machines/amstrad/roms/cpc/cpc6128.rom"
+# rom_slot =  # slot = file, slots 1 to 15
+run = false
+tape_leader = 2000
+tape_mode = "caprice"  # zesarux | caprice
+
+[machines.amstrad-cpc6128.hotkeys]
+
+[machines.amstrad-cpc6128.input]
+
+[machines.amstrad-cpc6128.keys]
+
+[machines.amstrad-cpc6128.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire2"
+l1 = "Joy1Fire2"
+l2 = "Joy1Fire1"
+left = "Joy1Left"
+north = "Joy1Fire1"
+r1 = "Joy1Fire3"
+r2 = "Joy1Fire1"
+right = "Joy1Right"
+south = "Joy1Fire1"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Fire3"
+
+[machines.amstrad-cpc6128.pads.2]
+down = "Joy2Down"
+east = "Joy2Fire2"
+l1 = "Joy2Fire2"
+l2 = "Joy2Fire1"
+left = "Joy2Left"
+north = "Joy2Fire1"
+r1 = "Joy2Fire3"
+r2 = "Joy2Fire1"
+right = "Joy2Right"
+south = "Joy2Fire1"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2Fire3"
+
+[machines.amstrad-cpc6128plus]
+amx_mouse = false
+# crtc_type =  # 0 to 4
+ram_banks = 0
+# rom =  # a file
+# rom_slot =  # slot = file, slots 1 to 15
+run = false
+tape_leader = 2000
+tape_mode = "caprice"  # zesarux | caprice
+
+[machines.amstrad-cpc6128plus.hotkeys]
+
+[machines.amstrad-cpc6128plus.input]
+
+[machines.amstrad-cpc6128plus.keys]
+
+[machines.amstrad-cpc6128plus.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire2"
+l1 = "Joy1Fire2"
+l2 = "Joy1Fire1"
+left = "Joy1Left"
+north = "Joy1Fire1"
+r1 = "Joy1Fire3"
+r2 = "Joy1Fire1"
+right = "Joy1Right"
+south = "Joy1Fire1"
+stick_down = ["Joy1Down", "AnalogJoy1Down"]
+stick_left = ["Joy1Left", "AnalogJoy1Left"]
+stick_right = ["Joy1Right", "AnalogJoy1Right"]
+stick_up = ["Joy1Up", "AnalogJoy1Up"]
+up = "Joy1Up"
+west = "Joy1Fire3"
+
+[machines.amstrad-cpc6128plus.pads.2]
+down = "Joy2Down"
+east = "Joy2Fire2"
+l1 = "Joy2Fire2"
+l2 = "Joy2Fire1"
+left = "Joy2Left"
+north = "Joy2Fire1"
+r1 = "Joy2Fire3"
+r2 = "Joy2Fire1"
+right = "Joy2Right"
+south = "Joy2Fire1"
+stick_down = ["Joy2Down", "AnalogJoy2Down"]
+stick_left = ["Joy2Left", "AnalogJoy2Left"]
+stick_right = ["Joy2Right", "AnalogJoy2Right"]
+stick_up = ["Joy2Up", "AnalogJoy2Up"]
+up = "Joy2Up"
+west = "Joy2Fire3"
+
+[machines.amstrad-cpc664]
+amx_mouse = false
+# crtc_type =  # 0 to 4
+rom = "machines/amstrad/roms/cpc/cpc664.rom"
+# rom_slot =  # slot = file, slots 1 to 15
+run = false
+tape_leader = 2000
+tape_mode = "caprice"  # zesarux | caprice
+
+[machines.amstrad-cpc664.hotkeys]
+
+[machines.amstrad-cpc664.input]
+
+[machines.amstrad-cpc664.keys]
+
+[machines.amstrad-cpc664.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire2"
+l1 = "Joy1Fire2"
+l2 = "Joy1Fire1"
+left = "Joy1Left"
+north = "Joy1Fire1"
+r1 = "Joy1Fire3"
+r2 = "Joy1Fire1"
+right = "Joy1Right"
+south = "Joy1Fire1"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Fire3"
+
+[machines.amstrad-cpc664.pads.2]
+down = "Joy2Down"
+east = "Joy2Fire2"
+l1 = "Joy2Fire2"
+l2 = "Joy2Fire1"
+left = "Joy2Left"
+north = "Joy2Fire1"
+r1 = "Joy2Fire3"
+r2 = "Joy2Fire1"
+right = "Joy2Right"
+south = "Joy2Fire1"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2Fire3"
+
+[machines.amstrad-gx4000]
+amx_mouse = false
+# crtc_type =  # 0 to 4
+# rom =  # a file
+
+[machines.amstrad-gx4000.hotkeys]
+
+[machines.amstrad-gx4000.input]
+
+[machines.amstrad-gx4000.keys]
+
+[machines.amstrad-gx4000.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire2"
+l1 = "Joy1Fire2"
+l2 = "Joy1Fire1"
+left = "Joy1Left"
+north = "Joy1Fire1"
+r1 = "Joy1Fire3"
+r2 = "Joy1Fire1"
+right = "Joy1Right"
+south = "Joy1Fire1"
+stick_down = ["Joy1Down", "AnalogJoy1Down"]
+stick_left = ["Joy1Left", "AnalogJoy1Left"]
+stick_right = ["Joy1Right", "AnalogJoy1Right"]
+stick_up = ["Joy1Up", "AnalogJoy1Up"]
+up = "Joy1Up"
+west = "Joy1Fire3"
+
+[machines.amstrad-gx4000.pads.2]
+down = "Joy2Down"
+east = "Joy2Fire2"
+l1 = "Joy2Fire2"
+l2 = "Joy2Fire1"
+left = "Joy2Left"
+north = "Joy2Fire1"
+r1 = "Joy2Fire3"
+r2 = "Joy2Fire1"
+right = "Joy2Right"
+south = "Joy2Fire1"
+stick_down = ["Joy2Down", "AnalogJoy2Down"]
+stick_left = ["Joy2Left", "AnalogJoy2Left"]
+stick_right = ["Joy2Right", "AnalogJoy2Right"]
+stick_up = ["Joy2Up", "AnalogJoy2Up"]
+up = "Joy2Up"
+west = "Joy2Fire3"
+
+[machines.arcade]
+# dips =  # text
+# nvram =  # text
+# rom =  # text
+
+[machines.arcade.hotkeys]
+
+[machines.arcade.input]
+
+[machines.arcade.keys]
+KC_A = "Joy2Left"
+KC_B = "Joy1E"
+KC_C = "Joy1C"
+KC_D = "Joy2Right"
+KC_DOWN = "Joy1Down"
+KC_F = "Joy2A"
+KC_G = "Joy2B"
+KC_H = "Joy2C"
+KC_J = "Joy2D"
+KC_K = "Joy2E"
+KC_L = "Joy2F"
+KC_LEFT = "Joy1Left"
+KC_N = "Joy1F"
+KC_RGHT = "Joy1Right"
+KC_S = "Joy2Down"
+KC_UP = "Joy1Up"
+KC_V = "Joy1D"
+KC_W = "Joy2Up"
+KC_X = "Joy1B"
+KC_Z = "Joy1A"
+
+[machines.arcade.pads.1]
+down = "Joy1Down"
+east = "Joy1B"
+l1 = "Joy1D"
+left = "Joy1Left"
+north = "Joy1C"
+r1 = "Joy1E"
+r2 = "Joy1F"
+right = "Joy1Right"
+select = "Coin1"
+south = "Joy1A"
+start = "Start1"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1A"
+
+[machines.arcade.pads.2]
+down = "Joy2Down"
+east = "Joy2B"
+l1 = "Joy2D"
+left = "Joy2Left"
+north = "Joy2C"
+r1 = "Joy2E"
+r2 = "Joy2F"
+right = "Joy2Right"
+select = "Coin2"
+south = "Joy2A"
+start = "Start2"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2A"
+
+[machines.arcade.pads.3]
+down = "Joy3Down"
+east = "Joy3B"
+left = "Joy3Left"
+north = "Joy3C"
+right = "Joy3Right"
+select = "Coin3"
+south = "Joy3A"
+start = "Start3"
+stick_down = "Joy3Down"
+stick_left = "Joy3Left"
+stick_right = "Joy3Right"
+stick_up = "Joy3Up"
+up = "Joy3Up"
+west = "Joy3A"
+
+[machines.atari-130xe]
+# execution_mode =  # fast | accurate
+# rom_basic =  # a file
+# rom_os =  # a file
+
+[machines.atari-130xe.hotkeys]
+
+[machines.atari-130xe.input]
+
+[machines.atari-130xe.keys]
+KC_F1 = "Help"
+KC_F2 = "Start"
+KC_F3 = "Select"
+KC_F4 = "Option"
+KC_F5 = "Break"
+KC_F6 = "Inverse"
+
+[machines.atari-130xe.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire1"
+l1 = "Joy1Fire1"
+l2 = "Joy1Fire1"
+l3 = "Option"
+left = "Joy1Left"
+north = "Joy1Fire1"
+r1 = "Joy1Fire1"
+r2 = "Joy1Fire1"
+r3 = "Option"
+right = "Joy1Right"
+select = "Select"
+south = "Joy1Fire1"
+start = "Start"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Fire1"
+
+[machines.atari-130xe.pads.2]
+down = "Joy2Down"
+east = "Joy2Fire1"
+l1 = "Joy2Fire1"
+l2 = "Joy2Fire1"
+l3 = "Option"
+left = "Joy2Left"
+north = "Joy2Fire1"
+r1 = "Joy2Fire1"
+r2 = "Joy2Fire1"
+r3 = "Option"
+right = "Joy2Right"
+select = "Select"
+south = "Joy2Fire1"
+start = "Start"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2Fire1"
+
+[machines.atari-130xe.pads.3]
+l3 = "Option"
+r3 = "Option"
+select = "Select"
+start = "Start"
+
+[machines.atari-130xe.pads.4]
+l3 = "Option"
+r3 = "Option"
+select = "Select"
+start = "Start"
+
+[machines.atari-2600]
+controller = "joystick"  # joystick | paddles
+mapper = "auto"  # auto | plain | f8 | f6 | f4 | fa | fe | e0 | 3f | e7 | f0 | ua | cv
+# rom =  # a file
+tv = "auto"  # auto | ntsc | pal
+
+[machines.atari-2600.hotkeys]
+
+[machines.atari-2600.input]
+
+[machines.atari-2600.keys]
+KC_DOWN = "Joy1Down"
+KC_F2 = "Reset"
+KC_F3 = "Select"
+KC_F4 = "ColorSwitch"
+KC_F5 = "LeftDifficulty"
+KC_F6 = "RightDifficulty"
+KC_LCTL = "Joy1Fire1"
+KC_LEFT = "Joy1Left"
+KC_RGHT = "Joy1Right"
+KC_UP = "Joy1Up"
+
+[machines.atari-2600.pads.1]
+down = "Joy1Down"
+l1 = "LeftDifficulty"
+left = "Joy1Left"
+north = "ColorSwitch"
+r1 = "RightDifficulty"
+right = "Joy1Right"
+select = "Select"
+south = "Joy1Fire1"
+start = "Reset"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+
+[machines.atari-2600.pads.2]
+down = "Joy2Down"
+l1 = "LeftDifficulty"
+left = "Joy2Left"
+north = "ColorSwitch"
+r1 = "RightDifficulty"
+right = "Joy2Right"
+select = "Select"
+south = "Joy2Fire1"
+start = "Reset"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+
+[machines.atari-2600.pads.3]
+l1 = "LeftDifficulty"
+north = "ColorSwitch"
+r1 = "RightDifficulty"
+select = "Select"
+start = "Reset"
+
+[machines.atari-2600.pads.4]
+l1 = "LeftDifficulty"
+north = "ColorSwitch"
+r1 = "RightDifficulty"
+select = "Select"
+start = "Reset"
+
+[machines.atari-5200]
+# execution_mode =  # fast | accurate
+# rom =  # a file
+# rom_os =  # a file
+
+[machines.atari-5200.hotkeys]
+
+[machines.atari-5200.input]
+
+[machines.atari-5200.keys]
+KC_DOWN = "Joy1Down"
+KC_F2 = "Joy1Start"
+KC_F3 = "Joy1Pause"
+KC_F4 = "Joy1Reset"
+KC_LALT = "Joy1Fire2"
+KC_LCTL = "Joy1Fire1"
+KC_LEFT = "Joy1Left"
+KC_RGHT = "Joy1Right"
+KC_UP = "Joy1Up"
+
+[machines.atari-5200.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire2"
+l1 = "Joy1Key3"
+l2 = "Joy1Star"
+l3 = "Joy1Reset"
+left = "Joy1Left"
+north = "Joy1Key2"
+r1 = "Joy1Hash"
+r2 = "Joy1Key0"
+right = "Joy1Right"
+select = "Joy1Pause"
+south = "Joy1Fire1"
+start = "Joy1Start"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Key1"
+
+[machines.atari-5200.pads.2]
+down = "Joy2Down"
+east = "Joy2Fire2"
+l1 = "Joy2Key3"
+l2 = "Joy2Star"
+l3 = "Joy2Reset"
+left = "Joy2Left"
+north = "Joy2Key2"
+r1 = "Joy2Hash"
+r2 = "Joy2Key0"
+right = "Joy2Right"
+select = "Joy2Pause"
+south = "Joy2Fire1"
+start = "Joy2Start"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2Key1"
+
+[machines.atari-5200.pads.3]
+down = "Joy3Down"
+east = "Joy3Fire2"
+l1 = "Joy3Key3"
+l2 = "Joy3Star"
+l3 = "Joy3Reset"
+left = "Joy3Left"
+north = "Joy3Key2"
+r1 = "Joy3Hash"
+r2 = "Joy3Key0"
+right = "Joy3Right"
+select = "Joy3Pause"
+south = "Joy3Fire1"
+start = "Joy3Start"
+stick_down = "Joy3Down"
+stick_left = "Joy3Left"
+stick_right = "Joy3Right"
+stick_up = "Joy3Up"
+up = "Joy3Up"
+west = "Joy3Key1"
+
+[machines.atari-5200.pads.4]
+down = "Joy4Down"
+east = "Joy4Fire2"
+l1 = "Joy4Key3"
+l2 = "Joy4Star"
+l3 = "Joy4Reset"
+left = "Joy4Left"
+north = "Joy4Key2"
+r1 = "Joy4Hash"
+r2 = "Joy4Key0"
+right = "Joy4Right"
+select = "Joy4Pause"
+south = "Joy4Fire1"
+start = "Joy4Start"
+stick_down = "Joy4Down"
+stick_left = "Joy4Left"
+stick_right = "Joy4Right"
+stick_up = "Joy4Up"
+up = "Joy4Up"
+west = "Joy4Key1"
+
+[machines.atari-65xe]
+# execution_mode =  # fast | accurate
+# rom_basic =  # a file
+# rom_os =  # a file
+
+[machines.atari-65xe.hotkeys]
+
+[machines.atari-65xe.input]
+
+[machines.atari-65xe.keys]
+KC_F1 = "Help"
+KC_F2 = "Start"
+KC_F3 = "Select"
+KC_F4 = "Option"
+KC_F5 = "Break"
+KC_F6 = "Inverse"
+
+[machines.atari-65xe.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire1"
+l1 = "Joy1Fire1"
+l2 = "Joy1Fire1"
+l3 = "Option"
+left = "Joy1Left"
+north = "Joy1Fire1"
+r1 = "Joy1Fire1"
+r2 = "Joy1Fire1"
+r3 = "Option"
+right = "Joy1Right"
+select = "Select"
+south = "Joy1Fire1"
+start = "Start"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Fire1"
+
+[machines.atari-65xe.pads.2]
+down = "Joy2Down"
+east = "Joy2Fire1"
+l1 = "Joy2Fire1"
+l2 = "Joy2Fire1"
+l3 = "Option"
+left = "Joy2Left"
+north = "Joy2Fire1"
+r1 = "Joy2Fire1"
+r2 = "Joy2Fire1"
+r3 = "Option"
+right = "Joy2Right"
+select = "Select"
+south = "Joy2Fire1"
+start = "Start"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2Fire1"
+
+[machines.atari-65xe.pads.3]
+l3 = "Option"
+r3 = "Option"
+select = "Select"
+start = "Start"
+
+[machines.atari-65xe.pads.4]
+l3 = "Option"
+r3 = "Option"
+select = "Select"
+start = "Start"
+
+[machines.atari-7800]
+bios = "off"  # off | on
+pokey = "auto"  # auto | off | 4000 | 450
+# rom =  # a file
+# rom_bios =  # a file
+tv = "auto"  # auto | ntsc | pal
+
+[machines.atari-7800.hotkeys]
+
+[machines.atari-7800.input]
+
+[machines.atari-7800.keys]
+KC_DOWN = "Joy1Down"
+KC_F2 = "Reset"
+KC_F3 = "Select"
+KC_F4 = "Pause"
+KC_F5 = "LeftDifficulty"
+KC_F6 = "RightDifficulty"
+KC_LALT = "Joy1Fire2"
+KC_LCTL = "Joy1Fire1"
+KC_LEFT = "Joy1Left"
+KC_RGHT = "Joy1Right"
+KC_UP = "Joy1Up"
+
+[machines.atari-7800.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire2"
+l1 = "LeftDifficulty"
+l3 = "Reset"
+left = "Joy1Left"
+north = "Joy1Fire2"
+r1 = "RightDifficulty"
+right = "Joy1Right"
+select = "Select"
+south = "Joy1Fire1"
+start = "Pause"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Fire1"
+
+[machines.atari-7800.pads.2]
+down = "Joy2Down"
+east = "Joy2Fire2"
+l1 = "LeftDifficulty"
+l3 = "Reset"
+left = "Joy2Left"
+north = "Joy2Fire2"
+r1 = "RightDifficulty"
+right = "Joy2Right"
+select = "Select"
+south = "Joy2Fire1"
+start = "Pause"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2Fire1"
+
+[machines.atari-7800.pads.3]
+l1 = "LeftDifficulty"
+l3 = "Reset"
+r1 = "RightDifficulty"
+select = "Select"
+start = "Pause"
+
+[machines.atari-7800.pads.4]
+l1 = "LeftDifficulty"
+l3 = "Reset"
+r1 = "RightDifficulty"
+select = "Select"
+start = "Pause"
+
+[machines.atari-800]
+# execution_mode =  # fast | accurate
+# rom_basic =  # a file
+# rom_os =  # a file
+
+[machines.atari-800.hotkeys]
+
+[machines.atari-800.input]
+
+[machines.atari-800.keys]
+KC_F2 = "Start"
+KC_F3 = "Select"
+KC_F4 = "Option"
+KC_F5 = "Break"
+KC_F6 = "Inverse"
+
+[machines.atari-800.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire1"
+l1 = "Joy1Fire1"
+l2 = "Joy1Fire1"
+l3 = "Option"
+left = "Joy1Left"
+north = "Joy1Fire1"
+r1 = "Joy1Fire1"
+r2 = "Joy1Fire1"
+r3 = "Option"
+right = "Joy1Right"
+select = "Select"
+south = "Joy1Fire1"
+start = "Start"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Fire1"
+
+[machines.atari-800.pads.2]
+down = "Joy2Down"
+east = "Joy2Fire1"
+l1 = "Joy2Fire1"
+l2 = "Joy2Fire1"
+l3 = "Option"
+left = "Joy2Left"
+north = "Joy2Fire1"
+r1 = "Joy2Fire1"
+r2 = "Joy2Fire1"
+r3 = "Option"
+right = "Joy2Right"
+select = "Select"
+south = "Joy2Fire1"
+start = "Start"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2Fire1"
+
+[machines.atari-800.pads.3]
+down = "Joy3Down"
+east = "Joy3Fire1"
+l1 = "Joy3Fire1"
+l2 = "Joy3Fire1"
+l3 = "Option"
+left = "Joy3Left"
+north = "Joy3Fire1"
+r1 = "Joy3Fire1"
+r2 = "Joy3Fire1"
+r3 = "Option"
+right = "Joy3Right"
+select = "Select"
+south = "Joy3Fire1"
+start = "Start"
+stick_down = "Joy3Down"
+stick_left = "Joy3Left"
+stick_right = "Joy3Right"
+stick_up = "Joy3Up"
+up = "Joy3Up"
+west = "Joy3Fire1"
+
+[machines.atari-800.pads.4]
+down = "Joy4Down"
+east = "Joy4Fire1"
+l1 = "Joy4Fire1"
+l2 = "Joy4Fire1"
+l3 = "Option"
+left = "Joy4Left"
+north = "Joy4Fire1"
+r1 = "Joy4Fire1"
+r2 = "Joy4Fire1"
+r3 = "Option"
+right = "Joy4Right"
+select = "Select"
+south = "Joy4Fire1"
+start = "Start"
+stick_down = "Joy4Down"
+stick_left = "Joy4Left"
+stick_right = "Joy4Right"
+stick_up = "Joy4Up"
+up = "Joy4Up"
+west = "Joy4Fire1"
+
+[machines.atari-800xl]
+# execution_mode =  # fast | accurate
+# rom_basic =  # a file
+# rom_os =  # a file
+
+[machines.atari-800xl.hotkeys]
+
+[machines.atari-800xl.input]
+
+[machines.atari-800xl.keys]
+KC_F1 = "Help"
+KC_F2 = "Start"
+KC_F3 = "Select"
+KC_F4 = "Option"
+KC_F5 = "Break"
+KC_F6 = "Inverse"
+
+[machines.atari-800xl.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire1"
+l1 = "Joy1Fire1"
+l2 = "Joy1Fire1"
+l3 = "Option"
+left = "Joy1Left"
+north = "Joy1Fire1"
+r1 = "Joy1Fire1"
+r2 = "Joy1Fire1"
+r3 = "Option"
+right = "Joy1Right"
+select = "Select"
+south = "Joy1Fire1"
+start = "Start"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Fire1"
+
+[machines.atari-800xl.pads.2]
+down = "Joy2Down"
+east = "Joy2Fire1"
+l1 = "Joy2Fire1"
+l2 = "Joy2Fire1"
+l3 = "Option"
+left = "Joy2Left"
+north = "Joy2Fire1"
+r1 = "Joy2Fire1"
+r2 = "Joy2Fire1"
+r3 = "Option"
+right = "Joy2Right"
+select = "Select"
+south = "Joy2Fire1"
+start = "Start"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2Fire1"
+
+[machines.atari-800xl.pads.3]
+l3 = "Option"
+r3 = "Option"
+select = "Select"
+start = "Start"
+
+[machines.atari-800xl.pads.4]
+l3 = "Option"
+r3 = "Option"
+select = "Select"
+start = "Start"
+
+[machines.atari-lynx]
+# rom =  # a file
+# rom_bios =  # a file
+rotate = "auto"  # auto | none | left | right
+
+[machines.atari-lynx.hotkeys]
+
+[machines.atari-lynx.input]
+
+[machines.atari-lynx.keys]
+KC_DOWN = "Down"
+KC_F2 = "Option1"
+KC_F3 = "Option2"
+KC_F4 = "Pause"
+KC_LALT = "B"
+KC_LCTL = "A"
+KC_LEFT = "Left"
+KC_RGHT = "Right"
+KC_UP = "Up"
+
+[machines.atari-lynx.pads.1]
+down = "Down"
+east = "B"
+l1 = "Option1"
+left = "Left"
+north = "A"
+r1 = "Option2"
+right = "Right"
+select = "Option1"
+south = "A"
+start = "Pause"
+stick_down = "Down"
+stick_left = "Left"
+stick_right = "Right"
+stick_up = "Up"
+up = "Up"
+west = "B"
+
+[machines.atari-lynx.pads.2]
+down = "Down"
+east = "B"
+l1 = "Option1"
+left = "Left"
+north = "A"
+r1 = "Option2"
+right = "Right"
+select = "Option1"
+south = "A"
+start = "Pause"
+stick_down = "Down"
+stick_left = "Left"
+stick_right = "Right"
+stick_up = "Up"
+up = "Up"
+west = "B"
+
+[machines.atari-lynx.pads.3]
+down = "Down"
+east = "B"
+l1 = "Option1"
+left = "Left"
+north = "A"
+r1 = "Option2"
+right = "Right"
+select = "Option1"
+south = "A"
+start = "Pause"
+stick_down = "Down"
+stick_left = "Left"
+stick_right = "Right"
+stick_up = "Up"
+up = "Up"
+west = "B"
+
+[machines.atari-lynx.pads.4]
+down = "Down"
+east = "B"
+l1 = "Option1"
+left = "Left"
+north = "A"
+r1 = "Option2"
+right = "Right"
+select = "Option1"
+south = "A"
+start = "Pause"
+stick_down = "Down"
+stick_left = "Left"
+stick_right = "Right"
+stick_up = "Up"
+up = "Up"
+west = "B"
+
+[machines.atari-mega-st]
+# acsi0 =  # a file
+# acsi1 =  # a file
+# acsi2 =  # a file
+# acsi3 =  # a file
+# acsi4 =  # a file
+# acsi5 =  # a file
+# acsi6 =  # a file
+# acsi7 =  # a file
+borders = "off"  # off | on
+# centronics_out =  # text
+drives = 2
+# execution_mode =  # fast | accurate
+# midi_in =  # text
+midi_loopback = false
+# midi_out =  # text
+model = "stfm"  # st | stf | stfm
+monitor = "color"  # color | mono
+overwrite_outputs = false
+ram = "1m"  # 256k | 512k | 1m | 2m | 2.5m | 4m
+# rom =  # a file
+rtc_mode = "running"  # running | stopped
+rtc_time = "1980-01-01 00:00:00"
+# serial_in =  # text
+serial_loopback = false
+# serial_out =  # text
+write_protect = false
+
+[machines.atari-mega-st.hotkeys]
+
+[machines.atari-mega-st.input]
+
+[machines.atari-mega-st.keys]
+KC_END = "NumpadParenLeft"
+KC_PGDN = "Undo"
+KC_PGUP = "Help"
+"shift+KC_END" = "NumpadParenRight"
+
+[machines.atari-mega-st.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire1"
+l1 = "Joy1Fire1"
+l2 = "Joy1Fire1"
+left = "Joy1Left"
+north = "Joy1Fire1"
+r1 = "Joy1Fire1"
+r2 = "Joy1Fire1"
+right = "Joy1Right"
+south = "Joy1Fire1"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Fire1"
+
+[machines.atari-mega-st.pads.2]
+down = "Joy2Down"
+east = "Joy2Fire1"
+l1 = "Joy2Fire1"
+l2 = "Joy2Fire1"
+left = "Joy2Left"
+north = "Joy2Fire1"
+r1 = "Joy2Fire1"
+r2 = "Joy2Fire1"
+right = "Joy2Right"
+south = "Joy2Fire1"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2Fire1"
+
+[machines.atari-st]
+# acsi0 =  # a file
+# acsi1 =  # a file
+# acsi2 =  # a file
+# acsi3 =  # a file
+# acsi4 =  # a file
+# acsi5 =  # a file
+# acsi6 =  # a file
+# acsi7 =  # a file
+borders = "off"  # off | on
+# centronics_out =  # text
+drives = 2
+# execution_mode =  # fast | accurate
+# midi_in =  # text
+midi_loopback = false
+# midi_out =  # text
+model = "stfm"  # st | stf | stfm
+monitor = "color"  # color | mono
+overwrite_outputs = false
+ram = "1m"  # 256k | 512k | 1m | 2m | 2.5m | 4m
+# rom =  # a file
+# serial_in =  # text
+serial_loopback = false
+# serial_out =  # text
+write_protect = false
+
+[machines.atari-st.hotkeys]
+
+[machines.atari-st.input]
+
+[machines.atari-st.keys]
+KC_END = "NumpadParenLeft"
+KC_PGDN = "Undo"
+KC_PGUP = "Help"
+"shift+KC_END" = "NumpadParenRight"
+
+[machines.atari-st.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire1"
+l1 = "Joy1Fire1"
+l2 = "Joy1Fire1"
+left = "Joy1Left"
+north = "Joy1Fire1"
+r1 = "Joy1Fire1"
+r2 = "Joy1Fire1"
+right = "Joy1Right"
+south = "Joy1Fire1"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Fire1"
+
+[machines.atari-st.pads.2]
+down = "Joy2Down"
+east = "Joy2Fire1"
+l1 = "Joy2Fire1"
+l2 = "Joy2Fire1"
+left = "Joy2Left"
+north = "Joy2Fire1"
+r1 = "Joy2Fire1"
+r2 = "Joy2Fire1"
+right = "Joy2Right"
+south = "Joy2Fire1"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2Fire1"
+
+[machines.atari-ste]
+# acsi0 =  # a file
+# acsi1 =  # a file
+# acsi2 =  # a file
+# acsi3 =  # a file
+# acsi4 =  # a file
+# acsi5 =  # a file
+# acsi6 =  # a file
+# acsi7 =  # a file
+borders = "off"  # off | on
+# centronics_out =  # text
+drives = 2
+# execution_mode =  # fast | accurate
+# midi_in =  # text
+midi_loopback = false
+# midi_out =  # text
+model = "stfm"  # st | stf | stfm
+monitor = "color"  # color | mono
+overwrite_outputs = false
+ram = "1m"  # 256k | 512k | 1m | 2m | 2.5m | 4m
+# rom =  # a file
+# serial_in =  # text
+serial_loopback = false
+# serial_out =  # text
+write_protect = false
+
+[machines.atari-ste.hotkeys]
+
+[machines.atari-ste.input]
+
+[machines.atari-ste.keys]
+KC_END = "NumpadParenLeft"
+KC_PGDN = "Undo"
+KC_PGUP = "Help"
+"shift+KC_END" = "NumpadParenRight"
+
+[machines.atari-ste.pads.1]
+down = ["Joy1Down", "Joy1PadDown"]
+east = "Joy1PadB"
+l1 = "Joy1PadA"
+left = ["Joy1Left", "Joy1PadLeft"]
+north = "Joy1Fire1"
+r1 = "Joy1PadB"
+right = ["Joy1Right", "Joy1PadRight"]
+select = "Joy1PadOption"
+south = ["Joy1Fire1", "Joy1PadA"]
+start = "Joy1PadPause"
+stick_down = ["Joy1Down", "Joy1PadDown"]
+stick_left = ["Joy1Left", "Joy1PadLeft"]
+stick_right = ["Joy1Right", "Joy1PadRight"]
+stick_up = ["Joy1Up", "Joy1PadUp"]
+up = ["Joy1Up", "Joy1PadUp"]
+west = "Joy1PadC"
+
+[machines.atari-ste.pads.2]
+down = ["Joy2Down", "Joy2PadDown"]
+east = "Joy2PadB"
+l1 = "Joy2PadA"
+left = ["Joy2Left", "Joy2PadLeft"]
+north = "Joy2Fire1"
+r1 = "Joy2PadB"
+right = ["Joy2Right", "Joy2PadRight"]
+select = "Joy2PadOption"
+south = ["Joy2Fire1", "Joy2PadA"]
+start = "Joy2PadPause"
+stick_down = ["Joy2Down", "Joy2PadDown"]
+stick_left = ["Joy2Left", "Joy2PadLeft"]
+stick_right = ["Joy2Right", "Joy2PadRight"]
+stick_up = ["Joy2Up", "Joy2PadUp"]
+up = ["Joy2Up", "Joy2PadUp"]
+west = "Joy2PadC"
+
+[machines.commodore-c128]
+# basic =  # a file
+# c64_basic =  # a file
+# c64_kernal =  # a file
+# char =  # a file
+display = "40"  # 40 | 80
+drive_type = "1571"  # 1541 | 1570 | 1571 | 1581
+# execution_mode =  # fast | accurate
+# kernal =  # a file
+mode = "c128"  # c128 | c64
+# rom_1541 =  # a file
+run = false
+true_drive = false
+# vic_accuracy =  # line | cycle
+
+[machines.commodore-c128.hotkeys]
+
+[machines.commodore-c128.input]
+
+[machines.commodore-c128.keys]
+KC_END = "Display4080"
+KC_INS = "Alt"
+KC_PAST = "Restore"
+
+[machines.commodore-c128.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire1"
+l1 = "Joy1Fire1"
+l2 = "Joy1Fire1"
+left = "Joy1Left"
+north = "Joy1Fire1"
+r1 = "Joy1Fire1"
+r2 = "Joy1Fire1"
+right = "Joy1Right"
+south = "Joy1Fire1"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Fire1"
+
+[machines.commodore-c128.pads.2]
+down = "Joy2Down"
+east = "Joy2Fire1"
+l1 = "Joy2Fire1"
+l2 = "Joy2Fire1"
+left = "Joy2Left"
+north = "Joy2Fire1"
+r1 = "Joy2Fire1"
+r2 = "Joy2Fire1"
+right = "Joy2Right"
+south = "Joy2Fire1"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2Fire1"
+
+[machines.commodore-c64]
+basic = "machines/commodore/roms/c64/basic-901226-01.bin"
+char = "machines/commodore/roms/c64/chargen-901225-01.bin"
+drive_type = "1541"  # 1541 | 1570 | 1571 | 1581
+# execution_mode =  # fast | accurate
+expert_switch = "prg"  # prg | on | off
+fast_tape_load = true
+georam = "off"  # off | 512 | 1024 | 2048 | 4096
+io_page = "de00"  # de00 | df00
+kernal = "machines/commodore/roms/c64/kernal-901227-03.bin"
+mouse = "off"  # off | 1351-port1 | 1351-port2 | paddle-port1 | paddle-port2 | lightpen
+printer = false
+reu = "off"  # off | 128 | 256 | 512
+# rom_1541 =  # a file
+rrnet = "off"  # off | loopback | isolated
+run = false
+serial = "off"  # off | swiftlink | turbo232
+serial_net = ""
+sid_model = "6581"  # 6581 | 8580
+true_drive = false
+# vic_accuracy =  # line | cycle
+
+[machines.commodore-c64.hotkeys]
+
+[machines.commodore-c64.input]
+keymap = "us-c64"
+
+[machines.commodore-c64.keys]
+KC_PGUP = "Restore"
+
+[machines.commodore-c64.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire1"
+l1 = "Joy1Fire1"
+l2 = "Joy1Fire1"
+left = "Joy1Left"
+north = "Joy1Fire1"
+r1 = "Joy1Fire1"
+r2 = "Joy1Fire1"
+right = "Joy1Right"
+south = "Joy1Fire1"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Fire1"
+
+[machines.commodore-c64.pads.2]
+down = "Joy2Down"
+east = "Joy2Fire1"
+l1 = "Joy2Fire1"
+l2 = "Joy2Fire1"
+left = "Joy2Left"
+north = "Joy2Fire1"
+r1 = "Joy2Fire1"
+r2 = "Joy2Fire1"
+right = "Joy2Right"
+south = "Joy2Fire1"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2Fire1"
+
+[machines.commodore-vic20]
+# basic =  # a file
+# char =  # a file
+# execution_mode =  # fast | accurate
+# kernal =  # a file
+ram_expansion = "none"  # none | 3k | 8k | 16k | 24k | 32k | 35k
+# rom_1541 =  # a file
+run = false
+true_drive = false
+
+[machines.commodore-vic20.hotkeys]
+
+[machines.commodore-vic20.input]
+
+[machines.commodore-vic20.keys]
+KC_ESC = "RunStop"
+KC_LALT = "Commodore"
+KC_PGUP = "Restore"
+KC_RALT = "Commodore"
+
+[machines.commodore-vic20.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire1"
+l1 = "Joy1Fire1"
+l2 = "Joy1Fire1"
+left = "Joy1Left"
+north = "Joy1Fire1"
+r1 = "Joy1Fire1"
+r2 = "Joy1Fire1"
+right = "Joy1Right"
+south = "Joy1Fire1"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Fire1"
+
+[machines.nec-pc-engine]
+# backup_ram =  # text
+console = "tg16"  # pce | tg16
+multitap = false
+# rom =  # a file
+supergrafx = false
+
+[machines.nec-pc-engine.hotkeys]
+
+[machines.nec-pc-engine.input]
+
+[machines.nec-pc-engine.keys]
+KC_DOWN = "Joy1Down"
+KC_ENT = "Joy1Run"
+KC_LEFT = "Joy1Left"
+KC_RGHT = "Joy1Right"
+KC_RSFT = "Joy1Select"
+KC_UP = "Joy1Up"
+KC_X = "Joy1I"
+KC_Z = "Joy1II"
+
+[machines.nec-pc-engine.pads.1]
+down = "Joy1Down"
+east = "Joy1I"
+left = "Joy1Left"
+north = "Joy1I"
+right = "Joy1Right"
+select = "Joy1Select"
+south = "Joy1II"
+start = "Joy1Run"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1II"
+
+[machines.nec-pc-engine.pads.2]
+down = "Joy2Down"
+east = "Joy2I"
+left = "Joy2Left"
+north = "Joy2I"
+right = "Joy2Right"
+select = "Joy2Select"
+south = "Joy2II"
+start = "Joy2Run"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2II"
+
+[machines.nec-pc-engine-cd]
+# backup_ram =  # text
+console = "tg16"  # pce | tg16
+# disc =  # text
+multitap = false
+# rom_syscard =  # a file
+system_card = "3"  # 1 | 2 | 3
+
+[machines.nec-pc-engine-cd.hotkeys]
+
+[machines.nec-pc-engine-cd.input]
+
+[machines.nec-pc-engine-cd.keys]
+KC_DOWN = "Joy1Down"
+KC_ENT = "Joy1Run"
+KC_LEFT = "Joy1Left"
+KC_RGHT = "Joy1Right"
+KC_RSFT = "Joy1Select"
+KC_UP = "Joy1Up"
+KC_X = "Joy1I"
+KC_Z = "Joy1II"
+
+[machines.nec-pc-engine-cd.pads.1]
+down = "Joy1Down"
+east = "Joy1I"
+left = "Joy1Left"
+north = "Joy1I"
+right = "Joy1Right"
+select = "Joy1Select"
+south = "Joy1II"
+start = "Joy1Run"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1II"
+
+[machines.nec-pc-engine-cd.pads.2]
+down = "Joy2Down"
+east = "Joy2I"
+left = "Joy2Left"
+north = "Joy2I"
+right = "Joy2Right"
+select = "Joy2Select"
+south = "Joy2II"
+start = "Joy2Run"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2II"
+
 [machines.nintendo-nes]
-# rom = "software/roms/nes/game.nes"   # iNES / NES 2.0, mappers 0, 1, 2, 3, 4
-# sram = "saves/game.sav"              # battery RAM file (default saves/nes-<hash>.sav); "none" keeps it in memory
-# Keys: arrows, X = A, Z = B, Right Shift = Select, Enter = Start (pad 1). A gamepad's south/west buttons are B, east/north are A.
-# Rebind with [machines.nintendo-nes.keys] (Joy1A = "k") or [machines.nintendo-nes.pads.1] (west = "Joy1A"); `retroclawd nes --list-keys` lists them.
+# rom =  # a file
+# sram =  # text
+tv = "auto"  # auto | ntsc | pal
+
+[machines.nintendo-nes.hotkeys]
+
+[machines.nintendo-nes.input]
+
+[machines.nintendo-nes.keys]
+KC_DOWN = "Joy1Down"
+KC_ENT = "Joy1Start"
+KC_LEFT = "Joy1Left"
+KC_RGHT = "Joy1Right"
+KC_RSFT = "Joy1Select"
+KC_UP = "Joy1Up"
+KC_X = "Joy1A"
+KC_Z = "Joy1B"
+
+[machines.nintendo-nes.pads.1]
+down = "Joy1Down"
+east = "Joy1A"
+left = "Joy1Left"
+north = "Joy1A"
+right = "Joy1Right"
+select = "Joy1Select"
+south = "Joy1B"
+start = "Joy1Start"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1B"
+
+[machines.nintendo-nes.pads.2]
+down = "Joy2Down"
+east = "Joy2A"
+left = "Joy2Left"
+north = "Joy2A"
+right = "Joy2Right"
+select = "Joy2Select"
+south = "Joy2B"
+start = "Joy2Start"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2B"
 
 [machines.nintendo-snes]
-# rom = "software/roms/snes/game.sfc"  # LoROM or HiROM, no coprocessor chips
-# sram = "saves/game.srm"              # battery RAM file (default saves/snes-<hash>.sav); "none" keeps it in memory
-# Keys: arrows, X = A, Z = B, S = X, A = Y, Q = L, W = R, Right Shift = Select, Enter = Start (pad 1). A gamepad's face buttons
-# are the SNES diamond (south B, east A, west Y, north X) and its shoulders L and R. Rebind with [machines.nintendo-snes.keys] / [machines.nintendo-snes.pads.1].
-
-# --- controls of every machine: what works with no configuration ---
-# The keys that press a joystick or gamepad control or a machine key no PC key is named after, and each pad's buttons (south =
-# bottom face button, east = right, west = left, north = top). To change one, take the comment mark off its table's first line and
-# off the line, and edit it; a [machines.<id>.pads] line replaces only the buttons it names. This list is written by a test
-# (RC_UPDATE_EXAMPLE=1 cargo test -p retroclawd the_example_configuration) from assets/controllers/layouts.toml.
-
-# [machines.amiga-1200.keys]
-# KC_END = "NumpadParenLeft"
-# KC_HOME = "MetaRight"
-# KC_INS = "MetaLeft"
-# KC_LGUI = "MetaLeft"
-# KC_PGDN = "IntlHash"
-# KC_PGUP = "Help"
-# KC_RGUI = "MetaRight"
-# "shift+KC_END" = "NumpadParenRight"
-
-# [machines.amiga-1200.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-
-# [machines.amiga-500.keys]
-# KC_END = "NumpadParenLeft"
-# KC_HOME = "MetaRight"
-# KC_INS = "MetaLeft"
-# KC_LGUI = "MetaLeft"
-# KC_PGDN = "IntlHash"
-# KC_PGUP = "Help"
-# KC_RGUI = "MetaRight"
-# "shift+KC_END" = "NumpadParenRight"
-
-# [machines.amiga-500.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-
-# [machines.amiga-500plus.keys]
-# KC_END = "NumpadParenLeft"
-# KC_HOME = "MetaRight"
-# KC_INS = "MetaLeft"
-# KC_LGUI = "MetaLeft"
-# KC_PGDN = "IntlHash"
-# KC_PGUP = "Help"
-# KC_RGUI = "MetaRight"
-# "shift+KC_END" = "NumpadParenRight"
-
-# [machines.amiga-500plus.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-
-# [machines.amiga-cd32.keys]
-# KC_A = "Joy1Green"
-# KC_DOWN = "Joy1Down"
-# KC_ENT = "Joy1Play"
-# KC_LEFT = "Joy1Left"
-# KC_Q = "Joy1Reverse"
-# KC_RGHT = "Joy1Right"
-# KC_S = "Joy1Yellow"
-# KC_UP = "Joy1Up"
-# KC_W = "Joy1Forward"
-# KC_X = "Joy1Red"
-# KC_Z = "Joy1Blue"
-
-# [machines.amiga-cd32.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Red", east = "Joy1Blue", west = "Joy1Green", north = "Joy1Yellow", l1 = "Joy1Reverse", r1 = "Joy1Forward", l2 = "Joy1Reverse", r2 = "Joy1Forward", select = "Joy1Play", start = "Joy1Play", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Red", east = "Joy2Blue", west = "Joy2Green", north = "Joy2Yellow", l1 = "Joy2Reverse", r1 = "Joy2Forward", l2 = "Joy2Reverse", r2 = "Joy2Forward", select = "Joy2Play", start = "Joy2Play", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-
-# [machines.amstrad-cpc464.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire3", north = "Joy1Fire1", l1 = "Joy1Fire2", r1 = "Joy1Fire3", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire3", north = "Joy2Fire1", l1 = "Joy2Fire2", r1 = "Joy2Fire3", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-
-# [machines.amstrad-cpc464plus.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire3", north = "Joy1Fire1", l1 = "Joy1Fire2", r1 = "Joy1Fire3", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = ["Joy1Up", "AnalogJoy1Up"], stick_down = ["Joy1Down", "AnalogJoy1Down"], stick_left = ["Joy1Left", "AnalogJoy1Left"], stick_right = ["Joy1Right", "AnalogJoy1Right"] }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire3", north = "Joy2Fire1", l1 = "Joy2Fire2", r1 = "Joy2Fire3", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = ["Joy2Up", "AnalogJoy2Up"], stick_down = ["Joy2Down", "AnalogJoy2Down"], stick_left = ["Joy2Left", "AnalogJoy2Left"], stick_right = ["Joy2Right", "AnalogJoy2Right"] }
-
-# [machines.amstrad-cpc6128.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire3", north = "Joy1Fire1", l1 = "Joy1Fire2", r1 = "Joy1Fire3", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire3", north = "Joy2Fire1", l1 = "Joy2Fire2", r1 = "Joy2Fire3", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-
-# [machines.amstrad-cpc6128plus.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire3", north = "Joy1Fire1", l1 = "Joy1Fire2", r1 = "Joy1Fire3", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = ["Joy1Up", "AnalogJoy1Up"], stick_down = ["Joy1Down", "AnalogJoy1Down"], stick_left = ["Joy1Left", "AnalogJoy1Left"], stick_right = ["Joy1Right", "AnalogJoy1Right"] }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire3", north = "Joy2Fire1", l1 = "Joy2Fire2", r1 = "Joy2Fire3", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = ["Joy2Up", "AnalogJoy2Up"], stick_down = ["Joy2Down", "AnalogJoy2Down"], stick_left = ["Joy2Left", "AnalogJoy2Left"], stick_right = ["Joy2Right", "AnalogJoy2Right"] }
-
-# [machines.amstrad-cpc664.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire3", north = "Joy1Fire1", l1 = "Joy1Fire2", r1 = "Joy1Fire3", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire3", north = "Joy2Fire1", l1 = "Joy2Fire2", r1 = "Joy2Fire3", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-
-# [machines.amstrad-gx4000.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire3", north = "Joy1Fire1", l1 = "Joy1Fire2", r1 = "Joy1Fire3", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = ["Joy1Up", "AnalogJoy1Up"], stick_down = ["Joy1Down", "AnalogJoy1Down"], stick_left = ["Joy1Left", "AnalogJoy1Left"], stick_right = ["Joy1Right", "AnalogJoy1Right"] }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire3", north = "Joy2Fire1", l1 = "Joy2Fire2", r1 = "Joy2Fire3", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = ["Joy2Up", "AnalogJoy2Up"], stick_down = ["Joy2Down", "AnalogJoy2Down"], stick_left = ["Joy2Left", "AnalogJoy2Left"], stick_right = ["Joy2Right", "AnalogJoy2Right"] }
-
-# [machines.arcade.keys]
-# KC_A = "Joy2Left"
-# KC_B = "Joy1E"
-# KC_C = "Joy1C"
-# KC_D = "Joy2Right"
-# KC_DOWN = "Joy1Down"
-# KC_F = "Joy2A"
-# KC_G = "Joy2B"
-# KC_H = "Joy2C"
-# KC_J = "Joy2D"
-# KC_K = "Joy2E"
-# KC_L = "Joy2F"
-# KC_LEFT = "Joy1Left"
-# KC_N = "Joy1F"
-# KC_RGHT = "Joy1Right"
-# KC_S = "Joy2Down"
-# KC_UP = "Joy1Up"
-# KC_V = "Joy1D"
-# KC_W = "Joy2Up"
-# KC_X = "Joy1B"
-# KC_Z = "Joy1A"
-
-# [machines.arcade.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1A", east = "Joy1B", west = "Joy1A", north = "Joy1C", l1 = "Joy1D", r1 = "Joy1E", r2 = "Joy1F", select = "Coin1", start = "Start1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2A", east = "Joy2B", west = "Joy2A", north = "Joy2C", l1 = "Joy2D", r1 = "Joy2E", r2 = "Joy2F", select = "Coin2", start = "Start2", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-# 3 = { up = "Joy3Up", down = "Joy3Down", left = "Joy3Left", right = "Joy3Right", south = "Joy3A", east = "Joy3B", west = "Joy3A", north = "Joy3C", select = "Coin3", start = "Start3", stick_up = "Joy3Up", stick_down = "Joy3Down", stick_left = "Joy3Left", stick_right = "Joy3Right" }
-
-# [machines.atari-130xe.keys]
-# KC_F1 = "Help"
-# KC_F2 = "Start"
-# KC_F3 = "Select"
-# KC_F4 = "Option"
-# KC_F5 = "Break"
-# KC_F6 = "Inverse"
-
-# [machines.atari-130xe.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", select = "Select", start = "Start", l3 = "Option", r3 = "Option", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire1", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", select = "Select", start = "Start", l3 = "Option", r3 = "Option", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-# 3 = { select = "Select", start = "Start", l3 = "Option", r3 = "Option" }
-# 4 = { select = "Select", start = "Start", l3 = "Option", r3 = "Option" }
-
-# [machines.atari-2600.keys]
-# KC_DOWN = "Joy1Down"
-# KC_F2 = "Reset"
-# KC_F3 = "Select"
-# KC_F4 = "ColorSwitch"
-# KC_F5 = "LeftDifficulty"
-# KC_F6 = "RightDifficulty"
-# KC_LCTL = "Joy1Fire1"
-# KC_LEFT = "Joy1Left"
-# KC_RGHT = "Joy1Right"
-# KC_UP = "Joy1Up"
-
-# [machines.atari-2600.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", north = "ColorSwitch", l1 = "LeftDifficulty", r1 = "RightDifficulty", select = "Select", start = "Reset", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", north = "ColorSwitch", l1 = "LeftDifficulty", r1 = "RightDifficulty", select = "Select", start = "Reset", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-# 3 = { north = "ColorSwitch", l1 = "LeftDifficulty", r1 = "RightDifficulty", select = "Select", start = "Reset" }
-# 4 = { north = "ColorSwitch", l1 = "LeftDifficulty", r1 = "RightDifficulty", select = "Select", start = "Reset" }
-
-# [machines.atari-5200.keys]
-# KC_DOWN = "Joy1Down"
-# KC_F2 = "Joy1Start"
-# KC_F3 = "Joy1Pause"
-# KC_F4 = "Joy1Reset"
-# KC_LALT = "Joy1Fire2"
-# KC_LCTL = "Joy1Fire1"
-# KC_LEFT = "Joy1Left"
-# KC_RGHT = "Joy1Right"
-# KC_UP = "Joy1Up"
-
-# [machines.atari-5200.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Key1", north = "Joy1Key2", l1 = "Joy1Key3", r1 = "Joy1Hash", l2 = "Joy1Star", r2 = "Joy1Key0", select = "Joy1Pause", start = "Joy1Start", l3 = "Joy1Reset", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Key1", north = "Joy2Key2", l1 = "Joy2Key3", r1 = "Joy2Hash", l2 = "Joy2Star", r2 = "Joy2Key0", select = "Joy2Pause", start = "Joy2Start", l3 = "Joy2Reset", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-# 3 = { up = "Joy3Up", down = "Joy3Down", left = "Joy3Left", right = "Joy3Right", south = "Joy3Fire1", east = "Joy3Fire2", west = "Joy3Key1", north = "Joy3Key2", l1 = "Joy3Key3", r1 = "Joy3Hash", l2 = "Joy3Star", r2 = "Joy3Key0", select = "Joy3Pause", start = "Joy3Start", l3 = "Joy3Reset", stick_up = "Joy3Up", stick_down = "Joy3Down", stick_left = "Joy3Left", stick_right = "Joy3Right" }
-# 4 = { up = "Joy4Up", down = "Joy4Down", left = "Joy4Left", right = "Joy4Right", south = "Joy4Fire1", east = "Joy4Fire2", west = "Joy4Key1", north = "Joy4Key2", l1 = "Joy4Key3", r1 = "Joy4Hash", l2 = "Joy4Star", r2 = "Joy4Key0", select = "Joy4Pause", start = "Joy4Start", l3 = "Joy4Reset", stick_up = "Joy4Up", stick_down = "Joy4Down", stick_left = "Joy4Left", stick_right = "Joy4Right" }
-
-# [machines.atari-65xe.keys]
-# KC_F1 = "Help"
-# KC_F2 = "Start"
-# KC_F3 = "Select"
-# KC_F4 = "Option"
-# KC_F5 = "Break"
-# KC_F6 = "Inverse"
-
-# [machines.atari-65xe.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", select = "Select", start = "Start", l3 = "Option", r3 = "Option", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire1", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", select = "Select", start = "Start", l3 = "Option", r3 = "Option", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-# 3 = { select = "Select", start = "Start", l3 = "Option", r3 = "Option" }
-# 4 = { select = "Select", start = "Start", l3 = "Option", r3 = "Option" }
-
-# [machines.atari-7800.keys]
-# KC_DOWN = "Joy1Down"
-# KC_F2 = "Reset"
-# KC_F3 = "Select"
-# KC_F4 = "Pause"
-# KC_F5 = "LeftDifficulty"
-# KC_F6 = "RightDifficulty"
-# KC_LALT = "Joy1Fire2"
-# KC_LCTL = "Joy1Fire1"
-# KC_LEFT = "Joy1Left"
-# KC_RGHT = "Joy1Right"
-# KC_UP = "Joy1Up"
-
-# [machines.atari-7800.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire1", north = "Joy1Fire2", l1 = "LeftDifficulty", r1 = "RightDifficulty", select = "Select", start = "Pause", l3 = "Reset", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire1", north = "Joy2Fire2", l1 = "LeftDifficulty", r1 = "RightDifficulty", select = "Select", start = "Pause", l3 = "Reset", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-# 3 = { l1 = "LeftDifficulty", r1 = "RightDifficulty", select = "Select", start = "Pause", l3 = "Reset" }
-# 4 = { l1 = "LeftDifficulty", r1 = "RightDifficulty", select = "Select", start = "Pause", l3 = "Reset" }
-
-# [machines.atari-800.keys]
-# KC_F2 = "Start"
-# KC_F3 = "Select"
-# KC_F4 = "Option"
-# KC_F5 = "Break"
-# KC_F6 = "Inverse"
-
-# [machines.atari-800.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", select = "Select", start = "Start", l3 = "Option", r3 = "Option", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire1", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", select = "Select", start = "Start", l3 = "Option", r3 = "Option", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-# 3 = { up = "Joy3Up", down = "Joy3Down", left = "Joy3Left", right = "Joy3Right", south = "Joy3Fire1", east = "Joy3Fire1", west = "Joy3Fire1", north = "Joy3Fire1", l1 = "Joy3Fire1", r1 = "Joy3Fire1", l2 = "Joy3Fire1", r2 = "Joy3Fire1", select = "Select", start = "Start", l3 = "Option", r3 = "Option", stick_up = "Joy3Up", stick_down = "Joy3Down", stick_left = "Joy3Left", stick_right = "Joy3Right" }
-# 4 = { up = "Joy4Up", down = "Joy4Down", left = "Joy4Left", right = "Joy4Right", south = "Joy4Fire1", east = "Joy4Fire1", west = "Joy4Fire1", north = "Joy4Fire1", l1 = "Joy4Fire1", r1 = "Joy4Fire1", l2 = "Joy4Fire1", r2 = "Joy4Fire1", select = "Select", start = "Start", l3 = "Option", r3 = "Option", stick_up = "Joy4Up", stick_down = "Joy4Down", stick_left = "Joy4Left", stick_right = "Joy4Right" }
-
-# [machines.atari-800xl.keys]
-# KC_F1 = "Help"
-# KC_F2 = "Start"
-# KC_F3 = "Select"
-# KC_F4 = "Option"
-# KC_F5 = "Break"
-# KC_F6 = "Inverse"
-
-# [machines.atari-800xl.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", select = "Select", start = "Start", l3 = "Option", r3 = "Option", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire1", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", select = "Select", start = "Start", l3 = "Option", r3 = "Option", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-# 3 = { select = "Select", start = "Start", l3 = "Option", r3 = "Option" }
-# 4 = { select = "Select", start = "Start", l3 = "Option", r3 = "Option" }
-
-# [machines.atari-lynx.keys]
-# KC_DOWN = "Down"
-# KC_F2 = "Option1"
-# KC_F3 = "Option2"
-# KC_F4 = "Pause"
-# KC_LALT = "B"
-# KC_LCTL = "A"
-# KC_LEFT = "Left"
-# KC_RGHT = "Right"
-# KC_UP = "Up"
-
-# [machines.atari-lynx.pads]
-# 1 = { up = "Up", down = "Down", left = "Left", right = "Right", south = "A", east = "B", west = "B", north = "A", l1 = "Option1", r1 = "Option2", select = "Option1", start = "Pause", stick_up = "Up", stick_down = "Down", stick_left = "Left", stick_right = "Right" }
-# 2 = { up = "Up", down = "Down", left = "Left", right = "Right", south = "A", east = "B", west = "B", north = "A", l1 = "Option1", r1 = "Option2", select = "Option1", start = "Pause", stick_up = "Up", stick_down = "Down", stick_left = "Left", stick_right = "Right" }
-# 3 = { up = "Up", down = "Down", left = "Left", right = "Right", south = "A", east = "B", west = "B", north = "A", l1 = "Option1", r1 = "Option2", select = "Option1", start = "Pause", stick_up = "Up", stick_down = "Down", stick_left = "Left", stick_right = "Right" }
-# 4 = { up = "Up", down = "Down", left = "Left", right = "Right", south = "A", east = "B", west = "B", north = "A", l1 = "Option1", r1 = "Option2", select = "Option1", start = "Pause", stick_up = "Up", stick_down = "Down", stick_left = "Left", stick_right = "Right" }
-
-# [machines.atari-mega-st.keys]
-# KC_END = "NumpadParenLeft"
-# KC_PGDN = "Undo"
-# KC_PGUP = "Help"
-# "shift+KC_END" = "NumpadParenRight"
-
-# [machines.atari-mega-st.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire1", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-
-# [machines.atari-st.keys]
-# KC_END = "NumpadParenLeft"
-# KC_PGDN = "Undo"
-# KC_PGUP = "Help"
-# "shift+KC_END" = "NumpadParenRight"
-
-# [machines.atari-st.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire1", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-
-# [machines.atari-ste.keys]
-# KC_END = "NumpadParenLeft"
-# KC_PGDN = "Undo"
-# KC_PGUP = "Help"
-# "shift+KC_END" = "NumpadParenRight"
-
-# [machines.atari-ste.pads]
-# 1 = { up = ["Joy1Up", "Joy1PadUp"], down = ["Joy1Down", "Joy1PadDown"], left = ["Joy1Left", "Joy1PadLeft"], right = ["Joy1Right", "Joy1PadRight"], south = ["Joy1Fire1", "Joy1PadA"], east = "Joy1PadB", west = "Joy1PadC", north = "Joy1Fire1", l1 = "Joy1PadA", r1 = "Joy1PadB", select = "Joy1PadOption", start = "Joy1PadPause", stick_up = ["Joy1Up", "Joy1PadUp"], stick_down = ["Joy1Down", "Joy1PadDown"], stick_left = ["Joy1Left", "Joy1PadLeft"], stick_right = ["Joy1Right", "Joy1PadRight"] }
-# 2 = { up = ["Joy2Up", "Joy2PadUp"], down = ["Joy2Down", "Joy2PadDown"], left = ["Joy2Left", "Joy2PadLeft"], right = ["Joy2Right", "Joy2PadRight"], south = ["Joy2Fire1", "Joy2PadA"], east = "Joy2PadB", west = "Joy2PadC", north = "Joy2Fire1", l1 = "Joy2PadA", r1 = "Joy2PadB", select = "Joy2PadOption", start = "Joy2PadPause", stick_up = ["Joy2Up", "Joy2PadUp"], stick_down = ["Joy2Down", "Joy2PadDown"], stick_left = ["Joy2Left", "Joy2PadLeft"], stick_right = ["Joy2Right", "Joy2PadRight"] }
-
-# [machines.commodore-c128.keys]
-# KC_END = "Display4080"
-# KC_INS = "Alt"
-# KC_PAST = "Restore"
-
-# [machines.commodore-c128.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire1", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-
-# [machines.commodore-c64.keys]
-# KC_PGUP = "Restore"
-
-# [machines.commodore-c64.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire1", west = "Joy2Fire1", north = "Joy2Fire1", l1 = "Joy2Fire1", r1 = "Joy2Fire1", l2 = "Joy2Fire1", r2 = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-
-# [machines.commodore-vic20.keys]
-# KC_ESC = "RunStop"
-# KC_LALT = "Commodore"
-# KC_PGUP = "Restore"
-# KC_RALT = "Commodore"
-
-# [machines.commodore-vic20.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-
-# [machines.nec-pc-engine.keys]
-# KC_DOWN = "Joy1Down"
-# KC_ENT = "Joy1Run"
-# KC_LEFT = "Joy1Left"
-# KC_RGHT = "Joy1Right"
-# KC_RSFT = "Joy1Select"
-# KC_UP = "Joy1Up"
-# KC_X = "Joy1I"
-# KC_Z = "Joy1II"
-
-# [machines.nec-pc-engine.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1II", east = "Joy1I", west = "Joy1II", north = "Joy1I", select = "Joy1Select", start = "Joy1Run", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2II", east = "Joy2I", west = "Joy2II", north = "Joy2I", select = "Joy2Select", start = "Joy2Run", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-
-# [machines.nec-pc-engine-cd.keys]
-# KC_DOWN = "Joy1Down"
-# KC_ENT = "Joy1Run"
-# KC_LEFT = "Joy1Left"
-# KC_RGHT = "Joy1Right"
-# KC_RSFT = "Joy1Select"
-# KC_UP = "Joy1Up"
-# KC_X = "Joy1I"
-# KC_Z = "Joy1II"
-
-# [machines.nec-pc-engine-cd.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1II", east = "Joy1I", west = "Joy1II", north = "Joy1I", select = "Joy1Select", start = "Joy1Run", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2II", east = "Joy2I", west = "Joy2II", north = "Joy2I", select = "Joy2Select", start = "Joy2Run", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-
-# [machines.nintendo-nes.keys]
-# KC_DOWN = "Joy1Down"
-# KC_ENT = "Joy1Start"
-# KC_LEFT = "Joy1Left"
-# KC_RGHT = "Joy1Right"
-# KC_RSFT = "Joy1Select"
-# KC_UP = "Joy1Up"
-# KC_X = "Joy1A"
-# KC_Z = "Joy1B"
-
-# [machines.nintendo-nes.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1B", east = "Joy1A", west = "Joy1B", north = "Joy1A", select = "Joy1Select", start = "Joy1Start", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2B", east = "Joy2A", west = "Joy2B", north = "Joy2A", select = "Joy2Select", start = "Joy2Start", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-
-# [machines.nintendo-snes.keys]
-# KC_A = "Joy1Y"
-# KC_DOWN = "Joy1Down"
-# KC_ENT = "Joy1Start"
-# KC_LEFT = "Joy1Left"
-# KC_Q = "Joy1L"
-# KC_RGHT = "Joy1Right"
-# KC_RSFT = "Joy1Select"
-# KC_S = "Joy1X"
-# KC_UP = "Joy1Up"
-# KC_W = "Joy1R"
-# KC_X = "Joy1A"
-# KC_Z = "Joy1B"
-
-# [machines.nintendo-snes.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1B", east = "Joy1A", west = "Joy1Y", north = "Joy1X", l1 = "Joy1L", r1 = "Joy1R", l2 = "Joy1L", r2 = "Joy1R", select = "Joy1Select", start = "Joy1Start", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2B", east = "Joy2A", west = "Joy2Y", north = "Joy2X", l1 = "Joy2L", r1 = "Joy2R", l2 = "Joy2L", r2 = "Joy2R", select = "Joy2Select", start = "Joy2Start", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-
-# [machines.sega-32x.keys]
-# KC_ENT = "Joy1Start"
-# KC_RSFT = "Joy1Mode"
-
-# [machines.sega-32x.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1B", east = "Joy1C", west = "Joy1A", north = "Joy1Y", l1 = "Joy1X", r1 = "Joy1Z", select = "Joy1Mode", start = "Joy1Start", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2B", east = "Joy2C", west = "Joy2A", north = "Joy2Y", l1 = "Joy2X", r1 = "Joy2Z", select = "Joy2Mode", start = "Joy2Start", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-# 3 = { up = "Joy3Up", down = "Joy3Down", left = "Joy3Left", right = "Joy3Right", south = "Joy3B", east = "Joy3C", west = "Joy3A", north = "Joy3Y", l1 = "Joy3X", r1 = "Joy3Z", select = "Joy3Mode", start = "Joy3Start", stick_up = "Joy3Up", stick_down = "Joy3Down", stick_left = "Joy3Left", stick_right = "Joy3Right" }
-# 4 = { up = "Joy4Up", down = "Joy4Down", left = "Joy4Left", right = "Joy4Right", south = "Joy4B", east = "Joy4C", west = "Joy4A", north = "Joy4Y", l1 = "Joy4X", r1 = "Joy4Z", select = "Joy4Mode", start = "Joy4Start", stick_up = "Joy4Up", stick_down = "Joy4Down", stick_left = "Joy4Left", stick_right = "Joy4Right" }
-
-# [machines.sega-cd.keys]
-# KC_ENT = "Joy1Start"
-# KC_RSFT = "Joy1Mode"
-
-# [machines.sega-cd.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1B", east = "Joy1C", west = "Joy1A", north = "Joy1Y", l1 = "Joy1X", r1 = "Joy1Z", select = "Joy1Mode", start = "Joy1Start", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2B", east = "Joy2C", west = "Joy2A", north = "Joy2Y", l1 = "Joy2X", r1 = "Joy2Z", select = "Joy2Mode", start = "Joy2Start", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-# 3 = { up = "Joy3Up", down = "Joy3Down", left = "Joy3Left", right = "Joy3Right", south = "Joy3B", east = "Joy3C", west = "Joy3A", north = "Joy3Y", l1 = "Joy3X", r1 = "Joy3Z", select = "Joy3Mode", start = "Joy3Start", stick_up = "Joy3Up", stick_down = "Joy3Down", stick_left = "Joy3Left", stick_right = "Joy3Right" }
-# 4 = { up = "Joy4Up", down = "Joy4Down", left = "Joy4Left", right = "Joy4Right", south = "Joy4B", east = "Joy4C", west = "Joy4A", north = "Joy4Y", l1 = "Joy4X", r1 = "Joy4Z", select = "Joy4Mode", start = "Joy4Start", stick_up = "Joy4Up", stick_down = "Joy4Down", stick_left = "Joy4Left", stick_right = "Joy4Right" }
-
-# [machines.sega-game-gear.keys]
-# KC_DOWN = "Joy1Down"
-# KC_ENT = "Joy1Start"
-# KC_LEFT = "Joy1Left"
-# KC_RGHT = "Joy1Right"
-# KC_UP = "Joy1Up"
-# KC_X = "Joy1A"
-# KC_Z = "Joy1B"
-
-# [machines.sega-game-gear.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1A", east = "Joy1B", west = "Joy1A", north = "Joy1B", start = "Joy1Start", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2A", east = "Joy2B", west = "Joy2A", north = "Joy2B", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-
-# [machines.sega-genesis.keys]
-# KC_ENT = "Joy1Start"
-# KC_RSFT = "Joy1Mode"
-
-# [machines.sega-genesis.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1B", east = "Joy1C", west = "Joy1A", north = "Joy1Y", l1 = "Joy1X", r1 = "Joy1Z", select = "Joy1Mode", start = "Joy1Start", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2B", east = "Joy2C", west = "Joy2A", north = "Joy2Y", l1 = "Joy2X", r1 = "Joy2Z", select = "Joy2Mode", start = "Joy2Start", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-# 3 = { up = "Joy3Up", down = "Joy3Down", left = "Joy3Left", right = "Joy3Right", south = "Joy3B", east = "Joy3C", west = "Joy3A", north = "Joy3Y", l1 = "Joy3X", r1 = "Joy3Z", select = "Joy3Mode", start = "Joy3Start", stick_up = "Joy3Up", stick_down = "Joy3Down", stick_left = "Joy3Left", stick_right = "Joy3Right" }
-# 4 = { up = "Joy4Up", down = "Joy4Down", left = "Joy4Left", right = "Joy4Right", south = "Joy4B", east = "Joy4C", west = "Joy4A", north = "Joy4Y", l1 = "Joy4X", r1 = "Joy4Z", select = "Joy4Mode", start = "Joy4Start", stick_up = "Joy4Up", stick_down = "Joy4Down", stick_left = "Joy4Left", stick_right = "Joy4Right" }
-
-# [machines.sega-master-system.keys]
-# KC_DOWN = "Joy1Down"
-# KC_ENT = "Joy1Start"
-# KC_LEFT = "Joy1Left"
-# KC_RGHT = "Joy1Right"
-# KC_UP = "Joy1Up"
-# KC_X = "Joy1A"
-# KC_Z = "Joy1B"
-
-# [machines.sega-master-system.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1A", east = "Joy1B", west = "Joy1A", north = "Joy1B", start = "Joy1Start", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2A", east = "Joy2B", west = "Joy2A", north = "Joy2B", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-
-# [machines.sega-sc-3000.keys]
-# KC_BSLS = "KbdYen"
-# KC_DOWN = "Joy1Down"
-# KC_END = "Joy1Start"
-# KC_EQL = "KbdCaret"
-# KC_F1 = "KbdFunc"
-# KC_F2 = "KbdGraph"
-# KC_F3 = "KbdEnglish"
-# KC_F4 = "KbdPi"
-# KC_GRV = "KbdAt"
-# KC_LALT = "Joy1A"
-# KC_LBRC = "KbdLBracket"
-# KC_LEFT = "Joy1Left"
-# KC_P2 = "KbdDown"
-# KC_P4 = "KbdLeft"
-# KC_P6 = "KbdRight"
-# KC_P8 = "KbdUp"
-# KC_QUOT = "KbdColon"
-# KC_RALT = "Joy1B"
-# KC_RBRC = "KbdRBracket"
-# KC_RGHT = "Joy1Right"
-# KC_UP = "Joy1Up"
-
-# [machines.sega-sc-3000.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1A", east = "Joy1B", west = "Joy1A", north = "Joy1B", start = "Joy1Start", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2A", east = "Joy2B", west = "Joy2A", north = "Joy2B", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-
-# [machines.sega-sg-1000.keys]
-# KC_DOWN = "Joy1Down"
-# KC_ENT = "Joy1Start"
-# KC_LEFT = "Joy1Left"
-# KC_RGHT = "Joy1Right"
-# KC_UP = "Joy1Up"
-# KC_X = "Joy1A"
-# KC_Z = "Joy1B"
-
-# [machines.sega-sg-1000.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1A", east = "Joy1B", west = "Joy1A", north = "Joy1B", start = "Joy1Start", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2A", east = "Joy2B", west = "Joy2A", north = "Joy2B", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-
-# [machines.sharp-x68000.keys]
-# KC_LALT = "Opt1"
-# KC_RALT = "Opt2"
-# "ctrl+KC_BSPC" = "Symbol"
-# "ctrl+KC_DEL" = "Register"
-# "ctrl+KC_END" = "Break"
-# "ctrl+KC_F1" = "XF1"
-# "ctrl+KC_F2" = "XF2"
-# "ctrl+KC_F3" = "XF3"
-# "ctrl+KC_F4" = "XF4"
-# "ctrl+KC_F5" = "XF5"
-# "ctrl+KC_F6" = "Kana"
-# "ctrl+KC_F7" = "Romaji"
-# "ctrl+KC_F8" = "CodeInput"
-# "ctrl+KC_HOME" = "Help"
-# "ctrl+KC_INS" = "Copy"
-# "ctrl+KC_NUM" = "InterruptSwitch"
-# "ctrl+KC_PDOT" = "KeypadComma"
-# "ctrl+KC_PENT" = "KeypadEquals"
-# "ctrl+KC_PGDN" = "FullWidth"
-# "ctrl+KC_PGUP" = "Hiragana"
-# "shift+KC_END" = "Underscore"
-
-# [machines.sharp-x68000.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire2", north = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire2", north = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-
-# [machines.sharp-x68030.keys]
-# KC_LALT = "Opt1"
-# KC_RALT = "Opt2"
-# "ctrl+KC_BSPC" = "Symbol"
-# "ctrl+KC_DEL" = "Register"
-# "ctrl+KC_END" = "Break"
-# "ctrl+KC_F1" = "XF1"
-# "ctrl+KC_F2" = "XF2"
-# "ctrl+KC_F3" = "XF3"
-# "ctrl+KC_F4" = "XF4"
-# "ctrl+KC_F5" = "XF5"
-# "ctrl+KC_F6" = "Kana"
-# "ctrl+KC_F7" = "Romaji"
-# "ctrl+KC_F8" = "CodeInput"
-# "ctrl+KC_HOME" = "Help"
-# "ctrl+KC_INS" = "Copy"
-# "ctrl+KC_NUM" = "InterruptSwitch"
-# "ctrl+KC_PDOT" = "KeypadComma"
-# "ctrl+KC_PENT" = "KeypadEquals"
-# "ctrl+KC_PGDN" = "FullWidth"
-# "ctrl+KC_PGUP" = "Hiragana"
-# "shift+KC_END" = "Underscore"
-
-# [machines.sharp-x68030.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire2", west = "Joy1Fire2", north = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2Fire1", east = "Joy2Fire2", west = "Joy2Fire2", north = "Joy2Fire1", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-
-# [machines.sinclair-zx-spectrum.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-
-# [machines.sinclair-zx-spectrum-128.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-
-# [machines.sinclair-zx-spectrum-2a3.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1Fire1", east = "Joy1Fire1", west = "Joy1Fire1", north = "Joy1Fire1", l1 = "Joy1Fire1", r1 = "Joy1Fire1", l2 = "Joy1Fire1", r2 = "Joy1Fire1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-
-# [machines.snk-neo-geo.keys]
-# KC_A = "Joy2Left"
-# KC_C = "Joy1C"
-# KC_D = "Joy2Right"
-# KC_DOWN = "Joy1Down"
-# KC_F = "Joy2A"
-# KC_G = "Joy2B"
-# KC_H = "Joy2C"
-# KC_J = "Joy2D"
-# KC_LEFT = "Joy1Left"
-# KC_RGHT = "Joy1Right"
-# KC_S = "Joy2Down"
-# KC_UP = "Joy1Up"
-# KC_V = "Joy1D"
-# KC_W = "Joy2Up"
-# KC_X = "Joy1B"
-# KC_Z = "Joy1A"
-
-# [machines.snk-neo-geo.pads]
-# 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1A", east = "Joy1B", west = "Joy1C", north = "Joy1D", r1 = "Select1", select = "Coin1", start = "Start1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
-# 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2A", east = "Joy2B", west = "Joy2C", north = "Joy2D", r1 = "Select2", select = "Coin2", start = "Start2", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
-
-# --- end of the controls ---
+# rom =  # a file
+# rom_dsp =  # a file
+# sram =  # text
+
+[machines.nintendo-snes.hotkeys]
+
+[machines.nintendo-snes.input]
+
+[machines.nintendo-snes.keys]
+KC_A = "Joy1Y"
+KC_DOWN = "Joy1Down"
+KC_ENT = "Joy1Start"
+KC_LEFT = "Joy1Left"
+KC_Q = "Joy1L"
+KC_RGHT = "Joy1Right"
+KC_RSFT = "Joy1Select"
+KC_S = "Joy1X"
+KC_UP = "Joy1Up"
+KC_W = "Joy1R"
+KC_X = "Joy1A"
+KC_Z = "Joy1B"
+
+[machines.nintendo-snes.pads.1]
+down = "Joy1Down"
+east = "Joy1A"
+l1 = "Joy1L"
+l2 = "Joy1L"
+left = "Joy1Left"
+north = "Joy1X"
+r1 = "Joy1R"
+r2 = "Joy1R"
+right = "Joy1Right"
+select = "Joy1Select"
+south = "Joy1B"
+start = "Joy1Start"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Y"
+
+[machines.nintendo-snes.pads.2]
+down = "Joy2Down"
+east = "Joy2A"
+l1 = "Joy2L"
+l2 = "Joy2L"
+left = "Joy2Left"
+north = "Joy2X"
+r1 = "Joy2R"
+r2 = "Joy2R"
+right = "Joy2Right"
+select = "Joy2Select"
+south = "Joy2B"
+start = "Joy2Start"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2Y"
+
+[machines.sega-32x]
+# cheats =  # text
+console_region = "auto"  # auto | japan | usa | europe
+# execution_mode =  # fast | accurate
+port1 = "six"  # six | three | mouse | none | 4way
+port2 = "six"  # six | three | mouse | none | menacer
+# rom =  # a file
+# rom_bios_68k =  # a file
+# rom_bios_master =  # a file
+# rom_bios_slave =  # a file
+# sram_file =  # text
+
+[machines.sega-32x.hotkeys]
+
+[machines.sega-32x.input]
+
+[machines.sega-32x.keys]
+KC_ENT = "Joy1Start"
+KC_RSFT = "Joy1Mode"
+
+[machines.sega-32x.pads.1]
+down = "Joy1Down"
+east = "Joy1C"
+l1 = "Joy1X"
+left = "Joy1Left"
+north = "Joy1Y"
+r1 = "Joy1Z"
+right = "Joy1Right"
+select = "Joy1Mode"
+south = "Joy1B"
+start = "Joy1Start"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1A"
+
+[machines.sega-32x.pads.2]
+down = "Joy2Down"
+east = "Joy2C"
+l1 = "Joy2X"
+left = "Joy2Left"
+north = "Joy2Y"
+r1 = "Joy2Z"
+right = "Joy2Right"
+select = "Joy2Mode"
+south = "Joy2B"
+start = "Joy2Start"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2A"
+
+[machines.sega-32x.pads.3]
+down = "Joy3Down"
+east = "Joy3C"
+l1 = "Joy3X"
+left = "Joy3Left"
+north = "Joy3Y"
+r1 = "Joy3Z"
+right = "Joy3Right"
+select = "Joy3Mode"
+south = "Joy3B"
+start = "Joy3Start"
+stick_down = "Joy3Down"
+stick_left = "Joy3Left"
+stick_right = "Joy3Right"
+stick_up = "Joy3Up"
+up = "Joy3Up"
+west = "Joy3A"
+
+[machines.sega-32x.pads.4]
+down = "Joy4Down"
+east = "Joy4C"
+l1 = "Joy4X"
+left = "Joy4Left"
+north = "Joy4Y"
+r1 = "Joy4Z"
+right = "Joy4Right"
+select = "Joy4Mode"
+south = "Joy4B"
+start = "Joy4Start"
+stick_down = "Joy4Down"
+stick_left = "Joy4Left"
+stick_right = "Joy4Right"
+stick_up = "Joy4Up"
+up = "Joy4Up"
+west = "Joy4A"
+
+[machines.sega-cd]
+# backup_ram =  # text
+console_region = "auto"  # auto | japan | usa | europe
+# disc =  # text
+# execution_mode =  # fast | accurate
+port1 = "six"  # six | three | mouse | none | 4way
+port2 = "six"  # six | three | mouse | none | menacer
+# rom_bios =  # a file
+
+[machines.sega-cd.hotkeys]
+
+[machines.sega-cd.input]
+
+[machines.sega-cd.keys]
+KC_ENT = "Joy1Start"
+KC_RSFT = "Joy1Mode"
+
+[machines.sega-cd.pads.1]
+down = "Joy1Down"
+east = "Joy1C"
+l1 = "Joy1X"
+left = "Joy1Left"
+north = "Joy1Y"
+r1 = "Joy1Z"
+right = "Joy1Right"
+select = "Joy1Mode"
+south = "Joy1B"
+start = "Joy1Start"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1A"
+
+[machines.sega-cd.pads.2]
+down = "Joy2Down"
+east = "Joy2C"
+l1 = "Joy2X"
+left = "Joy2Left"
+north = "Joy2Y"
+r1 = "Joy2Z"
+right = "Joy2Right"
+select = "Joy2Mode"
+south = "Joy2B"
+start = "Joy2Start"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2A"
+
+[machines.sega-cd.pads.3]
+down = "Joy3Down"
+east = "Joy3C"
+l1 = "Joy3X"
+left = "Joy3Left"
+north = "Joy3Y"
+r1 = "Joy3Z"
+right = "Joy3Right"
+select = "Joy3Mode"
+south = "Joy3B"
+start = "Joy3Start"
+stick_down = "Joy3Down"
+stick_left = "Joy3Left"
+stick_right = "Joy3Right"
+stick_up = "Joy3Up"
+up = "Joy3Up"
+west = "Joy3A"
+
+[machines.sega-cd.pads.4]
+down = "Joy4Down"
+east = "Joy4C"
+l1 = "Joy4X"
+left = "Joy4Left"
+north = "Joy4Y"
+r1 = "Joy4Z"
+right = "Joy4Right"
+select = "Joy4Mode"
+south = "Joy4B"
+start = "Joy4Start"
+stick_down = "Joy4Down"
+stick_left = "Joy4Left"
+stick_right = "Joy4Right"
+stick_up = "Joy4Up"
+up = "Joy4Up"
+west = "Joy4A"
+
+[machines.sega-game-gear]
+bios = "auto"  # auto | off | on
+console_region = "auto"  # auto | export | japan
+gg_mode = "auto"  # auto | gg | sms
+gg_screen = "full"  # full | lcd
+mapper = "auto"  # auto | sega | codemasters | korean | msx | nemesis | janggun
+# rom =  # a file
+# rom_bios =  # a file
+# sram =  # text
+tv = "auto"  # auto | ntsc | pal
+
+[machines.sega-game-gear.hotkeys]
+
+[machines.sega-game-gear.input]
+
+[machines.sega-game-gear.keys]
+KC_DOWN = "Joy1Down"
+KC_ENT = "Joy1Start"
+KC_LEFT = "Joy1Left"
+KC_RGHT = "Joy1Right"
+KC_UP = "Joy1Up"
+KC_X = "Joy1A"
+KC_Z = "Joy1B"
+
+[machines.sega-game-gear.pads.1]
+down = "Joy1Down"
+east = "Joy1B"
+left = "Joy1Left"
+north = "Joy1B"
+right = "Joy1Right"
+south = "Joy1A"
+start = "Joy1Start"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1A"
+
+[machines.sega-game-gear.pads.2]
+down = "Joy2Down"
+east = "Joy2B"
+left = "Joy2Left"
+north = "Joy2B"
+right = "Joy2Right"
+south = "Joy2A"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2A"
+
+[machines.sega-genesis]
+# cheats =  # text
+console_region = "auto"  # auto | japan | usa | europe
+# execution_mode =  # fast | accurate
+interlace_output = "field"  # field | weave
+# lock_on =  # a file
+# lock_on_chip =  # a file
+port1 = "six"  # six | three | mouse | none | 4way
+port2 = "six"  # six | three | mouse | none | menacer
+# rom =  # a file
+# rom_tmss =  # a file
+# sram_file =  # text
+tmss = "auto"  # auto | off | on
+
+[machines.sega-genesis.hotkeys]
+
+[machines.sega-genesis.input]
+
+[machines.sega-genesis.keys]
+KC_ENT = "Joy1Start"
+KC_RSFT = "Joy1Mode"
+
+[machines.sega-genesis.pads.1]
+down = "Joy1Down"
+east = "Joy1C"
+l1 = "Joy1X"
+left = "Joy1Left"
+north = "Joy1Y"
+r1 = "Joy1Z"
+right = "Joy1Right"
+select = "Joy1Mode"
+south = "Joy1B"
+start = "Joy1Start"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1A"
+
+[machines.sega-genesis.pads.2]
+down = "Joy2Down"
+east = "Joy2C"
+l1 = "Joy2X"
+left = "Joy2Left"
+north = "Joy2Y"
+r1 = "Joy2Z"
+right = "Joy2Right"
+select = "Joy2Mode"
+south = "Joy2B"
+start = "Joy2Start"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2A"
+
+[machines.sega-genesis.pads.3]
+down = "Joy3Down"
+east = "Joy3C"
+l1 = "Joy3X"
+left = "Joy3Left"
+north = "Joy3Y"
+r1 = "Joy3Z"
+right = "Joy3Right"
+select = "Joy3Mode"
+south = "Joy3B"
+start = "Joy3Start"
+stick_down = "Joy3Down"
+stick_left = "Joy3Left"
+stick_right = "Joy3Right"
+stick_up = "Joy3Up"
+up = "Joy3Up"
+west = "Joy3A"
+
+[machines.sega-genesis.pads.4]
+down = "Joy4Down"
+east = "Joy4C"
+l1 = "Joy4X"
+left = "Joy4Left"
+north = "Joy4Y"
+r1 = "Joy4Z"
+right = "Joy4Right"
+select = "Joy4Mode"
+south = "Joy4B"
+start = "Joy4Start"
+stick_down = "Joy4Down"
+stick_left = "Joy4Left"
+stick_right = "Joy4Right"
+stick_up = "Joy4Up"
+up = "Joy4Up"
+west = "Joy4A"
+
+[machines.sega-master-system]
+bios = "auto"  # auto | off | on
+console_region = "auto"  # auto | export | japan
+mapper = "auto"  # auto | sega | codemasters | korean | msx | nemesis | janggun
+port1 = "pad"  # pad | phaser | paddle
+port2 = "pad"  # pad | phaser | paddle
+# rom =  # a file
+# rom_bios =  # a file
+# sram =  # text
+tv = "auto"  # auto | ntsc | pal
+
+[machines.sega-master-system.hotkeys]
+
+[machines.sega-master-system.input]
+
+[machines.sega-master-system.keys]
+KC_DOWN = "Joy1Down"
+KC_ENT = "Joy1Start"
+KC_LEFT = "Joy1Left"
+KC_RGHT = "Joy1Right"
+KC_UP = "Joy1Up"
+KC_X = "Joy1A"
+KC_Z = "Joy1B"
+
+[machines.sega-master-system.pads.1]
+down = "Joy1Down"
+east = "Joy1B"
+left = "Joy1Left"
+north = "Joy1B"
+right = "Joy1Right"
+south = "Joy1A"
+start = "Joy1Start"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1A"
+
+[machines.sega-master-system.pads.2]
+down = "Joy2Down"
+east = "Joy2B"
+left = "Joy2Left"
+north = "Joy2B"
+right = "Joy2Right"
+south = "Joy2A"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2A"
+
+[machines.sega-sc-3000]
+# rom =  # a file
+tv = "ntsc"  # ntsc | pal
+
+[machines.sega-sc-3000.hotkeys]
+
+[machines.sega-sc-3000.input]
+
+[machines.sega-sc-3000.keys]
+KC_BSLS = "KbdYen"
+KC_DOWN = "Joy1Down"
+KC_END = "Joy1Start"
+KC_EQL = "KbdCaret"
+KC_F1 = "KbdFunc"
+KC_F2 = "KbdGraph"
+KC_F3 = "KbdEnglish"
+KC_F4 = "KbdPi"
+KC_GRV = "KbdAt"
+KC_LALT = "Joy1A"
+KC_LBRC = "KbdLBracket"
+KC_LEFT = "Joy1Left"
+KC_P2 = "KbdDown"
+KC_P4 = "KbdLeft"
+KC_P6 = "KbdRight"
+KC_P8 = "KbdUp"
+KC_QUOT = "KbdColon"
+KC_RALT = "Joy1B"
+KC_RBRC = "KbdRBracket"
+KC_RGHT = "Joy1Right"
+KC_UP = "Joy1Up"
+
+[machines.sega-sc-3000.pads.1]
+down = "Joy1Down"
+east = "Joy1B"
+left = "Joy1Left"
+north = "Joy1B"
+right = "Joy1Right"
+south = "Joy1A"
+start = "Joy1Start"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1A"
+
+[machines.sega-sc-3000.pads.2]
+down = "Joy2Down"
+east = "Joy2B"
+left = "Joy2Left"
+north = "Joy2B"
+right = "Joy2Right"
+south = "Joy2A"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2A"
+
+[machines.sega-sg-1000]
+# rom =  # a file
+tv = "ntsc"  # ntsc | pal
+
+[machines.sega-sg-1000.hotkeys]
+
+[machines.sega-sg-1000.input]
+
+[machines.sega-sg-1000.keys]
+KC_DOWN = "Joy1Down"
+KC_ENT = "Joy1Start"
+KC_LEFT = "Joy1Left"
+KC_RGHT = "Joy1Right"
+KC_UP = "Joy1Up"
+KC_X = "Joy1A"
+KC_Z = "Joy1B"
+
+[machines.sega-sg-1000.pads.1]
+down = "Joy1Down"
+east = "Joy1B"
+left = "Joy1Left"
+north = "Joy1B"
+right = "Joy1Right"
+south = "Joy1A"
+start = "Joy1Start"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1A"
+
+[machines.sega-sg-1000.pads.2]
+down = "Joy2Down"
+east = "Joy2B"
+left = "Joy2Left"
+north = "Joy2B"
+right = "Joy2Right"
+south = "Joy2A"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2A"
+
+[machines.sharp-x68000]
+clock = 10
+# execution_mode =  # fast | accurate
+ram = 4
+# rom_cg =  # a file
+# rom_ipl =  # a file
+rtc_time = 946684800
+# sram_file =  # text
+write_protect = false
+
+[machines.sharp-x68000.hotkeys]
+
+[machines.sharp-x68000.input]
+
+[machines.sharp-x68000.keys]
+KC_LALT = "Opt1"
+KC_RALT = "Opt2"
+"ctrl+KC_BSPC" = "Symbol"
+"ctrl+KC_DEL" = "Register"
+"ctrl+KC_END" = "Break"
+"ctrl+KC_F1" = "XF1"
+"ctrl+KC_F2" = "XF2"
+"ctrl+KC_F3" = "XF3"
+"ctrl+KC_F4" = "XF4"
+"ctrl+KC_F5" = "XF5"
+"ctrl+KC_F6" = "Kana"
+"ctrl+KC_F7" = "Romaji"
+"ctrl+KC_F8" = "CodeInput"
+"ctrl+KC_HOME" = "Help"
+"ctrl+KC_INS" = "Copy"
+"ctrl+KC_NUM" = "InterruptSwitch"
+"ctrl+KC_PDOT" = "KeypadComma"
+"ctrl+KC_PENT" = "KeypadEquals"
+"ctrl+KC_PGDN" = "FullWidth"
+"ctrl+KC_PGUP" = "Hiragana"
+"shift+KC_END" = "Underscore"
+
+[machines.sharp-x68000.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire2"
+left = "Joy1Left"
+north = "Joy1Fire1"
+right = "Joy1Right"
+south = "Joy1Fire1"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Fire2"
+
+[machines.sharp-x68000.pads.2]
+down = "Joy2Down"
+east = "Joy2Fire2"
+left = "Joy2Left"
+north = "Joy2Fire1"
+right = "Joy2Right"
+south = "Joy2Fire1"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2Fire2"
+
+[machines.sharp-x68030]
+ram = 4
+# rom_cg =  # a file
+# rom_ipl =  # a file
+rtc_time = 946684800
+# sram_file =  # text
+write_protect = false
+
+[machines.sharp-x68030.hotkeys]
+
+[machines.sharp-x68030.input]
+
+[machines.sharp-x68030.keys]
+KC_LALT = "Opt1"
+KC_RALT = "Opt2"
+"ctrl+KC_BSPC" = "Symbol"
+"ctrl+KC_DEL" = "Register"
+"ctrl+KC_END" = "Break"
+"ctrl+KC_F1" = "XF1"
+"ctrl+KC_F2" = "XF2"
+"ctrl+KC_F3" = "XF3"
+"ctrl+KC_F4" = "XF4"
+"ctrl+KC_F5" = "XF5"
+"ctrl+KC_F6" = "Kana"
+"ctrl+KC_F7" = "Romaji"
+"ctrl+KC_F8" = "CodeInput"
+"ctrl+KC_HOME" = "Help"
+"ctrl+KC_INS" = "Copy"
+"ctrl+KC_NUM" = "InterruptSwitch"
+"ctrl+KC_PDOT" = "KeypadComma"
+"ctrl+KC_PENT" = "KeypadEquals"
+"ctrl+KC_PGDN" = "FullWidth"
+"ctrl+KC_PGUP" = "Hiragana"
+"shift+KC_END" = "Underscore"
+
+[machines.sharp-x68030.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire2"
+left = "Joy1Left"
+north = "Joy1Fire1"
+right = "Joy1Right"
+south = "Joy1Fire1"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Fire2"
+
+[machines.sharp-x68030.pads.2]
+down = "Joy2Down"
+east = "Joy2Fire2"
+left = "Joy2Left"
+north = "Joy2Fire1"
+right = "Joy2Right"
+south = "Joy2Fire1"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2Fire2"
+
+[machines.sinclair-zx-spectrum]
+dac = "none"  # none | covox | specdrum
+fast_tape_load = false
+# ide_image =  # text
+joystick_type = "kempston"  # kempston | sinclair1 | sinclair2 | cursor | fuller
+# mmc_image =  # text
+rom = "machines/sinclair/roms/zx-spectrum/spec48.rom"
+rzx_record = false
+speaker_type = "unfiltered"  # unfiltered | beeper | tv-speaker
+storage_read_only = false
+tape_start = "rom-load"  # rom-load | any-read
+ulaplus = false
+
+[machines.sinclair-zx-spectrum.hotkeys]
+
+[machines.sinclair-zx-spectrum.input]
+paste_delay_ms = 120
+
+[machines.sinclair-zx-spectrum.keys]
+
+[machines.sinclair-zx-spectrum.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire1"
+l1 = "Joy1Fire1"
+l2 = "Joy1Fire1"
+left = "Joy1Left"
+north = "Joy1Fire1"
+r1 = "Joy1Fire1"
+r2 = "Joy1Fire1"
+right = "Joy1Right"
+south = "Joy1Fire1"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Fire1"
+
+[machines.sinclair-zx-spectrum-128]
+ay_stereo = "mono"  # mono | abc | acb
+dac = "none"  # none | covox | specdrum
+fast_tape_load = false
+# ide_image =  # text
+joystick_type = "kempston"  # kempston | sinclair1 | sinclair2 | cursor | fuller
+# mmc_image =  # text
+# rom =  # a file
+rzx_record = false
+scanline_intensity = 0.3
+speaker_type = "unfiltered"  # unfiltered | beeper | tv-speaker
+storage_read_only = false
+tape_start = "rom-load"  # rom-load | any-read
+turbosound = false
+ulaplus = false
+
+[machines.sinclair-zx-spectrum-128.hotkeys]
+
+[machines.sinclair-zx-spectrum-128.input]
+paste_delay_ms = 120
+
+[machines.sinclair-zx-spectrum-128.keys]
+
+[machines.sinclair-zx-spectrum-128.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire1"
+l1 = "Joy1Fire1"
+l2 = "Joy1Fire1"
+left = "Joy1Left"
+north = "Joy1Fire1"
+r1 = "Joy1Fire1"
+r2 = "Joy1Fire1"
+right = "Joy1Right"
+south = "Joy1Fire1"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Fire1"
+
+[machines.sinclair-zx-spectrum-2a3]
+ay_stereo = "mono"  # mono | abc | acb
+dac = "none"  # none | covox | specdrum
+fast_tape_load = false
+# ide_image =  # text
+joystick_type = "kempston"  # kempston | sinclair1 | sinclair2 | cursor | fuller
+# mmc_image =  # text
+# rom =  # a file
+rzx_record = false
+speaker_type = "unfiltered"  # unfiltered | beeper | tv-speaker
+storage_read_only = false
+tape_start = "rom-load"  # rom-load | any-read
+turbosound = false
+ulaplus = false
+
+[machines.sinclair-zx-spectrum-2a3.hotkeys]
+
+[machines.sinclair-zx-spectrum-2a3.input]
+paste_delay_ms = 120
+
+[machines.sinclair-zx-spectrum-2a3.keys]
+
+[machines.sinclair-zx-spectrum-2a3.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire1"
+l1 = "Joy1Fire1"
+l2 = "Joy1Fire1"
+left = "Joy1Left"
+north = "Joy1Fire1"
+r1 = "Joy1Fire1"
+r2 = "Joy1Fire1"
+right = "Joy1Right"
+south = "Joy1Fire1"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Fire1"
+
+[machines.sinclair-zx81]
+fast_tape_load = false
+ram_kb = "1"  # 1 | 2 | 16 | 32 | 48 | 56
+rom = "machines/sinclair/roms/zx81/zx81.rom"
+
+[machines.sinclair-zx81.hotkeys]
+
+[machines.sinclair-zx81.input]
+paste_delay_ms = 120
+
+[machines.sinclair-zx81.keys]
+
+[machines.snk-neo-geo]
+# backup_ram =  # text
+# memory_card =  # text
+memory_card_protect = false
+# rom =  # text
+# rom_bios =  # a file
+# rtc_time =  # text
+
+[machines.snk-neo-geo.hotkeys]
+
+[machines.snk-neo-geo.input]
+
+[machines.snk-neo-geo.keys]
+KC_A = "Joy2Left"
+KC_C = "Joy1C"
+KC_D = "Joy2Right"
+KC_DOWN = "Joy1Down"
+KC_F = "Joy2A"
+KC_G = "Joy2B"
+KC_H = "Joy2C"
+KC_J = "Joy2D"
+KC_LEFT = "Joy1Left"
+KC_RGHT = "Joy1Right"
+KC_S = "Joy2Down"
+KC_UP = "Joy1Up"
+KC_V = "Joy1D"
+KC_W = "Joy2Up"
+KC_X = "Joy1B"
+KC_Z = "Joy1A"
+
+[machines.snk-neo-geo.pads.1]
+down = "Joy1Down"
+east = "Joy1B"
+left = "Joy1Left"
+north = "Joy1D"
+r1 = "Select1"
+right = "Joy1Right"
+select = "Coin1"
+south = "Joy1A"
+start = "Start1"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1C"
+
+[machines.snk-neo-geo.pads.2]
+down = "Joy2Down"
+east = "Joy2B"
+left = "Joy2Left"
+north = "Joy2D"
+r1 = "Select2"
+right = "Joy2Right"
+select = "Coin2"
+south = "Joy2A"
+start = "Start2"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2C"

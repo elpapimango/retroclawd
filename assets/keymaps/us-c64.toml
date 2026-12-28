@@ -1,17 +1,28 @@
 # US (ANSI) keyboard -> Commodore 64 keymap.
 #
-# Left side: a host key as a QMK keycode (https://docs.qmk.fm/keycodes_basic).
-# Shifted QMK keycodes (KC_PLUS = Shift + the "=" key, KC_AT = Shift + 2, ...) are
-# chords: their Shift is consumed, so the C64 does not also see its own Shift.
-# Right side: a C64 key name (`retroclawd commodore-c64 --list-keys` lists them).
-#
 # The aim is that every key types what its US keycap says. The positional default
 # gets the letters, digits and `, . /` right but not the rest: the C64 has its own
 # "+", ":", "@", "*", "^", pound and left-arrow keys in other places, and its Shift
 # row differs (Shift+2 is `"` there, `@` on a US keyboard; Shift+9 is `)`, `(` on US).
 #
-# Use it by name: `--keymap us-c64` or [machines.commodore-c64.input] keymap = "us-c64" (the positional layout, for a US keyboard
-# where the symbolic one is not wanted; the `us` keymap does the same by character).
+# HOW TO USE IT (it is built into the program, you need no copy of this file)
+#   one run:        rcd <machine> --keymap us-c64
+#   always:         in retroclawd.toml      [input]
+#                                           keymap = "us-c64"
+#   one machine:    in retroclawd.toml      [machines.commodore-c64.input]
+#                                           keymap = "us-c64"
+#   your own:       copy this file next to your retroclawd.toml, edit it and name it: keymap = "my-keys.toml".
+#                   A copy that keeps the name us-c64.toml is used in place of the built-in one.
+#
+# HOW IT WORKS
+#   layout = "symbolic":    the character a key types picks the machine key.
+#   layout = "positional":  a key is the machine key at the same physical place.
+#   A line `host key = "machine key"` binds one key and beats the layout. Under [keys] it is for every machine,
+#   under [machines.<id>.keys] for one.
+#     host key      a QMK keycode (KC_A, KC_SLSH, ...), or a chord such as "shift+KC_2"
+#                   (list: https://docs.qmk.fm/keycodes_basic)
+#     machine key   a name from `rcd <machine> --list-keys`; a list ["ShiftLeft", "Quote"] presses both; "none" does nothing
+#   Later wins: keymap files named in [input], then [keys] and [machines.<id>.keys] of retroclawd.toml, then --keymap.
 
 layout = "positional"
 

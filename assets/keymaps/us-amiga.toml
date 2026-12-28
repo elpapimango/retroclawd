@@ -5,8 +5,24 @@
 # Right Alt are its first and second button. The cursor keys then no longer move the Amiga's text cursor: use the plain `us` keymap when
 # you type rather than play.
 #
-# Use it by name: `retroclawd amiga-500 --keymap us-amiga` or `[machines.amiga-500.input] keymap = "us-amiga"`.
-# `retroclawd amiga-500 --list-keys` lists every key name.
+# HOW TO USE IT (it is built into the program, you need no copy of this file)
+#   one run:        rcd <machine> --keymap us-amiga
+#   always:         in retroclawd.toml      [input]
+#                                           keymap = "us-amiga"
+#   one machine:    in retroclawd.toml      [machines.amiga-500.input]
+#                                           keymap = "us-amiga"
+#   your own:       copy this file next to your retroclawd.toml, edit it and name it: keymap = "my-keys.toml".
+#                   A copy that keeps the name us-amiga.toml is used in place of the built-in one.
+#
+# HOW IT WORKS
+#   layout = "symbolic":    the character a key types picks the machine key.
+#   layout = "positional":  a key is the machine key at the same physical place.
+#   A line `host key = "machine key"` binds one key and beats the layout. Under [keys] it is for every machine,
+#   under [machines.<id>.keys] for one.
+#     host key      a QMK keycode (KC_A, KC_SLSH, ...), or a chord such as "shift+KC_2"
+#                   (list: https://docs.qmk.fm/keycodes_basic)
+#     machine key   a name from `rcd <machine> --list-keys`; a list ["ShiftLeft", "Quote"] presses both; "none" does nothing
+#   Later wins: keymap files named in [input], then [keys] and [machines.<id>.keys] of retroclawd.toml, then --keymap.
 
 layout = "symbolic"
 
