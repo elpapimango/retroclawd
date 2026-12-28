@@ -80,3 +80,31 @@
 - Save states from before this change no longer load (the bus records the earlier cycle) | the format is young and no state is shipped.
 - Loading a state keeps the running game's cabinet (title, clock) | it was lost: 1941 and Final Fight showed Willow's switches after a load.
 
+## Capcom CPS2: six games (2026-12-27, issue #287)
+
+Started from retroclawd `4b67048d` and retroclawd-core `4745a25`. References: MAME 0.289 and the FBNeo core pinned under
+"Capcom CPS1 and Willow".
+
+| Decision | Reason |
+|---|---|
+| New board crate `boards/capcom-cps2`; tiles, sprites and CPS-A/B registers moved from CPS1 to `chips/cps-video`, the 68000's interrupt timing to `chips/m68000-irq` | both boards have the same chips; CPS1's pictures and speed are unchanged |
+| `19xx`, `gigawing`, `sfa2`, `sfa3`, `1944`, `avsp` and their 43 clones that fit; no bootlegs or decrypted hacks | other hardware or no reference worth matching |
+| MAME's source read for facts (files in the board's `CREDITS.md`); FBNeo's not | MAME's was enough; FBNeo is compared by its output |
+| The S-boxes and wiring of the encryption are written out in `cps2-crypt` | they are facts about the chip and cannot be had otherwise; recovered by Andreas Naive, credited |
+| The QSound chip is its program restated, not a DSP16A running its ROM; its tables are read from `dl-1425.bin` in the set | speed, and no Capcom data in the repository. MAME's default is the same kind of model |
+| PC-relative operands are read from the decrypted ROM by a rule in the board | `rc-m68k` marks them as data reads, the 68000 makes them program reads; a fix there needs a release (#333) |
+| Settings memory in a file, option `nvram` | the board has no DIP switches; settings and high scores are in the EEPROM |
+| Test switch as `--dips service=on` | the one switch the board has |
+| 472 MHz master clock | the lowest rate that counts the 68000 (11.8 MHz), the Z80 and a pixel (8 MHz) in whole steps |
+| Rotated games turn in the board, as on CPS1 | same reason |
+| `rcasm`, `rcdis`, `rcld`: nothing to add | both CPUs exist |
+
+### Results
+- Pictures equal MAME's (0 pixels differ): six games in attract mode (up to frame 9000), in scripted play to frame 4200 with two
+  players (`avsp`: three) and in the test menu; the 43 clones at frames 900, 2400 and 4500. The menu's own pages and the flip
+  setting inside it were not compared.
+- FBNeo, frames 600, 1200, 2100: every picture is found within 4 of 255 a channel, 10 to 30 frames earlier; play not compared.
+- Sound (`check_sound.py`, both channels): loudness correlates 0.999-1.000, no delay, peak level within 3%, pitch ratio
+  0.97-0.99.
+- `sfa3`'s demo fight showed another fighter until the Z80's interrupt timer started at its reset (fact P40).
+- Speed: 15-32% faster than MAME (`docs/bench/arcade.md`).

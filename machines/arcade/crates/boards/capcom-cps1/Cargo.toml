@@ -10,6 +10,8 @@ machine = { package = "rc-machine", version = "0.1" }
 z80 = { package = "rc-z80", version = "0.1.1" }
 m68k = { package = "rc-m68k", version = "0.4" }
 ym2151 = { path = "../../../../../shared/crates/chips/ym2151" }
+cps-video = { path = "../../chips/cps-video" }
+m68000-irq = { path = "../../chips/m68000-irq" }
 okim6295 = { path = "../../chips/okim6295" }
 serde = { version = "1", features = ["derive"] }
 bincode = { version = "2", features = ["serde"] }

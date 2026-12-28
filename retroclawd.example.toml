@@ -363,6 +363,7 @@ quit = "ctrl+KC_F12"
 # [machines.arcade.pads]
 # 1 = { up = "Joy1Up", down = "Joy1Down", left = "Joy1Left", right = "Joy1Right", south = "Joy1A", east = "Joy1B", west = "Joy1A", north = "Joy1C", l1 = "Joy1D", r1 = "Joy1E", r2 = "Joy1F", select = "Coin1", start = "Start1", stick_up = "Joy1Up", stick_down = "Joy1Down", stick_left = "Joy1Left", stick_right = "Joy1Right" }
 # 2 = { up = "Joy2Up", down = "Joy2Down", left = "Joy2Left", right = "Joy2Right", south = "Joy2A", east = "Joy2B", west = "Joy2A", north = "Joy2C", l1 = "Joy2D", r1 = "Joy2E", r2 = "Joy2F", select = "Coin2", start = "Start2", stick_up = "Joy2Up", stick_down = "Joy2Down", stick_left = "Joy2Left", stick_right = "Joy2Right" }
+# 3 = { up = "Joy3Up", down = "Joy3Down", left = "Joy3Left", right = "Joy3Right", south = "Joy3A", east = "Joy3B", west = "Joy3A", north = "Joy3C", select = "Coin3", start = "Start3", stick_up = "Joy3Up", stick_down = "Joy3Down", stick_left = "Joy3Left", stick_right = "Joy3Right" }
 
 # [machines.atari-130xe.keys]
 # KC_F1 = "Help"

@@ -3,7 +3,7 @@
 ["1942"]
 status = "working"
 checked = "pictures equal MAME 0.289's in attract mode; coin, start and play, flip screen and sound also compared (2026-12-25)"
-note = "the board's analogue sound filters are not modelled"
+note = "the board's analogue sound filters are not modelled; one attract frame (4000) differs in 212 pixels (#335)"
 
 ["1942a"]
 status = "working"
@@ -320,3 +320,199 @@ note = "the board's analogue sound filters are not modelled"
 status = "working"
 checked = "pictures equal MAME 0.289's in attract mode, in scripted fights with all six buttons (2026-12-27)"
 note = "the board's analogue sound filters are not modelled"
+
+["19xx"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode up to frame 9000, coin, start and play with two players, and the test menu; FBNeo's agree within 4 of 255 a channel in attract mode; sound compared (2026-12-27)"
+
+["gigawing"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode up to frame 9000, coin, start and play with two players, and the test menu; FBNeo's agree within 4 of 255 a channel in attract mode; sound compared (2026-12-27)"
+
+["sfa2"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode up to frame 9000, coin, start and play with two players, and the test menu; FBNeo's agree within 4 of 255 a channel in attract mode; sound compared (2026-12-27)"
+
+["sfa3"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode up to frame 9000, coin, start and play with two players, and the test menu; FBNeo's agree within 4 of 255 a channel in attract mode; sound compared (2026-12-27)"
+
+["1944"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode up to frame 9000, coin, start and play with two players, and the test menu; FBNeo's agree within 4 of 255 a channel in attract mode; sound compared (2026-12-27)"
+
+["avsp"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode up to frame 9000, coin, start and play with three players, and the test menu; FBNeo's agree within 4 of 255 a channel in attract mode; sound compared (2026-12-27)"
+
+["19xxu"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["19xxa"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["19xxar1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["19xxj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["19xxjr1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["19xxjr2"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["19xxh"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["19xxb"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["gigawingj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["gigawinga"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["gigawingh"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["gigawingb"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfa2u"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfa2ur1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfz2j"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfz2jr1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfz2a"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfz2b"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfz2br1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfz2h"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfz2n"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfz2al"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfz2alr1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfz2alj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfz2alh"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfz2alb"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfa3u"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfa3ur1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfa3us"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfa3h"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfa3hr1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfa3b"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfz3j"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfz3jr1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfz3jr2"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfz3a"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["sfz3ar1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["1944j"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["1944u"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["avspu"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["avspj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["avspa"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["avsph"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"

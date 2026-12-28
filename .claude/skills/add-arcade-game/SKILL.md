@@ -26,7 +26,7 @@ Unchanged and required: pull first (step 0, `retroclawd` and `retroclawd-core`),
 |---|---|
 | MAME 0.289 (`mame.exe`, `mame0289.xml`) | `C:\Users\matti\Workspace\Emulators\Mame\` |
 | Curated list of wanted games | `ADB_0.289_Working_nonmerged_v5.dat` in the same folder |
-| ROM sets | `D:\roms\MAME 0.289 ROMs (non-merged)` |
+| ROM sets | `D:\roms\MAME\MAME 0.289 ROMs (non-merged)` |
 | FBNeo | `C:\Users\matti\Workspace\Emulators\RetroArch-Win64\cores\fbneo_libretro.dll`, run with `rctools/scripts/libretro_run.py` |
 
 Pin both references by version and file hash in the decisions log. A game that is not in the curated list is still added; say so in the report.

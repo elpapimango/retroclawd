@@ -10,14 +10,16 @@ mod video;
 
 pub use bus::Bus;
 pub use config::Title;
+pub use cps_video::{HEIGHT, WIDTH};
 pub use sound::{RATE, Sound, Z80_HZ};
-pub use video::{HEIGHT, WIDTH};
 pub use z80::Cpu as Z80;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use cps_video::cps_a;
 use m68k::m68000::RunState;
+use m68000_irq::{FIRST_INSTRUCTION_AT, e_clock_wait};
 
 /// The 68000's clock (C1).
 pub const MASTER_HZ: u64 = 10_000_000;
@@ -44,20 +46,6 @@ impl Cabinet {
 }
 
 pub type M68000 = m68k::m68000::Cpu;
-
-/// Where the 68000 starts its first instruction, in clocks after the raster starts (C9).
-const FIRST_INSTRUCTION_AT: u64 = 34;
-
-/// Clocks from the start of interrupt processing to its acknowledge cycle.
-const IACK_AT: u64 = 10;
-
-/// The interrupts are autovectored: the acknowledge at clock `at` waits for the E clock, a tenth of the CPU clock
-/// running from power-on (C9).
-fn e_clock_wait(at: u64) -> u32 {
-    let phase = (at % 10) as u32;
-    let edge = if phase < 7 { 10 } else { 20 };
-    edge - phase + 1
-}
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Cps1 {
@@ -148,9 +136,9 @@ impl Cps1 {
                     video.draw(&self.bus);
                 }
                 // the sprites of the next picture (C15)
-                let base = self.bus.video_base(bus::cps_a::OBJ, 0x800);
+                let base = self.bus.chips.base(cps_a::OBJ, 0x800);
                 for i in 0..bus::OBJECTS {
-                    self.bus.objects[i] = self.bus.video_word(base, i);
+                    self.bus.objects[i] = self.bus.chips.word(base, i);
                 }
                 self.bus.irq = true;
                 self.irq_at = self.next_line_at - self.cabinet.line_clocks();
@@ -159,32 +147,20 @@ impl Cps1 {
         frame
     }
 
-    /// The clock a request had to stand at to be taken after the last instruction (C9). A new request reaches the
-    /// 68000 only when a bus cycle or an instruction ends. It samples before the last bus cycle of an instruction, so
-    /// the end before that cycle counts, or the cycle's own end where the instruction goes on working inside (a
-    /// shift, a multiply).
-    fn sampled_at(&self) -> u64 {
-        let last_end = self.bus.last_access + 4;
-        if self.bus.now > last_end {
-            last_end
-        } else {
-            self.bus.earlier_end
-        }
-    }
-
     /// One 68000 instruction, with the sound side brought up to it. Returns its clocks and whether a frame ended in
     /// it.
     pub fn step(&mut self) -> (u32, bool) {
         // a stopped CPU makes no bus cycles and samples all the time
         let seen = self.bus.irq
-            && (self.cpu.run_state() == RunState::Stopped || self.sampled_at() >= self.irq_at);
+            && (self.cpu.run_state() == RunState::Stopped
+                || self.bus.cycles.sampled_at() >= self.irq_at);
         self.last_pc = self.cpu.pc;
         self.cpu.set_ipl(if seen { 2 } else { 0 });
         let requested = self.bus.irq;
-        self.bus.begin(self.clock);
+        self.bus.cycles.begin(self.clock);
         let mut cycles = self.cpu.step(&mut self.bus);
         if requested && !self.bus.irq {
-            cycles += e_clock_wait(self.clock + IACK_AT);
+            cycles += e_clock_wait(self.clock);
         }
         // The Z80 is brought up to the 68000 only where that can be told apart: before a new command reaches it, and
         // once a scan line, which is also where a frame ends. It runs the same instructions either way.
@@ -293,7 +269,7 @@ impl Cps1 {
 
     /// The CPS-A and CPS-B registers, for a debugger.
     pub fn video_registers(&self) -> (&[u16; 32], &[u16; 32]) {
-        (&self.bus.cps_a, &self.bus.cps_b)
+        (&self.bus.chips.cps_a, &self.bus.chips.cps_b)
     }
 
     /// The picture: width, height and RGB bytes.

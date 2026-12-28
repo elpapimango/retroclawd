@@ -1,11 +1,13 @@
 //! What differs between B-boards: the CPS-B chip's register layout and the PAL that maps tile codes to the graphics
 //! ROMs (facts C20-C22).
 
+use cps_video::{Layer, Place};
+
 /// The kinds of tile a PAL tells apart.
 pub(crate) const SPRITES: u8 = 1;
-pub(crate) const SCROLL1: u8 = 2;
-pub(crate) const SCROLL2: u8 = 4;
-pub(crate) const SCROLL3: u8 = 8;
+const SCROLL1: u8 = 2;
+const SCROLL2: u8 = 4;
+const SCROLL3: u8 = 8;
 
 /// A range of tile codes, counted in 64 byte units, and the ROM bank that answers it for the kinds in `kinds`.
 pub(crate) struct Range {
@@ -41,6 +43,17 @@ impl Mapper {
             .find(|r| r.kinds & kind != 0 && (r.first..=r.last).contains(&code))?;
         let base: u32 = self.bank_sizes[..range.bank].iter().sum();
         Some((base + (code & (self.bank_sizes[range.bank] - 1))) >> shift)
+    }
+}
+
+impl Place for &'static Mapper {
+    fn place(&self, layer: Layer, code: u32) -> Option<u32> {
+        let kind = match layer {
+            Layer::Scroll1 => SCROLL1,
+            Layer::Scroll2 => SCROLL2,
+            Layer::Scroll3 => SCROLL3,
+        };
+        self.map(kind, layer.shift(), code)
     }
 }
 

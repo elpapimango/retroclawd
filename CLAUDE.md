@@ -328,5 +328,6 @@ No hard disk. The RP5C15 is the shared crate `rp5c15` since then (it was the Ata
 `machines/arcade` builds the `arcade` machine: `rcd arcade --rom <zip|romm:id>`, the game found by checksum. A crate per board,
 games as data (`games/*.toml`), what was checked in `games/status.toml` / `docs/games.md`. First board: Capcom 1942 (five
 games, pixel-equal to MAME 0.289 in the frames compared). Second: Capcom CPS1 with Willow and three clones (2026-12-26;
-about 77% of MAME's speed, `docs/bench/arcade.md`; `ym2151` is shared now). Feature `arcade-boards`, part of `arcade`. Notes:
+about 77% of MAME's speed, `docs/bench/arcade.md`; `ym2151` is shared now). Third: Capcom CPS2 with six games and their
+clones (2026-12-27, issue #287; 15-32% faster than MAME). Feature `arcade-boards`, part of `arcade`. Notes:
 `machines/arcade/CLAUDE.md`, decisions `docs/decisions/arcade.md`.

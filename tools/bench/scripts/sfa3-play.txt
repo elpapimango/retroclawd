@@ -1,0 +1,266 @@
+# Fixed input for the arcade bench (RetroPad names): a coin, start, pick a fighter, then walking, punching (b, a) and jumping.
+700 select
+706
+760 start
+766
+900 right,b
+908 right
+922
+930 right,a
+938 right
+952
+960 up
+968 b
+974
+990 left
+1000 left,b
+1008
+1020 right,b
+1028 right
+1042
+1050 right,a
+1058 right
+1072
+1080 up
+1088 b
+1094
+1110 left
+1120 left,b
+1128
+1140 right,b
+1148 right
+1162
+1170 right,a
+1178 right
+1192
+1200 up
+1208 b
+1214
+1230 left
+1240 left,b
+1248
+1260 right,b
+1268 right
+1282
+1290 right,a
+1298 right
+1312
+1320 up
+1328 b
+1334
+1350 left
+1360 left,b
+1368
+1380 right,b
+1388 right
+1402
+1410 right,a
+1418 right
+1432
+1440 up
+1448 b
+1454
+1470 left
+1480 left,b
+1488
+1500 right,b
+1508 right
+1522
+1530 right,a
+1538 right
+1552
+1560 up
+1568 b
+1574
+1590 left
+1600 left,b
+1608
+1620 right,b
+1628 right
+1642
+1650 right,a
+1658 right
+1672
+1680 up
+1688 b
+1694
+1710 left
+1720 left,b
+1728
+1740 right,b
+1748 right
+1762
+1770 right,a
+1778 right
+1792
+1800 up
+1808 b
+1814
+1830 left
+1840 left,b
+1848
+1860 right,b
+1868 right
+1882
+1890 right,a
+1898 right
+1912
+1920 up
+1928 b
+1934
+1950 left
+1960 left,b
+1968
+1980 right,b
+1988 right
+2002
+2010 right,a
+2018 right
+2032
+2040 up
+2048 b
+2054
+2070 left
+2080 left,b
+2088
+2100 right,b
+2108 right
+2122
+2130 right,a
+2138 right
+2152
+2160 up
+2168 b
+2174
+2190 left
+2200 left,b
+2208
+2220 right,b
+2228 right
+2242
+2250 right,a
+2258 right
+2272
+2280 up
+2288 b
+2294
+2310 left
+2320 left,b
+2328
+2340 right,b
+2348 right
+2362
+2370 right,a
+2378 right
+2392
+2400 up
+2408 b
+2414
+2430 left
+2440 left,b
+2448
+2460 right,b
+2468 right
+2482
+2490 right,a
+2498 right
+2512
+2520 up
+2528 b
+2534
+2550 left
+2560 left,b
+2568
+2580 right,b
+2588 right
+2602
+2610 right,a
+2618 right
+2632
+2640 up
+2648 b
+2654
+2670 left
+2680 left,b
+2688
+2700 right,b
+2708 right
+2722
+2730 right,a
+2738 right
+2752
+2760 up
+2768 b
+2774
+2790 left
+2800 left,b
+2808
+2820 right,b
+2828 right
+2842
+2850 right,a
+2858 right
+2872
+2880 up
+2888 b
+2894
+2910 left
+2920 left,b
+2928
+2940 right,b
+2948 right
+2962
+2970 right,a
+2978 right
+2992
+3000 up
+3008 b
+3014
+3030 left
+3040 left,b
+3048
+3060 right,b
+3068 right
+3082
+3090 right,a
+3098 right
+3112
+3120 up
+3128 b
+3134
+3150 left
+3160 left,b
+3168
+3180 right,b
+3188 right
+3202
+3210 right,a
+3218 right
+3232
+3240 up
+3248 b
+3254
+3270 left
+3280 left,b
+3288
+3300 right,b
+3308 right
+3322
+3330 right,a
+3338 right
+3352
+3360 up
+3368 b
+3374
+3390 left
+3400 left,b
+3408
+3420 right,b
+3428 right
+3442
+3450 right,a
+3458 right
+3472
+3480 up
+3488 b
+3494

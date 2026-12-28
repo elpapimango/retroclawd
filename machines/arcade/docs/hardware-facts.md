@@ -108,3 +108,58 @@ restated here, no code copied. `[O]` observed in MAME's output. FBNeo's source w
 | C40 | Z80: ROM `0-$7FFF`, a 16 KB bank at `$8000` (two, the file's upper half), RAM `$D000-$D7FF`, YM2151 `$F000-1`, M6295 `$F002`, bank `$F004`, M6295 pin 7 `$F006`, latches `$F008` and `$F00A`. | [M] |
 | C41 | The YM2151's interrupt output is the Z80's INT. | [M] |
 | C43 | MAME mixes both YM2151 outputs at 0.35 and the M6295 at 0.30 into one speaker. | [M] |
+
+# Capcom CPS2 board: hardware facts
+
+Source tags: `[M]` read in MAME 0.289 (tag `mame0289`), all BSD-3-Clause: `src/mame/capcom/cps2.cpp` (copyright Paul Leaman,
+Andreas Naive, Nicola Salmoria), `cps2crypt.cpp` (the same and Charles MacDonald), `cps1.cpp`, `cps1_v.cpp`, `cps1.h` (Paul Leaman),
+`src/devices/sound/qsound.cpp` (Vas Crabb), `qsoundhle.cpp`, `qsoundhle.h` (superctr, Valley Bell),
+`src/devices/machine/eeprom.cpp`, `eepromser.cpp` (Aaron Giles), `src/devices/cpu/m68000/m68000gen.py` (Olivier Galibert); reading
+approved by the owner 2026-12-26; facts restated here, no code copied. `[O]` observed in MAME's output or in the games' files. `[H?]` unverified.
+Facts C10-C19 (tile layers, palette, row scroll) hold for CPS2 too, except where this section says otherwise.
+
+## Clocks and interrupts
+| Id | Fact | Source |
+|---|---|---|
+| P1 | 68000 with a 16 MHz crystal. RAM wait states are not known, so MAME runs it at 0.7375 of that, 11.8 MHz; this board does the same, to match. Z80 at 8 MHz, QSound chip at 60 MHz. | [M] |
+| P2 | Pixel clock 8 MHz, 512 clocks a line, 262 lines, 384 x 224 visible at (64, 16), 59.637 Hz, as CPS1. 755.2 clocks of the 68000 a line at 11.8 MHz. | [M] |
+| P3 | The vertical blank (start of line 240) raises interrupt line IPL1, the raster compare IPL2: level 2, 4 or, with both up, 6. Any acknowledge clears both and takes the autovector. | [M] |
+| P4 | Two 9-bit line counters (CPS-B `$10` and `$12`) load their reload values at line 0 and count down at every other line. When one is 0, the raster interrupt comes `n` times two pixel clocks into the line, `n` being bits 1-8 of CPS-B `$0E`. A write sets the reload value; with bit 15 set it sets the counter too. Both reload values are `$1FF` at power-on. Reading `$10`, `$12` gives the counter, `$0E` the pixel pairs left to the position (bits 1-8) and the bit 0 written. | [M] |
+| P5 | The picture is drawn in strips: when the raster interrupt comes, everything up to and including the current line is drawn with the registers as they are; the rest at the next one or at the vertical blank. The colours are those at the vertical blank for the whole picture. | [M] |
+
+## 68000 memory map
+| Id | Fact | Source |
+|---|---|---|
+| P6 | `$000000-$3FFFFF` ROM. Program fetches (all accesses in program space, PC-relative operands too) see it decrypted, data accesses see it raw (P20). | [M] |
+| P7 | `$400000-$40000B`: object output registers (words): 2 is the layer priorities, 4 and 5 the X and Y offset of the sprites. `$660000-$663FFF` and `$664000-1` RAM. `$FF0000-$FFFFFF` work RAM. | [M] |
+| P8 | `$618000-$619FFF`: 4 KB shared with the Z80, in the low bytes; the high bytes read `$FF`. | [M] |
+| P9 | Two 8 KB banks of object RAM. `$8040E0` bit 0 selects the bank at `$700000-$701FFF` (write only); the other one is at `$708000-$709FFF`, repeated to `$70FFFF`. | [M] |
+| P10 | `$800100-$80017F` and `$804100-$80417F`: CPS-A then CPS-B registers. `$900000-$92FFFF` video RAM. | [M] |
+| P11 | Inputs, 0 is pressed. `$804000`: player 1 in the low byte (right, left, down, up, buttons 1-4), player 2 in the high byte. `$804010`: player 3 low, player 4 high; with six buttons bits 0-2 are player 1's buttons 4-6 and bits 4, 5 player 2's buttons 4, 5. `$804020`: bit 0 EEPROM data out, 1 test switch, 2 service coin, 8-11 start 1-4, 12-15 coin 1-4; with six buttons bit 14 is player 2's button 6. | [M] |
+| P12 | `$804030` reads the volume control: `$E021` is the loudest. `$8040B0-2` read `$FF` (switches of development boards). There are no DIP switches; settings are made in the test menu and kept in the EEPROM. | [M] |
+| P13 | `$804040`, high byte: bits 4, 5, 6 are the EEPROM's data in, clock and select. Low byte: bit 3 lets the Z80 run (0 holds it in reset), bits 4-7 open the coin slots 1-4. | [M] |
+| P14 | The CPS-B is a CPS-B-21: no number, factors `$00`, `$02`, product `$04` (low), `$06` (high), layer control `$26`, priority `$28-$2E`, palette control `$30`, enable bits `$02`, `$04`, `$08`. | [M] |
+| P15 | The EEPROM is a 93C46 with 64 words of 16 bits: a start bit, 2 bits of command, 6 of address. A read shows a 0 bit first. A write takes 1.75 ms, an erase 1 ms, writing or erasing everything 8 ms; meanwhile the data output is 0 when the chip is selected again. New chips are all ones. | [M] |
+
+## Encryption
+| Id | Fact | Source |
+|---|---|---|
+| P20 | The 20 byte key is a string of 160 bits, first bit of a byte the top one; read backwards from bit 157, going round, it gives ten words. Words 0-3 are the 64-bit key; the low 10 bits of word 9, inverted, times `$4000` plus `$4000` is the end of the encrypted range, which starts at 0 (`$FFFF`: a dead board, only `$FF0000` up). | [M] |
+| P21 | An opcode word goes through a four round Feistel network whose 96-bit round key comes from the 64-bit key XOR a 64-bit value; that value is the result of a second such network on the low 16 bits of the word's address, its round key made from the 64-bit key alone. Each round has four S-boxes of six inputs and two outputs. The wiring and S-boxes are the chip's, recovered by Andreas Naive from its behaviour. | [M] |
+
+## Video
+| Id | Fact | Source |
+|---|---|---|
+| P30 | The graphics ROMs give 8 bytes at a time with their address lines turned round: in every 2 MB block, unit `u` of the pictures (18 bits, 8 bytes each) is unit `(u << 1 \| u >> 17) & $3FFFF` of the ROMs. | [M] |
+| P31 | Scroll layers take their tiles from the second 8 MB of the graphics (codes + `$20000` in 64 byte units). Sprites reach everything: bits 13 and 14 of the Y word are bits 16 and 17 of the code. | [M] |
+| P32 | Sprites: 1 024 entries of four words, X, Y, code, attribute; the list ends at a Y word of `$8000` or more or an attribute of `$FF00` or more. X bits 13-15 are the priority. Position = value + 64 or 16 minus the X or Y offset register, 10 bits; attribute bit 7 leaves the offset out. Colour, flips and block size as C15; only an unflipped block's codes stay within 16 across. The last entry of the list is on top. | [M] |
+| P33 | The sprite list (the bank `$8040E0` bit 0 names) and the priority register are copied at the vertical blank. | [M] |
+| P34 | Sprites go over all layers, pixel by pixel. The priority register has 4 bits for each layer number (0-3, from bit 0). Take the three layers of the drawing order (entries naming the CPS1 sprites taken out) with their priorities p1, p2, p3. A sprite pixel of priority `i` over the layers a pixel shows: priority 0 is hidden by any layer; if `i` is at most every p, likewise; else layer 1 counts when `i` <= p1, layer 2 when `i` <= p2, layer 3 when `i` <= p3, but the lower of two layers does not count where the upper one shows too and has the smaller priority. A sprite pixel hidden by a layer still hides the sprites below it. | [M] |
+
+## Sound
+| Id | Fact | Source |
+|---|---|---|
+| P40 | Z80: ROM `0-$7FFF`, a 16 KB bank at `$8000` (from byte `$8000` of the ROM files on, 16 banks), RAM `$C000-$CFFF` (shared, P8) and `$F000-$FFFF`, QSound data high `$D000`, low `$D001`, register `$D002`, bank `$D003` (bits 0-3), QSound ready in bit 7 of `$D007`. An interrupt 250 times a second, held until taken; the 4 ms count from when the 68000 lets the Z80 out of reset (seen: MAME's shared RAM writes against ours, sfa3). | [M] |
+| P41 | The QSound chip (DL-1425) is a DSP16A with a mask ROM that makes one stereo sample every 1 248 of its 30 MHz cycles, 24 038 Hz. Its program: 16 sample voices, 3 ADPCM voices of a third of the rate, an echo, panning through volume tables for a dry and a wet mix, a 95 tap filter on the wet one, delays. The tables and filters are read from the chip's ROM in the set (`dl-1425.bin`), never stored here. | [M] |
+| P42 | Samples are bytes, the top half of a word; the ROMs hold them with the bytes of each word exchanged. | [M] |
+| P43 | MAME runs the 68000 to the next scan line, raster interrupt or Z80 interrupt, then the Z80 to the same time. What the Z80 writes in the shared RAM is seen by the 68000 only after that. This board takes the CPUs in the same turns. | [M] |

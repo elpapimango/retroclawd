@@ -38,6 +38,8 @@ pub enum Load {
     Word64,
     /// One byte of every eight.
     Byte64,
+    /// The first 32 KB as they are, the rest from 64 KB on: a Z80 program with its banks above its address space.
+    Banked,
 }
 
 impl Load {
@@ -49,6 +51,8 @@ impl Load {
             Load::Swap16 => i ^ 1,
             Load::Word64 => 8 * (i / 2) + i % 2,
             Load::Byte64 => 8 * i,
+            Load::Banked if i < 0x8000 => i,
+            Load::Banked => i + 0x8000,
         }
     }
 }
@@ -101,18 +105,24 @@ pub fn region_size(board: &str, region: &str) -> usize {
         ("capcom-1942", "maincpu") => 0x20000,
         // the graphics PAL can name a tile past the ROMs
         ("capcom-cps1", "gfx") => 0x40_0000,
+        ("capcom-cps2", "maincpu") => 0x40_0000,
+        ("capcom-cps2", "audiocpu") => 0x5_0000,
         _ => 0,
     }
 }
 
 /// What the bytes of a region that no file covers read as.
 fn region_fill(board: &str) -> u8 {
-    if board == "capcom-cps1" { 0 } else { 0xFF }
+    match board {
+        "capcom-cps1" | "capcom-cps2" => 0,
+        _ => 0xFF,
+    }
 }
 
-const TABLES: [&str; 2] = [
+const TABLES: [&str; 3] = [
     include_str!("../../../../games/capcom-1942.toml"),
     include_str!("../../../../games/capcom-cps1.toml"),
+    include_str!("../../../../games/capcom-cps2.toml"),
 ];
 
 #[derive(serde::Deserialize)]
@@ -391,17 +401,128 @@ mod tests {
         assert_eq!(
             names,
             [
-                "1942", "1942a", "1942b", "1942w", "1942h", "willow", "willowu", "willowuo",
-                "willowj", "1941", "1941r1", "1941u", "1941j", "ffight", "ffighta", "ffightu",
-                "ffightu1", "ffightua", "ffightub", "ffightuc", "ffightj", "ffightj1", "ffightj2",
-                "ffightj3", "ffightj4", "sf2", "sf2ea", "sf2eb", "sf2ed", "sf2ee", "sf2ef",
-                "sf2em", "sf2en", "sf2ua", "sf2ub", "sf2uc", "sf2ud", "sf2ue", "sf2uf", "sf2ug",
-                "sf2uh", "sf2ui", "sf2uk", "sf2um", "sf2j", "sf2j17", "sf2ja", "sf2jc", "sf2jf",
-                "sf2jh", "sf2jl", "sf2ce", "sf2ceea", "sf2ceec", "sf2ceua", "sf2ceub", "sf2ceuc",
-                "sf2cet", "sf2ceja", "sf2cejb", "sf2cejc", "sf2hf", "sf2hfu", "sf2hfj"
+                "1942",
+                "1942a",
+                "1942b",
+                "1942w",
+                "1942h",
+                "willow",
+                "willowu",
+                "willowuo",
+                "willowj",
+                "1941",
+                "1941r1",
+                "1941u",
+                "1941j",
+                "ffight",
+                "ffighta",
+                "ffightu",
+                "ffightu1",
+                "ffightua",
+                "ffightub",
+                "ffightuc",
+                "ffightj",
+                "ffightj1",
+                "ffightj2",
+                "ffightj3",
+                "ffightj4",
+                "sf2",
+                "sf2ea",
+                "sf2eb",
+                "sf2ed",
+                "sf2ee",
+                "sf2ef",
+                "sf2em",
+                "sf2en",
+                "sf2ua",
+                "sf2ub",
+                "sf2uc",
+                "sf2ud",
+                "sf2ue",
+                "sf2uf",
+                "sf2ug",
+                "sf2uh",
+                "sf2ui",
+                "sf2uk",
+                "sf2um",
+                "sf2j",
+                "sf2j17",
+                "sf2ja",
+                "sf2jc",
+                "sf2jf",
+                "sf2jh",
+                "sf2jl",
+                "sf2ce",
+                "sf2ceea",
+                "sf2ceec",
+                "sf2ceua",
+                "sf2ceub",
+                "sf2ceuc",
+                "sf2cet",
+                "sf2ceja",
+                "sf2cejb",
+                "sf2cejc",
+                "sf2hf",
+                "sf2hfu",
+                "sf2hfj",
+                "19xx",
+                "19xxu",
+                "19xxa",
+                "19xxar1",
+                "19xxj",
+                "19xxjr1",
+                "19xxjr2",
+                "19xxh",
+                "19xxb",
+                "gigawing",
+                "gigawingj",
+                "gigawinga",
+                "gigawingh",
+                "gigawingb",
+                "sfa2",
+                "sfa2u",
+                "sfa2ur1",
+                "sfz2j",
+                "sfz2jr1",
+                "sfz2a",
+                "sfz2b",
+                "sfz2br1",
+                "sfz2h",
+                "sfz2n",
+                "sfz2al",
+                "sfz2alr1",
+                "sfz2alj",
+                "sfz2alh",
+                "sfz2alb",
+                "sfa3",
+                "sfa3u",
+                "sfa3ur1",
+                "sfa3us",
+                "sfa3h",
+                "sfa3hr1",
+                "sfa3b",
+                "sfz3j",
+                "sfz3jr1",
+                "sfz3jr2",
+                "sfz3a",
+                "sfz3ar1",
+                "1944",
+                "1944j",
+                "1944u",
+                "avsp",
+                "avspu",
+                "avspj",
+                "avspa",
+                "avsph"
             ]
         );
         assert_eq!(region_size("capcom-1942", "maincpu"), 0x20000);
+    }
+
+    #[test]
+    fn a_banked_program_leaves_room_above_its_first_half() {
+        let at = [0, 0x7FFF, 0x8000, 0x1_FFFF].map(|i| Load::Banked.at(i));
+        assert_eq!(at, [0, 0x7FFF, 0x1_0000, 0x2_7FFF]);
     }
 
     /// The owner's sets, when `RC_ARCADE_ROMS` names the folder of non-merged zips.
