@@ -1112,6 +1112,7 @@ fn handle_machine_command(
             Err("the c128's 8502 has no I/O-port space (the Z80 only runs during boot)".to_string())
         }
         // the frame length is the metadata's, fixed
+        MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
         MachineCommand::GetFrameRate => Err("unsupported: GetFrameRate".to_string()),
         MachineCommand::TakePortHit => Ok(MachineResponse::PortHit(None)),
         MachineCommand::RenderFrame => {

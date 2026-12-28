@@ -1425,51 +1425,66 @@ mod tests {
     }
 
     #[test]
-    fn every_shipped_keymap_resolves_against_the_atari_st_keys_and_a_german_keyboard_types_its_keycaps()
-     {
+    fn every_shipped_keymap_resolves_against_the_atari_st_keys_and_binds_none_of_them() {
+        // The ST reads its characters from its ROM, so a keymap has nothing to say about it.
         for language in ["uk", "us", "es", "de", "fr", "sv", "no", "da"] {
             shipped_router(language);
+            let file =
+                app_config::parse_keymap(crate::builtin_keymaps::find(language).unwrap()).unwrap();
+            for id in ["atari-st", "atari-mega-st", "atari-ste"] {
+                assert!(!file.machines.contains_key(id), "{language}: {id}");
+            }
         }
-        let mut de = shipped_router("de");
-        // Shift+2 is `"` on a German keyboard: the ST's Shift+' (it would be `@` unchanged).
+    }
+
+    /// Like a machine that read its ROM's tables: the characters first, then its keys without characters.
+    fn rom_keys() -> Vec<MachineKeyInfo> {
+        let mut names =
+            adapter_api::key_infos(["Char005A", "Char002F", "KeyZ", "Digit7", "ShiftLeft"]);
+        adapter_api::set_key_chars(&mut names, &[("Char005A", "Z"), ("Char002F", "/")]);
+        names
+    }
+
+    #[test]
+    fn virtual_keys_win_over_the_position_names() {
+        let map = SymbolMap::from_names(&rom_keys());
+        for c in ['z', 'Z'] {
+            assert_eq!(map.key_for(c), Some("Char005A"), "{c}");
+        }
+    }
+
+    #[test]
+    fn a_capital_keeps_shift_and_a_symbol_consumes_it() {
+        let names = rom_keys();
+        let bindings = KeyBindings::resolve(
+            &cfg(""),
+            "atari-st",
+            &KeyNames::only(&names),
+            &defaults(),
+            &[],
+        )
+        .unwrap();
+        let router = || {
+            KeyRouter::new(bindings.clone())
+                .with_layout(Layout::Symbolic, SymbolMap::from_names(&names))
+        };
         assert_eq!(
-            typed_on_the_st(&mut de, true, KeyCode::Digit2, Some('"')),
-            ["Quote", "ShiftLeft"]
+            typed_on_the_st(&mut router(), true, KeyCode::KeyY, Some('Z')),
+            ["Char005A"]
         );
-        // `-` has its own key on the German slash position.
-        let mut de = shipped_router("de");
-        assert_eq!(
-            typed_on_the_st(&mut de, false, KeyCode::Slash, Some('-')),
-            ["Minus"]
+        let mut consumed = router();
+        let mut kb = ButtonInput::<KeyCode>::default();
+        kb.press(KeyCode::ShiftLeft);
+        consumed.route(&kb, &HotkeyState::default(), &LogicalKeys::default());
+        kb.clear();
+        let events = press_typing(&mut consumed, &mut kb, KeyCode::Digit7, Some('/'));
+        assert!(
+            events.contains(&("ShiftLeft".to_string(), false)),
+            "{events:?}"
         );
-        // `+` is Shift+= on the ST, with the Shift the ST needs and none of the host's.
-        let mut de = shipped_router("de");
-        assert_eq!(
-            typed_on_the_st(&mut de, false, KeyCode::BracketRight, Some('+')),
-            ["Equal", "ShiftLeft"]
-        );
-        // The Y key types z.
-        let mut de = shipped_router("de");
-        assert_eq!(
-            typed_on_the_st(&mut de, false, KeyCode::KeyY, Some('z')),
-            ["KeyZ"]
-        );
-        // On an AZERTY keyboard the unshifted 1 key is `&`.
-        let mut fr = shipped_router("fr");
-        assert_eq!(
-            typed_on_the_st(&mut fr, false, KeyCode::Digit1, Some('&')),
-            ["Digit7", "ShiftLeft"]
-        );
-        let mut fr = shipped_router("fr");
-        assert_eq!(
-            typed_on_the_st(&mut fr, true, KeyCode::Digit1, Some('1')),
-            ["Digit1"]
-        );
-        // A US keyboard needs nothing: positional keys are the ST's.
-        let mut us = shipped_router("us");
-        assert_eq!(
-            typed_on_the_st(&mut us, true, KeyCode::Digit2, Some('@')),
-            ["Digit2"]
+        assert!(
+            events.contains(&("Char002F".to_string(), true)),
+            "{events:?}"
         );
     }
 

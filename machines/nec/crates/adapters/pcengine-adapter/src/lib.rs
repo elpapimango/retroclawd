@@ -630,6 +630,7 @@ fn handle_machine_command(
         // the frame now running ends just before the vertical blank starts, as the reference's do (fact M15: a press set between
         // frames reaches the System Card's blank-time pad read); asked at each frame's start it is the colour encoder's 262 or
         // 263 lines (facts V16, V17), less what the last instruction ran past
+        MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
         MachineCommand::GetFrameRate => Ok(MachineResponse::FrameRate(
             MASTER_HZ as u32,
             record.machine.clocks_to_frame_end(),

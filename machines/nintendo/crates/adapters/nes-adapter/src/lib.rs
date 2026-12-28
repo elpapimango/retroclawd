@@ -435,6 +435,7 @@ fn handle_machine_command(
             Tv::Pal => 50,
         })),
         // the frame now running ends where the PPU's vertical blank starts
+        MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
         MachineCommand::GetFrameRate => Ok(MachineResponse::FrameRate(
             record.machine.tv().cpu_hz() as u32,
             record.machine.cycles_to_frame_end(),

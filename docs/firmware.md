@@ -6,7 +6,7 @@ it but we have not run with it. Preferred files come first; `region` is the cons
 `rcd firmware check <folder>` tells which of these a folder of yours holds, and `--firmware auto` fetches them from a RomM server.
 The last column is the file's path in the [RetroBIOS](https://github.com/Abdess/retrobios) collection, where one exists.
 
-## Start here: 62 files that run everything we have tested
+## Start here: 61 files that run everything we have tested
 
 One file per machine and option, the preferred and tested one. Variants and regions follow in the per-family tables.
 
@@ -17,12 +17,12 @@ One file per machine and option, the preferred and tested one. Variants and regi
 | sinclair-zx-spectrum | rom | spectrum.rom | 16384 | `5ea7c2b824672e914525d1d5c419d71b84a426a2` |
 | sinclair-zx-spectrum-128 | rom | zx128.rom | 32768 | `16375d42ea109b47edded7a16028de7fdb3013a1` |
 | sinclair-zx-spectrum-2a3 | rom | plus3.rom | 65536 | `929bf1a5e5687ebd8d7245f9b513a596c0ec21a4` |
-| sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_disk_interface | trdos.rom | 16384 | `21695e3f2a8f796386ce66eea8a246b0ac44810c` |
+| sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_disk_interface | 21695e3f2a8f796386ce66eea8a246b0ac44810c.bin | 16384 | `21695e3f2a8f796386ce66eea8a246b0ac44810c` |
 | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_disk_interface | plusd_g.rom | 8192 | `6b841dc5797ef7eb219ad455cd1e434ca3b9d30d` |
 | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_disk_interface | disciple.rom | 8192 | `9a75ed4b293f968985be4c9aa893cd88276d1ced` |
 | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_disk_interface | opus-22.rom | 8192 | `0eee1c503f71709fce8b7560dadc2d07d15edb80` |
 | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_disk_interface | mdos10.bin | 16384 | `308c4b5daf6bb1f05c68a447129d723da423326e` |
-| sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_interface1 | if1-2.rom | 8192 | `5cfb6bca4177c45fefd571734576b55e3a127c08` |
+| sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_interface1 | 5cfb6bca4177c45fefd571734576b55e3a127c08.bin | 8192 | `5cfb6bca4177c45fefd571734576b55e3a127c08` |
 | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_multiface | mf1.rom | 8192 | `ba28754a3cc31a4ca579829ed4310c313409cf5d` |
 | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_multiface | mf128.rom | 8192 | `f03f4ecbcf4a654f4775d16bda0d4cc47f884379` |
 | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_multiface | mf3_50_13.rom | 8192 | `5d74d2e2e5a537639da92ff120f8a6d86f474495` |
@@ -47,7 +47,6 @@ One file per machine and option, the preferred and tested one. Variants and regi
 | commodore-c64, commodore-c128 | rom_1541 | dos1571-310654-05.bin | 32768 | `f1be619c106641a685f6609e4d43d6fc9eac1e70` |
 | commodore-c64, commodore-c128 | rom_1541 | dos1581-318045-02.bin | 32768 | `01228eae6f066bd9b7b2b6a7fa3f667e41dad393` |
 | atari-st, atari-mega-st | rom | 904ea9dc09ff8286f6e0272c12255dfe85beb17a.bin | 196608 | `904ea9dc09ff8286f6e0272c12255dfe85beb17a` |
-| atari-st, atari-mega-st | rom | etos192us.img | 196608 | `c03ae6379c88b31303dd6ebe63087054f716cba0` |
 | atari-800 | rom_os | altirraos_800.rom | 10240 | `24b16053b5a11ed2f35f208c9a061d973b8be3e7` |
 | atari-800, atari-800xl, atari-65xe, atari-130xe | rom_basic | altirra_basic.rom | 8192 | `95778af5688ec180baa9db364577d113bfc189ea` |
 | atari-800xl, atari-65xe, atari-130xe | rom_os | altirraos_xl.rom | 16384 | `738b9590a29f424ad2c9d3f9cb1d170de79241f7` |
@@ -97,7 +96,7 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | sinclair-zx-spectrum-2a3 | rom | plus3e_mmces3eE.rom | any | alternate | 65536 | `44e98a3dfc966f7c8725c252487a44a2c0b450d6` | `d9be501bac8796b60deaf26cad558ef203539af18ffcbeb108a685ed46499349` | tested | - |
 | sinclair-zx-spectrum-2a3 | rom | plus3e_sm8en3eE.rom | any | alternate | 65536 | `89b6227798a88a6ad0e3b9e58db979694912ee04` | `8a4d0d01402beafa0f939c9eaf1044ff34f82d5cf3b43dd15464b2a139025da7` | tested | - |
 | sinclair-zx-spectrum-2a3 | rom | plus3e_sm8es3eE.rom | any | alternate | 65536 | `a5b62b647ccaec4af9989b8fd7857d5f6426ae5d` | `1788be5bdb3018ed24ae5613c7b1542d8e4f829d4e5789b6892b1feb0b48cdfb` | tested | - |
-| sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_disk_interface | trdos.rom | disk_interface=beta128 | preferred | 16384 | `21695e3f2a8f796386ce66eea8a246b0ac44810c` | `91259fca6a8ded428cc24046f5b48b31d4043f2afbd9087d8946eaf4e10d71a5` | tested | - |
+| sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_disk_interface | 21695e3f2a8f796386ce66eea8a246b0ac44810c.bin | disk_interface=beta128 | preferred | 16384 | `21695e3f2a8f796386ce66eea8a246b0ac44810c` | `91259fca6a8ded428cc24046f5b48b31d4043f2afbd9087d8946eaf4e10d71a5` | tested | - |
 | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_disk_interface | trdos.rom | disk_interface=beta128 | alternate | 16384 | `0a74bd34538a03d0e1d214b425d95c14ad10c8c4` | `9ee624153f6ff198267fa57dd7568933a36e2003fbe9dd17799b6d21652a37bb` | accepted | - |
 | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_disk_interface | plusd_g.rom | disk_interface=plusd | preferred | 8192 | `6b841dc5797ef7eb219ad455cd1e434ca3b9d30d` | `1529d74f90df9c75b7297ce2f9762b7a6fc85e6b0ee9218c82dd6bc39035e454` | tested | - |
 | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_disk_interface | plusd_g1.rom | disk_interface=plusd | alternate | 8192 | `fd7e4557d0080a3532200ce72211eb1b185d7d0a` | `d1abd204cde313e763254234f598179ff4dc0b5c0bc59a9881cd7b2deb514afa` | accepted | - |
@@ -108,7 +107,7 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_disk_interface | opus-21.rom | disk_interface=opus | alternate | 8192 | `31999a68901392bba907cf5a15e264b6759f1a29` | `3a885860a97af440bffdd2e81ba48ce066e178404b312d9475a4f2ce1742ca16` | accepted | - |
 | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_disk_interface | quickdos-231.rom | disk_interface=opus | alternate | 8192 | `2975f7eb61d44e898cdd6e3196893e95637f17ff` | `1f117fa76f0a762b0a55fc9f8fece75b5cae0e0f50289d39b25f8a82555f5134` | accepted | - |
 | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_disk_interface | mdos10.bin | disk_interface=didaktik | preferred | 16384 | `308c4b5daf6bb1f05c68a447129d723da423326e` | `6930b6508398c356f2f19563c63fcc9bf5f67a08059b60fbc64e9ac128dd557e` | tested | - |
-| sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_interface1 | if1-2.rom | interface1=true | preferred | 8192 | `5cfb6bca4177c45fefd571734576b55e3a127c08` | `ad392df2bd366a3412f186240a40dd6fd2750c96a1779ffae77cf10aa1faf7ee` | tested | - |
+| sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_interface1 | 5cfb6bca4177c45fefd571734576b55e3a127c08.bin | interface1=true | preferred | 8192 | `5cfb6bca4177c45fefd571734576b55e3a127c08` | `ad392df2bd366a3412f186240a40dd6fd2750c96a1779ffae77cf10aa1faf7ee` | tested | - |
 | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_interface1 | if1-1.rom | interface1=true | alternate | 8192 | `4ffd9ed9c00cdc6f92ce69fdd8b618ef1203f48e` | `6bb2eb282723e539f627a33002c2c31b633b4d3b712755f28696f0c4e49470f2` | tested | - |
 | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_multiface | mf1.rom | multiface=1 | preferred | 8192 | `ba28754a3cc31a4ca579829ed4310c313409cf5d` | `865bd40de41daaf6d18f1869e176fb257ac4bf6c4c76a292d323528affbb8dac` | tested | - |
 | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | rom_multiface | mf128.rom | multiface=128 | preferred | 8192 | `f03f4ecbcf4a654f4775d16bda0d4cc47f884379` | `28fd3d73de0ecbdec41a06d1f9d6b0ef2f31afccfe36fa9d10d9f3af1f9e88d8` | tested | - |
@@ -162,7 +161,7 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | machines | option | file | region | role | size | SHA-1 | SHA-256 | status | RetroBIOS |
 |---|---|---|---|---|---|---|---|---|---|
 | atari-st, atari-mega-st | rom | 904ea9dc09ff8286f6e0272c12255dfe85beb17a.bin | region=pal | preferred | 196608 | `904ea9dc09ff8286f6e0272c12255dfe85beb17a` | `2d6f3f6f304c9ba340aff8d47ba72b274ae29b8fbe6214138846dada97edf0f3` | tested | - |
-| atari-st, atari-mega-st | rom | etos192us.img | region=ntsc | preferred | 196608 | `c03ae6379c88b31303dd6ebe63087054f716cba0` | `8fbbf8b44fc3e34281eaf8cda5265510e9af9ccda0e3e409111648060d244cfc` | tested | - |
+| atari-st, atari-mega-st | rom | etos192us.img | region=ntsc | preferred | 196608 | `c03ae6379c88b31303dd6ebe63087054f716cba0` | `8fbbf8b44fc3e34281eaf8cda5265510e9af9ccda0e3e409111648060d244cfc` | accepted | - |
 | atari-800 | rom_os | altirraos_800.rom | any | preferred | 10240 | `24b16053b5a11ed2f35f208c9a061d973b8be3e7` | `1bbb1d3f72017654725fc71ad6aa8ffd786637541fd49ddda3c32f7ada73db18` | tested | - |
 | atari-800, atari-800xl, atari-65xe, atari-130xe | rom_basic | altirra_basic.rom | any | preferred | 8192 | `95778af5688ec180baa9db364577d113bfc189ea` | `19fd64377895eb5d4414319855322dd3f860c21fdc1df9adc0e98ab72c540913` | tested | - |
 | atari-800xl, atari-65xe, atari-130xe | rom_os | altirraos_xl.rom | any | preferred | 16384 | `738b9590a29f424ad2c9d3f9cb1d170de79241f7` | `9de5a313fe3946f04fe236a8d3ceacb471fbed4ec5fc5db009732e1169946ccf` | tested | - |
@@ -172,6 +171,30 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | atari-7800 | rom_bios | atari7800-eu.bin | bios=on, tv=pal | preferred | 16384 | `5a140136a16d1d83e4ff32a19409ca376a8df874` | `63e1884e27c89d47e968e2c31dd268e17b415be590865739d5b366c76c123c48` | tested | - |
 | atari-7800 | rom_bios | atari7800-us.bin | bios=on | preferred | 4096 | `d9d134bb6b36907c615a594cc7688f7bfcef5b43` | `7d94551defcd8e7b045a34255654d6d169a683f63062d51dee3eedabf2042db0` | tested | - |
 | atari-lynx | rom_bios | lynxboot.img | any | preferred | 512 | `e4ed47fae31693e016b081c6bda48da5b70d7ccb` | `c26a36c1990bcf841155e5a6fea4d2ee1a4d53b3cc772e70f257a962ad43b383` | tested | - |
+| atari-st, atari-mega-st | rom | etos192us.img | country=us | preferred | 196608 | `c03ae6379c88b31303dd6ebe63087054f716cba0` | `8fbbf8b44fc3e34281eaf8cda5265510e9af9ccda0e3e409111648060d244cfc` | accepted | - |
+| atari-st, atari-mega-st | rom | 904ea9dc09ff8286f6e0272c12255dfe85beb17a.bin | country=uk | preferred | 196608 | `904ea9dc09ff8286f6e0272c12255dfe85beb17a` | `2d6f3f6f304c9ba340aff8d47ba72b274ae29b8fbe6214138846dada97edf0f3` | tested | - |
+| atari-st, atari-mega-st | rom | etos192de.img | country=de | preferred | 196608 | `8bd958c6e90b6735694491eba402d15110e5273e` | `168e90ddbdfb8312174b72106f6431cfeb0f52c36e8d51d7647515fe3bdad447` | accepted | - |
+| atari-st, atari-mega-st | rom | etos192fr.img | country=fr | preferred | 196608 | `c4241b0e55c02e9171d407615b6e1d5bd76cdcb4` | `9fe2fc9c4458818bd0d401fc7a5ad5d487c83a5d5501d75f7737fbb84b9a7692` | accepted | - |
+| atari-st, atari-mega-st | rom | etos192es.img | country=es | preferred | 196608 | `7baea8bec86732a273f52e5a12608fb968df97db` | `24f0d434b130166b4db72ed91980ebec1be7259d7482b668e5203ada602e4029` | accepted | - |
+| atari-st, atari-mega-st | rom | etos192it.img | country=it | preferred | 196608 | `12baec95912dc949d8d5f2093c69d8592f40f008` | `efe68abe79249846cb1d65f7c94ffaf719b95e0838c3c3a07b79a9b67e302a90` | accepted | - |
+| atari-st, atari-mega-st | rom | etos192se.img | country=se | preferred | 196608 | `13f32055ff5afaa73b8cec1add8a2b010733ac6c` | `01caecb14324ce53e8041cedecc8b0aca30894fed447a5a9fb0296309860935f` | accepted | - |
+| atari-st, atari-mega-st | rom | etos192fi.img | country=fi | preferred | 196608 | `40c4330e67f35d87a59799a4c633a40e037b3d3e` | `21f339052d8dbc77585c0d4d9577b70bb0551ddbe98f8966cb247f32ba6f4bee` | accepted | - |
+| atari-st, atari-mega-st | rom | etos192sg.img | country=sg | preferred | 196608 | `bb9d0bf384cc8688534d05e17172da42a0eec9ab` | `aa590d28def3901fc505275593a17b4d612df579175f9afc28e99a396be3496d` | accepted | - |
+| atari-st, atari-mega-st | rom | etos192no.img | country=no | preferred | 196608 | `fb9cb597b8e96c05799aaca1dde22fb34ef7b749` | `059b0f02838833d97e09778978f96938da9c00a43a2e5dcd6e4fe0ac9772fed1` | accepted | - |
+| atari-st, atari-mega-st | rom | etos192nl.img | country=nl | preferred | 196608 | `4a6e7a317af741a0d660faeccbd07b86d42c6f66` | `d6e04f2f7c1968bad1a82eef04e092b97af42e8238af075cd8e10fbbc7418830` | accepted | - |
+| atari-st, atari-mega-st | rom | etos192ca.img | country=ca | preferred | 196608 | `d84a22cf6b872885e72bbb836e242afdc3a7eba1` | `c4fec6f77c0d17056a1f4ea0948a970143085a76a3fd3570dae5a79decb24b38` | accepted | - |
+| atari-ste | rom | 2e0a0160d14e5340913b330aa7fe817adcf62365.bin | country=us | preferred | 262144 | `2e0a0160d14e5340913b330aa7fe817adcf62365` | `f1fe68360db345551231791edc6a7769e825edadf3632f59b10f3b2100ed75b3` | tested | - |
+| atari-ste | rom | b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72.bin | country=uk | preferred | 262144 | `b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72` | `3bfdc561eb193a8f65aa772169aa2aca241015a2bad9388a2fea3326b1b0aeb0` | tested | - |
+| atari-ste | rom | etos256de.img | country=de | preferred | 262144 | `d513f9fe9e0012023f6721cf41218b092d8fa67d` | `93d4ba5a322afb059b622d07bb5f3c572ab79f2127a5a53a62fe9cc4a045f3e8` | accepted | - |
+| atari-ste | rom | etos256fr.img | country=fr | preferred | 262144 | `cb1d3b98074c7edbf0fb0c86be9813ff3caa5ab6` | `8a4c114ec850821260ac10d36fa9f62c7937053f8ebad84bc605cde229f3c3f5` | accepted | - |
+| atari-ste | rom | etos256es.img | country=es | preferred | 262144 | `d6598355a67c53151835c754f3535a855e2f3248` | `e0fbbdf5e611a0bd6a2598a96b0c221e5411467bed3a3d48e89aab3bc9b92ed3` | accepted | - |
+| atari-ste | rom | etos256it.img | country=it | preferred | 262144 | `7f73d4f984735175ecdbe0c67cb20c3c88bb615c` | `6603e23e36bc910665cf1a92b999a2e653547b26b30f6b144dc44f462123011f` | accepted | - |
+| atari-ste | rom | etos256se.img | country=se | preferred | 262144 | `2564c15eda04d022df46117031c511b5f95aad26` | `1a0277ea241b9e08d7ab71449a5b0aa5c4f72a13157890444e97fee37d410b3a` | accepted | - |
+| atari-ste | rom | etos256fi.img | country=fi | preferred | 262144 | `58faf75a21a5b88319774d81eb0cd0f8e34f2e87` | `a7853caffb9e51709f1df69b95c2b31d5c24a73bcd7a4e434db3312ae2e546e1` | accepted | - |
+| atari-ste | rom | etos256sg.img | country=sg | preferred | 262144 | `582e68bf488a13085bbdea486b105a46689f447e` | `f310ed8cf88fbae1eb6d254278303d5bd3ef65a4fde414ae11846d453ffc84db` | accepted | - |
+| atari-ste | rom | etos256no.img | country=no | preferred | 262144 | `761881dbcc0c308259add4faf4509d8999a6929a` | `0d629d17699e5f3eda99ad28197bf72b9f05e25f61f963876e5508d3b2e87341` | accepted | - |
+| atari-ste | rom | etos256nl.img | country=nl | preferred | 262144 | `404fb67e66b74028e13891b58d1bfe287e500b41` | `d7102dd44338778c2989f32a6ff4d6f268fb13e0a260a5cbc333d132758ee3c4` | accepted | - |
+| atari-ste | rom | etos256ca.img | country=ca | preferred | 262144 | `e4c2b6d15125beaf6f18097f215f7e0873f5c18c` | `69d5a2a8cd518f9a5574a703bdfe6299f4c70fa4e5f8a531f0f2825a36ff2f5e` | accepted | - |
 
 ## sega
 
@@ -247,7 +270,7 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 
 ## Not yet in RetroBIOS
 
-58 of the 109 distinct files are not in the [RetroBIOS](https://github.com/Abdess/retrobios) collection by hash: candidates to submit (`bios/Manufacturer/Console/filename`, see its CONTRIBUTING.md). EmuTOS and the Altirra OS/BASIC replacements are free software.
+78 of the 129 distinct files are not in the [RetroBIOS](https://github.com/Abdess/retrobios) collection by hash: candidates to submit (`bios/Manufacturer/Console/filename`, see its CONTRIBUTING.md). EmuTOS and the Altirra OS/BASIC replacements are free software.
 
 | file | machines | status | size | SHA-1 |
 |---|---|---|---|---|
@@ -262,7 +285,7 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | plus3e_mmces3eE.rom | sinclair-zx-spectrum-2a3 | tested | 65536 | `44e98a3dfc966f7c8725c252487a44a2c0b450d6` |
 | plus3e_sm8en3eE.rom | sinclair-zx-spectrum-2a3 | tested | 65536 | `89b6227798a88a6ad0e3b9e58db979694912ee04` |
 | plus3e_sm8es3eE.rom | sinclair-zx-spectrum-2a3 | tested | 65536 | `a5b62b647ccaec4af9989b8fd7857d5f6426ae5d` |
-| trdos.rom | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | tested | 16384 | `21695e3f2a8f796386ce66eea8a246b0ac44810c` |
+| 21695e3f2a8f796386ce66eea8a246b0ac44810c.bin | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | tested | 16384 | `21695e3f2a8f796386ce66eea8a246b0ac44810c` |
 | trdos.rom | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | accepted | 16384 | `0a74bd34538a03d0e1d214b425d95c14ad10c8c4` |
 | plusd_g.rom | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | tested | 8192 | `6b841dc5797ef7eb219ad455cd1e434ca3b9d30d` |
 | plusd_g1.rom | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | accepted | 8192 | `fd7e4557d0080a3532200ce72211eb1b185d7d0a` |
@@ -273,7 +296,7 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | opus-21.rom | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | accepted | 8192 | `31999a68901392bba907cf5a15e264b6759f1a29` |
 | quickdos-231.rom | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | accepted | 8192 | `2975f7eb61d44e898cdd6e3196893e95637f17ff` |
 | mdos10.bin | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | tested | 16384 | `308c4b5daf6bb1f05c68a447129d723da423326e` |
-| if1-2.rom | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | tested | 8192 | `5cfb6bca4177c45fefd571734576b55e3a127c08` |
+| 5cfb6bca4177c45fefd571734576b55e3a127c08.bin | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | tested | 8192 | `5cfb6bca4177c45fefd571734576b55e3a127c08` |
 | if1-1.rom | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | tested | 8192 | `4ffd9ed9c00cdc6f92ce69fdd8b618ef1203f48e` |
 | mf1.rom | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | tested | 8192 | `ba28754a3cc31a4ca579829ed4310c313409cf5d` |
 | mf128.rom | sinclair-zx-spectrum, sinclair-zx-spectrum-128, sinclair-zx-spectrum-2a3 | tested | 8192 | `f03f4ecbcf4a654f4775d16bda0d4cc47f884379` |
@@ -287,7 +310,7 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | VC1541-C | commodore-vic20 | accepted | 16384 | `38a7a489c7bbc8661cf63476bf1eb07b38b1c704` |
 | C128 BASIC (318018-04 + 318019-04) | commodore-c128 | accepted | 32768 | `953dcdf5784a6b39ef84dd6fd968c7a03d8d6816` |
 | 904ea9dc09ff8286f6e0272c12255dfe85beb17a.bin | atari-st, atari-mega-st | tested | 196608 | `904ea9dc09ff8286f6e0272c12255dfe85beb17a` |
-| etos192us.img | atari-st, atari-mega-st | tested | 196608 | `c03ae6379c88b31303dd6ebe63087054f716cba0` |
+| etos192us.img | atari-st, atari-mega-st | accepted | 196608 | `c03ae6379c88b31303dd6ebe63087054f716cba0` |
 | altirraos_800.rom | atari-800 | tested | 10240 | `24b16053b5a11ed2f35f208c9a061d973b8be3e7` |
 | altirra_basic.rom | atari-800, atari-800xl, atari-65xe, atari-130xe | tested | 8192 | `95778af5688ec180baa9db364577d113bfc189ea` |
 | altirraos_xl.rom | atari-800xl, atari-65xe, atari-130xe | tested | 16384 | `738b9590a29f424ad2c9d3f9cb1d170de79241f7` |
@@ -297,6 +320,26 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | atari7800-eu.bin | atari-7800 | tested | 16384 | `5a140136a16d1d83e4ff32a19409ca376a8df874` |
 | atari7800-us.bin | atari-7800 | tested | 4096 | `d9d134bb6b36907c615a594cc7688f7bfcef5b43` |
 | lynxboot.img | atari-lynx | tested | 512 | `e4ed47fae31693e016b081c6bda48da5b70d7ccb` |
+| etos192de.img | atari-st, atari-mega-st | accepted | 196608 | `8bd958c6e90b6735694491eba402d15110e5273e` |
+| etos192fr.img | atari-st, atari-mega-st | accepted | 196608 | `c4241b0e55c02e9171d407615b6e1d5bd76cdcb4` |
+| etos192es.img | atari-st, atari-mega-st | accepted | 196608 | `7baea8bec86732a273f52e5a12608fb968df97db` |
+| etos192it.img | atari-st, atari-mega-st | accepted | 196608 | `12baec95912dc949d8d5f2093c69d8592f40f008` |
+| etos192se.img | atari-st, atari-mega-st | accepted | 196608 | `13f32055ff5afaa73b8cec1add8a2b010733ac6c` |
+| etos192fi.img | atari-st, atari-mega-st | accepted | 196608 | `40c4330e67f35d87a59799a4c633a40e037b3d3e` |
+| etos192sg.img | atari-st, atari-mega-st | accepted | 196608 | `bb9d0bf384cc8688534d05e17172da42a0eec9ab` |
+| etos192no.img | atari-st, atari-mega-st | accepted | 196608 | `fb9cb597b8e96c05799aaca1dde22fb34ef7b749` |
+| etos192nl.img | atari-st, atari-mega-st | accepted | 196608 | `4a6e7a317af741a0d660faeccbd07b86d42c6f66` |
+| etos192ca.img | atari-st, atari-mega-st | accepted | 196608 | `d84a22cf6b872885e72bbb836e242afdc3a7eba1` |
+| etos256de.img | atari-ste | accepted | 262144 | `d513f9fe9e0012023f6721cf41218b092d8fa67d` |
+| etos256fr.img | atari-ste | accepted | 262144 | `cb1d3b98074c7edbf0fb0c86be9813ff3caa5ab6` |
+| etos256es.img | atari-ste | accepted | 262144 | `d6598355a67c53151835c754f3535a855e2f3248` |
+| etos256it.img | atari-ste | accepted | 262144 | `7f73d4f984735175ecdbe0c67cb20c3c88bb615c` |
+| etos256se.img | atari-ste | accepted | 262144 | `2564c15eda04d022df46117031c511b5f95aad26` |
+| etos256fi.img | atari-ste | accepted | 262144 | `58faf75a21a5b88319774d81eb0cd0f8e34f2e87` |
+| etos256sg.img | atari-ste | accepted | 262144 | `582e68bf488a13085bbdea486b105a46689f447e` |
+| etos256no.img | atari-ste | accepted | 262144 | `761881dbcc0c308259add4faf4509d8999a6929a` |
+| etos256nl.img | atari-ste | accepted | 262144 | `404fb67e66b74028e13891b58d1bfe287e500b41` |
+| etos256ca.img | atari-ste | accepted | 262144 | `e4c2b6d15125beaf6f18097f215f7e0873f5c18c` |
 | 32X_G_BIOS.BIN | sega-32x | tested | 256 | `dbebd76a448447cb6e524ac3cb0fd19fc065d944` |
 | 32X_M_BIOS.BIN | sega-32x | tested | 2048 | `1e5b0b2441a4979b6966d942b20cc76c413b8c5e` |
 | 32X_S_BIOS.BIN | sega-32x | tested | 1024 | `4103668c1bbd66c5e24558e73d4f3f92061a109a` |

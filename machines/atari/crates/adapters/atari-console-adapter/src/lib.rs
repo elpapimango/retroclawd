@@ -390,6 +390,7 @@ impl Instance {
         Ok(match command {
             C::GetClockHz => R::ClockHz(self.machine().clock_hz()),
             C::GetFrameHz => R::FrameHz(self.machine().frame_hz()),
+            C::GetKeyNames => return Err("unsupported: GetKeyNames".to_string()),
             C::GetFrameRate => {
                 let rate = self.machine().frame_rate();
                 R::FrameRate(rate.num, rate.den)

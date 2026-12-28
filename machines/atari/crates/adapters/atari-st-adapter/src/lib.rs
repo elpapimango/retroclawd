@@ -8,6 +8,10 @@
 
 #![cfg_attr(not(feature = "debug"), allow(unused_mut))]
 
+mod charset;
+mod keytables;
+mod virtualkeys;
+
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
@@ -60,6 +64,10 @@ struct InstanceRecord {
     joy: [u8; 2],
     /// What each drive's image was loaded as, so it is exported in the same format.
     disk_formats: [DiskFormat; 2],
+    /// The keys named after characters, from the ROM's tables (none without them).
+    keyboard: virtualkeys::Keyboard,
+    /// The answer to `GetKeyNames`, when the ROM has tables.
+    typed_keys: Option<Vec<MachineKeyInfo>>,
 }
 
 /// The file format an image came in (`.st` raw sectors, `.msa` run-length encoded tracks).
@@ -266,6 +274,12 @@ fn machine_profile_for(chipset: Chipset) -> MachineProfile {
             },
             option("ram", text_choices(&RAM_CHOICES), text("1m"), "RAM fitted"),
             option(
+                "country",
+                text_choices(&COUNTRIES),
+                None,
+                "Which country's EmuTOS `--firmware auto` fetches, and so which keyboard the machine has (a keymap may name it)",
+            ),
+            option(
                 "monitor",
                 text_choices(&["color", "mono"]),
                 text("color"),
@@ -434,6 +448,11 @@ ExecutionMode::Fast,
         typing_ms: None,
     }
 }
+
+/// The countries with an EmuTOS image whose characters are in the ST's Western character set.
+const COUNTRIES: [&str; 12] = [
+    "us", "uk", "de", "fr", "es", "it", "se", "fi", "sg", "no", "nl", "ca",
+];
 
 /// Host joystick names: `Joy1*` is the ST's joystick port (port 1), `Joy2*` the mouse port (port 0); the bit is the
 /// IKBD's (`ikbd::Ikbd::joystick`).
@@ -679,6 +698,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
                     .ok_or_else(|| format!("option \"ram\": unknown size \"{v}\""))?;
             }
             ("execution_mode", _) => {} // read above
+            ("country", _) => {} // the host picks the ROM by it; the keyboard follows the ROM
             ("borders", DebugValue::Text(v)) => {
                 borders = match v.as_str() {
                     "off" => false,
@@ -784,6 +804,19 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     for drive in 0..drives {
         machine.set_write_protect(drive, write_protect);
     }
+    let keyboard = keytables::find(rom)
+        .map(|tables| virtualkeys::Keyboard::new(tables.typing()))
+        .unwrap_or_default();
+    let typed_keys = Some(keyboard.key_names())
+        .filter(|keys| !keys.is_empty())
+        .map(|mut keys| {
+            // the other keys type nothing by themselves: the profile's characters are the US keytops
+            keys.extend(key_names(chipset).into_iter().map(|k| MachineKeyInfo {
+                chars: String::new(),
+                ..k
+            }));
+            keys
+        });
     let metadata = metadata(&machine, region_name, &model);
     let mut state = state()
         .lock()
@@ -802,6 +835,8 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
             io_trace_written: false,
             diag_file,
             joy: [0; 2],
+            keyboard,
+            typed_keys,
             disk_formats: [DiskFormat::St; 2],
         },
     );
@@ -1241,10 +1276,18 @@ fn handle_machine_command(
             } else if let Some((pad, button)) = pad_key(&key) {
                 record.machine.pad_button(pad, button, pressed)?;
             } else {
-                record.machine.key_event(&key, pressed)?;
+                let InstanceRecord {
+                    keyboard, machine, ..
+                } = record;
+                keyboard.key(&key, pressed, &mut |name, down| machine.key_event(name, down))?;
             }
             Ok(MachineResponse::Ack)
         }
+        MachineCommand::GetKeyNames => record
+            .typed_keys
+            .clone()
+            .map(MachineResponse::KeyNames)
+            .ok_or_else(|| "this ROM has no keyboard tables to read".to_string()),
         MachineCommand::MouseMotion { dx, dy } => {
             record.machine.mouse_motion(dx as i32, dy as i32);
             Ok(MachineResponse::Ack)
@@ -1425,12 +1468,16 @@ mod tests {
     }
 
     fn create(program: &[u16], options: Vec<NamedValue>) -> MachineInstanceHandle {
+        create_from(rom(program), options)
+    }
+
+    fn create_from(image: Vec<u8>, options: Vec<NamedValue>) -> MachineInstanceHandle {
         create_machine(MachineCreateRequest {
             machine_id: MACHINE_ID.to_string(),
             region: Some("pal".to_string()),
             roms: vec![BinaryBlob {
                 key: "rom".to_string(),
-                bytes: rom(program),
+                bytes: image,
             }],
             options,
         })
@@ -1475,6 +1522,24 @@ mod tests {
         }
         assert!(p.options.iter().any(|o| o.key == "rom" && o.required));
         assert!(!keys.contains(&"accuracy"), "the old name is gone");
+    }
+
+    #[test]
+    fn country_is_an_option_without_a_default() {
+        let p = machine_profile();
+        let country = p.options.iter().find(|o| o.key == "country").unwrap();
+        assert_eq!(country.default, None);
+        let MachineOptionKind::Enum { choices } = &country.kind else {
+            panic!("{:?}", country.kind);
+        };
+        assert_eq!(
+            choices,
+            &[
+                "us", "uk", "de", "fr", "es", "it", "se", "fi", "sg", "no", "nl", "ca"
+            ]
+        );
+        let id = create(&[0x60FE], vec![text("country", "se")]);
+        state().lock().unwrap().instances.remove(&id);
     }
 
     /// Borders exist only in the accurate machine, so they show which one the option built.
@@ -2127,6 +2192,43 @@ mod tests {
         };
         assert_eq!(chars("Semicolon"), ";");
         assert_eq!(chars("Space"), " ");
+    }
+
+    #[test]
+    fn a_rom_with_key_tables_reports_its_characters_first_and_types_them() {
+        let mut image = rom(&[0x60FE]);
+        image[8..12].copy_from_slice(&0x00FC_0000u32.to_be_bytes());
+        for (at, a) in [(0x1000, b'a'), (0x1080, b'A')] {
+            for (scan, c) in [(1, 0x1B), (14, 8), (15, 9), (28, 0x0D), (57, 0x20), (30, a)] {
+                image[at + scan] = c;
+            }
+        }
+        let id = create_from(image, Vec::new());
+        let Ok(MachineResponse::KeyNames(keys)) = command(id, MachineCommand::GetKeyNames) else {
+            panic!("no key names");
+        };
+        let at = |name: &str| keys.iter().position(|k| k.name == name).expect(name);
+        assert!(at("Char0041") < at("KeyA"));
+        assert!(keys[at("Semicolon")].chars.is_empty(), "no US keytop");
+        at("Joy1Up");
+        for key in ["Char0041", "KeyA", "ShiftLeft"] {
+            let r = command(
+                id,
+                MachineCommand::KeyEvent {
+                    key: key.to_string(),
+                    pressed: true,
+                },
+            );
+            assert!(matches!(r, Ok(MachineResponse::Ack)), "{key}: {r:?}");
+        }
+        state().lock().unwrap().instances.remove(&id);
+    }
+
+    #[test]
+    fn key_names_without_tables_is_an_error() {
+        let id = create(&[0x60FE], Vec::new());
+        assert!(command(id, MachineCommand::GetKeyNames).is_err());
+        state().lock().unwrap().instances.remove(&id);
     }
 
     #[test]
