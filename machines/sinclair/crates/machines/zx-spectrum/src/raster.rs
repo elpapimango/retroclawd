@@ -184,9 +184,9 @@ impl Raster {
     /// A hi-res cell came up: the frame drawn so far goes to twice the pixels each way.
     fn widen(&mut self) {
         let mut wide = Vec::with_capacity(self.rgb.len() * 4);
-        for line in self.rgb.chunks_exact(WIDTH * 3) {
+        for line in self.rgb.as_chunks::<{ WIDTH * 3 }>().0 {
             let at = wide.len();
-            for pixel in line.chunks_exact(3) {
+            for pixel in line.as_chunks::<3>().0 {
                 wide.extend_from_slice(pixel);
                 wide.extend_from_slice(pixel);
             }

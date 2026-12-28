@@ -9009,6 +9009,7 @@ dependencies = [
  "bincode",
  "flate2",
  "nec765",
+ "pia-6520",
  "rc-dsk",
  "rc-machine",
  "rc-sna-snapshot",
@@ -9019,6 +9020,7 @@ dependencies = [
  "serde",
  "sinclair-keyboard",
  "sp0256",
+ "wd1770",
  "write-log",
 ]
 

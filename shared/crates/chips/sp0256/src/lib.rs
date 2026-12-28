@@ -219,8 +219,8 @@ impl Sp0256 {
             0
         };
         for (i, (old, older)) in s.filters.iter_mut().enumerate() {
-            level -= coefficient(s.voice.f[i]) * *old >> 8;
-            level -= coefficient(s.voice.b[i]) * *older >> 9;
+            level -= (coefficient(s.voice.f[i]) * *old) >> 8;
+            level -= (coefficient(s.voice.b[i]) * *older) >> 9;
             level = limit(level);
             *older = *old;
             *old = level;

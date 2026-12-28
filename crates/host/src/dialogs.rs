@@ -143,7 +143,10 @@ pub fn extensions_for(kind: FileKind, machine_id: &str) -> &'static [&'static st
         FileKind::Tape if machine_id == "sinclair-zx81" => {
             &["p", "p81", "81", "tzx", "pzx", "csw", "voc", "wav"]
         }
-        FileKind::Disk if spectrum || cpc => &["dsk", "edsk"],
+        FileKind::Disk if spectrum => &[
+            "dsk", "edsk", "trd", "scl", "mgt", "img", "opd", "opu", "d40", "d80", "mdr",
+        ],
+        FileKind::Disk if cpc => &["dsk", "edsk"],
         FileKind::Disk if atari8 => &["atr", "xfd"],
         FileKind::Disk if machine_id == "commodore-c64" || machine_id == "commodore-c128" => {
             &["d64", "d71", "d81", "g64", "x64"]
@@ -171,7 +174,8 @@ pub fn kind_of_extension(path: &str) -> Option<FileKind> {
             Some(FileKind::Tape)
         }
         "dsk" | "edsk" | "d64" | "d71" | "d81" | "g64" | "x64" | "nib" | "atr" | "xfd" | "st"
-        | "msa" | "adf" | "adz" | "xdf" | "dim" | "hdm" | "2hd" | "d88" => Some(FileKind::Disk),
+        | "msa" | "adf" | "adz" | "xdf" | "dim" | "hdm" | "2hd" | "d88" | "trd" | "scl" | "mgt"
+        | "opd" | "opu" | "d40" | "d80" | "mdr" => Some(FileKind::Disk),
         "z80" | "sna" | "szx" | "rzx" | "p" | "p81" | "81" => Some(FileKind::Snapshot),
         "state" => Some(FileKind::State),
         _ => None,

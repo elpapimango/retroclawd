@@ -25,6 +25,10 @@ use serde::{Deserialize, Serialize};
 
 /// What the controller needs from the drive it is attached to.
 pub trait Floppy {
+    /// The drive's READY line, which only an FD179x looks at.
+    fn ready(&self) -> bool {
+        true
+    }
     /// The index hole is under the sensor.
     fn index(&self) -> bool;
     /// Index pulses seen since the last reset of the counter.
@@ -174,6 +178,8 @@ pub struct Wd1770<F: Floppy> {
     /// CPU clock in MHz (scales every delay).
     mhz: u64,
     is1772: bool,
+    /// An FD179x (or WD279x): no motor line and no spin-up, status bit 7 is "not ready".
+    is179x: bool,
     /// Clocks between a Read Sector's last CRC byte and the end of the command (INTRQ); configuration, not state.
     read_end_delay: u64,
 }
@@ -202,7 +208,29 @@ impl<F: Floppy> Wd1770<F> {
             },
             mhz: cpu_mhz.max(1),
             is1772,
+            is179x: false,
             read_end_delay: 0,
+        }
+    }
+
+    /// An FD1793 or its relatives (FD179x-02 data sheet), clocked at 1 MHz as with 5.25" drives, in double density. It has
+    /// the WD1770's registers and commands (the WD1770 was made after it), but no motor: a type I command's `h` bit loads the
+    /// head instead (status bit 5), status bit 7 is the drive's READY line inverted, and a type II or III command to a
+    /// drive that is not ready ends at once. Not modelled: the side compare of the FD1793's type II commands, the head
+    /// unloading after 15 idle revolutions and Force Interrupt's ready conditions (I0, I1).
+    pub fn new_179x(floppy: F, cpu_mhz: u64) -> Self {
+        Self {
+            is179x: true,
+            ..Self::new(floppy, cpu_mhz, false)
+        }
+    }
+
+    /// The disk passes the index sensor: the motor is on (FD179x: the drive is ready).
+    fn turning(&self) -> bool {
+        if self.is179x {
+            self.floppy.ready()
+        } else {
+            self.st.status & MO != 0
         }
     }
 
@@ -277,7 +305,7 @@ impl<F: Floppy> Wd1770<F> {
                     self.floppy.set_phase(self.st.now - self.st.clk);
                     self.st.status &= !(WP | IP_DRQ | T0_LD);
                     // a disk that is not turning shows no index pulse (Hatari: the index appears once the motor runs; P48)
-                    if self.st.status & MO != 0 && self.floppy.index() {
+                    if self.turning() && self.floppy.index() {
                         self.st.status |= IP_DRQ;
                     }
                     if self.floppy.track0() {
@@ -286,6 +314,9 @@ impl<F: Floppy> Wd1770<F> {
                     if self.floppy.write_protect() {
                         self.st.status |= WP;
                     }
+                }
+                if self.is179x {
+                    return self.st.status & !MO | if self.floppy.ready() { 0 } else { MO };
                 }
                 self.st.status
             }
@@ -352,6 +383,16 @@ impl<F: Floppy> Wd1770<F> {
             self.st.status &= !(IP_DRQ | T0_LD);
         }
         self.st.step = 0;
+        if self.is179x && (ty == 2 || ty == 3) {
+            // Head loaded is a type I status; here the bit is the record type or a write fault.
+            self.st.status &= !SU_RT;
+        }
+        if self.is179x && (ty == 2 || ty == 3) && !self.floppy.ready() {
+            self.st.ty = 0;
+            self.st.status = 0;
+            self.st.irq = true;
+            return;
+        }
         self.execute();
     }
 
@@ -443,7 +484,7 @@ impl<F: Floppy> Wd1770<F> {
                     if self.st.ty == -1 {
                         self.st.status &= !(WP | IP_DRQ | T0_LD);
                         self.floppy.set_phase(self.st.now - self.st.clk);
-                        if self.st.status & MO != 0 && self.floppy.index() {
+                        if self.turning() && self.floppy.index() {
                             self.st.status |= IP_DRQ;
                         }
                         if self.floppy.track0() {
@@ -504,6 +545,10 @@ impl<F: Floppy> Wd1770<F> {
             debug_assert!(finished);
             self.st.cmd = 0;
             self.st.irq = true;
+            if self.is179x {
+                // Busy falls with the interrupt request: TR-DOS reads the status at once and takes any bit for an error.
+                self.st.status &= !BSY;
+            }
             self.floppy.index_count_reset();
         }
     }
@@ -511,6 +556,10 @@ impl<F: Floppy> Wd1770<F> {
     /// Spin-up and head-load preamble shared by types I-III: after it,
     /// `step` is 3 (type II/III continue with the settle delay).
     fn motor_on_wait(&mut self) -> bool {
+        if self.is179x {
+            self.st.step = 3;
+            return true;
+        }
         // step 1: motor already on (or `h` flag) skips the wait.
         if self.st.step == 1 {
             if self.st.cmd & FLAG_H != 0 || self.st.status & MO != 0 {
@@ -578,7 +627,10 @@ impl<F: Floppy> Wd1770<F> {
                     }
                     // WD177X-00 status S5 on Type I: the spin-up sequence has completed (or was skipped: h = 1 or
                     // the motor already on).
-                    self.st.status |= SU_RT;
+                    // FD179x: the head is loaded, by `h` or for the verify.
+                    if !self.is179x || self.st.cmd & (FLAG_H | FLAG_V_E) != 0 {
+                        self.st.status |= SU_RT;
+                    }
                 }
                 3 => {
                     match self.st.command {

@@ -4,6 +4,8 @@
 //! Each device implements [`Expansion`]; the bus asks them in the order they were fitted, and the first that answers wins.
 //! Facts and sources are in `machines/sinclair/docs/` (`disk-interface-facts.md`, `expansions.md`).
 
+pub(crate) mod disk;
+mod floppy;
 pub(crate) mod uspeech;
 
 use crate::save_state::Parts;

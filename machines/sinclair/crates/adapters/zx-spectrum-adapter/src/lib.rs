@@ -130,8 +130,10 @@ struct InstanceRecord {
     #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     breakpoints: Vec<u64>,
     /// Drive A and drive B.
-    disk_attached: [bool; 2],
-    disk_image_id: [Option<String>; 2],
+    disk_attached: [bool; DRIVES],
+    disk_image_id: [Option<String>; DRIVES],
+    /// The drive's disk is in the interface of `disk_interface` (or the like), not in the +3.
+    on_interface: [bool; DRIVES],
     /// The `[ ] ~ | \ { }` keys, typed as the ROM's extended-mode sequence.
     extended: extended::ExtendedKeys,
     /// Key events that arrived while an extended-mode key was being typed, in order.
@@ -325,6 +327,25 @@ fn zx_spectrum_options(kind: SpectrumKind) -> Vec<MachineOptionInfo> {
                 .to_string(),
         });
     }
+    options.push(MachineOptionInfo {
+        key: "disk_interface".to_string(),
+        flag: "disk-interface".to_string(),
+        short: None,
+        kind: MachineOptionKind::Enum {
+            choices: std::iter::once("none".to_string())
+                .chain(zx_spectrum::DiskInterface::ALL.iter().map(|(name, _)| (*name).to_string()))
+                .collect(),
+        },
+        default: Some(DebugValue::Text("none".to_string())),
+        required: false,
+        description: "A disk interface on the expansion connector (needs rom_disk_interface): beta128 (TR-DOS, .trd/.scl), \
+            plusd or disciple (.mgt/.img), opus (.opd/.opu), didaktik (.d40/.d80)"
+            .to_string(),
+    });
+    options.push(rom_option(
+        "rom_disk_interface",
+        "The disk interface's ROM (16 KB for beta128 and didaktik, 8 KB for the others)",
+    ));
     options.push(MachineOptionInfo {
         key: "uspeech".to_string(),
         flag: "uspeech".to_string(),
@@ -629,6 +650,16 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         Some("fuller") => machine.fit_ay_box(zx_spectrum::AyBox::Fuller),
         Some(other) => return Err(format!("unsupported ay_box \"{other}\"")),
     }
+    if let Some(name) = option_text(&req.options, "disk_interface")?.filter(|n| n != "none") {
+        let (_, kind) = zx_spectrum::DiskInterface::ALL
+            .into_iter()
+            .find(|(candidate, _)| *candidate == name)
+            .ok_or_else(|| format!("unsupported disk_interface \"{name}\""))?;
+        machine.fit_disk_interface(
+            kind,
+            device_rom(&req.roms, "disk_interface", "rom_disk_interface")?,
+        )?;
+    }
     if option_bool(&req.options, "uspeech")?.unwrap_or(false) {
         machine.fit_uspeech(
             device_rom(&req.roms, "uspeech", "rom_uspeech")?,
@@ -666,8 +697,9 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
             region: region_name(region).to_string(),
             paused: false,
             breakpoints: Vec::new(),
-            disk_attached: [false; 2],
-            disk_image_id: [None, None],
+            disk_attached: [false; DRIVES],
+            disk_image_id: Default::default(),
+            on_interface: [false; DRIVES],
             extended: extended::ExtendedKeys::default(),
             pending_keys: std::collections::VecDeque::new(),
             key_wait: 0,
@@ -787,6 +819,23 @@ fn attach_media(
         }
         MediaKind::Disk => {
             let extension = media_extension(MediaKind::Disk, name.as_deref());
+            let drive = match slot {
+                adapter_api::MediaSlot::Disk { drive } => disk_drive(drive)?,
+                _ => 0,
+            };
+            if !matches!(extension.as_str(), "dsk" | "edsk") {
+                if !record.machine.takes_media(&extension) {
+                    return Err(format!(
+                        ".{extension} needs its interface: {}",
+                        interface_hint(&extension)
+                    ));
+                }
+                record.machine.insert_media(drive, &extension, &bytes)?;
+                record.disk_attached[drive] = true;
+                record.disk_image_id[drive] = name;
+                record.on_interface[drive] = true;
+                return Ok(());
+            }
             let disk = match extension.as_str() {
                 "dsk" | "edsk" => dsk::parse(&bytes).map_err(|e| e.to_string())?,
                 other => {
@@ -795,11 +844,8 @@ fn attach_media(
                     ));
                 }
             };
-            let drive = match slot {
-                adapter_api::MediaSlot::Disk { drive } => usize::from(drive),
-                _ => 0,
-            };
             record.machine.load_disk_in(drive, disk)?;
+            record.on_interface[drive] = false;
             record.disk_attached[drive] = true;
             record.disk_image_id[drive] = name;
             Ok(())
@@ -818,13 +864,39 @@ fn attach_media(
     }
 }
 
-/// A drive number from the host: the +3 has the internal drive A (0) and an optional external drive B (1).
+/// Drives a host can address: eight Microdrives at most.
+const DRIVES: usize = 8;
+
+/// A drive number from the host. The +3 has drives A (0) and B (1), a fitted interface up to eight.
 fn disk_drive(drive: u8) -> Result<usize, String> {
-    if drive < 2 {
+    if usize::from(drive) < DRIVES {
         Ok(usize::from(drive))
     } else {
-        Err(format!("drive {drive} does not exist (drives 0 and 1)"))
+        Err(format!(
+            "drive {drive} does not exist (drives 0 to {})",
+            DRIVES - 1
+        ))
     }
+}
+
+/// Drives A and B always have a slot; more only with an interface that has them.
+fn has_drive(record: &InstanceRecord, drive: usize) -> Result<(), String> {
+    if drive < record.machine.interface_drives().max(2) {
+        Ok(())
+    } else {
+        Err(format!("this machine has no drive {drive}"))
+    }
+}
+
+/// The option that makes a machine take files with this extension.
+fn interface_hint(extension: &str) -> String {
+    zx_spectrum::DiskInterface::ALL
+        .iter()
+        .find(|(_, kind)| kind.extensions().contains(&extension))
+        .map_or_else(
+            || "no interface here takes it".to_string(),
+            |(name, _)| format!("--disk-interface {name}"),
+        )
 }
 
 fn media_snapshot(record: &InstanceRecord) -> MediaSnapshot {
@@ -841,8 +913,12 @@ fn media_snapshot(record: &InstanceRecord) -> MediaSnapshot {
         spin_down_cycles: None,
     });
 
-    let disks = if matches!(record.kind, SpectrumKind::Spectrum2A3) {
-        (0..2)
+    let drives = match record.machine.interface_drives() {
+        0 if record.kind == SpectrumKind::Spectrum2A3 => 2,
+        drives => drives,
+    };
+    let disks = {
+        (0..drives)
             .map(|drive| DiskStatus {
                 attached: record.disk_attached[drive],
                 image_id: record.disk_image_id[drive].clone(),
@@ -853,8 +929,6 @@ fn media_snapshot(record: &InstanceRecord) -> MediaSnapshot {
                 controller_phase: record.machine.overlay_fdc_phase(),
             })
             .collect()
-    } else {
-        Vec::new()
     };
 
     MediaSnapshot {
@@ -1016,7 +1090,8 @@ fn key_names() -> Vec<adapter_api::MachineKeyInfo> {
             .map(|(name, _)| *name)
             .chain(spectrum_combo_table().iter().map(|(name, _)| *name))
             .chain(spectrum_extended_table().iter().map(|(name, _)| *name))
-            .chain(JOYSTICK_KEYS.iter().map(|(name, _)| *name)),
+            .chain(JOYSTICK_KEYS.iter().map(|(name, _)| *name))
+            .chain([BUTTON_KEY]),
     );
     adapter_api::set_key_chars(&mut infos, SPECTRUM_CHARS);
     infos
@@ -1061,6 +1136,9 @@ const SPECTRUM_CHARS: &[(&str, &str)] = &[
     ("Comma", ","),
     ("Period", "."),
 ];
+
+/// The button of the fitted interface: the Multiface's, the +D's and DISCiPLE's snapshot button, the Beta 128's magic button.
+const BUTTON_KEY: &str = "InterfaceButton";
 
 /// Joystick-only key names (`[pads]` and `[keys]` can bind to these): each
 /// drives the joystick the `joystick_type` option selected (Kempston, Fuller,
@@ -1248,6 +1326,12 @@ fn advance_keys(record: &mut InstanceRecord, cycles: u32) {
 }
 
 fn apply_key_now(record: &mut InstanceRecord, key: &str, pressed: bool) {
+    if adapter_api::normalize_key_name(key) == adapter_api::normalize_key_name(BUTTON_KEY) {
+        if pressed {
+            record.machine.press_button();
+        }
+        return;
+    }
     if let Some(base) = spectrum_extended_from_name(key) {
         if pressed {
             record.extended.press(&mut record.machine, base);
@@ -1447,7 +1531,11 @@ fn handle_machine_command(
             }
             adapter_api::MediaSlot::Disk { drive } => {
                 let drive = disk_drive(drive)?;
-                record.machine.eject_disk_from(drive);
+                if std::mem::take(&mut record.on_interface[drive]) {
+                    record.machine.eject_media(drive);
+                } else if drive < 2 {
+                    record.machine.eject_disk_from(drive);
+                }
                 record.disk_attached[drive] = false;
                 record.disk_image_id[drive] = None;
                 Ok(MachineResponse::Ack)
@@ -1461,7 +1549,16 @@ fn handle_machine_command(
             only_if_modified,
         } => {
             let drive = disk_drive(drive)?;
-            let image = if only_if_modified {
+            has_drive(record, drive)?;
+            let image = if record.on_interface[drive] {
+                if only_if_modified {
+                    record.machine.modified_media_image(drive)
+                } else {
+                    record.machine.media_image(drive)
+                }
+            } else if drive >= 2 {
+                None
+            } else if only_if_modified {
                 record.machine.take_modified_disk_image_of(drive)
             } else {
                 record.machine.disk_in(drive).map(dsk::Disk::to_bytes)
@@ -1469,7 +1566,13 @@ fn handle_machine_command(
             Ok(MachineResponse::DiskImage(image))
         }
         MachineCommand::MarkDiskSaved { drive } => {
-            record.machine.mark_disk_saved_in(disk_drive(drive)?);
+            let drive = disk_drive(drive)?;
+            has_drive(record, drive)?;
+            if record.on_interface[drive] {
+                record.machine.mark_media_saved(drive);
+            } else if drive < 2 {
+                record.machine.mark_disk_saved_in(drive);
+            }
             Ok(MachineResponse::Ack)
         }
         MachineCommand::ExportTape { format } => {

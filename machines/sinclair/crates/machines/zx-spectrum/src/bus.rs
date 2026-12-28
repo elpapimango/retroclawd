@@ -323,6 +323,8 @@ pub(crate) struct ZxSpectrumBus {
     timex: Option<crate::raster::TimexMode>,
     /// What is on the expansion connector and pages memory or answers on ports, in the order it was fitted.
     expansions: Vec<Box<dyn Expansion>>,
+    /// The last opcode fetch: address and byte (used with an expansion fitted).
+    fetched: (u16, u8),
     /// The AY sits at the Fuller box's ports instead of the 128K's.
     ay_at_fuller: bool,
     /// The last bytes written to ports 0x7FFD and 0x1FFD, for the Multifaces.
@@ -556,6 +558,7 @@ impl ZxSpectrumBus {
             ulaplus: None,
             timex: None,
             expansions: Vec::new(),
+            fetched: (0, 0),
             ay_at_fuller: false,
             paging_writes: (0, 0),
             raster: Box::default(),
@@ -1795,11 +1798,17 @@ impl Bus for ZxSpectrumBus {
         for device in &mut self.expansions {
             device.after_fetch(addr);
         }
+        self.fetched = (addr, value);
         value
     }
 
     fn read(&mut self, addr: u16) -> u8 {
         if !self.expansions.is_empty() {
+            // The Z80 core reads the opcode again to decode its register field. The real CPU does not, and by now the
+            // fetch may have switched ROMs.
+            if self.fetched.0 == addr {
+                return self.fetched.1;
+            }
             self.expansions_access(addr, Access::Read);
             if let Some(value) = self.expansions_read(addr) {
                 return value;

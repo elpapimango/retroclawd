@@ -1,6 +1,7 @@
 mod bus;
 mod expansion;
 pub use bus::LOG_CHIPS;
+pub use expansion::disk::DiskInterface;
 pub mod dac;
 mod ide;
 mod keyboard;
@@ -498,6 +499,91 @@ impl ZxSpectrum {
         let device = expansion::uspeech::Uspeech::new(rom, speech_rom, self.clock_hz())?;
         self.bus.fit(Box::new(device));
         Ok(())
+    }
+
+    /// Fits a disk interface with its ROM.
+    pub fn fit_disk_interface(&mut self, kind: DiskInterface, rom: Vec<u8>) -> Result<(), String> {
+        let device = expansion::disk::Disk::new(kind, rom)?;
+        self.bus.fit(Box::new(device));
+        Ok(())
+    }
+
+    /// Presses the button of the first device that has one (Multiface, +D, DISCiPLE, Beta 128); false when none has.
+    pub fn press_button(&mut self) -> bool {
+        self.bus
+            .expansions_mut()
+            .iter_mut()
+            .any(|d| d.press_button())
+    }
+
+    fn media_for(&mut self, extension: &str) -> Option<&mut dyn expansion::Media> {
+        self.bus
+            .expansions_mut()
+            .iter_mut()
+            .filter_map(|d| d.media())
+            .find(|m| m.takes(extension))
+    }
+
+    /// Whether a fitted interface takes files with this extension (lower case).
+    pub fn takes_media(&mut self, extension: &str) -> bool {
+        self.media_for(extension).is_some()
+    }
+
+    /// Inserts a disk or cartridge into the fitted interface that takes its extension.
+    pub fn insert_media(
+        &mut self,
+        drive: usize,
+        extension: &str,
+        bytes: &[u8],
+    ) -> Result<(), String> {
+        let Some(media) = self.media_for(extension) else {
+            return Err(format!("no fitted interface takes a .{extension} file"));
+        };
+        if drive >= media.drives() {
+            return Err(format!("the interface has no drive {}", drive + 1));
+        }
+        media.insert(drive, extension, bytes)
+    }
+
+    /// The first fitted interface with drives.
+    fn media(&mut self) -> Option<&mut dyn expansion::Media> {
+        self.bus.expansions_mut().iter_mut().find_map(|d| d.media())
+    }
+
+    fn media_ref(&self) -> Option<&dyn expansion::Media> {
+        self.bus.expansions().iter().find_map(|d| d.media_ref())
+    }
+
+    /// How many drives the fitted interface has (0 without one).
+    pub fn interface_drives(&self) -> usize {
+        self.media_ref().map_or(0, |m| m.drives())
+    }
+
+    pub fn eject_media(&mut self, drive: usize) {
+        if let Some(media) = self.media() {
+            media.eject(drive);
+        }
+    }
+
+    /// The medium in a drive of the fitted interface, as a file of the kind it was inserted from.
+    pub fn media_image(&self, drive: usize) -> Option<Vec<u8>> {
+        self.media_ref()?.image(drive)
+    }
+
+    /// The same, only when the machine has written to it since it was inserted or saved.
+    pub fn modified_media_image(&self, drive: usize) -> Option<Vec<u8>> {
+        let media = self.media_ref()?;
+        if media.modified(drive) {
+            media.image(drive)
+        } else {
+            None
+        }
+    }
+
+    pub fn mark_media_saved(&mut self, drive: usize) {
+        if let Some(media) = self.media() {
+            media.mark_saved(drive);
+        }
     }
 
     /// Fits an AY-3-8910 to a 48K (a machine that has one keeps it): `Melodik` at the 128K's ports, `Fuller` at the
