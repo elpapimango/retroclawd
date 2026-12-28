@@ -41,6 +41,8 @@ pub(crate) struct Zx81Bus {
     /// Debugger port breakpoints (see `machine::PortWatcher`); not saved in states.
     pub(crate) port_watch: machine::PortWatcher,
     keyboard: KeyboardMatrix,
+    /// The ZX80 has no NMI generator, so its ports do nothing and a keyboard read always starts the vertical sync.
+    has_nmi: bool,
     nmi_generator_running: bool,
     /// The tape being played (`LOAD`), if any: its level is bit 7 of a port `0xFE` read.
     tape: Option<zx_tape::TapePlayer>,
@@ -53,6 +55,10 @@ pub(crate) struct Zx81Bus {
     refresh_50hz: bool,
     /// Total CPU cycles at the start of the instruction being executed (set by `Zx81::step`), the time stamp of an edge.
     now: u64,
+    /// The character byte the video circuit took from the last opcode fetch.
+    character: Option<u8>,
+    /// The vertical sync changed in this instruction: on or off.
+    sync_edge: Option<bool>,
 }
 
 /// Recording stops growing here (about 36 seconds of the densest signal): a `SAVE` that never ends cannot eat memory.
@@ -70,8 +76,8 @@ impl Zx81Bus {
         (self.nmi_generator_running, self.mic)
     }
 
-    /// `rom` is the 8K image; `ram_kb` the installed RAM (1, 2, 16, 32, 48 or 56).
-    pub(crate) fn new(rom: Vec<u8>, ram_kb: usize) -> Self {
+    /// `rom` is the 8K image (4K in a ZX80); `ram_kb` the installed RAM (1, 2, 16, 32, 48 or 56).
+    pub(crate) fn new(rom: Vec<u8>, ram_kb: usize, has_nmi: bool) -> Self {
         Self {
             #[cfg(feature = "debug")]
             write_log: write_log::WriteLog::default(),
@@ -80,6 +86,7 @@ impl Zx81Bus {
             ram_start: if ram_kb == 56 { 0x2000 } else { 0x4000 },
             port_watch: machine::PortWatcher::default(),
             keyboard: KeyboardMatrix::new(),
+            has_nmi,
             nmi_generator_running: false,
             tape: None,
             mic: false,
@@ -87,6 +94,8 @@ impl Zx81Bus {
             recording: false,
             refresh_50hz: true,
             now: 0,
+            character: None,
+            sync_edge: None,
         }
     }
 
@@ -103,6 +112,14 @@ impl Zx81Bus {
         if let Some(tape) = &mut self.tape {
             tape.restore_state(position);
         }
+    }
+
+    pub(crate) fn take_character(&mut self) -> Option<u8> {
+        self.character.take()
+    }
+
+    pub(crate) fn take_sync_edge(&mut self) -> Option<bool> {
+        self.sync_edge.take()
     }
 
     pub(crate) fn mic(&self) -> bool {
@@ -196,7 +213,8 @@ impl Zx81Bus {
         if a >= 0xC000 {
             return self.cell((a & 0x7FFF) as u16);
         }
-        Cell::Rom(a & 0x1FFF)
+        // A 4K ROM repeats in each 8K.
+        Cell::Rom(a & 0x1FFF & (self.rom.len().max(1) - 1))
     }
 
     /// A read with no side effects (the debugger, the picture decode).
@@ -270,6 +288,7 @@ impl Bus for Zx81Bus {
     fn fetch_opcode(&mut self, addr: u16) -> u8 {
         let byte = self.peek(addr);
         if addr >= 0x8000 && byte & 0x40 == 0 {
+            self.character = Some(byte);
             0x00
         } else {
             byte
@@ -285,6 +304,7 @@ impl Bus for Zx81Bus {
         }
         if !self.nmi_generator_running {
             self.set_mic(false);
+            self.sync_edge = Some(true);
         }
         // The player idles high when stopped or finished (the Spectrum's convention); the ZX81's input idles at 0.
         let ear = self.tape.as_ref().is_some_and(|tape| {
@@ -307,9 +327,10 @@ impl Bus for Zx81Bus {
         if !self.nmi_generator_running {
             self.set_mic(true);
         }
+        self.sync_edge = Some(false);
         if port & 0x0002 == 0 {
             self.nmi_generator_running = false;
-        } else if port & 0x0001 == 0 {
+        } else if port & 0x0001 == 0 && self.has_nmi {
             self.nmi_generator_running = true;
         }
     }
@@ -320,13 +341,13 @@ mod tests {
     use super::*;
 
     fn test_bus() -> Zx81Bus {
-        Zx81Bus::new(vec![0; crate::ROM_SIZE], 1)
+        Zx81Bus::new(vec![0; crate::ROM_SIZE], 1, true)
     }
 
     /// A bus whose ROM byte at offset `n` is `n as u8`, so a mirror is easy to spot.
     fn bus_with_ram(ram_kb: usize) -> Zx81Bus {
         let rom: Vec<u8> = (0..crate::ROM_SIZE).map(|n| n as u8).collect();
-        Zx81Bus::new(rom, ram_kb)
+        Zx81Bus::new(rom, ram_kb, true)
     }
 
     // Memory map facts: "Sinclair ZX Specifications", <https://problemkaputt.de/zxdocs.htm>, "memory mirroring".

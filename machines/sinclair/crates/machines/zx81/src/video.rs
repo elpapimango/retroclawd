@@ -78,6 +78,8 @@ fn decode_rows(bus: &Zx81Bus, start: u16) -> Vec<Vec<u8>> {
 /// repurposed by the ROM as a font lookup), verified against a real ZX81
 /// ROM disassembly, not an approximation. Only valid for `code < 64` --
 /// codes 64-127 (BASIC keyword tokens) have no real bitmap here.
+///
+/// The mirror of a ZX80's 4K ROM puts its own table, at `0x0E00`, there too.
 const CHAR_GENERATOR_BASE: u16 = 0x1E00;
 
 fn font_row(bus: &Zx81Bus, code: u8, scanline_row: usize) -> u8 {
@@ -154,7 +156,7 @@ mod tests {
     use super::*;
 
     fn test_bus_with_rom(rom: Vec<u8>) -> Zx81Bus {
-        Zx81Bus::new(rom, 1)
+        Zx81Bus::new(rom, 1, true)
     }
 
     fn test_bus() -> Zx81Bus {

@@ -68,6 +68,22 @@ size = 8192
 [[file]]
 family = "sinclair"
 option = "rom"
+label = "ZX80 ROM"
+region = "any"
+role = "preferred"
+name = "zx80.rom"
+md5 = "e03bd725f98be45aac39c85f7fd41ce4"
+sha1 = "b6769a3197c77009e0933e038c15b43cf4c98c7a"
+sha256 = "9374711cb6a5fd53c1c98d1d20ecb444d01d621a322f3d066ef216d515ac5161"
+crc32 = "4c7fc597"
+status = "tested"
+retrobios = ""
+machines = ["sinclair-zx80"]
+size = 4096
+
+[[file]]
+family = "sinclair"
+option = "rom"
 label = "ZX Spectrum 48K ROM"
 region = "any"
 role = "preferred"
@@ -240,6 +256,326 @@ status = "tested"
 retrobios = ""
 machines = ["sinclair-zx-spectrum-2a3"]
 size = 65536
+
+[[file]]
+family = "sinclair"
+option = "rom_disk_interface"
+label = "Beta 128 TR-DOS 5.03 ROM"
+region = "disk_interface=beta128"
+role = "preferred"
+name = "trdos.rom"
+md5 = "0da70a5d2a0e733398e005b96b7e4ba6"
+sha1 = "21695e3f2a8f796386ce66eea8a246b0ac44810c"
+sha256 = "91259fca6a8ded428cc24046f5b48b31d4043f2afbd9087d8946eaf4e10d71a5"
+crc32 = "10751aba"
+status = "tested"
+retrobios = ""
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+size = 16384
+
+[[file]]
+family = "sinclair"
+option = "rom_disk_interface"
+label = "Beta 128 TR-DOS 5.03 ROM"
+region = "disk_interface=beta128"
+role = "alternate"
+name = "trdos.rom"
+md5 = "0c42e3b9ab8dd91ea096f1d0c07c55e5"
+sha1 = "0a74bd34538a03d0e1d214b425d95c14ad10c8c4"
+sha256 = "9ee624153f6ff198267fa57dd7568933a36e2003fbe9dd17799b6d21652a37bb"
+crc32 = "c43d717f"
+status = "accepted"
+retrobios = ""
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+size = 16384
+
+[[file]]
+family = "sinclair"
+option = "rom_disk_interface"
+label = "+D ROM"
+region = "disk_interface=plusd"
+role = "preferred"
+name = "plusd_g.rom"
+md5 = "42e5de16fb5e50082bb954ec7ce45851"
+sha1 = "6b841dc5797ef7eb219ad455cd1e434ca3b9d30d"
+sha256 = "1529d74f90df9c75b7297ce2f9762b7a6fc85e6b0ee9218c82dd6bc39035e454"
+crc32 = "569f7e55"
+status = "tested"
+retrobios = ""
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+size = 8192
+
+[[file]]
+family = "sinclair"
+option = "rom_disk_interface"
+label = "+D ROM"
+region = "disk_interface=plusd"
+role = "alternate"
+name = "plusd_g1.rom"
+md5 = "d0cbf6c7bac01a2d353240361131d086"
+sha1 = "fd7e4557d0080a3532200ce72211eb1b185d7d0a"
+sha256 = "d1abd204cde313e763254234f598179ff4dc0b5c0bc59a9881cd7b2deb514afa"
+crc32 = "e29c0d41"
+status = "accepted"
+retrobios = ""
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+size = 8192
+
+[[file]]
+family = "sinclair"
+option = "rom_disk_interface"
+label = "+D ROM"
+region = "disk_interface=plusd"
+role = "alternate"
+name = "plusd_uni.rom"
+md5 = "608896fd1dd1c38d979a0c36e2058e51"
+sha1 = "399c8c7c8335bc59849a2182c32347603fd0288a"
+sha256 = "485454d73698883d2e3008a700f0858975672f1827b3f59b36c1c4f827471b4c"
+crc32 = "60920496"
+status = "accepted"
+retrobios = ""
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+size = 8192
+
+[[file]]
+family = "sinclair"
+option = "rom_disk_interface"
+label = "DISCiPLE ROM"
+region = "disk_interface=disciple"
+role = "preferred"
+name = "disciple.rom"
+md5 = "78e61a2a02121873c1756b21fd1398b1"
+sha1 = "9a75ed4b293f968985be4c9aa893cd88276d1ced"
+sha256 = "efaedc62de4157d7a638634e6460f5dccff20dff2c043a876f830e04f1e988b1"
+crc32 = "82047489"
+status = "tested"
+retrobios = ""
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+size = 8192
+
+[[file]]
+family = "sinclair"
+option = "rom_disk_interface"
+label = "Opus Discovery ROM"
+region = "disk_interface=opus"
+role = "preferred"
+name = "opus-22.rom"
+md5 = "1eab43c99c738172820927e01797715b"
+sha1 = "0eee1c503f71709fce8b7560dadc2d07d15edb80"
+sha256 = "0a658b83257db99370f086f8ec57a5c9108ffc846e6fe567f262b63befc85dc9"
+crc32 = "50f0eae0"
+status = "tested"
+retrobios = ""
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+size = 8192
+
+[[file]]
+family = "sinclair"
+option = "rom_disk_interface"
+label = "Opus Discovery ROM"
+region = "disk_interface=opus"
+role = "alternate"
+name = "opus-222.rom"
+md5 = "3beeddbf0aa716b7aba7deec2bfb3028"
+sha1 = "71f1c8a8b923f7751d1ff48d30b8e18a15b92591"
+sha256 = "af869af8046872d453c945477656f10fc4fdd949178ffb22ed981f31e04acf86"
+crc32 = "08ce9949"
+status = "accepted"
+retrobios = ""
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+size = 8192
+
+[[file]]
+family = "sinclair"
+option = "rom_disk_interface"
+label = "Opus Discovery ROM"
+region = "disk_interface=opus"
+role = "alternate"
+name = "opus-21.rom"
+md5 = "da9e1c52d003b74115b0afa56780afe6"
+sha1 = "31999a68901392bba907cf5a15e264b6759f1a29"
+sha256 = "3a885860a97af440bffdd2e81ba48ce066e178404b312d9475a4f2ce1742ca16"
+crc32 = "619973f9"
+status = "accepted"
+retrobios = ""
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+size = 8192
+
+[[file]]
+family = "sinclair"
+option = "rom_disk_interface"
+label = "Opus Discovery ROM"
+region = "disk_interface=opus"
+role = "alternate"
+name = "quickdos-231.rom"
+md5 = "81fc5997a35bc0f138d6fcb73df0f14a"
+sha1 = "2975f7eb61d44e898cdd6e3196893e95637f17ff"
+sha256 = "1f117fa76f0a762b0a55fc9f8fece75b5cae0e0f50289d39b25f8a82555f5134"
+crc32 = "d042b32a"
+status = "accepted"
+retrobios = ""
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+size = 8192
+
+[[file]]
+family = "sinclair"
+option = "rom_disk_interface"
+label = "Didaktik D40/D80 MDOS 1 ROM"
+region = "disk_interface=didaktik"
+role = "preferred"
+name = "mdos10.bin"
+md5 = "f06dc6fc3726d00e3141124515d8fc4d"
+sha1 = "308c4b5daf6bb1f05c68a447129d723da423326e"
+sha256 = "6930b6508398c356f2f19563c63fcc9bf5f67a08059b60fbc64e9ac128dd557e"
+crc32 = "e6b70939"
+status = "tested"
+retrobios = ""
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+size = 16384
+
+[[file]]
+family = "sinclair"
+option = "rom_interface1"
+label = "ZX Interface 1 ROM"
+region = "interface1=true"
+role = "preferred"
+name = "if1-2.rom"
+md5 = "31b704ae925305e74f50699271fddd9a"
+sha1 = "5cfb6bca4177c45fefd571734576b55e3a127c08"
+sha256 = "ad392df2bd366a3412f186240a40dd6fd2750c96a1779ffae77cf10aa1faf7ee"
+crc32 = "bb66dd1e"
+status = "tested"
+retrobios = ""
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+size = 8192
+
+[[file]]
+family = "sinclair"
+option = "rom_interface1"
+label = "ZX Interface 1 ROM"
+region = "interface1=true"
+role = "alternate"
+name = "if1-1.rom"
+md5 = "5c11c61a2dd2ca4bf39328d9ff42d289"
+sha1 = "4ffd9ed9c00cdc6f92ce69fdd8b618ef1203f48e"
+sha256 = "6bb2eb282723e539f627a33002c2c31b633b4d3b712755f28696f0c4e49470f2"
+crc32 = "e72a12ae"
+status = "tested"
+retrobios = ""
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+size = 8192
+
+[[file]]
+family = "sinclair"
+option = "rom_multiface"
+label = "Multiface 1 ROM"
+region = "multiface=1"
+role = "preferred"
+name = "mf1.rom"
+md5 = "ad539b4d026dd53a8442505f51441dfc"
+sha1 = "ba28754a3cc31a4ca579829ed4310c313409cf5d"
+sha256 = "865bd40de41daaf6d18f1869e176fb257ac4bf6c4c76a292d323528affbb8dac"
+crc32 = "4b31a971"
+status = "tested"
+retrobios = ""
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+size = 8192
+
+[[file]]
+family = "sinclair"
+option = "rom_multiface"
+label = "Multiface 128 ROM"
+region = "multiface=128"
+role = "preferred"
+name = "mf128.rom"
+md5 = "c420ef03f6e0c477d9474efe3441a556"
+sha1 = "f03f4ecbcf4a654f4775d16bda0d4cc47f884379"
+sha256 = "28fd3d73de0ecbdec41a06d1f9d6b0ef2f31afccfe36fa9d10d9f3af1f9e88d8"
+crc32 = "f473991e"
+status = "tested"
+retrobios = ""
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+size = 8192
+
+[[file]]
+family = "sinclair"
+option = "rom_multiface"
+label = "Multiface 3 ROM"
+region = "multiface=3"
+role = "preferred"
+name = "mf3_50_13.rom"
+md5 = "afe2218c3a6a43f1854fe824424d4167"
+sha1 = "5d74d2e2e5a537639da92ff120f8a6d86f474495"
+sha256 = "34f65a3b249eaacc68ecc63a4f663ee144c8b93c38e4528689df32378872a3eb"
+crc32 = "2d594640"
+status = "tested"
+retrobios = ""
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+size = 8192
+
+[[file]]
+family = "sinclair"
+option = "rom_div"
+label = "ESXDOS 0.8.5 for the DivIDE"
+region = "div_interface=divide"
+role = "preferred"
+name = "esxide085.rom"
+md5 = "1487cce65dd8eb75302636a9e3ec4fbb"
+sha1 = "178bae9e9209c43282e12c09884562e4ddf07e68"
+sha256 = "3994268a7a901a8fdbec3d301d13e99175b3ac30680174b495847c14781fa6b3"
+crc32 = "531b6b83"
+status = "tested"
+retrobios = ""
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+size = 8192
+
+[[file]]
+family = "sinclair"
+option = "rom_div"
+label = "ESXDOS 0.8.5 for the DivMMC"
+region = "div_interface=divmmc"
+role = "preferred"
+name = "esxmmc085.rom"
+md5 = "d58a3f24f40cd3f5a897faf40610a740"
+sha1 = "aa4c31dc9b08d80d0107b580d5a9216d23214776"
+sha256 = "71022dd27f4628bd5b2c3bdbea4c52e0b0830d636572beb8a98eef1f2e7c48ec"
+crc32 = "40857a84"
+status = "tested"
+retrobios = ""
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+size = 8192
+
+[[file]]
+family = "sinclair"
+option = "rom_uspeech"
+label = "Currah uSpeech ROM"
+region = "uspeech=true"
+role = "preferred"
+name = "currah.rom"
+md5 = "052f6af718337e35e76693723e1d73e3"
+sha1 = "90dbba5afbf07949df9cbdcb0a8ec0b106340422"
+sha256 = "26d6d54f85925b1bf53121ba49fe99feac494d8189e98c08e377198e081db387"
+crc32 = "ce7cf52e"
+status = "tested"
+retrobios = ""
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+size = 2048
+
+[[file]]
+family = "sinclair"
+option = "rom_sp0256"
+label = "SP0256A-AL2 speech ROM"
+region = "uspeech=true"
+role = "preferred"
+name = "sp0256a-al2.bin"
+md5 = "c6fe422a12d834b34c54956782ec5f81"
+sha1 = "e60fcb5fa16ff3f3b69d36c7a6e955744d3feafc"
+sha256 = "98c280fd082169c54081e503dfe7d7d9a6fd46d4ffcc973e199ea0e1d9bc1ac9"
+crc32 = "b504ac15"
+status = "tested"
+retrobios = ""
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+size = 2048
 
 [[file]]
 family = "amstrad"
@@ -732,7 +1068,7 @@ md5 = "693255fbec212bde1d0054a94d6ffb28"
 sha1 = "c03ae6379c88b31303dd6ebe63087054f716cba0"
 sha256 = "8fbbf8b44fc3e34281eaf8cda5265510e9af9ccda0e3e409111648060d244cfc"
 crc32 = "198c29f9"
-status = "accepted"
+status = "tested"
 retrobios = ""
 machines = ["atari-st", "atari-mega-st"]
 size = 196608
@@ -1340,9 +1676,9 @@ md5 = "dc10d7bdd1b6f450773dfb558477c230"
 sha1 = "c5839f5cb98a7a8947065c3ed2f14f5f42e334a1"
 sha256 = "d0b70e8a1772614b897f92c33cb299bed3fc8e3de488fc12f67f97fc2486eb79"
 crc32 = "c3bdb240"
-status = "accepted"
+status = "tested"
 retrobios = "bios/Commodore/Amiga/amiga-os-204.rom"
-machines = ["amiga-500", "amiga-500plus"]
+machines = ["amiga-500"]
 size = 524288
 
 [[file]]
@@ -1360,6 +1696,22 @@ status = "accepted"
 retrobios = "bios/Commodore/Amiga/amiga-os-120.rom"
 machines = ["amiga-500"]
 size = 262144
+
+[[file]]
+family = "amiga"
+option = "rom_kickstart"
+label = "Kickstart 2.04 (37.175, A500 Plus, 512 KiB)"
+region = "any"
+role = "preferred"
+name = "amiga-os-204.rom"
+md5 = "dc10d7bdd1b6f450773dfb558477c230"
+sha1 = "c5839f5cb98a7a8947065c3ed2f14f5f42e334a1"
+sha256 = "d0b70e8a1772614b897f92c33cb299bed3fc8e3de488fc12f67f97fc2486eb79"
+crc32 = "c3bdb240"
+status = "tested"
+retrobios = "bios/Commodore/Amiga/amiga-os-204.rom"
+machines = ["amiga-500plus"]
+size = 524288
 
 [[file]]
 family = "amiga"

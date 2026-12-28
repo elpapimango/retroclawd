@@ -706,7 +706,7 @@ struct CommonArgs {
     /// Load a snapshot file, replacing this machine's registers and memory
     /// outright instead of booting the ROM. Format is picked by file
     /// extension and must match the selected machine: `.z80`/`.sna`/`.szx`
-    /// for zx-spectrum, `.p`/`.p81`/`.81` for zx81. Mutually exclusive with
+    /// for zx-spectrum, `.p`/`.p81`/`.81` for zx81, `.o`/`.80` for zx80. Mutually exclusive with
     /// a standalone program (a snapshot fully replaces machine state; a
     /// program is poked into a running boot).
     #[arg(value_name = "FILE", long, conflicts_with = "load_state")]
@@ -3814,10 +3814,10 @@ fn tape_save_policy(args: &CommonArgs) -> Result<Option<adapter_bridge::TapeExit
         .to_lowercase();
     if !matches!(
         format.as_str(),
-        "cdt" | "tzx" | "voc" | "tap" | "p" | "81" | "p81"
+        "cdt" | "tzx" | "voc" | "tap" | "p" | "81" | "p81" | "o" | "80"
     ) {
         return Err(format!(
-            "--tape-save {path}: the extension must be .cdt, .tzx or .voc (CPC), .tap (C64) or .p, .81 or .p81 (ZX81)"
+            "--tape-save {path}: the extension must be .cdt, .tzx or .voc (CPC), .tap (C64), .p, .81 or .p81 (ZX81) or .o or .80 (ZX80)"
         ));
     }
     Ok(Some(adapter_bridge::TapeExitPolicy {
@@ -4224,6 +4224,7 @@ mod tests {
             ("sega-sc-3000", vec![Cartridge]),
             ("sinclair-zx-spectrum", vec![Snapshot, Tape, Program, Disk]),
             ("sinclair-zx81", vec![Snapshot, Tape]),
+            ("sinclair-zx80", vec![Snapshot, Tape]),
         ];
         let Ok(report) = adapter_bridge::startup_report() else {
             return;

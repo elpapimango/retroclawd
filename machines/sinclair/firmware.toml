@@ -24,6 +24,12 @@ sha1 = [
 ]
 
 [[rom]]
+machines = ["sinclair-zx80"]
+option = "rom"
+label = "ZX80 ROM"
+sha1 = ["b6769a3197c77009e0933e038c15b43cf4c98c7a"]
+
+[[rom]]
 machines = ["sinclair-zx-spectrum"]
 option = "rom"
 label = "ZX Spectrum 48K ROM"

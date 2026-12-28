@@ -13,7 +13,7 @@ use adapter_api::{
 #[cfg(feature = "debug")]
 use adapter_api::{RegisterField, RegisterSnapshot};
 use machine::{AUDIO_SAMPLE_RATE, Machine, Region};
-use zx81::{Zx81, Zx81Key};
+use zx81::{Display, Model, Zx81, Zx81Key};
 
 const ADAPTER_ID: &str = "retroclawd.zx81.machine";
 
@@ -56,6 +56,7 @@ struct AdapterState {
 
 struct InstanceRecord {
     machine: Zx81,
+    model: Model,
     #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     region: String,
     #[cfg_attr(not(feature = "debug"), allow(dead_code))]
@@ -92,10 +93,27 @@ fn state() -> &'static Mutex<AdapterState> {
     STATE.get_or_init(|| Mutex::new(AdapterState::new()))
 }
 
-fn machine_profile() -> MachineProfile {
+const MACHINES: [(&str, Model); 2] = [
+    ("sinclair-zx81", Model::Zx81),
+    ("sinclair-zx80", Model::Zx80),
+];
+
+/// The name of a machine in messages.
+fn model_name(model: Model) -> &'static str {
+    match model {
+        Model::Zx80 => "zx80",
+        Model::Zx81 => "zx81",
+    }
+}
+
+fn machine_profile(machine_id: &str, model: Model) -> MachineProfile {
+    let (rom, ram_choices) = match model {
+        Model::Zx80 => ("4K ZX80 ROM image", &zx81::ZX80_RAM_KB_CHOICES[..]),
+        Model::Zx81 => ("8K ZX81 ROM image", &zx81::RAM_KB_CHOICES[..]),
+    };
     MachineProfile {
-        machine_id: "sinclair-zx81".to_string(),
-        display_name: "Sinclair ZX81 (adapter)".to_string(),
+        machine_id: machine_id.to_string(),
+        display_name: format!("Sinclair {} (adapter)", model_name(model).to_uppercase()),
         cpu_family: CpuFamily::Z80,
         default_region: Some("pal".to_string()),
         contract_version: MACHINE_PROFILE_CONTRACT_VERSION,
@@ -115,14 +133,14 @@ fn machine_profile() -> MachineProfile {
                 kind: MachineOptionKind::File,
                 default: None,
                 required: true,
-                description: "8K ZX81 ROM image".to_string(),
+                description: rom.to_string(),
             },
             MachineOptionInfo {
                 key: "ram_kb".to_string(),
                 flag: "ram-kb".to_string(),
                 short: None,
                 kind: MachineOptionKind::Enum {
-                    choices: zx81::RAM_KB_CHOICES
+                    choices: ram_choices
                         .iter()
                         .map(|kb| kb.to_string())
                         .collect(),
@@ -132,6 +150,18 @@ fn machine_profile() -> MachineProfile {
                 description:
                     "RAM installed, in K: the on-board 1K, a 2K upgrade, or a 16K/32K/48K/56K pack"
                         .to_string(),
+            },
+            MachineOptionInfo {
+                key: "display".to_string(),
+                flag: "display".to_string(),
+                short: None,
+                kind: MachineOptionKind::Enum {
+                    choices: vec!["beam".to_string(), "memory".to_string()],
+                },
+                default: Some(adapter_api::DebugValue::Text("beam".to_string())),
+                required: false,
+                description: "How the picture is made: beam draws what the program sends to the television (hi-res and mid-frame tricks; blank while it computes in FAST), memory always decodes the display file"
+                    .to_string(),
             },
             MachineOptionInfo {
                 key: "fast_tape_load".to_string(),
@@ -144,11 +174,15 @@ fn machine_profile() -> MachineProfile {
                     .to_string(),
             },
         ],
-        key_names: key_names(),
+        key_names: key_names(model),
         cpus: Vec::new(),
         axis_names: Vec::new(),
-        // the ROM takes a key pressed again within 5 frames of its release for the same press
-        typing_ms: Some(120),
+        // the ROMs take a key pressed again within 5 frames of its release for the same press, and the ZX80 makes no frames
+        // while it handles one
+        typing_ms: Some(match model {
+            Model::Zx80 => 200,
+            Model::Zx81 => 120,
+        }),
     }
 }
 
@@ -169,28 +203,42 @@ fn blob<'a>(roms: &'a [BinaryBlob], key: &str) -> Option<&'a [u8]> {
 }
 
 fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, String> {
-    if !req.machine_id.eq_ignore_ascii_case("sinclair-zx81") {
-        return Err(format!(
-            "unsupported machine id \"{}\" (adapter supports only zx81)",
-            req.machine_id
-        ));
-    }
+    let (machine_id, model) = MACHINES
+        .into_iter()
+        .find(|(id, _)| req.machine_id.eq_ignore_ascii_case(id))
+        .ok_or_else(|| {
+            format!(
+                "unsupported machine id \"{}\" (adapter supports only the zx80 and zx81)",
+                req.machine_id
+            )
+        })?;
 
     let rom =
         blob(&req.roms, "rom").ok_or_else(|| "missing required binary blob: rom".to_string())?;
-    if rom.len() != zx81::ROM_SIZE {
+    let rom_size = match model {
+        Model::Zx80 => zx81::ZX80_ROM_SIZE,
+        Model::Zx81 => zx81::ROM_SIZE,
+    };
+    if rom.len() != rom_size {
         return Err(format!(
-            "rom blob has wrong size: expected {} bytes, got {}",
-            zx81::ROM_SIZE,
+            "rom blob has wrong size: expected {rom_size} bytes, got {}",
             rom.len()
         ));
     }
 
     let mut ram_kb = 1usize;
     let mut fast_tape_load = false;
+    let mut display = Display::Beam;
     for option in &req.options {
         match (option.key.as_str(), &option.value) {
             ("fast_tape_load", adapter_api::DebugValue::Bool(on)) => fast_tape_load = *on,
+            ("display", adapter_api::DebugValue::Text(name)) => {
+                display = match name.as_str() {
+                    "beam" => Display::Beam,
+                    "memory" => Display::Memory,
+                    other => return Err(format!("unsupported display \"{other}\"")),
+                }
+            }
             ("ram_kb", adapter_api::DebugValue::Text(kb)) => {
                 ram_kb = kb.parse().map_err(|_| {
                     format!("option \"ram_kb\" must be a number of K, got \"{kb}\"")
@@ -198,7 +246,8 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
             }
             (key, _) => {
                 return Err(format!(
-                    "unsupported machine-create option \"{key}\" for zx81 adapter"
+                    "unsupported machine-create option \"{key}\" for the {} adapter",
+                    model_name(model)
                 ));
             }
         }
@@ -209,13 +258,18 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         .lock()
         .map_err(|_| "adapter state mutex poisoned".to_string())?;
     let instance = state.allocate_instance();
-    let mut machine = Zx81::with_ram_kb(rom.to_vec(), region, ram_kb)?;
+    let mut machine = match model {
+        Model::Zx80 => Zx81::zx80(rom.to_vec(), region, ram_kb),
+        Model::Zx81 => Zx81::with_ram_kb(rom.to_vec(), region, ram_kb),
+    }?;
+    machine.set_display(display);
     machine.set_fast_tape_load(fast_tape_load);
     let frame_rate = exact_frame_rate(&machine);
     state.instances.insert(
         instance,
         InstanceRecord {
             machine,
+            model,
             region: region_name(region).to_string(),
             paused: false,
             breakpoints: Vec::new(),
@@ -225,8 +279,8 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     Ok(MachineCreateResponse {
         instance,
         metadata: MachineMetadata {
-            machine_id: "sinclair-zx81".to_string(),
-            model: Some("zx81".to_string()),
+            machine_id: machine_id.to_string(),
+            model: Some(model_name(model).to_string()),
             region: Some(region_name(region).to_string()),
             notes: vec!["external machine adapter v1".to_string()],
             bitmap_palette: bitmap_palette(),
@@ -322,6 +376,12 @@ fn handle_machine_command(
         MachineCommand::SaveState => Ok(MachineResponse::StateBlob(record.machine.save_state())),
         MachineCommand::SaveSnapshot { extension } => match extension.to_ascii_lowercase().as_str()
         {
+            "o" | "80" if record.model == Model::Zx80 => {
+                Ok(MachineResponse::SnapshotBlob(record.machine.save_o()?))
+            }
+            other if record.model == Model::Zx80 => Err(format!(
+                "unsupported snapshot save extension \".{other}\" for the zx80 (expected .o or .80)"
+            )),
             "p" | "81" => {
                 let snapshot = record.machine.save_p_snapshot()?;
                 Ok(MachineResponse::SnapshotBlob(zx81_snapshot::write_p(
@@ -355,6 +415,13 @@ fn handle_machine_command(
                 // A `.p` / `.81` played as the cassette signal `LOAD` reads; a `.p81` brings its own name, a
                 // nameless file gets the file's name (letters and digits) -- `LOAD ""` takes any.
                 let (tape_name, data) = match snapshot_extension(name.as_deref()).as_str() {
+                    // A ZX80's file has no name on the tape.
+                    "o" | "80" if record.model == Model::Zx80 => {
+                        (Vec::new(), parse_o(&bytes)?.data)
+                    }
+                    "p" | "81" | "p81" if record.model == Model::Zx80 => {
+                        return Err(ZX81_FILE.to_string());
+                    }
                     "p" | "81" => (
                         zx81::tape::name_from_stem(&file_stem(name.as_deref())),
                         bytes.clone(),
@@ -373,7 +440,7 @@ fn handle_machine_command(
                             .load_tape(pulse_tape_for_zx81(&extension, &bytes)?);
                         return Ok(MachineResponse::Ack);
                     }
-                    "o" => return Err(zx80_refusal(&bytes)),
+                    "o" | "80" => return Err(zx80_refusal(&bytes)),
                     other => {
                         return Err(format!(
                             "unsupported tape file for zx81 adapter: .{other} (expected .p, .81, .p81, .tzx, .pzx, .csw, .voc or .wav)"
@@ -391,6 +458,11 @@ fn handle_machine_command(
             }
             let extension = snapshot_extension(name.as_deref());
             match extension.as_str() {
+                "o" | "80" if record.model == Model::Zx80 => {
+                    record.machine.load_o(&parse_o(&bytes)?)?;
+                    Ok(MachineResponse::Ack)
+                }
+                "p" | "81" | "p81" if record.model == Model::Zx80 => Err(ZX81_FILE.to_string()),
                 "p" | "81" => {
                     record
                         .machine
@@ -402,7 +474,7 @@ fn handle_machine_command(
                     record.machine.load_p_snapshot(snapshot);
                     Ok(MachineResponse::Ack)
                 }
-                "o" => Err(zx80_refusal(&bytes)),
+                "o" | "80" => Err(zx80_refusal(&bytes)),
                 other => Err(format!(
                     "unsupported snapshot extension for zx81 adapter: .{other} (expected .p, .p81, or .81)"
                 )),
@@ -423,6 +495,12 @@ fn handle_machine_command(
                 return Ok(MachineResponse::TapeImage(None));
             };
             let image = match format.to_ascii_lowercase().as_str() {
+                "o" | "80" if record.model == Model::Zx80 => file.data,
+                other if record.model == Model::Zx80 => {
+                    return Err(format!(
+                        "unsupported tape format \"{other}\" for the zx80 (expected o or 80)"
+                    ));
+                }
                 "p" | "81" => file.data,
                 "p81" => zx81_snapshot::write_p81(&zx81_snapshot::Snapshot {
                     program_name_raw: Some(file.name),
@@ -453,7 +531,7 @@ fn handle_machine_command(
         }
         MachineCommand::KeyEvent { key, pressed } => {
             // A combo is Shift plus a key, pressed and released together (`Plus` is Shift+K).
-            let keys: Vec<Zx81Key> = match zx81_combo_from_name(&key) {
+            let keys: Vec<Zx81Key> = match zx81_combo_from_name(record.model, &key) {
                 Some(base) => vec![Zx81Key::Shift, base],
                 None => zx81_key_from_name(&key).into_iter().collect(),
             };
@@ -543,18 +621,17 @@ fn file_stem(name: Option<&str>) -> String {
         .unwrap_or_default()
 }
 
-/// Why a ZX80 `.o` program cannot be loaded here: it is a valid file for a machine this adapter does not emulate (the ZX80 has its own
-/// 4K ROM and starts at `0x4000`, and the ZX81 ROM cannot run its tokens), or not one at all.
+const ZX81_FILE: &str = "this is a ZX81 program: run it on sinclair-zx81";
+
+fn parse_o(bytes: &[u8]) -> Result<zx81_snapshot::Zx80Program, String> {
+    zx81_snapshot::parse_o(bytes).map_err(|e| e.to_string())
+}
+
+/// Why a ZX80 `.o` program cannot run on the ZX81: its ROM does not know the ZX80's tokens or its memory layout.
 fn zx80_refusal(bytes: &[u8]) -> String {
-    match zx81_snapshot::parse_o(bytes) {
-        Ok(program) => format!(
-            "this is a ZX80 program (.o: {} bytes from 0x4000 up to E_LINE {:#06x}), and the zx81 adapter emulates no ZX80: its ROM cannot run the ZX80's program format",
-            program.data.len(),
-            program.e_line()
-        ),
-        Err(error) => {
-            format!("not a ZX80 .o file ({error}), and the zx81 adapter emulates no ZX80")
-        }
+    match parse_o(bytes) {
+        Ok(_) => "this is a ZX80 program: run it on sinclair-zx80".to_string(),
+        Err(error) => format!("not a ZX80 .o file ({error})"),
     }
 }
 
@@ -569,12 +646,12 @@ fn snapshot_extension(name: Option<&str>) -> String {
 
 /// Every key name this machine's `KeyEvent` accepts -- built from the same
 /// tables the event handler looks names up in, so the list cannot drift.
-fn key_names() -> Vec<adapter_api::MachineKeyInfo> {
+fn key_names(model: Model) -> Vec<adapter_api::MachineKeyInfo> {
     let mut infos = adapter_api::key_infos(
         zx81_key_table()
             .iter()
             .map(|(name, _)| *name)
-            .chain(zx81_combo_table().iter().map(|(name, _)| *name)),
+            .chain(zx81_combo_table(model).iter().map(|(name, _)| *name)),
     );
     adapter_api::set_key_chars(&mut infos, ZX81_CHARS);
     infos
@@ -606,8 +683,30 @@ const ZX81_CHARS: &[(&str, &str)] = &[
 /// The keys that are Shift plus another key, with the symbol each types. The pairs are read from the ZX81 ROM's own
 /// shifted key table (0x00A5): Shift+Z `:`, X `;`, C `?`, V `/`, P `"`, O `)`, I `(`, U `$`, L `=`, K `+`, J `-`,
 /// `.` `,`, M `>`, N `<`, B `*`, Space `£`.
-fn zx81_combo_table() -> &'static [(&'static str, Zx81Key)] {
+///
+/// The ZX80 has `"` on Y and `*` on P (its keyboard as Martin Korth's ZX documentation gives it).
+fn zx81_combo_table(model: Model) -> &'static [(&'static str, Zx81Key)] {
     use Zx81Key::*;
+    if model == Model::Zx80 {
+        return &[
+            ("Colon", Z),
+            ("Semicolon", X),
+            ("Question", C),
+            ("Slash", V),
+            ("DoubleQuote", Y),
+            ("RightParen", O),
+            ("LeftParen", I),
+            ("Dollar", U),
+            ("Equals", L),
+            ("Plus", K),
+            ("Minus", J),
+            ("Comma", Dot),
+            ("GreaterThan", M),
+            ("LessThan", N),
+            ("Asterisk", P),
+            ("Pound", Space),
+        ];
+    }
     &[
         ("Colon", Z),
         ("Semicolon", X),
@@ -628,8 +727,8 @@ fn zx81_combo_table() -> &'static [(&'static str, Zx81Key)] {
     ]
 }
 
-fn zx81_combo_from_name(name: &str) -> Option<Zx81Key> {
-    zx81_combo_table()
+fn zx81_combo_from_name(model: Model, name: &str) -> Option<Zx81Key> {
+    zx81_combo_table(model)
         .iter()
         .find(|(candidate, _)| *candidate == name)
         .map(|(_, value)| *value)
@@ -879,7 +978,9 @@ fn handle_instance_call(
 fn adapter_list_profiles(_request: ListProfilesRequest) -> Result<ListProfilesResponse, String> {
     adapter_api::guard::guarded_call("list_profiles", || {
         Ok(ListProfilesResponse {
-            profiles: vec![machine_profile()],
+            profiles: MACHINES
+                .map(|(id, model)| machine_profile(id, model))
+                .to_vec(),
         })
     })
 }
@@ -1013,7 +1114,7 @@ mod tests {
     }
     #[test]
     fn key_names_list_everything_the_key_event_path_accepts() {
-        let names = key_names();
+        let names = key_names(Model::Zx81);
         let listed: Vec<&str> = names.iter().map(|k| k.name.as_str()).collect();
         for expected in ["KeyA", "Digit0", "Space", "Enter", "ShiftLeft", "ArrowUp"] {
             assert!(
@@ -1048,17 +1149,17 @@ mod tests {
             ("Equals", Zx81Key::L),
             ("Comma", Zx81Key::Dot),
         ] {
-            assert_eq!(zx81_combo_from_name(name), Some(key), "{name}");
+            assert_eq!(zx81_combo_from_name(Model::Zx81, name), Some(key), "{name}");
         }
         assert_eq!(
-            zx81_combo_from_name("Period"),
+            zx81_combo_from_name(Model::Zx81, "Period"),
             None,
             "Period is a key, not a combo"
         );
         // Every combo and every typed character is a listed key, each character belongs to one key, and the
         // characters type what their names say.
-        let names = key_names();
-        for (name, _) in zx81_combo_table() {
+        let names = key_names(Model::Zx81);
+        for (name, _) in zx81_combo_table(Model::Zx81) {
             assert!(names.iter().any(|k| k.name == *name), "{name}");
         }
         let mut typed = std::collections::HashSet::new();
@@ -1105,7 +1206,7 @@ mod tests {
         let bytes = payload(result);
         let response: adapter_api::ListProfilesResponse =
             adapter_api::decode_message(&bytes).expect("decode response");
-        assert_eq!(response.profiles.len(), 1);
+        assert_eq!(response.profiles.len(), 2);
         assert_eq!(response.profiles[0].machine_id, "sinclair-zx81");
     }
 
@@ -1174,7 +1275,7 @@ mod tests {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../firmware.toml");
         let text = std::fs::read_to_string(path).expect("the adapter's firmware.toml");
         let manifest: toml::Value = text.parse().expect("firmware.toml is valid TOML");
-        let profiles = [machine_profile()];
+        let profiles = MACHINES.map(|(id, model)| machine_profile(id, model));
         let mut checked = 0;
         for entry in manifest["rom"].as_array().expect("[[rom]] entries") {
             let option = entry["option"].as_str().expect("option = \"..\"");
@@ -1255,7 +1356,7 @@ mod tests {
         o[0x0A..0x0C].copy_from_slice(&0x4030u16.to_le_bytes());
         let message = zx80_refusal(&o);
         assert!(
-            message.contains("ZX80 program") && message.contains("0x4030"),
+            message.contains("ZX80 program") && message.contains("sinclair-zx80"),
             "{message}"
         );
         assert!(zx80_refusal(&[1, 2, 3]).contains("not a ZX80 .o file"));

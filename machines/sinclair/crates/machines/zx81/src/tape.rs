@@ -110,9 +110,10 @@ const SAME_BIT_GAP: u64 = 2_600;
 const SAME_FILE_GAP: u64 = 9_000;
 
 /// Reads the first complete file out of the MIC output's edges (`(cycle, level)` at each change). Noise is skipped:
+/// `named` files are the ZX81's; a ZX80's has no name and starts at 4000h. Skipped too:
 /// the display's one-pulse retrace signal and anything that is not 4 or 9 pulses long.
 #[must_use]
-pub fn decode(edges: &[(u64, bool)]) -> Option<Recorded> {
+pub fn decode(edges: &[(u64, bool)], named: bool) -> Option<Recorded> {
     // Rising edges, grouped into bursts.
     let rising: Vec<u64> = edges.iter().filter(|e| e.1).map(|e| e.0).collect();
     // (time of the first pulse, time of the last, pulses)
@@ -131,7 +132,7 @@ pub fn decode(edges: &[(u64, bool)]) -> Option<Recorded> {
     let mut result = None;
     let mut finish = |run: &mut Vec<(u64, u64, bool)>| {
         if result.is_none() {
-            result = parse(&run.iter().map(|b| b.2).collect::<Vec<_>>());
+            result = parse(&run.iter().map(|b| b.2).collect::<Vec<_>>(), named);
         }
         run.clear();
     };
@@ -151,19 +152,24 @@ pub fn decode(edges: &[(u64, bool)]) -> Option<Recorded> {
     result
 }
 
-fn parse(bits: &[bool]) -> Option<Recorded> {
+fn parse(bits: &[bool], named: bool) -> Option<Recorded> {
     let bytes: Vec<u8> = bits
         .as_chunks::<8>()
         .0
         .iter()
         .map(|c| c.iter().fold(0u8, |acc, &b| acc << 1 | u8::from(b)))
         .collect();
-    let name_end = bytes.iter().take(MAX_NAME).position(|b| b & 0x80 != 0)?;
-    let data = &bytes[name_end + 1..];
-    let e_line = u16::from_le_bytes([*data.get(E_LINE_OFFSET)?, *data.get(E_LINE_OFFSET + 1)?]);
-    let len = usize::from(e_line.checked_sub(FILE_START)?);
+    let (name, start, e_line) = if named {
+        let end = bytes.iter().take(MAX_NAME).position(|b| b & 0x80 != 0)?;
+        (&bytes[..=end], FILE_START, E_LINE_OFFSET)
+    } else {
+        (&bytes[..0], 0x4000, 10)
+    };
+    let data = &bytes[name.len()..];
+    let e_line = u16::from_le_bytes([*data.get(e_line)?, *data.get(e_line + 1)?]);
+    let len = usize::from(e_line.checked_sub(start)?);
     Some(Recorded {
-        name: bytes[..=name_end].to_vec(),
+        name: name.to_vec(),
         data: data.get(..len)?.to_vec(),
     })
 }
@@ -252,7 +258,7 @@ mod tests {
         let data = file(40);
         let name = name_from_stem("demo");
         let edges = edges_of(&pulses_of(&name, &data));
-        let got = decode(&edges).unwrap();
+        let got = decode(&edges, true).unwrap();
         assert_eq!(got.name, name);
         assert_eq!(got.data, data);
     }
@@ -282,7 +288,7 @@ mod tests {
             cycles: 65_000,
             level: false,
         });
-        let got = decode(&edges_of(&pulses)).unwrap();
+        let got = decode(&edges_of(&pulses), true).unwrap();
         assert_eq!(got.data, data);
     }
 
@@ -292,7 +298,7 @@ mod tests {
         let name = name_from_stem("demo");
         let mut pulses = pulses_of(&name, &data);
         pulses.truncate(pulses.len() / 2);
-        assert_eq!(decode(&edges_of(&pulses)), None);
-        assert_eq!(decode(&[]), None);
+        assert_eq!(decode(&edges_of(&pulses), true), None);
+        assert_eq!(decode(&[], true), None);
     }
 }
