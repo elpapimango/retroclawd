@@ -52,6 +52,7 @@ pub const MACHINE_ALIASES: &[(&str, &str)] = &[
     ("sg", "sega-sg-1000"),
     ("sc3000", "sega-sc-3000"),
     ("sc", "sega-sc-3000"),
+    ("mvs", "snk-neo-geo-mvs"),
     ("spectrum", "sinclair-zx-spectrum"),
     ("spectrum128", "sinclair-zx-spectrum-128"),
     ("spectrum-2a3", "sinclair-zx-spectrum-2a3"),

@@ -42,7 +42,7 @@ Layout (every directory is a workspace member crate or holds them):
 | `machines/amstrad` | CPC464/664/6128, CPC+ / GX4000, `.cpr` cartridges, SNA snapshots, i8255 |
 | `machines/commodore` | VIC-20/VIC-I; C64, C128, 1541/1570/1571/1581, VIC-II, SID, CIAs, VIA, WD1770, VDC, CBM disk formats |
 | `machines/atari` | Atari ST/STF/STFM/Mega ST/STE (`atari-st`) and the 8-bit Atari 800/XL/XE/130XE (`atari-8bit`) |
-| `machines/snk` | SNK Neo Geo (`neogeo`) |
+| `machines/snk` | SNK Neo Geo (`neogeo`): the ids `snk-neo-geo` (console) and `snk-neo-geo-mvs` (arcade, the one `rcda` has) run the same MVS board |
 | `machines/sega` | Sega Mega Drive / Genesis, Mega-CD, 32X, Master System and Game Gear (`sms-vdp`, `sms`, `sms-adapter`) |
 | `machines/sharp` | Sharp X68000 and X68030 (`x68000`), its chips and floppy formats |
 | `machines/nec` | NEC PC Engine / TurboGrafx-16 (HuCards): `huc6270`, `huc6260`, `huc6280-psg`, `pce-card`, `pcengine`; the HuC6280 core is `shared/crates/core/huc6280` |

@@ -120,7 +120,7 @@ cpc6128 --rom machines/amstrad/roms/cpc/cpc6128.rom`), the same convention `git`
 for their own leading subcommand-like argument. Machine ids are the machines linked into the
 program (`rcd -lm` prints the list): `sinclair-zx80`, `sinclair-zx81`, `sinclair-zx-spectrum`, `sinclair-zx-spectrum-128`, `sinclair-zx-spectrum-2a3`, `amstrad-cpc464`,
 `amstrad-cpc664`, `amstrad-cpc6128`, `amstrad-cpc464plus`, `amstrad-cpc6128plus`, `amstrad-gx4000`, `commodore-c64`, `commodore-c128`, `commodore-vic20`, `atari-800`, `atari-800xl`,
-`atari-65xe`, `atari-130xe`, `amiga-500`, `amiga-500plus`, `amiga-1200`, `amiga-cd32`, `atari-st`, `atari-mega-st`, `atari-ste`, `sharp-x68000`, `sharp-x68030`, `sega-genesis`, `sega-cd`, `sega-32x`, `snk-neo-geo`, `nec-pc-engine`,
+`atari-65xe`, `atari-130xe`, `amiga-500`, `amiga-500plus`, `amiga-1200`, `amiga-cd32`, `atari-st`, `atari-mega-st`, `atari-ste`, `sharp-x68000`, `sharp-x68030`, `sega-genesis`, `sega-cd`, `sega-32x`, `snk-neo-geo`, `snk-neo-geo-mvs` (the arcade board), `nec-pc-engine`,
 `nec-pc-engine-cd`, `nintendo-nes`, `nintendo-snes`. Ids start with the maker, and every machine also answers to short names: `genesis`, `sms`, `gg`, `c64`, `nes`, `snes`, `pce`, `a1200`, `st` and so on (any letter case; `rcd -lm` shows them beside each id). The machine (and every other setting)
 can also come entirely from `--game-config`/`retroclawd.toml` -- see
 **Machine-specific options** below -- so `rcd amstrad-cpc6128 --disk
@@ -761,11 +761,11 @@ recording, and saving a snapshot as `.rzx` ends it. By default F1 is `InterfaceB
   `--fast-tape-load` makes `LOAD` store the file at once after the ROM has matched its name from the real signal (a 16K
   program is otherwise minutes of tape). A machine with a 16K or larger pack (`--ram-kb 16`) takes about 2.4 s to reach its prompt.
 - `mouse = "1351-port1"` (or `1351-port2`, `paddle-port1`, `paddle-port2`) in `[machines.commodore-c64]` turns the host mouse into a 1351
-  or a paddle pair; keys `Paddle1AInc` etc. drive paddles from the keyboard or a pad.
+  or a paddle pair; keys `Paddle1AInc` etc. drive paddles from the keyboard or a pad. `mouse = "lightpen"` is a light pen, on the C128 too.
 - `--reu off|128|256|512` fits a Commodore REU (1700/1764/1750) on the expansion
   port (not together with a cartridge); programs reach it through `$DF00-$DF0A`
   and `$FF00`.
-- `--region ntsc` selects the NTSC machine (1.022727 MHz, 65x263 raster, 60 Hz);
+- `--region ntsc` selects the NTSC machine (1.022727 MHz, 65x263 raster, 60 Hz; `--vic-chip 6567r56a` the first chip's 64x262);
   pair it with the `-03` KERNAL (`kernal-901227-03.bin`), which detects the
   standard itself -- the older `-01` KERNAL does not.
 

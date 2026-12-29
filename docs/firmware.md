@@ -60,7 +60,7 @@ One file per machine and option, the preferred and tested one. Variants and regi
 | sega-32x | rom_bios_68k | 32X_G_BIOS.BIN | 256 | `dbebd76a448447cb6e524ac3cb0fd19fc065d944` |
 | sega-32x | rom_bios_master | 32X_M_BIOS.BIN | 2048 | `1e5b0b2441a4979b6966d942b20cc76c413b8c5e` |
 | sega-32x | rom_bios_slave | 32X_S_BIOS.BIN | 1024 | `4103668c1bbd66c5e24558e73d4f3f92061a109a` |
-| snk-neo-geo | rom_bios | neogeo.zip | 2438734 | `420194cc1171adb1920d2ff05e3b7b9ae2b73942` |
+| snk-neo-geo, snk-neo-geo-mvs | rom_bios | neogeo.zip | 2438734 | `420194cc1171adb1920d2ff05e3b7b9ae2b73942` |
 | nec-pc-engine-cd | rom_syscard | syscard3.pce | 262144 | `79f5ff55dd10187c7fd7b8daab0b3ffbd1f56a2c` |
 | nec-pc-engine-cd | rom_syscard | syscard3u.pce | 262144 | `d02611d99921986147c753df14c7349b31d71950` |
 | amiga-500 | rom_kickstart | Kickstart-v1.3-rev34.5-1987-Commodore-A500-A1000-A2000-CDTV.rom | 262144 | `891e9a547772fe0c6c19b610baf8bc4ea7fcb785` |
@@ -225,8 +225,8 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 
 | machines | option | file | region | role | size | SHA-1 | SHA-256 | status | RetroBIOS |
 |---|---|---|---|---|---|---|---|---|---|
-| snk-neo-geo | rom_bios | neogeo.zip | any | preferred | 2438734 | `420194cc1171adb1920d2ff05e3b7b9ae2b73942` | `7eb6e948f095d669f4bcdd22dbb58f6e3da4f3cca5ffe92ea42ebca8396cadac` | tested | Arcade/Arcade/.variants/neogeo.zip.9d7bbba3 |
-| snk-neo-geo | rom_bios | neogeo.zip | any | alternate | 1859335 | `deb62b0074b8cae4f162c257662136733cfc76ad` | `bf05cc848e403f8ae457bfe26faa8135cf4725cfff956fa030f5c0a00a26adcc` | tested | Arcade/Arcade/neogeo.zip |
+| snk-neo-geo, snk-neo-geo-mvs | rom_bios | neogeo.zip | any | preferred | 2438734 | `420194cc1171adb1920d2ff05e3b7b9ae2b73942` | `7eb6e948f095d669f4bcdd22dbb58f6e3da4f3cca5ffe92ea42ebca8396cadac` | tested | Arcade/Arcade/.variants/neogeo.zip.9d7bbba3 |
+| snk-neo-geo, snk-neo-geo-mvs | rom_bios | neogeo.zip | any | alternate | 1859335 | `deb62b0074b8cae4f162c257662136733cfc76ad` | `bf05cc848e403f8ae457bfe26faa8135cf4725cfff956fa030f5c0a00a26adcc` | tested | Arcade/Arcade/neogeo.zip |
 
 ## nec
 

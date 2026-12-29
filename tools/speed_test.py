@@ -44,6 +44,7 @@ CASES = {
     "sega-sg-1000": ["--rom", "software/roms/sms/Choplifter (SG-1000) [!].sg"],
     "sega-sc-3000": ["--rom", "software/roms/sms/Wonder Boy (SG-1000) [!].sg"],
     "snk-neo-geo": ["--rom", "romm:7017", "--backup-ram", "none"],
+    "snk-neo-geo-mvs": ["--rom", "romm:7017", "--backup-ram", "none"],
     "nec-pc-engine": ["--rom", "romm:7161"],
     "nec-pc-engine-cd": ["--disc", "romm:8782"],
 }

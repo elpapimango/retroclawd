@@ -532,6 +532,9 @@ fn load_backends(adapters: Vec<&'static dyn MachineAdapter>) -> Result<LoadedBac
 
         let mut machine_ids = Vec::new();
         for profile in response.profiles {
+            if !crate::adapters::offered(&profile.machine_id) {
+                continue;
+            }
             if let Some(warning) =
                 validate_profile_contract(&profile, &adapter_id, &adapter_version, &source)?
             {

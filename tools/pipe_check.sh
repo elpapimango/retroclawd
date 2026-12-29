@@ -38,7 +38,7 @@ args_for() {
     sega-game-gear) ARGS=(--rom romm:9656) ;;
     sega-sg-1000) ARGS=(--rom "$(ls software/roms/sms/*.sg 2>/dev/null | head -1)") ;;
     sega-sc-3000) ARGS=(--rom "$(ls software/roms/sms/*.sc 2>/dev/null | head -1)") ;;
-    snk-neo-geo) ARGS=(--firmware auto --rom romm:7017) ;;
+    snk-neo-geo|snk-neo-geo-mvs) ARGS=(--firmware auto --rom romm:7017) ;;
     arcade) ARGS=(--rom machines/arcade/software/1942.zip) ;;
     nec-pc-engine) ARGS=(--rom romm:7161) ;;
     nec-pc-engine-cd) ARGS=(--firmware auto --disc machines/nec/software/cd/sfz.chd) ;;

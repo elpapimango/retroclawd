@@ -1934,7 +1934,7 @@ sha256 = "7eb6e948f095d669f4bcdd22dbb58f6e3da4f3cca5ffe92ea42ebca8396cadac"
 crc32 = "047aad03"
 status = "tested"
 retrobios = "bios/Arcade/Arcade/.variants/neogeo.zip.9d7bbba3"
-machines = ["snk-neo-geo"]
+machines = ["snk-neo-geo", "snk-neo-geo-mvs"]
 size = 2438734
 
 [[file]]
@@ -1950,7 +1950,7 @@ sha256 = "bf05cc848e403f8ae457bfe26faa8135cf4725cfff956fa030f5c0a00a26adcc"
 crc32 = "81315163"
 status = "tested"
 retrobios = "bios/Arcade/Arcade/neogeo.zip"
-machines = ["snk-neo-geo"]
+machines = ["snk-neo-geo", "snk-neo-geo-mvs"]
 size = 1859335
 
 [[file]]
