@@ -418,7 +418,7 @@ struct CommonArgs {
     machine: Option<String>,
 
     /// Print all discovered machine ids and exit.
-    #[arg(long = "list-machines", alias = "list-machine")]
+    #[arg(long = "list-machines", aliases = ["list-machine", "list-cores"])]
     list_machines: bool,
 
     /// Print the home computers and exit.
