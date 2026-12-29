@@ -51,10 +51,6 @@ pub struct Sound {
     opcodes: Option<Arc<Vec<u8>>>,
     #[serde(skip)]
     fetch: Fetch,
-    /// The encrypted opcode fetched last and its address: many of the CPU core's handlers read theirs again, as data,
-    /// before anything else, and must see the same byte.
-    #[serde(skip)]
-    fetched: Option<(u16, u8)>,
     /// The Z80's memory from $F000. A board whose 68000 reaches it too keeps it and lends it for each turn.
     pub ram: Vec<u8>,
     /// The shared memory while the Z80 runs; between its turns the 68000's bus has it.
@@ -95,7 +91,6 @@ impl Sound {
             rom,
             opcodes,
             fetch: Fetch::First,
-            fetched: None,
             ram: vec![0; RAM],
             shared: Vec::new(),
             chip,
@@ -228,11 +223,6 @@ fn waits(old: &z80::Cpu, new: &z80::Cpu) -> bool {
 
 impl machine::Bus for Sound {
     fn read(&mut self, addr: u16) -> u8 {
-        if let Some((at, opcode)) = self.fetched.take()
-            && at == addr
-        {
-            return opcode;
-        }
         if addr == 0xD007 {
             self.idle = false;
             self.run_chip(self.clock);
@@ -250,7 +240,6 @@ impl machine::Bus for Sound {
             return self.read(addr);
         }
         let opcode = if at < 0x8000 {
-            self.fetched = Some((addr, opcodes[at]));
             opcodes[at]
         } else {
             self.read(addr)

@@ -1047,9 +1047,12 @@ impl ZxSpectrumBus {
     /// Installs a tape for loading, replacing any tape already installed.
     /// It sits loaded but not playing until `start_tape` (the machine does
     /// that when the ROM loader is entered) -- or, with
-    /// `set_tape_start_on_any_read(true)`, until port `0xFE` is read.
-    pub(crate) fn load_tape(&mut self, tape: zx_tape::Tape) {
-        self.tape = Some(zx_tape::TapePlayer::new(tape));
+    /// `set_tape_start_on_any_read(true)`, until port `0xFE` is read. On a
+    /// 48K machine the tape also stops at its "stop if in 48K mode" points.
+    pub(crate) fn load_tape(&mut self, tape: zx_tape::Tape, is_48k: bool) {
+        let mut player = zx_tape::TapePlayer::new(tape);
+        player.set_stop_48k(is_48k);
+        self.tape = Some(player);
         self.tape_cycles_since_edge = 0;
     }
 
@@ -2641,7 +2644,7 @@ mod tests {
     fn tape_first_read_auto_starts_playback_and_bit6_reflects_the_first_pulse() {
         let mut bus = ZxSpectrumBus::new(Model::Spectrum48, vec![0u8; crate::ROM_SIZE]);
         let tape = zx_tape::parse_tap(&[0x01, 0x00, 0x00]).unwrap(); // starts level=false
-        bus.load_tape(tape);
+        bus.load_tape(tape, true);
 
         // Not playing yet -- idle high.
         // (No direct "is playing" accessor; verified indirectly via
@@ -2664,7 +2667,7 @@ mod tests {
     fn tape_speed_multiplier_is_applied() {
         let mut bus = ZxSpectrumBus::new(Model::Spectrum48, vec![0u8; crate::ROM_SIZE]);
         let tape = zx_tape::parse_tap(&[0x01, 0x00, 0x00]).unwrap();
-        bus.load_tape(tape);
+        bus.load_tape(tape, true);
         bus.set_tape_speed(4);
 
         bus.read_io(0x00FE); // auto-starts playback
@@ -2677,7 +2680,7 @@ mod tests {
         let mut bus = ZxSpectrumBus::new(Model::Spectrum48, vec![0u8; crate::ROM_SIZE]);
         bus.press_key(ZxSpectrumKey::Q); // row 2 (A10), bit 0
         let tape = zx_tape::parse_tap(&[0x01, 0x00, 0xFF]).unwrap(); // level=false first
-        bus.load_tape(tape);
+        bus.load_tape(tape, true);
 
         // Row-2 select mask, same convention as this file's other keyboard tests.
         let value = bus.read_io(0b1111_1011_1111_1110);

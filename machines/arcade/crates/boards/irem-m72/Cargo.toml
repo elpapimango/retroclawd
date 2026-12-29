@@ -7,7 +7,7 @@ description = "Irem's M72 arcade board and its relatives M81, M82, M84 and M85: 
 
 [dependencies]
 machine = { package = "rc-machine", version = "0.1" }
-z80 = { package = "rc-z80", version = "0.1.1" }
+z80 = { package = "rc-z80", version = "0.1.2" }
 v30 = { package = "rc-v30", version = "0.1" }
 ym2151 = { path = "../../../../../shared/crates/chips/ym2151" }
 mcs51 = { path = "../../chips/mcs51" }
