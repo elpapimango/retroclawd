@@ -5678,18 +5678,26 @@ dependencies = [
 [[package]]
 name = "rc-amiga"
 version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "18dd441109d73049f802c54de2bc5d7131a4d6c6ec9957b6bd0293688f70a282"
 
 [[package]]
 name = "rc-atari-media"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6cba8fc9c755b384df8a232f63e9198166e729ab49e29376b275b398a825ffdb"
 
 [[package]]
 name = "rc-c64-cartridge"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e1e4c57850a02faf1db0e3906057d0baa00cef29c9cfc66312e523c5481f78b4"
 
 [[package]]
 name = "rc-c64-tape"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cf23b7e4b24b0eb7fe10660ebf2f17cd466bf96f1be23a70296d309b04d26eba"
 dependencies = [
  "serde",
 ]
@@ -5697,10 +5705,14 @@ dependencies = [
 [[package]]
 name = "rc-cbm-dos"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b31594d8c9a81712bdbe7e0ba5edb720721913b2568747fe20c99ab4b4e25e63"
 
 [[package]]
 name = "rc-chd"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2c43cb4b4d097955bdb01706a29ca4c0f73d254d68bec421268eef3c66647de5"
 dependencies = [
  "claxon",
  "flate2",
@@ -5718,10 +5730,14 @@ checksum = "d19b53d8175a7bb82bcf167ac037d1bc564b9d834cdd9c53ba0a6609df270631"
 [[package]]
 name = "rc-cpc-cartridge"
 version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7c1322f37f16b2f1ec40f7f044bfdb505ab929291715cc900a2a2467e32a9cc8"
 
 [[package]]
 name = "rc-cpc-snapshot"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d110a999cd9eee304cc19f81c1222d91ed706089d45c8ce512795170509ccf1f"
 dependencies = [
  "rc-z80",
 ]
@@ -5729,6 +5745,8 @@ dependencies = [
 [[package]]
 name = "rc-d64"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4dfcb257ed2a4728d0aa701b65e0b5e9a1163b0852bb58280201a9e36c41f01e"
 dependencies = [
  "rc-cbm-dos",
 ]
@@ -5736,6 +5754,8 @@ dependencies = [
 [[package]]
 name = "rc-d71"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d7f9e735bba3a7783d2546fc9af73cb4992e95da5e5cfaad09cdc00c64e1efb6"
 dependencies = [
  "rc-cbm-dos",
 ]
@@ -5743,6 +5763,8 @@ dependencies = [
 [[package]]
 name = "rc-d81"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e1af58ec879457e9e928702297db35f5793f75d07cf9011d0e49ebc75378f501"
 dependencies = [
  "rc-cbm-dos",
 ]
@@ -5750,10 +5772,14 @@ dependencies = [
 [[package]]
 name = "rc-dsk"
 version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7f3a7c9c59d926a60e74e3dde4cb08b12e33e0ec52de72f72276e04e0449bc39"
 
 [[package]]
 name = "rc-g64"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "858bb635b6e6ca794275bbef4e58092e132ee989c729e60676cabea4ce0cfcda"
 dependencies = [
  "rc-d64",
 ]
@@ -5761,6 +5787,8 @@ dependencies = [
 [[package]]
 name = "rc-gsu"
 version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4431c65d558cd97819d3eb5bb46631320f4efe3ac61ad59fdc4ee48baa1f24d6"
 dependencies = [
  "serde",
 ]
@@ -5768,6 +5796,8 @@ dependencies = [
 [[package]]
 name = "rc-huc6280"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d0597cae04ae1e24da2f61bee7e43a2f6cee696b1a3eea0c980d806ad49ec118"
 dependencies = [
  "serde",
 ]
@@ -5775,10 +5805,14 @@ dependencies = [
 [[package]]
 name = "rc-ines"
 version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f170f5c625b99b23841b444a864fd040618cc87e999623625f3fd7a47b58982d"
 
 [[package]]
 name = "rc-m68k"
 version = "0.4.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0b4908c1537a764c737ff724c7e6c921c68c7a0d7aa93106e6e774d540aa0f21"
 dependencies = [
  "serde",
 ]
@@ -5786,10 +5820,14 @@ dependencies = [
 [[package]]
 name = "rc-machine"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c984f022bee44a3589337482b1e6218137d1d2f58b397ebf314b024ce215a28d"
 
 [[package]]
 name = "rc-mos6502"
 version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "741b08dddbdd1ca1036353b11477a9f7a702cbbc8d0e4a864ce790c356ed0365"
 dependencies = [
  "rc-machine",
  "serde",
@@ -5798,6 +5836,8 @@ dependencies = [
 [[package]]
 name = "rc-pmmu"
 version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "42b8c9bd3af050ed8e73bc12ad4f771615d290cb427740b90ab0e686a167775b"
 dependencies = [
  "rc-m68k",
 ]
@@ -5805,6 +5845,8 @@ dependencies = [
 [[package]]
 name = "rc-sa1"
 version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8c752780aee80b0506318de0e87db03d3f68c26f8f4652ee8174552c72f2b451"
 dependencies = [
  "rc-w65c816",
  "serde",
@@ -5813,10 +5855,14 @@ dependencies = [
 [[package]]
 name = "rc-sfc"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b51472bfad5fdd4647d490f9327df5e35f139f6ab34bec993eadc6769f06e071"
 
 [[package]]
 name = "rc-sh2"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fb7df4cc811ef759d9b18ee7bfaf307339af5ca7efe6b152da074e0636cb097f"
 dependencies = [
  "serde",
 ]
@@ -5824,6 +5870,8 @@ dependencies = [
 [[package]]
 name = "rc-sna-snapshot"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f536c287418081edf9928e3afae7b65b581a2521a4cf104dc8440ff1934bc3ac"
 dependencies = [
  "rc-z80",
 ]
@@ -5831,6 +5879,8 @@ dependencies = [
 [[package]]
 name = "rc-spc700"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c644428d403e796fc8fb3a965049b1a1e000878b40ba21c57793db9effe80539"
 dependencies = [
  "serde",
 ]
@@ -5855,6 +5905,8 @@ dependencies = [
 [[package]]
 name = "rc-szx-snapshot"
 version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d0c4976c38f282d1576d3c9d80c0cb71e745a0fdd5a3da3ef0e837f48008f8c0"
 dependencies = [
  "flate2",
  "rc-z80",
@@ -5863,6 +5915,8 @@ dependencies = [
 [[package]]
 name = "rc-v30"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "13d0b46ebdc2ecb0fe476d062c4261935a288da04a2dcb61c2c9564dbef8370a"
 dependencies = [
  "serde",
 ]
@@ -5870,6 +5924,8 @@ dependencies = [
 [[package]]
 name = "rc-w65c816"
 version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "12076ddab1b95cc283ecd90cbd722444f443e110cdf75b2aae4c8991b8b4666b"
 dependencies = [
  "serde",
 ]
@@ -5877,10 +5933,14 @@ dependencies = [
 [[package]]
 name = "rc-x68k"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5e2dde6853b020675e1b392c617e3c68bf35bd3f1863f85238629ade491fef5a"
 
 [[package]]
 name = "rc-z80"
 version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d0b0491ab9059aecd7d7121fc4116e83a396333a375e190dd9de994ca8363b8b"
 dependencies = [
  "rc-machine",
  "serde",
@@ -5889,6 +5949,8 @@ dependencies = [
 [[package]]
 name = "rc-z80-snapshot"
 version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a829e7fd55d9045119a716754de6fed08e1806086251556844d283c4e0f87fe1"
 dependencies = [
  "rc-z80",
 ]
@@ -5896,6 +5958,8 @@ dependencies = [
 [[package]]
 name = "rc-zx-tape"
 version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "61bc530a814e30cf15fb1f2225ee4534c1b0192d0df685851e9194af2ce2629c"
 dependencies = [
  "flate2",
  "serde",
@@ -5904,6 +5968,8 @@ dependencies = [
 [[package]]
 name = "rc-zx81-snapshot"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "acdc748316044913fa9d97c98772e4c21ef9a166a0bc14511a840fb6bb1bb463"
 
 [[package]]
 name = "rcasm"
