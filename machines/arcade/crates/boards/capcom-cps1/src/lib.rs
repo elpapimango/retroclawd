@@ -1,22 +1,30 @@
-//! Capcom's CPS1 arcade board (facts C1-C43 in `machines/arcade/docs/hardware-facts.md`): a 68000 at 10 MHz runs the
-//! game and the CPS-A and CPS-B video chips; a Z80 at 3.58 MHz runs the sound. Time is counted in 68000 clocks.
+//! Capcom's CPS1 arcade board (facts C1-C59 in `machines/arcade/docs/hardware-facts.md`): a 68000 at 10 or 12 MHz runs
+//! the game and the CPS-A and CPS-B video chips; a Z80 runs the sound, FM and samples or, on the last boards, the QSound
+//! chip. Time is counted in 68000 clocks.
 #![forbid(unsafe_code)]
 
 mod bus;
 mod config;
+mod controls;
+mod kabuki;
 mod sound;
 mod state;
+mod timekeeper;
 mod video;
 
 pub use bus::Bus;
 pub use config::Title;
+pub use controls::Controls;
 pub use cps_video::{HEIGHT, WIDTH};
+pub use eeprom_93c46::Eeprom93c46;
 pub use sound::{RATE, Sound, Z80_HZ};
 pub use z80::Cpu as Z80;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use bus::{Device, RASTER, VERTICAL_BLANK};
+use config::SoundBoard;
 use cps_video::cps_a;
 use m68k::m68000::RunState;
 use m68000_irq::{FIRST_INSTRUCTION_AT, e_clock_wait};
@@ -32,19 +40,48 @@ const VBLANK: u16 = 240;
 /// The Z80 is brought up to the 68000 once in this many lines; the vertical blank starts at a multiple of it.
 const AUDIO_LINES: u16 = 16;
 const _: () = assert!(VBLANK.is_multiple_of(AUDIO_LINES));
+/// The line at which it ends, where the QSound side's Z80 is brought up to the 68000 again.
+const VBLANK_END: u16 = 16;
+/// The interrupt level bit of each of `Bus::requests`.
+const LEVEL: [u8; 2] = [2, 4];
+/// Ticks of the QSound side's clock in a clock of the 68000: at 24 MHz the 68000's clock and the Z80's are both whole.
+const QSOUND_TICKS: u64 = 2;
+const QSOUND_Z80_HZ: u64 = 8_000_000;
 
 /// What a game's board fixes and the running machine does not change.
 #[derive(Clone, Copy, Default)]
 struct Cabinet {
     title: Title,
     clock_hz: u64,
-    factory_dips: [u8; 3],
+    vertical: bool,
 }
 
 impl Cabinet {
     /// A line is 64 us.
     fn line_clocks(&self) -> u64 {
         self.clock_hz * 64 / 1_000_000
+    }
+}
+
+/// The sound side, one of two.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+pub enum SoundSide {
+    /// A YM2151 and an OKI M6295.
+    Fm(Box<Sound>),
+    QSound(Box<cps_qsound::Sound>),
+}
+
+/// Pang! 3's program from its second 512 KB on: every low byte is encrypted (C58).
+fn decrypt_pang3(rom: &mut [u8]) {
+    for byte in rom.iter_mut().skip(0x8_0001).step_by(2) {
+        *byte = [0x04, 0x21, 0x01, 0, 0x40, 0x06, 0x08, 0]
+            .iter()
+            .enumerate()
+            .filter(|&(bit, _)| *byte >> bit & 1 != 0)
+            .fold(
+                if *byte & 0x08 == 0 { 0x50 } else { 0 } ^ if *byte & 0x80 == 0 { 0x88 } else { 0 },
+                |plain, (_, bits)| plain ^ bits,
+            );
     }
 }
 
@@ -55,7 +92,7 @@ pub struct Cps1 {
     pub cpu: M68000,
     pub audio_cpu: z80::Cpu,
     pub bus: Bus,
-    pub sound: Sound,
+    pub sound: SoundSide,
     #[serde(skip)]
     video: Option<video::Video>,
     /// Which cabinet this is; a state goes back only into its own game, so it is not part of one.
@@ -66,8 +103,8 @@ pub struct Cps1 {
     /// The clock at which the next scan line starts.
     next_line_at: u64,
     line: u16,
-    /// The clock of the last vertical blank interrupt request.
-    irq_at: u64,
+    /// The clock of the raster interrupt on its way.
+    raster_at: Option<u64>,
     /// The address of the last instruction run.
     last_pc: u32,
     /// How far the Z80 is behind, in 68000 clocks times `Z80_HZ`; not above 0 when it has just been brought up.
@@ -89,21 +126,67 @@ impl Cps1 {
                 _ => Err(format!("the game has no {len:#X} byte region \"{name}\"")),
             }
         };
+        let mut program = region("maincpu", 0x4_0000)?.to_vec();
+        if config.extra == config::Extra::Pang3 {
+            decrypt_pang3(&mut program);
+        }
+        let mut gfx = region("gfx", 0x10_0000)?.to_vec();
+        if config.title == Title::Gulunpa {
+            // the first tile's top line is damaged in the only dump
+            gfx[6] = 0xFF;
+        }
+        let mut bus = Bus::new(Arc::new(program), &config);
+        if let (Some(Device::Marine { .. }), Some(kept)) = (&bus.device, regions.get("timekeeper"))
+        {
+            for (at, &byte) in kept.iter().enumerate().take(bus.ram.len() / 2) {
+                bus.ram[2 * at + 1] = byte;
+            }
+        }
+        let sound = match config.sound {
+            SoundBoard::Fm => SoundSide::Fm(Box::new(Sound::new(
+                region("audiocpu", 0x1_0000)?,
+                // Ghouls'n Ghosts has the chip and no samples for it
+                match regions.get("oki") {
+                    Some(samples) => Arc::new(samples.clone()),
+                    None => Arc::new(vec![0; 0x4_0000]),
+                },
+            ))),
+            SoundBoard::QSound { key, rom_seen } => {
+                let encrypted = region("audiocpu", 0x1_0000)?;
+                let mut rom = encrypted.to_vec();
+                if rom_seen {
+                    bus.show_sound_rom(encrypted);
+                }
+                let opcodes = Arc::new(key.decrypt(&mut rom));
+                let chip =
+                    qsound::QSound::new(&region("dsp", qsound::ROM_BYTES)?, region("qsound", 1)?)?;
+                let timing = cps_qsound::Timing {
+                    master_hz: config.clock_hz * QSOUND_TICKS,
+                    z80_clock: config.clock_hz * QSOUND_TICKS / QSOUND_Z80_HZ,
+                };
+                SoundSide::QSound(Box::new(cps_qsound::Sound::new(
+                    Arc::new(rom),
+                    Some(opcodes),
+                    chip,
+                    timing,
+                )?))
+            }
+        };
         let mut machine = Cps1 {
             cabinet: Cabinet {
                 title: config.title,
                 clock_hz: config.clock_hz,
-                factory_dips: config.factory_dips,
+                vertical: config.vertical,
             },
             cpu: M68000::new(),
             audio_cpu: z80::Cpu::new(),
-            bus: Bus::new(region("maincpu", 0x100000)?, config),
-            sound: Sound::new(region("audiocpu", 0x10000)?, region("oki", 0x40000)?),
-            video: Some(video::Video::new(&region("gfx", 0x300000)?, config)),
+            bus,
+            sound,
+            video: Some(video::Video::new(&gfx, config)),
             clock: FIRST_INSTRUCTION_AT,
             next_line_at: config.clock_hz * 64 / 1_000_000,
             line: VBLANK,
-            irq_at: 0,
+            raster_at: None,
             last_pc: 0,
             audio_owed: 0,
             round: sound::Round::default(),
@@ -126,73 +209,176 @@ impl Cps1 {
         self.cabinet.line_clocks() * LINES
     }
 
-    /// The switch banks as the game leaves the factory.
-    pub fn factory_dips(&self) -> [u8; 3] {
-        self.cabinet.factory_dips
+    /// The monitor stands on its side.
+    pub fn vertical(&self) -> bool {
+        self.cabinet.vertical
     }
 
-    /// Starts every line the clock has reached; `true` when the vertical blank began, which is where a frame ends.
-    fn start_lines(&mut self) -> bool {
-        let mut frame = false;
-        while self.clock >= self.next_line_at {
-            self.line = (self.line + 1) % LINES as u16;
-            self.next_line_at += self.cabinet.line_clocks();
-            if self.line == VBLANK {
-                frame = true;
-                if let Some(video) = &mut self.video {
-                    video.draw(&self.bus);
-                }
-                // the sprites of the next picture (C15)
-                let base = self.bus.chips.base(cps_a::OBJ, 0x800);
-                for i in 0..bus::OBJECTS {
-                    self.bus.objects[i] = self.bus.chips.word(base, i);
-                }
-                self.bus.irq = true;
-                self.irq_at = self.next_line_at - self.cabinet.line_clocks();
+    /// The switch banks as the game leaves the factory.
+    pub fn factory_dips(&self) -> [u8; 3] {
+        self.cabinet.title.factory_dips()
+    }
+
+    /// Output samples a second, and channels.
+    pub fn audio_format(&self) -> (u32, u8) {
+        match self.sound {
+            SoundSide::Fm(_) => (RATE, 1),
+            SoundSide::QSound(_) => (qsound::RATE, 2),
+        }
+    }
+
+    /// Asks for an interrupt at `clock`.
+    fn request(&mut self, interrupt: usize, clock: u64) {
+        self.bus.requests[interrupt].get_or_insert(clock);
+    }
+
+    /// The clock of the next thing that happens by itself.
+    fn next_event(&self) -> u64 {
+        let interrupt = match &self.sound {
+            SoundSide::Fm(_) => u64::MAX,
+            SoundSide::QSound(sound) => sound.next_interrupt / QSOUND_TICKS,
+        };
+        self.next_line_at
+            .min(interrupt)
+            .min(self.raster_at.unwrap_or(u64::MAX))
+    }
+
+    /// Starts the next scan line; `true` when the vertical blank began, which is where a frame ends.
+    fn start_line(&mut self) -> bool {
+        let start = self.next_line_at;
+        self.next_line_at += self.cabinet.line_clocks();
+        self.bus.line_start = start;
+        self.line = (self.line + 1) % LINES as u16;
+        if let Some(Device::Marine { clock, raster }) = &mut self.bus.device {
+            if self.line == 0 {
+                raster.counters = raster.reloads;
+            } else {
+                raster.counters = raster.counters.map(|c| c.wrapping_sub(1) & 0x1FF);
+            }
+            if raster.counters.contains(&0) {
+                // two pixels of 8 MHz are 2.5 clocks
+                self.raster_at = Some(start + (u64::from(raster.x) * 5).div_ceil(2));
+            }
+            let hz = self.cabinet.clock_hz;
+            if start / hz != (start - self.cabinet.line_clocks()) / hz {
+                clock.tick(&mut self.bus.ram);
             }
         }
-        frame
+        if self.line != VBLANK {
+            return false;
+        }
+        if let Some(video) = &mut self.video {
+            let frame = self.cabinet.line_clocks() * LINES;
+            // the first picture, at the end of the first frame, is number 0
+            video.finish(&self.bus, (start - 1) / frame);
+        }
+        // the sprites of the next picture (C15)
+        let base = self.bus.chips.base(cps_a::OBJ, 0x800);
+        for i in 0..bus::OBJECTS {
+            self.bus.objects[i] = self.bus.chips.word(base, i);
+        }
+        self.request(VERTICAL_BLANK, start);
+        self.bus.turn_dials();
+        true
+    }
+
+    /// Does what the clock has reached, in order; `true` when a frame ended.
+    fn run_events(&mut self) -> bool {
+        let mut frame = false;
+        loop {
+            let next = self.next_event();
+            if next > self.clock {
+                return frame;
+            }
+            if self.raster_at == Some(next) {
+                self.raster_at = None;
+                if let Some(video) = &mut self.video {
+                    video.draw_to(usize::from(self.line + 1), &self.bus);
+                }
+                self.request(RASTER, next);
+                continue;
+            }
+            let line = next == self.next_line_at;
+            match &mut self.sound {
+                // once every few scan lines, which is also where a frame ends
+                SoundSide::Fm(_) => {
+                    if self.line % AUDIO_LINES == AUDIO_LINES - 1 {
+                        self.run_audio();
+                    }
+                }
+                SoundSide::QSound(sound) => {
+                    let ends = [VBLANK - 1, VBLANK_END - 1].contains(&self.line);
+                    if !line || ends {
+                        let ticks = next * QSOUND_TICKS;
+                        let [low, high] = &mut self.bus.shared;
+                        std::mem::swap(&mut sound.ram, high);
+                        sound.run(&mut self.audio_cpu, low, ticks);
+                        std::mem::swap(&mut sound.ram, high);
+                        if !line {
+                            sound.raise_interrupt();
+                        } else if self.line == VBLANK - 1 {
+                            sound.run_chip(ticks);
+                        }
+                    }
+                }
+            }
+            if line {
+                frame |= self.start_line();
+            }
+        }
     }
 
     /// One 68000 instruction, with the sound side brought up to it. Returns its clocks and whether a frame ended in
     /// it.
     pub fn step(&mut self) -> (u32, bool) {
-        // a stopped CPU makes no bus cycles and samples all the time
-        let seen = self.bus.irq
-            && (self.cpu.run_state() == RunState::Stopped
-                || self.bus.cycles.sampled_at() >= self.irq_at);
+        let requested = self.bus.requests != [None; 2];
+        let mut level = 0;
+        if requested {
+            // a stopped CPU makes no bus cycles and samples all the time
+            let sampled = if self.cpu.run_state() == RunState::Stopped {
+                u64::MAX
+            } else {
+                self.bus.cycles.sampled_at()
+            };
+            level = std::iter::zip(self.bus.requests, LEVEL)
+                .filter(|(request, _)| request.is_some_and(|at| at <= sampled))
+                .fold(0, |level, (_, bit)| level | bit);
+        }
         self.last_pc = self.cpu.pc;
-        self.cpu.set_ipl(if seen { 2 } else { 0 });
-        let requested = self.bus.irq;
+        self.cpu.set_ipl(level);
         self.bus.cycles.begin(self.clock);
         let mut cycles = self.cpu.step(&mut self.bus);
-        if requested && !self.bus.irq {
+        if requested && self.bus.requests == [None; 2] {
             cycles += e_clock_wait(self.clock);
         }
-        // The Z80 is brought up to the 68000 only where that can be told apart: before a new command reaches it, and
-        // every few scan lines, which is also where a frame ends. It runs the same instructions either way, and the
-        // longer the stretch, the more rounds of its waiting loop can be left out.
-        if self.sound.latches != self.bus.latches {
+        // The Z80 of an FM side is brought up to the 68000 only where that can be told apart: before a new command
+        // reaches it, and every few scan lines. It runs the same instructions either way, and the longer the stretch,
+        // the more rounds of its waiting loop can be left out.
+        if self.bus.new_command {
+            self.bus.new_command = false;
             self.run_audio();
-            self.sound.latches = self.bus.latches;
+            if let SoundSide::Fm(sound) = &mut self.sound {
+                sound.latches = self.bus.latches;
+            }
             self.round.forget();
         }
         self.clock += u64::from(cycles);
-        self.audio_owed += i64::from(cycles) * Z80_HZ as i64;
-        if self.clock >= self.next_line_at && self.line % AUDIO_LINES == AUDIO_LINES - 1 {
-            self.run_audio();
+        if let SoundSide::Fm(_) = self.sound {
+            self.audio_owed += i64::from(cycles) * Z80_HZ as i64;
         }
-        (cycles, self.start_lines())
+        (cycles, self.clock >= self.next_event() && self.run_events())
     }
 
-    /// Runs the Z80 and the sound chips for the time the 68000 is ahead.
+    /// Runs the Z80 and the chips of an FM side for the time the 68000 is ahead.
     fn run_audio(&mut self) {
-        self.sound.run(
-            &mut self.audio_cpu,
-            &mut self.round,
-            &mut self.audio_owed,
-            self.cabinet.clock_hz as i64,
-        );
+        if let SoundSide::Fm(sound) = &mut self.sound {
+            sound.run(
+                &mut self.audio_cpu,
+                &mut self.round,
+                &mut self.audio_owed,
+                self.cabinet.clock_hz as i64,
+            );
+        }
     }
 
     /// A byte of the 68000's address space, without side effects.
@@ -209,57 +395,17 @@ impl Cps1 {
 
     /// A byte of the Z80's address space, without side effects.
     pub fn audio_peek(&self, addr: u16) -> u8 {
-        self.sound.peek(addr)
+        match &self.sound {
+            SoundSide::Fm(sound) => sound.peek(addr),
+            // the board has the Z80's memory between its turns
+            SoundSide::QSound(_) if addr >= 0xF000 => self.bus.shared[1][usize::from(addr) & 0xFFF],
+            SoundSide::QSound(sound) => sound.peek(&self.bus.shared[0], addr),
+        }
     }
 
-    /// Presses or releases a cabinet control; `false` for a name the board does not have.
+    /// Presses or releases a cabinet control; `false` for a name the cabinet does not have.
     pub fn set_key(&mut self, key: &str, down: bool) -> bool {
-        // the sticks and buttons: player 1 in bits 0-6, player 2 in bits 8-14
-        const CONTROLS: [&str; 7] = ["Right", "Left", "Down", "Up", "A", "B", "C"];
-        // the kick buttons of a six-button cabinet, on their own input
-        const KICKS: [&str; 3] = ["D", "E", "F"];
-        let kick = |rest: &str| {
-            let (n, control) = rest.split_at_checked(1)?;
-            let shift = match n {
-                "1" => 0,
-                "2" => 4,
-                _ => return None,
-            };
-            Some(shift + KICKS.iter().position(|c| *c == control)?)
-        };
-        let player = |rest: &str| {
-            let (n, control) = rest.split_at_checked(1)?;
-            let shift = match n {
-                "1" => 0,
-                "2" => 8,
-                _ => return None,
-            };
-            Some(shift + CONTROLS.iter().position(|c| *c == control)?)
-        };
-        let system = match key {
-            "Coin1" => Some(0),
-            "Coin2" => Some(1),
-            "Service" => Some(2),
-            "Start1" => Some(4),
-            "Start2" => Some(5),
-            _ => None,
-        };
-        if let Some(bit) = system {
-            let mask = 1 << bit;
-            self.bus.pressed_system = (self.bus.pressed_system & !mask) | (mask * u8::from(down));
-        } else if let Some(bit) = key.strip_prefix("Joy").and_then(player) {
-            let mask = 1 << bit;
-            self.bus.pressed_players =
-                (self.bus.pressed_players & !mask) | (mask * u16::from(down));
-        } else if let Some(bit) = key.strip_prefix("Joy").and_then(kick)
-            && self.bus.kicks.is_some()
-        {
-            let mask = 1 << bit;
-            self.bus.pressed_kicks = (self.bus.pressed_kicks & !mask) | (mask * u8::from(down));
-        } else {
-            return false;
-        }
-        true
+        self.bus.set_key(key, down)
     }
 
     /// The three switch banks, A to C.
@@ -269,8 +415,60 @@ impl Cps1 {
 
     /// The cabinet's test switch: bit 6 of the system inputs (C6).
     pub fn set_test_switch(&mut self, on: bool) {
-        let mask = 0x40;
-        self.bus.pressed_system = (self.bus.pressed_system & !mask) | (mask * u8::from(on));
+        self.bus.set_test_switch(on);
+    }
+
+    /// The EEPROM of a board that has one.
+    pub fn eeprom(&self) -> Option<&Eeprom93c46> {
+        match &self.bus.device {
+            Some(Device::Eeprom(chip)) => Some(chip),
+            _ => None,
+        }
+    }
+
+    /// What the board keeps with the power off: the EEPROM's words, low byte first, or the battery-backed half of the
+    /// work RAM.
+    pub fn nvram(&self) -> Option<Vec<u8>> {
+        match &self.bus.device {
+            Some(Device::Eeprom(chip)) => {
+                Some(chip.cells().iter().flat_map(|w| w.to_le_bytes()).collect())
+            }
+            Some(Device::Marine { .. }) => {
+                Some(self.bus.ram.iter().skip(1).step_by(2).copied().collect())
+            }
+            _ => None,
+        }
+    }
+
+    /// Puts that back; `false` when it is not this board's.
+    pub fn set_nvram(&mut self, bytes: &[u8]) -> bool {
+        match &mut self.bus.device {
+            Some(Device::Eeprom(chip)) => {
+                let (words, rest) = bytes.as_chunks::<2>();
+                let cells: Vec<u16> = words.iter().map(|&w| u16::from_le_bytes(w)).collect();
+                rest.is_empty() && chip.restore(&cells)
+            }
+            Some(Device::Marine { .. }) if bytes.len() == self.bus.ram.len() / 2 => {
+                for (at, &byte) in bytes.iter().enumerate() {
+                    self.bus.ram[2 * at + 1] = byte;
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether the board has a clock to set.
+    pub fn has_clock(&self) -> bool {
+        matches!(self.bus.device, Some(Device::Marine { .. }))
+    }
+
+    /// Sets the clock: seconds, minutes, hours, day of the week from 1, date, month and year of the century, in decimal
+    /// digits.
+    pub fn set_clock(&mut self, time: [u8; 7]) {
+        if let Some(Device::Marine { clock, .. }) = &mut self.bus.device {
+            clock.set(time);
+        }
     }
 
     /// The CPS-A and CPS-B registers, for a debugger.
@@ -286,8 +484,11 @@ impl Cps1 {
         }
     }
 
-    /// The mono sound since the last call, at [`RATE`].
+    /// The sound since the last call, as [`Self::audio_format`] says, left and right in turn.
     pub fn drain_audio(&mut self) -> Vec<f32> {
-        std::mem::take(&mut self.sound.samples)
+        std::mem::take(match &mut self.sound {
+            SoundSide::Fm(sound) => &mut sound.samples,
+            SoundSide::QSound(sound) => &mut sound.samples,
+        })
     }
 }

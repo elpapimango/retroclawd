@@ -10,7 +10,7 @@ One machine id for every arcade board: `rcd arcade --rom <zip | romm:id> [--dips
 | `crates/formats/arcade-set` | the game table and the zip loader |
 | `crates/boards/<board>` | one crate per board (hardware), not per game. A clone or a game on the same hardware is a table entry |
 | `crates/adapters/arcade-adapter` | the machine: options, DIP switches, save states, debugger (`main`, `sound`); `boards.rs` holds the `Board` trait and each board's switches |
-| `crates/chips` | chips only arcade boards use: `okim6295`, `qsound`, `eeprom-93c46`, `cps2-crypt`, `cps-video` (tiles, sprites and registers of CPS1 and CPS2), `m68000-irq` (when a 68000 sees an interrupt, fact C9). The YM2151 is shared, `shared/crates/chips/ym2151` |
+| `crates/chips` | chips only arcade boards use: `okim6295`, `qsound`, `eeprom-93c46`, `cps2-crypt`, `cps-qsound` (Z80, QSound chip and bank of CPS2 and later CPS1 boards), `cps-video` (tiles, sprites and registers of CPS1 and CPS2), `m68000-irq` (when a 68000 sees an interrupt, fact C9). The YM2151 is shared, `shared/crates/chips/ym2151` |
 
 Use the `add-arcade-game` skill (`.claude/skills/add-arcade-game/SKILL.md`) to add a game or a board.
 
@@ -20,9 +20,10 @@ with MAME (`scenarios/capture_mame.py ... --compare target/release/rcd`), then a
 **Adding a board:** a crate under `crates/boards`, its table in `arcade-set` (`TABLES`, `region_size`), and the adapter's
 board choice, an implementation of `Board` in the adapter's `boards.rs`, and a `rcbench arcade` arm.
 
-**Boards:** `capcom-1942` (two Z80) and `capcom-cps1` (68000, Z80, YM2151, M6295; `Willow`, `1941`, `Final Fight`, `Street Fighter II` to `Hyper Fighting` and their clones; issue #286).
+**Boards:** `capcom-1942` (two Z80) and `capcom-cps1` (68000, Z80, YM2151, M6295; the whole official library but `pmonster`; issue #286). Some boards have a QSound side
+with a Kabuki (encrypted Z80), an EEPROM, dials, or a battery RAM with a clock (option `rtc_time`): facts C50-C59.
 Another CPS1 game needs its CPS-B and bank settings, clock, factory switches, `Title` and monitor orientation in
-`boards/capcom-cps1/src/config.rs`, and its title's DIP switch table in the adapter's `boards.rs`.
+`boards/capcom-cps1/src/config.rs` (controls in `controls.rs`), and its title's DIP switch table in the adapter's `cps1_dips.rs`.
 
 `capcom-cps2` (68000 with an encrypted program, Z80, QSound; `19XX`, `Giga Wing`, `Street Fighter Alpha 2` and `3`, `1944`,
 `Alien vs. Predator` and their clones; issue #287). Another CPS2 game needs its controls and monitor orientation in

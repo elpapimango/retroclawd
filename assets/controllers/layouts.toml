@@ -134,6 +134,7 @@ r1 = "Select{n}"
 
 # Arcade cabinets: button 1 (A) on the bottom face button, button 2 (B) on the right, Start, and a coin on the centre buttons.
 # Six-button games (Street Fighter II): the punches A-C stay on the face buttons, the kicks D-F are on L1, R1 and R2.
+# The dials of Forgotten Worlds are on L1 and R1 too: no cabinet has both.
 [[layout]]
 machines = ["arcade"]
 [layout.buttons]
@@ -149,8 +150,8 @@ south = "Joy{n}A"
 east = "Joy{n}B"
 west = "Joy{n}A"
 north = "Joy{n}C"
-l1 = "Joy{n}D"
-r1 = "Joy{n}E"
+l1 = ["Joy{n}D", "Dial{n}Left"]
+r1 = ["Joy{n}E", "Dial{n}Right"]
 r2 = "Joy{n}F"
 start = "Start{n}"
 select = "Coin{n}"

@@ -239,3 +239,57 @@ files = { rom = "arcade/software/avsp.zip" }
 golden = "arcade/S1-avsp-3600.png"
 golden_sha256 = "9191598cbd2bc2fd916af161b4cf71d080a0ae25c665a776831eed8c1c3674f6"
 compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 5999
+[[scenario]]
+id = "S1-forgottn-6000"
+kind = "screen"
+frames = 6000
+files = { rom = "arcade/software/forgottn.zip" }
+golden = "arcade/S1-forgottn-6000.png"
+golden_sha256 = "9405810806b6b053004e8c5f060923ffeec88bd001d026d78bd283598a913c94"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 2998
+[[scenario]]
+id = "S1-dino-3000"
+kind = "screen"
+frames = 3000
+args = ["--nvram", "none"]
+files = { rom = "arcade/software/dino.zip" }
+golden = "arcade/S1-dino-3000.png"
+golden_sha256 = "7a835184417888e536a349750f145119addb2819dfdc4ea92e3cee43125b522a"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 2999
+[[scenario]]
+id = "S1-slammast-3000"
+kind = "screen"
+frames = 3000
+args = ["--nvram", "none"]
+files = { rom = "arcade/software/slammast.zip" }
+golden = "arcade/S1-slammast-3000.png"
+golden_sha256 = "a362df41a574caaceecd5865f88441272b0f20daa6cb0226439a4ad5fcc2acd1"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 2999
+[[scenario]]
+id = "S1-pang3-3000"
+kind = "screen"
+frames = 3000
+args = ["--nvram", "none"]
+files = { rom = "arcade/software/pang3.zip" }
+golden = "arcade/S1-pang3-3000.png"
+golden_sha256 = "97db52f2e652dc8029ed05ac73061af3a076bacd03c02dfcff785c80c677d890"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 2999
+[[scenario]]
+id = "S1-ganbare-3000"
+kind = "screen"
+frames = 3000
+args = ["--nvram", "none"]
+files = { rom = "arcade/software/ganbare.zip" }
+golden = "arcade/S1-ganbare-3000.png"
+golden_sha256 = "ea4b33a03c0916e21ac9f3d76f8879bf55eef61abbd53ffa38c2c330920d839c"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }

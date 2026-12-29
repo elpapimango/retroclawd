@@ -516,3 +516,538 @@ checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
 ["avsph"]
 status = "working"
 checked = "pictures equal MAME 0.289's in attract mode (2026-12-27)"
+
+["forgottn"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play with one and with two players, with flip screen; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["forgottna"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["forgottnu"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["forgottnue"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["forgottnuc"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["forgottnua"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["forgottnuaa"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["forgottnj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["lostwrld"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["lostwrldo"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["ghouls"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play, with flip screen; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["ghoulsu"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["daimakai"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["daimakair"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["strider"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play with one and with two players, with flip screen; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["striderua"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["striderj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["striderjr"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["dynwar"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play, with flip screen; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["dynwara"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["dynwarj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["dynwarjr"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["unsquad"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play with one and with two players, with flip screen; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["area88"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["area88r"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["mercs"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play with one and with three players, with flip screen; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["mercsu"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["mercsur1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["mercsj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["mtwins"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play with one and with two players, with flip screen; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["chikij"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["msword"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play, with flip screen; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["mswordr1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["mswordu"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["mswordj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["cawing"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play with one and with two players, with flip screen; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["cawingr1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["cawingu"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["cawingur1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["cawingj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["cawingjr"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["nemo"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play, with flip screen; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["nemor1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["nemoj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["3wonders"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play with one and with two players, with flip screen; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["3wondersr1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["3wondersu"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["wonder3"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["kod"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play with one and with three players, with flip screen; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["kodr1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["kodr2"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["kodu"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["kodj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["kodja"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["captcomm"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play with one and with four players, with flip screen; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["captcommr1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["captcommu"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["captcommj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["captcommjr1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["knights"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play with one and with three players, with flip screen; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["knightsu"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["knightsj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["knightsja"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["varth"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play with one and with two players, with flip screen; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["varthr1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["varthu"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["varthj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["varthjr"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["cworld2j"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play with one and with two players, with flip screen; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["cworld2ja"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["cworld2jb"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["qad"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play with one and with two players, with flip screen; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["qadjr"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["qtono2j"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play, with flip screen; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["pnickj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play with one and with two players; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["gulunpa"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["megaman"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["megamana"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["rockmanj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["pokonyan"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["mpumpkin"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["ganbare"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["pang3"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play with one and with two players; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["pang3r1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["pang3j"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["wof"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play with one and with three players; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["wofr1"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["wofu"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["wofa"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["wofj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["dino"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play with one and with three players; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["dinou"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["dinoa"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["dinoj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["punisher"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["punisheru"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["punisherh"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["punisherj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["slammast"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play with one and with four players; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["slammastu"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["mbomberj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["mbombrd"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play with one and with four players; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["mbombrdj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["sfzch"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play with one and with two players; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["sfach"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["sfzbch"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, frames 700 and 2000 (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"
+
+["wofch"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play; sound compared (2026-12-28)"
+note = "the board's analogue sound filters are not modelled"

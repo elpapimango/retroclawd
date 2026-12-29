@@ -7,16 +7,15 @@
 
 mod bus;
 mod config;
-mod sound;
 mod state;
 mod video;
 
 pub use bus::Bus;
 pub use config::{Cabinet, Controls};
+pub use cps_qsound::Sound;
 pub use cps_video::{HEIGHT, WIDTH};
 pub use eeprom_93c46::Eeprom93c46;
 pub use qsound::RATE;
-pub use sound::Sound;
 pub use z80::Cpu as Z80;
 
 use std::collections::BTreeMap;
@@ -28,7 +27,7 @@ use m68000_irq::{FIRST_INSTRUCTION_AT, e_clock_wait};
 pub const MASTER_HZ: u64 = 472_000_000;
 /// Master clocks in a clock of the 68000 (11.8 MHz), of the Z80 (8 MHz) and in a pixel (8 MHz).
 pub const CLOCK: u64 = 40;
-pub(crate) const Z80_CLOCK: u64 = 59;
+const Z80_CLOCK: u64 = 59;
 pub(crate) const PIXEL: u64 = 59;
 pub const LINE: u64 = 512 * PIXEL;
 pub const LINES: u64 = 262;
@@ -96,7 +95,15 @@ impl Cps2 {
             cpu: M68000::new(),
             audio_cpu: z80::Cpu::new(),
             bus: Bus::new(Arc::new(rom.clone()), Arc::new(program), cabinet.controls),
-            sound: Sound::new(Arc::new(region("audiocpu", sound::ROM)?.clone()), chip),
+            sound: Sound::new(
+                Arc::new(region("audiocpu", 1)?.clone()),
+                None,
+                chip,
+                cps_qsound::Timing {
+                    master_hz: MASTER_HZ,
+                    z80_clock: Z80_CLOCK,
+                },
+            )?,
             fixed: Some(Fixed {
                 cabinet,
                 video: video::Video::new(gfx, cabinet),

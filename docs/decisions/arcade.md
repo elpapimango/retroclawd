@@ -80,6 +80,31 @@
 - Save states from before this change no longer load (the bus records the earlier cycle) | the format is young and no state is shipped.
 - Loading a state keeps the running game's cabinet (title, clock) | it was lost: 1941 and Final Fight showed Willow's switches after a load.
 
+## The rest of the CPS1 library (2026-12-28, issue #286)
+
+| Decision | Reason |
+|---|---|
+| All 107 official sets not yet in: 32 games and their clones, on the FM, QSound, EEPROM and CPS Changer boards | the board code is one crate; most games are settings in `config.rs` |
+| Left out: bootlegs and hacks, `cps1mult` (a 256 MB bootleg), `pmonster` (its coin hopper is not emulated in MAME either), `nemoja` (the same data as `nemoj` under other labels) | no reference to judge by, or nothing a checksum could tell apart |
+| The QSound sound side moved from the CPS2 board to `chips/cps-qsound`; the CPS1 lends it the memory its 68000 shares | the same circuit; CPS2 states still load |
+| `cps-qsound` gives the Z80 core the opcode it just fetched when it reads that address as data | `rc-z80` 0.1.1 reads many opcodes a second time as data; with the Kabuki that byte is another one, and Slam Masters hung. To be mended in the core |
+| EEPROM or battery memory in the `nvram` file, as on the CPS2 | settings and scores are there |
+| The clock of `ganbare` starts at 2000-01-01, or at the option `rtc_time` | runs repeat; the game's sounds depend on the date |
+| Dials on Q/E and R/T and on the pads' L1/R1, 20 counts a frame; the handle on left and right, a position a press | what MAME's keys do |
+| CPS1 save states from before this change no longer load | the board's shape changed; the format is young |
+
+### Results
+- MAME, 0 pixels differ: the 32 games in attract mode to frame 6000, in scripted play to frame 3000, 20 of them with 2, 3
+  or 4 players, 18 with the screen flipped; the 75 clones at frames 700 and 2000; the 59 older sets again. Other DIP settings and
+  the test menus were not compared.
+- FBNeo, frames 600, 1200, 2100: within 8 of 255 a channel, at most 20 frames apart; only Forgotten Worlds' stars at frame 600
+  twinkle at another moment (37 pixels).
+- Sound (`check_sound.py`): loudness correlates 0.99-1.00 (the second channel of the two wrestling games 0.94), no delay. The
+  script's pitch ratio leaves its 5% on `3wonders`, `ffight` and `ghouls`, whose spectra peak at MAME's frequencies: ours has less
+  treble there.
+- `gulunpa`: MAME itself calls its graphics imperfect; ours are the same.
+- Speed: `docs/bench/arcade.md`.
+
 ## Capcom CPS2: six games (2026-12-27, issue #287)
 
 Started from retroclawd `4b67048d` and retroclawd-core `4745a25`. References: MAME 0.289 and the FBNeo core pinned under

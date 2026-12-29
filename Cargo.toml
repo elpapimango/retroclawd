@@ -81,6 +81,7 @@ members = [
   "machines/arcade/crates/boards/capcom-cps2",
   "machines/arcade/crates/chips/m68000-irq",
   "machines/arcade/crates/chips/okim6295",
+  "machines/arcade/crates/chips/cps-qsound",
   "machines/arcade/crates/chips/cps-video",
   "machines/arcade/crates/chips/cps2-crypt",
   "machines/arcade/crates/chips/eeprom-93c46",

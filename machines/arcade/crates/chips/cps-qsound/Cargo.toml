@@ -1,0 +1,13 @@
+[package]
+name = "cps-qsound"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "The sound side of the CPS2 boards and the last CPS1 boards: a Z80 and the QSound chip"
+
+[dependencies]
+machine = { package = "rc-machine", version = "0.1" }
+z80 = { package = "rc-z80", version = "0.1.1" }
+qsound = { path = "../qsound" }
+serde = { version = "1", features = ["derive"] }

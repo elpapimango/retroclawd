@@ -2376,9 +2376,12 @@ name = "capcom-cps1"
 version = "0.1.0"
 dependencies = [
  "bincode",
+ "cps-qsound",
  "cps-video",
+ "eeprom-93c46",
  "m68000-irq",
  "okim6295",
+ "qsound",
  "rc-m68k",
  "rc-machine",
  "rc-z80",
@@ -2391,6 +2394,7 @@ name = "capcom-cps2"
 version = "0.1.0"
 dependencies = [
  "bincode",
+ "cps-qsound",
  "cps-video",
  "cps2-crypt",
  "eeprom-93c46",
@@ -2762,6 +2766,16 @@ dependencies = [
  "serde",
  "toml 0.8.23",
  "tracing",
+]
+
+[[package]]
+name = "cps-qsound"
+version = "0.1.0"
+dependencies = [
+ "qsound",
+ "rc-machine",
+ "rc-z80",
+ "serde",
 ]
 
 [[package]]

@@ -470,6 +470,7 @@ fn main() {
                 let mut m = capcom_cps1::Cps1::new(&set.game.name, &set.regions)
                     .unwrap_or_else(|e| fail(e));
                 m.set_dips(m.factory_dips());
+                hz = m.clock_hz() as f64 / m.frame_clocks() as f64;
                 arcade(frames, &script, &mut times, |keys| {
                     for (key, down) in keys {
                         m.set_key(key, down);

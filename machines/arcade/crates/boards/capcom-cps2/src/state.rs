@@ -30,7 +30,7 @@ impl Cps2 {
                     .is_none_or(|at| at > now && at - now <= MASTER_HZ)
                 && new.latched.objects.len() == OBJECT_BANK
                 && new.bus.fits(now)
-                && new.sound.fits(now)
+                && new.sound.fits(&self.sound, now)
         };
         if !fits {
             return Err("damaged state: values out of range".to_string());

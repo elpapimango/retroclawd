@@ -7,18 +7,22 @@ silence, so it is compared as it is. The fire sound plays over the music, so wha
 the run with fire and the run without. Levels differ (the board's analogue filters are not modelled): the loudness
 curves are compared by correlation.
 
-A CPS1 or CPS2 game has music all the time: the loudness curve and the pitch of the whole run are compared, on CPS2
-for each of its two channels.
+A CPS1 or CPS2 game has music most of the time: the loudness curve and the pitch of the whole run are compared, with
+QSound for each of its two channels.
 """
 import itertools
 import math
 import os
+import shutil
 import struct
 import subprocess
 import sys
 import wave
 from array import array
+from datetime import datetime
 from pathlib import Path
+
+from capture_mame import mame_input, pressed_before
 
 FPS = 59.637
 FRAMES = 1850
@@ -26,35 +30,32 @@ COIN = 600
 START = 720  # late enough for the coin sound to be alone
 FIRE = range(1600, 1800, 20)
 HOLD = 6
-# our input lands one frame after MAME's scripted one (the pictures match with this shift)
-SHIFT = 1
 WINDOW = 960  # 20 ms at 48 kHz
 
 
-# game: the ports of the coin and start, of the buttons, and the frames our input lands after MAME's
-BOARDS = {"1942": (":SYSTEM", ":P1", SHIFT), "willow": (":IN0", ":IN1", SHIFT), "sf2": (":IN0", ":IN1", SHIFT),
-          "cps2": (":IN2", ":IN0", SHIFT)}
-CPS2 = {"19xx": "Button 1", "1944": "Button 1", "gigawing": "Button 1", "sfa2": "Jab Punch", "sfa3": "Jab Punch",
-        "avsp": "Button 1"}
-button = "P1 Button 1"
-board = BOARDS["1942"]
+# games on QSound boards: two channels
+STEREO = {"19xx", "1944", "gigawing", "sfa2", "sfa3", "avsp", "wof", "dino", "punisher", "slammast", "mbombrd"}
+# games without a start button
+NO_START = {"mpumpkin"}
+# games silent for longer than the usual run: the frames theirs takes
+LONG = {"ghouls": 5400}
 
 
-def presses(fire):
-    """(frame, down?, our key, MAME port, MAME field)"""
-    system, player, _ = board
-    out = [(COIN, "Coin1", system, "Coin 1"), (START, "Start1", system, "1 Player Start")]
+def presses(game, fire):
+    """Our (frame, control, frames held)."""
+    out = [(COIN, "Coin1", HOLD)]
+    if game not in NO_START:
+        out.append((START, "Start1", HOLD))
     if fire:
-        out += [(f, "Joy1A", player, button) for f in FIRE]
-    return [(f + d, d == 0, k, port, field) for f, k, port, field in out for d in (0, HOLD)]
+        out += [(f, "Joy1A", HOLD) for f in FIRE]
+    return out
 
 
-def run_ours(rcd, rom, out, fire, channel=0):
+def run_ours(rcd, game, rom, out, fire, channel=0):
     avi = out / f"ours-{fire}.avi"
-    at = []
-    for frame, down, key, _, _ in presses(fire):
-        at += ["--at", f"{frame + board[2]}:key_{'down' if down else 'up'}={key}"]
-    subprocess.run([rcd, "arcade", "--rom", rom, "--nvram", "none", "--headless", "--frames", str(FRAMES), "--video-out", str(avi), *at],
+    at = pressed_before(presses(game, fire), FRAMES)
+    subprocess.run([rcd, "arcade", "--rom", rom, "--nvram", "none", "--rtc_time", f"{datetime.now():%Y-%m-%d %H:%M:%S}",
+                    "--headless", "--frames", str(FRAMES), "--video-out", str(avi), *at],
                    check=True, capture_output=True)
     data = avi.read_bytes()
     # the sound stream's format: its tag, its channels and its rate
@@ -82,26 +83,20 @@ def run_ours(rcd, rom, out, fire, channel=0):
 
 def run_mame(mame, roms, game, out, fire, channel=0):
     lua = out / f"mame-{fire}.lua"
-    lua.write_text(
-        "local screen = manager.machine.screens[':screen']\n"
-        "local script = {%s}\n" % ",".join(
-            f"{{{f},'{port}','{field}',{int(down)}}}" for f, down, _, port, field in presses(fire))
-        + "emu.register_frame_done(function()\n"
-        "  local n = screen:frame_number()\n"
-        "  for _, s in ipairs(script) do\n"
-        "    if s[1] == n then manager.machine.ioport.ports[s[2]].fields[s[3]]:set_value(s[4]) end\n"
-        "  end\n"
-        "end)\n",
-        encoding="ascii",
-    )
+    lua.write_text(mame_input(presses(game, fire), -1), encoding="ascii")
     wav = out / f"mame-{fire}.wav"
-    subprocess.run(
+    # MAME keeps settings and saved memory on exit, and gives a board's clock the time of day
+    for saved in ("cfg", "nvram"):
+        shutil.rmtree(out / saved, ignore_errors=True)
+    ran = subprocess.run(
         [mame, game, "-rompath", roms, "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
          "-cfg_directory", str(out / "cfg"), "-nvram_directory", str(out / "nvram"), "-autoboot_delay", "0",
          "-autoboot_script", str(lua), "-samplerate", "48000", "-wavwrite", str(wav),
          "-seconds_to_run", str(int(FRAMES / FPS) + 1)],
-        check=True, cwd=out, capture_output=True,
+        check=True, cwd=out, capture_output=True, text=True, errors="replace",
     )
+    if "[LUA ERROR]" in ran.stdout + ran.stderr:
+        sys.exit(f"MAME's script failed: {ran.stdout}{ran.stderr}")
     with wave.open(str(wav)) as w:
         assert w.getframerate() == 48000
         return array("h", w.readframes(w.getnframes()))[channel % w.getnchannels():: w.getnchannels()]
@@ -161,23 +156,21 @@ def whole(ours, mame) -> bool:
 
 
 def main() -> int:
-    global board, button
     if len(sys.argv) != 6:
         print(__doc__)
         return 2
+    global FRAMES
     mame, roms, game, out, rcd = sys.argv[1:]
+    FRAMES = LONG.get(game, FRAMES)
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     rcd = str(Path(rcd).resolve())
     cps1 = not game.startswith("1942")
-    board = BOARDS["1942" if not cps1 else "cps2" if game in CPS2 else "sf2" if game.startswith("sf2") else "willow"]
-    # some games name their buttons
-    button = "P1 " + (CPS2.get(game) or ("Jab Punch" if game.startswith("sf2") else "Button 1"))
     rom = os.path.join(roms, f"{game}.zip")
-    if game in CPS2:
-        good = [whole(run_ours(rcd, rom, out, 1, c), run_mame(mame, roms, game, out, 1, c)) for c in (0, 1)]
+    if game in STEREO:
+        good = [whole(run_ours(rcd, game, rom, out, 1, c), run_mame(mame, roms, game, out, 1, c)) for c in (0, 1)]
         return 0 if all(good) else 1
-    ours = [run_ours(rcd, rom, out, f) for f in (0, 1)]
+    ours = [run_ours(rcd, game, rom, out, f) for f in (0, 1)]
     theirs = [run_mame(mame, roms, game, out, f) for f in (0, 1)]
     if cps1:
         return 0 if whole(ours[1], theirs[1]) else 1

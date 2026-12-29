@@ -12,6 +12,64 @@ pacing, no audio device.
 | Input | `tools/bench/scripts/willow-play.txt` (coin, start, walking right with attacks and jumps) |
 | Frames | 3600 (about 60 s of emulated time); ours: 12 runs, each frame's least time (`--frame-times`) |
 
+## The rest of the CPS1 library (2026-12-29, issue #286)
+
+Medians, range in brackets, by `bench_mame.py`: 60 s of the machine's time, MAME 0.289 `-bench` without window or sound output,
+ours with every frame drawn and all sound made. The five older games play their scripts (five rounds, with the build before in
+turns); the new ones have no play script and run their attract mode (three rounds).
+
+| Game | Before | Ours | MAME | Ours / MAME |
+|---|---|---|---|---|
+| `willow` | 28.6x (23.3-29.5) | 28.5x (24.8-28.7) | 25.5x (24.6-25.6) | 1.12 |
+| `1941` | 25.5x (24.7-26.8) | 25.8x (23.7-26.8) | 25.2x (24.8-26.0) | 1.02 |
+| `ffight` | 28.5x (26.4-29.1) | 27.5x (26.2-28.0) | 26.4x (25.3-26.6) | 1.04 |
+| `sf2` | 25.6x (23.1-26.3) | 24.9x (24.7-26.2) | 24.5x (23.7-25.0) | 1.02 |
+| `sf2hf` | 23.1x (22.6-23.3) | 22.6x (21.1-23.1) | 22.7x (20.9-23.1) | 1.00 |
+
+| Game | Ours | MAME | Ours / MAME |
+|---|---|---|---|
+| `forgottn` | 27.2x (27.0-27.3) | 27.0x (25.6-27.0) | 1.01 |
+| `ghouls` | 31.5x (30.9-31.8) | 30.0x (29.9-30.3) | 1.05 |
+| `strider` | 28.0x (26.4-28.1) | 27.1x (25.5-28.3) | 1.03 |
+| `dynwar` | 32.4x (31.9-32.6) | 31.7x (30.1-31.8) | 1.02 |
+| `unsquad` | 32.6x (31.2-33.0) | 31.3x (29.9-32.0) | 1.04 |
+| `mercs` | 30.3x (28.0-31.2) | 29.8x (28.3-31.1) | 1.02 |
+| `mtwins` | 30.6x (28.7-31.3) | 31.4x (30.1-31.4) | 0.98 |
+| `msword` | 29.4x (29.4-29.6) | 28.7x (27.4-29.0) | 1.03 |
+| `cawing` | 28.1x (27.7-28.4) | 28.8x (28.8-29.1) | 0.98 |
+| `nemo` | 24.9x (23.9-25.2) | 25.2x (24.6-25.5) | 0.99 |
+| `3wonders` | 27.9x (27.0-28.4) | 28.1x (26.9-28.4) | 0.99 |
+| `kod` | 24.4x (24.0-24.7) | 24.1x (23.9-24.3) | 1.01 |
+| `captcomm` | 27.9x (27.5-28.5) | 27.0x (26.5-27.4) | 1.03 |
+| `knights` | 29.5x (29.3-30.2) | 28.6x (27.9-30.5) | 1.03 |
+| `varth` | 24.1x (23.5-24.2) | 24.7x (24.0-25.5) | 0.98 |
+| `cworld2j` | 24.4x (23.6-24.4) | 23.6x (23.2-24.0) | 1.03 |
+| `qad` | 28.2x (27.5-28.6) | 25.2x (24.5-25.6) | 1.12 |
+| `qtono2j` | 26.7x (25.6-27.0) | 25.0x (23.9-25.1) | 1.07 |
+| `pokonyan` | 26.8x (26.6-28.1) | 25.5x (25.2-25.8) | 1.05 |
+| `gulunpa` | 26.4x (26.2-26.6) | 24.3x (23.7-24.8) | 1.09 |
+| `pnickj` | 27.9x (27.5-28.8) | 27.3x (27.2-27.6) | 1.02 |
+| `megaman` | 23.6x (21.4-24.5) | 24.6x (24.1-25.2) | 0.96 |
+| `mpumpkin` | 27.5x (26.5-28.2) | 24.9x (22.1-25.1) | 1.11 |
+| `wof` | 33.2x (31.3-34.4) | 22.5x (21.6-22.8) | 1.48 |
+| `dino` | 31.0x (30.9-31.0) | 20.7x (20.5-21.1) | 1.49 |
+| `punisher` | 34.5x (32.9-36.0) | 22.3x (21.7-22.8) | 1.54 |
+| `slammast` | 25.0x (20.2-27.0) | 20.1x (20.0-20.7) | 1.24 |
+| `mbombrd` | 25.2x (24.8-25.4) | 19.6x (19.4-19.6) | 1.28 |
+| `ganbare` | 24.4x (24.0-25.8) | 21.0x (19.9-22.6) | 1.16 |
+| `pang3` | 27.5x (26.7-27.7) | 26.5x (25.3-27.6) | 1.04 |
+| `sfzch` | 23.2x (22.9-23.3) | 22.1x (21.1-22.5) | 1.05 |
+| `wofch` | 30.4x (29.7-31.0) | 22.0x (21.2-22.3) | 1.38 |
+
+**Target met in most games, missed in 6 of the 32 new ones** (`mtwins` 0.98, `cawing` 0.98, `nemo` 0.99, `3wonders` 0.99, `varth` 0.98, `megaman` 0.96): 1-4%, about what one program
+moves from run to run. The five older games are within 4% of the build before, their ranges overlapping. A profile of `mercs` and `mtwins` shows no single cause: the
+68000 and its bus lead, then the picture's packing and turning, the YM2151 and the mix. The boards with QSound are the fastest
+against MAME.
+
+The Z80's waits that make a call are now left out too: `mercs` gained about 12% and `willow` 4% (two runs of each); pictures and sound of 3600 frames of
+eight games are byte-identical with and without it. `mtwins` and `varth` have a sound driver that works all the time, so nothing
+can be left out there.
+
 ## Capcom CPS1 against MAME (2026-12-28, issue #316)
 
 3600 frames of each play script, five rounds of the build before, the new one and MAME in turns; medians, range in brackets.
