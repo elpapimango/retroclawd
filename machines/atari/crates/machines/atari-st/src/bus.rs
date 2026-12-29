@@ -1285,7 +1285,26 @@ impl blitter::BlitBus for BlitPort<'_> {
 impl M68kBus for StBus {
     fn read(&mut self, addr: u32, size: Size, fc: FunctionCode) -> Result<u32, BusFault> {
         let result = self.read_access(addr, size, fc);
+        // Instruction fetches (function codes 2 and 6) are not data accesses: a watch on code does not trip on running it.
         #[cfg(feature = "debug")]
+        if !self.watch.is_empty()
+            && fc.0 & 3 != 2
+            && let Ok(v) = result
+        {
+            self.watch_check(addr, size, false, v, fc);
+        }
+        result
+    }
+
+    /// In program space, but data all the same: a watch sees it.
+    #[cfg(feature = "debug")]
+    fn read_program_operand(
+        &mut self,
+        addr: u32,
+        size: Size,
+        fc: FunctionCode,
+    ) -> Result<u32, BusFault> {
+        let result = self.read(addr, size, fc);
         if !self.watch.is_empty()
             && let Ok(v) = result
         {
@@ -1349,10 +1368,6 @@ impl StBus {
     #[cfg(feature = "debug")]
     fn watch_check(&mut self, addr: u32, size: Size, write: bool, value: u32, fc: FunctionCode) {
         let bytes = if size == Size::Word { 2 } else { 1 };
-        // Instruction fetches (function codes 2 and 6) are not data accesses: a watch on code does not trip on running it.
-        if fc.0 & 3 == 2 {
-            return;
-        }
         if self.stop.is_none() && self.watch.hit(addr, bytes, write).is_some() {
             self.stop = Some(IoStop {
                 reason: StopReason::Watch,

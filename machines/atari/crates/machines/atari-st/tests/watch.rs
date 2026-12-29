@@ -117,6 +117,17 @@ fn running_code_is_not_watching_it() {
     assert!(m.io_stop().is_none());
 }
 
+/// The 68000 reads it in program space, like the code around it.
+#[test]
+fn a_pc_relative_operand_is_watched() {
+    // MOVE.W $1000(PC),D0; BRA *
+    let p = [0x303A, 0x1000, 0x60FE];
+    let mut m = machine(&p, "$E01000-$E01FFF:r", Accuracy::Fast);
+    run(&mut m);
+    let stop = m.io_stop().expect("the operand is data");
+    assert_eq!((stop.size, stop.write), (Size::Word, false));
+}
+
 #[test]
 fn ranges_may_overlap_and_the_list_is_replaced_by_the_next_set() {
     let mut p = write_word(1, 0x1800).to_vec();
