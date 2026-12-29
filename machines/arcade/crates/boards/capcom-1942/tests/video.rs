@@ -171,3 +171,56 @@ fn flip_screen_turns_the_picture_round() {
     m.bus.control = 0x80;
     assert_eq!(draw(&mut m)(255 - 10, 255 - 60), rgb(0x41));
 }
+
+/// Fact A26: the picture is taken whole at line 240, so text written while the beam passes it is not shown in part.
+#[test]
+fn a_write_in_the_middle_of_the_picture_shows_whole() {
+    let mut r = regions();
+    // text tile 1: value 1 all over
+    r.get_mut("gfx1").unwrap()[16..32].fill(0xF0);
+    let mut m = Capcom1942::new(&r).unwrap();
+    let step_to = |m: &mut Capcom1942, line: u16| {
+        while m.line() != line {
+            m.step();
+        }
+    };
+    step_to(&mut m, 120);
+    for row in 10..20 {
+        m.bus.fg_ram[row * 32] = 1;
+    }
+    // drawn at line 240: what is written and flipped after it waits for the next picture
+    step_to(&mut m, 241);
+    m.bus.fg_ram[10 * 32] = 0;
+    m.bus.control = 0x80;
+    step_to(&mut m, 0);
+    let (_, _, data) = m.render_rgb();
+    let at = |y: usize| {
+        let at = (255 * 224 + (y - 16)) * 3;
+        [data[at], data[at + 1], data[at + 2]]
+    };
+    assert_eq!(at(79), rgb(0));
+    for y in 80..160 {
+        assert_eq!(at(y), rgb(0x81), "line {y}");
+    }
+}
+
+/// Fact A22: turned round, the list splits two lines further up.
+#[test]
+fn flip_screen_moves_the_split_of_the_sprite_list() {
+    let mut r = regions();
+    // tiles 1 and 2 with values 1 and 2 in the left pixel of every row
+    for row in 0..16 {
+        let g = r.get_mut("gfx3").unwrap();
+        g[64 + row * 2] = 0x80;
+        g[128 + row * 2] = 0x08;
+    }
+    let mut m = Capcom1942::new(&r).unwrap();
+    sprite(&mut m, 16, [1, 0, 120, 40]);
+    sprite(&mut m, 24, [2, 0, 120, 40]);
+    let at = draw(&mut m);
+    assert_eq!((at(40, 128), at(40, 129)), (rgb(0x41), rgb(0x42)));
+    m.bus.control = 0x80;
+    let at = draw(&mut m);
+    let turned = |y: usize| at(255 - 40, 255 - y);
+    assert_eq!((turned(126), turned(127)), (rgb(0x41), rgb(0x42)));
+}

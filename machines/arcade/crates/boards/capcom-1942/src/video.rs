@@ -1,4 +1,4 @@
-//! The picture (A14-A25): a scrolling background, sprites and a text layer, drawn line by line as the beam passes.
+//! The picture (A14-A26): a scrolling background, sprites and a text layer, drawn whole when the vertical blank starts.
 //! Coordinates here are the raster's; the monitor is turned when the picture is read out.
 
 use crate::Bus;
@@ -8,6 +8,8 @@ const WIDTH: usize = 256;
 const HEIGHT: usize = 224;
 /// The first raster line that shows (A2).
 const TOP: usize = 16;
+/// The first line after the picture, where the vertical blank starts.
+pub(crate) const BLANK: usize = TOP + HEIGHT;
 
 #[derive(Clone, Default)]
 pub(crate) struct Video {
@@ -20,6 +22,8 @@ pub(crate) struct Video {
     sprite_lut: Arc<Vec<u8>>,
     /// A colour number for every visible pixel of the raster.
     pixels: Vec<u8>,
+    /// The picture is turned round (A23).
+    flip: bool,
 }
 
 fn level(nibble: u8) -> u8 {
@@ -54,19 +58,20 @@ impl Video {
             tile_lut,
             sprite_lut,
             pixels: vec![0; WIDTH * HEIGHT],
+            flip: false,
         }
     }
 
-    /// Draws raster line `y` from what the video memories hold now; lines outside the picture are ignored.
-    pub(crate) fn draw_line(&mut self, y: usize, bus: &Bus) {
-        if !(TOP..TOP + HEIGHT).contains(&y) {
-            return;
+    /// Draws the picture from what the video memories and registers hold now.
+    pub(crate) fn draw(&mut self, bus: &Bus) {
+        for y in TOP..BLANK {
+            let mut line = [0u8; WIDTH];
+            self.background(y, bus, &mut line);
+            self.sprites(y, bus, &mut line);
+            self.text(y, bus, &mut line);
+            self.pixels[(y - TOP) * WIDTH..(y - TOP + 1) * WIDTH].copy_from_slice(&line);
         }
-        let mut line = [0u8; WIDTH];
-        self.background(y, bus, &mut line);
-        self.sprites(y, bus, &mut line);
-        self.text(y, bus, &mut line);
-        self.pixels[(y - TOP) * WIDTH..(y - TOP + 1) * WIDTH].copy_from_slice(&line);
+        self.flip = bus.control & 0x80 != 0;
     }
 
     fn background(&self, y: usize, bus: &Bus, line: &mut [u8; WIDTH]) {
@@ -88,7 +93,10 @@ impl Video {
     }
 
     fn sprites(&self, y: usize, bus: &Bus, line: &mut [u8; WIDTH]) {
-        let upper = (y - 1) & 0x80 == 0;
+        // the hardware counts lines the other way when flipped, and is one line off either way
+        let flip = bus.control & 0x80 != 0;
+        let counted = if flip { y + 1 } else { y - 1 };
+        let upper = counted & 0x80 == 0;
         let bank = if upper { 16 } else { 24 };
         // from the back, so that the earlier entry wins
         for i in (bank..bank + 8).rev().chain((0..16).rev()) {
@@ -142,12 +150,12 @@ impl Video {
         }
     }
 
-    /// The picture as the turned monitor shows it: 224 wide, 256 high, RGB (A3); `flip` turns it round (A23).
-    pub(crate) fn render_rgb(&self, flip: bool) -> (u32, u32, Vec<u8>) {
+    /// The picture as the turned monitor shows it: 224 wide, 256 high, RGB (A3).
+    pub(crate) fn render_rgb(&self) -> (u32, u32, Vec<u8>) {
         let mut out = vec![0; HEIGHT * WIDTH * 3];
         for (i, colour) in self.pixels.iter().enumerate() {
             let (x, y) = (i % WIDTH, i / WIDTH);
-            let (px, py) = if flip {
+            let (px, py) = if self.flip {
                 (HEIGHT - 1 - y, x)
             } else {
                 (y, WIDTH - 1 - x)
