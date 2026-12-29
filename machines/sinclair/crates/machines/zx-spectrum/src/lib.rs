@@ -665,7 +665,8 @@ impl ZxSpectrum {
     /// the tape), not on install and not at power-on; see
     /// `set_tape_start_on_any_read` for the older behaviour.
     pub fn load_tape(&mut self, tape: zx_tape::Tape) {
-        self.bus.load_tape(tape);
+        self.bus
+            .load_tape(tape, matches!(self.model, Model::Spectrum48));
     }
 
     /// Chooses when a loaded tape starts playing: `false` (the default) when

@@ -7,7 +7,7 @@ description = "Capcom's CPS1 arcade board: a 68000, a Z80, the CPS-A/CPS-B video
 
 [dependencies]
 machine = { package = "rc-machine", version = "0.1" }
-z80 = { package = "rc-z80", version = "0.1.1" }
+z80 = { package = "rc-z80", version = "0.1.2" }
 m68k = { package = "rc-m68k", version = "0.4" }
 ym2151 = { path = "../../../../../shared/crates/chips/ym2151" }
 cps-qsound = { path = "../../chips/cps-qsound" }

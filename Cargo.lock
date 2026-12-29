@@ -5729,9 +5729,9 @@ checksum = "d19b53d8175a7bb82bcf167ac037d1bc564b9d834cdd9c53ba0a6609df270631"
 
 [[package]]
 name = "rc-cpc-cartridge"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65edf7a9e4ec999205be198fab298294e01c8bdd90508dddede2a0f21c60bdc4"
+checksum = "7c1322f37f16b2f1ec40f7f044bfdb505ab929291715cc900a2a2467e32a9cc8"
 
 [[package]]
 name = "rc-cpc-snapshot"
@@ -5938,9 +5938,9 @@ checksum = "5e2dde6853b020675e1b392c617e3c68bf35bd3f1863f85238629ade491fef5a"
 
 [[package]]
 name = "rc-z80"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "91dcd3e202534e4f342798a1352f39146c05007d9ff411734e561d56ababbe39"
+checksum = "d0b0491ab9059aecd7d7121fc4116e83a396333a375e190dd9de994ca8363b8b"
 dependencies = [
  "rc-machine",
  "serde",
@@ -5957,9 +5957,9 @@ dependencies = [
 
 [[package]]
 name = "rc-zx-tape"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "75efd25155ee9b6b0e26d48195086854d806ae5c7c310361c3e4affd5cd8960b"
+checksum = "61bc530a814e30cf15fb1f2225ee4534c1b0192d0df685851e9194af2ce2629c"
 dependencies = [
  "flate2",
  "serde",
