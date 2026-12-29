@@ -116,7 +116,19 @@ impl Chips {
 
 /// A palette word, brightness in the top nibble then red, green and blue (C17).
 fn colour(word: u16) -> u32 {
-    let bright = 0x0F + (u32::from(word >> 12) << 1);
-    let channel = |shift: u16| u32::from(word >> shift & 0x0F) * 0x11 * bright / 0x2D;
+    let levels = &LEVELS[usize::from(word >> 12)];
+    let channel = |shift: u16| u32::from(levels[usize::from(word >> shift & 0x0F)]);
     channel(8) << 16 | channel(4) << 8 | channel(0)
 }
+
+/// What each value of a colour channel gives at each brightness (C17).
+const LEVELS: [[u8; 16]; 16] = {
+    let mut table = [[0; 16]; 16];
+    let mut n = 0;
+    while n < 256 {
+        let (bright, value) = (n / 16, n % 16);
+        table[bright][value] = (value * 0x11 * (0x0F + 2 * bright) / 0x2D) as u8;
+        n += 1;
+    }
+    table
+};

@@ -155,24 +155,48 @@ impl Sound {
         let whole = i64::from(period) * cost;
         let refreshes = cpu.r.wrapping_sub(r);
         // the busy flag falls by itself
-        while *owed > whole
-            && self.ym.status() & 0x80 == 0
-            && self.ym.next_timeout().is_none_or(|left| left > period)
-        {
+        if self.ym.status() & 0x80 != 0 {
+            return;
+        }
+        // rounds that end before the time is used up and before a timer runs out
+        let fit = |time: i64, round: i64| (time - 1).max(0) / round;
+        let mut rounds = fit(*owed, whole);
+        if let Some(left) = self.ym.next_timeout() {
+            rounds = rounds.min(fit(i64::from(left), i64::from(period)));
+        }
+        for _ in 0..rounds {
             for &t in steps {
                 self.advance(u32::from(t));
             }
-            *owed -= whole;
-            cpu.r = cpu.r & 0x80 | cpu.r.wrapping_add(refreshes) & 0x7F;
         }
+        *owed -= rounds * whole;
+        let counted = (rounds as u8).wrapping_mul(refreshes);
+        cpu.r = cpu.r & 0x80 | cpu.r.wrapping_add(counted) & 0x7F;
+    }
+
+    /// The OKI makes a sample every 132 of its clocks with pin 7 high, else every 165; in `oki_phase`'s unit.
+    fn oki_period(&self) -> u64 {
+        Z80_HZ * if self.pin7 { 132 } else { 165 }
+    }
+
+    /// The mix of the two chips now.
+    fn level(&self) -> f32 {
+        let ym = self.ym_level as f32 / 32768.0 * YM_GAIN;
+        // a line between the OKI's samples: at its low rate, steps would hiss
+        let [last, now] = self.oki_levels.map(|v| v as f32);
+        let mut oki = last;
+        // mostly it is silent, and a level line needs no division
+        if now != last {
+            oki += (now - last) * (self.oki_phase as f32 / self.oki_period() as f32).min(1.0);
+        }
+        ym + oki / 2048.0 * OKI_GAIN
     }
 
     /// Lets the chips run for `clocks` Z80 clocks.
     pub(crate) fn advance(&mut self, clocks: u32) {
         let level = &mut self.ym_level;
         self.ym.tick(clocks, |l, r| *level = l + r);
-        // the OKI makes a sample every 132 of its clocks with pin 7 high, else every 165
-        let period = Z80_HZ * if self.pin7 { 132 } else { 165 };
+        let period = self.oki_period();
         self.oki_phase += u64::from(clocks) * OKI_HZ;
         while self.oki_phase >= period {
             self.oki_phase -= period;
@@ -180,11 +204,7 @@ impl Sound {
         }
         // an output sample is the mix's average over its time: the chips run faster than the output, and taking one
         // point of them would add noise across the whole spectrum
-        let ym = self.ym_level as f32 / 32768.0 * YM_GAIN;
-        // a line between the OKI's samples: at its low rate, steps would hiss
-        let [last, now] = self.oki_levels.map(|v| v as f32);
-        let at = (self.oki_phase as f32 / period as f32).min(1.0);
-        let level = ym + (last + (now - last) * at) / 2048.0 * OKI_GAIN;
+        let level = self.level();
         let mut left = u64::from(clocks) * u64::from(RATE);
         while left > 0 {
             let part = left.min(Z80_HZ - self.out_phase);

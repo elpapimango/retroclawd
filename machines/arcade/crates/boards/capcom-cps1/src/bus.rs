@@ -17,7 +17,7 @@ pub(crate) const OBJECTS: usize = 0x400;
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Bus {
     #[serde(skip)]
-    rom: Arc<Vec<u8>>,
+    rom: Arc<[u8]>,
     pub(crate) ram: Vec<u8>,
     pub(crate) chips: Chips,
     /// The sprite list the next picture shows, copied at the vertical blank.
@@ -51,6 +51,15 @@ pub struct Bus {
     multiply: Option<[usize; 4]>,
 }
 
+/// The big-endian word at a byte offset; 0 past the end.
+#[inline(always)]
+fn pair(memory: &[u8], at: usize) -> u16 {
+    match memory.get(at..at + 2) {
+        Some(b) => u16::from_be_bytes([b[0], b[1]]),
+        None => 0,
+    }
+}
+
 fn open_dips() -> [u8; 3] {
     [0xFF; 3]
 }
@@ -58,7 +67,7 @@ fn open_dips() -> [u8; 3] {
 impl Bus {
     pub(crate) fn new(rom: Arc<Vec<u8>>, config: &Config) -> Bus {
         Bus {
-            rom,
+            rom: rom.as_slice().into(),
             ram: vec![0; RAM],
             chips: Chips::default(),
             objects: vec![0; OBJECTS],
@@ -121,14 +130,22 @@ impl Bus {
     }
 
     /// The word at an even address, without side effects.
+    #[inline(always)]
     pub(crate) fn word(&self, addr: u32) -> u16 {
-        let at = addr as usize & !1;
-        let pair = |m: &[u8], at: usize| match m.get(at..at + 2) {
-            Some(b) => u16::from_be_bytes([b[0], b[1]]),
-            None => 0,
-        };
-        match addr & 0xFF_FFFF {
+        let at = addr as usize & 0xFF_FFFE;
+        // nearly every access is one of these two
+        match at {
             0x00_0000..=0x3F_FFFF => pair(&self.rom, at),
+            0xFF_0000.. => pair(&self.ram, at - 0xFF_0000),
+            _ => self.other_word(at as u32),
+        }
+    }
+
+    /// The word at an even address outside ROM and work RAM.
+    #[inline(never)]
+    fn other_word(&self, addr: u32) -> u16 {
+        let at = addr as usize;
+        match addr {
             // player 2 in the high byte, player 1 in the low one; a pressed control reads 0
             0x80_0000..=0x80_0007 => !self.pressed_players,
             0x80_0018..=0x80_001F => {
@@ -140,7 +157,6 @@ impl Bus {
             }
             a if self.is_cps_b(a) => self.cps_b_read(at & 0x3E),
             0x90_0000..=0x92_FFFF => pair(&self.chips.gfx_ram, at - 0x90_0000),
-            0xFF_0000..=0xFF_FFFF => pair(&self.ram, at - 0xFF_0000),
             _ => 0,
         }
     }

@@ -12,6 +12,36 @@ pacing, no audio device.
 | Input | `tools/bench/scripts/willow-play.txt` (coin, start, walking right with attacks and jumps) |
 | Frames | 3600 (about 60 s of emulated time); ours: 12 runs, each frame's least time (`--frame-times`) |
 
+## Capcom CPS1 against MAME (2026-12-28, issue #316)
+
+3600 frames of each play script, five rounds of the build before, the new one and MAME in turns; medians, range in brackets.
+MAME 0.289 `-bench 60` with the same input: no window, no sound output. Ours: every frame drawn and copied out, all sound made.
+Repeat it with `machines/arcade/scenarios/bench_mame.py`, on a quiet computer: another program running moved the results by
+more than the differences below.
+
+| Game | Before | Ours | MAME | Ours / MAME |
+|---|---|---|---|---|
+| `willow` | 24.5x (24.1-25.8) | 27.4x (27.1-28.5) | 23.2x (22.7-24.6) | 1.18 |
+| `1941` | 23.2x (22.5-23.7) | 26.0x (25.9-26.2) | 25.5x (25.1-25.7) | 1.02 |
+| `ffight` | 26.2x (24.1-26.4) | 27.8x (26.6-28.2) | 26.3x (25.9-27.0) | 1.06 |
+| `sf2` | 24.4x (24.0-24.6) | 26.8x (24.8-27.0) | 25.2x (25.2-25.4) | 1.06 |
+| `sf2hf` | 21.9x (21.7-22.4) | 24.2x (22.9-24.5) | 23.2x (23.2-23.5) | 1.04 |
+
+**Target met: faster than MAME in every game**, narrowly on `1941` (2%). What changed, after profiling:
+
+- the picture's bytes are packed four pixels at a time and a vertical picture is turned in strips of 8 columns, with no
+  second buffer (`1941` gained the most);
+- sprites are merged 16 pixels at a time, empty stretches passed over; colours are looked up without a check;
+- the 68000's reads try ROM and work RAM first, the ROM one pointer nearer;
+- the YM2151 looks up its tables once a sample; the OKI's slope is worked out only where there is one; the rounds of the Z80's
+  wait that fit are counted once.
+
+Working out the mix less often in the rounds left out was tried too and gained nothing.
+
+Pictures, sound (every sample's bits) and saved state are the same as the build before: old and new run side by side for 3600
+frames of the five games, `19xx` and `sfa2` (CPS2 shares the video code), and the YM2151 over 400 000 random register
+writes. The sections below are from before this change.
+
 ## The Z80's waiting loop on CPS1 (2026-12-28, issue #334)
 
 The sound drivers poll the YM2151's status for a timer, in a loop that changes nothing (9 to 113 clocks a round). The rounds
