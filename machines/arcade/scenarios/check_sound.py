@@ -1,4 +1,4 @@
-"""Sound here against MAME's (a black box): the coin and fire sounds of 1942, the whole of a played run of a CPS1 game.
+"""Sound here against MAME's (a black box): the coin and fire sounds of 1942, the whole of a played run of any other game.
 
 usage: check_sound.py MAME_EXE ROM_DIR GAME OUT_DIR RCD
 
@@ -7,7 +7,7 @@ silence, so it is compared as it is. The fire sound plays over the music, so wha
 the run with fire and the run without. Levels differ (the board's analogue filters are not modelled): the loudness
 curves are compared by correlation.
 
-A CPS1 or CPS2 game has music most of the time: the loudness curve and the pitch of the whole run are compared, with
+A game on the other boards has music most of the time: the loudness curve and the pitch of the whole run are compared, with
 QSound for each of its two channels.
 """
 import itertools
@@ -35,6 +35,10 @@ WINDOW = 960  # 20 ms at 48 kHz
 
 # games on QSound boards: two channels
 STEREO = {"19xx", "1944", "gigawing", "sfa2", "sfa3", "avsp", "wof", "dino", "punisher", "slammast", "mbombrd"}
+# games on the Irem M72 family's boards: 55 frames a second
+IREM_M72 = {"rtype", "nspirit", "imgfight", "dbreed", "rtype2", "hharry", "airduel", "ltswords"}
+# frames MAME takes longer to start a game (capture_mame.py's --offset; -1 for the others)
+LATER = {"rtype": 12}
 # games without a start button
 NO_START = {"mpumpkin"}
 # games silent for longer than the usual run: the frames theirs takes
@@ -83,7 +87,7 @@ def run_ours(rcd, game, rom, out, fire, channel=0):
 
 def run_mame(mame, roms, game, out, fire, channel=0):
     lua = out / f"mame-{fire}.lua"
-    lua.write_text(mame_input(presses(game, fire), -1), encoding="ascii")
+    lua.write_text(mame_input(presses(game, fire), LATER.get(game, -1)), encoding="ascii")
     wav = out / f"mame-{fire}.wav"
     # MAME keeps settings and saved memory on exit, and gives a board's clock the time of day
     for saved in ("cfg", "nvram"):
@@ -99,7 +103,8 @@ def run_mame(mame, roms, game, out, fire, channel=0):
         sys.exit(f"MAME's script failed: {ran.stdout}{ran.stderr}")
     with wave.open(str(wav)) as w:
         assert w.getframerate() == 48000
-        return array("h", w.readframes(w.getnframes()))[channel % w.getnchannels():: w.getnchannels()]
+        pcm = array("h", w.readframes(w.getnframes()))[channel % w.getnchannels():: w.getnchannels()]
+    return pcm[int(LATER.get(game, 0) / FPS * 48000):]
 
 
 def envelope(pcm, first, last):
@@ -159,9 +164,11 @@ def main() -> int:
     if len(sys.argv) != 6:
         print(__doc__)
         return 2
-    global FRAMES
+    global FRAMES, FPS
     mame, roms, game, out, rcd = sys.argv[1:]
     FRAMES = LONG.get(game, FRAMES)
+    if game in IREM_M72:
+        FPS = 8_000_000 / (512 * 284)
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     rcd = str(Path(rcd).resolve())

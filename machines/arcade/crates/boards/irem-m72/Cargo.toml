@@ -1,0 +1,16 @@
+[package]
+name = "irem-m72"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Irem's M72 arcade board and its relatives M81, M82, M84 and M85: the same hardware (a V30 or V35, a Z80, a YM2151, two tile layers and sprites) built up differently"
+
+[dependencies]
+machine = { package = "rc-machine", version = "0.1" }
+z80 = { package = "rc-z80", version = "0.1.1" }
+v30 = { package = "rc-v30", version = "0.1" }
+ym2151 = { path = "../../../../../shared/crates/chips/ym2151" }
+mcs51 = { path = "../../chips/mcs51" }
+upd71059 = { path = "../../chips/upd71059" }
+serde = { version = "1", features = ["derive"] }
+bincode = { version = "2", features = ["serde"] }

@@ -32,7 +32,7 @@ Machines:
 | Amiga | Amiga 500, 500 Plus and 1200 (four floppy drives, `.adf`/`.adz`); Amiga CD32 (`.chd`/`.cue`/`.iso` discs, two pads, save memory) | 68000, 68EC020 |
 | Sega | Mega Drive / Genesis (cartridges, lock-on, J-Cart, EEPROM); Mega-CD (real BIOS, `.cue`/`.iso`/`.chd` discs); 32X (cartridges, the three boot programs); Master System and Game Gear (cartridges, optional BIOS) | 68000, Z80, SH-2 |
 | SNK | Neo Geo (MVS and AES sets, memory card, backup RAM) | 68000, Z80 |
-| Arcade | `arcade`: Capcom 1942 and clones; the Capcom CPS1 library; six Capcom CPS2 games (`--rom` a full MAME set; `--dips lives=5,...`) | 1942: two Z80, two AY-3-8910; Willow: 68000, Z80, YM2151, OKI M6295 |
+| Arcade | `arcade`: Capcom 1942 and clones; the Capcom CPS1 library; six Capcom CPS2 games; eight Irem M72 family games, R-Type to Air Duel (`--rom` a full MAME set; `--dips lives=5,...`) | 1942: two Z80, two AY-3-8910; Willow: 68000, Z80, YM2151, OKI M6295; M72: V30 or V35, Z80, i8751 |
 | NEC | PC Engine / TurboGrafx-16 (HuCards, backup unit, SuperGrafx); CD-ROM² and Super CD-ROM² (no Arcade Card) | HuC6280 |
 | Sharp | X68000 (10 MHz; XVI with `--clock 16`) and X68030: floppies, FM and ADPCM sound, mouse, two joysticks; no hard disk | 68000, 68EC030 |
 | Nintendo | NES / Famicom (mappers 0-5, 7, 9-11, 34, 66, 69, 71, 79, 87); Super Nintendo / Super Famicom (LoROM, HiROM, no coprocessor chips) | 2A03, 65C816 + SPC700 |

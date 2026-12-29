@@ -183,3 +183,66 @@ Facts C10-C19 (tile layers, palette, row scroll) hold for CPS2 too, except where
 | P41 | The QSound chip (DL-1425) is a DSP16A with a mask ROM that makes one stereo sample every 1 248 of its 30 MHz cycles, 24 038 Hz. Its program: 16 sample voices, 3 ADPCM voices of a third of the rate, an echo, panning through volume tables for a dry and a wet mix, a 95 tap filter on the wet one, delays. The tables and filters are read from the chip's ROM in the set (`dl-1425.bin`), never stored here. | [M] |
 | P42 | Samples are bytes, the top half of a word; the ROMs hold them with the bytes of each word exchanged. | [M] |
 | P43 | MAME runs the 68000 to the next scan line, raster interrupt or Z80 interrupt, then the Z80 to the same time. What the Z80 writes in the shared RAM is seen by the 68000 only after that. This board takes the CPUs in the same turns. | [M] |
+
+# Irem M72 boards (M72, M81, M82, M84, M85): hardware facts
+
+Source tags: `[M]` read in MAME 0.289 (tag `mame0289`), all BSD-3-Clause, the files and their copyright holders in
+`crates/boards/irem-m72/CREDITS.md`; reading approved by the owner 2026-12-26; facts restated here, no code copied.
+`[D]` NEC's V20/V30 user's manual (16-bit V series instructions) or Intel's MCS-51 and 8259A documents.
+`[O]` observed in MAME 0.289's output, in its debugger, or in the games' files.
+One design built up differently: what differs is a setting of the one crate. No game added here runs on an M85 board.
+
+## Boards and program
+| Id | Fact | Source |
+|---|---|---|
+| I1 | V30 at 8 MHz, Z80 and YM2151 at 3.579545 MHz. An M84 with a protected program has a V35 with a 16 MHz input in place of the V30 and the interrupt controller. The M72 may have an i8751 at 8 MHz. | [M] |
+| I2 | A line is 512 dots of 8 MHz, a frame 284 lines: 55.0176 a second. Dots 64-447 and lines 0-255 are seen. Line 256 starts the vertical blank; a machine starts there. | [M] |
+| I3 | The program ROMs are in pairs, even byte first. The last 16 bytes of the program are also at `$FFFF0`, where the processor starts. The program is 256 KB (`rtype` and `ltswords` families) or 512 KB from 0; `dbreed`'s M81 has 128 KB at 0 and the next 128 KB at `$60000`. Nothing reads as 0. | [M] |
+| I4 | Work RAM is 16 KB: `$A0000` (M72, `hharry`), `$40000` (`rtype`), `$90000` (`dbreed` on M72), `$88000` (`dbreed` on M81), `$E0000` (M84), `$D0000` (M82). | [M] |
+| I5 | M72 and M81: sprites `$C0000`, colours of the sprites `$C8000` and of the tiles `$CC000`, foreground `$D0000`, background `$D8000`. M72 also: RAM shared with the 8751 `$B0000-$B0FFF`, all 64 KB of the Z80's RAM `$E0000`. | [M] |
+| I6 | M84: sprites `$C0000`, raster register `$B0000`, sprite copy `$BC000`; colours `$A0000` and `$A8000`, tiles `$D0000` and `$D4000`, but `rtype2` has its colours at `$C8000` and `$D8000` and the `ltswords` family its tiles at `$80000` and `$84000`. | [M] |
+| I7 | M82: line scroll `$A0000`, tile colours `$A4000`, foreground `$AC000`, background `$B0000-$BFFFF`, sprites `$C0000`, second sprites `$C8000`, sprite colours `$CC000`, raster register `$E0000`, sprite copy `$EC000`. | [M] |
+| I8 | The V35's protected program has the first byte of each instruction replaced through a 256 byte table in the chip (behind segment, lock and repeat prefixes, whose own bytes are replaced too). Operands and data are plain. The table's entries for bytes the games never use are unknown. | [M] |
+| I9 | Which board each set is for: `crates/boards/irem-m72/src/config.rs`. | [M] |
+
+## Ports and interrupts
+| Id | Fact | Source |
+|---|---|---|
+| I10 | Port 0: the two players, right, left, down, up, buttons 4, 3, 2, 1 from bit 0, player 2 in the high byte. Port 2: start 1 and 2, coin 1 and 2, service coin, from bit 0. A closed switch reads 0; the rest read 1. | [M] |
+| I11 | Port 4: the two DIP switch banks, active low. Bit 8 is the flip switch in every game. The later games have another coin table, with "2 coins to start, 1 to continue". | [M] |
+| I12 | Out 0: command to the Z80. Out 2: bits 0-1 coin counters, bit 2 flips the screen against the flip switch, bit 3 switches the picture off, bit 4 (M72) lets the Z80 run. Out 4 (M72, M81): copies the sprites. Out 6 (M72, M81): raster register. Out `$80/$82` foreground and `$84/$86` background scroll, y then x. Out `$C0` (M72): sample number. M82: `$8C` bit 6 makes the background 128 tiles wide, the high byte of `$8E` turns scroll by line on. | [M] |
+| I13 | The V30's interrupts come through a uPD71059 (an 8259A) at ports `$40/$42`: input 0 the vertical blank, for a line, input 2 the raster line. The V35 has them on its own inputs 0 and 2. | [M][D] |
+| I14 | The raster register holds the line plus 128 (9 bits). At the start of that line input 2 is requested; a write withdraws it. Nothing matches before the first write. | [M][O] |
+| I15 | An event at a time comes before the instruction that starts at that time. | [M][O] |
+
+## Picture
+| Id | Fact | Source |
+|---|---|---|
+| I20 | Two layers of 64 x 64 tiles of 8 x 8 dots, two words a tile. M72 and M81: bits 0-13 of the first word the tile, 14 flip x, 15 flip y; bits 0-3 of the second the colour, 6-7 the group. M82 and M84: the first word is the tile; bits 0-3 of the second the colour, 5 flip x, 6 flip y, 7-8 the group. | [M] |
+| I21 | The group says which pens lie above the sprites: 0 none, 1 the upper eight, 2 and 3 all but pen 0. The rest of the foreground lies above the background, under the sprites; pen 0 of the foreground is clear. Except on the M82 a background tile of group 2 stays under the foreground. | [M][O] |
+| I22 | The sprites shown are a copy, made when the program asks. | [M] |
+| I23 | Tile graphics are four bit planes in four equal parts of the ROM region, the first the lowest bit. The background has ROMs of its own on the M72, else it shares the foreground's. Tile numbers wrap at the ROM's size. | [M] |
+| I24 | The layers lie 128 lines down. Shifts to the left, unflipped and flipped: M81 and M84 foreground 4 and 3, background 6 and 0; M82 4 and 0, 6 and 256; `rtype2` 4 and 0 for both. The flipped background of the M81, and both layers of `rtype2`, lie at line 16 instead. These come from comparing with boards, by MAME's authors. | [M] |
+| I25 | M82: the wide background starts 258 dots further right. With scroll by line, line `y` takes its x from word `y + 128` (`383 - y` flipped). | [M] |
+| I26 | A sprite is four words: y (9 bits, up from line 384 to its bottom), code, look, x (10 bits, plus 256). Look: colour bits 0-3, flip y 10, flip x 11, height 12-13 and width 14-15 as powers of two of 16 dots. Codes go up by 1 downwards and 8 to the right. A sprite takes as many entries as it is wide. The last one is on top. | [M] |
+| I27 | The M82's second sprites are always one wide, lie under the first ones, and have ROMs of their own. | [M] |
+| I28 | A palette is 256 colours of 5 bits a component: red at 0, green at `$400`, blue at `$800` of its bytes; address line 9 is not connected; the upper bits read 1. | [M] |
+| I29 | Lines drawn at a raster interrupt include the raster line and keep the scroll they were drawn with, but the colours are those of the vertical blank. This is how MAME shows it. The hardware looks its colours up as it draws; whether a game changes them within a picture was not looked into. | [M][O] |
+
+## Sound
+| Id | Fact | Source |
+|---|---|---|
+| I40 | Z80: on the M72 64 KB of RAM the V30 fills while it holds the Z80 in reset; on the others 60 KB of ROM and 4 KB of RAM at `$F000`. | [M] |
+| I41 | The interrupt byte is `$FF`, with bit 5 low for a waiting command and bit 4 low for the YM2151: `RST $18` for a command, `RST $28` for the YM2151, `RST $08` for both. | [M] |
+| I42 | Ports, M72 and M84 alike: 0 and 1 the YM2151. M72: 2 the command, 6 acknowledges it. The others: `$80` the command, `$83` acknowledges it, `$80/$81` write the sample address in units of 32 bytes, `$82` a sample to the converter, which steps the address, `$84` reads the sample there. The non-maskable interrupt comes at 8 MHz / 1024, 7 812.5 a second. | [M] |
+| I43 | An M72 with an 8751: that reads the sample ROM through its external address 0, writes the address at 0 and 1, reads the sample number at 2 and acknowledges it there, and sends samples to the converter on port 1. The number comes from the Z80's port `$82`, which has it from the V30's port `$C0` (non-maskable interrupt, read at `$84`); on `airduel` it comes from the V30 straight. | [M] |
+| I44 | The V30 sees 4 KB of RAM at `$B0000`, the 8751 the same at `$C000`. A write to the last word interrupts the 8751 until it reads it. The 8751 leaves code there that the program calls. | [M] |
+| I45 | `dbreedm72` and `dkgensanm72` have no dump of their 8751. What it does is simulated: the shared RAM reads back inverted, as the start test wants, and when the program reads its last bytes a far jump into the program stands at its start. Samples begin in the 32 bytes where the zeros after the one before stop, found in the ROM. The checksums the service mode's ROM test wants are not known, so that test fails, as in MAME. | [M][O] |
+| I46 | The converter is 8 bits around `$80`. YM2151 and samples go into the mix at the same level. The analogue filters are not modelled. | [M] |
+
+## Where this board does not do what MAME does
+| Id | Fact | Source |
+|---|---|---|
+| I47 | INC and DEC of a word in memory at an odd address take 24 clocks; MAME counts 16, what NEC gives for an even one. | [D] |
+| I48 | A repeated string instruction has its prefix fetched once. MAME charges the prefix again each time its scheduler stops the processor inside one: for the first 25 s of a machine that is every few clocks, so its memory tests take longer. `rtype` starts its title 13 frames later there, `dbreedm72` 2, other games up to 1. Over 1.3 million instructions of `rtype` and 1.2 million of `dbreed` nothing else differed. | [D][O] |
+| I49 | Until the program writes the palette (up to frame 160-300) MAME shows colours of its own making; here the picture is black, the RAM's colours at power-on. | [O] |

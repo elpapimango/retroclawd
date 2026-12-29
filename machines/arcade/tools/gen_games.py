@@ -10,6 +10,9 @@ import xml.etree.ElementTree as ET
 QSOUND_ROM = {"name": "dl-1425.bin", "region": "dsp", "offset": "0", "size": "24576", "crc": "d6cf5ef5"}
 # how a CPS2 board's files are loaded, by region
 CPS2 = {"maincpu": "swap16", "gfx": "word64", "qsound": "swap16"}
+# regions a board crate has no use for: PLDs are the board's address decoding, which it does itself, and the PROMs of the
+# Irem boards make video timing and priorities, which it has as rules
+UNUSED = {"irem-m72": ("pals", "proms")}
 # the checksum of the one word-wide CPS1 program ROM whose bytes are in the 68000's order (Ghouls'n Ghosts)
 IN_ORDER = "3ea1b0f2"
 
@@ -21,6 +24,8 @@ def interleave(board: str, rom: dict, roms: list) -> str:
         if rom["region"] == "audiocpu" and int(rom["offset"], 16) == 0:
             return "banked"
         return CPS2.get(rom["region"], "")
+    if board == "irem-m72":
+        return "byte16" if rom["region"] == "maincpu" else ""
     if board != "capcom-cps1":
         return ""
     offset, size = int(rom["offset"], 16), int(rom["size"])
@@ -52,11 +57,11 @@ def main() -> None:
             found[e.get("name")] = (
                 e.findtext("description"),
                 e.get("cloneof"),
-                # PLDs are the board's address decoding, which the board crate does itself
                 [
                     dict(r.attrib)
                     for r in e.findall("rom")
                     if r.get("status") != "nodump" and not r.get("region").endswith("plds")
+                    and r.get("region") not in UNUSED.get(board, ())
                 ],
             )
         e.clear()

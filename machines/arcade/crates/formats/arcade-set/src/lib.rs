@@ -116,6 +116,8 @@ pub fn region_size(board: &str, region: &str) -> usize {
         ("capcom-cps1", "maincpu") => 0x10_0000,
         ("capcom-cps2", "maincpu") => 0x40_0000,
         ("capcom-cps2", "audiocpu") => 0x5_0000,
+        ("irem-m72", "maincpu") => 0x10_0000,
+        ("irem-m72", "sprites") => 0x8_0000,
         _ => 0,
     }
 }
@@ -123,15 +125,16 @@ pub fn region_size(board: &str, region: &str) -> usize {
 /// What the bytes of a region that no file covers read as.
 fn region_fill(board: &str) -> u8 {
     match board {
-        "capcom-cps1" | "capcom-cps2" => 0,
+        "capcom-cps1" | "capcom-cps2" | "irem-m72" => 0,
         _ => 0xFF,
     }
 }
 
-const TABLES: [&str; 3] = [
+const TABLES: [&str; 4] = [
     include_str!("../../../../games/capcom-1942.toml"),
     include_str!("../../../../games/capcom-cps1.toml"),
     include_str!("../../../../games/capcom-cps2.toml"),
+    include_str!("../../../../games/irem-m72.toml"),
 ];
 
 #[derive(serde::Deserialize)]
@@ -660,7 +663,34 @@ mod tests {
                 "avspu",
                 "avspj",
                 "avspa",
-                "avsph"
+                "avsph",
+                "airduel",
+                "airduelm72",
+                "airdueljm72",
+                "airduelu",
+                "dbreed",
+                "dbreedm72",
+                "dbreedjm72",
+                "hharry",
+                "hharryu",
+                "dkgensan",
+                "dkgensana",
+                "dkgensanm72",
+                "dkgensanm82",
+                "imgfight",
+                "imgfightj",
+                "ltswords",
+                "kengo",
+                "kengoj",
+                "nspirit",
+                "nspiritj",
+                "rtype",
+                "rtypej",
+                "rtypejp",
+                "rtypeu",
+                "rtype2",
+                "rtype2j",
+                "rtype2jc",
             ]
         );
         assert_eq!(region_size("capcom-1942", "maincpu"), 0x20000);

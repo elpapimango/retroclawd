@@ -331,5 +331,6 @@ No hard disk. The RP5C15 is the shared crate `rp5c15` since then (it was the Ata
 games as data (`games/*.toml`), what was checked in `games/status.toml` / `docs/games.md`. First board: Capcom 1942 (five
 games, pixel-equal to MAME 0.289 in the frames compared). Second: Capcom CPS1, the whole official library (issue #286, 2026-12-28;
 from 4% slower to about 1.5 times MAME's speed, `docs/bench/arcade.md`; `ym2151` is shared now). Third: Capcom CPS2 with six games and their
-clones (2026-12-27, issue #287; 15-32% faster than MAME). Feature `arcade-boards`, part of `arcade`. Notes:
+clones (2026-12-27, issue #287; 15-32% faster than MAME). Fourth: the Irem M72 family (M72, M81, M82, M84, M85 in one crate), eight
+games and their clones (2026-12-29). Feature `arcade-boards`, part of `arcade`. Notes:
 `machines/arcade/CLAUDE.md`, decisions `docs/decisions/arcade.md`.

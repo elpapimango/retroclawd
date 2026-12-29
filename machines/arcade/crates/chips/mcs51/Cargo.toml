@@ -1,0 +1,10 @@
+[package]
+name = "mcs51"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "The MCS-51 microcontrollers of arcade boards (8051, 8751): the processor, timers and interrupts"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }

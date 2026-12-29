@@ -11,8 +11,9 @@ use capcom_1942::Capcom1942;
 use capcom_cps1::SoundSide;
 use capcom_cps1::{Cps1, Title};
 use capcom_cps2::Cps2;
+use irem_m72::M72;
 
-use crate::cps1_dips as dips;
+use crate::{cps1_dips as dips, m72_dips};
 
 pub(crate) type Regions = BTreeMap<String, Vec<u8>>;
 
@@ -89,6 +90,7 @@ pub(crate) fn build(game: &Game, regions: &Regions) -> Result<Box<dyn Board>, St
         "capcom-1942" => Ok(Box::new(Capcom1942::new(regions)?)),
         "capcom-cps1" => Ok(Box::new(Cps1::new(&game.name, regions)?)),
         "capcom-cps2" => Ok(Box::new(Cps2::new(&game.name, regions)?)),
+        "irem-m72" => Ok(Box::new(M72::new(&game.name, regions)?)),
         other => Err(format!(
             "{} needs the board \"{other}\", which this program does not have",
             game.name
@@ -591,5 +593,159 @@ impl Board for Cps2 {
             register_words("objects", output),
             register_words("eeprom", self.eeprom().cells()),
         ]
+    }
+}
+
+/// Sets a register of a V30. The program counter is a physical address: it stays in the program segment when it can,
+/// else the segment becomes the 64 KB block the address is in.
+#[cfg(feature = "debug")]
+fn v30_set_register(cpu: &mut irem_m72::V30, name: &str, value: u64) -> Result<(), String> {
+    let name = name.trim().to_ascii_uppercase();
+    if name == "PC" {
+        let pc = u32::try_from(value)
+            .ok()
+            .filter(|&pc| pc <= 0xF_FFFF)
+            .ok_or_else(|| format!("the V30 cannot run from ${value:X}"))?;
+        cpu.ip = u16::try_from(pc.wrapping_sub(u32::from(cpu.s[1]) << 4)).unwrap_or_else(|_| {
+            cpu.s[1] = (pc >> 16 << 12) as u16;
+            pc as u16
+        });
+        cpu.halted = false;
+        return Ok(());
+    }
+    let word =
+        u16::try_from(value).map_err(|_| format!("value out of range for register {name}"))?;
+    if let Some(n) = V30_REGISTERS.iter().position(|r| *r == name) {
+        cpu.r[n] = word;
+    } else if let Some(n) = V30_SEGMENTS.iter().position(|r| *r == name) {
+        cpu.s[n] = word;
+    } else if name == "IP" {
+        cpu.ip = word;
+    } else if name == "PSW" {
+        cpu.set_psw(word);
+    } else {
+        return Err(format!("the V30 has no register {name}"));
+    }
+    Ok(())
+}
+
+#[cfg(feature = "debug")]
+const V30_REGISTERS: [&str; 8] = ["AW", "CW", "DW", "BW", "SP", "BP", "IX", "IY"];
+#[cfg(feature = "debug")]
+const V30_SEGMENTS: [&str; 4] = ["DS1", "PS", "SS", "DS0"];
+
+impl Board for M72 {
+    fn info(&self) -> BoardInfo {
+        let [a, b] = self.title().factory_dips();
+        BoardInfo {
+            clock_hz: irem_m72::MAIN_HZ,
+            frame_rate: (irem_m72::MAIN_HZ as u32, irem_m72::FRAME_CLOCKS as u32),
+            // a 4:3 monitor showing 384 x 256, or the same on its side
+            pixel_aspect: if self.vertical() { (9, 8) } else { (8, 9) },
+            audio_rate: irem_m72::RATE,
+            audio_channels: 1,
+            dips: m72_dips::of(self.title()),
+            default_dips: [a, b, 0, 0],
+            main_bits: 20,
+        }
+    }
+    fn step(&mut self) -> (u32, bool) {
+        M72::step(self)
+    }
+    fn set_dips(&mut self, banks: Banks) {
+        M72::set_dips(self, [banks[0], banks[1]]);
+    }
+    fn set_key(&mut self, key: &str, down: bool) -> bool {
+        M72::set_key(self, key, down)
+    }
+    fn render_rgb(&self) -> (u32, u32, Vec<u8>) {
+        M72::render_rgb(self)
+    }
+    fn drain_audio(&mut self) -> Vec<f32> {
+        M72::drain_audio(self)
+    }
+    fn save_state(&self) -> Vec<u8> {
+        M72::save_state(self)
+    }
+    fn load_state(&mut self, bytes: &[u8]) -> Result<(), String> {
+        M72::load_state(self, bytes)
+    }
+    fn pc(&self) -> u64 {
+        u64::from(self.cpu.pc())
+    }
+    fn peek(&self, address: u64) -> u8 {
+        M72::peek(self, address as u32)
+    }
+    #[cfg(feature = "debug")]
+    fn set_register(&mut self, name: &str, value: u64) -> Result<(), String> {
+        v30_set_register(&mut self.cpu, name, value)
+    }
+    #[cfg(feature = "debug")]
+    fn poke(&mut self, address: u64, value: u8) -> bool {
+        u32::try_from(address).is_ok_and(|a| M72::poke(self, a, value))
+    }
+    fn audio_peek(&self, address: u64) -> u8 {
+        M72::audio_peek(self, address as u16)
+    }
+    fn clone_board(&self) -> Box<dyn Board> {
+        Box::new(self.clone())
+    }
+    #[cfg(feature = "debug")]
+    fn main_registers(&self) -> RegisterSnapshot {
+        let field = |name: &str, value: u32, width_bits: u16| RegisterField {
+            bank: "main".to_string(),
+            name: name.to_string(),
+            value: u64::from(value),
+            width_bits,
+        };
+        let words = V30_REGISTERS.iter().zip(self.cpu.r);
+        let words = words.chain(V30_SEGMENTS.iter().zip(self.cpu.s));
+        let mut registers: Vec<RegisterField> = words
+            .map(|(name, value)| field(name, u32::from(value), 16))
+            .collect();
+        registers.push(field("IP", u32::from(self.cpu.ip), 16));
+        registers.push(field("PC", self.cpu.pc(), 20));
+        registers.push(field("PSW", u32::from(self.cpu.psw()), 16));
+        RegisterSnapshot {
+            cpu_family: CpuFamily::Other("V30".to_string()),
+            registers,
+            flags: Vec::new(),
+        }
+    }
+    #[cfg(feature = "debug")]
+    fn sound_registers(&self) -> RegisterSnapshot {
+        z80_registers(&self.bus.sound.cpu)
+    }
+    /// The branch targets are offsets in the program segment, when the address is in it.
+    #[cfg(feature = "debug")]
+    fn main_instruction(&self, address: u64) -> DisassemblyLine {
+        let at = address as u32 & 0xF_FFFF;
+        let raw = self.program_bytes(at);
+        let ip = at.wrapping_sub(u32::from(self.cpu.s[1]) << 4);
+        let (text, len) =
+            v30::disassemble::disassemble(&raw, u16::try_from(ip).unwrap_or(at as u16));
+        DisassemblyLine {
+            address: u64::from(at),
+            bytes: (0..len as u32).map(|i| M72::peek(self, at + i)).collect(),
+            text,
+        }
+    }
+    #[cfg(feature = "debug")]
+    fn chips(&self) -> Vec<ChipSnapshot> {
+        let ym = self.bus.sound.ym().registers().to_vec();
+        let mut chips = vec![
+            register_words("video", &self.bus.video.registers()),
+            ChipSnapshot::new("ym2151", Vec::new()).with_blob("registers", ym),
+        ];
+        if let Some(mcu) = self.bus.sound.mcu() {
+            let shared: Vec<u8> = (0..0x1000).map(|at| mcu.shared(at)).collect();
+            let ram: Vec<u8> = (0..0x80).filter_map(|at| mcu.cpu.peek(at)).collect();
+            chips.push(
+                ChipSnapshot::new("i8751", Vec::new())
+                    .with_blob("ram", ram)
+                    .with_blob("shared", shared),
+            );
+        }
+        chips
     }
 }

@@ -15,6 +15,7 @@ capcom-1942 = { path = "../../machines/arcade/crates/boards/capcom-1942" }
 capcom-cps1 = { path = "../../machines/arcade/crates/boards/capcom-cps1" }
 capcom-cps2 = { path = "../../machines/arcade/crates/boards/capcom-cps2" }
 amiga = { path = "../../machines/amiga/crates/machines/amiga" }
+irem-m72 = { path = "../../machines/arcade/crates/boards/irem-m72" }
 genesis = { path = "../../machines/sega/crates/machines/genesis" }
 machine = { package = "rc-machine", version = "0.1" }
 nes = { path = "../../machines/nintendo/crates/machines/nes" }
