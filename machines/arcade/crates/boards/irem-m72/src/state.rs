@@ -21,6 +21,7 @@ impl M72 {
         let fits = used == bytes.len()
             // 2^62 clocks are thousands of years: beyond that the counters could wrap
             && new.bus.clock < 1 << 62
+            && new.cpu.valid()
             && new.cpu.v35.is_some() == self.cpu.v35.is_some()
             && new.bus.fits(&self.bus)
             && u64::from(new.line) < LINES
@@ -75,6 +76,33 @@ mod tests {
         for other in ["hharry", "airduel", "rtype", "kengo"] {
             let other = M72::new(other, &regions()).unwrap();
             assert!(machine.load_state(&other.save_state()).is_err());
+        }
+    }
+
+    /// Whatever a state holds, it is refused or the board goes on.
+    #[test]
+    fn a_state_with_any_byte_changed_does_not_stop_the_program() {
+        for game in ["kengo", "nspirit"] {
+            let mut machine = M72::new(game, &regions()).unwrap();
+            for _ in 0..200 {
+                machine.step();
+            }
+            let good = machine.save_state();
+            // the processor comes first; the rest is mostly RAM
+            for at in (0..1400)
+                .step_by(13)
+                .chain((1400..good.len()).step_by(29_999))
+            {
+                for value in [0x00, 0x7F, 0xFB, 0xFC, 0xFF] {
+                    let mut bad = good.clone();
+                    bad[at] = value;
+                    if machine.load_state(&bad).is_ok() {
+                        for _ in 0..20 {
+                            machine.step();
+                        }
+                    }
+                }
+            }
         }
     }
 }
