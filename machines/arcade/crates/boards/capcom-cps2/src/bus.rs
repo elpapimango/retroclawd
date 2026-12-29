@@ -18,8 +18,6 @@ const EXTRA_RAM: usize = 0x4002;
 /// Bytes of one bank of object RAM.
 pub(crate) const OBJECT_BANK: usize = 0x2000;
 
-const VECTORS_END: u32 = 0x400;
-
 /// CPS-B registers, in bytes (P4, P14).
 pub(crate) mod cps_b {
     pub const FACTORS: [usize; 2] = [0x00, 0x02];
@@ -72,10 +70,6 @@ pub struct Bus {
     /// The times the vertical blank and the raster interrupt were asked for, in 68000 clocks.
     pub(crate) requests: [Option<u64>; 2],
     pub(crate) cycles: BusCycles,
-    /// The instruction running has a PC-relative operand, which the 68000 reads in program space (P6). The core calls
-    /// that a data read, as the test suite it follows does.
-    #[serde(skip)]
-    pub(crate) operand_in_program: bool,
     /// When the line running began, in master clocks.
     pub(crate) line_start: u64,
     /// The three input ports, 1 for a control held, and the lines that read 0 with nothing connected.
@@ -122,7 +116,6 @@ impl Bus {
             shut: 0,
             requests: [None; 2],
             cycles: BusCycles::default(),
-            operand_in_program: false,
             line_start: 0,
             held: controls.always_held(),
             coins: controls.coins(),
@@ -284,12 +277,6 @@ impl Bus {
     }
 }
 
-/// Whether an instruction reads a PC-relative operand: `(d16,PC)` or `(d8,PC,Xn)` as the effective address.
-pub(crate) fn has_pc_relative_operand(opcode: u16) -> bool {
-    // in the shifts the same bits name a register
-    opcode & 0x3E == 0x3A && (opcode >> 12 != 0xE || opcode & 0xC0 == 0xC0)
-}
-
 impl m68k::Bus for Bus {
     fn read(&mut self, addr: u32, size: Size, fc: FunctionCode) -> Result<u32, BusFault> {
         self.cycles.access();
@@ -297,8 +284,7 @@ impl m68k::Bus for Bus {
             fc,
             FunctionCode::USER_PROGRAM | FunctionCode::SUPERVISOR_PROGRAM
         );
-        // an exception in such an instruction still takes its vector from data space
-        let word = if program || self.operand_in_program && addr >= VECTORS_END {
+        let word = if program {
             self.program_word(addr)
         } else {
             self.word(addr)

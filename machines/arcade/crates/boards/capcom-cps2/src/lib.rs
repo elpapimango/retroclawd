@@ -208,7 +208,6 @@ impl Cps2 {
         self.cpu.set_ipl(level);
         self.last_pc = self.cpu.pc;
         self.bus.cycles.begin(self.clock);
-        self.bus.operand_in_program = bus::has_pc_relative_operand(self.cpu.prefetch()[0]);
         let requested = self.bus.requests != [None; 2];
         let z80_ran = self.bus.z80_runs;
         let mut cycles = self.cpu.step(&mut self.bus);

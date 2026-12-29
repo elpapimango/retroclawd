@@ -92,7 +92,7 @@ Started from retroclawd `4b67048d` and retroclawd-core `4745a25`. References: MA
 | MAME's source read for facts (files in the board's `CREDITS.md`); FBNeo's not | MAME's was enough; FBNeo is compared by its output |
 | The S-boxes and wiring of the encryption are written out in `cps2-crypt` | they are facts about the chip and cannot be had otherwise; recovered by Andreas Naive, credited |
 | The QSound chip is its program restated, not a DSP16A running its ROM; its tables are read from `dl-1425.bin` in the set | speed, and no Capcom data in the repository. MAME's default is the same kind of model |
-| PC-relative operands are read from the decrypted ROM by a rule in the board | `rc-m68k` marks them as data reads, the 68000 makes them program reads; a fix there needs a release (#333) |
+| PC-relative operands are read from the decrypted ROM | the 68000 reads them in program space, and `rc-m68k` 0.4.6 says so (#333; until then the board had a rule of its own) |
 | Settings memory in a file, option `nvram` | the board has no DIP switches; settings and high scores are in the EEPROM |
 | Test switch as `--dips service=on` | the one switch the board has |
 | 472 MHz master clock | the lowest rate that counts the 68000 (11.8 MHz), the Z80 and a pixel (8 MHz) in whole steps |
