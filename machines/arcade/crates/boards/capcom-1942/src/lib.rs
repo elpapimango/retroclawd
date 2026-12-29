@@ -1,4 +1,4 @@
-//! The Capcom 1942 arcade board (facts A1-A25 in `machines/arcade/docs/hardware-facts.md`): two Z80s at 3 MHz, two
+//! The Capcom 1942 arcade board (facts A1-A26 in `machines/arcade/docs/hardware-facts.md`): two Z80s at 3 MHz, two
 //! AY-3-8910s, and interrupts that a PROM raises on fixed scan lines. Time is counted in main CPU clocks.
 #![forbid(unsafe_code)]
 
@@ -72,7 +72,9 @@ impl Capcom1942 {
             self.line = (self.line + 1) % LINES as u16;
             self.next_line_at += LINE_CLOCKS;
             frame |= self.line == 0;
-            self.video.draw_line(usize::from(self.line), &self.bus);
+            if usize::from(self.line) == video::BLANK {
+                self.video.draw(&self.bus);
+            }
             let irq = self.bus.irq_prom(self.line);
             if irq & 8 != 0 {
                 self.bus.raise_irq(0xC7 | ((irq << 3) & 0x18));
@@ -128,7 +130,7 @@ impl Capcom1942 {
 
     /// The picture: width, height and RGB bytes.
     pub fn render_rgb(&self) -> (u32, u32, Vec<u8>) {
-        self.video.render_rgb(self.bus.control & 0x80 != 0)
+        self.video.render_rgb()
     }
 
     pub fn set_dips(&mut self, a: u8, b: u8) {

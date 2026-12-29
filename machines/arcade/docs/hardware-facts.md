@@ -49,8 +49,10 @@ Bit 7 of a ROM byte is its first pixel. All coordinates are raster coordinates (
 | A19 | Sprite entry, 4 bytes: code = `(b0 & 0x7F) \| (b1 bit 5 << 7) \| (b0 bit 7 << 8)`; colour `b1 & 0x0F`; height `b1 >> 6` = 1, 2, 4, 16 tiles (code's low bits cleared to that); y = `b2`; x = `b3 - (b1 bit 4 << 8)`. | [M] |
 | A20 | Sprite tile: 64 bytes a tile in each half of the region; 2 bytes a row, 4 pixels a byte, the right 8 pixels 32 bytes further. Pixel `j`: bit 3 = second half bit `3 - j`, bit 2 = second half bit `7 - j`, bit 1 = first half bit `3 - j`, bit 0 = first half bit `7 - j`. Value 15 is transparent. | [M] |
 | A21 | On line `y` a sprite shows row `d = (y - b2) mod 256` if `d` is less than its height and `b2 + d < 256`. | [M] |
-| A22 | Entries looked at on line `y`: 0-15, then 16-23 if bit 7 of `y - 1` is 0, else 24-31. The earlier entry wins a pixel. | [M] |
+| A22 | Entries looked at on line `y`: 0-15, then 16-23 if bit 7 of `y - 1` is 0, else 24-31; with the screen flipped it is bit 7 of `y + 1`, `y` being the line before the turn (A23). The earlier entry wins a pixel. | [M][O] |
 | A23 | Flip screen turns the whole picture 180 degrees. | [O] (pictures equal MAME's with the switch on) |
+| A26 | The whole picture is drawn from the video memories and registers as they are at the start of line 240, as MAME does. The game writes some text while the beam passes it ("INSERT COIN" at lines 151-155, its text covering lines 80-167); drawn line by line it would show in part for one frame (#335). | [M][O] |
+| A27 | MAME powers on at line 240, this board at line 0, so the first interrupt comes 22 lines earlier here and the 4th frame shows a memory fill at another point. From the 5th frame on every frame is equal. The phase after a real reset is arbitrary. | [O] |
 
 ## Colour
 | Id | Fact | Source |

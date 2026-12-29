@@ -2,27 +2,27 @@
 
 ["1942"]
 status = "working"
-checked = "pictures equal MAME 0.289's in attract mode; coin, start and play, flip screen and sound also compared (2026-12-25)"
-note = "the board's analogue sound filters are not modelled; one attract frame (4000) differs in 212 pixels (#335)"
+checked = "every picture equals MAME 0.289's in 6000 frames of attract mode from the 5th on (2026-12-28); also 5000 frames of a played game and 4500 with the screen flipped; sound compared (2026-12-25)"
+note = "the board's analogue sound filters are not modelled"
 
 ["1942a"]
 status = "working"
-checked = "pictures equal MAME 0.289's in attract mode (2026-12-25)"
+checked = "every picture equals MAME 0.289's in 4500 frames of attract mode from the 5th on (2026-12-28)"
 note = "the board's analogue sound filters are not modelled"
 
 ["1942b"]
 status = "working"
-checked = "pictures equal MAME 0.289's in attract mode (2026-12-25)"
+checked = "every picture equals MAME 0.289's in 4500 frames of attract mode from the 5th on (2026-12-28)"
 note = "the board's analogue sound filters are not modelled"
 
 ["1942w"]
 status = "working"
-checked = "pictures equal MAME 0.289's in attract mode (2026-12-25)"
+checked = "every picture equals MAME 0.289's in 4500 frames of attract mode from the 5th on (2026-12-28)"
 note = "the board's analogue sound filters are not modelled"
 
 ["1942h"]
 status = "working"
-checked = "pictures equal MAME 0.289's in attract mode (2026-12-25)"
+checked = "every picture equals MAME 0.289's in 4500 frames of attract mode from the 5th on (2026-12-28)"
 note = "the board's analogue sound filters are not modelled"
 
 
