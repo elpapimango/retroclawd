@@ -18,8 +18,8 @@ has the variant.
 | ZX Spectrum 128 / +2 / +2A / +3 | Spain (128, +2, +2A, +3), France (+2) | National ROMs | MAME `spec128`, `specpls2`, `specpl2a`, `specpls3` |
 | Amiga 500 / 1200 / CD32 | Keyboards: us gb de fr es it se no dk ch. System keymaps: the same and more (`devs:Keymaps`) | Kickstart has only `usa`; the rest load from the Workbench disk. AROS has open descriptions in `workbench/devs/keymaps` | MAME `a500kbd_*`; AmigaOS wiki (structure only); AROS repository |
 | Atari 8-bit | No national OS in MAME. Regional character sets reported (Arabic 65XE, Hebrew, Polish) | Not found yet | web search only |
-| Sharp X68000 / X68030 | Japanese only | (#339) | |
-| Sega SC-3000 | Not checked | (#339) | |
+| Sharp X68000 / X68030 | Japanese only | Its one keyboard: `x68000-adapter` declares the characters (#339) | |
+| Sega SC-3000 | Not checked | The keyboard emulated: `sms-adapter` declares the characters (#339) | |
 | ZX81 | No national ROM found (TK85 and others are clones) | | MAME clone list |
 
 Not emulated yet, national versions exist: Sinclair QL (MAME `ql_de/dk/es/fr/gr/it/se/us`), Apple IIe (`apple2ee*`), C16/Plus4.
