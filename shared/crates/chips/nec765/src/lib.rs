@@ -55,8 +55,11 @@
 //! behaviours; what they still find is listed in the host repository's
 //! `TODO.md` ("Acid suites").
 //!
-//! Further simplifications (documented, not hardware claims): the `MT`
-//! (multi-track) bit is accepted but not acted on;
+//! `MT` (multi-track) carries a data command from the last sector (`EOT`) of
+//! side 0 on to sector 1 of side 1. A single-sided drive has no side 1: the
+//! command then ends without finding that sector.
+//!
+//! Further simplifications (documented, not hardware claims):
 //! two drives exist (units 0 and 1; the CPC and +3 interfaces wire only US0, so
 //! units 2 and 3 are drives 0 and 1 again, each with its own present cylinder
 //! number; an empty drive is not ready); seek time without `enable_timing` is
@@ -280,7 +283,9 @@ struct Active {
     eot: u8,
     gpl: u8,
     dtl: u8,
-    skip: bool,
+    /// The command's `SK` and `MT` flags (`SKIP`, `MULTI_TRACK`). `SK` alone was a bool here, which saved states hold the
+    /// same way.
+    flags: u8,
     st0: u8,
     st1: u8,
     st2: u8,
@@ -289,6 +294,9 @@ struct Active {
     /// Track index of the sector currently in transfer.
     sector_index: usize,
 }
+
+const SKIP: u8 = 1;
+const MULTI_TRACK: u8 = 2;
 
 impl Active {
     /// The 7 result bytes: ST0/ST1/ST2 then the command's current CHRN.
@@ -1033,7 +1041,8 @@ impl<D: DiskMedium> Fdc<D> {
     }
 
     fn execute(&mut self, opcode: u8, params: &[u8]) {
-        let skip = opcode & 0x20 != 0;
+        let mt = if opcode & 0x80 != 0 { MULTI_TRACK } else { 0 };
+        let sk = if opcode & 0x20 != 0 { SKIP } else { 0 };
         match opcode & 0x1F {
             op::SPECIFY => {
                 // SRT in the high nibble; head load/unload times are not modelled.
@@ -1046,15 +1055,15 @@ impl<D: DiskMedium> Fdc<D> {
             op::SEEK => self.seek(params[0], params[1], false),
             op::SENSE_INTERRUPT_STATUS => self.sense_interrupt_status(),
             op::READ_ID => self.read_id(params[0]),
-            op::READ_DATA => self.begin_transfer(Kind::ReadData, skip, params),
-            op::READ_DELETED_DATA => self.begin_transfer(Kind::ReadDeleted, skip, params),
-            op::READ_TRACK => self.begin_transfer(Kind::ReadTrack, false, params),
-            op::WRITE_DATA => self.begin_transfer(Kind::WriteData, false, params),
-            op::WRITE_DELETED_DATA => self.begin_transfer(Kind::WriteDeleted, false, params),
+            op::READ_DATA => self.begin_transfer(Kind::ReadData, mt | sk, params),
+            op::READ_DELETED_DATA => self.begin_transfer(Kind::ReadDeleted, mt | sk, params),
+            op::READ_TRACK => self.begin_transfer(Kind::ReadTrack, 0, params),
+            op::WRITE_DATA => self.begin_transfer(Kind::WriteData, mt, params),
+            op::WRITE_DELETED_DATA => self.begin_transfer(Kind::WriteDeleted, mt, params),
             op::FORMAT_TRACK => self.begin_format(params),
-            op::SCAN_EQUAL => self.begin_transfer(Kind::ScanEqual, skip, params),
-            op::SCAN_LOW_OR_EQUAL => self.begin_transfer(Kind::ScanLowOrEqual, skip, params),
-            op::SCAN_HIGH_OR_EQUAL => self.begin_transfer(Kind::ScanHighOrEqual, skip, params),
+            op::SCAN_EQUAL => self.begin_transfer(Kind::ScanEqual, mt | sk, params),
+            op::SCAN_LOW_OR_EQUAL => self.begin_transfer(Kind::ScanLowOrEqual, mt | sk, params),
+            op::SCAN_HIGH_OR_EQUAL => self.begin_transfer(Kind::ScanHighOrEqual, mt | sk, params),
             _ => {
                 self.phase = Phase::Result {
                     bytes: vec![0x80],
@@ -1296,7 +1305,7 @@ impl<D: DiskMedium> Fdc<D> {
         };
     }
 
-    fn begin_transfer(&mut self, kind: Kind, skip: bool, params: &[u8]) {
+    fn begin_transfer(&mut self, kind: Kind, flags: u8, params: &[u8]) {
         let mut a = Active {
             kind,
             unit_byte: params[0],
@@ -1307,7 +1316,7 @@ impl<D: DiskMedium> Fdc<D> {
             eot: params[5],
             gpl: params[6],
             dtl: params[7],
-            skip,
+            flags,
             st0: params[0] & 0x07,
             st1: 0,
             st2: 0,
@@ -1349,6 +1358,24 @@ impl<D: DiskMedium> Fdc<D> {
             Kind::ReadTrack => self.start_read_track(a),
             Kind::Format => unreachable!("format uses begin_format"),
         }
+    }
+
+    /// Moves a command on from the sector it has done, `step` further; `false` when that was its last. With `MT` a command
+    /// that began on side 0 goes on there after `EOT`, with sector 1 of side 1 (uPD765A datasheet, "Read Data").
+    fn next_sector(&self, a: &mut Active, step: u8) -> bool {
+        if a.r != a.eot {
+            a.r = a.r.wrapping_add(step);
+            return true;
+        }
+        if a.flags & MULTI_TRACK == 0 || a.unit_byte & 0x04 != 0 {
+            return false;
+        }
+        a.unit_byte |= 0x04;
+        a.st0 |= 0x04;
+        a.side = self.side_for(a.unit_byte);
+        a.h ^= 1;
+        a.r = 1;
+        true
     }
 
     /// Bytes a sector transfer moves: `128 << N`, or `DTL` (capped at 128)
@@ -1450,9 +1477,8 @@ impl<D: DiskMedium> Fdc<D> {
                 a.st2 ^= 0x40; // invert control mark: we want the deleted mark
             }
             let control_mark = a.st2 & 0x40 != 0;
-            if a.skip && control_mark {
-                if a.r != a.eot {
-                    a.r = a.r.wrapping_add(1);
+            if a.flags & SKIP != 0 && control_mark {
+                if self.next_sector(&mut a, 1) {
                     continue;
                 }
                 a.load_status();
@@ -1460,7 +1486,9 @@ impl<D: DiskMedium> Fdc<D> {
                 return;
             }
             if control_mark {
-                a.eot = a.r; // execution ends on this sector
+                // execution ends on this sector
+                a.eot = a.r;
+                a.flags &= !MULTI_TRACK;
             }
             let size = Self::transfer_size(&a);
             let attempt = self.weak_read_counter;
@@ -1494,8 +1522,7 @@ impl<D: DiskMedium> Fdc<D> {
     fn finish_read_sector(&mut self, mut a: Active) {
         self.current_sector = a.sector_index + 1;
         let errored = (a.st1 & 0x31) != 0 || (a.st2 & 0x21) != 0;
-        if !errored && a.r != a.eot {
-            a.r = a.r.wrapping_add(1);
+        if !errored && self.next_sector(&mut a, 1) {
             self.start_read_sector(a);
         } else {
             a.load_status();
@@ -1613,6 +1640,7 @@ impl<D: DiskMedium> Fdc<D> {
             .map(<[u8]>::to_vec)
             .unwrap_or_default();
         self.current_sector = a.sector_index + 1;
+        let step = a.dtl.max(1);
         let mut equal = true;
         let mut satisfied = true;
         for (i, &want) in cpu.iter().enumerate() {
@@ -1629,8 +1657,7 @@ impl<D: DiskMedium> Fdc<D> {
         }
         if satisfied {
             a.st2 = (a.st2 & !0x0C) | if equal { 0x08 } else { 0 };
-        } else if a.r != a.eot {
-            a.r = a.r.wrapping_add(a.dtl.max(1));
+        } else if self.next_sector(&mut a, step) {
             self.start_write_sector(a);
             return;
         } else {
@@ -1672,8 +1699,7 @@ impl<D: DiskMedium> Fdc<D> {
             return;
         }
         self.current_sector = a.sector_index + 1;
-        if a.r != a.eot {
-            a.r = a.r.wrapping_add(1);
+        if self.next_sector(&mut a, 1) {
             self.start_write_sector(a);
         } else {
             a.st0 |= 0x40;
@@ -1703,7 +1729,7 @@ impl<D: DiskMedium> Fdc<D> {
             eot: 0,
             gpl: params[3],
             dtl: params[4], // filler byte D
-            skip: false,
+            flags: 0,
             st0: params[0] & 0x07,
             st1: 0,
             st2: 0,
