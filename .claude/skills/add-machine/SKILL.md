@@ -60,6 +60,7 @@ Work on a branch of each repo and leave it there for the owner. Anything else th
 11. **Finish.** Write `STATUS.md` listing what passes, what is skipped and why, plus reference versions, bench results and the decisions log path.
 
 ## Done when
+- `rcd --list-machines` from a fresh build shows the machine under the right heading, and so does the list of its kind (`--list-computers`, `--list-consoles`, `--list-arcades`; `machine_kind` in `crates/host/src/adapters.rs` decides, and takes an unknown id for a home computer), and the final report says to rebuild `rcd` after the merge to see it.
 - The build script builds the plugin.
 - retroclawd-tools handles the machine's code and media (step 4), shown by the end-to-end check.
 - Tests, clippy with warnings as errors, and format check pass in every repo touched.

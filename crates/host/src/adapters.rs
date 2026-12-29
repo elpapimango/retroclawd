@@ -33,7 +33,7 @@ compile_error!("rcda, rcdc and rcdh are separate programs: build them one at a t
 ))]
 compile_error!("rcda, rcdc and rcdh have no debug build: debug with rcdd");
 
-/// What a machine is, for `--list-machine`: the programs `rcdh`, `rcdc` and `rcda` each link machines of one kind.
+/// What a machine is, for `--list-machines`: the programs `rcdh`, `rcdc` and `rcda` each link machines of one kind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MachineKind {
     Home,
@@ -42,7 +42,8 @@ pub enum MachineKind {
 }
 
 impl MachineKind {
-    const ALL: [MachineKind; 3] = [MachineKind::Home, MachineKind::Console, MachineKind::Arcade];
+    pub const ALL: [MachineKind; 3] =
+        [MachineKind::Home, MachineKind::Console, MachineKind::Arcade];
 
     fn heading(self) -> &'static str {
         match self {

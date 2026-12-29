@@ -4,9 +4,9 @@ mod overrides;
 use host::util::machine_option_value_hint;
 use host::util::write_png;
 use host::{
-    adapter_bridge, adapters, arcade_games, builtin_keymaps, debuggers, dialogs, emu_thread,
-    firmware, firmware_list, host_files, inputs, listing, media_set, playlist, program, romm,
-    scripted, speed, version, video_out,
+    adapter_bridge, adapters, adapters::MachineKind, arcade_games, builtin_keymaps, debuggers,
+    dialogs, emu_thread, firmware, firmware_list, host_files, inputs, listing, media_set, playlist,
+    program, romm, scripted, speed, version, video_out,
 };
 #[cfg(feature = "debug")]
 use host::{debug_source, debug_symbols, dump};
@@ -170,7 +170,7 @@ fn normalize_cli_args() -> Vec<OsString> {
                 "-mc" => OsString::from("--max-cycles"),
                 "-nb" => OsString::from("--no-border"),
                 "-so" => OsString::from("--show-overlay"),
-                "-lm" => OsString::from("--list-machine"),
+                "-lm" => OsString::from("--list-machines"),
                 "-la" | "-lf" => OsString::from("--list-adapters"),
                 _ => arg,
             }
@@ -193,7 +193,7 @@ fn render_help_with_single_dash_aliases(cmd: &mut Command) -> String {
         ),
         ("      --no-border", "  -nb, --no-border"),
         ("      --show-overlay", "  -so, --show-overlay"),
-        ("      --list-machine", "  -lm, --list-machine"),
+        ("      --list-machines", "  -lm, --list-machines"),
         ("      --list-adapters", "  -la, --list-adapters"),
     ];
     for (needle, replacement) in ALIASES {
@@ -221,7 +221,7 @@ const SHORT_FORMS: &[(&str, &str)] = &[
     ("max-cycles", "-mc"),
     ("no-border", "-nb"),
     ("show-overlay", "-so"),
-    ("list-machine", "-lm"),
+    ("list-machines", "-lm"),
     ("list-adapters", "-la"),
     ("version", "-V"),
     ("help", "-h"),
@@ -418,8 +418,20 @@ struct CommonArgs {
     machine: Option<String>,
 
     /// Print all discovered machine ids and exit.
-    #[arg(long = "list-machine")]
-    list_machine: bool,
+    #[arg(long = "list-machines", alias = "list-machine")]
+    list_machines: bool,
+
+    /// Print the home computers and exit.
+    #[arg(long = "list-computers")]
+    list_computers: bool,
+
+    /// Print the consoles and exit.
+    #[arg(long = "list-consoles")]
+    list_consoles: bool,
+
+    /// Print the arcade games and exit.
+    #[arg(long = "list-arcades")]
+    list_arcades: bool,
 
     /// Print the version and build of retroclawd and of every machine adapter, and exit.
     #[arg(short = 'V', long = "version")]
@@ -1557,7 +1569,14 @@ const HELP_SECTIONS: &[(&str, &[&str])] = &[
     ),
     (
         "Information",
-        &["list_machine", "show_version", "list_adapters"],
+        &[
+            "list_machines",
+            "list_computers",
+            "list_consoles",
+            "list_arcades",
+            "show_version",
+            "list_adapters",
+        ],
     ),
 ];
 
@@ -2477,21 +2496,31 @@ fn arcade_lines() -> String {
     out
 }
 
-/// The machines by kind, one `- id` a line (the arcade machine as its games): what `--list-machine` prints and `--help` shows after the options.
-fn render_machine_listing(profiles: &[MachineProfile]) -> String {
-    if profiles.is_empty() {
-        return "no machines discovered\n".to_string();
+/// The machines by kind, one `- id` a line (the arcade machine as its games): what `--list-machines` prints and `--help` shows after the options.
+/// Only the machines of `kinds`, for `--list-computers`, `--list-consoles` and `--list-arcades`.
+fn render_machine_listing(profiles: &[MachineProfile], kinds: &[MachineKind]) -> String {
+    let ids: Vec<&str> = profiles
+        .iter()
+        .map(|profile| profile.machine_id.as_str())
+        .filter(|id| kinds.contains(&adapters::machine_kind(id)))
+        .collect();
+    if ids.is_empty() {
+        return "no such machines in this program\n".to_string();
     }
     let mut out = String::from("available machines:\n");
-    let ids = profiles.iter().map(|profile| profile.machine_id.as_str());
     for (heading, machines) in adapters::group_by_kind(ids) {
         out.push_str(&format!("{heading}:\n"));
-        for id in machines {
-            match id {
-                "arcade" => out.push_str(&arcade_lines()),
-                _ => out.push_str(&listing_line(id)),
-            }
-        }
+        let section: String = machines
+            .into_iter()
+            .map(|id| match id {
+                "arcade" => arcade_lines(),
+                _ => listing_line(id),
+            })
+            .collect();
+        // `rcda` has the Neo Geo among the arcade games
+        let mut lines: Vec<&str> = section.split_inclusive('\n').collect();
+        lines.sort_unstable();
+        out.extend(lines);
     }
     out
 }
@@ -2680,7 +2709,7 @@ pub fn run() -> ExitCode {
         if machine_hint.is_none()
             && let Ok(report) = &machine_report
         {
-            text.push_str(&render_machine_listing(&report.profiles));
+            text.push_str(&render_machine_listing(&report.profiles, &MachineKind::ALL));
             text.push_str(&program::named(
                 "\nRun `{prog} <machine> --help` for the options and media that machine takes.\n",
             ));
@@ -2780,7 +2809,16 @@ pub fn run() -> ExitCode {
         };
     }
 
-    if args.list_machine {
+    let kinds: Vec<MachineKind> = [
+        (args.list_computers, MachineKind::Home),
+        (args.list_consoles, MachineKind::Console),
+        (args.list_arcades, MachineKind::Arcade),
+    ]
+    .into_iter()
+    .filter(|(asked, _)| *asked || args.list_machines)
+    .map(|(_, kind)| kind)
+    .collect();
+    if !kinds.is_empty() {
         let report = match &machine_report {
             Ok(report) => report,
             Err(e) => {
@@ -2789,7 +2827,7 @@ pub fn run() -> ExitCode {
             }
         };
 
-        print!("{}", render_machine_listing(&report.profiles));
+        print!("{}", render_machine_listing(&report.profiles, &kinds));
         for warning in &report.warnings {
             eprintln!("machine adapter scan warning: {warning}");
         }
@@ -4307,11 +4345,39 @@ mod tests {
     #[test]
     fn the_machine_list_names_the_arcade_games_with_their_clones() {
         let lines = arcade_lines();
-        assert!(lines.contains("- willow (willowu, willowuo, willowj)\n"));
+        assert!(lines.contains("- willow (willowj, willowu, willowuo)\n"));
         assert!(
             !lines.contains("- willowu"),
             "a clone has no line of its own"
         );
+    }
+
+    #[test]
+    fn a_list_of_one_kind_has_that_kind_only() {
+        let Ok(report) = adapter_bridge::startup_report() else {
+            return;
+        };
+        let all = render_machine_listing(&report.profiles, &MachineKind::ALL);
+        let headings = |text: &str| -> Vec<String> {
+            text.lines()
+                .skip(1)
+                .filter(|line| !line.starts_with("- "))
+                .map(str::to_string)
+                .collect()
+        };
+        let mut together = String::from("available machines:\n");
+        for (kind, heading) in [
+            (MachineKind::Home, "home computers:"),
+            (MachineKind::Console, "consoles:"),
+            (MachineKind::Arcade, "arcade:"),
+        ] {
+            let list = render_machine_listing(&report.profiles, &[kind]);
+            if let Some(lines) = list.strip_prefix("available machines:\n") {
+                assert_eq!(headings(&list), [heading]);
+                together.push_str(lines);
+            }
+        }
+        assert_eq!(together, all, "the three lists make up the whole one");
     }
 
     /// Every old id and short name must lead to a machine that exists: a typo in the table would send a person nowhere.

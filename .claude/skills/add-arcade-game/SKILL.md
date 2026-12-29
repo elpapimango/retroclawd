@@ -79,7 +79,10 @@ Faster than MAME on the same game and input is the target, after the pictures ma
 ## Status
 Set every added game in `machines/arcade/games/status.toml`: `working` only if it was compared as above, `imperfect` with the differences, `broken` with the reason. A clone that was not compared stays `untested`. Then `RC_UPDATE=1 cargo test -p arcade-set` writes `machines/arcade/docs/games.md`.
 
+**Machine list.** `rcd --list-arcades` is where the owner looks up what can be emulated. It prints the parents, each with its clones, all in alphabetical order whatever the order of the tables, from the tables built into the program. Rebuild `rcd` and read that output: every added game must be there. An `rcd` built earlier does not show the new games, so the final report says to rebuild after the merge (`tools/build_all.sh`) and names the added games as the list prints them.
+
 ## Done when
+- `rcd --list-arcades` from a fresh build names every added game and clone.
 - `rcd arcade --rom <zip>` plays the game; its pictures equal MAME's at the compared frames, with every difference recorded.
 - FBNeo was compared, or the reason it could not be is recorded.
 - The bench shows it faster than MAME, or the miss and its cause are recorded.

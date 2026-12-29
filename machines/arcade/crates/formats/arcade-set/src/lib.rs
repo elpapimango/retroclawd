@@ -150,20 +150,23 @@ pub fn games() -> &'static [Game] {
     })
 }
 
-/// Every parent with the names of its clones, both in the order of the tables.
+/// Every parent with the names of its clones, both in alphabetical order.
 pub fn families() -> Vec<(&'static str, Vec<&'static str>)> {
-    games()
+    let mut families: Vec<_> = games()
         .iter()
         .filter(|g| g.parent.is_none())
         .map(|parent| {
-            let clones = games()
+            let mut clones: Vec<_> = games()
                 .iter()
                 .filter(|g| g.parent.as_ref() == Some(&parent.name))
                 .map(|g| g.name.as_str())
                 .collect();
+            clones.sort_unstable();
             (parent.name.as_str(), clones)
         })
-        .collect()
+        .collect();
+    families.sort_unstable();
+    families
 }
 
 /// How well a game is known to run: set by hand in `games/status.toml` after it was checked.
@@ -334,10 +337,11 @@ mod tests {
     }
 
     #[test]
-    fn a_family_is_a_parent_with_its_clones_in_table_order() {
+    fn a_family_is_a_parent_with_its_clones_in_alphabetical_order() {
         let families = families();
         let willow = families.iter().find(|f| f.0 == "willow").unwrap();
-        assert_eq!(willow.1, ["willowu", "willowuo", "willowj"]);
+        assert_eq!(willow.1, ["willowj", "willowu", "willowuo"]);
+        assert!(families.is_sorted());
         // every game is named once, so no clone's parent is missing from the tables
         let named: usize = families.iter().map(|f| 1 + f.1.len()).sum();
         assert_eq!(named, games().len());
