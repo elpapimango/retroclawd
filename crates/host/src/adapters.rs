@@ -54,12 +54,30 @@ impl MachineKind {
     }
 }
 
-/// The kind of a machine id. The Neo Geo is the AES console, except in `rcda` (the arcade program), where it is the MVS
-/// arcade board; the GX4000 is the Amstrad's console and stays one wherever the Amstrad family is linked (`rcdh`).
+/// Whether this program has the machine: one adapter gives the Neo Geo console and arcade board, and a program with
+/// machines of one kind has only its own.
+pub fn offered(id: &str) -> bool {
+    match id {
+        "snk-neo-geo" => !cfg!(feature = "variant-arcade"),
+        "snk-neo-geo-mvs" => !cfg!(feature = "variant-console"),
+        _ => true,
+    }
+}
+
+/// The machine a name means in this program: `neogeo` and `snk-neo-geo` are the arcade board in `rcda`, which has no console.
+pub fn machine_named(name: &str) -> String {
+    let id = app_config::canonical_machine_id(name);
+    if id == "snk-neo-geo" && !offered(&id) {
+        "snk-neo-geo-mvs".to_string()
+    } else {
+        id
+    }
+}
+
+/// The kind of a machine id. The Neo Geo has two: the console and the MVS arcade board. The GX4000 is the Amstrad's console and stays one wherever the Amstrad family is linked (`rcdh`).
 pub fn machine_kind(id: &str) -> MachineKind {
     match id {
-        "arcade" => MachineKind::Arcade,
-        "snk-neo-geo" if cfg!(feature = "variant-arcade") => MachineKind::Arcade,
+        "arcade" | "snk-neo-geo-mvs" => MachineKind::Arcade,
         "amiga-cd32" | "amstrad-gx4000" | "sega-genesis" | "sega-cd" | "sega-32x"
         | "sega-master-system" | "sega-game-gear" | "sega-sg-1000" | "sega-sc-3000"
         | "snk-neo-geo" | "nec-pc-engine" | "nec-pc-engine-cd" | "nintendo-nes"
@@ -276,13 +294,16 @@ mod tests {
     }
 
     #[test]
-    fn the_neo_geo_is_a_console_except_in_the_arcade_program() {
-        let expected = if cfg!(feature = "variant-arcade") {
-            MachineKind::Arcade
+    fn the_neo_geo_is_a_console_and_an_arcade_board() {
+        assert_eq!(machine_kind("snk-neo-geo"), MachineKind::Console);
+        assert_eq!(machine_kind("snk-neo-geo-mvs"), MachineKind::Arcade);
+        let named = if cfg!(feature = "variant-arcade") {
+            "snk-neo-geo-mvs"
         } else {
-            MachineKind::Console
+            "snk-neo-geo"
         };
-        assert_eq!(machine_kind("snk-neo-geo"), expected);
+        assert_eq!(machine_named("neogeo"), named);
+        assert_eq!(machine_named("mvs"), "snk-neo-geo-mvs");
         assert_eq!(machine_kind("atari-st"), MachineKind::Home);
     }
 

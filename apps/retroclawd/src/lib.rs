@@ -355,7 +355,7 @@ fn prescan_machine_arg(args: &[OsString]) -> Option<String> {
         // adapter-declared options (and flags) then belong in the command too.
         prescan_game_config_machine(args)
     } else {
-        Some(app_config::canonical_machine_id(&text))
+        Some(crate::adapters::machine_named(&text))
     }
 }
 
@@ -2095,7 +2095,7 @@ pub(crate) struct AppSettings {
     pub(crate) max_fps: Option<u32>,
 }
 
-/// Whether the machine has a mouse (or a paddle, moved by one) plugged in: built in on the Atari ST, the Amiga and the X68000, an option
+/// Whether the machine has a mouse (or a paddle or light pen, moved by one) plugged in: built in on the Atari ST, the Amiga and the X68000, an option
 /// elsewhere.
 fn uses_mouse(machine_id: &str, options: &HashMap<String, DebugValue>) -> bool {
     let built_in = ["atari-st", "atari-mega-st", "amiga-", "sharp-"]
@@ -2105,7 +2105,7 @@ fn uses_mouse(machine_id: &str, options: &HashMap<String, DebugValue>) -> bool {
         || matches!(options.get("amx_mouse"), Some(DebugValue::Bool(true)))
         || ["mouse", "port1", "port2"].iter().any(|key| {
             matches!(options.get(*key), Some(DebugValue::Text(v))
-                if v == "mouse" || v.starts_with("1351") || v.starts_with("paddle"))
+                if v == "mouse" || v == "lightpen" || v.starts_with("1351") || v.starts_with("paddle"))
         })
 }
 
@@ -4299,6 +4299,7 @@ mod tests {
             ("nintendo-nes", vec![Cartridge]),
             ("nintendo-snes", vec![Cartridge]),
             ("snk-neo-geo", vec![Cartridge]),
+            ("snk-neo-geo-mvs", vec![Cartridge]),
             ("nec-pc-engine", vec![Cartridge]),
             ("nec-pc-engine-cd", vec![other()]),
             ("sega-genesis", vec![Cartridge]),
@@ -6023,6 +6024,10 @@ mod mouse_tests {
             &option("mouse", text("1351-port1"))
         ));
         assert!(!uses_mouse("commodore-c64", &option("mouse", text("off"))));
+        assert!(uses_mouse(
+            "commodore-c128",
+            &option("mouse", text("lightpen"))
+        ));
         assert!(uses_mouse("sega-genesis", &option("port1", text("mouse"))));
         assert!(uses_mouse(
             "amstrad-cpc6128",

@@ -20,7 +20,11 @@ use adapter_api::{
 use adapter_api::{RegisterField, RegisterSnapshot};
 use neogeo::system::{FRAME_CLOCKS, NeoGeo};
 
-const MACHINE_ID: &str = "snk-neo-geo";
+/// The console and the arcade board, `(id, display name)`. Both run the same machine: the board, its coin slots and the MVS BIOS.
+const MACHINES: [(&str, &str); 2] = [
+    ("snk-neo-geo", "SNK Neo Geo"),
+    ("snk-neo-geo-mvs", "SNK Neo Geo MVS (arcade)"),
+];
 const ADAPTER_ID: &str = "retroclawd.neogeo.machine";
 const ADAPTER_VERSION: &str = build_info::version_tag!();
 /// The master clock in Hz (fact N4).
@@ -36,6 +40,7 @@ struct AdapterState {
 }
 
 struct InstanceRecord {
+    machine_id: &'static str,
     machine: NeoGeo,
     /// The BIOS set and the cartridge set the machine was built from, to build it again on a reset.
     sets: std::sync::Arc<(Vec<u8>, Vec<u8>)>,
@@ -155,10 +160,10 @@ fn option(
     }
 }
 
-fn machine_profile() -> MachineProfile {
+fn machine_profile(machine_id: &str, display_name: &str) -> MachineProfile {
     MachineProfile {
-        machine_id: MACHINE_ID.to_string(),
-        display_name: "SNK Neo Geo (MVS cartridge)".to_string(),
+        machine_id: machine_id.to_string(),
+        display_name: display_name.to_string(),
         cpu_family: CpuFamily::M68k,
         default_region: Some("ntsc".to_string()),
         contract_version: MACHINE_PROFILE_CONTRACT_VERSION,
@@ -276,9 +281,9 @@ fn key_names() -> Vec<MachineKeyInfo> {
         .collect()
 }
 
-fn metadata() -> MachineMetadata {
+fn metadata(machine_id: &str) -> MachineMetadata {
     MachineMetadata {
-        machine_id: MACHINE_ID.to_string(),
+        machine_id: machine_id.to_string(),
         region: Some("ntsc".to_string()),
         frame_rate: (MASTER_HZ as u32, FRAME_CLOCKS as u32),
         audio_channels: 2,
@@ -303,12 +308,12 @@ fn read_set(option: &str, path: &str, limit: u64) -> Result<Vec<u8>, String> {
 }
 
 fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, String> {
-    if req.machine_id != MACHINE_ID {
+    let Some(&(machine_id, _)) = MACHINES.iter().find(|(id, _)| *id == req.machine_id) else {
         return Err(format!(
-            "unsupported machine id \"{}\" (adapter supports neogeo)",
+            "unsupported machine id \"{}\" (adapter supports the Neo Geo)",
             req.machine_id
         ));
-    }
+    };
     #[allow(unused_mut)]
     let mut diag_file: Option<std::path::PathBuf> = None;
     let mut game = None;
@@ -332,7 +337,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
             ("execution_mode", _) => {}
             (key, _) => {
                 return Err(format!(
-                    "unsupported machine-create option \"{key}\" for {MACHINE_ID}"
+                    "unsupported machine-create option \"{key}\" for {machine_id}"
                 ));
             }
         }
@@ -412,6 +417,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     state.instances.insert(
         instance,
         InstanceRecord {
+            machine_id,
             machine,
             sets: sets.into(),
             breakpoints: Vec::new(),
@@ -423,7 +429,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     );
     Ok(MachineCreateResponse {
         instance,
-        metadata: metadata(),
+        metadata: metadata(machine_id),
     })
 }
 
@@ -599,7 +605,9 @@ fn handle_debug_command(
                 .collect::<Result<Vec<u8>, String>>()
                 .map(DebugResponse::Memory)
         }
-        DebugCommand::GetMachineMetadata => Ok(DebugResponse::MachineMetadata(metadata())),
+        DebugCommand::GetMachineMetadata => {
+            Ok(DebugResponse::MachineMetadata(metadata(record.machine_id)))
+        }
         _ => {
             Err("unsupported: this debug command is not implemented for the neogeo yet".to_string())
         }
@@ -692,7 +700,10 @@ fn handle_instance_call(
 fn adapter_list_profiles(_request: ListProfilesRequest) -> Result<ListProfilesResponse, String> {
     adapter_api::guard::guarded_call("list_profiles", || {
         Ok(ListProfilesResponse {
-            profiles: vec![machine_profile()],
+            profiles: MACHINES
+                .iter()
+                .map(|(id, name)| machine_profile(id, name))
+                .collect(),
         })
     })
 }
@@ -782,6 +793,7 @@ fn adapter_clone_instance(
     let mut state = state().lock().ok()?;
     let record = state.instances.get(&instance)?;
     let copy = InstanceRecord {
+        machine_id: record.machine_id,
         machine: record.machine.clone(),
         sets: record.sets.clone(),
         breakpoints: record.breakpoints.clone(),
@@ -821,10 +833,17 @@ mod tests {
 
     #[test]
     fn the_profile_names_the_machine_and_two_cpus() {
-        let p = machine_profile();
-        assert_eq!(p.machine_id, "snk-neo-geo");
-        assert_eq!(p.cpus.len(), 2);
-        assert!(p.options.iter().any(|o| o.key == "rom_bios" && o.required));
+        let machines = adapter_list_profiles(ListProfilesRequest {
+            include_experimental: false,
+        })
+        .unwrap()
+        .profiles;
+        let ids: Vec<&str> = machines.iter().map(|p| p.machine_id.as_str()).collect();
+        assert_eq!(ids, ["snk-neo-geo", "snk-neo-geo-mvs"]);
+        for p in &machines {
+            assert_eq!(p.cpus.len(), 2);
+            assert!(p.options.iter().any(|o| o.key == "rom_bios" && o.required));
+        }
     }
 
     #[test]
@@ -882,6 +901,7 @@ mod tests {
             c: Default::default(),
         };
         InstanceRecord {
+            machine_id: MACHINES[0].0,
             machine: NeoGeo::new(bus, graphics),
             sets: Default::default(),
             breakpoints: Vec::new(),
@@ -936,7 +956,7 @@ mod tests {
     #[test]
     fn a_missing_set_or_bios_is_refused() {
         let request = MachineCreateRequest {
-            machine_id: MACHINE_ID.to_string(),
+            machine_id: MACHINES[0].0.to_string(),
             region: None,
             roms: Vec::new(),
             options: Vec::new(),

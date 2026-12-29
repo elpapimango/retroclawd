@@ -1,4 +1,5 @@
-//! Cycle-accurate VIC-II engine (PAL 6569, 63 cycles x 312 lines; NTSC 6567R8, 65 x 263).
+//! Cycle-accurate VIC-II engine (PAL 6569, 63 cycles x 312 lines; NTSC 6567R8, 65 x 263, and
+//! 6567R56A, 64 x 262).
 //!
 //! The default model (`Vic::tick`) is line accurate: it advances a raster
 //! counter by whole instructions and charges a flat 40-cycle steal per bad
@@ -42,7 +43,7 @@ use super::{
     REG_BACKGROUND_COLOR0, REG_BORDER_COLOR, REG_CONTROL1, REG_CONTROL2, REG_SPRITE_COLOR_BASE,
     REG_SPRITE_ENABLE, REG_SPRITE_MULTICOLOR_ENABLE, REG_SPRITE_MULTICOLOR0,
     REG_SPRITE_MULTICOLOR1, REG_SPRITE_PRIORITY, REG_SPRITE_X_EXPAND, REG_SPRITE_X_MSB,
-    REG_SPRITE_Y_EXPAND, SPRITE_COUNT, SPRITE_POINTER_OFFSET, Vic,
+    REG_SPRITE_Y_EXPAND, Raster, SPRITE_COUNT, SPRITE_POINTER_OFFSET, Vic,
 };
 
 /// What differs between the chips: everything after the display window of a line, and the number of lines. The numbers
@@ -78,6 +79,16 @@ const NTSC: Schedule = Schedule {
     sprite_dma_check: 56,
     sprite_display_check: 59,
     sprite_p: [59, 61, 63, 65, 2, 4, 6, 8],
+    line_pixels: 512,
+};
+
+/// The first NTSC chip has the first of the R8's two extra cycles only.
+const NTSC_R56A: Schedule = Schedule {
+    line_cycles: 64,
+    lines: 262,
+    sprite_dma_check: 56,
+    sprite_display_check: 59,
+    sprite_p: [59, 61, 63, 1, 3, 5, 7, 9],
     line_pixels: 512,
 };
 
@@ -395,7 +406,11 @@ impl Vic {
     }
 
     fn schedule(&self) -> &'static Schedule {
-        if self.ntsc { &NTSC } else { &PAL }
+        match self.raster {
+            Raster::Pal => &PAL,
+            Raster::Ntsc => &NTSC,
+            Raster::NtscR56a => &NTSC_R56A,
+        }
     }
 
     /// Back to the per-instruction model.
@@ -753,16 +768,16 @@ impl Vic {
             if next == top && self.registers[REG_CONTROL1] & DEN_BIT != 0 {
                 self.engine.border_vertical = false;
             }
-            // The picture's last line; an NTSC picture runs on into the first lines of the next frame, and one row is left
-            // over, which repeats the one above.
+            // The picture's last line; an NTSC picture runs on into the first lines of the next frame, and the one or
+            // two rows left over repeat the one above.
             let rows = FRAME_HEIGHT.min(schedule.lines as usize);
             if frame_row(schedule, line) == Some(rows - 1) {
                 let e = &mut self.engine;
                 if e.frame_building.len() == FRAME_WIDTH * FRAME_HEIGHT {
-                    if rows < FRAME_HEIGHT {
-                        let last = (rows - 1) * FRAME_WIDTH;
+                    let last = (rows - 1) * FRAME_WIDTH;
+                    for row in rows..FRAME_HEIGHT {
                         e.frame_building
-                            .copy_within(last..last + FRAME_WIDTH, rows * FRAME_WIDTH);
+                            .copy_within(last..last + FRAME_WIDTH, row * FRAME_WIDTH);
                     }
                     std::mem::swap(&mut e.frame_building, &mut e.frame_complete);
                 }

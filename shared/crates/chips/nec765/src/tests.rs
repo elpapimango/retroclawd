@@ -413,8 +413,8 @@ fn read_data_with_mfm_flag_returns_sector_then_end_of_cylinder_status() {
 }
 
 #[test]
-fn read_data_ignores_sk_and_mt_bits_on_a_normal_sector() {
-    for opcode in [0x06, 0x46, 0x66, 0xC6, 0xE6] {
+fn read_data_ignores_the_sk_bit_on_a_normal_sector() {
+    for opcode in [0x06, 0x46, 0x66] {
         let mut f = fdc(one_track_disk());
         let mut cmd = read_cmd(0, 0, 0, 0xC2, 2, 0xC2);
         cmd[0] = opcode;
@@ -437,6 +437,83 @@ fn read_data_chains_sectors_up_to_eot() {
     assert_eq!(&data[..512], &[0x11; 512][..]);
     assert_eq!(&data[512..], &[0x22; 512][..]);
     assert_eq!(results(&mut f), vec![0x40, 0x80, 0x00, 0, 0, 0xC2, 2]);
+}
+
+/// Two sides of two sectors each, numbered from 1.
+fn two_sided_disk() -> TestDisk {
+    TestDisk::new(2)
+        .track(0, 0, vec![sec(0, 0, 1, 2, 0x11), sec(0, 0, 2, 2, 0x12)])
+        .track(0, 1, vec![sec(0, 1, 1, 2, 0x21), sec(0, 1, 2, 2, 0x22)])
+}
+
+/// The first byte of each 512-byte sector.
+fn sectors(data: &[u8]) -> Vec<u8> {
+    data.as_chunks::<512>().0.iter().map(|s| s[0]).collect()
+}
+
+#[test]
+fn multi_track_reads_on_from_side_0_to_side_1() {
+    let read = |disk: TestDisk, cmd: [u8; 9]| {
+        let mut f = fdc(disk);
+        send(&mut f, &cmd);
+        let data = drain_execution(&mut f);
+        (sectors(&data), results(&mut f))
+    };
+    let mt = |mut cmd: [u8; 9]| {
+        cmd[0] |= 0x80;
+        cmd
+    };
+    // from sector 2 of side 0: sectors 1 and 2 of side 1 follow, and the result names the last one and its side
+    assert_eq!(
+        read(two_sided_disk(), mt(read_cmd(0, 0, 0, 2, 2, 2))),
+        (vec![0x12, 0x21, 0x22], vec![0x44, 0x80, 0, 0, 1, 2, 2])
+    );
+    // begun on side 1 it ends there, and without MT it stays on side 0
+    assert_eq!(
+        read(two_sided_disk(), mt(read_cmd(4, 0, 1, 1, 2, 2))).0,
+        [0x21, 0x22]
+    );
+    assert_eq!(
+        read(two_sided_disk(), read_cmd(0, 0, 0, 1, 2, 2)).0,
+        [0x11, 0x12]
+    );
+    // a deleted sector ends the command where it is
+    let mut deleted = two_sided_disk();
+    deleted.tracks[0][1].st2 = 0x40;
+    assert_eq!(
+        read(deleted, mt(read_cmd(0, 0, 0, 1, 2, 2))).0,
+        [0x11, 0x12]
+    );
+    // no side 1: its sector 1 is not found
+    let one_side = TestDisk::new(1).track(0, 0, vec![sec(0, 0, 1, 2, 0x11)]);
+    let (data, r) = read(one_side, mt(read_cmd(0, 0, 0, 1, 2, 1)));
+    assert_eq!(data, [0x11]);
+    assert_eq!(r[..2], [0x44, 0x04]);
+}
+
+#[test]
+fn multi_track_writes_and_scans_both_sides() {
+    let mut f = fdc(two_sided_disk());
+    let mut cmd = write_cmd(0, 0, 0, 2, 2, 2);
+    cmd[0] = 0xC5;
+    send(&mut f, &cmd);
+    for fill in [0xA0, 0xA1, 0xA2] {
+        for _ in 0..512 {
+            f.write_data(fill);
+        }
+    }
+    assert_eq!(results(&mut f), [0x44, 0x80, 0, 0, 1, 2, 2]);
+    let first = |side, i| f.disk().unwrap().sector_data(0, side, i, 0).unwrap()[0];
+    assert_eq!(
+        [first(0, 0), first(0, 1), first(1, 0), first(1, 1)],
+        [0x11, 0xA0, 0xA1, 0xA2]
+    );
+    // Scan Equal for the bytes of side 1's first sector, step 1
+    send(&mut f, &[0xD1, 0, 0, 0, 1, 2, 2, 0x2A, 1]);
+    for _ in 0..3 * 512 {
+        f.write_data(0xA1);
+    }
+    assert_eq!(results(&mut f), [0x04, 0, 0x08, 0, 1, 1, 2]);
 }
 
 #[test]

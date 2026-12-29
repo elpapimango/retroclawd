@@ -1725,6 +1725,7 @@ drive_type = "1571"  # 1541 | 1570 | 1571 | 1581
 # execution_mode =  # fast | accurate; left out: accurate
 # kernal =  # a file
 mode = "c128"  # c128 | c64
+mouse = "off"  # off | lightpen
 # rom_1541 =  # a file
 run = false
 true_drive = false
@@ -1799,6 +1800,7 @@ serial_net = ""
 sid_model = "6581"  # 6581 | 8580
 true_drive = false
 # vic_accuracy =  # line | cycle; left out: as execution_mode says
+# vic_chip =  # 6567r8 | 6567r56a
 
 [machines.commodore-c64.hotkeys]
 # Nothing here: [hotkeys] applies. A line here overrides it for this machine.
@@ -3029,6 +3031,73 @@ up = "Joy1Up"
 west = "Joy1C"
 
 [machines.snk-neo-geo.pads.2]
+down = "Joy2Down"
+east = "Joy2B"
+left = "Joy2Left"
+north = "Joy2D"
+r1 = "Select2"
+right = "Joy2Right"
+select = "Coin2"
+south = "Joy2A"
+start = "Start2"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2C"
+
+[machines.snk-neo-geo-mvs]
+backup_ram = "saves/neogeo-backup.bin"
+# memory_card =  # text
+memory_card_protect = false
+# rom =  # text
+# rom_bios =  # a file
+rtc_time = "2000-01-01 00:00:00"
+
+[machines.snk-neo-geo-mvs.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
+
+[machines.snk-neo-geo-mvs.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
+
+[machines.snk-neo-geo-mvs.keys]
+KC_A = "Joy2Left"
+KC_C = "Joy1C"
+KC_D = "Joy2Right"
+KC_DOWN = "Joy1Down"
+KC_F = "Joy2A"
+KC_G = "Joy2B"
+KC_H = "Joy2C"
+KC_J = "Joy2D"
+KC_LEFT = "Joy1Left"
+KC_RGHT = "Joy1Right"
+KC_S = "Joy2Down"
+KC_UP = "Joy1Up"
+KC_V = "Joy1D"
+KC_W = "Joy2Up"
+KC_X = "Joy1B"
+KC_Z = "Joy1A"
+
+[machines.snk-neo-geo-mvs.pads.1]
+down = "Joy1Down"
+east = "Joy1B"
+left = "Joy1Left"
+north = "Joy1D"
+r1 = "Select1"
+right = "Joy1Right"
+select = "Coin1"
+south = "Joy1A"
+start = "Start1"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1C"
+
+[machines.snk-neo-geo-mvs.pads.2]
 down = "Joy2Down"
 east = "Joy2B"
 left = "Joy2Left"

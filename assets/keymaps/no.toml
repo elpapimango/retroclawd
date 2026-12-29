@@ -26,8 +26,8 @@
 #
 # WHICH MACHINES
 #   All the home computers that say what their keys type use this file with no lines of their own: Amiga, Amstrad CPC,
-#   Atari 8-bit, C64, C128, VIC-20, ZX81 and ZX Spectrum. So a [machines.<id>.keys] section is only here where a machine
-#   needs help. The Atari ST takes its characters from its ROM. Not covered yet: Sharp X68000 and Sega SC-3000 (#339).
+#   Atari 8-bit, C64, C128, VIC-20, ZX81, ZX Spectrum, Sharp X68000 and Sega SC-3000. So a [machines.<id>.keys] section is
+#   only here where a machine needs help. The Atari ST takes its characters from its ROM.
 #   A national version of a machine,
 #   with its own ROM and keycaps (a Spanish CPC with its N-tilde, a Swedish Amiga), is not covered either (#340).
 

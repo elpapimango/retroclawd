@@ -469,7 +469,9 @@ The notes below were written in the host repository before the split and refer t
   263 lines instead of 63 x 312; display window, bad-line range and sprite offsets
   are identical), both CIAs' TOD input (`Cia::set_ntsc`: 60 Hz mains from 1 022 727 Hz) and
   `Machine::clock_hz`/`frame_hz` (1 022 727 Hz / 60 Hz instead of 985 248 / 50).
-  The older 6567R56A (64 x 262) is not modelled. The KERNAL detects the standard
+  The older 6567R56A (64 x 262) is the C64 option `vic_chip = 6567r56a` (2026-12-29, `vic_ii::Raster`). The cycles the sprites
+  steal, the last cycle of their DMA check and the frame length equal VICE 3.10's x64sc for the 6569, the R8 and the R56A:
+  `scenarios/c64/vic_timing.py` builds and runs the probe, `crates/machines/c64/tests/vic_timing.rs` compares. The KERNAL detects the standard
   itself by timing the raster and stores it at `$02A6` (`1` PAL, `0` NTSC) --
   **only the `-03` KERNAL (`kernal-901227-03.bin`) does this; `-01` has no
   detection and keeps PAL timing values**. `crates/machines/c64/tests/region.rs`
@@ -1112,7 +1114,9 @@ The notes below were written in the host repository before the split and refer t
   set, reverse, underline, blink, 16 RGBI colours), the hardware cursor, reverse-screen (R24 bit 6), slow/
   fast blink (R24 bit 5) and bitmap mode (R25 bit 7). `tick` only advances the 60 Hz frame counter (blink
   phase, vblank flag). Register read-back masks (unused bits read 1) are VICE's `regmask`. Behaviour from the
-  8563 data sheet and VICE's `vdc-mem.c`/`vdc-draw.c` (reference only, `CREDITS.md`). Not done: light pen,
+  8563 data sheet and VICE's `vdc-mem.c`/`vdc-draw.c` (reference only, `CREDITS.md`). The light pen
+  (2026-12-29; C128 option `mouse = lightpen`, control port 1) latches R16/R17: row + 1 and column + 8 (C128 Programmer's
+  Reference Guide), status bit 6 until either is read; only the chip whose picture is shown latches. Not done:
   interlace, and anything finer than a whole frame (a mid-frame register change shows from the next
   render).
 - **`c128`** (`crates/machines/c128`, 2026-10-12) -- the Commodore 128 as one `Machine`: **an 8502 and a
