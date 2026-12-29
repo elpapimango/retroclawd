@@ -697,6 +697,7 @@ west = "Joy2Fire3"
 # dips =  # text
 # nvram =  # text
 # rom =  # text
+# rtc_time =  # text
 
 [machines.arcade.hotkeys]
 # Nothing here: [hotkeys] applies. A line here overrides it for this machine.
@@ -730,10 +731,10 @@ KC_Z = "Joy1A"
 [machines.arcade.pads.1]
 down = "Joy1Down"
 east = "Joy1B"
-l1 = "Joy1D"
+l1 = ["Joy1D", "Dial1Left"]
 left = "Joy1Left"
 north = "Joy1C"
-r1 = "Joy1E"
+r1 = ["Joy1E", "Dial1Right"]
 r2 = "Joy1F"
 right = "Joy1Right"
 select = "Coin1"
@@ -749,10 +750,10 @@ west = "Joy1A"
 [machines.arcade.pads.2]
 down = "Joy2Down"
 east = "Joy2B"
-l1 = "Joy2D"
+l1 = ["Joy2D", "Dial2Left"]
 left = "Joy2Left"
 north = "Joy2C"
-r1 = "Joy2E"
+r1 = ["Joy2E", "Dial2Right"]
 r2 = "Joy2F"
 right = "Joy2Right"
 select = "Coin2"
@@ -780,6 +781,22 @@ stick_right = "Joy3Right"
 stick_up = "Joy3Up"
 up = "Joy3Up"
 west = "Joy3A"
+
+[machines.arcade.pads.4]
+down = "Joy4Down"
+east = "Joy4B"
+left = "Joy4Left"
+north = "Joy4C"
+right = "Joy4Right"
+select = "Coin4"
+south = "Joy4A"
+start = "Start4"
+stick_down = "Joy4Down"
+stick_left = "Joy4Left"
+stick_right = "Joy4Right"
+stick_up = "Joy4Up"
+up = "Joy4Up"
+west = "Joy4A"
 
 [machines.atari-130xe]
 execution_mode = "fast"  # fast | accurate

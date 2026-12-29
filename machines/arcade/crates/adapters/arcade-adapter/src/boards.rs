@@ -7,8 +7,12 @@ use std::collections::BTreeMap;
 use adapter_api::{ChipSnapshot, CpuFamily, DisassemblyLine, RegisterField, RegisterSnapshot};
 use arcade_set::Game;
 use capcom_1942::Capcom1942;
+#[cfg(feature = "debug")]
+use capcom_cps1::SoundSide;
 use capcom_cps1::{Cps1, Title};
 use capcom_cps2::Cps2;
+
+use crate::cps1_dips as dips;
 
 pub(crate) type Regions = BTreeMap<String, Vec<u8>>;
 
@@ -34,7 +38,7 @@ pub(crate) struct BoardInfo {
 }
 
 pub(crate) trait Board: Send {
-    fn info(&self) -> &'static BoardInfo;
+    fn info(&self) -> BoardInfo;
     /// One main CPU instruction: its clocks, and whether a frame ended in it.
     fn step(&mut self) -> (u32, bool);
     fn set_dips(&mut self, banks: Banks);
@@ -64,6 +68,9 @@ pub(crate) trait Board: Send {
     fn set_nvram(&mut self, _bytes: &[u8]) -> bool {
         false
     }
+    /// Sets the clock of a board that has one: seconds, minutes, hours, day of the week from 1 for Sunday, date, month
+    /// and year of the century, in decimal digits.
+    fn set_clock(&mut self, _time: [u8; 7]) {}
     fn clone_board(&self) -> Box<dyn Board>;
     #[cfg(feature = "debug")]
     fn main_registers(&self) -> RegisterSnapshot;
@@ -214,7 +221,7 @@ const COINS_1942: &[(&str, u8)] = &[
     ("free", 0),
 ];
 
-static INFO_1942: BoardInfo = BoardInfo {
+const INFO_1942: BoardInfo = BoardInfo {
     clock_hz: capcom_1942::MASTER_HZ,
     frame_rate: (
         capcom_1942::MASTER_HZ as u32,
@@ -265,8 +272,8 @@ static INFO_1942: BoardInfo = BoardInfo {
 };
 
 impl Board for Capcom1942 {
-    fn info(&self) -> &'static BoardInfo {
-        &INFO_1942
+    fn info(&self) -> BoardInfo {
+        INFO_1942
     }
     fn step(&mut self) -> (u32, bool) {
         Capcom1942::step(self)
@@ -336,226 +343,62 @@ impl Board for Capcom1942 {
     }
 }
 
-/// The coin switches of the CPS1 games (fact C6), for coin A; coin B has the same three bits higher up.
-macro_rules! coins {
-    ($shift:expr) => {
-        &[
-            ("4c1c", 1 << $shift),
-            ("3c1c", 2 << $shift),
-            ("2c1c", 3 << $shift),
-            ("2c1c-continue", 0),
-            ("1c1c", 7 << $shift),
-            ("1c2c", 6 << $shift),
-            ("1c3c", 5 << $shift),
-            ("1c4c", 4 << $shift),
-        ]
-    };
-}
-
-static INFO_CPS1: BoardInfo = BoardInfo {
-    clock_hz: capcom_cps1::MASTER_HZ,
-    frame_rate: (
-        capcom_cps1::MASTER_HZ as u32,
-        capcom_cps1::FRAME_CLOCKS as u32,
-    ),
-    // a 4:3 monitor showing 384 x 224
-    pixel_aspect: (7, 9),
-    audio_rate: capcom_cps1::RATE,
-    audio_channels: 1,
-    // Willow's switches; every other CPS1 title has its own table
-    dips: &[
-        ("coin_a", 0, 0x07, coins!(0)),
-        ("coin_b", 0, 0x38, coins!(3)),
-        (
-            "cabinet",
-            0,
-            0xC0,
-            &[("upright", 0xC0), ("upright-2p", 0x80), ("cocktail", 0)],
-        ),
-        (
-            "difficulty",
-            1,
-            0x07,
-            &[
-                ("1", 4),
-                ("2", 5),
-                ("3", 6),
-                ("4", 7),
-                ("5", 3),
-                ("6", 2),
-                ("7", 1),
-                ("8", 0),
-            ],
-        ),
-        (
-            "nando_speed",
-            1,
-            0x18,
-            &[
-                ("slow", 0x10),
-                ("normal", 0x18),
-                ("fast", 0x08),
-                ("very-fast", 0),
-            ],
-        ),
-        ("magic_continue", 1, 0x80, &[("off", 0x80), ("on", 0)]),
-        ("lives", 2, 0x03, &[("1", 2), ("2", 3), ("3", 1), ("4", 0)]),
-        (
-            "vitality",
-            2,
-            0x0C,
-            &[("2", 0), ("3", 0x0C), ("4", 0x08), ("5", 0x04)],
-        ),
-        ("flip", 2, 0x10, &[("off", 0x10), ("on", 0)]),
-        ("demo_sound", 2, 0x20, &[("off", 0), ("on", 0x20)]),
-        ("continue", 2, 0x40, &[("no", 0), ("yes", 0x40)]),
-        // "test" boots into the game's test menu
-        ("mode", 2, 0x80, &[("game", 0x80), ("test", 0)]),
-        // the test switch is not a DIP switch: it is its own input
-        ("service", 3, 0x01, &[("off", 0), ("on", 1)]),
-    ],
-    default_dips: [0xFF, 0xFF, 0xFA, 0],
-    main_bits: 24,
-};
-
-/// The switches most CPS1 titles share around their own: the coin slots first, then these after theirs.
-macro_rules! cps1_dips {
-    ($($own:expr),* $(,)?) => {
-        &[
-            ("coin_a", 0, 0x07, coins!(0)),
-            ("coin_b", 0, 0x38, coins!(3)),
-            ("two_coins_to_start", 0, 0x40, &[("off", 0x40), ("on", 0)]),
-            $($own,)*
-            ("free_play", 2, 0x04, &[("off", 0x04), ("on", 0)]),
-            ("flip", 2, 0x10, &[("off", 0x10), ("on", 0)]),
-            ("demo_sound", 2, 0x20, &[("off", 0x20), ("on", 0)]),
-            ("continue", 2, 0x40, &[("no", 0x40), ("yes", 0)]),
-            ("mode", 2, 0x80, &[("game", 0x80), ("test", 0)]),
-            ("service", 3, 0x01, &[("off", 0), ("on", 1)]),
-        ]
-    };
-}
-
-/// Eight difficulty steps counting down from 7.
-const EIGHT_STEPS: &[(&str, u8)] = &[
-    ("1", 7),
-    ("2", 6),
-    ("3", 5),
-    ("4", 4),
-    ("5", 3),
-    ("6", 2),
-    ("7", 1),
-    ("8", 0),
-];
-
-const fn cps1_info(
-    clock_hz: u64,
-    pixel_aspect: (u16, u16),
-    dips: &'static [Dip],
-    default_dips: Banks,
-) -> BoardInfo {
-    BoardInfo {
-        clock_hz,
-        // 262 lines of 64 us
-        frame_rate: (
-            clock_hz as u32,
-            (clock_hz * 64 / 1_000_000 * capcom_cps1::LINES) as u32,
-        ),
-        pixel_aspect,
-        audio_rate: capcom_cps1::RATE,
-        audio_channels: 1,
-        dips,
-        default_dips,
-        main_bits: 24,
+/// The DIP switches of a CPS1 title.
+fn cps1_dips(title: Title) -> &'static [Dip] {
+    match title {
+        Title::Willow => dips::WILLOW,
+        Title::CounterAttack1941 => dips::COUNTER_ATTACK1941,
+        Title::FinalFight => dips::FINAL_FIGHT,
+        Title::StreetFighter2 => dips::STREET_FIGHTER2,
+        Title::Forgotten => dips::FORGOTTEN,
+        Title::ForgottenJapan => dips::FORGOTTEN_JAPAN,
+        Title::Ghouls | Title::Daimakaimura => dips::GHOULS,
+        Title::GhoulsUsa => dips::GHOULS_USA,
+        Title::DaimakaimuraResale => dips::DAIMAKAIMURA_RESALE,
+        Title::Strider => dips::STRIDER,
+        Title::StriderUsa => dips::STRIDER_USA,
+        Title::DynastyWars => dips::DYNASTY_WARS,
+        Title::UnSquadron => dips::UN_SQUADRON,
+        Title::Mercs => dips::MERCS,
+        Title::MegaTwins => dips::MEGA_TWINS,
+        Title::MagicSword => dips::MAGIC_SWORD,
+        Title::CarrierAirWing => dips::CARRIER_AIR_WING,
+        Title::Nemo => dips::NEMO,
+        Title::ThreeWonders => dips::THREE_WONDERS,
+        Title::KingOfDragons => dips::KING_OF_DRAGONS,
+        Title::KingOfDragonsFirst => dips::KING_OF_DRAGONS_FIRST,
+        Title::CaptainCommando => dips::CAPTAIN_COMMANDO,
+        Title::KnightsOfTheRound => dips::KNIGHTS_OF_THE_ROUND,
+        Title::Varth => dips::VARTH,
+        Title::CapcomWorld2 => dips::CAPCOM_WORLD2,
+        Title::QuizAndDragons => dips::QUIZ_AND_DRAGONS,
+        Title::QuizAndDragonsJapan => dips::QUIZ_AND_DRAGONS_JAPAN,
+        Title::QuizTonosama2 => dips::QUIZ_TONOSAMA2,
+        Title::PnickiesJapan => dips::PNICKIES_JAPAN,
+        Title::Gulunpa => dips::GULUNPA,
+        Title::MegaMan => dips::MEGA_MAN,
+        Title::RockmanJapan => dips::ROCKMAN_JAPAN,
+        Title::Pokonyan => dips::POKONYAN,
+        Title::Ganbare => dips::GANBARE,
+        Title::Eeprom => dips::EEPROM,
+        Title::NoSwitches => dips::NO_SWITCHES,
     }
 }
 
-// the same monitor on its side, showing 224 x 384
-static INFO_1941: BoardInfo = cps1_info(
-    capcom_cps1::MASTER_HZ,
-    (9, 7),
-    cps1_dips![
-        ("difficulty", 1, 0x07, EIGHT_STEPS),
-        (
-            "level_up",
-            1,
-            0x18,
-            &[
-                ("more-slowly", 0x18),
-                ("slowly", 0x10),
-                ("quickly", 0x08),
-                ("more-quickly", 0),
-            ],
-        ),
-        (
-            "bullet_speed",
-            1,
-            0x60,
-            &[
-                ("very-slow", 0x60),
-                ("slow", 0x40),
-                ("fast", 0x20),
-                ("very-fast", 0),
-            ],
-        ),
-        ("vitality", 1, 0x80, &[("3", 0x80), ("4", 0)]),
-    ],
-    [0xFF, 0xFC, 0x9F, 0],
-);
-
-static INFO_FFIGHT: BoardInfo = cps1_info(
-    capcom_cps1::MASTER_HZ,
-    (7, 9),
-    cps1_dips![
-        ("difficulty_1", 1, 0x07, EIGHT_STEPS),
-        (
-            "difficulty_2",
-            1,
-            0x18,
-            &[
-                ("easy", 0x18),
-                ("normal", 0x10),
-                ("hard", 0x08),
-                ("hardest", 0)
-            ],
-        ),
-        (
-            "bonus",
-            1,
-            0x60,
-            &[
-                ("100k", 0x60),
-                ("200k", 0x40),
-                ("100k-200k", 0x20),
-                ("none", 0)
-            ],
-        ),
-        ("lives", 2, 0x03, &[("1", 0), ("2", 3), ("3", 2), ("4", 1)]),
-    ],
-    [0xFF, 0xF4, 0x9F, 0],
-);
-
-/// Street Fighter II has one switch of its own, the difficulty.
-const fn sf2_info(clock_hz: u64) -> BoardInfo {
-    cps1_info(
-        clock_hz,
-        (7, 9),
-        cps1_dips![("difficulty", 1, 0x07, EIGHT_STEPS)],
-        [0xFF, 0xFC, 0x9F, 0],
-    )
-}
-
-static INFO_SF2: BoardInfo = sf2_info(capcom_cps1::MASTER_HZ);
-static INFO_SF2_12MHZ: BoardInfo = sf2_info(12_000_000);
-
 impl Board for Cps1 {
-    fn info(&self) -> &'static BoardInfo {
-        match self.title() {
-            Title::Willow => &INFO_CPS1,
-            Title::CounterAttack1941 => &INFO_1941,
-            Title::FinalFight => &INFO_FFIGHT,
-            Title::StreetFighter2 if self.clock_hz() == capcom_cps1::MASTER_HZ => &INFO_SF2,
-            Title::StreetFighter2 => &INFO_SF2_12MHZ,
+    fn info(&self) -> BoardInfo {
+        let (audio_rate, audio_channels) = self.audio_format();
+        let [a, b, c] = self.factory_dips();
+        BoardInfo {
+            clock_hz: self.clock_hz(),
+            frame_rate: (self.clock_hz() as u32, self.frame_clocks() as u32),
+            // a 4:3 monitor showing 384 x 224, or the same on its side
+            pixel_aspect: if self.vertical() { (9, 7) } else { (7, 9) },
+            audio_rate,
+            audio_channels,
+            dips: cps1_dips(self.title()),
+            default_dips: [a, b, c, 0],
+            main_bits: 24,
         }
     }
     fn step(&mut self) -> (u32, bool) {
@@ -601,6 +444,15 @@ impl Board for Cps1 {
     fn audio_peek(&self, address: u64) -> u8 {
         Cps1::audio_peek(self, address as u16)
     }
+    fn nvram(&self) -> Option<Vec<u8>> {
+        Cps1::nvram(self)
+    }
+    fn set_nvram(&mut self, bytes: &[u8]) -> bool {
+        Cps1::set_nvram(self, bytes)
+    }
+    fn set_clock(&mut self, time: [u8; 7]) {
+        Cps1::set_clock(self, time);
+    }
     fn clone_board(&self) -> Box<dyn Board> {
         Box::new(self.clone())
     }
@@ -619,19 +471,25 @@ impl Board for Cps1 {
     #[cfg(feature = "debug")]
     fn chips(&self) -> Vec<ChipSnapshot> {
         let (a, b) = self.video_registers();
-        vec![
-            register_words("cps-a", a),
-            register_words("cps-b", b),
-            ChipSnapshot::new("ym2151", Vec::new())
-                .with_blob("registers", self.sound.ym.registers().to_vec()),
-            ChipSnapshot::new("okim6295", Vec::new())
-                .with_blob("status", vec![self.sound.oki.status()]),
-        ]
+        let mut chips = vec![register_words("cps-a", a), register_words("cps-b", b)];
+        match &self.sound {
+            SoundSide::Fm(sound) => chips.extend([
+                ChipSnapshot::new("ym2151", Vec::new())
+                    .with_blob("registers", sound.ym.registers().to_vec()),
+                ChipSnapshot::new("okim6295", Vec::new())
+                    .with_blob("status", vec![sound.oki.status()]),
+            ]),
+            SoundSide::QSound(_) => {}
+        }
+        if let Some(eeprom) = self.eeprom() {
+            chips.push(register_words("eeprom", eeprom.cells()));
+        }
+        chips
     }
 }
 
 /// The CPS2 games keep their settings in the EEPROM, set in the test menu; the board has no DIP switches.
-const fn cps2_info(pixel_aspect: (u16, u16)) -> BoardInfo {
+fn cps2_info(pixel_aspect: (u16, u16)) -> BoardInfo {
     BoardInfo {
         clock_hz: capcom_cps2::MASTER_HZ / capcom_cps2::CLOCK,
         // both are multiples of 8
@@ -648,16 +506,13 @@ const fn cps2_info(pixel_aspect: (u16, u16)) -> BoardInfo {
     }
 }
 
-static INFO_CPS2: BoardInfo = cps2_info((7, 9));
-static INFO_CPS2_VERTICAL: BoardInfo = cps2_info((9, 7));
-
 impl Board for Cps2 {
-    fn info(&self) -> &'static BoardInfo {
-        if self.cabinet().vertical {
-            &INFO_CPS2_VERTICAL
+    fn info(&self) -> BoardInfo {
+        cps2_info(if self.cabinet().vertical {
+            (9, 7)
         } else {
-            &INFO_CPS2
-        }
+            (7, 9)
+        })
     }
     fn step(&mut self) -> (u32, bool) {
         Cps2::step(self)

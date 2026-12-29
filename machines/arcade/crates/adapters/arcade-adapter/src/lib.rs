@@ -18,6 +18,7 @@ use adapter_api::{
 use arcade_set::{Game, MAX_ZIP};
 
 mod boards;
+mod cps1_dips;
 use boards::{Banks, Board, Dip, Regions};
 
 const MACHINE_ID: &str = "arcade";
@@ -47,6 +48,39 @@ fn parse_dips(dips: &[Dip], mut banks: Banks, text: &str) -> Result<Banks, Strin
     Ok(banks)
 }
 
+/// Reads `YYYY-MM-DD HH:MM:SS`, 2000 to 2099, as `Board::set_clock` takes it.
+fn parse_time(text: &str) -> Option<[u8; 7]> {
+    let (date, time) = text.trim().split_once(' ')?;
+    let fields: Vec<u16> = date
+        .split('-')
+        .chain(time.split(':'))
+        .map(|n| n.parse().ok())
+        .collect::<Option<_>>()?;
+    let &[
+        year @ 2000..=2099,
+        month @ 1..=12,
+        day,
+        hour @ 0..24,
+        minute @ 0..60,
+        second @ 0..60,
+    ] = fields.as_slice()
+    else {
+        return None;
+    };
+    let leap = u16::from(year % 4 == 0);
+    let days = [31, 28 + leap, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    let month_days = &days[..usize::from(month)];
+    if day == 0 || day > *month_days.last()? {
+        return None;
+    }
+    // 1 January 2000 was a Saturday
+    let past = month_days.iter().sum::<u16>() - month_days.last()? + day - 1;
+    let years = year - 2000;
+    let week_day = (6 + years * 365 + years.div_ceil(4) + past) % 7 + 1;
+    let bcd = |n: u16| (((n / 10) << 4) | (n % 10)) as u8;
+    Some([second, minute, hour, week_day, day, month, years].map(bcd))
+}
+
 struct InstanceRecord {
     machine: Box<dyn Board>,
     game: &'static Game,
@@ -54,6 +88,8 @@ struct InstanceRecord {
     regions: std::sync::Arc<Regions>,
     dips: Banks,
     breakpoints: Vec<u64>,
+    /// What a board's clock starts at.
+    clock: Option<[u8; 7]>,
     /// Where the board's settings memory is kept, and what the file holds.
     nvram: Option<(PathBuf, Vec<u8>)>,
 }
@@ -94,6 +130,7 @@ impl InstanceRecord {
             regions: std::sync::Arc::new(regions),
             dips,
             breakpoints: Vec::new(),
+            clock: None,
             nvram: None,
         })
     }
@@ -121,6 +158,12 @@ impl InstanceRecord {
         };
         self.nvram = Some((path, saved));
         Ok(())
+    }
+
+    fn set_clock(&mut self) {
+        if let Some(time) = self.clock {
+            self.machine.set_clock(time);
+        }
     }
 
     /// The game's name and the checksums of its files.
@@ -186,7 +229,7 @@ fn lock() -> Result<std::sync::MutexGuard<'static, AdapterState>, String> {
 }
 
 /// The cabinet's controls and the host keys that press them unbound: the same as the Neo Geo's.
-const KEYS: [(&str, &[&str]); 34] = [
+const KEYS: [(&str, &[&str]); 47] = [
     ("Joy1Up", &["up", "arrowup"]),
     ("Joy1Down", &["down", "arrowdown"]),
     ("Joy1Left", &["left", "arrowleft"]),
@@ -222,6 +265,20 @@ const KEYS: [(&str, &[&str]); 34] = [
     ("Joy3C", &[]),
     ("Start3", &["3", "digit3"]),
     ("Coin3", &["7", "digit7"]),
+    ("Joy4Up", &[]),
+    ("Joy4Down", &[]),
+    ("Joy4Left", &[]),
+    ("Joy4Right", &[]),
+    ("Joy4A", &[]),
+    ("Joy4B", &[]),
+    ("Joy4C", &[]),
+    ("Start4", &["4", "digit4"]),
+    ("Coin4", &["8", "digit8"]),
+    // the dials of Forgotten Worlds, which aim
+    ("Dial1Left", &["q", "keyq"]),
+    ("Dial1Right", &["e", "keye"]),
+    ("Dial2Left", &["r", "keyr"]),
+    ("Dial2Right", &["t", "keyt"]),
 ];
 
 fn key_names() -> Vec<MachineKeyInfo> {
@@ -275,6 +332,11 @@ fn machine_profile() -> MachineProfile {
                 "DIP switches as name=value,... (lives, difficulty, coin_a, ...; a wrong name lists the game's switches)",
             ),
             option(
+                "rtc_time",
+                false,
+                "The date and time at power-on of a board with a clock (Ganbare! Marine Kun), YYYY-MM-DD HH:MM:SS (2000 to 2099; default 2000-01-01 00:00:00); it counts machine time from there",
+            ),
+            option(
                 "nvram",
                 false,
                 "File for the settings and scores a board keeps with the power off (default saves/arcade-<game>.nv; none: keep them in memory only)",
@@ -307,11 +369,20 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     let mut path = None;
     let mut dips = String::new();
     let mut nvram = None;
+    let mut clock = None;
     for option in &req.options {
         match (option.key.as_str(), &option.value) {
             ("rom", DebugValue::Text(v)) => path = Some(v.clone()),
             ("dips", DebugValue::Text(v)) => dips.clone_from(v),
             ("nvram", DebugValue::Text(v)) => nvram = Some(v.clone()),
+            ("rtc_time", DebugValue::Text(v)) => {
+                let time = parse_time(v).ok_or_else(|| {
+                    format!(
+                        "option \"rtc_time\": {v:?} is not YYYY-MM-DD HH:MM:SS from 2000 to 2099"
+                    )
+                })?;
+                clock = Some(time);
+            }
             ("execution_mode", _) => {}
             (key, _) => return Err(format!("unsupported machine-create option \"{key}\"")),
         }
@@ -325,6 +396,8 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     let set = arcade_set::load(&bytes).map_err(|e| fail(&e))?;
     let mut record = InstanceRecord::new(set.game, set.regions, &dips)?;
     record.keep_nvram(nvram)?;
+    record.clock = clock;
+    record.set_clock();
     let metadata = metadata(&record);
     Ok(MachineCreateResponse {
         instance: lock()?.insert(record),
@@ -493,6 +566,7 @@ fn handle_machine_command(
                 fresh.set_nvram(&kept);
             }
             record.machine = fresh;
+            record.set_clock();
             Ok(MachineResponse::Ack)
         }
         MachineCommand::Step => {
@@ -632,6 +706,7 @@ fn clone_instance(
         regions: r.regions.clone(),
         dips: r.dips,
         breakpoints: r.breakpoints.clone(),
+        clock: r.clock,
         // the copy must not write the file
         nvram: None,
     };
@@ -691,9 +766,11 @@ mod tests {
     fn cps1_regions() -> Regions {
         [
             ("maincpu", 0x100000),
-            ("audiocpu", 0x10000),
+            ("audiocpu", 0x18000),
             ("gfx", 0x300000),
             ("oki", 0x40000),
+            ("dsp", 0x2000),
+            ("qsound", 2),
         ]
         .into_iter()
         .map(|(n, len)| (n.to_string(), vec![0u8; len]))
@@ -772,6 +849,24 @@ mod tests {
     }
 
     #[test]
+    fn the_clock_text_is_checked() {
+        let read = |text| parse_time(text);
+        assert_eq!(read("2000-01-01 00:00:00"), Some([0, 0, 0, 7, 1, 1, 0]));
+        // a Monday
+        let day = Some([0x59, 0x34, 0x12, 2, 0x28, 0x12, 0x26]);
+        assert_eq!(read("2026-12-28 12:34:59"), day);
+        assert!(read("2024-02-29 00:00:00").is_some());
+        for bad in [
+            "",
+            "2023-02-29 00:00:00",
+            "2000-13-01 00:00:00",
+            "2000-01-01 24:00:00",
+        ] {
+            assert_eq!(read(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
     fn a_bad_dip_lists_the_valid_ones() {
         let name = dips_1942("lifes=5").unwrap_err();
         assert!(
@@ -784,13 +879,22 @@ mod tests {
 
     #[test]
     fn every_cps1_switch_value_stays_in_its_mask_and_the_factory_settings_are_among_them() {
-        for name in ["willow", "1941", "ffight", "sf2", "sf2ce"] {
-            let info = InstanceRecord::new(game(name), cps1_regions(), "")
-                .unwrap()
+        let regions = cps1_regions();
+        for game in arcade_set::games() {
+            if game.board != "capcom-cps1" {
+                continue;
+            }
+            let name = &game.name;
+            let record = InstanceRecord::new(game, regions.clone(), "");
+            let info = record
+                .unwrap_or_else(|e| panic!("{name}: {e}"))
                 .machine
                 .info();
-            for &(name, bank, mask, values) in info.dips {
+            for &(dip, bank, mask, values) in info.dips {
+                let name = format!("{name} {dip}");
                 assert!(values.iter().all(|v| v.1 & !mask == 0), "{name}");
+                let twice = |v: &&(&str, u8)| values.iter().filter(|w| w.0 == v.0).count() > 1;
+                assert!(values.iter().find(twice).is_none(), "{name}");
                 let factory = info.default_dips[bank] & mask;
                 assert!(values.iter().any(|v| v.1 == factory), "{name}");
             }
@@ -805,7 +909,10 @@ mod tests {
             let before = record.machine.info();
             let state = record.save();
             record.load(&state).unwrap();
-            assert!(std::ptr::eq(record.machine.info(), before), "{name}");
+            let after = record.machine.info();
+            assert_eq!(after.pixel_aspect, before.pixel_aspect, "{name}");
+            assert_eq!(after.frame_rate, before.frame_rate, "{name}");
+            assert!(std::ptr::eq(after.dips, before.dips), "{name}");
         }
     }
 

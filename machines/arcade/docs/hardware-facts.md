@@ -60,7 +60,7 @@ Bit 7 of a ROM byte is its first pixel. All coordinates are raster coordinates (
 | A24 | 256 colours from three 4-bit PROMs `sb-5` (red), `sb-6` (green), `sb-7` (blue); bits 0-3 weigh `0x0E, 0x1F, 0x43, 0x8F`. | [M] |
 | A25 | Lookup PROMs give the colour number: text `0x80 \| sb-0[colour * 4 + pixel]`; background `(bank << 4) \| sb-4[colour * 8 + pixel]`; sprites `0x40 \| sb-8[colour * 16 + pixel]`. | [M] |
 
-# Capcom CPS1 board (Willow): hardware facts
+# Capcom CPS1 board: hardware facts
 
 Source tags: `[M]` read in MAME 0.289 (tag `mame0289`) `src/mame/capcom/cps1.cpp`, `cps1_v.cpp`, `cps1.h` (BSD-3-Clause,
 copyright Paul Leaman), `src/devices/sound/okim6295.cpp` (BSD-3-Clause, copyright Mirko Buffoni, Aaron Giles) and
@@ -110,6 +110,24 @@ restated here, no code copied. `[O]` observed in MAME's output. FBNeo's source w
 | C40 | Z80: ROM `0-$7FFF`, a 16 KB bank at `$8000` (two, the file's upper half), RAM `$D000-$D7FF`, YM2151 `$F000-1`, M6295 `$F002`, bank `$F004`, M6295 pin 7 `$F006`, latches `$F008` and `$F00A`. | [M] |
 | C41 | The YM2151's interrupt output is the Z80's INT. | [M] |
 | C43 | MAME mixes both YM2151 outputs at 0.35 and the M6295 at 0.30 into one speaker. | [M] |
+
+## The rest of the library (issue #286)
+Read as above, and for C55 in `src/mame/shared/kabuki.cpp` (BSD-3-Clause, copyright Nicola Salmoria), for C57 in
+`src/devices/machine/timekpr.cpp` (BSD-3-Clause, copyright Aaron Giles, smf), for the dials in
+`src/devices/machine/upd4701.cpp` (BSD-3-Clause, copyright smf, AJR).
+
+| Id | Fact | Source |
+|---|---|---|
+| C50 | Every game has its own CPS-B chip (register places, number, layer enable bits) and B-board PAL (tile codes to ROM banks): `boards/capcom-cps1/src/config.rs`. Some chips have no number; some multiply two registers into a third and fourth. The first boards run the 68000 at 10 MHz, later ones and every QSound board at 12 MHz. | [M] |
+| C51 | Two star fields lie behind everything (Forgotten Worlds, Strider and their Japanese versions), switched on by two bits of the layer control register, each with its scroll registers in CPS-A. A field is 16 columns, 32 pixels apart, of 256 bytes, taken from every eighth byte of the graphics ROMs: bits 0-4 the star's place in its column (15: no star), bits 5-7 its colour, which goes through 16 steps (15 with bit 7 set), one every 16 frames. The first picture is number 0. | [M][O] |
+| C52 | QSound boards (Warriors of Fate, Cadillacs and Dinosaurs, The Punisher, Slam Masters, Muscle Bomber Duo): the Z80 and QSound chip of the CPS2 (P40-P43) at the same clocks. The 68000 shares the Z80's two memories: `$F18000-$F19FFF` and `$F1E000-$F1FFFF`, a byte in the low half of each word. `$F1C000` and `$F1C002` are players 3 and 4, `$F1C004` opens their coin slots, `$F1C006` is the EEPROM. `$F00000-$F0FFFF` reads the Z80's program ROM as it is, encrypted; Slam Masters checks it. | [M] |
+| C53 | The EEPROM (93C46) is wired for 128 bytes on the QSound boards and 64 words on Pang! 3. | [M] |
+| C54 | Players 3 and 4 have an input port each: right, left, down, up, buttons 1 and 2, coin (bit 6), start (bit 7). Slam Masters has three buttons for each of four players. The quiz games have four buttons and no stick. Forgotten Worlds has a uPD4701A that counts two dials in 12 bits: a write to `$800040` or `$800048` sets one to 0, `$800052`/`$800054` and `$80005A`/`$80005C` read the low 8 and high 4 bits. Magical Pumpkin's handle has four positions on the first two bits of the port, one bit changing at a time. The CPS Changer has two pads; its select buttons are bits 2 and 3 of the system inputs. A shut coin slot is not read. | [M][O] |
+| C55 | The Kabuki is a Z80 that decrypts its first 32 KB as it reads them. A key of two sets of bit pair swaps, an address offset and an XOR value belong to each game; opcodes and data are decrypted with different values made from the address. Instructions come from the opcode side as a whole, also where a CPU core reads its opcode a second time. | [M] |
+| C56 | Ganbare! Marine Kun uses two raster counters: loaded from their registers at line 0, down one a line; at 0 a level 4 interrupt (level 6 together with the vertical blank) comes the given number of pixel pairs into the line. The CPS2 has the same (P4). | [M] |
+| C57 | Ganbare! Marine Kun's work RAM has an M48T35 behind its low bytes: 32 KB kept by a battery, its last eight bytes a clock: control (bit 7 write, bit 6 read: the registers stand still), seconds (bit 7 stops it), minutes, hours, day of the week, date, month, year, in decimal digits. | [M] |
+| C58 | Pang! 3's program is encrypted in the low byte of each word from `$80000` on: each byte value stands for another, the same at every address. | [M] |
+| C59 | The DIP switches of all titles are in `adapters/arcade-adapter/src/cps1_dips.rs`. The later games have none, or one, that stops the game; their settings are in the EEPROM. | [M] |
 
 # Capcom CPS2 board: hardware facts
 

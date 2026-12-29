@@ -39,17 +39,17 @@ pub struct Sound {
     out_phase: u64,
     /// The mix summed over that time.
     mixed: f32,
-    /// Since it was last set, the Z80 has written nothing and has not read the OKI.
+    /// Since it was last set, the Z80 has changed nothing and has not read the OKI.
     #[serde(skip)]
     idle: bool,
     #[serde(skip)]
     pub(crate) samples: Vec<f32>,
 }
 
-/// The round of a loop the Z80 is in, from one jump back to the next.
+/// The round of a loop the Z80 is in, from one jump back to the next one to the same place.
 #[derive(Clone, Default)]
 pub(crate) struct Round {
-    /// The Z80 and the YM2151's status after the last jump back; none when that round cannot be told to be a wait.
+    /// The Z80 and the YM2151's status at the start of the round; none when it cannot be told to be a wait.
     start: Option<(z80::Cpu, u8)>,
     /// The clocks of each instruction since.
     steps: Vec<u8>,
@@ -130,7 +130,8 @@ impl Sound {
             } else {
                 round.start = None;
             }
-            if cpu.pc < from {
+            // a jump back to a place after the round's start, such as a return, is a part of the round
+            if cpu.pc < from && round.start.as_ref().is_none_or(|(old, _)| cpu.pc <= old.pc) {
                 let status = self.ym.status();
                 if self.idle
                     && let Some((old, at)) = &round.start
@@ -238,7 +239,8 @@ impl machine::Bus for Sound {
     }
 
     fn write(&mut self, addr: u16, val: u8) {
-        self.idle = false;
+        // the same return address goes on the stack every time a waiting loop makes a call
+        self.idle &= matches!(addr, 0xD000..=0xD7FF) && self.peek(addr) == val;
         match addr {
             0xD000..=0xD7FF => self.ram[usize::from(addr - 0xD000)] = val,
             0xF000 => self.ym.write_address(val),
@@ -259,6 +261,14 @@ mod tests {
     /// polled and the other interrupting.
     #[test]
     fn a_skipped_waiting_loop_ends_where_a_run_one_does() {
+        // LD A,($F001); AND 1
+        waits_as_if_run(&[0x3A, 0x01, 0xF0, 0xE6, 0x01]);
+        // CALL $0200
+        waits_as_if_run(&[0xCD, 0x00, 0x02]);
+    }
+
+    /// The driver's wait calls or holds `poll`, which leaves the zero flag set while there is nothing to do.
+    fn waits_as_if_run(poll: &[u8]) {
         let mut rom = vec![0; 0x1_0000];
         // LD SP,$D7F0; IM 1
         let mut main = vec![0x31, 0xF0, 0xD7, 0xED, 0x56];
@@ -268,13 +278,25 @@ mod tests {
             main.extend([0x3E, register, 0x32, 0x00, 0xF0]);
             main.extend([0x3E, value, 0x32, 0x01, 0xF0]);
         }
-        // LD HL,$D000; EI; wait: LD A,($F001); AND 1; JR Z,wait
-        main.extend([0x21, 0x00, 0xD0, 0xFB, 0x3A, 0x01, 0xF0, 0xE6, 0x01]);
-        main.extend([0x28, 0xF9]);
+        // LD HL,$D000; EI; wait: poll; JR Z,wait
+        main.extend([0x21, 0x00, 0xD0, 0xFB]);
+        main.extend(poll);
+        main.extend([0x28, (-2 - poll.len() as i8) as u8]);
         // INC (HL); LD A,$1B (clears flag A); LD ($F001),A; JR wait
-        main.extend([0x34, 0x3E, 0x1B, 0x32, 0x01, 0xF0, 0x18, 0xF1]);
+        main.extend([
+            0x34,
+            0x3E,
+            0x1B,
+            0x32,
+            0x01,
+            0xF0,
+            0x18,
+            (-10 - poll.len() as i8) as u8,
+        ]);
         rom[0x100..][..main.len()].copy_from_slice(&main);
         rom[..3].copy_from_slice(&[0xC3, 0x00, 0x01]);
+        // LD A,($F001); AND 1; RET
+        rom[0x200..][..6].copy_from_slice(&[0x3A, 0x01, 0xF0, 0xE6, 0x01, 0xC9]);
         // the interrupt: PUSH AF; INC L; INC (HL); DEC L; LD A,$2B (clears flag B); LD ($F001),A; POP AF; EI; RET
         let handler = [
             0xF5, 0x2C, 0x34, 0x2D, 0x3E, 0x2B, 0x32, 0x01, 0xF0, 0xF1, 0xFB, 0xC9,

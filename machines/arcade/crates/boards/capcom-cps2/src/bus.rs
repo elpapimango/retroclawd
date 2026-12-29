@@ -101,7 +101,7 @@ impl Bus {
             program,
             ram: vec![0; RAM],
             extra_ram: vec![0; EXTRA_RAM],
-            shared: vec![0; crate::sound::SHARED],
+            shared: vec![0; cps_qsound::SHARED],
             chips: Chips::default(),
             output: [0; 6],
             objects: vec![0; 2 * OBJECT_BANK],
@@ -133,10 +133,10 @@ impl Bus {
     pub(crate) fn fits(&self, now: u64) -> bool {
         self.ram.len() == RAM
             && self.extra_ram.len() == EXTRA_RAM
-            && self.shared.len() == crate::sound::SHARED
+            && self.shared.len() == cps_qsound::SHARED
             && self.chips.fits()
             && self.objects.len() == 2 * OBJECT_BANK
-            && self.eeprom.valid(now)
+            && self.eeprom.valid(16, now)
     }
 
     /// The bank of object RAM the next picture's sprites come from.

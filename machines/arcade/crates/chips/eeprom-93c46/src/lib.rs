@@ -1,12 +1,10 @@
-//! The 93C46 serial EEPROM wired for 64 words of 16 bits (fact P15 in `machines/arcade/docs/hardware-facts.md`). Time is
-//! counted in the clocks of whoever drives it.
+//! The 93C46 serial EEPROM, wired for 64 words of 16 bits or 128 of 8 (facts P15 and C53 in
+//! `machines/arcade/docs/hardware-facts.md`). Time is counted in the clocks of whoever drives it.
 #![forbid(unsafe_code)]
 
 use serde::{Deserialize, Serialize};
 
-pub const WORDS: usize = 64;
-/// Bits of a command: two of operation, six of address.
-const COMMAND_BITS: u32 = 8;
+const BITS: usize = 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 enum State {
@@ -39,10 +37,19 @@ pub struct Eeprom93c46 {
 }
 
 impl Eeprom93c46 {
-    /// A new, erased chip driven with a clock of `clock_hz`.
+    /// A new, erased chip of 16 bit words driven with a clock of `clock_hz`.
     pub fn new(clock_hz: u64) -> Self {
+        Self::with_width(clock_hz, 16)
+    }
+
+    /// The same with words of 8 bits.
+    pub fn bytewide(clock_hz: u64) -> Self {
+        Self::with_width(clock_hz, 8)
+    }
+
+    fn with_width(clock_hz: u64, width: u32) -> Self {
         Eeprom93c46 {
-            cells: vec![0xFFFF; WORDS],
+            cells: vec![u16::MAX >> (16 - width); BITS / width as usize],
             state: State::Idle,
             select: false,
             clock: false,
@@ -61,17 +68,32 @@ impl Eeprom93c46 {
 
     /// Puts back what the chip held; a wrong length changes nothing.
     pub fn restore(&mut self, cells: &[u16]) -> bool {
-        let fits = cells.len() == WORDS;
+        let fits = cells.len() == self.cells.len() && cells.iter().all(|&c| c <= self.erased());
         if fits {
             self.cells.copy_from_slice(cells);
         }
         fits
     }
 
-    /// Whether a loaded state is one this chip can be in.
-    pub fn valid(&self, now: u64) -> bool {
-        self.cells.len() == WORDS
-            && usize::from(self.address) < WORDS
+    /// What an erased cell holds.
+    fn erased(&self) -> u16 {
+        u16::MAX >> (16 - self.width())
+    }
+
+    /// Bits of a word: 16 or 8.
+    fn width(&self) -> u32 {
+        (BITS / self.cells.len().max(1)) as u32
+    }
+
+    fn address_bits(&self) -> u32 {
+        self.cells.len().trailing_zeros()
+    }
+
+    /// Whether a loaded state is one a chip of `width` bits can be in.
+    pub fn valid(&self, width: u32, now: u64) -> bool {
+        self.cells.len() == BITS / width as usize
+            && self.cells.iter().all(|&c| c <= self.erased())
+            && usize::from(self.address) < self.cells.len()
             && self.count < 1 << 16
             && self.ready_at <= now.saturating_add(self.clocks_a_ms * 8)
     }
@@ -112,14 +134,14 @@ impl Eeprom93c46 {
             State::Command => {
                 self.shift = next;
                 self.count += 1;
-                if self.count == COMMAND_BITS {
-                    self.command(next as u8, now);
+                if self.count == 2 + self.address_bits() {
+                    self.command(next, now);
                 }
             }
             State::Reading => {
                 // the chip shifts out a word and then ones
                 self.shift = if self.count == 0 {
-                    u32::from(self.cells[usize::from(self.address)]) << 16
+                    u32::from(self.cells[usize::from(self.address)]) << (32 - self.width())
                 } else {
                     self.shift << 1 | 1
                 };
@@ -128,9 +150,9 @@ impl Eeprom93c46 {
             State::Writing { all } => {
                 self.shift = next;
                 self.count += 1;
-                if self.count == 16 {
+                if self.count == self.width() {
                     self.state = State::Idle;
-                    let word = next as u16;
+                    let word = next as u16 & self.erased();
                     if self.unlocked && all {
                         self.cells.iter_mut().for_each(|c| *c &= word);
                         self.ready_at = now + 8 * self.clocks_a_ms;
@@ -149,15 +171,16 @@ impl Eeprom93c46 {
         self.shift = 0;
     }
 
-    fn command(&mut self, command: u8, now: u64) {
-        self.address = command & 0x3F;
-        match (command >> 6, self.address >> 4) {
+    fn command(&mut self, command: u32, now: u64) {
+        let bits = self.address_bits();
+        self.address = (command & ((1 << bits) - 1)) as u8;
+        match (command >> bits & 3, self.address >> (bits - 2)) {
             (1, _) => self.enter(State::Writing { all: false }),
             (2, _) => self.enter(State::Reading),
             (3, _) => {
                 self.enter(State::Idle);
                 if self.unlocked {
-                    self.cells[usize::from(self.address)] = 0xFFFF;
+                    self.cells[usize::from(self.address)] = self.erased();
                     self.ready_at = now + self.clocks_a_ms;
                 }
             }
@@ -165,7 +188,8 @@ impl Eeprom93c46 {
             (_, 2) => {
                 self.enter(State::Idle);
                 if self.unlocked {
-                    self.cells.fill(0xFFFF);
+                    let erased = self.erased();
+                    self.cells.fill(erased);
                     self.ready_at = now + 8 * self.clocks_a_ms;
                 }
             }
@@ -224,7 +248,24 @@ mod tests {
         send(&mut chip, 0b100_000000, 9, 3000);
         send(&mut chip, write, 25, 3000);
         assert_eq!(read(&mut chip, 5, 9000), 0xFFFF);
-        assert!(chip.valid(9000));
+        assert!(chip.valid(16, 9000) && !chip.valid(8, 9000));
+    }
+
+    #[test]
+    fn a_bytewide_chip_has_seven_address_bits_and_eight_data_bits() {
+        let mut chip = Eeprom93c46::bytewide(1_000_000);
+        assert_eq!(chip.cells().len(), 128);
+        send(&mut chip, 0b100_1100000, 10, 0);
+        send(&mut chip, (0b101 << 7 | 0x65) << 8 | 0x3C, 18, 0);
+        assert_eq!(chip.cells()[0x65], 0x3C);
+        send(&mut chip, 0b110 << 7 | 0x65, 10, 1750);
+        let byte = (0..8).fold(0, |byte, _| {
+            chip.set_lines(true, true, false, 1750);
+            chip.set_lines(true, false, false, 1750);
+            byte << 1 | u8::from(chip.output(1750))
+        });
+        assert_eq!(byte, 0x3C);
+        assert!(!chip.restore(&[0x100; 128]) && chip.restore(&[0xAB; 128]));
     }
 
     #[test]

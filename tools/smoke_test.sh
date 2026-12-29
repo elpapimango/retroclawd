@@ -106,6 +106,7 @@ CASES=(
   "neogeo|snk|600f|neogeo --firmware auto --rom romm:7017"
   "arcade-1942|arcade|600f|arcade --rom machines/arcade/software/1942.zip"
   "arcade-willow|arcade|600f|arcade --rom machines/arcade/software/willow.zip"
+  "arcade-dino|arcade|600f|arcade --nvram none --rom machines/arcade/software/dino.zip"
   "arcade-19xx|arcade|600f|arcade --nvram none --rom machines/arcade/software/19xx.zip"
   "pcengine|nec|300f|nec-pc-engine --rom romm:7161"
   "pcengine-cd|nec|300f|pcengine-cd --firmware auto --disc machines/nec/software/cd/sfz.chd"
