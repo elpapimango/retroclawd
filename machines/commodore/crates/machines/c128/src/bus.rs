@@ -123,6 +123,10 @@ pub struct C128Bus {
     pub(crate) sid: sid::Sid,
     pub(crate) keyboard: KeyMatrix,
     pub(crate) joystick: [u8; 2],
+    /// Where in the 320x200 picture a light pen in control port 1 points,
+    /// and whether it is pressed; `None` without one.
+    pub(crate) pen: Option<(u16, u16)>,
+    pub(crate) pen_pressed: bool,
     /// `$D02F`: the K0-K2 keyboard lines (low 3 bits).
     pub(crate) k_lines: u8,
     /// `$D030` bit 0: the CPU runs at 2 MHz.
@@ -190,6 +194,8 @@ impl C128Bus {
             sid: sid::Sid::new(),
             keyboard: KeyMatrix::new(),
             joystick: [0; 2],
+            pen: None,
+            pen_pressed: false,
             k_lines: 7,
             fast: false,
             iec_clock_in: true,
@@ -358,7 +364,8 @@ impl C128Bus {
         let pa = self.cia1.port_a | !self.cia1.ddr_a;
         let matrix = self.keyboard.read(pa, self.k_lines);
         let pb = (matrix & !self.cia1.ddr_b) | (self.cia1.port_b & self.cia1.ddr_b);
-        pb & !self.joystick[0]
+        let pen = if self.pen_pressed { 0x10 } else { 0 };
+        pb & !self.joystick[0] & !pen
     }
 
     fn joystick_port_a(&self) -> u8 {
@@ -931,6 +938,14 @@ mod tests {
     fn mmu_ports() {
         the_preconfiguration_registers_switch_cr_through_ff01();
         the_cpu_port_is_always_at_zero_and_one();
+    }
+
+    #[test]
+    fn a_light_pen_presses_port_1_fire() {
+        let mut bus = bus();
+        assert_eq!(bus.read(0xDC01) & 0x10, 0x10);
+        bus.pen_pressed = true;
+        assert_eq!(bus.read(0xDC01) & 0x10, 0);
     }
 
     #[test]

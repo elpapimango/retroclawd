@@ -271,6 +271,19 @@ fn machine_profile() -> MachineProfile {
                     .to_string(),
             },
             MachineOptionInfo {
+                key: "mouse".to_string(),
+                flag: "mouse".to_string(),
+                short: None,
+                kind: MachineOptionKind::Enum {
+                    choices: vec!["off".to_string(), "lightpen".to_string()],
+                },
+                default: Some(DebugValue::Text("off".to_string())),
+                required: false,
+                description: "What the host mouse drives: nothing, or a light pen in control \
+                    port 1, read by the video chip whose picture is shown (VIC-IIe or VDC)"
+                    .to_string(),
+            },
+            MachineOptionInfo {
                 key: "mode".to_string(),
                 flag: "mode".to_string(),
                 short: None,
@@ -508,6 +521,15 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         Some(other) => {
             return Err(format!(
                 "option \"display\" must be 40 or 80, not \"{other}\""
+            ));
+        }
+    }
+    match option_text(&req.options, "mouse")?.as_deref() {
+        None | Some("off") => {}
+        Some("lightpen") => machine.set_light_pen(true),
+        Some(other) => {
+            return Err(format!(
+                "option \"mouse\" must be off or lightpen, not \"{other}\""
             ));
         }
     }
@@ -1105,9 +1127,17 @@ fn handle_machine_command(
             }
             Ok(MachineResponse::Ack)
         }
-        MachineCommand::MouseMotion { .. }
-        | MachineCommand::MouseButton { .. }
-        | MachineCommand::MouseWheel { .. } => Ok(MachineResponse::Ack),
+        MachineCommand::MouseMotion { dx, dy } => {
+            record.machine.mouse_motion(i32::from(dx), i32::from(dy));
+            Ok(MachineResponse::Ack)
+        }
+        MachineCommand::MouseButton { button, pressed } => {
+            if matches!(button, adapter_api::HostMouseButton::Left) {
+                record.machine.light_pen_button(pressed);
+            }
+            Ok(MachineResponse::Ack)
+        }
+        MachineCommand::MouseWheel { .. } => Ok(MachineResponse::Ack),
         MachineCommand::WriteIo { .. } | MachineCommand::SetPortWatches { .. } => {
             Err("the c128's 8502 has no I/O-port space (the Z80 only runs during boot)".to_string())
         }

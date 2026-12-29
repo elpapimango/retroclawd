@@ -168,6 +168,42 @@ impl C128 {
         }
     }
 
+    /// Plugs a light pen into control port 1 (or takes it out); the host
+    /// mouse moves it.
+    pub fn set_light_pen(&mut self, on: bool) {
+        self.bus.pen = on.then_some((160, 100));
+        self.bus.pen_pressed = false;
+    }
+
+    /// Moves the light pen by picture pixels, inside the picture.
+    pub fn mouse_motion(&mut self, dx: i32, dy: i32) {
+        if let Some((x, y)) = &mut self.bus.pen {
+            *x = (i32::from(*x) + dx).clamp(0, 319) as u16;
+            *y = (i32::from(*y) + dy).clamp(0, 199) as u16;
+        }
+    }
+
+    /// The pen's switch. Its line is control port 1's fire button and the
+    /// light pen input of both video chips; the one whose picture is shown is
+    /// the one the pen points at, so only that one latches.
+    pub fn light_pen_button(&mut self, pressed: bool) {
+        let Some((x, y)) = self.bus.pen else {
+            return;
+        };
+        self.bus.pen_pressed = pressed;
+        if !pressed {
+            return;
+        }
+        if self.is_80_columns() {
+            let (cols, rows) = self.bus.vdc.character_size();
+            let row = y * u16::from(rows) / 200;
+            let col = x * u16::from(cols) / 320;
+            self.bus.vdc.light_pen_trigger(row as u8, col as u8);
+        } else if self.bus.vic.light_pen_trigger(x, y) {
+            self.request_irq();
+        }
+    }
+
     /// The RESTORE key. It is not in the keyboard matrix: a press makes one short low pulse on the NMI line, which CIA2
     /// shares. So holding the key gives one interrupt, and none at all comes while CIA2 already holds the line low.
     pub fn restore_key(&mut self, pressed: bool) {

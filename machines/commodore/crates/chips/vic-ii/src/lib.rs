@@ -215,10 +215,44 @@ const BITMAP_BYTES: usize = (TEXT_COLS * TEXT_ROWS * CHAR_PX) as usize;
 /// own "no outbound network access" note elsewhere in this codebase).
 const CYCLES_PER_LINE: u32 = 63;
 const TOTAL_RASTER_LINES: u32 = 312;
-/// 6567R8 (NTSC): 65 cycles per line, 263 lines (the 6567R56A's 64 cycles x
-/// 262 lines is the older revision and is not modelled).
+/// 6567R8 (NTSC): 65 cycles per line, 263 lines.
 const NTSC_CYCLES_PER_LINE: u32 = 65;
 const NTSC_TOTAL_RASTER_LINES: u32 = 263;
+/// 6567R56A, the first NTSC revision: 64 cycles per line, 262 lines.
+const R56A_CYCLES_PER_LINE: u32 = 64;
+const R56A_TOTAL_RASTER_LINES: u32 = 262;
+
+/// Which chip's raster the VIC-II follows. Stored as one byte, the same bytes as the `ntsc` flag older states have.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(into = "u8", try_from = "u8")]
+pub enum Raster {
+    /// 6569 (PAL): 63 cycles x 312 lines.
+    #[default]
+    Pal,
+    /// 6567R8 (NTSC): 65 x 263.
+    Ntsc,
+    /// 6567R56A (the first NTSC machines): 64 x 262.
+    NtscR56a,
+}
+
+impl From<Raster> for u8 {
+    fn from(raster: Raster) -> u8 {
+        raster as u8
+    }
+}
+
+impl TryFrom<u8> for Raster {
+    type Error = String;
+
+    fn try_from(value: u8) -> Result<Self, String> {
+        match value {
+            0 => Ok(Raster::Pal),
+            1 => Ok(Raster::Ntsc),
+            2 => Ok(Raster::NtscR56a),
+            other => Err(format!("unknown VIC-II raster {other}")),
+        }
+    }
+}
 
 /// The error for a save state made with the other engine (`cycle`: the state's).
 pub fn wrong_accuracy(cycle: bool) -> String {
@@ -318,9 +352,9 @@ pub struct Vic {
     #[serde(default)]
     collision_sprite_background: u8,
 
-    /// 6567 (NTSC) raster geometry instead of the 6569's (PAL).
+    /// The chip's raster geometry.
     #[serde(default)]
-    ntsc: bool,
+    raster: Raster,
 
     /// Whether the character ROM shadows the bank-relative `$1000-$1FFF`
     /// window for the VIC's glyph fetches (true in VIC banks 0 and 2, false
@@ -403,7 +437,7 @@ impl Default for Vic {
             allow_bad_lines: false,
             collision_sprite_sprite: 0,
             collision_sprite_background: 0,
-            ntsc: false,
+            raster: Raster::Pal,
             chargen_shadow: true,
             engine: cycle::CycleEngine::default(),
             line_sprites: LineSprites::default(),
@@ -681,27 +715,24 @@ impl Vic {
     }
 
     fn cycles_per_line(&self) -> u32 {
-        if self.ntsc {
-            NTSC_CYCLES_PER_LINE
-        } else {
-            CYCLES_PER_LINE
+        match self.raster {
+            Raster::Pal => CYCLES_PER_LINE,
+            Raster::Ntsc => NTSC_CYCLES_PER_LINE,
+            Raster::NtscR56a => R56A_CYCLES_PER_LINE,
         }
     }
 
     /// CPU cycles in one whole frame: 312 lines of 63 (PAL), 263 of 65
-    /// (6567R8 NTSC).
+    /// (6567R8 NTSC), 262 of 64 (6567R56A).
     pub fn cycles_per_frame(&self) -> u32 {
-        if self.ntsc {
-            NTSC_CYCLES_PER_LINE * NTSC_TOTAL_RASTER_LINES
-        } else {
-            CYCLES_PER_LINE * TOTAL_RASTER_LINES
-        }
+        self.cycles_per_line()
+            * match self.raster {
+                Raster::Pal => TOTAL_RASTER_LINES,
+                Raster::Ntsc => NTSC_TOTAL_RASTER_LINES,
+                Raster::NtscR56a => R56A_TOTAL_RASTER_LINES,
+            }
     }
 
-    /// Switches between the PAL 6569 (63 cycles x 312 lines, the default)
-    /// and the NTSC 6567R8 (65 x 263) raster. The display window, bad-line
-    /// range and sprite offsets are the same on both; only how long a line
-    /// and a frame last differ. Resets the raster position.
     /// Tells the chip whether the character ROM is visible at `$1000-$1FFF`
     /// of the VIC bank it is currently reading (banks 0 and 2).
     pub fn set_chargen_shadow(&mut self, shadow: bool) {
@@ -721,8 +752,16 @@ impl Vic {
         &ram[base..(base + 0x800).min(ram.len())]
     }
 
+    /// Switches between the PAL 6569 (the default) and the NTSC 6567R8.
     pub fn set_ntsc(&mut self, ntsc: bool) {
-        self.ntsc = ntsc;
+        self.set_raster(if ntsc { Raster::Ntsc } else { Raster::Pal });
+    }
+
+    /// Selects the chip's raster. The display window, bad-line range and
+    /// sprite offsets are the same on all of them; only how long a line and
+    /// a frame last differ. Resets the raster position.
+    pub fn set_raster(&mut self, raster: Raster) {
+        self.raster = raster;
         // The cycle engine advances before it runs a cycle, so it stands one before the first.
         self.frame_cycle = if self.engine.enabled {
             self.cycles_per_frame() - 1
@@ -732,7 +771,7 @@ impl Vic {
     }
 
     pub fn is_ntsc(&self) -> bool {
-        self.ntsc
+        self.raster != Raster::Pal
     }
 
     fn den(&self) -> bool {
@@ -1146,7 +1185,7 @@ impl Vic {
             allow_bad_lines: self.allow_bad_lines,
             collision_sprite_sprite: self.collision_sprite_sprite,
             collision_sprite_background: self.collision_sprite_background,
-            ntsc: self.ntsc,
+            raster: self.raster,
             chargen_shadow: self.chargen_shadow,
             engine: cycle::CycleEngine::default(),
             line_sprites: self.line_sprites,

@@ -311,6 +311,19 @@ fn machine_profile() -> MachineProfile {
                     .to_string(),
             },
             MachineOptionInfo {
+                key: "vic_chip".to_string(),
+                flag: "vic-chip".to_string(),
+                short: None,
+                kind: MachineOptionKind::Enum {
+                    choices: vec!["6567r8".to_string(), "6567r56a".to_string()],
+                },
+                default: None,
+                required: false,
+                description: "The NTSC video chip: 6567r8 (the usual one, 65 cycles x 263 lines) \
+                    or 6567r56a (the first NTSC machines', 64 x 262); needs --region ntsc"
+                    .to_string(),
+            },
+            MachineOptionInfo {
                 key: "mouse".to_string(),
                 flag: "mouse".to_string(),
                 short: None,
@@ -780,6 +793,19 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
                 ));
             }
         });
+    }
+    match option_text(&req.options, "vic_chip")?.as_deref() {
+        None => {}
+        Some("6567r8" | "6567r56a") if region == Region::Pal => {
+            return Err("option \"vic_chip\" names an NTSC chip: use it with --region ntsc".into());
+        }
+        Some("6567r8") => {}
+        Some("6567r56a") => machine.set_ntsc_r56a(),
+        Some(other) => {
+            return Err(format!(
+                "option \"vic_chip\" must be 6567r8 or 6567r56a, not \"{other}\""
+            ));
+        }
     }
     let legacy_mode = option_text(&req.options, "vic_accuracy")?
         .map(|accuracy| match accuracy.as_str() {
@@ -2689,6 +2715,22 @@ mod tests {
         // SAFETY: instance handle came from create response above.
         let status = { adapter_destroy_instance_v1(create.instance) };
         assert!(status.is_ok());
+    }
+
+    #[test]
+    fn the_first_ntsc_video_chip_has_a_shorter_frame() {
+        let created = |region: &str, chip: &str| {
+            let mut req = accuracy_request(region, "cycle");
+            req.options.push(NamedValue {
+                key: "vic_chip".to_string(),
+                value: DebugValue::Text(chip.to_string()),
+            });
+            create_machine(req)
+        };
+        let clocks = |chip| created("ntsc", chip).unwrap().metadata.frame_rate;
+        assert_eq!(clocks("6567r8"), (1_022_727, 263 * 65));
+        assert_eq!(clocks("6567r56a"), (1_022_727, 262 * 64));
+        assert!(created("pal", "6567r56a").is_err());
     }
 
     /// The `mouse` option wires the host mouse to the SID POT registers, and

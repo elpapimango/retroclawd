@@ -1329,7 +1329,24 @@ impl C64 {
     /// same ROM image works for both; call before running.
     pub fn set_region(&mut self, region: machine::Region) {
         let ntsc = !matches!(region, machine::Region::Pal);
-        self.bus.vic.set_ntsc(ntsc);
+        self.set_video(
+            if ntsc {
+                vic_ii::Raster::Ntsc
+            } else {
+                vic_ii::Raster::Pal
+            },
+            ntsc,
+        );
+    }
+
+    /// The first NTSC machines' video chip, the 6567R56A: 64 cycles a line
+    /// and 262 lines, otherwise an NTSC machine. Call before running.
+    pub fn set_ntsc_r56a(&mut self) {
+        self.set_video(vic_ii::Raster::NtscR56a, true);
+    }
+
+    fn set_video(&mut self, raster: vic_ii::Raster, ntsc: bool) {
+        self.bus.vic.set_raster(raster);
         self.bus.cia1.set_ntsc(ntsc);
         self.bus.cia2.set_ntsc(ntsc);
         let hz = self.clock_hz() as u32;

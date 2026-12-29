@@ -182,3 +182,28 @@ fn mode_checks() {
     cycle_mode_runs_on_ntsc_and_line_mode_comes_back();
     a_restored_cycle_mode_state_continues_identically();
 }
+
+/// The pen is read by the chip whose picture it points at.
+#[test]
+fn a_light_pen_latches_the_chip_whose_picture_is_shown() {
+    let mut m = cycle_machine();
+    m.light_pen_button(true);
+    assert_eq!(m.bus.vic.read(0x13), 0, "no pen, no latch");
+    m.set_light_pen(true);
+    m.mouse_motion(-60, -92); // (100, 8)
+    m.light_pen_button(true);
+    assert_ne!(m.bus.vic.read(0x13), 0);
+    assert_eq!(m.bus.vdc.read(0) & 0x40, 0);
+    m.light_pen_button(false);
+    m.set_80_columns(true);
+    for (reg, value) in [(1, 80), (6, 25)] {
+        m.bus.vdc.write(0, reg);
+        m.bus.vdc.write(1, value);
+    }
+    m.light_pen_button(true);
+    assert_eq!(m.bus.vdc.read(0) & 0x40, 0x40);
+    m.bus.vdc.write(0, 16);
+    assert_eq!(m.bus.vdc.read(1), 2, "row 1");
+    m.bus.vdc.write(0, 17);
+    assert_eq!(m.bus.vdc.read(1), 33, "column 25");
+}

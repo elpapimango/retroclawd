@@ -53,6 +53,8 @@ const REVISION: u8 = 2;
 pub struct Vdc {
     /// `REGISTER_COUNT` registers (a `Vec`: serde has no 38-element arrays).
     regs: Vec<u8>,
+    /// The selected register, and in bit 6 (`PEN_LATCHED`, where the status
+    /// port shows it too) whether R16/R17 hold a light pen position.
     index: u8,
     ram: Vec<u8>,
     /// 64K of video RAM fitted (else 16K).
@@ -63,6 +65,9 @@ pub struct Vdc {
     frame_cycles: u64,
     cycles_per_frame: u64,
 }
+
+/// `Vdc::index` and the status port: a light pen position is latched.
+const PEN_LATCHED: u8 = 0x40;
 
 impl Vdc {
     /// `ram64`: 64K of video RAM (128DCR) rather than 16K.
@@ -103,6 +108,32 @@ impl Vdc {
     /// Outside the active display area (the top and bottom border).
     fn in_blank(&self) -> bool {
         self.frame_cycles * 100 >= self.cycles_per_frame * 76
+    }
+
+    /// The light pen input fires while the beam draws character `col` of `row`
+    /// (from 0): R16 and R17 take the character counts, which are 1 for the
+    /// top row and 8 for the leftmost column (C128 Programmer's Reference
+    /// Guide). Reading either register clears the status bit.
+    pub fn light_pen_trigger(&mut self, row: u8, col: u8) {
+        self.regs[16] = row.wrapping_add(1);
+        self.regs[17] = col.wrapping_add(8);
+        self.index |= PEN_LATCHED;
+    }
+
+    /// The size of the picture in characters, `(columns, rows)`.
+    pub fn character_size(&self) -> (u8, u8) {
+        (self.regs[1].max(1), self.regs[6].clamp(1, 80))
+    }
+
+    fn register(&self) -> usize {
+        usize::from(self.index & 0x3F)
+    }
+
+    /// Always ready (block operations complete at once), the light pen
+    /// latch, the vertical blank and the revision.
+    fn status(&self) -> u8 {
+        let blank = if self.in_blank() { 0x20 } else { 0 };
+        REVISION | 0x80 | blank | (self.index & PEN_LATCHED)
     }
 
     // -- video RAM addressing ---------------------------------------------
@@ -149,14 +180,12 @@ impl Vdc {
     /// Port 0 (index/status) or 1 (data).
     pub fn read(&mut self, port: u8) -> u8 {
         if port & 1 == 0 {
-            // Always ready: block operations complete instantly.
-            let mut status = REVISION | 0x80;
-            if self.in_blank() {
-                status |= 0x20;
-            }
-            return status;
+            return self.status();
         }
-        let reg = usize::from(self.index);
+        let reg = self.register();
+        if reg == 16 || reg == 17 {
+            self.index &= !PEN_LATCHED;
+        }
         if reg == 31 {
             let addr = self.update_address();
             let value = self.ram_read(addr);
@@ -181,13 +210,9 @@ impl Vdc {
     /// Side-effect-free read.
     pub fn peek(&self, port: u8) -> u8 {
         if port & 1 == 0 {
-            let mut status = REVISION | 0x80;
-            if self.in_blank() {
-                status |= 0x20;
-            }
-            return status;
+            return self.status();
         }
-        let reg = usize::from(self.index);
+        let reg = self.register();
         if reg == 31 {
             return self.ram_read(self.update_address());
         }
@@ -200,10 +225,10 @@ impl Vdc {
 
     pub fn write(&mut self, port: u8, value: u8) {
         if port & 1 == 0 {
-            self.index = value & 0x3F;
+            self.index = (self.index & PEN_LATCHED) | (value & 0x3F);
             return;
         }
-        let reg = usize::from(self.index);
+        let reg = self.register();
         if reg >= REGISTER_COUNT {
             return;
         }
@@ -397,6 +422,22 @@ mod tests {
         assert_eq!(get(&mut v, 5), 0xE3, "unused bits read as 1");
         v.write(0, 0xFF);
         assert_eq!(v.index, 0x3F, "the top two bits of the index are ignored");
+    }
+
+    #[test]
+    fn a_light_pen_latches_the_character_until_a_register_is_read() {
+        let mut v = Vdc::new(true);
+        for (reg, want) in [(16, 1), (17, 8)] {
+            v.light_pen_trigger(0, 0);
+            v.write(0, reg);
+            assert_eq!(v.peek(0) & 0x40, 0x40);
+            assert_eq!(v.peek(1), want);
+            assert_eq!(v.read(0) & 0x40, 0x40, "only a register read clears it");
+            assert_eq!(v.read(1), want);
+            assert_eq!(v.read(0) & 0x40, 0);
+        }
+        v.light_pen_trigger(24, 79);
+        assert_eq!((get(&mut v, 16), get(&mut v, 17)), (25, 87));
     }
 
     fn the_status_port_reports_ready_and_the_revision() {
