@@ -353,7 +353,9 @@ dependencies = [
  "capcom-1942",
  "capcom-cps1",
  "capcom-cps2",
+ "irem-m72",
  "rc-m68k",
+ "rc-v30",
  "rc-z80",
 ]
 
@@ -4079,6 +4081,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433"
 
 [[package]]
+name = "irem-m72"
+version = "0.1.0"
+dependencies = [
+ "bincode",
+ "mcs51",
+ "rc-machine",
+ "rc-v30",
+ "rc-z80",
+ "serde",
+ "upd71059",
+ "ym2151",
+]
+
+[[package]]
 name = "is_terminal_polyfill"
 version = "1.70.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4398,6 +4414,13 @@ dependencies = [
 
 [[package]]
 name = "mcd-gate-array"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "mcs51"
 version = "0.1.0"
 dependencies = [
  "serde",
@@ -5890,6 +5913,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rc-v30"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "rc-w65c816"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5971,6 +6001,7 @@ dependencies = [
  "capcom-cps1",
  "capcom-cps2",
  "genesis",
+ "irem-m72",
  "nes",
  "rc-machine",
  "rc-sfc",
@@ -7678,6 +7709,13 @@ name = "unty"
 version = "0.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6d49784317cd0d1ee7ec5c716dd598ec5b4483ea832a2dced265471cc0f690ae"
+
+[[package]]
+name = "upd71059"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "upd72065"

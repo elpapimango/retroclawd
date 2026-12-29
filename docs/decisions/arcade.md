@@ -133,3 +133,40 @@ Started from retroclawd `4b67048d` and retroclawd-core `4745a25`. References: MA
   0.97-0.99.
 - `sfa3`'s demo fight showed another fighter until the Z80's interrupt timer started at its reset (fact P40).
 - Speed: 15-32% faster than MAME (`docs/bench/arcade.md`).
+
+## Irem M72 family: eight games (2026-12-29)
+
+References as above: MAME 0.289, and FBNeo v1.0.0.03 261225 GIT a559778 (`fbneo_libretro.dll`, SHA-256
+`230b5cbf5bd633365539f7a04e6f0c1d86856bb2455244c3824366546034aeb2`).
+
+| Decision | Reason |
+|---|---|
+| One crate `boards/irem-m72` for M72, M81, M82, M84 and M85 | owner; one design built up differently, as in MAME's one driver |
+| `rtype`, `rtype2`, `imgfight`, `nspirit`, `dbreed`, `hharry`, `airduel`, `ltswords` and their 19 official clones; no bootlegs | the clones run on the same boards, several on the M72 where the parent has an M81 or M82 |
+| New CPU crate `rc-v30` in retroclawd-core: V30 and V35, with its own disassembler | no core had one. Judged by SingleStepTests/v30 (commit `2ba1d25`) |
+| NEC's names for instructions and registers; the V30's 8080 mode left out | the chip is NEC's; no game here uses the mode |
+| Clock counts from NEC's manual, with the instruction queue as MAME counts it | the manual gives no times for an empty queue |
+| `mcs51` (i8751) and `upd71059` as crates in `machines/arcade/crates/chips` | only arcade boards use them |
+| The 8751 runs its real program where a dump exists; `dbreedm72` and `dkgensanm72` are simulated | no dump; their service mode's ROM test fails, as in MAME |
+| Where samples start is found in the sample ROM, not taken from MAME's lists | those lists are the authors' tables; the zeros in the ROM give the same places |
+| The decoding table of the protected V35 is written out in `key.rs` | the content of the chip, not to be had otherwise; credited |
+| PALs and PROMs of a set are not asked for | nothing reads them |
+| Kept where MAME differs: 24 clocks for INC/DEC of a word at an odd address (I47), one fetch of a repeat prefix (I48) | NEC's manual; I48 is an effect of MAME's scheduler |
+| Black until the program writes the palette (I49) | MAME shows default colours of its own |
+| `ltswords`' foreground lies as in MAME, one dot right of FBNeo's | no document decides it |
+| The picture is drawn eight dots at a time in 64-bit words, with a rule for one dot as the reference in the tests | Air Duel was slower than MAME (0.86) before |
+| `capture_mame.py --offset` moves the frames compared too | `rtype` starts 13 frames later in MAME (I48) |
+
+### Results
+- MAME, 0 pixels differ once the program has set its palette (frame 160-300; I49), at a constant distance in frames: the eight
+  games in attract mode to frame 3000 (every 50th), in play with steady scripted input to frame 8000 (every 100th), with the
+  screen flipped, with other lives, difficulty, coin and cabinet switches, and in service mode; the 19 clones in attract mode
+  to frame 2500, five of them in service mode. Two players to frame 2000 too. Not compared: the pages inside service mode.
+- With MAME's extra prefix fetches put in (I48) and its INC/DEC count, for the test only, `rtype`, `rtype2` and `dbreed` stayed on MAME's clock to the
+  instruction, and all work and video RAM of `dbreed` was equal for 2 400 frames.
+- The switch tables were compared with `mame -listxml`: names, values and factory settings.
+- FBNeo, frames 1395-1405: seven games within 2 of 255 a channel. `ltswords`: title and ranking equal but for the text's one dot;
+  its demo fight goes another way.
+- Sound (`check_sound.py`): loudness correlates 0.96-1.00, no delay, peak level within 6%. The script's pitch ratio is within its 5% except
+  1.10 for `rtype2`: its spectrum peaks at MAME's frequencies and is mostly within 1 dB below 8 kHz; above, ours is 2-3 dB louder.
+- Speed: `docs/bench/arcade.md`.

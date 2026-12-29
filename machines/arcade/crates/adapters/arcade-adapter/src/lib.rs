@@ -19,6 +19,7 @@ use arcade_set::{Game, MAX_ZIP};
 
 mod boards;
 mod cps1_dips;
+mod m72_dips;
 use boards::{Banks, Board, Dip, Regions};
 
 const MACHINE_ID: &str = "arcade";
@@ -343,7 +344,7 @@ fn machine_profile() -> MachineProfile {
             ),
         ],
         key_names: key_names(),
-        cpus: vec![cpu("main", "Z80 or 68000"), cpu("sound", "Z80")],
+        cpus: vec![cpu("main", "Z80, 68000 or V30"), cpu("sound", "Z80")],
         axis_names: Vec::new(),
         typing_ms: None,
     }
@@ -791,6 +792,31 @@ mod tests {
         InstanceRecord::new(game(name), regions.into_iter().collect(), "").unwrap()
     }
 
+    /// Blank ROMs and a program: NOP, then an endless loop.
+    fn m72(name: &str) -> InstanceRecord {
+        InstanceRecord::new(game(name), m72_regions(), "").unwrap()
+    }
+
+    fn m72_regions() -> Regions {
+        let mut regions: Regions = [
+            ("maincpu", 0x10_0000),
+            ("soundcpu", 0x1_0000),
+            ("mcu", 0x1000),
+            ("samples", 0x2_0000),
+            ("sprites", 0x8_0000),
+            ("sprites2", 0x8_0000),
+            ("tiles0", 0x8_0000),
+            ("tiles1", 0x8_0000),
+        ]
+        .map(|(n, len)| (n.to_string(), vec![0; len]))
+        .into();
+        for end in [0x4_0000, 0x8_0000] {
+            let program = &mut regions.get_mut("maincpu").unwrap()[end - 16..];
+            program[..3].copy_from_slice(&[0x90, 0xEB, 0xFD]);
+        }
+        regions
+    }
+
     fn dips_1942(text: &str) -> Result<Banks, String> {
         let info = record("1942").machine.info();
         parse_dips(info.dips, info.default_dips, text)
@@ -833,6 +859,11 @@ mod tests {
         let (text, next) = first("willow", cps1_regions(), "main");
         assert!(text.to_ascii_lowercase().starts_with("ori.b"), "{text}");
         assert_eq!(next, 4);
+        // and ADD [BW+IX],AL to a V30, whose words are NEC's
+        let (text, next) = first("rtype", m72_regions(), "main");
+        assert!(text.to_ascii_lowercase().starts_with("add"), "{text}");
+        assert!(text.to_ascii_lowercase().contains("bw+ix"), "{text}");
+        assert_eq!(next, 2);
     }
 
     #[test]
@@ -878,12 +909,14 @@ mod tests {
     }
 
     #[test]
-    fn every_cps1_switch_value_stays_in_its_mask_and_the_factory_settings_are_among_them() {
-        let regions = cps1_regions();
+    fn every_switch_value_stays_in_its_mask_and_the_factory_settings_are_among_them() {
+        let (cps1, m72) = (cps1_regions(), m72_regions());
         for game in arcade_set::games() {
-            if game.board != "capcom-cps1" {
-                continue;
-            }
+            let regions = match game.board.as_str() {
+                "capcom-cps1" => &cps1,
+                "irem-m72" => &m72,
+                _ => continue,
+            };
             let name = &game.name;
             let record = InstanceRecord::new(game, regions.clone(), "");
             let info = record
@@ -903,8 +936,12 @@ mod tests {
 
     #[test]
     fn a_loaded_state_keeps_the_cabinet_of_its_game() {
-        for name in ["1941", "sf2ce"] {
-            let fresh = || InstanceRecord::new(game(name), cps1_regions(), "").unwrap();
+        for (name, regions) in [
+            ("1941", cps1_regions()),
+            ("sf2ce", cps1_regions()),
+            ("imgfight", m72_regions()),
+        ] {
+            let fresh = || InstanceRecord::new(game(name), regions.clone(), "").unwrap();
             let mut record = fresh();
             let before = record.machine.info();
             let state = record.save();
@@ -951,6 +988,27 @@ mod tests {
         assert_eq!(a.save(), b.save());
         assert!(cps2("sfa2").load(&state).is_err());
         assert!(cps2("sfa3").load(&state[..state.len() - 1]).is_err());
+    }
+
+    #[test]
+    fn an_m72_state_round_trip_continues_identically_and_stays_with_its_game() {
+        // the 8751, the V35 and the board with neither
+        for name in ["nspirit", "ltswords", "rtype2"] {
+            let mut a = m72(name);
+            for _ in 0..50_000 {
+                a.machine.step();
+            }
+            let state = a.save();
+            let mut b = m72(name);
+            b.load(&state).unwrap();
+            for _ in 0..50_000 {
+                a.machine.step();
+                b.machine.step();
+            }
+            assert_eq!(a.save(), b.save(), "{name}");
+            assert!(m72("hharry").load(&state).is_err(), "{name}");
+            assert!(m72(name).load(&state[..state.len() - 1]).is_err());
+        }
     }
 
     #[test]
@@ -1048,6 +1106,7 @@ mod tests {
             (record("1942"), 0xE000, "HL", 0x34),
             (willow, 0xFF_0001, "d3", 0x34),
             (cps2("avsp"), 0xFF_0001, "d3", 0x34),
+            (m72("rtype"), 0x4_0001, "bw", 0x34),
         ] {
             handle_machine_command(&mut r, MachineCommand::SetPc { address: 0x100 }).unwrap();
             assert_eq!(r.machine.pc(), 0x100);

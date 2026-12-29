@@ -10,7 +10,7 @@ One machine id for every arcade board: `rcd arcade --rom <zip | romm:id> [--dips
 | `crates/formats/arcade-set` | the game table and the zip loader |
 | `crates/boards/<board>` | one crate per board (hardware), not per game. A clone or a game on the same hardware is a table entry |
 | `crates/adapters/arcade-adapter` | the machine: options, DIP switches, save states, debugger (`main`, `sound`); `boards.rs` holds the `Board` trait and each board's switches |
-| `crates/chips` | chips only arcade boards use: `okim6295`, `qsound`, `eeprom-93c46`, `cps2-crypt`, `cps-qsound` (Z80, QSound chip and bank of CPS2 and later CPS1 boards), `cps-video` (tiles, sprites and registers of CPS1 and CPS2), `m68000-irq` (when a 68000 sees an interrupt, fact C9). The YM2151 is shared, `shared/crates/chips/ym2151` |
+| `crates/chips` | chips only arcade boards use: `mcs51` (i8751), `upd71059` (interrupt controller), `okim6295`, `qsound`, `eeprom-93c46`, `cps2-crypt`, `cps-qsound` (Z80, QSound chip and bank of CPS2 and later CPS1 boards), `cps-video` (tiles, sprites and registers of CPS1 and CPS2), `m68000-irq` (when a 68000 sees an interrupt, fact C9). The YM2151 is shared, `shared/crates/chips/ym2151` |
 
 Use the `add-arcade-game` skill (`.claude/skills/add-arcade-game/SKILL.md`) to add a game or a board.
 
@@ -29,6 +29,15 @@ Another CPS1 game needs its CPS-B and bank settings, clock, factory switches, `T
 `Alien vs. Predator` and their clones; issue #287). Another CPS2 game needs its controls and monitor orientation in
 `boards/capcom-cps2/src/config.rs`. It has no DIP switches: settings are made in the test menu (`--dips service=on`) and kept in
 the EEPROM, the option `nvram` (default `saves/arcade-<game>.nv`, `none` for memory only: use it in every comparison).
+
+`irem-m72` (V30 or a V35 with an encrypted program, Z80, YM2151, 8-bit samples, on the M72 an i8751): one crate for Irem's M72, M81,
+M82, M84 and M85, which differ in memory map, tile format and who plays the samples (facts I1-I49). `rtype`, `rtype2`, `imgfight`, `nspirit`,
+`dbreed`, `hharry`, `airduel`, `ltswords` and their clones. Another M72 game needs an entry in `boards/irem-m72/src/config.rs` and its title's
+switches in the adapter's `m72_dips.rs`; an encrypted one also its table in `key.rs`. The CPU is `rc-v30` (retroclawd-core).
+
+**M72 timing (facts I47, I48):** MAME charges a repeated string instruction its prefix again whenever its scheduler stops inside one,
+so its memory tests take longer and everything after comes later by a constant number of frames: `rtype` needs `--offset 12` in
+`capture_mame.py`. Set switches before power-on (a `.cfg` file), not from Lua: the games read them at the start.
 
 **CPS2 timing:** fight demos pick their fighters by a random number that steps once a frame, so one lost frame while a scene loads
 changes the picture minutes later. Compare the time of the Z80's writes to the shared RAM and of the 68000's random number with

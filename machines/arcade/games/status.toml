@@ -1051,3 +1051,138 @@ note = "the board's analogue sound filters are not modelled"
 status = "working"
 checked = "pictures equal MAME 0.289's in attract mode to frame 6000, in scripted play; sound compared (2026-12-28)"
 note = "the board's analogue sound filters are not modelled"
+
+["rtype"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, in scripted play to frame 8000, with the screen flipped, with other switches, in service mode; sound compared (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["rtypej"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 2500 (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["rtypejp"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 2500, and in service mode (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["rtypeu"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 2500 (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["nspirit"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, in scripted play to frame 8000, with the screen flipped, with other switches, in service mode; sound compared (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["nspiritj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 2500 (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["imgfight"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, in scripted play to frame 8000, with the screen flipped, with other switches, in service mode; sound compared (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["imgfightj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 2500 (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["dbreed"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, in scripted play to frame 8000, with the screen flipped, with other switches, in service mode; sound compared (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["dbreedm72"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 2500, and in service mode (2026-12-29)"
+note = "the board's analogue sound filters are not modelled; the 8751 is not dumped and is simulated, so the service mode's ROM test fails, as in MAME"
+
+["dbreedjm72"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 2500, and in service mode (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["rtype2"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, in scripted play to frame 8000, with the screen flipped, with other switches, in service mode; sound compared (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["rtype2j"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 2500 (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["rtype2jc"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 2500 (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["hharry"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, in scripted play to frame 8000, with the screen flipped, with other switches, in service mode; sound compared (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["hharryu"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 2500 (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["dkgensan"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 2500 (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["dkgensana"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 2500 (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["dkgensanm72"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 2500, and in service mode (2026-12-29)"
+note = "the board's analogue sound filters are not modelled; the 8751 is not dumped and is simulated, so the service mode's ROM test fails, as in MAME"
+
+["dkgensanm82"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 2500 (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["airduel"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, in scripted play to frame 8000, with the screen flipped, with other switches, in service mode; sound compared (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["airduelu"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 2500 (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["airduelm72"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 2500, and in service mode (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["airdueljm72"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 2500 (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["ltswords"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode, in scripted play to frame 8000, with the screen flipped, with other switches, in service mode; sound compared (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["kengo"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 2500 (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"
+
+["kengoj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in attract mode to frame 2500 (2026-12-29)"
+note = "the board's analogue sound filters are not modelled"

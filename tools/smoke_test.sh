@@ -108,6 +108,7 @@ CASES=(
   "arcade-willow|arcade|600f|arcade --rom machines/arcade/software/willow.zip"
   "arcade-dino|arcade|600f|arcade --nvram none --rom machines/arcade/software/dino.zip"
   "arcade-19xx|arcade|600f|arcade --nvram none --rom machines/arcade/software/19xx.zip"
+  "arcade-rtype|arcade|600f|arcade --rom machines/arcade/software/rtype.zip"
   "pcengine|nec|300f|nec-pc-engine --rom romm:7161"
   "pcengine-cd|nec|300f|pcengine-cd --firmware auto --disc machines/nec/software/cd/sfz.chd"
 )

@@ -1,0 +1,281 @@
+# Fixed input for the arcade bench (RetroPad names): a coin after the memory test, start, then walk about hammering (b) and jumping (a).
+600 select
+606
+660 start
+666
+800 right,b
+806 right
+820 right,b
+826
+840 a
+846
+860 a
+866
+880 down,b
+886 down
+900 down,b
+906
+920 left,b
+926 left
+940 left,b
+946
+960 right,b
+966 right
+980 right,b
+986
+1000 a
+1006
+1020 a
+1026
+1040 down,b
+1046 down
+1060 down,b
+1066
+1080 left,b
+1086 left
+1100 left,b
+1106
+1120 right,b
+1126 right
+1140 right,b
+1146
+1160 a
+1166
+1180 a
+1186
+1200 down,b
+1206 down
+1220 down,b
+1226
+1240 left,b
+1246 left
+1260 left,b
+1266
+1280 right,b
+1286 right
+1300 right,b
+1306
+1320 a
+1326
+1340 a
+1346
+1360 down,b
+1366 down
+1380 down,b
+1386
+1400 left,b
+1406 left
+1420 left,b
+1426
+1440 right,b
+1446 right
+1460 right,b
+1466
+1480 a
+1486
+1500 a
+1506
+1520 down,b
+1526 down
+1540 down,b
+1546
+1560 left,b
+1566 left
+1580 left,b
+1586
+1600 right,b
+1606 right
+1620 right,b
+1626
+1640 a
+1646
+1660 a
+1666
+1680 down,b
+1686 down
+1700 down,b
+1706
+1720 left,b
+1726 left
+1740 left,b
+1746
+1760 right,b
+1766 right
+1780 right,b
+1786
+1800 a
+1806
+1820 a
+1826
+1840 down,b
+1846 down
+1860 down,b
+1866
+1880 left,b
+1886 left
+1900 left,b
+1906
+1920 right,b
+1926 right
+1940 right,b
+1946
+1960 a
+1966
+1980 a
+1986
+2000 down,b
+2006 down
+2020 down,b
+2026
+2040 left,b
+2046 left
+2060 left,b
+2066
+2080 right,b
+2086 right
+2100 right,b
+2106
+2120 a
+2126
+2140 a
+2146
+2160 down,b
+2166 down
+2180 down,b
+2186
+2200 left,b
+2206 left
+2220 left,b
+2226
+2240 right,b
+2246 right
+2260 right,b
+2266
+2280 a
+2286
+2300 a
+2306
+2320 down,b
+2326 down
+2340 down,b
+2346
+2360 left,b
+2366 left
+2380 left,b
+2386
+2400 right,b
+2406 right
+2420 right,b
+2426
+2440 a
+2446
+2460 a
+2466
+2480 down,b
+2486 down
+2500 down,b
+2506
+2520 left,b
+2526 left
+2540 left,b
+2546
+2560 right,b
+2566 right
+2580 right,b
+2586
+2600 a
+2606
+2620 a
+2626
+2640 down,b
+2646 down
+2660 down,b
+2666
+2680 left,b
+2686 left
+2700 left,b
+2706
+2720 right,b
+2726 right
+2740 right,b
+2746
+2760 a
+2766
+2780 a
+2786
+2800 down,b
+2806 down
+2820 down,b
+2826
+2840 left,b
+2846 left
+2860 left,b
+2866
+2880 right,b
+2886 right
+2900 right,b
+2906
+2920 a
+2926
+2940 a
+2946
+2960 down,b
+2966 down
+2980 down,b
+2986
+3000 left,b
+3006 left
+3020 left,b
+3026
+3040 right,b
+3046 right
+3060 right,b
+3066
+3080 a
+3086
+3100 a
+3106
+3120 down,b
+3126 down
+3140 down,b
+3146
+3160 left,b
+3166 left
+3180 left,b
+3186
+3200 right,b
+3206 right
+3220 right,b
+3226
+3240 a
+3246
+3260 a
+3266
+3280 down,b
+3286 down
+3300 down,b
+3306
+3320 left,b
+3326 left
+3340 left,b
+3346
+3360 right,b
+3366 right
+3380 right,b
+3386
+3400 a
+3406
+3420 a
+3426
+3440 down,b
+3446 down
+3460 down,b
+3466
+3480 left,b
+3486 left
+3500 left,b
+3506
+3520 right,b
+3526 right
+3540 right,b
+3546

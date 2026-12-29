@@ -466,6 +466,19 @@ fn main() {
                     std::hint::black_box(m.render_rgb());
                     m.drain_audio();
                 });
+            } else if set.game.board == "irem-m72" {
+                let mut m =
+                    irem_m72::M72::new(&set.game.name, &set.regions).unwrap_or_else(|e| fail(e));
+                m.set_dips(m.title().factory_dips());
+                hz = irem_m72::MAIN_HZ as f64 / irem_m72::FRAME_CLOCKS as f64;
+                arcade(frames, &script, &mut times, |keys| {
+                    for (key, down) in keys {
+                        m.set_key(key, down);
+                    }
+                    while !m.step().1 {}
+                    std::hint::black_box(m.render_rgb());
+                    m.drain_audio();
+                });
             } else {
                 let mut m = capcom_cps1::Cps1::new(&set.game.name, &set.regions)
                     .unwrap_or_else(|e| fail(e));

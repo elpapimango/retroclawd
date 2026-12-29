@@ -1,6 +1,6 @@
 machine = "arcade"
 # The set goes in machines/arcade/software/ (never committed). The goldens are MAME's pictures, made by
-# scenarios/capture_mame.py (our frame N equals MAME's frame N-1 or N-2), never committed.
+# scenarios/capture_mame.py (our frame N equals MAME's frame N-2 to N, N+12 for R-Type), never committed.
 
 [reference]
 emulator = "mame"
@@ -292,4 +292,84 @@ args = ["--nvram", "none"]
 files = { rom = "arcade/software/ganbare.zip" }
 golden = "arcade/S1-ganbare-3000.png"
 golden_sha256 = "ea4b33a03c0916e21ac9f3d76f8879bf55eef61abbd53ffa38c2c330920d839c"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 1512
+[[scenario]]
+id = "S1-rtype-1500"
+kind = "screen"
+frames = 1500
+files = { rom = "arcade/software/rtype.zip" }
+golden = "arcade/S1-rtype-1500.png"
+golden_sha256 = "4fb82223997f37115cea3aa5fb171345da8a84caa169f10c7cc62e648c0565a4"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 2998
+[[scenario]]
+id = "S1-nspirit-3000"
+kind = "screen"
+frames = 3000
+files = { rom = "arcade/software/nspirit.zip" }
+golden = "arcade/S1-nspirit-3000.png"
+golden_sha256 = "f11922619673e1512a330025bd56f4e1587c520cd57ce5f549d476e6d77b69e0"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 3000
+[[scenario]]
+id = "S1-imgfight-3000"
+kind = "screen"
+frames = 3000
+files = { rom = "arcade/software/imgfight.zip" }
+golden = "arcade/S1-imgfight-3000.png"
+golden_sha256 = "286252f14055996d7d6213eeea370838e5f59bd9ed65c9a1b2733178767643bf"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 2999
+[[scenario]]
+id = "S1-dbreed-3000"
+kind = "screen"
+frames = 3000
+files = { rom = "arcade/software/dbreed.zip" }
+golden = "arcade/S1-dbreed-3000.png"
+golden_sha256 = "2b7f51bbf1e66d8e67d75d29cb5272a0c5778a00e7fa21868ed4d8a1b700b689"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 2999
+[[scenario]]
+id = "S1-rtype2-3000"
+kind = "screen"
+frames = 3000
+files = { rom = "arcade/software/rtype2.zip" }
+golden = "arcade/S1-rtype2-3000.png"
+golden_sha256 = "f74820380b72e04d5cd44c138c1721007d121cc0b33a86d7c4315bca75959900"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 2999
+[[scenario]]
+id = "S1-hharry-3000"
+kind = "screen"
+frames = 3000
+files = { rom = "arcade/software/hharry.zip" }
+golden = "arcade/S1-hharry-3000.png"
+golden_sha256 = "8291dbbfc87ed95fda3e847faeebd77d957359f09555336683f00e9af8bc8cb5"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 3000
+[[scenario]]
+id = "S1-airduel-3000"
+kind = "screen"
+frames = 3000
+files = { rom = "arcade/software/airduel.zip" }
+golden = "arcade/S1-airduel-3000.png"
+golden_sha256 = "8d15a51afc3d53a13161778db752310ed7a839f50cb464765fd26030c418c7e4"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 2999
+[[scenario]]
+id = "S1-ltswords-3000"
+kind = "screen"
+frames = 3000
+files = { rom = "arcade/software/ltswords.zip" }
+golden = "arcade/S1-ltswords-3000.png"
+golden_sha256 = "24e70c062117423757280bebd552f460a221cd60efd4e7077b8820af9c318a7c"
 compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }

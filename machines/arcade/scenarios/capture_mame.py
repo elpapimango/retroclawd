@@ -7,6 +7,7 @@ reported with the number of pixels that differ.
 
 --input FRAME:CONTROL:HOLD (repeatable) presses a control on both sides: CONTROL by our name (Coin1, Start1, Joy1Right,
 Joy1A ...), from our frame FRAME for HOLD frames. MAME gets it --offset frames earlier, its frame count being behind.
+The frames compared move with it: R-Type's memory test takes MAME 12 frames longer (--offset 12).
 Dial1Left/Right turn a dial 20 counts a frame, and Joy1Left/Right a handle one position, as here.
 """
 import argparse
@@ -121,7 +122,9 @@ def main() -> int:
     a = p.parse_args()
     out = Path(a.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    wanted = sorted({f + d for f in a.frames for d in range(-WINDOW, WINDOW + 1)})
+    # MAME's frames that may show the same as ours, relative to ours
+    window = range(a.offset + 1 - WINDOW, a.offset + 1 + WINDOW + 1)
+    wanted = sorted({f + d for f in a.frames for d in window})
     # MAME saves switch settings on exit: every run starts from the factory's
     for saved in ("cfg", "nvram"):
         shutil.rmtree(out / saved, ignore_errors=True)
@@ -135,7 +138,7 @@ def main() -> int:
         + "end)\n",
         encoding="ascii",
     )
-    seconds = wanted[-1] // 59 + 2
+    seconds = wanted[-1] // 55 + 2
     ran = subprocess.run(
         [a.mame, a.game, "-rompath", str(Path(a.roms).resolve()), "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
          "-cfg_directory", str(out / "cfg"), "-nvram_directory", str(out / "nvram"), "-snapshot_directory", str(out),
@@ -163,7 +166,7 @@ def main() -> int:
             return 1
         mine = Image.open(ours).convert("RGB")
         results = []
-        for d in range(-WINDOW, WINDOW + 1):
+        for d in window:
             theirs = out / f"mame-{frame + d}.png"
             if not theirs.exists():
                 continue

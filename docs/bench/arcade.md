@@ -12,6 +12,27 @@ pacing, no audio device.
 | Input | `tools/bench/scripts/willow-play.txt` (coin, start, walking right with attacks and jumps) |
 | Frames | 3600 (about 60 s of emulated time); ours: 12 runs, each frame's least time (`--frame-times`) |
 
+## The Irem M72 family (2026-12-29)
+
+Medians, range in brackets, of five rounds by `bench_mame.py`: 60 s of the machine's time, MAME 0.289 `-bench` without window or
+sound output, ours with every frame drawn and all sound made. `rtype` and `hharry` play their scripts, the others run their
+attract mode. The ranges are wide because the laptop's clock moved during the run.
+
+| Game | Ours | MAME | Ours / MAME |
+|---|---|---|---|
+| `rtype` | 19.3x (16.2-22.8) | 15.7x (14.5-16.2) | 1.23 |
+| `nspirit` | 15.0x (11.3-16.4) | 11.9x (8.9-12.0) | 1.27 |
+| `imgfight` | 15.0x (12.7-15.9) | 10.3x (10.1-11.8) | 1.45 |
+| `dbreed` | 19.0x (13.9-19.7) | 13.2x (10.7-13.6) | 1.44 |
+| `rtype2` | 22.5x (18.9-22.8) | 15.4x (12.8-15.9) | 1.46 |
+| `hharry` | 20.3x (20.2-20.8) | 13.3x (13.0-13.4) | 1.53 |
+| `airduel` | 22.1x (21.5-23.4) | 19.8x (16.7-20.6) | 1.11 |
+| `ltswords` | 18.7x (18.4-19.0) | 16.1x (15.8-16.5) | 1.16 |
+
+**Target met in all eight.** Before the picture was drawn eight dots at a time `airduel` was at 0.86 (one run). A profile of it now:
+the V30 leads, then the picture (about 19%), the YM2151 (about 13%, much of it the FM channels) and the Z80. The games with an 8751
+are the slowest, since that runs its program all the time.
+
 ## The rest of the CPS1 library (2026-12-29, issue #286)
 
 Medians, range in brackets, by `bench_mame.py`: 60 s of the machine's time, MAME 0.289 `-bench` without window or sound output,
