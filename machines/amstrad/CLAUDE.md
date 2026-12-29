@@ -96,6 +96,8 @@ The notes below were written in the host repository before the split and refer t
   each instruction, an `IN r,(C)` samples about 3 us in) -- this one applies to every model. Also: `i8255::Ppi::input_b`,
   so updating a Port B status bit no longer copies the output latch into the pins. Unit tests `plus_register_page_and_
   classic_writes`, `plus_rom_pages`, `plus_ppi`, `plus_dma`. Left: see the host `TODO.md` ("Acid suites").
+- **GX4000 against Caprice32 (2026-12-29, #111)**: `scenarios/plus/compare_plus.py` runs a folder of `.cpr` files here and in
+  RetroArch's `cap32` core (model `6128+ (experimental)`) and compares the pictures; results in `docs/plus-comparison.md`.
 - **Malformed `.cpr` images (2026-10-16)**: `cpc_cartridge::parse` stays strict; `parse_lenient` (used by the family for the creation ROM
   and cartridge attach) repairs the two defects of real images -- a RIFF size field that does not match the file and a last page shorter
   than its chunk header says (zero-filled) -- and reports each repair on stderr. The released `AmstradDiag.cpr` has both (size `0x040C`,
@@ -361,11 +363,11 @@ leader, not emulation timing). Self-saved tapes written at the
   sprite colours 1-15 reusing entries 17-31), PRI/split/soft-scroll/
   interrupt-vector/DMA registers, and 2 analogue-joystick ADC axis
   pairs. RMR2 lower-ROM relocation repositions a cartridge bank
-  (`rmr2 & 0x07`) to `&0000`/`&4000`/`&8000`; the classic upper-ROM-
-  select port is reused unchanged for cartridge banks too. GX4000 has
+  (`rmr2 & 0x07`) to `&0000`/`&4000`/`&8000`; upper-ROM select
+  `&80`-`&9F` is cartridge page 0-31, 7 is page 3 and any other number page 1 (2026-12-29). GX4000 has
   no internal firmware at all (real hardware fact) -- boots solely from
   a mandatory cartridge image (the same "rom" blob every model already
-  uses), 1-8 real 16K banks, validated by `Cpc::new`
+  uses), 1-32 real 16K banks, validated by `Cpc::new`
   (`MAX_CARTRIDGE_BANKS`); 464Plus/6128Plus keep their own classic-
   shaped internal firmware unchanged, RMR2 relocation present but inert
   without a separately attached cartridge (not wired to any attach path
@@ -611,7 +613,8 @@ leader, not emulation timing). Self-saved tapes written at the
   a run that never wrote produced no file and no message. Deliberate
   simplifications, all documented in `nec765`'s module doc: execution is
   instantaneous (no rotational latency, no overrun -- a byte the CPU is
-  slow to fetch is never lost), `MT` is accepted but not acted on, the
+  slow to fetch is never lost), `MT` goes on from the
+  end of side 0 to sector 1 of side 1 (2026-12-29), the
   Scan commands answer "invalid command", only drive 0 exists (another
   unit finds it not ready), and the seek-busy `DnB` bits aren't modelled.
   Old `.state` files from before this change no longer load (the FDC

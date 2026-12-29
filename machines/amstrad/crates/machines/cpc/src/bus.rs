@@ -10,10 +10,10 @@ use crate::{Model, TapeMotorMode};
 pub const ROM_SIZE: usize = 0x4000;
 pub const ROM_IMAGE_SIZE_464: usize = ROM_SIZE * 2;
 pub const ROM_IMAGE_SIZE_664_6128: usize = ROM_SIZE * 3;
-/// GX4000 cartridges are real, physical 16K-bank EPROM images, up to 8
-/// banks (128K) -- the ASIC's own `rmr2 & 0x07` bank-select field is 3
-/// bits wide, so no real cartridge can exceed this.
-pub const MAX_CARTRIDGE_BANKS: usize = 8;
+/// GX4000 cartridges are 16K-bank ROM images of up to 32 banks (512K): all
+/// can be the upper ROM (select `&80`-`&9F`), the first 8 also the lower
+/// one (`rmr2 & 0x07`).
+pub const MAX_CARTRIDGE_BANKS: usize = 32;
 
 /// One of the 2 real analogue joystick ports on CPC Plus/GX4000 (see
 /// `crate::asic`). No meaning on a classic model.
@@ -205,6 +205,10 @@ pub struct CpcBus {
     /// `Some` only for `Model::has_asic()` models -- see `crate::asic`.
     asic: Option<crate::asic::Asic>,
     upper_rom_select: u8,
+    /// A cartridge machine shows RAM at `&C000` from power-on until the first upper ROM select or Gate Array mode/ROM
+    /// write (Caprice32 through a probe cartridge, 2026-12-29). No Exit depends on it: its first subroutine call, before
+    /// any of those, returns through a stack at the top of memory. Not in save states: every program is past it at once.
+    upper_rom_off_at_reset: bool,
     ram_configuration: u8,
     /// Register 3 bits 5:3 -- the 64K expansion bank currently selected
     /// (0-7). Real hardware fact, verified against ZEsarUX's own
@@ -367,6 +371,7 @@ impl CpcBus {
             lower_rom,
             basic_rom,
             amsdos_rom,
+            upper_rom_off_at_reset: !cartridge_banks.is_empty(),
             cartridge_banks,
             expansion_roms: std::array::from_fn(|_| None),
             asic: model.has_asic().then(crate::asic::Asic::new),
@@ -550,6 +555,9 @@ impl CpcBus {
     /// once unlocked -- see `asic::Asic::maybe_write_rmr2`'s own doc
     /// comment.
     fn gate_array_write(&mut self, val: u8) {
+        if val & 0xC0 == 0x80 {
+            self.upper_rom_off_at_reset = false;
+        }
         let consumed_by_rmr2 = self
             .asic
             .as_mut()
@@ -594,7 +602,7 @@ impl CpcBus {
                     self.cartridge_banks[0][addr as usize]
                 }
             }
-            0xC000..=0xFFFF if !self.gate_array.upper_rom_disabled() => {
+            0xC000..=0xFFFF if self.upper_rom_visible() => {
                 self.selected_upper_rom_byte((addr - 0xC000) as usize)
             }
             _ => self.ram[self.ram_index(addr)],
@@ -840,10 +848,8 @@ impl CpcBus {
 
     /// Upper ROM (`0xC000-0xFFFF`) source byte at `offset` (already
     /// relative to `0xC000`): the cartridge bank `upper_rom_select`
-    /// picks (falling back to bank 0 for an out-of-range slot, same
-    /// "unpopulated slot falls back to the default" convention as
-    /// classic `selected_upper_rom`) for GX4000, or the classic BASIC/
-    /// AMSDOS selection for every other model.
+    /// picks for GX4000, or the classic BASIC/AMSDOS selection for every
+    /// other model.
     fn selected_upper_rom_byte(&self, offset: usize) -> u8 {
         // On the ASIC models an upper-ROM select of `&80-&9F` maps cartridge
         // page `n & 0x1F` (`asictest`'s "CPC mode set" reads page 0 through
@@ -854,12 +860,10 @@ impl CpcBus {
         if self.cartridge_banks.is_empty() {
             return self.selected_upper_rom()[offset];
         }
-        let idx = if (self.upper_rom_select as usize) < self.cartridge_banks.len() {
-            self.upper_rom_select as usize
-        } else {
-            0
-        };
-        self.cartridge_banks[idx][offset]
+        // The classic numbers: the ASIC shows cartridge page 3 (AMSDOS) as
+        // ROM 7 and page 1 (BASIC) as every other one (CPCWiki, "ASIC" and
+        // "Dump of CPC Plus Cartridge").
+        self.cartridge_page_byte(if self.upper_rom_select == 7 { 3 } else { 1 }, offset)
     }
 
     fn selected_upper_rom(&self) -> &[u8] {
@@ -927,10 +931,14 @@ impl CpcBus {
         }
     }
 
+    fn upper_rom_visible(&self) -> bool {
+        !self.gate_array.upper_rom_disabled() && !self.upper_rom_off_at_reset
+    }
+
     fn window_source_label(&self, window: usize) -> String {
         match window {
             0 if !self.gate_array.lower_rom_disabled() => "ROM lower".to_string(),
-            3 if !self.gate_array.upper_rom_disabled() => {
+            3 if self.upper_rom_visible() => {
                 if self.upper_rom_select == 7 && self.amsdos_rom.is_some() {
                     "ROM upper[7]=AMSDOS".to_string()
                 } else {
@@ -1081,6 +1089,7 @@ impl CpcBus {
 
     pub(crate) fn set_upper_rom_select(&mut self, selection: u8) {
         self.upper_rom_select = selection;
+        self.upper_rom_off_at_reset = false;
     }
 
     pub(crate) fn disk_motor(&self) -> bool {
@@ -1807,6 +1816,7 @@ impl Bus for CpcBus {
         // Upper ROM latch: A13=0. Slot 0 is BASIC, slot 7 is AMSDOS.
         if port & 0x2000 == 0 {
             self.upper_rom_select = val;
+            self.upper_rom_off_at_reset = false;
         }
         // PPI: A11=0; A9:A8 select A/B/C/control.
         if port & 0x0800 == 0 {
@@ -2016,7 +2026,7 @@ impl Cpc {
     /// firmware) for every model with `Model::has_internal_rom()`, or
     /// (GX4000 only) the mandatory cartridge image: any multiple of
     /// `ROM_SIZE` bytes from 1 to `MAX_CARTRIDGE_BANKS` banks -- real
-    /// GX4000 cartridges range from 16K to 128K.
+    /// GX4000 games come in 128K and 512K cartridges.
     pub fn new(rom: Vec<u8>, model: Model) -> Result<Self, String> {
         if model.has_internal_rom() {
             let expected = model.rom_image_size();
@@ -2863,18 +2873,18 @@ pub(crate) mod tests {
         }
     }
 
-    fn gx4000_accepts_any_bank_count_from_one_to_eight_and_rejects_others() {
+    fn gx4000_accepts_any_bank_count_up_to_32_and_rejects_others() {
         assert!(Cpc::new(vec![0; ROM_SIZE], Model::Gx4000).is_ok());
-        assert!(Cpc::new(vec![0; ROM_SIZE * 8], Model::Gx4000).is_ok());
+        assert!(Cpc::new(vec![0; ROM_SIZE * 32], Model::Gx4000).is_ok());
         assert!(Cpc::new(Vec::new(), Model::Gx4000).is_err());
-        assert!(Cpc::new(vec![0; ROM_SIZE * 9], Model::Gx4000).is_err());
+        assert!(Cpc::new(vec![0; ROM_SIZE * 33], Model::Gx4000).is_err());
         assert!(Cpc::new(vec![0; ROM_SIZE / 2], Model::Gx4000).is_err());
     }
-    /// Merged (every check kept): `each_model_requires_its_standard_combined_rom_size`, `gx4000_accepts_any_bank_count_from_one_to_eight_and_rejects_others`.
+    /// Merged (every check kept): `each_model_requires_its_standard_combined_rom_size`, `gx4000_accepts_any_bank_count_up_to_32_and_rejects_others`.
     #[test]
     fn rom_sizes() {
         each_model_requires_its_standard_combined_rom_size();
-        gx4000_accepts_any_bank_count_from_one_to_eight_and_rejects_others();
+        gx4000_accepts_any_bank_count_up_to_32_and_rejects_others();
     }
 
     #[test]
@@ -4191,22 +4201,24 @@ pub(crate) mod tests {
         assert_eq!(cpc.pc(), 0x0000, "real Z80 reset always starts at PC=0");
     }
 
-    fn gx4000_upper_rom_select_picks_a_cartridge_bank_falling_back_to_zero() {
-        let mut cpc = test_cpc_cartridge(Model::Gx4000, 3);
-        cpc.bus.write_io(0xDF00, 2);
-        assert_eq!(cpc.bus.peek(0xC000), 2, "slot 2 -> bank 2");
-        cpc.bus.write_io(0xDF00, 7); // no bank 7 in a 3-bank cartridge
-        assert_eq!(
-            cpc.bus.peek(0xC000),
-            0,
-            "unpopulated slot falls back to bank 0"
-        );
+    fn gx4000_upper_rom_select_picks_a_cartridge_bank() {
+        let mut cpc = test_cpc_cartridge(Model::Gx4000, 32);
+        assert_eq!(cpc.bus.peek(0xC000), 0, "RAM until the first select");
+        for (select, page) in [(0, 1), (2, 1), (7, 3), (0x80, 0), (0x82, 2), (0x9F, 31)] {
+            cpc.bus.write_io(0xDF00, select);
+            assert_eq!(cpc.bus.peek(0xC000), page, "ROM {select:#x}");
+        }
+        let mut small = test_cpc_cartridge(Model::Gx4000, 8);
+        small.bus.write_io(0x7F00, 0x80);
+        assert_eq!(small.bus.peek(0xC000), 1, "a mode write brings it in too");
+        small.bus.write_io(0xDF00, 0x8A);
+        assert_eq!(small.bus.peek(0xC000), 2, "a small cartridge repeats");
     }
-    /// Merged (every check kept): `gx4000_boots_from_cartridge_bank_zero_by_default`, `gx4000_upper_rom_select_picks_a_cartridge_bank_falling_back_to_zero`.
+    /// Merged (every check kept): `gx4000_boots_from_cartridge_bank_zero_by_default`, `gx4000_upper_rom_select_picks_a_cartridge_bank`.
     #[test]
     fn gx4000_cartridge_banks() {
         gx4000_boots_from_cartridge_bank_zero_by_default();
-        gx4000_upper_rom_select_picks_a_cartridge_bank_falling_back_to_zero();
+        gx4000_upper_rom_select_picks_a_cartridge_bank();
     }
 
     fn unlock_asic(cpc: &mut Cpc) {
@@ -4267,7 +4279,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_plus_screen_split_switches_the_displayed_memory_at_its_line() {
+    fn a_plus_screen_split_switches_the_displayed_memory_after_its_line() {
         let mut cpc = plus_with_firmware_layout();
         set_plus_ink(&mut cpc, 0, 0, 0, 15); // pen 0: blue
         set_plus_ink(&mut cpc, 1, 15, 0, 0); // pen 1: red
@@ -4277,15 +4289,15 @@ pub(crate) mod tests {
         // (MA &2000 = &8000) all pen 0.
         cpc.bus.ram_mut()[0xC000..].fill(0xFF);
         cpc.bus.ram_mut()[0x8000..0xC000].fill(0x00);
-        cpc.bus.write(0x6801, 100); // split at display line 100
+        cpc.bus.write(0x6801, 100); // split after display line 100
         cpc.bus.write(0x6802, 0x20); // split address MA &2000 ...
         cpc.bus.write(0x6803, 0x00);
         two_fields(&mut cpc);
 
         let rendered = cpc.render_frame().unwrap();
         // Display line d is window line 44 + d.
-        assert_eq!(pixel_of(&rendered, 64 + 40, 44 + 99), (255, 0, 0));
-        assert_eq!(pixel_of(&rendered, 64 + 40, 44 + 100), (0, 0, 255));
+        assert_eq!(pixel_of(&rendered, 64 + 40, 44 + 100), (255, 0, 0));
+        assert_eq!(pixel_of(&rendered, 64 + 40, 44 + 101), (0, 0, 255));
         assert_eq!(pixel_of(&rendered, 64 + 40, 44 + 199), (0, 0, 255));
     }
 

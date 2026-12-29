@@ -230,7 +230,7 @@ pub struct Crtc {
     frame_counter: u32,
     /// Scanlines since the frame started (0 on its first line).
     frame_line: u16,
-    /// CPC+ screen split: `(line, MA)`. From `frame_line == line` on, the
+    /// CPC+ screen split: `(line, MA)`. From the line after `line` on, the
     /// row address restarts from that `MA` (`line == 0` means no split).
     split: Option<(u8, u16)>,
     /// CPC+ programmable raster interrupt line (`&6800`), 0 = off; the bus sets
@@ -725,10 +725,10 @@ impl Crtc {
             self.next_row_address = self.row_address;
         }
 
-        // CPC+ screen split: from the programmed line on, rows continue
-        // from the split address instead.
+        // CPC+ screen split: at the end of the programmed line the address
+        // becomes the split's, in place of the next row's if one starts here.
         if let Some((line, address)) = self.split
-            && self.frame_line == u16::from(line)
+            && self.frame_line == u16::from(line) + 1
         {
             self.row_address = address;
             self.next_row_address = address;
@@ -823,7 +823,7 @@ impl Crtc {
         self.registers[9] & 0x1F
     }
 
-    /// CPC+ screen split (`SPLT`/`SSA` registers): from scanline `line` of
+    /// CPC+ screen split (`SPLT`/`SSA` registers): after scanline `line` of
     /// each frame the row address restarts from `address` (14-bit `MA`, the
     /// same format as R12/R13). `line == 0` means no split.
     pub(crate) fn set_split(&mut self, line: u8, address: u16) {
@@ -1348,7 +1348,7 @@ mod tests {
         write(&mut crtc, 12, 0x10);
         write(&mut crtc, 13, 0x00);
         crtc.reload_start_address();
-        crtc.set_split(4, 0x2345); // from line 4 (row 2, raster 0)
+        crtc.set_split(3, 0x2345); // the last line of row 1
         let clocks = collect(&mut crtc, 2 * 8);
         let row_starts: Vec<u16> = clocks.iter().step_by(2).map(|clock| clock.ma).collect();
         // Lines 0-3: rows 0 and 1 from the frame start (0x1000, +R1 = 0x1001).
