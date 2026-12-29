@@ -15,7 +15,7 @@ pub fn names() -> Vec<&'static str> {
         .collect()
 }
 
-/// Every parent game with the names of its clones, in the order of the tables; none in a program without the arcade boards.
+/// Every parent game with the names of its clones, in alphabetical order; none in a program without the arcade boards.
 #[cfg(feature = "arcade-boards")]
 pub fn families() -> Vec<(&'static str, Vec<&'static str>)> {
     if !ARCADE {

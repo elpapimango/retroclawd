@@ -285,7 +285,8 @@ batch mode means it spins forever) -- `--max-cycles` caps it, or Ctrl+C.
   one that was pushed, once it has been), and `dirty` is added when tracked files differ from it. The host reports the retroclawd
   repository (every machine is linked into the same executable, so there is one build to report; `rcd -lm` lists the
   machines). Built without git, set `RC_BUILD_NUMBER`, `RC_GIT_COMMIT`, `RC_GIT_DATE` (and `RC_GIT_DIRTY=1`).
-- `--list-machine` (alias `-lm`) -- print discovered machine ids, grouped as home computers, consoles and arcade, and exit. Under `arcade:` the lines are the supported games of the `arcade` machine, each parent followed by its clones: `- willow (willowu, willowuo, willowj)`
+- `--list-machines` (`-lm`, also `--list-machine` and `--list-cores`) -- print discovered machine ids, grouped as home computers, consoles and arcade, and exit. Under `arcade:` the lines are the supported games of the `arcade` machine, each parent followed by its clones: `- willow (willowj, willowu, willowuo)`. Every group is in alphabetical order.
+  `--list-computers`, `--list-consoles` and `--list-arcades` print one group each (or more, given together)
 - `--list-adapters` (alias `-lf`) -- print discovered machine/debugger
   family libraries and exit (debugger entries include selector names and
   available options; machine entries include each machine's own declared
