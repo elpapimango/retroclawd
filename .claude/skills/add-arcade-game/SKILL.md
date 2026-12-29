@@ -74,7 +74,7 @@ Take the game's source file and hardware from `mame -listxml`. It is a known boa
 - **Manifest and smoke:** scenarios for the game in `machines/arcade/arcade.manifest.toml` (hashes only) and, for each new board, one case in `tools/smoke_test.sh`.
 
 ## Speed
-Faster than MAME on the same game and input is the target, after the pictures match. Add the board to `tools/bench` (`rcbench`), record in `docs/bench/arcade.md` per step 9, and time MAME with `-bench <seconds>` on the same computer, noting what each run drew and played (`-bench` draws no window and plays no sound; say so beside the number). Record FBNeo's time for context. Profile before optimising, and check the pictures again after. A missed target is recorded with its cause, not lowered.
+Faster than MAME on the same game and input is the target, after the pictures match. Add the board to `tools/bench` (`rcbench`), record in `docs/bench/arcade.md` per step 9, and time MAME with `-bench <seconds>` on the same computer (`machines/arcade/scenarios/bench_mame.py` runs both in turns), noting what each run drew and played (`-bench` draws no window and plays no sound; say so beside the number). Record FBNeo's time for context. Profile before optimising, and check the pictures again after. A missed target is recorded with its cause, not lowered.
 
 ## Status
 Set every added game in `machines/arcade/games/status.toml`: `working` only if it was compared as above, `imperfect` with the differences, `broken` with the reason. A clone that was not compared stays `untested`. Then `RC_UPDATE=1 cargo test -p arcade-set` writes `machines/arcade/docs/games.md`.

@@ -51,6 +51,9 @@ impl Video {
             self.draw_sprites(bus);
         }
         let priority = self.config.cps_b.priority.map(|at| chips.cps_b[at / 2]);
+        // as long as a pen can say, so that looking one up needs no check
+        let mut palette = [0; 0x1000];
+        palette[..chips.palette.len()].copy_from_slice(&chips.palette);
         let mut painter = self.layers.painter(chips);
         for row in 0..HEIGHT {
             let mut line = Line {
@@ -71,7 +74,7 @@ impl Video {
             }
             let to = if flip { HEIGHT - 1 - row } else { row } * WIDTH;
             for (pixel, &pen) in self.frame[to..to + WIDTH].iter_mut().zip(&line.pens) {
-                *pixel = chips.palette[usize::from(pen)];
+                *pixel = palette[usize::from(pen & 0xFFF)];
             }
         }
     }
@@ -141,16 +144,25 @@ impl Line {
     /// Puts the sprites of the line over what is drawn, except where the layer under them covers them. `priority` has
     /// a bit for every pen that does, a word for each priority group (C19).
     fn merge_sprites(&mut self, sprites: &[u16], priority: &[u16; 4]) {
-        for (x, &sprite) in sprites.iter().enumerate() {
-            if sprite == NO_SPRITE {
+        const { assert!(WIDTH.is_multiple_of(16)) };
+        // a layer none of whose pens hides a sprite covers nothing
+        let under = self.under.as_ref().filter(|_| *priority != [0; 4]);
+        for (part, sprites) in sprites.as_chunks::<16>().0.iter().enumerate() {
+            // most of a line has no sprites
+            if *sprites == [NO_SPRITE; 16] {
                 continue;
             }
-            if let Some(under) = &self.under {
-                let hiding = priority[usize::from(under[x] >> GROUP & 3)];
-                self.covers[x] |= hiding >> (under[x] & 15) & 1 != 0;
+            let covers = &mut self.covers.as_chunks_mut::<16>().0[part];
+            if let Some(under) = under {
+                for (cover, &pixel) in covers.iter_mut().zip(&under.as_chunks::<16>().0[part]) {
+                    let hiding = priority[usize::from(pixel >> GROUP & 3)];
+                    *cover |= hiding >> (pixel & 15) & 1 != 0;
+                }
             }
-            if !self.covers[x] {
-                self.pens[x] = sprite;
+            let pens = &mut self.pens.as_chunks_mut::<16>().0[part];
+            for ((pen, &sprite), &cover) in pens.iter_mut().zip(sprites).zip(&*covers) {
+                let shown = (sprite != NO_SPRITE) & !cover;
+                *pen = if shown { sprite } else { *pen };
             }
         }
     }

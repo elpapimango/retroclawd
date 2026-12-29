@@ -551,10 +551,10 @@ impl Ym2151 {
         }
     }
 
-    fn wave(phase: u32, modulation: i32, att: u32) -> i32 {
+    #[inline(always)]
+    fn wave(t: &Tables, phase: u32, modulation: i32, att: u32) -> i32 {
         let p = ((phase >> 10) as i32 + modulation) as u32 & 0x3FF;
         let i = if p & 0x100 != 0 { !p & 0xFF } else { p & 0xFF };
-        let t = tables();
         let l = u32::from(t.logsin[i as usize]) + (att << 2);
         let shift = l >> 8;
         let v = if shift > 12 {
@@ -582,6 +582,7 @@ impl Ym2151 {
             self.eg_div = 0;
             self.eg_counter = self.eg_counter.wrapping_add(1);
         }
+        let waves = tables();
         let (mut left, mut right) = (0, 0);
         for (n, (ch, ops)) in self.ch.iter_mut().zip(&mut self.op).enumerate() {
             let vib = Self::vibrato(ch, pm);
@@ -613,7 +614,7 @@ impl Ym2151 {
                 if att >= MAX_ATT {
                     0
                 } else {
-                    Self::wave(op.phase, modulation, att)
+                    Self::wave(waves, op.phase, modulation, att)
                 }
             };
             let fb = if ch.fb == 0 {
