@@ -992,6 +992,7 @@ impl HostedBackend {
         )
     }
 
+    /// Loads a file into the slot its extension names.
     fn apply_media(
         &self,
         instance: MachineInstanceHandle,
@@ -1021,6 +1022,8 @@ impl HostedBackend {
             || lower == "adf"
             || lower == "adz"
             || ["xdf", "dim", "hdm", "2hd", "d88"].contains(&lower.as_str())
+            // The disk interfaces of a ZX Spectrum, and Microdrive cartridges.
+            || ["trd", "scl", "mgt", "opd", "opu", "d40", "d80", "mdr"].contains(&lower.as_str())
         {
             self.apply_disk(instance, 0, &lower, bytes)
         } else if lower == "xex" {

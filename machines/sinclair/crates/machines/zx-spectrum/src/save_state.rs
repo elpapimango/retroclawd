@@ -37,6 +37,31 @@ pub(crate) struct StorageState {
     pub(crate) mmc: Option<crate::mmc::SdState>,
 }
 
+/// What was added after the DAC's latch: named parts, each its own bincode value, so a part can be added without breaking
+/// the states saved before it, and a part this build does not know (or whose device is not fitted) is left out.
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Parts(Vec<(String, Vec<u8>)>);
+
+impl Parts {
+    pub(crate) fn put<T: serde::Serialize>(&mut self, name: &str, value: &T) {
+        let bytes = bincode::serde::encode_to_vec(value, bincode::config::standard())
+            .expect("a device's state has no types bincode can fail to encode");
+        self.0.push((name.to_string(), bytes));
+    }
+
+    pub(crate) fn get<T: serde::de::DeserializeOwned>(
+        &self,
+        name: &str,
+    ) -> Result<Option<T>, String> {
+        let Some((_, bytes)) = self.0.iter().find(|(n, _)| n == name) else {
+            return Ok(None);
+        };
+        bincode::serde::decode_from_slice(bytes, bincode::config::standard())
+            .map(|(value, _)| Some(value))
+            .map_err(|e| format!("failed to decode the {name} state: {e}"))
+    }
+}
+
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct SaveState {
     pub(crate) model: Model,

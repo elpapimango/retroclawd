@@ -22,7 +22,7 @@ CASES = {
     **{m: [] for m in (
         "amiga-500", "amiga-1200",
         "atari-st", "atari-ste", "atari-mega-st",
-        "sinclair-zx81", "sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3",
+        "sinclair-zx80", "sinclair-zx81", "sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3",
         "amstrad-cpc464", "amstrad-cpc6128", "amstrad-cpc464plus", "amstrad-cpc6128plus",
         "commodore-vic20", "commodore-c64", "commodore-c128", "sega-cd",
     )},

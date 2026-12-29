@@ -1,5 +1,4 @@
 use crate::bus::ZxSpectrumBus;
-use crate::ulaplus::UlaPlus;
 
 /// Real ZX Spectrum resolution: 256x192 pixels (32x24 character cells of
 /// 8x8 pixels each).
@@ -57,12 +56,8 @@ pub(crate) fn attr_address(char_row: u16, col: u16) -> u16 {
 /// confirm.
 pub(crate) const FLASH_TOGGLE_FRAMES: u8 = 16;
 
-/// Decodes one attribute byte's ink/paper/bright components, swapping
-/// ink/paper when the attribute's FLASH bit (bit 7) is set and `flash_phase`
-/// is the "on" half of the blink cycle -- `flash_phase` is `ZxSpectrum`'s
-/// own frame counter (see `FLASH_TOGGLE_FRAMES`), ticked once per real
-/// interrupt, not derived from anything in this function.
-fn color_rgb(color_index: u8, bright: bool) -> [u8; 3] {
+/// One of the eight colours, at the normal or the BRIGHT level.
+pub(crate) fn color_rgb(color_index: u8, bright: bool) -> [u8; 3] {
     let level = if bright { BRIGHT_LEVEL } else { NORMAL_LEVEL };
     let (r, g, b) = match color_index & 0b111 {
         0 => (0, 0, 0), // black
@@ -77,90 +72,48 @@ fn color_rgb(color_index: u8, bright: bool) -> [u8; 3] {
     [r * level, g * level, b * level]
 }
 
-fn draw_cell(rgb: &mut [u8], bus: &ZxSpectrumBus, char_row: u16, col: u16, flash_phase: bool) {
-    // ULAplus on: the attribute picks palette entries, FLASH is a table bit and does not swap (decision, see
-    // machines/sinclair/docs/ulaplus.md).
-    let plus = bus.ulaplus().filter(|u| u.is_on());
-    // `peek_screen`, not `peek`: on 128K, the ULA reads whichever of RAM
-    // bank 5/7 is currently selected for video directly, independent of
-    // what's paged into the CPU's own 0xC000 slot (see its doc comment).
-    // Identical to `peek` on 48K.
-    let attr = bus.peek_screen(attr_address(char_row, col));
-    let bright = attr & 0x40 != 0;
-    let flash = attr & 0x80 != 0;
-    let (paper, ink) = if flash && flash_phase && plus.is_none() {
-        (attr & 0b111, (attr >> 3) & 0b111) // swapped
-    } else {
-        ((attr >> 3) & 0b111, attr & 0b111)
-    };
-
-    for line in 0..8u16 {
-        let row = char_row * 8 + line;
-        let byte = bus.peek_screen(pixel_address(row, col));
-        for bit in 0..8u8 {
-            let is_ink = (byte >> (7 - bit)) & 1 == 1;
-            let color = match plus {
-                Some(u) => u.rgb(if is_ink {
-                    UlaPlus::ink_entry(attr)
-                } else {
-                    UlaPlus::paper_entry(attr)
-                }),
-                None => color_rgb(if is_ink { ink } else { paper }, bright),
-            };
-            let px = col as usize * 8 + bit as usize;
-            let py = row as usize;
-            let offset = (py * SCREEN_WIDTH as usize + px) * 3;
-            rgb[offset] = color[0];
-            rgb[offset + 1] = color[1];
-            rgb[offset + 2] = color[2];
-        }
-    }
+/// A colour with the colour taken out (ULAplus grayscale): the luminance of ITU-R BT.601.
+pub(crate) fn gray([r, g, b]: [u8; 3]) -> [u8; 3] {
+    let y = (u32::from(r) * 299 + u32::from(g) * 587 + u32::from(b) * 114 + 500) / 1000;
+    [y as u8; 3]
 }
 
-/// Renders one video frame from the machine's current state: for each of
-/// the 32x24 character cells, reads its attribute byte (ink/paper/bright/
-/// flash) and its 8 pixel-bitmap bytes (one per scanline), and composites
-/// into a 256x192 RGB buffer. `flash_phase` is `ZxSpectrum`'s own frame
-/// counter (see `FLASH_TOGGLE_FRAMES`) -- cells with the FLASH attribute
-/// bit set swap ink/paper while it's the "on" half of the cycle. When
-/// `border` is true, pads that buffer with `BORDER_PX` pixels of the
-/// current border color on every side (see `ZxSpectrumBus::border_color`),
-/// matching the real hardware's active picture sitting inside a larger
-/// border area.
-pub(crate) fn render_frame(
-    bus: &ZxSpectrumBus,
-    border: bool,
-    flash_phase: bool,
-) -> (u32, u32, Vec<u8>) {
-    let mut rgb = vec![0u8; SCREEN_WIDTH as usize * SCREEN_HEIGHT as usize * 3];
-    for char_row in 0..24u16 {
-        for col in 0..32u16 {
-            draw_cell(&mut rgb, bus, char_row, col, flash_phase);
-        }
-    }
-
+/// The picture: the last whole frame if something visible changed while it was drawn (see `raster`), else the state as it
+/// is now. Without `border` the 32 pixels around the screen are cut off. A frame with Timex hi-res cells in it has twice
+/// the pixels both ways.
+pub(crate) fn render_frame(bus: &ZxSpectrumBus, border: bool) -> (u32, u32, Vec<u8>) {
+    let (scale, rgb) = bus.raster().picture(bus);
+    let s = scale as u32;
+    let (w, h) = (
+        (SCREEN_WIDTH + 2 * BORDER_PX) * s,
+        (SCREEN_HEIGHT + 2 * BORDER_PX) * s,
+    );
     if border {
-        let border_rgb = match bus.ulaplus().filter(|u| u.is_on()) {
-            Some(u) => u.rgb(UlaPlus::border_entry(bus.border_color())),
-            None => color_rgb(bus.border_color(), false),
-        };
-        machine::with_border(
-            SCREEN_WIDTH,
-            SCREEN_HEIGHT,
-            &rgb,
-            BORDER_PX,
-            BORDER_PX,
-            border_rgb,
-        )
-    } else {
-        (SCREEN_WIDTH, SCREEN_HEIGHT, rgb)
+        return (w, h, rgb);
     }
+    let (left, width) = (
+        (BORDER_PX * s * 3) as usize,
+        (SCREEN_WIDTH * s * 3) as usize,
+    );
+    let screen = rgb
+        .chunks_exact((w * 3) as usize)
+        .skip((BORDER_PX * s) as usize)
+        .take((SCREEN_HEIGHT * s) as usize)
+        .flat_map(|line| &line[left..left + width])
+        .copied()
+        .collect();
+    (SCREEN_WIDTH * s, SCREEN_HEIGHT * s, screen)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::Model;
+
+    fn shown_with_flash(bus: &mut ZxSpectrumBus, phase: bool) -> (u32, u32, Vec<u8>) {
+        bus.flash_phase = phase;
+        render_frame(bus, false)
+    }
 
     fn test_bus() -> ZxSpectrumBus {
         ZxSpectrumBus::new(Model::Spectrum48, vec![0u8; crate::ROM_SIZE])
@@ -203,7 +156,7 @@ mod tests {
         // Pixel byte for row 0: leftmost 4 pixels ink, rest paper.
         bus.load(0x4000, &[0b1111_0000]);
 
-        let (_, _, rgb) = render_frame(&bus, false, false);
+        let (_, _, rgb) = render_frame(&bus, false);
 
         // Column 0-3: ink (red, normal level).
         for px in 0..4 {
@@ -224,7 +177,7 @@ mod tests {
         bus.load(0x5800, &[0b1_000_101]);
         bus.load(0x4000, &[0xFF]); // all 8 pixels ink
 
-        let (_, _, rgb) = render_frame(&bus, false, false);
+        let (_, _, rgb) = render_frame(&bus, false);
 
         for px in 0..8 {
             let offset = px * 3;
@@ -238,8 +191,8 @@ mod tests {
         bus.load(0x5800, &[0b1000_0100]);
         bus.load(0x4000, &[0xFF]); // all 8 pixels "ink" per the bitmap
 
-        let (_, _, off) = render_frame(&bus, false, false);
-        let (_, _, on) = render_frame(&bus, false, true);
+        let (_, _, off) = render_frame(&bus, false);
+        let (_, _, on) = shown_with_flash(&mut bus, true);
 
         // Off phase: normal ink (green) on all 8 pixels, same as no flash.
         for px in 0..8 {
@@ -262,8 +215,8 @@ mod tests {
         bus.load(0x4000, &[0xFF]);
 
         assert_eq!(
-            render_frame(&bus, false, false).2,
-            render_frame(&bus, false, true).2
+            render_frame(&bus, false).2,
+            shown_with_flash(&mut bus, true).2
         );
     }
     /// Merged (every check kept): `flash_bit_swaps_ink_and_paper_only_during_the_on_phase`, `non_flash_cells_are_unaffected_by_flash_phase`.
@@ -276,7 +229,7 @@ mod tests {
     fn border_false_returns_the_original_256x192_dimensions() {
         let bus = test_bus();
 
-        let (w, h, rgb) = render_frame(&bus, false, false);
+        let (w, h, rgb) = render_frame(&bus, false);
 
         assert_eq!((w, h), (SCREEN_WIDTH, SCREEN_HEIGHT));
         assert_eq!(rgb.len(), (SCREEN_WIDTH * SCREEN_HEIGHT * 3) as usize);
@@ -288,7 +241,7 @@ mod tests {
         let mut bus = test_bus();
         bus.write_io(0x00FE, 0b010); // OUT (0xFE),2 -- border = red
 
-        let (w, h, rgb) = render_frame(&bus, true, false);
+        let (w, h, rgb) = render_frame(&bus, true);
 
         assert_eq!(w, SCREEN_WIDTH + BORDER_PX * 2);
         assert_eq!(h, SCREEN_HEIGHT + BORDER_PX * 2);
@@ -329,7 +282,7 @@ mod tests {
         bus.load(0x5800, &[0xAB]);
         bus.load(0x4000, &[0b1000_0000]);
         for flash_phase in [false, true] {
-            let (_, _, rgb) = render_frame(&bus, false, flash_phase);
+            let (_, _, rgb) = shown_with_flash(&mut bus, flash_phase);
             assert_eq!(&rgb[0..3], &[255, 0, 0], "ink pixel");
             assert_eq!(&rgb[3..6], &[0, 255, 0], "paper pixel");
         }
@@ -343,17 +296,14 @@ mod tests {
         plus.set_ulaplus(true);
         plain.load(0x5800, &[0b0_111_010]);
         plus.load(0x5800, &[0b0_111_010]);
-        assert_eq!(
-            render_frame(&plain, true, false),
-            render_frame(&plus, true, false)
-        );
+        assert_eq!(render_frame(&plain, true), render_frame(&plus, true));
         // Switch on, border 3 -> entry 11.
         plus.write_io(0xBF3B, 11);
         plus.write_io(0xFF3B, 0x03);
         plus.write_io(0xBF3B, 0x40);
         plus.write_io(0xFF3B, 1);
         plus.write_io(0x00FE, 3);
-        let (_, _, rgb) = render_frame(&plus, true, false);
+        let (_, _, rgb) = render_frame(&plus, true);
         assert_eq!(&rgb[0..3], &[0, 0, 255]);
     }
 }

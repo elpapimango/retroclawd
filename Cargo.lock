@@ -6918,6 +6918,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sp0256"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "spin"
 version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9002,6 +9009,7 @@ dependencies = [
  "bincode",
  "flate2",
  "nec765",
+ "pia-6520",
  "rc-dsk",
  "rc-machine",
  "rc-sna-snapshot",
@@ -9011,6 +9019,8 @@ dependencies = [
  "rc-zx-tape",
  "serde",
  "sinclair-keyboard",
+ "sp0256",
+ "wd1770",
  "write-log",
 ]
 
@@ -9020,6 +9030,7 @@ version = "0.1.0"
 dependencies = [
  "adapter-api",
  "build-info",
+ "png",
  "rc-dsk",
  "rc-machine",
  "rc-sna-snapshot",

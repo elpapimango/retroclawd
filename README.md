@@ -25,7 +25,7 @@ Machines:
 
 | Family | Machines | CPU |
 |---|---|---|
-| Sinclair | ZX81; ZX Spectrum 48K, 128K, +2, +2A, +3 | Z80 |
+| Sinclair | ZX80; ZX81; ZX Spectrum 48K, 128K, +2, +2A, +3 | Z80 |
 | Amstrad | CPC464, CPC664, CPC6128, CPC464+/6128+, GX4000 | Z80 |
 | Commodore | VIC-20; C64, C128 (8502 and Z80, 40/80 columns), 1541/1570/1571/1581 drives | 6502, 6510/8502, Z80 |
 | Atari | 2600 (cartridges, joysticks and paddles); 7800 (cartridges, POKEY, 2600 games); Lynx; 5200 (cartridges); 800/800XL/65XE/130XE; ST, Mega ST, STE (floppies, ACSI hard disks, Blitter, DMA sound) | 6507, 6502, 68000 |
@@ -118,7 +118,7 @@ target/release/rcd <machine> [--rom <path-to-rom>] [options]      # after tools/
 `<machine>` is a positional argument and must come first (e.g. `retroclawd
 cpc6128 --rom machines/amstrad/roms/cpc/cpc6128.rom`), the same convention `git`/`cargo`/`docker` use
 for their own leading subcommand-like argument. Machine ids are the machines linked into the
-program (`rcd -lm` prints the list): `sinclair-zx81`, `sinclair-zx-spectrum`, `sinclair-zx-spectrum-128`, `sinclair-zx-spectrum-2a3`, `amstrad-cpc464`,
+program (`rcd -lm` prints the list): `sinclair-zx80`, `sinclair-zx81`, `sinclair-zx-spectrum`, `sinclair-zx-spectrum-128`, `sinclair-zx-spectrum-2a3`, `amstrad-cpc464`,
 `amstrad-cpc664`, `amstrad-cpc6128`, `amstrad-cpc464plus`, `amstrad-cpc6128plus`, `amstrad-gx4000`, `commodore-c64`, `commodore-c128`, `commodore-vic20`, `atari-800`, `atari-800xl`,
 `atari-65xe`, `atari-130xe`, `amiga-500`, `amiga-500plus`, `amiga-1200`, `amiga-cd32`, `atari-st`, `atari-mega-st`, `atari-ste`, `sharp-x68000`, `sharp-x68030`, `sega-genesis`, `sega-cd`, `sega-32x`, `snk-neo-geo`, `nec-pc-engine`,
 `nec-pc-engine-cd`, `nintendo-nes`, `nintendo-snes`. Ids start with the maker, and every machine also answers to short names: `genesis`, `sms`, `gg`, `c64`, `nes`, `snes`, `pce`, `a1200`, `st` and so on (any letter case; `rcd -lm` shows them beside each id). The machine (and every other setting)
@@ -407,7 +407,7 @@ of the disk image while the machine runs.
 **Paste**
 
 `shift+KC_INS` (the `paste` hotkey) types the system clipboard's text into the machine, one key at a time
-(`paste_delay_ms` per key press and release: 120 on the ZX81 and the ZX Spectrum, whose ROMs miss faster typing, 60 elsewhere), using the same character-to-key table as the
+(`paste_delay_ms` per key press and release: 120 on the ZX81 and the ZX Spectrum, 200 on the ZX80, whose ROMs miss faster typing, 60 elsewhere), using the same character-to-key table as the
 symbolic layout, so it works on every machine. Line breaks become Enter, tabs and no-break spaces become
 spaces, typographic quotes and dashes become ASCII, and a character the machine has no key for is skipped
 and counted in the message. Pressing it again cancels. It waits while a host Shift/Ctrl/Alt/Super is held.
@@ -691,7 +691,7 @@ still double as the Spectrum/CPC joystick as before.
 **Snapshots and save states**
 - `--snapshot <path>` -- load a snapshot file, replacing the machine's
   registers/memory outright instead of booting the ROM. Format by
-  extension: `.z80`/`.sna` for `zx-spectrum*`, `.p`/`.p81`/`.81` for
+  extension: `.z80`/`.sna`/`.szx`/`.sp` for `zx-spectrum*`, `.p`/`.p81`/`.81` for
   `zx81`. Conflicts with a standalone program and `--load-state`
 - `--load-state <path>` -- load a previously-saved `--dump-state` file,
   restoring the machine's full internal state outright. Requires the same
@@ -715,6 +715,20 @@ still double as the Spectrum/CPC joystick as before.
   trap (`--fast-tape-load`) are machine-declared options now -- see
   **Machine-specific options** above; run `rcd amstrad-cpc6128 --help` or
   `rcd sinclair-zx-spectrum --help` for their exact descriptions/defaults.
+
+**ZX Spectrum interfaces**
+
+One option each, with the interface's ROM (`--rom-...`, or `--firmware auto` where the ROM is known):
+
+- `--disk-interface beta128|plusd|disciple|opus|didaktik` with `--disk game.trd` (`.scl`, `.mgt`, `.img`, `.opd`, `.opu`, `.d40`, `.d80`)
+- `--interface1` with `--disk cartridge.mdr`: Microdrives
+- `--div-interface divide --ide-image FILE` or `--div-interface divmmc --mmc-image FILE`: an ESXDOS ROM and a hard disk or card
+- `--multiface 1|128|3`: its button, like the snapshot button of the disk interfaces, is the key `InterfaceButton`
+- `--zx-printer paper.png`: what it printed is written when the machine ends
+- `--uspeech`, `--ay-box melodik|fuller`, `--dac ...`: speech and sound
+
+`--snapshot` also takes `.sp` files and +D disk images (`--snapshot-file NAME` picks the snapshot on the disk). The key `RzxRecord` starts an input
+recording, and saving a snapshot as `.rzx` ends it. By default F1 is `InterfaceButton` and F2 is `RzxRecord`.
 
 **Disk (`zx-spectrum-2a3`, `cpc664`, `cpc6128`, or `cpc6128plus`)**
 - `--disk-b <path>` -- a disk for the second drive, drive B (the CPC664/6128's or +3's external drive; a machine without one refuses it).
@@ -741,6 +755,8 @@ still double as the Spectrum/CPC joystick as before.
   small program takes seconds, a 16K one minutes); BASIC `SAVE "NAME"` is recorded and written by `--tape-save out.p`
   (or `.81`, `.p81` with the name). The ZX81 `.p` can also be saved straight from memory with `--dump-snapshot out.p`.
   `.tzx`, `.pzx`, `.csw`, `.voc` and `.wav` tapes play too (real time; rescaled to the ZX81's 3.25 MHz clock).
+  The ZX80 does the same with `.o` (or `.80`) files, as `--tape` or `--snapshot`. On both, `--display beam` (the default) draws what the program sends to the
+  television, hi-res included, and `--display memory` always decodes the display file.
   `--fast-tape-load` makes `LOAD` store the file at once after the ROM has matched its name from the real signal (a 16K
   program is otherwise minutes of tape). A machine with a 16K or larger pack (`--ram-kb 16`) takes about 2.4 s to reach its prompt.
 - `mouse = "1351-port1"` (or `1351-port2`, `paddle-port1`, `paddle-port2`) in `[machines.commodore-c64]` turns the host mouse into a 1351

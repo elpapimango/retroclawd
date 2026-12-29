@@ -1,3 +1,4 @@
+mod beam;
 mod bus;
 pub use bus::LOG_CHIPS;
 mod keyboard;
@@ -13,12 +14,16 @@ pub use keyboard::Zx81Key;
 
 /// ZX81 ROM size (8K, the unexpanded machine's only ROM chip).
 pub const ROM_SIZE: usize = 0x2000;
+/// The ZX80's ROM size.
+pub const ZX80_ROM_SIZE: usize = 0x1000;
 /// Fixed RAM base address on real hardware.
 pub const RAM_BASE: u16 = 0x4000;
 /// Unexpanded ZX81 RAM size (1K on-board, no 16K RAM pack).
 pub const RAM_SIZE: usize = 0x0400;
 /// The RAM sizes (in K) a machine can have: the on-board 1K, a 2K upgrade, and the 16K, 32K, 48K and 56K packs.
 pub const RAM_KB_CHOICES: [usize; 6] = [1, 2, 16, 32, 48, 56];
+/// The ZX80's: its own 1K, 2K, and the 16K pack.
+pub const ZX80_RAM_KB_CHOICES: [usize; 3] = [1, 2, 16];
 
 /// Real ZX81 NMI generator rate while running: one pulse per TV line. The
 /// ULA's sync/NMI generator counts 207 cycles of the 3.25 MHz clock and
@@ -35,6 +40,59 @@ const NMI_PERIOD_TSTATES: u32 = 207;
 /// the frame ZEsarUX counts too.
 const PAL_FRAME_LINES: u32 = 312;
 const NTSC_FRAME_LINES: u32 = 262;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Model {
+    /// The earlier machine: a 4K ROM and no NMI generator, so it shows a picture only while it waits for a key.
+    Zx80,
+    Zx81,
+}
+
+/// Where a ROM's `LOAD` and `SAVE` touch the tape, all read from the ROMs.
+struct TapeEntries {
+    /// `LOAD` starts to read, `SAVE` to write; the opcode there, so that a custom ROM that has something else is left alone.
+    load: (u16, u8),
+    save: (u16, u8),
+    /// The first instruction of the loop that stores the data, once a name (if any) has matched.
+    data: (u16, [u8; 2]),
+    /// Where the ROM goes when the loop has reached `E_LINE`.
+    done: u16,
+    /// Where a file's data goes, and where the `E_LINE` variable is in it.
+    org: u16,
+    e_line: usize,
+}
+
+const ZX81_TAPE: TapeEntries = TapeEntries {
+    load: (LOAD_ENTRY, CALL_OPCODE),
+    save: (SAVE_ENTRY, CALL_OPCODE),
+    data: (LOAD_DATA_ENTRY, [0xFD, 0x34]),
+    done: LOAD_DONE,
+    org: FILE_ORG,
+    e_line: 11,
+};
+
+const ZX80_TAPE: TapeEntries = TapeEntries {
+    // POP DE, the first instruction of both.
+    load: (0x0206, 0xD1),
+    save: (0x01B6, 0xD1),
+    // LD E,8
+    data: (0x0220, [0x1E, 0x08]),
+    done: 0x0203,
+    org: 0x4000,
+    e_line: 10,
+};
+
+/// What a ZX80 program must leave free for the shortest display file and the stack.
+const ZX80_WORK_SPACE: usize = 64;
+
+/// How the picture is made.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Display {
+    /// From what the CPU fetches, where the beam is: every trick shows, and nothing shows when the program does not draw.
+    Beam,
+    /// Decoded from the display file at the end of the frame, whatever the program does.
+    Memory,
+}
 
 /// A ZX81: a Z80 core, an 8K ROM, 1K of RAM, a keyboard matrix, and video
 /// output (`render_frame`, decoded from the display file using the real
@@ -56,6 +114,7 @@ const NTSC_FRAME_LINES: u32 = 262;
 pub struct Zx81 {
     cpu: Cpu,
     bus: Zx81Bus,
+    model: Model,
     region: Region,
     /// T-states accumulated since the last NMI, while the generator is
     /// running. Not reset when the generator stops -- modeled as a gated
@@ -63,7 +122,11 @@ pub struct Zx81 {
     /// so re-enabling resumes from wherever it left off rather than
     /// restarting a fresh period. No strong evidence either way from real
     /// hardware; this is the simpler of the two reasonable choices.
-    nmi_cycles: u32,
+    beam: beam::Beam,
+    /// The generator gave a pulse that the CPU has not answered yet.
+    nmi_waits: bool,
+    /// Where `render_frame` gets the picture.
+    display: Display,
     /// Whether `render_frame` pads the active picture with a border (see
     /// `video::BORDER_PX`). On by default -- `set_border` is how a caller
     /// (e.g. `retroclawd --no-border`) turns it off. Not a `new()`
@@ -89,7 +152,6 @@ const CALL_OPCODE: u8 = 0xCD;
 /// The first instruction of the ROM's data loop (`INC (IY+0x15)`, then `LD HL,0x4009` and the byte loop), reached once the
 /// name on the tape has matched the one asked for.
 const LOAD_DATA_ENTRY: u16 = 0x0375;
-const LOAD_DATA_ENTRY_BYTES: [u8; 3] = [0xFD, 0x34, 0x15];
 /// Where the ROM goes when the data loop has read up to `E_LINE`: the tail of the `LOAD` (display/SLOW-mode fix-up),
 /// which pops no further return address -- the one the loop's own `CALL` pushed is discarded at `0x0206`.
 const LOAD_DONE: u16 = 0x0207;
@@ -110,7 +172,7 @@ impl Zx81 {
             "ula",
             vec![
                 ("nmi_generator", nmi_running.into()),
-                ("nmi_cycles", self.nmi_cycles.into()),
+                ("nmi_cycles", self.beam.clock().into()),
                 ("mic", mic.into()),
             ],
         )]
@@ -121,7 +183,7 @@ impl Zx81 {
     /// market variant's clock/frame rate (see `Machine::clock_hz`/
     /// `frame_hz` below).
     pub fn new(rom: Vec<u8>, region: Region) -> Self {
-        Self::build(rom, region, 1)
+        Self::build(rom, region, 1, Model::Zx81)
     }
 
     /// Like `new`, with `ram_kb` K of RAM installed: one of `RAM_KB_CHOICES`.
@@ -131,15 +193,35 @@ impl Zx81 {
                 "unsupported ZX81 RAM size {ram_kb}K (choose one of {RAM_KB_CHOICES:?})"
             ));
         }
-        Ok(Self::build(rom, region, ram_kb))
+        Ok(Self::build(rom, region, ram_kb, Model::Zx81))
     }
 
-    fn build(rom: Vec<u8>, region: Region, ram_kb: usize) -> Self {
+    /// A ZX80 with its 4K ROM.
+    pub fn zx80(rom: Vec<u8>, region: Region, ram_kb: usize) -> Result<Self, String> {
+        if !ZX80_RAM_KB_CHOICES.contains(&ram_kb) {
+            return Err(format!(
+                "unsupported ZX80 RAM size {ram_kb}K (choose one of {ZX80_RAM_KB_CHOICES:?})"
+            ));
+        }
+        Ok(Self::build(rom, region, ram_kb, Model::Zx80))
+    }
+
+    fn tape_entries(&self) -> &'static TapeEntries {
+        match self.model {
+            Model::Zx80 => &ZX80_TAPE,
+            Model::Zx81 => &ZX81_TAPE,
+        }
+    }
+
+    fn build(rom: Vec<u8>, region: Region, ram_kb: usize, model: Model) -> Self {
         Self {
             cpu: Cpu::new(),
-            bus: Zx81Bus::new(rom, ram_kb),
+            bus: Zx81Bus::new(rom, ram_kb, model == Model::Zx81),
+            model,
             region,
-            nmi_cycles: 0,
+            beam: beam::Beam::default(),
+            nmi_waits: false,
+            display: Display::Beam,
             border: true,
             total_cycles: 0,
             tape_file: None,
@@ -184,10 +266,11 @@ impl Zx81 {
     /// The trap: at the ROM's data loop, with the tape file at hand, store the file at 0x4009 (as many bytes as the file's
     /// own `E_LINE` says, which is where the ROM's loop would stop), finish the way the loop does and rewind the "tape".
     fn try_fast_tape_load(&mut self) {
-        let pc = self.cpu.pc;
+        let entries = self.tape_entries();
+        let (entry, opcode) = entries.data;
         if !self.fast_tape_load
-            || pc != LOAD_DATA_ENTRY
-            || (0..3).any(|i| self.bus.peek(pc + i) != LOAD_DATA_ENTRY_BYTES[usize::from(i)])
+            || self.cpu.pc != entry
+            || [self.bus.peek(entry), self.bus.peek(entry + 1)] != opcode
         {
             return;
         }
@@ -195,23 +278,23 @@ impl Zx81 {
             return;
         };
         let data = &file.data;
-        let e_line = match data.get(11..13) {
+        let e_line = match data.get(entries.e_line..entries.e_line + 2) {
             Some(&[lo, hi]) => u16::from_le_bytes([lo, hi]),
             _ => return,
         };
-        let Some(len) = e_line.checked_sub(FILE_ORG).map(usize::from) else {
+        let Some(len) = e_line.checked_sub(entries.org).map(usize::from) else {
             return;
         };
         // Only when the whole file fits the installed RAM and the tape holds all of it.
         if len == 0
             || len > data.len()
-            || FILE_ORG as usize + len > usize::from(self.bus.ram_end()) + 1
+            || usize::from(entries.org) + len > usize::from(self.bus.ram_end()) + 1
         {
             return;
         }
         let bytes = data[..len].to_vec();
-        self.bus.load(FILE_ORG, &bytes);
-        self.cpu.pc = LOAD_DONE;
+        self.bus.load(entries.org, &bytes);
+        self.cpu.pc = entries.done;
         self.bus.eject_tape();
         self.tape_file = None;
     }
@@ -219,7 +302,11 @@ impl Zx81 {
     /// The file the last `SAVE` put on the MIC output (name and data), read back from the recorded pulses;
     /// `None` when no complete file was recorded.
     pub fn recorded_tape_file(&self) -> Option<tape::Recorded> {
-        tape::decode(self.bus.mic_edges())
+        tape::decode(self.bus.mic_edges(), self.model == Model::Zx81)
+    }
+
+    pub fn set_display(&mut self, display: Display) {
+        self.display = display;
     }
 
     /// See the `border` field's doc comment.
@@ -307,7 +394,40 @@ impl Zx81 {
         // Real hardware is always mid-SLOW (NMI generator running) by the
         // time a program has loaded and is sitting in BASIC.
         self.bus.set_nmi_generator_running(true);
-        self.nmi_cycles = 0;
+        self.beam = beam::Beam::default();
+    }
+
+    /// Puts a ZX80 `.o` file (the memory from `0x4000` up to `E_LINE`) in place, with the registers as the ROM's start-up
+    /// leaves them, and goes on where its `LOAD` ends.
+    pub fn load_o(&mut self, program: &zx81_snapshot::Zx80Program) -> Result<(), String> {
+        let ram = usize::from(self.bus.ram_end() - ZX80_TAPE.org) + 1;
+        if program.data.len() + ZX80_WORK_SPACE > ram {
+            return Err(format!(
+                "the program needs more than the {}K of RAM installed (--ram-kb 16)",
+                ram / 1024
+            ));
+        }
+        self.bus.load(ZX80_TAPE.org, &program.data);
+        self.cpu = Cpu::new();
+        self.cpu.i = 0x0E;
+        self.cpu.im = 1;
+        self.cpu.iy = ZX80_TAPE.org;
+        self.cpu.sp = self.bus.ram_end().wrapping_add(1).wrapping_sub(2);
+        self.bus.load(self.cpu.sp, &[0, 0x3F]);
+        self.cpu.pc = ZX80_TAPE.done;
+        self.beam = beam::Beam::default();
+        Ok(())
+    }
+
+    /// A ZX80's program as an `.o` file.
+    pub fn save_o(&self) -> Result<Vec<u8>, String> {
+        let e_line = u16::from_le_bytes([self.bus.peek(0x400A), self.bus.peek(0x400B)]);
+        if e_line <= 0x4028 || e_line > self.bus.ram_end() {
+            return Err(format!(
+                "cannot save an .o: E_LINE is 0x{e_line:04X} (the ROM has not set up the system variables)"
+            ));
+        }
+        Ok((ZX80_TAPE.org..e_line).map(|a| self.bus.peek(a)).collect())
     }
 
     /// The machine as a `.p`/`.81` file: memory from `0x4009` up to `E_LINE`-1
@@ -342,7 +462,7 @@ impl Zx81 {
             ram: self.bus.flat_ram(),
             keyboard: self.bus.keyboard(),
             nmi_generator_running: self.bus.nmi_generator_running(),
-            nmi_cycles: self.nmi_cycles,
+            nmi_cycles: self.beam.clock(),
             border: self.border,
             total_cycles: self.total_cycles,
             mic: self.bus.mic(),
@@ -356,7 +476,6 @@ impl Zx81 {
         self.bus.set_keyboard(state.keyboard);
         self.bus
             .set_nmi_generator_running(state.nmi_generator_running);
-        self.nmi_cycles = state.nmi_cycles;
         self.border = state.border;
         self.total_cycles = state.total_cycles;
         self.bus.restore_mic(state.mic);
@@ -416,24 +535,42 @@ impl Machine for Zx81 {
         self.bus.set_now(self.total_cycles);
         self.try_fast_tape_load();
         let pc = self.cpu.pc;
-        if (pc == LOAD_ENTRY || pc == SAVE_ENTRY) && self.bus.peek(pc) == CALL_OPCODE {
-            if pc == LOAD_ENTRY {
-                self.bus.start_tape();
-            } else {
-                self.bus.begin_recording();
-            }
+        let entries = self.tape_entries();
+        if (pc, self.bus.peek(pc)) == entries.load {
+            self.bus.start_tape();
+        } else if (pc, self.bus.peek(pc)) == entries.save {
+            self.bus.begin_recording();
         }
-        let cycles = self.cpu.step(&mut self.bus);
+        let ir = u16::from(self.cpu.i) << 8 | u16::from(self.cpu.r);
+        let interrupts_on = self.cpu.iff1 && ir & 0x40 == 0;
+        // The CPU waits for the end of the sync pulse before it answers an NMI, which puts the display routine in step with
+        // the line to the cycle (D6).
+        let mut cycles = 0;
+        if std::mem::take(&mut self.nmi_waits) {
+            cycles = beam::RETRACE.saturating_sub(self.beam.clock());
+            self.beam.tick(cycles);
+        }
+        let taken = u32::from(self.cpu.step(&mut self.bus));
+        if let Some(code) = self.bus.take_character() {
+            self.beam.character(&self.bus, code, ir);
+        }
+        if interrupts_on && !self.cpu.iff1 {
+            self.beam.interrupt();
+        }
+        let line_ended = self.beam.tick(taken);
+        match self.bus.take_sync_edge() {
+            Some(true) => self.beam.sync_on(),
+            Some(false) => self.beam.sync_off(),
+            None => {}
+        }
+        cycles += taken;
         self.total_cycles += u64::from(cycles);
-        self.bus.tick_tape(cycles.into());
-        if self.bus.nmi_generator_running() {
-            self.nmi_cycles += cycles as u32;
-            if self.nmi_cycles >= NMI_PERIOD_TSTATES {
-                self.nmi_cycles -= NMI_PERIOD_TSTATES;
-                self.cpu.request_nmi();
-            }
+        self.bus.tick_tape(cycles);
+        if line_ended && self.bus.nmi_generator_running() {
+            self.cpu.request_nmi();
+            self.nmi_waits = true;
         }
-        cycles as u32
+        cycles
     }
 
     fn halted(&self) -> bool {
@@ -473,11 +610,23 @@ impl Machine for Zx81 {
 
     fn reset(&mut self) {
         self.cpu = Cpu::new();
-        self.nmi_cycles = 0;
+        self.beam = beam::Beam::default();
+        self.nmi_waits = false;
     }
 
     fn render_frame(&self) -> Option<(u32, u32, Vec<u8>)> {
-        Some(video::render_frame(&self.bus, self.border))
+        Some(match self.display {
+            Display::Memory => video::render_frame(&self.bus, self.border),
+            Display::Beam => self.beam.render(
+                self.model,
+                self.region == Region::Pal,
+                if self.border {
+                    video::BORDER_PX as usize
+                } else {
+                    0
+                },
+            ),
+        })
     }
 
     fn set_port_watches(&mut self, watches: Vec<machine::PortWatch>) -> bool {
@@ -490,15 +639,36 @@ impl Machine for Zx81 {
     }
 
     fn save_state(&self) -> Vec<u8> {
-        bincode::serde::encode_to_vec(self.save_state(), bincode::config::standard())
-            .expect("SaveState has no types bincode can fail to encode")
+        // The beam follows as a second value, so that a state from before it still loads.
+        let config = bincode::config::standard();
+        let mut bytes = bincode::serde::encode_to_vec(self.save_state(), config)
+            .expect("SaveState has no types bincode can fail to encode");
+        bytes.extend(
+            bincode::serde::encode_to_vec((&self.beam, self.nmi_waits), config)
+                .expect("Beam has no types bincode can fail to encode"),
+        );
+        bytes
     }
 
     fn load_state(&mut self, bytes: &[u8]) -> Result<(), String> {
-        let (state, _): (save_state::SaveState, usize) =
-            bincode::serde::decode_from_slice(bytes, bincode::config::standard())
+        let config = bincode::config::standard();
+        let (state, used): (save_state::SaveState, usize) =
+            bincode::serde::decode_from_slice(bytes, config)
                 .map_err(|e| format!("failed to decode save state: {e}"))?;
+        let (beam, nmi_waits) = if used == bytes.len() {
+            (beam::Beam::default(), false)
+        } else {
+            let ((beam, waits), _): ((beam::Beam, bool), usize) =
+                bincode::serde::decode_from_slice(&bytes[used..], config)
+                    .map_err(|e| format!("failed to decode the state's picture: {e}"))?;
+            if !beam.is_valid() {
+                return Err("the state holds an impossible picture".to_string());
+            }
+            (beam, waits)
+        };
         self.load_state(state);
+        self.beam = beam;
+        self.nmi_waits = nmi_waits;
         Ok(())
     }
 }
@@ -630,6 +800,103 @@ mod tests {
         nmi_fires_after_enough_cycles_once_generator_is_started();
     }
 
+    fn black_dots(zx81: &Zx81) -> Vec<(usize, usize)> {
+        let (width, _, rgb) = zx81.beam.render(Model::Zx81, true, 32);
+        (0..rgb.len() / 3)
+            .filter(|i| rgb[i * 3] == 0)
+            .map(|i| (i % width as usize, i / width as usize))
+            .collect()
+    }
+
+    /// The CPU answers the generator's pulse at the same place of the line whatever it was doing in its `HALT` (D6), so a
+    /// picture stands still; and it stays halted for the whole line.
+    #[test]
+    fn an_nmi_out_of_a_halt_comes_in_step_with_the_line() {
+        for nops in 0..8u8 {
+            let mut zx81 = Zx81::new(vec![0; ROM_SIZE], Region::Pal);
+            // OUT (FE),A; INC BC (6 T-states) and NOPs to shift the phase; HALT; and after the NMI's RETN another.
+            let mut program = vec![0xD3, 0xFE];
+            program.extend(std::iter::repeat_n(0x03, nops.into()));
+            program.extend([0x76, 0x18, 0xFD]);
+            zx81.load(RAM_BASE.into(), &program);
+            zx81.set_pc(RAM_BASE.into());
+            for _ in 0..5 {
+                let mut line = 0;
+                while pc_of(&zx81) != 0x66 {
+                    line += zx81.step();
+                    assert!(line < 2 * beam::LINE, "no NMI came");
+                }
+                assert_eq!(zx81.beam.clock(), beam::RETRACE + 11, "{nops} NOPs");
+                zx81.set_pc((RAM_BASE as usize + 2 + usize::from(nops)) as u64);
+            }
+        }
+    }
+
+    /// Two lines of the same byte with its pattern changed in between: the picture has both, which a decoder of the memory at
+    /// the end of the frame cannot show. The pattern comes from RAM by the refresh address, the "true hi-res" way (D4).
+    #[test]
+    fn a_change_between_two_lines_shows_from_the_second_on() {
+        let mut zx81 = Zx81::with_ram_kb(vec![0; ROM_SIZE], Region::Pal, 16).unwrap();
+        let at_first_line = |zx81: &mut Zx81, line: u32, pattern: u8| {
+            zx81.load(0x5000, &[pattern; 256]);
+            zx81.beam.tick(line);
+            zx81.beam.tick(71);
+            zx81.cpu.i = 0x50;
+            zx81.cpu.r = 0x40;
+            zx81.set_pc(0xC100);
+            zx81.step();
+            let clock = zx81.beam.clock();
+            zx81.beam.tick(beam::LINE - clock);
+        };
+        zx81.load(0x4100, &[0x00, 0x80]);
+        zx81.beam.sync_on();
+        zx81.beam.tick(5 * beam::LINE);
+        zx81.beam.sync_off();
+        at_first_line(&mut zx81, 56 * beam::LINE, 0x80);
+        at_first_line(&mut zx81, 0, 0x01);
+        zx81.beam.tick(230 * beam::LINE);
+        zx81.beam.sync_on();
+        zx81.beam.tick(5 * beam::LINE);
+        zx81.beam.sync_off();
+        assert_eq!(black_dots(&zx81), [(32, 32), (39, 33)]);
+    }
+
+    /// The real ROMs, when `RC_ROMS` says where they are: with the standard display, what the beam draws is what the display
+    /// file holds, on both machines and at both rates.
+    #[test]
+    fn the_beam_draws_the_standard_display_as_the_decoder_does() {
+        let Ok(roms) = std::env::var("RC_ROMS") else {
+            return;
+        };
+        for (file, model) in [("zx81.rom", Model::Zx81), ("zx80.rom", Model::Zx80)] {
+            let Ok(rom) = std::fs::read(format!("{roms}/sinclair/roms/zx81/{file}")) else {
+                continue;
+            };
+            for region in [Region::Pal, Region::Ntsc] {
+                let mut zx81 = Zx81::build(rom.clone(), region, 16, model);
+                let run = |zx81: &mut Zx81, tstates: u64| {
+                    let end = zx81.total_cycles + tstates;
+                    while zx81.total_cycles < end {
+                        zx81.step();
+                    }
+                };
+                run(&mut zx81, 3_250_000 * 6);
+                let start = u16::from_le_bytes([zx81.bus.peek(0x400C), zx81.bus.peek(0x400D)]) + 1;
+                for i in 0..792u16 {
+                    let code = (i * 11) as u8;
+                    // The ZX80's display file is as short as its text, so its own message stays.
+                    if model == Model::Zx81 && zx81.bus.peek(start + i) != 0x76 {
+                        zx81.load((start + i).into(), &[code & 0x3F | (code & 0x40) << 1]);
+                    }
+                }
+                run(&mut zx81, 200_000);
+                let beam = zx81.render_frame().unwrap();
+                zx81.set_display(Display::Memory);
+                assert!(beam == zx81.render_frame().unwrap(), "{model:?} {region:?}");
+            }
+        }
+    }
+
     #[test]
     fn load_p_snapshot_installs_data_registers_and_starts_nmi_generator() {
         let mut zx81 = Zx81::new(vec![0; ROM_SIZE], Region::Pal);
@@ -681,7 +948,7 @@ mod tests {
     fn rom_with_load_data_entry() -> Vec<u8> {
         let mut rom = vec![0; ROM_SIZE];
         rom[usize::from(LOAD_DATA_ENTRY)..usize::from(LOAD_DATA_ENTRY) + 3]
-            .copy_from_slice(&LOAD_DATA_ENTRY_BYTES);
+            .copy_from_slice(&[0xFD, 0x34, 0x15]);
         rom
     }
 

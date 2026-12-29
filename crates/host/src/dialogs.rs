@@ -140,10 +140,17 @@ pub fn extensions_for(kind: FileKind, machine_id: &str) -> &'static [&'static st
         FileKind::Tape if spectrum => &["tap", "tzx", "pzx", "csw", "voc", "wav"],
         FileKind::Tape if cpc => &["cdt", "tzx", "voc", "wav"],
         FileKind::Tape if machine_id == "commodore-c64" => &["tap", "t64"],
+        FileKind::Tape if machine_id == "sinclair-zx80" => {
+            &["o", "80", "tzx", "pzx", "csw", "voc", "wav"]
+        }
+        FileKind::Snapshot if machine_id == "sinclair-zx80" => &["o", "80"],
         FileKind::Tape if machine_id == "sinclair-zx81" => {
             &["p", "p81", "81", "tzx", "pzx", "csw", "voc", "wav"]
         }
-        FileKind::Disk if spectrum || cpc => &["dsk", "edsk"],
+        FileKind::Disk if spectrum => &[
+            "dsk", "edsk", "trd", "scl", "mgt", "img", "opd", "opu", "d40", "d80", "mdr",
+        ],
+        FileKind::Disk if cpc => &["dsk", "edsk"],
         FileKind::Disk if atari8 => &["atr", "xfd"],
         FileKind::Disk if machine_id == "commodore-c64" || machine_id == "commodore-c128" => {
             &["d64", "d71", "d81", "g64", "x64"]
@@ -151,7 +158,7 @@ pub fn extensions_for(kind: FileKind, machine_id: &str) -> &'static [&'static st
         FileKind::Disk if machine_id.starts_with("atari-") => &["st", "msa"],
         FileKind::Disk if machine_id.starts_with("amiga-") => &["adf", "adz"],
         FileKind::Disk if machine_id.starts_with("sharp-") => &["xdf", "dim", "hdm", "2hd", "d88"],
-        FileKind::Snapshot if spectrum => &["z80", "sna", "szx", "rzx"],
+        FileKind::Snapshot if spectrum => &["z80", "sna", "szx", "sp", "rzx", "mgt", "img"],
         FileKind::Snapshot if machine_id == "sinclair-zx81" => &["p", "p81", "81"],
         FileKind::Snapshot if cpc => &["sna"],
         FileKind::State => &["state"],
@@ -171,8 +178,11 @@ pub fn kind_of_extension(path: &str) -> Option<FileKind> {
             Some(FileKind::Tape)
         }
         "dsk" | "edsk" | "d64" | "d71" | "d81" | "g64" | "x64" | "nib" | "atr" | "xfd" | "st"
-        | "msa" | "adf" | "adz" | "xdf" | "dim" | "hdm" | "2hd" | "d88" => Some(FileKind::Disk),
-        "z80" | "sna" | "szx" | "rzx" | "p" | "p81" | "81" => Some(FileKind::Snapshot),
+        | "msa" | "adf" | "adz" | "xdf" | "dim" | "hdm" | "2hd" | "d88" | "trd" | "scl" | "mgt"
+        | "opd" | "opu" | "d40" | "d80" | "mdr" => Some(FileKind::Disk),
+        "z80" | "sna" | "szx" | "sp" | "rzx" | "p" | "p81" | "81" | "o" | "80" => {
+            Some(FileKind::Snapshot)
+        }
         "state" => Some(FileKind::State),
         _ => None,
     }
@@ -193,6 +203,7 @@ fn filters_for(kind: FileKind, machine_id: &str) -> Vec<Filter> {
 fn default_save_extension(action: FileAction, machine_id: &str) -> &'static str {
     match action {
         FileAction::SaveState => "state",
+        FileAction::SaveTape if machine_id == "sinclair-zx80" => "o",
         FileAction::SaveTape if machine_id == "sinclair-zx81" => "p",
         FileAction::SaveTape if machine_id.starts_with("sinclair-") => "tzx",
         FileAction::SaveTape => "cdt",

@@ -2747,17 +2747,34 @@ up = "Joy2Up"
 west = "Joy2Fire2"
 
 [machines.sinclair-zx-spectrum]
-dac = "none"  # none | covox | specdrum
+ay_box = "none"  # none | melodik | fuller
+ay_stereo = "mono"  # mono | abc | acb
+dac = "none"  # none | covox | specdrum | gs-covox | stereo-covox | profi-covox | soundrive1 | soundrive2
+disk_interface = "none"  # none | beta128 | plusd | disciple | opus | didaktik
+div_interface = "none"  # none | divide | divmmc
 fast_tape_load = false
 # ide_image =  # text
+interface1 = false
 joystick_type = "kempston"  # kempston | sinclair1 | sinclair2 | cursor | fuller
 # mmc_image =  # text
+multiface = "none"  # none | 1 | 128 | 3
+overwrite_outputs = false
 rom = "machines/sinclair/roms/zx-spectrum/spec48.rom"
+# rom_disk_interface =  # a file
+# rom_div =  # a file
+# rom_interface1 =  # a file
+# rom_multiface =  # a file
+# rom_sp0256 =  # a file
+# rom_uspeech =  # a file
 rzx_record = false
+# snapshot_file =  # text
 speaker_type = "unfiltered"  # unfiltered | beeper | tv-speaker
 storage_read_only = false
 tape_start = "rom-load"  # rom-load | any-read
+timex_video = false
 ulaplus = false
+uspeech = false
+# zx_printer =  # text
 
 [machines.sinclair-zx-spectrum.hotkeys]
 # Nothing here: [hotkeys] applies. A line here overrides it for this machine.
@@ -2768,7 +2785,8 @@ ulaplus = false
 paste_delay_ms = 120
 
 [machines.sinclair-zx-spectrum.keys]
-# Nothing here: [keys] applies. A line here overrides it for this machine.
+KC_F1 = "InterfaceButton"
+KC_F2 = "RzxRecord"
 
 [machines.sinclair-zx-spectrum.pads.1]
 down = "Joy1Down"
@@ -2790,19 +2808,34 @@ west = "Joy1Fire1"
 
 [machines.sinclair-zx-spectrum-128]
 ay_stereo = "mono"  # mono | abc | acb
-dac = "none"  # none | covox | specdrum
+dac = "none"  # none | covox | specdrum | gs-covox | stereo-covox | profi-covox | soundrive1 | soundrive2
+disk_interface = "none"  # none | beta128 | plusd | disciple | opus | didaktik
+div_interface = "none"  # none | divide | divmmc
 fast_tape_load = false
 # ide_image =  # text
+interface1 = false
 joystick_type = "kempston"  # kempston | sinclair1 | sinclair2 | cursor | fuller
 # mmc_image =  # text
+multiface = "none"  # none | 1 | 128 | 3
+overwrite_outputs = false
 # rom =  # a file
+# rom_disk_interface =  # a file
+# rom_div =  # a file
+# rom_interface1 =  # a file
+# rom_multiface =  # a file
+# rom_sp0256 =  # a file
+# rom_uspeech =  # a file
 rzx_record = false
 scanline_intensity = 0.3
+# snapshot_file =  # text
 speaker_type = "unfiltered"  # unfiltered | beeper | tv-speaker
 storage_read_only = false
 tape_start = "rom-load"  # rom-load | any-read
+timex_video = false
 turbosound = false
 ulaplus = false
+uspeech = false
+# zx_printer =  # text
 
 [machines.sinclair-zx-spectrum-128.hotkeys]
 # Nothing here: [hotkeys] applies. A line here overrides it for this machine.
@@ -2813,7 +2846,8 @@ ulaplus = false
 paste_delay_ms = 120
 
 [machines.sinclair-zx-spectrum-128.keys]
-# Nothing here: [keys] applies. A line here overrides it for this machine.
+KC_F1 = "InterfaceButton"
+KC_F2 = "RzxRecord"
 
 [machines.sinclair-zx-spectrum-128.pads.1]
 down = "Joy1Down"
@@ -2835,18 +2869,33 @@ west = "Joy1Fire1"
 
 [machines.sinclair-zx-spectrum-2a3]
 ay_stereo = "mono"  # mono | abc | acb
-dac = "none"  # none | covox | specdrum
+dac = "none"  # none | covox | specdrum | gs-covox | stereo-covox | profi-covox | soundrive1 | soundrive2
+disk_interface = "none"  # none | beta128 | plusd | disciple | opus | didaktik
+div_interface = "none"  # none | divide | divmmc
 fast_tape_load = false
 # ide_image =  # text
+interface1 = false
 joystick_type = "kempston"  # kempston | sinclair1 | sinclair2 | cursor | fuller
 # mmc_image =  # text
+multiface = "none"  # none | 1 | 128 | 3
+overwrite_outputs = false
 # rom =  # a file
+# rom_disk_interface =  # a file
+# rom_div =  # a file
+# rom_interface1 =  # a file
+# rom_multiface =  # a file
+# rom_sp0256 =  # a file
+# rom_uspeech =  # a file
 rzx_record = false
+# snapshot_file =  # text
 speaker_type = "unfiltered"  # unfiltered | beeper | tv-speaker
 storage_read_only = false
 tape_start = "rom-load"  # rom-load | any-read
+timex_video = false
 turbosound = false
 ulaplus = false
+uspeech = false
+# zx_printer =  # text
 
 [machines.sinclair-zx-spectrum-2a3.hotkeys]
 # Nothing here: [hotkeys] applies. A line here overrides it for this machine.
@@ -2857,7 +2906,8 @@ ulaplus = false
 paste_delay_ms = 120
 
 [machines.sinclair-zx-spectrum-2a3.keys]
-# Nothing here: [keys] applies. A line here overrides it for this machine.
+KC_F1 = "InterfaceButton"
+KC_F2 = "RzxRecord"
 
 [machines.sinclair-zx-spectrum-2a3.pads.1]
 down = "Joy1Down"
@@ -2877,7 +2927,25 @@ stick_up = "Joy1Up"
 up = "Joy1Up"
 west = "Joy1Fire1"
 
+[machines.sinclair-zx80]
+display = "beam"  # beam | memory
+fast_tape_load = false
+ram_kb = "1"  # 1 | 2 | 16
+# rom =  # a file
+
+[machines.sinclair-zx80.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
+
+[machines.sinclair-zx80.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
+paste_delay_ms = 200
+
+[machines.sinclair-zx80.keys]
+# Nothing here: [keys] applies. A line here overrides it for this machine.
+
 [machines.sinclair-zx81]
+display = "beam"  # beam | memory
 fast_tape_load = false
 ram_kb = "1"  # 1 | 2 | 16 | 32 | 48 | 56
 rom = "machines/sinclair/roms/zx81/zx81.rom"

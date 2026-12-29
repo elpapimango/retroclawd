@@ -130,14 +130,44 @@ struct InstanceRecord {
     #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     breakpoints: Vec<u64>,
     /// Drive A and drive B.
-    disk_attached: [bool; 2],
-    disk_image_id: [Option<String>; 2],
+    disk_attached: [bool; DRIVES],
+    disk_image_id: [Option<String>; DRIVES],
+    /// The drive's disk is in the interface of `disk_interface` (or the like), not in the +3.
+    on_interface: [bool; DRIVES],
     /// The `[ ] ~ | \ { }` keys, typed as the ROM's extended-mode sequence.
     extended: extended::ExtendedKeys,
     /// Key events that arrived while an extended-mode key was being typed, in order.
     pending_keys: std::collections::VecDeque<(String, bool)>,
     /// T-states before the next waiting event may play: each is held for a keyboard scan or two, like a typed key.
     key_wait: u32,
+    /// Where the ZX Printer's paper goes when the machine ends.
+    printer_file: Option<std::path::PathBuf>,
+    /// The option `snapshot_file`: which snapshot of a +D disk image to load.
+    snapshot_file: Option<String>,
+}
+
+/// Writes what the ZX Printer printed, if anything, as a black and white picture.
+fn write_printout(record: &InstanceRecord) -> Result<(), String> {
+    let (Some(path), Some(paper)) = (&record.printer_file, record.machine.printed()) else {
+        return Ok(());
+    };
+    if paper.is_empty() {
+        return Ok(());
+    }
+    let width = zx_spectrum::PRINTER_WIDTH;
+    let write = || -> Result<(), Box<dyn std::error::Error>> {
+        let file = std::io::BufWriter::new(std::fs::File::create(path)?);
+        let mut encoder = png::Encoder::new(file, width as u32, (paper.len() / width) as u32);
+        encoder.set_color(png::ColorType::Grayscale);
+        encoder.set_depth(png::BitDepth::Eight);
+        let dots: Vec<u8> = paper
+            .iter()
+            .map(|&d| if d == 0 { 255 } else { 0 })
+            .collect();
+        encoder.write_header()?.write_image_data(&dots)?;
+        Ok(())
+    };
+    write().map_err(|e| format!("zx_printer \"{}\": {e}", path.display()))
 }
 
 impl AdapterState {
@@ -204,6 +234,29 @@ fn machine_profile(kind: SpectrumKind) -> MachineProfile {
         // the ROM takes a key pressed again within 5 frames of its release for the same press
         typing_ms: Some(120),
     }
+}
+
+/// A device's ROM file, `rom_name` as an option and `--rom-name` on the command line.
+fn rom_option(key: &str, description: &str) -> MachineOptionInfo {
+    MachineOptionInfo {
+        key: key.to_string(),
+        flag: key.replace('_', "-"),
+        short: None,
+        kind: MachineOptionKind::File,
+        default: None,
+        required: false,
+        description: description.to_string(),
+    }
+}
+
+/// The ROM of a device that an option asked for.
+fn device_rom(roms: &[BinaryBlob], option: &str, key: &str) -> Result<Vec<u8>, String> {
+    blob(roms, key).map(<[u8]>::to_vec).ok_or_else(|| {
+        format!(
+            "{option} needs the ROM option {key} (--{}, or --firmware auto)",
+            key.replace('_', "-")
+        )
+    })
 }
 
 fn zx_spectrum_options(kind: SpectrumKind) -> Vec<MachineOptionInfo> {
@@ -274,30 +327,149 @@ fn zx_spectrum_options(kind: SpectrumKind) -> Vec<MachineOptionInfo> {
         },
     ];
 
-    if matches!(kind, SpectrumKind::Spectrum128 | SpectrumKind::Spectrum2A3) {
+    options.push(MachineOptionInfo {
+        key: "ay_stereo".to_string(),
+        flag: "ay-stereo".to_string(),
+        short: None,
+        kind: MachineOptionKind::Enum {
+            choices: vec!["mono".to_string(), "abc".to_string(), "acb".to_string()],
+        },
+        default: Some(DebugValue::Text("mono".to_string())),
+        required: false,
+        description: "Where the AY channels sit: mono, abc (A left, B centre, C right) or acb (A left, C centre, B right); \
+            on a 48K, for the AY of ay_box"
+            .to_string(),
+    });
+    if kind == SpectrumKind::Spectrum48 {
         options.push(MachineOptionInfo {
-            key: "ay_stereo".to_string(),
-            flag: "ay-stereo".to_string(),
+            key: "ay_box".to_string(),
+            flag: "ay-box".to_string(),
             short: None,
             kind: MachineOptionKind::Enum {
-                choices: vec!["mono".to_string(), "abc".to_string(), "acb".to_string()],
+                choices: vec!["none".to_string(), "melodik".to_string(), "fuller".to_string()],
             },
-            default: Some(DebugValue::Text("mono".to_string())),
+            default: Some(DebugValue::Text("none".to_string())),
             required: false,
-            description: "Where the AY channels sit: mono, abc (A left, B centre, C right) or acb (A left, C centre, B right)"
+            description: "An add-on with an AY-3-8910: melodik (the 128K's ports) or fuller (the Fuller Audio Box, ports \
+                0x3F and 0x5F; its joystick is joystick = fuller)"
                 .to_string(),
         });
     }
+    options.push(MachineOptionInfo {
+        key: "disk_interface".to_string(),
+        flag: "disk-interface".to_string(),
+        short: None,
+        kind: MachineOptionKind::Enum {
+            choices: std::iter::once("none".to_string())
+                .chain(zx_spectrum::DiskInterface::ALL.iter().map(|(name, _)| (*name).to_string()))
+                .collect(),
+        },
+        default: Some(DebugValue::Text("none".to_string())),
+        required: false,
+        description: "A disk interface on the expansion connector (needs rom_disk_interface): beta128 (TR-DOS, .trd/.scl), \
+            plusd or disciple (.mgt/.img), opus (.opd/.opu), didaktik (.d40/.d80)"
+            .to_string(),
+    });
+    options.push(rom_option(
+        "rom_disk_interface",
+        "The disk interface's ROM (16 KB for beta128 and didaktik, 8 KB for the others)",
+    ));
+    options.push(MachineOptionInfo {
+        key: "interface1".to_string(),
+        flag: "interface1".to_string(),
+        short: None,
+        kind: MachineOptionKind::Bool,
+        default: Some(DebugValue::Bool(false)),
+        required: false,
+        description: "Fit a ZX Interface 1 with eight Microdrives (needs rom_interface1; cartridges are .mdr files, an empty \
+                      file is a blank one)"
+            .to_string(),
+    });
+    options.push(rom_option("rom_interface1", "The Interface 1's 8 KB ROM"));
+    let choice = |key: &str, values: &[&str], description: &str| MachineOptionInfo {
+        key: key.to_string(),
+        flag: key.replace('_', "-"),
+        short: None,
+        kind: MachineOptionKind::Enum {
+            choices: values.iter().map(|v| (*v).to_string()).collect(),
+        },
+        default: Some(DebugValue::Text("none".to_string())),
+        required: false,
+        description: description.to_string(),
+    };
+    options.push(choice(
+        "multiface",
+        &["none", "1", "128", "3"],
+        "A Romantic Robot Multiface (needs rom_multiface): 1 for the 48K, 128 for the 48K and 128K, 3 for the +2A and +3. The \
+         key InterfaceButton presses its button",
+    ));
+    options.push(rom_option("rom_multiface", "The Multiface's 8 KB ROM"));
+    options.push(choice(
+        "div_interface",
+        &["none", "divide", "divmmc"],
+        "A DivIDE with the drive ide_image or a DivMMC with the card mmc_image (needs rom_div, an ESXDOS ROM). The key \
+         InterfaceButton presses its button",
+    ));
+    options.push(rom_option("rom_div", "The DivIDE's or DivMMC's 8 KB ROM"));
+    options.push(MachineOptionInfo {
+        key: "zx_printer".to_string(),
+        flag: "zx-printer".to_string(),
+        short: None,
+        kind: MachineOptionKind::Text,
+        default: None,
+        required: false,
+        description: "Fit a ZX Printer; what it printed is written to this .png file at the end"
+            .to_string(),
+    });
+    options.push(MachineOptionInfo {
+        key: "overwrite_outputs".to_string(),
+        flag: "overwrite-outputs".to_string(),
+        short: None,
+        kind: MachineOptionKind::Bool,
+        default: Some(DebugValue::Bool(false)),
+        required: false,
+        description:
+            "Let zx_printer replace a file that already exists (otherwise that is an error)"
+                .to_string(),
+    });
+    options.push(MachineOptionInfo {
+        key: "uspeech".to_string(),
+        flag: "uspeech".to_string(),
+        short: None,
+        kind: MachineOptionKind::Bool,
+        default: Some(DebugValue::Bool(false)),
+        required: false,
+        description: "Fit a Currah uSpeech speech synthesiser (needs rom_uspeech and rom_sp0256)"
+            .to_string(),
+    });
+    options.push(rom_option("rom_uspeech", "The Currah uSpeech's 2 KB ROM"));
+    options.push(rom_option(
+        "rom_sp0256",
+        "The 2 KB ROM inside the uSpeech's SP0256-AL2 speech chip",
+    ));
     options.push(MachineOptionInfo {
         key: "dac".to_string(),
         flag: "dac".to_string(),
         short: None,
         kind: MachineOptionKind::Enum {
-            choices: vec!["none".to_string(), "covox".to_string(), "specdrum".to_string()],
+            choices: DAC_BOARDS.iter().map(|(name, _)| (*name).to_string()).collect(),
         },
         default: Some(DebugValue::Text("none".to_string())),
         required: false,
-        description: "An 8-bit DAC peripheral mixed into the sound: covox (port 0xFB) or specdrum (port 0xDF)"
+        description: "An 8-bit DAC board mixed into the sound: covox (port 0xFB), specdrum (0xDF), gs-covox (0xB3), \
+            stereo-covox (0x0F/0x4F), profi-covox (0x3F/0x5F), soundrive1 (0x1F 0x0F 0x4F 0x5F) or soundrive2 (0xF1 0xF3 \
+            0xF9 0xFB); a stereo board needs ay_stereo to be heard in stereo"
+            .to_string(),
+    });
+    options.push(MachineOptionInfo {
+        key: "snapshot_file".to_string(),
+        flag: "snapshot-file".to_string(),
+        short: None,
+        kind: MachineOptionKind::Text,
+        default: None,
+        required: false,
+        description: "With a +D or DISCiPLE disk image (.mgt/.img) as the snapshot: the name of the snapshot file on it (the \
+            first one if not given)"
             .to_string(),
     });
     options.push(MachineOptionInfo {
@@ -307,7 +479,7 @@ fn zx_spectrum_options(kind: SpectrumKind) -> Vec<MachineOptionInfo> {
         kind: MachineOptionKind::Bool,
         default: Some(DebugValue::Bool(false)),
         required: false,
-        description: "Record an RZX input recording from the first instruction; save it with a snapshot save to a .rzx file"
+        description: "Record an RZX input recording from the first instruction; save it with a snapshot save to a .rzx file. The key RzxRecord starts one later"
             .to_string(),
     });
     options.push(MachineOptionInfo {
@@ -320,6 +492,18 @@ fn zx_spectrum_options(kind: SpectrumKind) -> Vec<MachineOptionInfo> {
         description:
             "Fit ULAplus: a 64-colour palette on ports 0xBF3B and 0xFF3B that a program switches on"
                 .to_string(),
+    });
+
+    options.push(MachineOptionInfo {
+        key: "timex_video".to_string(),
+        flag: "timex-video".to_string(),
+        short: None,
+        kind: MachineOptionKind::Bool,
+        default: Some(DebugValue::Bool(false)),
+        required: false,
+        description: "Add the Timex screen modes on port 0xFF: second screen, 8x1 colour cells and 512x192; with \
+            ulaplus its mode group sets them too"
+            .to_string(),
     });
 
     if matches!(kind, SpectrumKind::Spectrum128 | SpectrumKind::Spectrum2A3) {
@@ -464,16 +648,29 @@ fn parse_speaker_type(value: &str) -> Result<SpeakerType, String> {
     }
 }
 
-fn parse_dac(value: &str) -> Result<Option<zx_spectrum::dac::DacKind>, String> {
+const DAC_BOARDS: [(&str, Option<zx_spectrum::dac::DacKind>); 8] = {
     use zx_spectrum::dac::DacKind;
-    match value {
-        "none" => Ok(None),
-        "covox" => Ok(Some(DacKind::Covox)),
-        "specdrum" => Ok(Some(DacKind::SpecDrum)),
-        other => Err(format!(
-            "unsupported dac \"{other}\" (none, covox or specdrum)"
-        )),
-    }
+    [
+        ("none", None),
+        ("covox", Some(DacKind::Covox)),
+        ("specdrum", Some(DacKind::SpecDrum)),
+        ("gs-covox", Some(DacKind::GsCovox)),
+        ("stereo-covox", Some(DacKind::StereoCovox)),
+        ("profi-covox", Some(DacKind::ProfiCovox)),
+        ("soundrive1", Some(DacKind::Soundrive1)),
+        ("soundrive2", Some(DacKind::Soundrive2)),
+    ]
+};
+
+fn parse_dac(value: &str) -> Result<Option<zx_spectrum::dac::DacKind>, String> {
+    DAC_BOARDS
+        .iter()
+        .find(|(name, _)| *name == value)
+        .map(|(_, kind)| *kind)
+        .ok_or_else(|| {
+            let names: Vec<&str> = DAC_BOARDS.iter().map(|(name, _)| *name).collect();
+            format!("unsupported dac \"{value}\" ({})", names.join(", "))
+        })
 }
 
 fn parse_ay_stereo(value: &str) -> Result<AyStereo, String> {
@@ -544,19 +741,91 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     if let Some(kind) = option_text(&req.options, "dac")? {
         machine.set_dac(parse_dac(&kind)?);
     }
+    match option_text(&req.options, "ay_box")?.as_deref() {
+        None | Some("none") => {}
+        Some("melodik") => machine.fit_ay_box(zx_spectrum::AyBox::Melodik),
+        Some("fuller") => machine.fit_ay_box(zx_spectrum::AyBox::Fuller),
+        Some(other) => return Err(format!("unsupported ay_box \"{other}\"")),
+    }
+    if let Some(name) = option_text(&req.options, "disk_interface")?.filter(|n| n != "none") {
+        let (_, kind) = zx_spectrum::DiskInterface::ALL
+            .into_iter()
+            .find(|(candidate, _)| *candidate == name)
+            .ok_or_else(|| format!("unsupported disk_interface \"{name}\""))?;
+        machine.fit_disk_interface(
+            kind,
+            device_rom(&req.roms, "disk_interface", "rom_disk_interface")?,
+        )?;
+    }
+    if option_bool(&req.options, "interface1")?.unwrap_or(false) {
+        machine.fit_interface1(device_rom(&req.roms, "interface1", "rom_interface1")?)?;
+    }
+    if let Some(name) = option_text(&req.options, "multiface")?.filter(|n| n != "none") {
+        let (_, kind) = zx_spectrum::MultifaceKind::ALL
+            .into_iter()
+            .find(|(candidate, _)| *candidate == name)
+            .ok_or_else(|| format!("unsupported multiface \"{name}\""))?;
+        machine.fit_multiface(kind, device_rom(&req.roms, "multiface", "rom_multiface")?)?;
+    }
+    let printer_file = option_text(&req.options, "zx_printer")?
+        .filter(|p| !p.is_empty())
+        .map(std::path::PathBuf::from);
+    if let Some(path) = &printer_file {
+        if path.exists() && !option_bool(&req.options, "overwrite_outputs")?.unwrap_or(false) {
+            return Err(format!(
+                "zx_printer \"{}\": the file exists (--overwrite-outputs replaces it)",
+                path.display()
+            ));
+        }
+        machine.fit_zx_printer();
+    }
+    if option_bool(&req.options, "uspeech")?.unwrap_or(false) {
+        machine.fit_uspeech(
+            device_rom(&req.roms, "uspeech", "rom_uspeech")?,
+            device_rom(&req.roms, "uspeech", "rom_sp0256")?,
+        )?;
+    }
     if option_bool(&req.options, "rzx_record")?.unwrap_or(false) {
         machine.arm_rzx_recording();
     }
     if let Some(enabled) = option_bool(&req.options, "ulaplus")? {
         machine.set_ulaplus(enabled);
     }
+    if let Some(enabled) = option_bool(&req.options, "timex_video")? {
+        machine.set_timex_video(enabled);
+    }
 
     let read_only = option_bool(&req.options, "storage_read_only")?.unwrap_or(false);
-    if let Some(path) = option_text(&req.options, "ide_image")?.filter(|p| !p.is_empty()) {
-        machine.attach_ide(open_image("ide_image", &path, read_only)?);
+    let image = |key: &str| -> Result<Option<Box<dyn zx_spectrum::storage::BlockStore>>, String> {
+        option_text(&req.options, key)?
+            .filter(|p| !p.is_empty())
+            .map(|path| open_image(key, &path, read_only))
+            .transpose()
+    };
+    let mut ide = image("ide_image")?;
+    let mut mmc = image("mmc_image")?;
+    match option_text(&req.options, "div_interface")?.as_deref() {
+        None | Some("none") => {}
+        Some(name @ ("divide" | "divmmc")) => {
+            let is_mmc = name == "divmmc";
+            let (store, key) = if is_mmc {
+                (mmc.take(), "mmc_image")
+            } else {
+                (ide.take(), "ide_image")
+            };
+            machine.fit_div(
+                is_mmc,
+                device_rom(&req.roms, "div_interface", "rom_div")?,
+                store.ok_or_else(|| format!("div_interface {name} needs {key}"))?,
+            )?;
+        }
+        Some(other) => return Err(format!("unsupported div_interface \"{other}\"")),
     }
-    if let Some(path) = option_text(&req.options, "mmc_image")?.filter(|p| !p.is_empty()) {
-        machine.attach_mmc(open_image("mmc_image", &path, read_only)?);
+    if let Some(store) = ide {
+        machine.attach_ide(store);
+    }
+    if let Some(store) = mmc {
+        machine.attach_mmc(store);
     }
 
     let audio_channels = machine.audio_channels();
@@ -572,11 +841,14 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
             region: region_name(region).to_string(),
             paused: false,
             breakpoints: Vec::new(),
-            disk_attached: [false; 2],
-            disk_image_id: [None, None],
+            disk_attached: [false; DRIVES],
+            disk_image_id: Default::default(),
+            on_interface: [false; DRIVES],
             extended: extended::ExtendedKeys::default(),
             pending_keys: std::collections::VecDeque::new(),
             key_wait: 0,
+            printer_file,
+            snapshot_file: option_text(&req.options, "snapshot_file")?.filter(|n| !n.is_empty()),
         },
     );
 
@@ -648,10 +920,23 @@ fn load_snapshot_bytes(
             let snapshot = szx_snapshot::parse(bytes).map_err(|e| e.to_string())?;
             record.machine.load_szx_snapshot(snapshot)
         }
+        "sp" => {
+            let snapshot = zx_spectrum::snapshot_files::parse_sp(bytes)?;
+            record.machine.load_snapshot(snapshot)
+        }
+        // A +D or DISCiPLE disk with a snapshot file on it.
+        "mgt" | "img" => {
+            let snapshot = zx_spectrum::snapshot_files::parse_mgt(
+                bytes,
+                extension,
+                record.snapshot_file.as_deref(),
+            )?;
+            record.machine.load_snapshot(snapshot)
+        }
         // An input recording to replay, not a snapshot: it loads its own snapshot first.
         "rzx" => record.machine.start_rzx(bytes),
         other => Err(format!(
-            "unsupported snapshot extension for zx-spectrum adapter: .{other} (expected .z80, .sna, or .szx)"
+            "unsupported snapshot extension for zx-spectrum adapter: .{other} (expected .z80, .sna, .szx, .sp, .rzx, or a +D disk's .mgt or .img)"
         )),
     }
 }
@@ -693,6 +978,23 @@ fn attach_media(
         }
         MediaKind::Disk => {
             let extension = media_extension(MediaKind::Disk, name.as_deref());
+            let drive = match slot {
+                adapter_api::MediaSlot::Disk { drive } => disk_drive(drive)?,
+                _ => 0,
+            };
+            if !matches!(extension.as_str(), "dsk" | "edsk") {
+                if !record.machine.takes_media(&extension) {
+                    return Err(format!(
+                        ".{extension} needs its interface: {}",
+                        interface_hint(&extension)
+                    ));
+                }
+                record.machine.insert_media(drive, &extension, &bytes)?;
+                record.disk_attached[drive] = true;
+                record.disk_image_id[drive] = name;
+                record.on_interface[drive] = true;
+                return Ok(());
+            }
             let disk = match extension.as_str() {
                 "dsk" | "edsk" => dsk::parse(&bytes).map_err(|e| e.to_string())?,
                 other => {
@@ -701,11 +1003,8 @@ fn attach_media(
                     ));
                 }
             };
-            let drive = match slot {
-                adapter_api::MediaSlot::Disk { drive } => usize::from(drive),
-                _ => 0,
-            };
             record.machine.load_disk_in(drive, disk)?;
+            record.on_interface[drive] = false;
             record.disk_attached[drive] = true;
             record.disk_image_id[drive] = name;
             Ok(())
@@ -724,13 +1023,42 @@ fn attach_media(
     }
 }
 
-/// A drive number from the host: the +3 has the internal drive A (0) and an optional external drive B (1).
+/// Drives a host can address: eight Microdrives at most.
+const DRIVES: usize = 8;
+
+/// A drive number from the host. The +3 has drives A (0) and B (1), a fitted interface up to eight.
 fn disk_drive(drive: u8) -> Result<usize, String> {
-    if drive < 2 {
+    if usize::from(drive) < DRIVES {
         Ok(usize::from(drive))
     } else {
-        Err(format!("drive {drive} does not exist (drives 0 and 1)"))
+        Err(format!(
+            "drive {drive} does not exist (drives 0 to {})",
+            DRIVES - 1
+        ))
     }
+}
+
+/// Drives A and B always have a slot; more only with an interface that has them.
+fn has_drive(record: &InstanceRecord, drive: usize) -> Result<(), String> {
+    if drive < record.machine.interface_drives().max(2) {
+        Ok(())
+    } else {
+        Err(format!("this machine has no drive {drive}"))
+    }
+}
+
+/// The option that makes a machine take files with this extension.
+fn interface_hint(extension: &str) -> String {
+    zx_spectrum::DiskInterface::ALL
+        .iter()
+        .find(|(_, kind)| kind.extensions().contains(&extension))
+        .map_or_else(
+            || match extension {
+                "mdr" => "--interface1".to_string(),
+                _ => "no interface here takes it".to_string(),
+            },
+            |(name, _)| format!("--disk-interface {name}"),
+        )
 }
 
 fn media_snapshot(record: &InstanceRecord) -> MediaSnapshot {
@@ -747,8 +1075,12 @@ fn media_snapshot(record: &InstanceRecord) -> MediaSnapshot {
         spin_down_cycles: None,
     });
 
-    let disks = if matches!(record.kind, SpectrumKind::Spectrum2A3) {
-        (0..2)
+    let drives = match record.machine.interface_drives() {
+        0 if record.kind == SpectrumKind::Spectrum2A3 => 2,
+        drives => drives,
+    };
+    let disks = {
+        (0..drives)
             .map(|drive| DiskStatus {
                 attached: record.disk_attached[drive],
                 image_id: record.disk_image_id[drive].clone(),
@@ -759,8 +1091,6 @@ fn media_snapshot(record: &InstanceRecord) -> MediaSnapshot {
                 controller_phase: record.machine.overlay_fdc_phase(),
             })
             .collect()
-    } else {
-        Vec::new()
     };
 
     MediaSnapshot {
@@ -922,7 +1252,8 @@ fn key_names() -> Vec<adapter_api::MachineKeyInfo> {
             .map(|(name, _)| *name)
             .chain(spectrum_combo_table().iter().map(|(name, _)| *name))
             .chain(spectrum_extended_table().iter().map(|(name, _)| *name))
-            .chain(JOYSTICK_KEYS.iter().map(|(name, _)| *name)),
+            .chain(JOYSTICK_KEYS.iter().map(|(name, _)| *name))
+            .chain([BUTTON_KEY, RECORD_KEY]),
     );
     adapter_api::set_key_chars(&mut infos, SPECTRUM_CHARS);
     infos
@@ -967,6 +1298,11 @@ const SPECTRUM_CHARS: &[(&str, &str)] = &[
     ("Comma", ","),
     ("Period", "."),
 ];
+
+/// The button of the fitted interface: the Multiface's, the +D's and DISCiPLE's snapshot button, the Beta 128's magic button.
+const BUTTON_KEY: &str = "InterfaceButton";
+/// Starts an RZX recording from here; a snapshot save to a `.rzx` file ends it.
+const RECORD_KEY: &str = "RzxRecord";
 
 /// Joystick-only key names (`[pads]` and `[keys]` can bind to these): each
 /// drives the joystick the `joystick_type` option selected (Kempston, Fuller,
@@ -1154,6 +1490,21 @@ fn advance_keys(record: &mut InstanceRecord, cycles: u32) {
 }
 
 fn apply_key_now(record: &mut InstanceRecord, key: &str, pressed: bool) {
+    if adapter_api::normalize_key_name(key) == adapter_api::normalize_key_name(BUTTON_KEY) {
+        if pressed {
+            record.machine.press_button();
+        }
+        return;
+    }
+    if adapter_api::normalize_key_name(key) == adapter_api::normalize_key_name(RECORD_KEY) {
+        if pressed {
+            match record.machine.start_rzx_recording() {
+                Ok(()) => eprintln!("RZX recording started: save a snapshot as .rzx to end it"),
+                Err(error) => eprintln!("{error}"),
+            }
+        }
+        return;
+    }
     if let Some(base) = spectrum_extended_from_name(key) {
         if pressed {
             record.extended.press(&mut record.machine, base);
@@ -1353,7 +1704,11 @@ fn handle_machine_command(
             }
             adapter_api::MediaSlot::Disk { drive } => {
                 let drive = disk_drive(drive)?;
-                record.machine.eject_disk_from(drive);
+                if std::mem::take(&mut record.on_interface[drive]) {
+                    record.machine.eject_media(drive);
+                } else if drive < 2 {
+                    record.machine.eject_disk_from(drive);
+                }
                 record.disk_attached[drive] = false;
                 record.disk_image_id[drive] = None;
                 Ok(MachineResponse::Ack)
@@ -1367,7 +1722,16 @@ fn handle_machine_command(
             only_if_modified,
         } => {
             let drive = disk_drive(drive)?;
-            let image = if only_if_modified {
+            has_drive(record, drive)?;
+            let image = if record.on_interface[drive] {
+                if only_if_modified {
+                    record.machine.modified_media_image(drive)
+                } else {
+                    record.machine.media_image(drive)
+                }
+            } else if drive >= 2 {
+                None
+            } else if only_if_modified {
                 record.machine.take_modified_disk_image_of(drive)
             } else {
                 record.machine.disk_in(drive).map(dsk::Disk::to_bytes)
@@ -1375,7 +1739,13 @@ fn handle_machine_command(
             Ok(MachineResponse::DiskImage(image))
         }
         MachineCommand::MarkDiskSaved { drive } => {
-            record.machine.mark_disk_saved_in(disk_drive(drive)?);
+            let drive = disk_drive(drive)?;
+            has_drive(record, drive)?;
+            if record.on_interface[drive] {
+                record.machine.mark_media_saved(drive);
+            } else if drive < 2 {
+                record.machine.mark_disk_saved_in(drive);
+            }
             Ok(MachineResponse::Ack)
         }
         MachineCommand::ExportTape { format } => {
@@ -1651,11 +2021,12 @@ fn adapter_destroy_instance(instance: MachineInstanceHandle) -> Result<(), Strin
         let mut state = state()
             .lock()
             .map_err(|_| "adapter state mutex poisoned".to_string())?;
-        if state.instances.remove(&instance).is_some() {
-            Ok(())
-        } else {
-            Err(format!("unknown machine instance handle {instance}"))
-        }
+        let record = state
+            .instances
+            .remove(&instance)
+            .ok_or_else(|| format!("unknown machine instance handle {instance}"))?;
+        drop(state);
+        write_printout(&record)
     })
 }
 
@@ -1667,24 +2038,29 @@ fn adapter_instance_call(
 }
 
 fn adapter_step_v1(instance: MachineInstanceHandle) -> u32 {
-    if adapter_api::guard::has_crashed() {
-        // A crashed machine idles like a halted CPU; 0 would spin the host.
-        return 4;
-    }
-    adapter_api::guard::guarded("step", 4, || adapter_step_inner(instance))
+    adapter_step_frame(instance).0
 }
 
-fn adapter_step_inner(instance: MachineInstanceHandle) -> u32 {
+/// One instruction, and whether the video frame ended in it.
+fn adapter_step_frame(instance: MachineInstanceHandle) -> (u32, bool) {
+    if adapter_api::guard::has_crashed() {
+        // A crashed machine idles like a halted CPU; 0 would spin the host.
+        return (4, false);
+    }
+    adapter_api::guard::guarded("step", (4, false), || adapter_step_inner(instance))
+}
+
+fn adapter_step_inner(instance: MachineInstanceHandle) -> (u32, bool) {
     let Ok(mut state) = state().lock() else {
-        return 0;
+        return (0, false);
     };
     match state.instances.get_mut(&instance) {
         Some(record) => {
             let cycles = record.machine.step();
             advance_keys(record, cycles);
-            cycles
+            (cycles, record.machine.take_frame_end())
         }
-        None => 0,
+        None => (0, false),
     }
 }
 
@@ -1733,7 +2109,7 @@ static ADAPTER: FnAdapter = FnAdapter {
     step: adapter_step_v1,
     halted: adapter_halted,
     pc: adapter_pc_wide_v1,
-    step_frame: None,
+    step_frame: Some(adapter_step_frame),
     clone_instance: None,
 };
 

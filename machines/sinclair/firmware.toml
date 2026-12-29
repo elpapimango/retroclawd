@@ -24,6 +24,12 @@ sha1 = [
 ]
 
 [[rom]]
+machines = ["sinclair-zx80"]
+option = "rom"
+label = "ZX80 ROM"
+sha1 = ["b6769a3197c77009e0933e038c15b43cf4c98c7a"]
+
+[[rom]]
 machines = ["sinclair-zx-spectrum"]
 option = "rom"
 label = "ZX Spectrum 48K ROM"
@@ -51,4 +57,128 @@ sha1 = [
   "44e98a3dfc966f7c8725c252487a44a2c0b450d6", # plus3e_mmces3eE.rom (+3e 1.38, Spanish, ZXMMC)
   "89b6227798a88a6ad0e3b9e58db979694912ee04", # plus3e_sm8en3eE.rom (+3e 1.38, English, 8-bit IDE)
   "a5b62b647ccaec4af9989b8fd7857d5f6426ae5d", # plus3e_sm8es3eE.rom (+3e 1.38, Spanish, 8-bit IDE)
+]
+
+[[rom]]
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+option = "rom_disk_interface"
+label = "Beta 128 TR-DOS 5.03 ROM"
+when = { disk_interface = "beta128" }
+sha1 = [
+  "21695e3f2a8f796386ce66eea8a246b0ac44810c", # trdos.rom
+  "0a74bd34538a03d0e1d214b425d95c14ad10c8c4", # trdos.rom (ZEsarUX)
+]
+
+[[rom]]
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+option = "rom_disk_interface"
+label = "+D ROM"
+when = { disk_interface = "plusd" }
+sha1 = [
+  "6b841dc5797ef7eb219ad455cd1e434ca3b9d30d", # plusd.rom
+  "fd7e4557d0080a3532200ce72211eb1b185d7d0a", # plusd_g1.rom
+  "399c8c7c8335bc59849a2182c32347603fd0288a", # plusd_uni.rom
+]
+
+[[rom]]
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+option = "rom_disk_interface"
+label = "DISCiPLE ROM"
+when = { disk_interface = "disciple" }
+sha1 = [
+  "9a75ed4b293f968985be4c9aa893cd88276d1ced", # disciple.rom
+]
+
+[[rom]]
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+option = "rom_disk_interface"
+label = "Opus Discovery ROM"
+when = { disk_interface = "opus" }
+sha1 = [
+  "0eee1c503f71709fce8b7560dadc2d07d15edb80", # opus-22.rom
+  "71f1c8a8b923f7751d1ff48d30b8e18a15b92591", # opus-222.rom
+  "31999a68901392bba907cf5a15e264b6759f1a29", # opus-21.rom
+  "2975f7eb61d44e898cdd6e3196893e95637f17ff", # quickdos.rom
+]
+
+[[rom]]
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+option = "rom_disk_interface"
+label = "Didaktik D40/D80 MDOS 1 ROM"
+when = { disk_interface = "didaktik" }
+sha1 = [
+  "308c4b5daf6bb1f05c68a447129d723da423326e", # mdos10.rom
+]
+
+[[rom]]
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+option = "rom_interface1"
+label = "ZX Interface 1 ROM"
+when = { interface1 = "true" }
+sha1 = [
+  "5cfb6bca4177c45fefd571734576b55e3a127c08", # if1-2.rom
+  "4ffd9ed9c00cdc6f92ce69fdd8b618ef1203f48e", # if1-1.rom
+]
+
+[[rom]]
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+option = "rom_multiface"
+label = "Multiface 1 ROM"
+when = { multiface = "1" }
+sha1 = [
+  "ba28754a3cc31a4ca579829ed4310c313409cf5d", # mf1.rom
+]
+
+[[rom]]
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+option = "rom_multiface"
+label = "Multiface 128 ROM"
+when = { multiface = "128" }
+sha1 = [
+  "f03f4ecbcf4a654f4775d16bda0d4cc47f884379", # mf128.rom
+]
+
+[[rom]]
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+option = "rom_multiface"
+label = "Multiface 3 ROM"
+when = { multiface = "3" }
+sha1 = [
+  "5d74d2e2e5a537639da92ff120f8a6d86f474495", # mf3.rom
+]
+
+[[rom]]
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+option = "rom_div"
+label = "ESXDOS 0.8.5 for the DivIDE"
+when = { div_interface = "divide" }
+sha1 = [
+  "178bae9e9209c43282e12c09884562e4ddf07e68", # esxide085.rom
+]
+
+[[rom]]
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+option = "rom_div"
+label = "ESXDOS 0.8.5 for the DivMMC"
+when = { div_interface = "divmmc" }
+sha1 = [
+  "aa4c31dc9b08d80d0107b580d5a9216d23214776", # esxmmc085.rom
+]
+
+[[rom]]
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+option = "rom_uspeech"
+label = "Currah uSpeech ROM"
+when = { uspeech = "true" }
+sha1 = [
+  "90dbba5afbf07949df9cbdcb0a8ec0b106340422", # currah.rom
+]
+
+[[rom]]
+machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
+option = "rom_sp0256"
+label = "SP0256A-AL2 speech ROM"
+when = { uspeech = "true" }
+sha1 = [
+  "e60fcb5fa16ff3f3b69d36c7a6e955744d3feafc", # sp0256a-al2.bin
 ]

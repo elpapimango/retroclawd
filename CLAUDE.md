@@ -38,7 +38,7 @@ Layout (every directory is a workspace member crate or holds them):
 | Path | Holds |
 |---|---|
 | `shared/` | `adapter-api` (the machine protocol types and the `MachineAdapter` trait; nothing foreign-function), `ay-3-8910`, `nec765`, `wd1770`, `mc6850`, `pia-6520`, `build-info`, the `huc6280` core and `disc` (CD images: cue/bin, ISO, CHD; Mega-CD and PC Engine CD). The `machine` trait crate, the `z80`, `mos6502`, `m68k` cores and the file formats (`dsk`, `zx-tape`, `d64`, `chd`, the snapshot crates...) moved to retroclawd-core (crates.io `rc-*`, imported under the short names) |
-| `machines/sinclair` | ZX81, ZX Spectrum 48K/128K/+2/+2A/+3, snapshot formats `.z80/.sna/.szx/.p`, Sinclair keyboard |
+| `machines/sinclair` | ZX80, ZX81, ZX Spectrum 48K/128K/+2/+2A/+3 with its interfaces (disk, Microdrive, Multiface, DivIDE/DivMMC, printer, speech: `machines/sinclair/CLAUDE.md`), snapshot formats `.z80/.sna/.szx/.sp/.p/.o`, Sinclair keyboard |
 | `machines/amstrad` | CPC464/664/6128, CPC+ / GX4000, `.cpr` cartridges, SNA snapshots, i8255 |
 | `machines/commodore` | VIC-20/VIC-I; C64, C128, 1541/1570/1571/1581, VIC-II, SID, CIAs, VIA, WD1770, VDC, CBM disk formats |
 | `machines/atari` | Atari ST/STF/STFM/Mega ST/STE (`atari-st`) and the 8-bit Atari 800/XL/XE/130XE (`atari-8bit`) |

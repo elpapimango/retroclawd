@@ -1,11 +1,17 @@
 mod bus;
+mod expansion;
 pub use bus::LOG_CHIPS;
+pub use expansion::disk::DiskInterface;
+pub use expansion::multiface::MultifaceKind;
+pub use expansion::printer::WIDTH as PRINTER_WIDTH;
 pub mod dac;
 mod ide;
 mod keyboard;
 mod mmc;
+mod raster;
 mod rzx;
 mod save_state;
+pub mod snapshot_files;
 pub mod storage;
 mod tape_recorder;
 mod ulaplus;
@@ -200,6 +206,15 @@ pub struct ZxSpectrum {
     speaker_filter_state_r: f32,
     /// See `JoystickType`'s own doc comment.
     joystick_type: JoystickType,
+}
+
+/// An add-on box with an AY-3-8910 for the 48K.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AyBox {
+    /// Ports 0xFFFD and 0xBFFD, as on the 128K.
+    Melodik,
+    /// Ports 0x3F (select, read) and 0x5F (data).
+    Fuller,
 }
 
 impl ZxSpectrum {
@@ -409,14 +424,18 @@ impl ZxSpectrum {
 
     /// The frame interrupt and the per-frame counters it drives (the host's `request_interrupt`, or a replay's frame end).
     fn frame_interrupt(&mut self) {
-        self.cpu.request_interrupt();
-        self.irq_latched = true;
-        self.bus.reset_frame_tstate();
+        if !self.bus.timex_mode().interrupt_off() {
+            self.cpu.request_interrupt();
+            self.irq_latched = true;
+        }
+        self.bus
+            .start_frame((self.clock_hz() / self.frame_hz()) as u32);
 
         self.flash_counter += 1;
         if self.flash_counter >= video::FLASH_TOGGLE_FRAMES {
             self.flash_counter = 0;
             self.flash_phase = !self.flash_phase;
+            self.bus.flash_phase = self.flash_phase;
         }
     }
 
@@ -478,6 +497,140 @@ impl ZxSpectrum {
         self.bus.attach_ide(store);
     }
 
+    /// Fits a Currah uSpeech: its 2 KB ROM and the 2 KB ROM inside its SP0256-AL2.
+    pub fn fit_uspeech(&mut self, rom: Vec<u8>, speech_rom: Vec<u8>) -> Result<(), String> {
+        let device = expansion::uspeech::Uspeech::new(rom, speech_rom, self.clock_hz())?;
+        self.bus.fit(Box::new(device));
+        Ok(())
+    }
+
+    /// Fits a disk interface with its ROM.
+    pub fn fit_disk_interface(&mut self, kind: DiskInterface, rom: Vec<u8>) -> Result<(), String> {
+        let device = expansion::disk::Disk::new(kind, rom)?;
+        self.bus.fit(Box::new(device));
+        Ok(())
+    }
+
+    /// Fits an Interface 1 with its ROM and eight Microdrives.
+    pub fn fit_interface1(&mut self, rom: Vec<u8>) -> Result<(), String> {
+        let device = expansion::interface1::Interface1::new(rom)?;
+        self.bus.fit(Box::new(device));
+        Ok(())
+    }
+
+    /// Fits a Multiface with its ROM.
+    pub fn fit_multiface(&mut self, kind: MultifaceKind, rom: Vec<u8>) -> Result<(), String> {
+        let device = expansion::multiface::Multiface::new(kind, rom)?;
+        self.bus.fit(Box::new(device));
+        Ok(())
+    }
+
+    /// Fits a DivMMC (an SD card) or a DivIDE (an IDE drive) with its ROM and the image of the card or drive.
+    pub fn fit_div(
+        &mut self,
+        mmc: bool,
+        rom: Vec<u8>,
+        store: Box<dyn storage::BlockStore>,
+    ) -> Result<(), String> {
+        let device = expansion::div::Div::new(mmc, rom, store)?;
+        self.bus.fit(Box::new(device));
+        Ok(())
+    }
+
+    /// Fits a ZX Printer (port `0xFB`).
+    pub fn fit_zx_printer(&mut self) {
+        self.bus.fit(Box::new(expansion::printer::Printer::new()));
+    }
+
+    /// What the ZX Printer has printed: 256 dots a line, a byte each, 1 for black.
+    pub fn printed(&self) -> Option<&[u8]> {
+        self.bus.expansions().iter().find_map(|d| d.paper())
+    }
+
+    /// Presses the button of the first device that has one (Multiface, +D, DISCiPLE, Beta 128); false when none has.
+    pub fn press_button(&mut self) -> bool {
+        self.bus
+            .expansions_mut()
+            .iter_mut()
+            .any(|d| d.press_button())
+    }
+
+    fn media_for(&mut self, extension: &str) -> Option<&mut dyn expansion::Media> {
+        self.bus
+            .expansions_mut()
+            .iter_mut()
+            .filter_map(|d| d.media())
+            .find(|m| m.takes(extension))
+    }
+
+    /// Whether a fitted interface takes files with this extension (lower case).
+    pub fn takes_media(&mut self, extension: &str) -> bool {
+        self.media_for(extension).is_some()
+    }
+
+    /// Inserts a disk or cartridge into the fitted interface that takes its extension.
+    pub fn insert_media(
+        &mut self,
+        drive: usize,
+        extension: &str,
+        bytes: &[u8],
+    ) -> Result<(), String> {
+        let Some(media) = self.media_for(extension) else {
+            return Err(format!("no fitted interface takes a .{extension} file"));
+        };
+        if drive >= media.drives() {
+            return Err(format!("the interface has no drive {}", drive + 1));
+        }
+        media.insert(drive, extension, bytes)
+    }
+
+    /// The first fitted interface with drives.
+    fn media(&mut self) -> Option<&mut dyn expansion::Media> {
+        self.bus.expansions_mut().iter_mut().find_map(|d| d.media())
+    }
+
+    fn media_ref(&self) -> Option<&dyn expansion::Media> {
+        self.bus.expansions().iter().find_map(|d| d.media_ref())
+    }
+
+    /// How many drives the fitted interface has (0 without one).
+    pub fn interface_drives(&self) -> usize {
+        self.media_ref().map_or(0, |m| m.drives())
+    }
+
+    pub fn eject_media(&mut self, drive: usize) {
+        if let Some(media) = self.media() {
+            media.eject(drive);
+        }
+    }
+
+    /// The medium in a drive of the fitted interface, as a file of the kind it was inserted from.
+    pub fn media_image(&self, drive: usize) -> Option<Vec<u8>> {
+        self.media_ref()?.image(drive)
+    }
+
+    /// The same, only when the machine has written to it since it was inserted or saved.
+    pub fn modified_media_image(&self, drive: usize) -> Option<Vec<u8>> {
+        let media = self.media_ref()?;
+        if media.modified(drive) {
+            media.image(drive)
+        } else {
+            None
+        }
+    }
+
+    pub fn mark_media_saved(&mut self, drive: usize) {
+        if let Some(media) = self.media() {
+            media.mark_saved(drive);
+        }
+    }
+
+    /// Fits an AY-3-8910 to a 48K (a machine that has one keeps it): `Melodik` at the 128K's ports, `Fuller` at the
+    /// Fuller Audio Box's.
+    pub fn fit_ay_box(&mut self, kind: AyBox) {
+        self.bus.fit_ay(kind == AyBox::Fuller);
+    }
+
     /// Attaches an SD/MMC card image to a ZXMMC interface (ports `$1F` select, `$3F` SPI data). The
     /// +3e ROMs with MMC support (`plus3e_mmc*`) use it.
     pub fn attach_mmc(&mut self, store: Box<dyn storage::BlockStore>) {
@@ -488,6 +641,17 @@ impl ZxSpectrum {
     /// model; the palette is off until the program writes the mode register.
     pub fn set_ulaplus(&mut self, enabled: bool) {
         self.bus.set_ulaplus(enabled);
+    }
+
+    /// Whether the video frame ended in the instruction just run: said once a frame. The host's frame ends there, so
+    /// frames are exactly as long as the hardware's on average (an instruction's overshoot counts for the next one).
+    pub fn take_frame_end(&mut self) -> bool {
+        std::mem::take(&mut self.bus.frame_over)
+    }
+
+    /// Fits the Timex video chip's extra modes on port 0xFF (off by default): the second screen, hi-colour and hi-res.
+    pub fn set_timex_video(&mut self, enabled: bool) {
+        self.bus.set_timex_video(enabled);
     }
 
     /// See `JoystickType`'s own doc comment.
@@ -860,8 +1024,8 @@ impl ZxSpectrum {
             let l = self.mix_mono();
             return (l, l);
         }
-        let beeper = if self.bus.speaker_level() { 0.3 } else { 0.0 } + self.bus.dac_output();
-        let (mut left, mut right) = (0.0f32, 0.0f32);
+        let beeper = if self.bus.speaker_level() { 0.3 } else { 0.0 };
+        let (mut left, mut right) = self.bus.extra_audio();
         let layout = self.ay_stereo;
         for ay in [self.bus.ay(), self.bus.ay2()].into_iter().flatten() {
             let [a, b, c] = ay.channel_levels();
@@ -896,7 +1060,8 @@ impl ZxSpectrum {
         // not a hardware fact" stance this function's own doc comment
         // already takes for the single-AY case.
         let ay2 = self.bus.ay2().map(|ay| ay.output() * 0.5).unwrap_or(0.0);
-        let raw = (beeper + ay + ay2 + self.bus.dac_output()).clamp(-1.0, 1.0);
+        let (left, right) = self.bus.extra_audio();
+        let raw = (beeper + ay + ay2 + (left + right) / 2.0).clamp(-1.0, 1.0);
 
         let Some(cutoff_hz) = self.speaker_type.cutoff_hz() else {
             return raw;
@@ -1453,6 +1618,8 @@ impl ZxSpectrum {
         }
         self.flash_counter = state.flash_counter;
         self.flash_phase = state.flash_phase;
+        self.bus.flash_phase = state.flash_phase;
+        self.bus.clear_raster();
         self.audio_cycle_accumulator = state.audio_cycle_accumulator;
         self.ay_cycle_debt = state.ay_cycle_debt;
         self.fast_tape_load = state.fast_tape_load;
@@ -1520,7 +1687,8 @@ impl Machine for ZxSpectrum {
         let r_before = self.cpu.r;
         let acks_before = self.bus.interrupt_acks();
         self.bus.tape_clock = self.total_tstates;
-        let cycles = if trapped {
+        let frame_start = self.bus.frame_tstate_raw();
+        let mut cycles = if trapped {
             // Near-zero: the entire point is collapsing what would be
             // thousands of real T-states of bit-banging into effectively
             // nothing, same as Fuse's own "instantly loads tape files"
@@ -1530,6 +1698,26 @@ impl Machine for ZxSpectrum {
             self.cpu.step(&mut self.bus) as u32
         };
 
+        if !self.bus.expansions().is_empty() {
+            // A device that held the CPU has already moved its own time on; the others see the wait too.
+            let held: u32 = self
+                .bus
+                .expansions_mut()
+                .iter_mut()
+                .map(|device| {
+                    let own = device.take_stall();
+                    device.tick(cycles);
+                    own
+                })
+                .sum();
+            cycles += held;
+            for device in self.bus.expansions_mut() {
+                if device.take_nmi() {
+                    self.cpu.request_nmi();
+                }
+            }
+        }
+        self.bus.end_instruction(frame_start, cycles);
         self.total_tstates += u64::from(cycles);
         let acknowledged = self.bus.interrupt_acks() != acks_before;
         if acknowledged {
@@ -1628,11 +1816,7 @@ impl Machine for ZxSpectrum {
     }
 
     fn render_frame(&self) -> Option<(u32, u32, Vec<u8>)> {
-        Some(video::render_frame(
-            &self.bus,
-            self.border,
-            self.flash_phase,
-        ))
+        Some(video::render_frame(&self.bus, self.border))
     }
 
     fn drain_audio(&mut self) -> Vec<f32> {
@@ -1661,6 +1845,10 @@ impl Machine for ZxSpectrum {
             bincode::serde::encode_to_vec(self.bus.dac_level(), config)
                 .expect("an Option<u8> encodes"),
         );
+        bytes.extend(
+            bincode::serde::encode_to_vec(self.bus.state_parts(), config)
+                .expect("Parts has no types bincode can fail to encode"),
+        );
         bytes
     }
 
@@ -1683,8 +1871,16 @@ impl Machine for ZxSpectrum {
         let dac_level = if rest.is_empty() {
             None
         } else {
-            bincode::serde::decode_from_slice::<Option<u8>, _>(rest, config)
-                .map_err(|e| format!("failed to decode the DAC state: {e}"))?
+            let (level, n) = bincode::serde::decode_from_slice::<Option<u8>, _>(rest, config)
+                .map_err(|e| format!("failed to decode the DAC state: {e}"))?;
+            rest = &rest[n..];
+            level
+        };
+        let parts = if rest.is_empty() {
+            save_state::Parts::default()
+        } else {
+            bincode::serde::decode_from_slice::<save_state::Parts, _>(rest, config)
+                .map_err(|e| format!("failed to decode the state's extra parts: {e}"))?
                 .0
         };
         self.load_state(state)?;
@@ -1692,6 +1888,7 @@ impl Machine for ZxSpectrum {
             self.bus.set_dac_level(level);
         }
         self.bus.restore_storage_state(storage)?;
+        self.bus.restore_state_parts(&parts)?;
         self.rzx_restart();
         Ok(())
     }
@@ -3252,5 +3449,113 @@ mod tape_save_tests {
         let back = zx_tape::parse_tzx(&tzx).unwrap();
         // The writer may add a 1 T-state pulse where a level has to be flipped.
         assert!(back.total_cycles().abs_diff(tape.total_cycles()) <= tape.event_count() as u64);
+    }
+}
+
+#[cfg(test)]
+mod device_state_tests {
+    use super::*;
+
+    const DEVICES: usize = 15;
+
+    /// A 48K with device `n` fitted and a medium in it, and a program at 0x8000 that reads and writes every port in turn
+    /// (sixteen low bytes apart, so that data ports see several bytes running) with changing values.
+    fn machine(n: usize) -> ZxSpectrum {
+        // Every ROM is NOPs with a RET at the end of each 256 bytes: whatever a device pages in, the program goes on.
+        let rom = |size: usize| -> Vec<u8> {
+            (0..size)
+                .map(|a| if a & 0xFF == 0xFF { 0xC9 } else { 0 })
+                .collect()
+        };
+        let mut m = ZxSpectrum::new(rom(0x4000), Region::Pal, Model::Spectrum48);
+        match n {
+            0..5 => {
+                let (_, kind) = DiskInterface::ALL[n];
+                m.fit_disk_interface(kind, rom(kind.rom_size())).unwrap();
+                let (extension, size) = match kind {
+                    DiskInterface::Beta128 => ("trd", 655_360),
+                    DiskInterface::PlusD | DiskInterface::Disciple => ("mgt", 819_200),
+                    DiskInterface::Opus => ("opd", 184_320),
+                    DiskInterface::Didaktik => ("d80", 737_280),
+                };
+                let image: Vec<u8> = (0..size).map(|i| (i / 256) as u8 ^ i as u8).collect();
+                m.insert_media(0, extension, &image).unwrap();
+            }
+            5 => {
+                m.fit_interface1(rom(8192)).unwrap();
+                let mut cartridge = vec![0x5Au8; 137_923];
+                cartridge[137_922] = 0;
+                m.insert_media(0, "mdr", &cartridge).unwrap();
+            }
+            6 => m.fit_multiface(MultifaceKind::One, rom(8192)).unwrap(),
+            7 => m.fit_multiface(MultifaceKind::M128, rom(8192)).unwrap(),
+            8 | 9 => {
+                let store = storage::MemStore::new(vec![0x3C; 1 << 20], false);
+                m.fit_div(n == 8, rom(8192), Box::new(store)).unwrap();
+            }
+            10 => m.fit_zx_printer(),
+            11 => m.fit_uspeech(rom(2048), rom(2048)).unwrap(),
+            12 => m.fit_ay_box(AyBox::Fuller),
+            13 => m.set_dac(Some(dac::DacKind::StereoCovox)),
+            _ => m.set_ulaplus(true),
+        }
+        m.load(
+            0x8000,
+            &[
+                0xF3, 0x31, 0x00, 0xF0, // DI; LD SP,F000
+                0x1E, 0x10, // LD E,16
+                0xED, 0x78, // loop: IN A,(C)
+                0x82, 0x57, // ADD A,D; LD D,A
+                0xED, 0x79, // OUT (C),A
+                0x04, 0x1D, // INC B; DEC E
+                0x20, 0xF6, // JR NZ,loop
+                0x0C, // INC C
+                0x18, 0xF1, // JR to LD E,16
+            ],
+        );
+        m.set_pc(0x8000);
+        m
+    }
+
+    /// Runs `count` instructions. A paged-in ROM or a device's NMI may take the program away: it is put back.
+    fn run(m: &mut ZxSpectrum, count: usize) {
+        for i in 0..count {
+            m.step();
+            if i % 5000 == 4999 {
+                m.press_button();
+            }
+            if m.pc() < 0x4000 && i % 50 == 0 {
+                m.set_pc(0x8000);
+            }
+        }
+    }
+
+    #[test]
+    fn a_state_resumes_every_expansion_exactly() {
+        for n in 0..DEVICES {
+            let mut a = machine(n);
+            run(&mut a, 60_000);
+            let state = Machine::save_state(&a);
+            let mut b = machine(n);
+            assert!(
+                Machine::save_state(&b) != state,
+                "device {n}: the program did nothing"
+            );
+            Machine::load_state(&mut b, &state).unwrap();
+            assert!(
+                Machine::save_state(&b) == state,
+                "device {n}: not the same after loading"
+            );
+            run(&mut a, 60_000);
+            run(&mut b, 60_000);
+            assert!(
+                Machine::save_state(&a) == Machine::save_state(&b),
+                "device {n}: it went another way"
+            );
+            assert!(
+                a.media_image(0) == b.media_image(0),
+                "device {n}: the medium differs"
+            );
+        }
     }
 }

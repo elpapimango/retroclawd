@@ -68,9 +68,23 @@ pub struct Ide {
     eight_bit: bool,
     cur_heads: u32,
     cur_spt: u32,
+    /// The interface latches the other half of each word, so every byte is seen whatever the drive's mode; configuration.
+    byte_latch: bool,
 }
 
 impl Ide {
+    /// A drive behind an interface that splits each word in two bytes, the low one first (DivIDE).
+    pub fn with_byte_latch(store: Box<dyn BlockStore>) -> Self {
+        Self {
+            byte_latch: true,
+            ..Self::new(store)
+        }
+    }
+
+    fn moves_bytes(&self) -> bool {
+        self.eight_bit || self.byte_latch
+    }
+
     pub fn new(store: Box<dyn BlockStore>) -> Self {
         let mut d = Self {
             store,
@@ -88,6 +102,7 @@ impl Ide {
             eight_bit: false,
             cur_heads: HEADS,
             cur_spt: SPT,
+            byte_latch: false,
         };
         d.reset();
         d
@@ -114,7 +129,11 @@ impl Ide {
 
     /// Puts the registers and the sector buffer back. A buffer of the wrong size or a position past it is refused.
     pub fn restore_state(&mut self, s: IdeState) -> Result<(), String> {
-        if s.buf.len() != SECTOR || s.pos > SECTOR {
+        if s.buf.len() != SECTOR
+            || s.pos > SECTOR
+            || (s.phase != Phase::Idle
+                && s.pos > SECTOR - 2 + usize::from(s.eight_bit || self.byte_latch))
+        {
             return Err("IDE state: bad sector buffer".into());
         }
         self.features = s.features;
@@ -400,7 +419,7 @@ impl Ide {
         };
         let value = self.buf[self.pos];
         // 16-bit mode on an 8-bit interface: only the low byte of each word is seen (fact I1).
-        self.pos += if self.eight_bit { 1 } else { 2 };
+        self.pos += if self.moves_bytes() { 1 } else { 2 };
         if self.pos >= SECTOR {
             if sectors {
                 self.count = self.count.wrapping_sub(1);
@@ -419,7 +438,7 @@ impl Ide {
             return;
         };
         self.buf[self.pos] = value;
-        if self.eight_bit {
+        if self.moves_bytes() {
             self.pos += 1;
         } else {
             self.buf[self.pos + 1] = 0;
