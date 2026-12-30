@@ -47,13 +47,13 @@ golden = "atari-lynx/S2-shanghai.png"
 golden_sha256 = "0d6545735e51fdccd1b203e203329c0b097c9c880ffe4c1b6dc522c1969fb8c2"
 compare = { mode = "similarity", max_mad = 0.6, reason = "a screen that stands still, the same pens and colour steps" }
 
-# The title music's C4, as Gearlynx plays it (there is no tone cartridge: the Lynx only starts encrypted loaders).
+# The title music's C4, at the time Gearlynx plays it (there is no tone cartridge: the Lynx only starts encrypted loaders).
 [[scenario]]
 id = "S4"
 kind = "audio"
-frames = 620
+frames = 660
 files = { rom = "atari/software/consoles/shanghai.lyx" }
-audio = { from_s = 9.35, to_s = 9.55, tone_hz = 262.0, tone_tolerance_pct = 0.5, min_amplitude = 0.02 }
+audio = { from_s = 10.05, to_s = 10.2, tone_hz = 262.0, tone_tolerance_pct = 0.5, min_amplitude = 0.02 }
 
 [[scenario]]
 id = "S5"
@@ -66,7 +66,7 @@ files = { rom = "atari/software/consoles/shanghai.lyx" }
 [[scenario]]
 id = "S6"
 kind = "timing"
-frames = 300
+frames = 1500
 files = { rom = "atari/software/consoles/shanghai.lyx" }
 cycles_per_frame = 267120
-cycles_tolerance = 4000
+cycles_tolerance = 1000
