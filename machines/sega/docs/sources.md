@@ -54,3 +54,8 @@ the zip `316eb916907b6d2c2f1ce363b8c43d5584c16b0d`): Genesis Plus GX, PicoDrive 
 same RAM for a de-interleaved copy (`scenarios/smd2md.py`, validated by the ROM header checksum); clownmdemu needs the
 de-interleaved ROM. Genesis Plus GX is deterministic (two runs, equal RAM). Genesis Plus GX reports 59.922743 fps NTSC, PicoDrive 60.
 `bios_MD.bin` (RomM firmware 168, 2048 bytes, SHA-1 `3f50b76b0529db7f79c396b5e808cc0786ffc311`) is in `software/oracles/system/`.
+
+## YM2413 (2026-12-30)
+
+`shared/crates/chips/ym2413`: the chip's arithmetic follows ymfm (Aaron Giles, BSD 3-Clause; the licence is beside the crate) and its instruments are
+the free patches of David Viens and Hubert Lamontagne from there. Checked against Nuked OPLL inside Genesis Plus GX, as a black box.

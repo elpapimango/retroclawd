@@ -111,6 +111,7 @@ members = [
   "machines/sega/crates/adapters/sega-adapter",
   "machines/sega/crates/adapters/sms-adapter",
   "shared/crates/chips/ym2151",
+  "shared/crates/chips/ym2413",
   "machines/sharp/crates/chips/msm6258",
   "machines/sharp/crates/chips/hd63450",
   "machines/sharp/crates/chips/upd72065",

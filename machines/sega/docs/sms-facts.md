@@ -133,4 +133,14 @@ Machine ids `sega-sg-1000` (short names `sg1000`, `sg`) and `sega-sc-3000` (`sc3
 
 ## Open
 
-- `[?]` When in a line the picture is taken; wait states on mapper access; YM2413 FM unit; the Sports Pad (trackball); the export paddle; Codemasters cartridge RAM; Korean mappers; H counter latched only on `$3F` writes.
+- `[?]` When in a line the picture is taken; wait states on mapper access; the Sports Pad (trackball); the export paddle; Codemasters cartridge RAM; Korean mappers; H counter latched only on `$3F` writes.
+
+## FM sound (2026-12-30, #136)
+
+- **F1** `[H]` The YM2413's address is written at `$F0`, its data at `$F1`. The two low bits written at `$F2` choose what is heard: 0 the PSG, 1 the FM
+  chip, 2 neither, 3 both. After power-on it is 0.
+- **F2** `[H]` `$F2` reads those bits back when the I/O chip is off (`$3E` bit 2 set): that is how a game finds the unit.
+- **F3** `[O]` The balance: `scenarios/sms/fm_probe.asm` in Genesis Plus GX 1.7.4 with its Nuked OPLL. Against it `fm_compare.py` gives the 15
+  instruments and 5 drums at the PSG's own ratio within 1 dB (the hi-hat 2.3 dB louder), spectra 0.93 to 1.00 alike.
+- **F4** `[O]` When a carrier starts, its modulator's wave starts with it; a modulator that is still fading from the last note restarts nothing
+  when it starts later. Found with the same probe: with each restarting its own, the oboe's spectrum was 0.53 alike instead of 0.99.

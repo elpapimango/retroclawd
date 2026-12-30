@@ -6927,6 +6927,7 @@ dependencies = [
  "sms-vdp",
  "sn76489",
  "write-log",
+ "ym2413",
 ]
 
 [[package]]
@@ -8926,6 +8927,13 @@ checksum = "ac366ea532fa8ee6a992cec9dea525b1dc284e69702f36c2ab5fbebadc81ec86"
 
 [[package]]
 name = "ym2151"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "ym2413"
 version = "0.1.0"
 dependencies = [
  "serde",
