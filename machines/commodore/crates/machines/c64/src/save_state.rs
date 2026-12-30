@@ -217,7 +217,7 @@ pub(crate) fn decode(c64: &mut C64, bytes: &[u8]) -> Result<(), String> {
         *slot = saved;
     }
     if let (Some(saved), Some(slot)) = (user_port, &mut c64.bus.user_port) {
-        *slot = saved;
+        slot.restore(saved);
     }
     Ok(())
 }

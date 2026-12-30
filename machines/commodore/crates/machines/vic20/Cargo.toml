@@ -5,6 +5,8 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 
 [dependencies]
+rs232-line = { path = "../../chips/rs232-line" }
+cbm-printer = { path = "../cbm-printer" }
 write-log = { path = "../../../../../shared/crates/write-log", optional = true }
 machine = { package = "rc-machine", version = "0.1" }
 mos6502 = { package = "rc-mos6502", version = "0.1" }

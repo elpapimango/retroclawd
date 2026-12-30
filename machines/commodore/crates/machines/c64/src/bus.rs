@@ -2498,6 +2498,21 @@ impl C64 {
     }
 }
 
+impl rs232_line::net::Endpoint for C64 {
+    fn set_carrier(&mut self, present: bool) {
+        self.serial_set_carrier(present);
+    }
+    fn take_sent(&mut self) -> Vec<u8> {
+        self.serial_take_tx()
+    }
+    fn push(&mut self, byte: u8) {
+        self.serial_push_rx(byte);
+    }
+    fn backlog(&self) -> usize {
+        self.serial_rx_backlog()
+    }
+}
+
 impl Machine for C64 {
     fn clock_hz(&self) -> u64 {
         if self.bus.vic.is_ntsc() {

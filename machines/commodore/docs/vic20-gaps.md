@@ -609,9 +609,12 @@ VIA serial/timer fidelity, IEC/tape traffic, sound, paddles or light pen.
 
 ## Additional fidelity gaps
 
-Sub-clock VIC-I fetch phases and register delays, display flip-flop tricks,
-interlace, light-pen latching and analogue paddle conversion are not modeled.
-Per-pixel character fetches approximate the real phase schedule. The existing
-VIA shift-register model has documented limitations. Serial/printer/user-port
-peripherals are not wired. The overlay reports an interlace request, but that
-does not mean the video mode is emulated.
+The VIC-I follows the chip's own display machine since 2026-12-29 (#119): the flip-flops that `$9000` and `$9001`
+open, the matrix and glyph fetches in alternate cycles, the row and column counters, late colour and reverse
+writes, NTSC interlace, the light pen latch and the paddle registers. `scenarios/vic20/vic_probe.py DIR` builds
+twelve probes per Region, runs them in VICE 3.10 and keeps its pictures and register tables;
+`crates/machines/vic20/tests/vic_probe.rs` compares ours with them: every compared dot and byte is equal, but for
+the last 24 dots of a line, which leave the chip after the line has ended and which VICE draws with the line.
+Two differences by design: interlace is checked only by a unit test (525 lines in two fields), and the printer, the
+RS-232 interface and the paddles by programs running on the real KERNAL (`tests/peripherals.rs`), not against VICE.
+The existing VIA shift-register model has documented limitations.

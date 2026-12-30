@@ -10,7 +10,7 @@ use adapter_api::{
 };
 use adapter_api::{
     BitmapExplorerDefaults, BitmapPaletteColor, CpuFamily, CpuInfo, DebugValue, DiskStatus,
-    ExecutionMode, FnAdapter, ListProfilesRequest, ListProfilesResponse,
+    ExecutionMode, FnAdapter, HostMouseButton, ListProfilesRequest, ListProfilesResponse,
     MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability, MachineCommand,
     MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
     MachineInstanceCallResponse, MachineKeyInfo, MachineMetadata, MachineOptionInfo,
@@ -18,8 +18,9 @@ use adapter_api::{
     NamedValue, REQUIRED_MACHINE_DEBUG_CAPABILITIES, StepResult, TapeStatus,
 };
 use machine::Machine;
+use rs232_line::net::{SerialNet, Spec};
 use serde::{Deserialize, Serialize};
-use vic20::{Expansion, Roms, Standard, Timing, Vic20};
+use vic20::{Expansion, Mouse, Roms, Standard, Timing, Vic20};
 
 const COMBOS: &[(&str, &str)] = &[
     ("ArrowLeft", "CursorLeftRight"),
@@ -51,6 +52,7 @@ fn key_names() -> Vec<MachineKeyInfo> {
             .flatten()
             .copied()
             .chain(vic20::JOYSTICK_KEYS.iter().map(|&(name, _)| name))
+            .chain(vic20::PADDLE_KEYS)
             .chain(["Restore"])
             .chain(COMBOS.iter().map(|&(name, _)| name)),
     );
@@ -112,6 +114,88 @@ fn file_option(key: &str, flag: &str, description: &str) -> MachineOptionInfo {
     }
 }
 
+fn option(
+    key: &str,
+    kind: MachineOptionKind,
+    default: DebugValue,
+    description: &str,
+) -> MachineOptionInfo {
+    MachineOptionInfo {
+        key: key.to_string(),
+        flag: key.replace('_', "-"),
+        short: None,
+        kind,
+        default: Some(default),
+        required: false,
+        description: description.to_string(),
+    }
+}
+
+/// The options of what is plugged in at the control port, the user port and the serial bus.
+fn device_options() -> Vec<MachineOptionInfo> {
+    let choice = |key: &str, choices: &[&str], default: &str, description: &str| {
+        let choices = choices.iter().map(|choice| choice.to_string()).collect();
+        let default = DebugValue::Text(default.to_string());
+        option(
+            key,
+            MachineOptionKind::Enum { choices },
+            default,
+            description,
+        )
+    };
+    let switch = |key: &str, description: &str| {
+        option(
+            key,
+            MachineOptionKind::Bool,
+            DebugValue::Bool(false),
+            description,
+        )
+    };
+    vec![
+        choice(
+            "mouse",
+            &["off", "paddles", "lightpen"],
+            "off",
+            "What the host mouse drives: the pair of paddles in the control port, or a light pen \
+            whose button is the joystick's up line. The keys PaddleADec, PaddleAInc, PaddleAFire (and B) work without it",
+        ),
+        choice(
+            "serial",
+            &["off", "userport"],
+            "off",
+            "Fit an RS-232 interface to the user port: the KERNAL's device 2, whose line runs at --serial-baud",
+        ),
+        choice(
+            "serial_baud",
+            &["300", "600", "1200", "2400", "4800", "9600"],
+            "1200",
+            "Speed of the line at the user port interface; the program has to use the same",
+        ),
+        switch(
+            "serial_rts",
+            "The serial peer waits while the program has its RTS line off (hardware handshake)",
+        ),
+        option(
+            "serial_net",
+            MachineOptionKind::Text,
+            DebugValue::Text(String::new()),
+            "Connect the serial interface to a TCP peer: connect:host:port (retried \
+            while down) or listen:port (127.0.0.1 only). Without it the line is not connected and the carrier stays down",
+        ),
+        switch(
+            "printer",
+            "Connect a printer of the MPS-803 kind to the serial bus (devices 4 and 5); what it prints is written by --printer-out",
+        ),
+        choice(
+            "printer_output",
+            &["text", "picture"],
+            "text",
+            "What --printer-out writes: the text, or a picture of the paper (PBM) with the bit images, wide and \
+            reversed letters",
+        ),
+    ]
+}
+
 fn profile() -> MachineProfile {
     MachineProfile {
         machine_id: "commodore-vic20".to_string(), display_name: "Commodore VIC-20".to_string(),
@@ -141,14 +225,14 @@ fn profile() -> MachineProfile {
                 description: "Start an attached .prg: it is loaded again once BASIC is at its prompt, linked when it is a BASIC program, and RUN is typed".to_string(),
             },
             ExecutionMode::option_defaulting(
-ExecutionMode::Fast,"fast (default): instruction-batched Chips; accurate: Chips advance on each CPU bus cycle, including dummy accesses. VIC-I sub-clock effects and interlace remain unimplemented"),
+ExecutionMode::Fast,"fast (default): instruction-batched Chips; accurate: Chips advance on each CPU bus cycle, including dummy accesses."),
             MachineOptionInfo {
                 key: "ram_expansion".to_string(), flag: "ram-expansion".to_string(), short: None,
                 kind: MachineOptionKind::Enum { choices: ["none", "3k", "8k", "16k", "24k", "32k", "35k"].map(str::to_string).to_vec() },
                 default: Some(DebugValue::Text("none".to_string())), required: false,
                 description: "RAM expansion beyond the built-in 5 KiB; 32k maps BLK1/2/3/5, 35k also maps the low 3 KiB".to_string(),
             },
-        ],
+        ].into_iter().chain(device_options()).collect(),
         key_names: key_names(),
         cpus: vec![CpuInfo { id: "main".to_string(), name: "MOS 6502".to_string(),
             family: CpuFamily::Mos6502, address_space: "cpu".to_string() }],
@@ -166,6 +250,8 @@ struct Instance {
     /// rewrites the head of program memory) and, when it sits at BASIC's start, linked so that `RUN` finds it.
     auto_run: bool,
     pending_program: Option<(u16, Vec<u8>)>,
+    serial_net: Option<SerialNet>,
+    printer_picture: bool,
 }
 
 /// The KERNAL's "wait for a key" loop (`LDA $C6 / STA $CC / STA $0292 / BEQ`) in both KERNALs (901486-06 and -07): the machine
@@ -239,6 +325,9 @@ impl Instance {
         let mut expansion = Expansion::None;
         let mut true_drive = false;
         let mut auto_run = false;
+        let (mut mouse, mut printer, mut printer_picture) = (Mouse::Off, false, false);
+        let (mut serial, mut serial_baud, mut serial_rts, mut serial_net) =
+            (false, 1200, false, None);
         let mut seen = BTreeSet::new();
         for option in &request.options {
             if !seen.insert(&option.key) {
@@ -248,6 +337,44 @@ impl Instance {
                 ("execution_mode", _) => {}
                 ("true_drive", DebugValue::Bool(value)) => true_drive = *value,
                 ("run", DebugValue::Bool(value)) => auto_run = *value,
+                ("printer", DebugValue::Bool(value)) => printer = *value,
+                ("serial_rts", DebugValue::Bool(value)) => serial_rts = *value,
+                ("serial_net", DebugValue::Text(value)) => serial_net = Spec::parse(value)?,
+                ("serial_baud", DebugValue::Text(value)) => {
+                    serial_baud = value
+                        .parse()
+                        .map_err(|_| "serial_baud must be a number".to_string())?;
+                }
+                ("mouse", DebugValue::Text(value)) => {
+                    mouse = match value.as_str() {
+                        "off" => Mouse::Off,
+                        "paddles" => Mouse::Paddles,
+                        "lightpen" => Mouse::LightPen,
+                        _ => {
+                            return Err(format!(
+                                "mouse must be off, paddles or lightpen, not {value:?}"
+                            ));
+                        }
+                    }
+                }
+                ("serial", DebugValue::Text(value)) => {
+                    serial = match value.as_str() {
+                        "off" => false,
+                        "userport" => true,
+                        _ => return Err(format!("serial must be off or userport, not {value:?}")),
+                    }
+                }
+                ("printer_output", DebugValue::Text(value)) => {
+                    printer_picture = match value.as_str() {
+                        "text" => false,
+                        "picture" => true,
+                        _ => {
+                            return Err(format!(
+                                "printer_output must be text or picture, not {value:?}"
+                            ));
+                        }
+                    }
+                }
                 ("ram_expansion", DebugValue::Text(value)) => {
                     expansion = match value.as_str() {
                         "none" => Expansion::None,
@@ -300,7 +427,20 @@ impl Instance {
                 drive_rom.ok_or("VIC-20 --true-drive requires --rom-1541 (or --firmware auto)")?,
             )?;
         }
+        machine.set_mouse(mouse);
+        if printer {
+            machine.attach_printer();
+        }
+        if serial {
+            machine.attach_serial(serial_baud, serial_rts);
+        }
+        let serial_net = serial_net
+            .filter(|_| serial)
+            .map(SerialNet::start)
+            .transpose()?;
         Ok(Self {
+            serial_net,
+            printer_picture,
             machine,
             paused: false,
             breakpoints: BTreeSet::new(),
@@ -317,6 +457,9 @@ impl Instance {
         }
         let cycles = self.machine.step();
         self.inject_pending_program();
+        if let (Some(net), Some(line)) = (&mut self.serial_net, self.machine.serial_mut()) {
+            net.tick(line);
+        }
         cycles
     }
 
@@ -887,6 +1030,22 @@ impl Instance {
                 self.key(&key, pressed)?;
                 Ok(MachineResponse::Ack)
             }
+            MachineCommand::MouseMotion { dx, dy } => {
+                self.machine.mouse_motion(dx.into(), dy.into());
+                Ok(MachineResponse::Ack)
+            }
+            MachineCommand::MouseButton { button, pressed } => {
+                match button {
+                    HostMouseButton::Left => self.machine.mouse_button(false, pressed),
+                    HostMouseButton::Right => self.machine.mouse_button(true, pressed),
+                    _ => {}
+                }
+                Ok(MachineResponse::Ack)
+            }
+            MachineCommand::MouseWheel { .. } => Ok(MachineResponse::Ack),
+            MachineCommand::ExportPrinter => {
+                Ok(MachineResponse::PrinterText(self.machine.printed(self.printer_picture)))
+            }
             MachineCommand::RenderFrame => {
                 let (width, height, rgb) =
                     self.machine.render_frame().expect("VIC-I produces video");
@@ -906,7 +1065,7 @@ impl Instance {
             MachineCommand::WriteIo { .. } | MachineCommand::SetPortWatches { .. } => Err(
                 "unsupported: VIC-20 has memory-mapped I/O, not a separate port space".to_string(),
             ),
-            _ => Err("unsupported VIC-20 operation: recording, disk, cartridge, Snapshot, printer, mouse, and axis support is not implemented".to_string()),
+            _ => Err("unsupported VIC-20 operation: recording, disk, cartridge, Snapshot, and axis support is not implemented".to_string()),
         }
     }
 }

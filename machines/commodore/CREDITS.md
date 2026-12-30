@@ -1318,6 +1318,8 @@ real ROMs (`crates/machines/c128/tests/{boot,drive}.rs`), not by comparing with 
 - Freezer cartridges (`crates/machines/c64/src/cartridge.rs`): the registers of Atomic Power, Super Snapshot 5, Action Replay 3 and 4, Game
   Killer, Freeze Frame, the Expert's RESTORE line, the Retro Replay's jumpers, flash and clock port and the Nordic Replay as VICE 3.10's
   `src/c64/cart/*.c` describe them; read as a reference, not copied. The `.crt` type numbers are VICE's `cartridge.h`.
+- VIC-I display machine, light pen latch, interlace (`vic-i`): behaviour read from VICE 3.10's `vic20/vic-cycle.c`, `vic-draw.c` and
+  `vic-mem.c` (reference only), then compared with its pictures.
 - User port RS-232 (`crates/chips/rs232-line`): the pin assignment of the Commodore 64 and VIC-20 Programmer's Reference Guides.
 - Printer (`crates/machines/cbm-printer`): the control codes of the MPS-803 user's manual, the bus protocol of the Commodore 64
   Programmer's Reference Guide ("The serial bus").

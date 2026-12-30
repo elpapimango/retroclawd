@@ -39,6 +39,12 @@ for proof and missing hardware. Hash-verified RomM firmware reaches BASIC and
 types `PRINT 12*34` -> `408` in both modes and regions; text output matches
 the installed, binary-hash-pinned VICE 3.9 after palette/framing normalization.
 
+Since 2026-12-29 (#119) `vic-i` is the chip's display state machine, equal to VICE 3.10 dot for dot in the probes of
+`scenarios/vic20/vic_probe.py` (`tests/vic_probe.rs`, ignored: `RC_VIC20_PROBE=DIR`); the NTSC raster register steps 28
+cycles into the line of dots. Options `mouse = off|paddles|lightpen` (`pointer.rs`), `serial = off|userport` with
+`serial_baud`, `serial_rts`, `serial_net` (`rs232_line::net`, shared with the C64), `printer` and `printer_output`. State
+version 6 appends the display, the pointer and the serial line.
+
 The VIC-20 manifest preserves S1-S7: 62 variants pass with no known scenario gaps. The goldens are reproducible with VICE 3.10 (`rctools/scripts/capture_vic20_goldens.py`; the hashes equal the pinned ones, only `+virtualdev` became `+trapdevice`).
 GPL-3.0 VIC-20 Dead Test v1.1.01 (source e4e4bdf8f9758e63da6f2754a576d4bab6eb1631)
 runs as a base-RAM cartridge and a regional replacement KERNAL with 35k RAM.

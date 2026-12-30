@@ -3,6 +3,8 @@
 //!
 //! All levels are those at the user port: 1 is mark (idle) and "on" for the handshake lines (the KERNAL's `$DD01` / `$9110`).
 
+pub mod net;
+
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
@@ -110,6 +112,20 @@ impl Rs232Line {
         port
     }
 
+    /// Takes a saved line's bytes and bits; the rate and the handshake stay as this one was set up.
+    pub fn restore(&mut self, saved: Self) {
+        *self = Self {
+            bit: self.bit,
+            rts_flow: self.rts_flow,
+            carrier: self.carrier,
+            sending: saved
+                .sending
+                .filter(|&(count, _, left)| count < 10 && left.abs() < 1 << 40),
+            receiving: saved.receiving.filter(|&(_, left)| left.abs() < 1 << 40),
+            ..saved
+        };
+    }
+
     /// Whether somebody is at the other end (DCD).
     pub fn set_carrier(&mut self, present: bool) {
         self.carrier = present;
@@ -131,6 +147,21 @@ impl Rs232Line {
 
     pub fn framing_errors(&self) -> u32 {
         self.framing_errors
+    }
+}
+
+impl net::Endpoint for Rs232Line {
+    fn set_carrier(&mut self, present: bool) {
+        self.set_carrier(present);
+    }
+    fn take_sent(&mut self) -> Vec<u8> {
+        self.take_sent()
+    }
+    fn push(&mut self, byte: u8) {
+        self.push(byte);
+    }
+    fn backlog(&self) -> usize {
+        self.backlog()
     }
 }
 
