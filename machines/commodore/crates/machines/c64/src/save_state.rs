@@ -114,7 +114,7 @@ pub(crate) fn decode(c64: &mut C64, bytes: &[u8]) -> Result<(), String> {
     };
     // States from before the virtual drive end here.
     let rest = &bytes[used + extra..];
-    let drive = if rest.is_empty() || !versioned {
+    let drive: Option<(virtual_drive::VirtualDrive, u32)> = if rest.is_empty() || !versioned {
         None
     } else {
         let (drive, length) = bincode::serde::decode_from_slice(rest, bincode::config::standard())
@@ -124,6 +124,10 @@ pub(crate) fn decode(c64: &mut C64, bytes: &[u8]) -> Result<(), String> {
         }
         Some(drive)
     };
+    let (drive, spin_up) = drive.unwrap_or_default();
+    if !drive.is_valid() {
+        return Err("invalid C64 drive state".to_string());
+    }
     if !versioned && !rest.is_empty() {
         return Err("invalid C64 state trailing bytes".to_string());
     }
@@ -148,7 +152,6 @@ pub(crate) fn decode(c64: &mut C64, bytes: &[u8]) -> Result<(), String> {
         return Err(vic_ii::wrong_accuracy(state.vic.cycle_engine_enabled()));
     }
 
-    let (drive, spin_up): (virtual_drive::VirtualDrive, u32) = drive.unwrap_or_default();
     c64.bus.drive = drive;
     c64.bus.tape_spin_up = spin_up;
     c64.cpu = state.cpu;

@@ -113,6 +113,10 @@ impl RelFile {
                 side = (sector[0], sector[1]);
             }
         }
+        // One side sector for every 120 data sectors, or the disk is damaged.
+        if blocks.is_empty() || side_sectors.len() != blocks.len().div_ceil(LINKS) {
+            return None;
+        }
         Some(RelFile {
             length,
             data,
@@ -150,6 +154,19 @@ impl RelFile {
         }
         let _ = cbm_dos::scratch(image, name);
         None
+    }
+
+    /// Whether a file read from a save state holds together.
+    pub fn is_valid(&self) -> bool {
+        (1..=PAYLOAD).contains(&self.length)
+            && self.data.len().is_multiple_of(self.length)
+            && self.data.len() <= self.blocks.len() * PAYLOAD
+            && !self.blocks.is_empty()
+            && self.blocks.len() <= usize::from(u16::MAX)
+            && self.side_sectors.len() == self.blocks.len().div_ceil(LINKS)
+            && self.slot < 8
+            && self.offset < self.length
+            && self.record <= usize::from(u16::MAX)
     }
 
     fn records(&self) -> usize {

@@ -211,3 +211,44 @@ fn sectors_are_read_and_written_through_a_buffer() {
     print(&mut drive, &mut image, 15, b"B-A:0 17 3");
     assert_eq!(status(&mut drive), "65,NO BLOCK,17,04\r");
 }
+
+#[test]
+fn a_damaged_relative_file_does_not_open() {
+    let (mut drive, mut image) = (VirtualDrive::default(), disk());
+    open(&mut drive, &mut image, 2, b"ADDRESSES,L,\x50");
+    print(&mut drive, &mut image, 15, &[b'P', 2, 0xE8, 3, 1]);
+    print(&mut drive, &mut image, 2, b"LAST");
+    close(&mut drive, &mut image, 2);
+    let entry = cbm_dos::find(&image, b"ADDRESSES").unwrap();
+    assert!(RelFile::open(&image, &entry).is_some_and(|f| f.is_valid()));
+    // The first side sector is now also the last: the others are missing.
+    let (track, sector) = rel::side_sectors_start(&image, &entry);
+    let mut side = image.read(track, sector).unwrap();
+    side[0] = 0;
+    image.write(track, sector, &side);
+    assert!(RelFile::open(&image, &entry).is_none());
+}
+
+#[test]
+fn a_state_that_does_not_hold_together_is_noticed() {
+    let drive = VirtualDrive::default();
+    assert!(drive.is_valid());
+    let damage: [fn(&mut VirtualDrive); 5] = [
+        |d| d.channels.truncate(3),
+        |d| d.message_at = d.message.len(),
+        |d| d.talking = Some(16),
+        |d| d.listening = Listening::Data(200),
+        |d| {
+            d.channels[2] = Some(Channel::Buffer {
+                data: vec![0; 10],
+                at: 0,
+                length: 256,
+            });
+        },
+    ];
+    for (n, damage) in damage.iter().enumerate() {
+        let mut drive = drive.clone();
+        damage(&mut drive);
+        assert!(!drive.is_valid(), "damage {n}");
+    }
+}

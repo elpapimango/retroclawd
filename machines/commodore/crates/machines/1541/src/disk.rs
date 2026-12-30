@@ -455,17 +455,17 @@ impl DiskMechanism {
     }
 
     pub(crate) fn restore_state(&mut self, state: DiskMechanismState) {
-        self.half_track = state.half_track;
-        self.stepper_phase = state.stepper_phase;
+        self.half_track = state.half_track.min(MAX_HALF_TRACK);
+        self.stepper_phase = state.stepper_phase & 3;
         self.motor_on = state.motor_on;
-        self.density = state.density;
+        self.density = state.density & 3;
         self.bit_position = state.bit_position;
         self.bit_accumulator = state.bit_accumulator;
         self.consecutive_ones = state.consecutive_ones;
         self.bits_since_byte = state.bits_since_byte;
         self.shift_register = state.shift_register;
         self.last_assembled_byte = state.last_assembled_byte;
-        self.side = state.side;
+        self.side = state.side & 1;
         self.cpu_mhz = state.cpu_mhz.max(1);
         // Whatever track was cached belongs to the instance that made
         // it -- force a rebuild against *this* instance's own currently
@@ -524,7 +524,8 @@ impl DiskMechanism {
         // The disk goes on turning while the head steps: the new track is met at the same angle.
         let angle = match self.track_gcr.len() {
             0 => 0.0,
-            length => self.bit_position as f64 / (length * 8) as f64,
+            // A state from an older version may hold a position on a longer track.
+            length => (self.bit_position as f64 / (length * 8) as f64).fract(),
         };
         self.track_gcr = match &self.disk {
             Some(Medium::G64(disk)) if self.side == 0 => {

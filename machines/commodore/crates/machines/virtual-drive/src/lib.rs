@@ -127,6 +127,26 @@ impl VirtualDrive {
         drive
     }
 
+    /// Whether a drive read from a save state holds together.
+    pub fn is_valid(&self) -> bool {
+        let channel = |n: u8| usize::from(n) <= COMMAND_CHANNEL;
+        self.channels.len() == COMMAND_CHANNEL + 1
+            && self.message_at < self.message.len()
+            && self.talking.is_none_or(channel)
+            && match self.listening {
+                Listening::Name(n) | Listening::Data(n) => channel(n),
+                _ => true,
+            }
+            && self.channels.iter().flatten().all(|c| match c {
+                Channel::Read { data, at } => *at <= data.len(),
+                Channel::Write { .. } => true,
+                Channel::Rel(file) => file.is_valid(),
+                Channel::Buffer { data, at, length } => {
+                    data.len() == 256 && *at < 256 && (1..=256).contains(length)
+                }
+            })
+    }
+
     fn power_on_message(&mut self) {
         self.message = format!("73,{},00,00\r", self.dos_version).into_bytes();
         self.message_at = 0;
