@@ -152,3 +152,51 @@ fn paddles_and_the_pen_reach_the_registers_and_the_joystick_lines() {
     run(&mut m, 30_000);
     assert_eq!(m.save_state(), later);
 }
+
+/// The KERNAL saves a program to the empty tape; the recording loads into another machine.
+#[test]
+fn a_recorded_save_loads_again() {
+    for standard in [Standard::Pal, Standard::Ntsc] {
+        let record = |m: &mut Vic20| m.record_tape(true).unwrap();
+        let Some(mut m) = vic20(standard, Timing::Accurate, record) else {
+            return;
+        };
+        let program: Vec<u8> = (0..300).map(|at| (at * 7) as u8).collect();
+        m.load(0x1400, &program);
+        let name = [
+            0xA9, 0x02, 0xA2, 0xF0, 0xA0, 0x12, 0x20, 0xBD, 0xFF, // SETNAM "HI" at $12F0
+            0xA9, 0x01, 0xA2, 0x01, 0xA0, 0x01, 0x20, 0xBA, 0xFF, // SETLFS 1,1,1
+        ];
+        let save = [
+            0xA9, 0x00, 0x85, 0xFB, 0xA9, 0x14, 0x85, 0xFC, // from $1400
+            0xA9, 0xFB, 0xA2, 0x2C, 0xA0, 0x15, 0x20, 0xD8, 0xFF, // SAVE to $152C
+        ];
+        let load = [0xA9, 0x00, 0x20, 0xD5, 0xFF]; // LOAD
+        let start = |m: &mut Vic20, call: &[u8]| {
+            let mut code = name.to_vec();
+            code.extend(call);
+            code.extend([0xA9, 0x5A, 0x8D, 0x02, 0x13]);
+            let end = 0x1200 + code.len() as u16;
+            code.extend([0x4C, end as u8, (end >> 8) as u8]);
+            code.resize(0xF0, 0);
+            code.extend(b"HI");
+            m.load(0x1200, &code);
+            m.set_pc(0x1200);
+            for _ in 0..90 {
+                run(m, 1_000_000);
+                if m.read_memory(0x1302) == 0x5A {
+                    return;
+                }
+            }
+            panic!("the tape routine never came back");
+        };
+        start(&mut m, &save);
+        let tape = m.recorded_tape().unwrap().unwrap();
+        assert!(m.load_tape(&tape, 1).is_err(), "RECORD is still down");
+        let insert = |m: &mut Vic20| m.load_tape(&tape, 1).unwrap();
+        let mut other = vic20(standard, Timing::Accurate, insert).unwrap();
+        start(&mut other, &load);
+        let loaded: Vec<u8> = (0..300).map(|at| other.read_memory(0x1400 + at)).collect();
+        assert!(loaded == program, "{standard:?}: {:02x?}", &loaded[..16]);
+    }
+}

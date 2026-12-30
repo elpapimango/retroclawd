@@ -219,7 +219,7 @@ pub struct C64Bus {
     /// Whether KERNAL LOAD/SAVE from/to the cassette is served instantly
     /// (default) instead of through the real-time pulse path.
     pub(crate) fast_tape: bool,
-    pub(crate) tape_recorder: Option<crate::tape_recorder::TapeRecorder>,
+    pub(crate) tape_recorder: Option<tape_recorder::TapeRecorder>,
     /// The Datasette's RECORD button: pressing it (`arm_tape_recorder`)
     /// makes SENSE read low so the KERNAL's real-time SAVE starts at once.
     pub(crate) record_pressed: bool,
@@ -491,7 +491,7 @@ impl C64Bus {
             tape_spin_up: 0,
             tape_cursor: 0,
             fast_tape: true,
-            tape_recorder: Some(crate::tape_recorder::TapeRecorder::new()),
+            tape_recorder: Some(tape_recorder::TapeRecorder::new()),
             record_pressed: false,
             stamp: 0,
             cartridge: None,

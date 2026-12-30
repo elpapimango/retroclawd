@@ -118,7 +118,7 @@ fn reader(shared: Arc<Shared>, mut stream: TcpStream) {
 fn writer(shared: Arc<Shared>, mut stream: TcpStream) {
     let _ = stream.set_write_timeout(Some(Duration::from_millis(100)));
     while !shared.stop.load(Ordering::Relaxed) && shared.connected.load(Ordering::Relaxed) {
-        let Ok(mut queue) = shared.tx.lock() else {
+        let Ok(queue) = shared.tx.lock() else {
             break;
         };
         if queue.is_empty() {

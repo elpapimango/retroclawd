@@ -1320,6 +1320,8 @@ real ROMs (`crates/machines/c128/tests/{boot,drive}.rs`), not by comparing with 
   `src/c64/cart/*.c` describe them; read as a reference, not copied. The `.crt` type numbers are VICE's `cartridge.h`.
 - VIC-I display machine, light pen latch, interlace (`vic-i`): behaviour read from VICE 3.10's `vic20/vic-cycle.c`, `vic-draw.c` and
   `vic-mem.c` (reference only), then compared with its pictures.
+- VIC-20 cartridges with registers (`vic20/src/board.rs`, `vic20-cartridge::crt`) and the flash chips' types (`flash-040`): behaviour read
+  from VICE's `vic20/cart/*.c`, `crt.c` and `core/flash040core.c` (reference only), then compared with xvic by random traffic.
 - User port RS-232 (`crates/chips/rs232-line`): the pin assignment of the Commodore 64 and VIC-20 Programmer's Reference Guides.
 - Printer (`crates/machines/cbm-printer`): the control codes of the MPS-803 user's manual, the bus protocol of the Commodore 64
   Programmer's Reference Guide ("The serial bus").

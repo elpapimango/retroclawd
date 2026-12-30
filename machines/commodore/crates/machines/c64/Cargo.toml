@@ -11,6 +11,8 @@ mos6502 = { package = "rc-mos6502", version = "0.1" }
 vic-ii = { path = "../../chips/vic-ii" }
 sid = { path = "../../chips/sid" }
 cia6526 = { path = "../../chips/cia-6526" }
+flash-040 = { path = "../../chips/flash-040" }
+tape-recorder = { path = "../../formats/tape-recorder" }
 rs232-line = { path = "../../chips/rs232-line" }
 acia6551 = { path = "../../chips/acia-6551" }
 cs8900a = { path = "../../chips/cs8900a" }

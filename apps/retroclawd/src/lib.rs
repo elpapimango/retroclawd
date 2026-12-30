@@ -1614,7 +1614,10 @@ fn hide_options_of_other_machines(mut cmd: Command, machine_id: &str) -> Command
     let atari_st = matches!(machine_id, "atari-st" | "atari-ste" | "atari-mega-st");
     for (id, applies) in [
         ("printer_out", commodore),
-        ("cartridge_save", machine_id.starts_with("commodore-c64")),
+        (
+            "cartridge_save",
+            machine_id.starts_with("commodore-c64") || machine_id.starts_with("commodore-vic20"),
+        ),
         ("acsi_save", atari_st),
     ] {
         if !applies && has_arg(&cmd, id) {
@@ -4486,7 +4489,7 @@ mod tests {
         assert!(text("commodore-c64").contains("--printer-out"));
         assert!(text("commodore-c64").contains("--cartridge-save"));
         assert!(!text("nintendo-nes").contains("--printer-out"));
-        assert!(!text("commodore-vic20").contains("--cartridge-save"));
+        assert!(!text("commodore-c128").contains("--cartridge-save"));
         assert!(text("atari-st").contains("--acsi-save"));
         assert!(!text("amiga-500").contains("--acsi-save"));
     }

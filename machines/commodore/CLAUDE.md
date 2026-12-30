@@ -70,7 +70,7 @@ and a complete GCR checkpoint: fractional clock debt, bus assertions, pending
 insertion, medium bytes, dirty track, write shifter and unsaved flag.
 Versions 1/2 still load without a Drive. The existing C64/C128 legacy Drive
 state API is unchanged. Wrong ROM/media/configuration and corrupt checkpoints
-fail before Machine mutation. Tape recording and analogue motor/rising-edge timing are absent.
+fail before Machine mutation. Analogue motor/rising-edge timing is absent.
 `vic20-cartridge` parses generic read-only ROMs (raw block extensions or addressed
 PRG/BIN/ROM), with VICE's mirrors and BLK1/2/3/5 ordering. The Machine owns mapping,
 expansion-conflict checks and reset on attach/eject; the Family reports cartridge
@@ -78,7 +78,12 @@ status and uses the existing Media commands. State version 4 appends mapped-ROM
 identity; versions 1/2/3 still load with no cartridge. Both regional KERNALs start
 the tools-built cartridge through its real signature/vector; all four modes/Regions
 match VICE's full glyph, reset and byte-exact state continuation.
-No banking, flash, cartridge RAM, VIC CRT or multi-file assembly is implemented.
+Since 2026-12-29 (#120) also `.crt` files (`vic20_cartridge::crt`: generic, Mega-Cart, Behr Bonz, Vic Flash Plugin, UltiMem, Final
+Expansion; a raw image with `cartridge_type`), `vic20/src/board.rs`, `--cartridge-save` for programmed flash and `cartridge_nvram` for the
+Mega-Cart's battery. `scenarios/vic20/cart_probe.py DIR` runs random register, memory and flash traffic in VICE and `tests/cart_probe.rs`
+(`RC_VIC20_CARTS=DIR`) compares: 4875 reads, none different. `--tape-record true --tape-save x.tap` records the cassette WRITE line
+(VIA2 PB3); a recorded KERNAL SAVE loads again in both Regions. The flash chips are the crate `flash-040`, the recorder `tape-recorder`,
+both shared with the C64. Multi-file assembly of ROMs and the hardware types 6-10 are not implemented.
 Uncaptured screen goldens are omitted rather than assigned placeholder
 hashes; this requires the matching `rc-scenarios` change described in
 `docs/vic20-gaps.md`. Firmware and goldens are never committed. Existing audio

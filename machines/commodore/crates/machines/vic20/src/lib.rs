@@ -6,12 +6,17 @@
 
 use std::collections::VecDeque;
 
+use board::Board;
 pub use cbm_printer::SerialPrinter;
 use drive_link::{Disk, DriveKind, DriveLink, IecHost};
 pub use pointer::Mouse;
 use pointer::Pointer;
 use rs232_line::Rs232Line;
+use tape_recorder::TapeRecorder;
+use vic20_cartridge::crt::Image;
+pub use vic20_cartridge::crt::Kind as BoardKind;
 
+mod board;
 mod pointer;
 use machine::{Addr, Bus, Clock, FrameRate, Machine, RunStats};
 use serde::{Deserialize, Serialize};
@@ -151,6 +156,23 @@ impl Roms {
     }
 }
 
+enum Cartridge {
+    Rom(vic20_cartridge::Cartridge),
+    Board(Box<Board>),
+}
+
+impl Cartridge {
+    fn peek(&self, address: u16) -> Option<u8> {
+        match self {
+            Cartridge::Rom(cart) => cart.read(address),
+            Cartridge::Board(board) => board.peek(address),
+        }
+    }
+}
+
+/// The short, medium and long pulses the KERNAL writes, in cycles.
+const KERNAL_PULSES: [u32; 3] = [362, 510, 680];
+
 /// The keys of the paddles: A and B, each to a smaller value, to a larger one, and its button.
 pub const PADDLE_KEYS: [&str; 6] = [
     "PaddleADec",
@@ -196,10 +218,12 @@ struct VicBus {
     tape_id: Option<[u8; 20]>,
     drive: Option<Drive>,
     printer: Option<SerialPrinter>,
+    /// The Datasette with RECORD pressed.
+    recorder: Option<TapeRecorder>,
     /// An RS-232 interface at the user port.
     serial: Option<Rs232Line>,
     pointer: Pointer,
-    cartridge: Option<vic20_cartridge::Cartridge>,
+    cartridge: Option<Cartridge>,
 }
 
 struct Drive {
@@ -272,6 +296,7 @@ impl VicBus {
             tape_id: None,
             drive: None,
             printer: None,
+            recorder: None,
             serial: None,
             pointer: Pointer::default(),
             cartridge: None,
@@ -283,7 +308,7 @@ impl VicBus {
     fn ram_mapped(&self, address: u16) -> bool {
         self.cartridge
             .as_ref()
-            .and_then(|cart| cart.read(address))
+            .and_then(|cart| cart.peek(address))
             .is_none()
             && (matches!(address, 0x0000..=0x03ff | 0x1000..=0x1fff)
                 || self.expansion.maps(address))
@@ -296,7 +321,7 @@ impl VicBus {
         if self.pointer.lit {
             via1_a &= !0x20;
         }
-        if self.tape.is_some() {
+        if self.tape.is_some() || self.recorder.is_some() {
             via1_a &= !0x40;
         }
         if !h.iec_clock {
@@ -335,6 +360,9 @@ impl VicBus {
     }
 
     fn tick(&mut self) {
+        if let Some(Cartridge::Board(board)) = &mut self.cartridge {
+            board.tick();
+        }
         let h = &mut self.hardware;
         let open = h.vic.open_bus();
         let sample = h.vic.tick(|address| {
@@ -404,7 +432,7 @@ impl VicBus {
     }
 
     fn peek(&self, address: u16) -> u8 {
-        if let Some(value) = self.cartridge.as_ref().and_then(|cart| cart.read(address)) {
+        if let Some(value) = self.cartridge.as_ref().and_then(|cart| cart.peek(address)) {
             return value;
         }
         let h = &self.hardware;
@@ -463,6 +491,12 @@ impl VicBus {
         if matches!(address, 0x0000..=0x03ff | 0x1000..=0x1fff | 0x8000..=0x97ff) {
             self.hardware.vic.drive_bus(value);
         }
+        if let Some(Cartridge::Board(board)) = &mut self.cartridge
+            && matches!(address, 0x0400..=0x0fff | 0x2000..=0x7fff | 0x9800..=0xbfff)
+        {
+            board.write(address, value);
+            return true;
+        }
         let mapped = self.ram_mapped(address);
         #[cfg(feature = "debug")]
         if !mapped {
@@ -485,8 +519,16 @@ impl VicBus {
                     h.via2.write(address as u8, value);
                 }
             }
-            0x9400..=0x97ff => h.color[usize::from(address & 0x3ff)] = value & 15,
+            0x9400..=0x97ff => {
+                h.color[usize::from(address & 0x3ff)] = value & 15;
+                return true;
+            }
             _ => return false,
+        }
+        if let Some(recorder) = &mut self.recorder {
+            // The WRITE line is VIA2's PB3, a column of the keyboard as well.
+            let motor = !h.via1.ca2_output_level().unwrap_or(false);
+            recorder.note(h.cycles, motor, h.via2.effective_port_b() & 8 != 0);
         }
         self.update_inputs();
         true
@@ -497,7 +539,12 @@ impl Bus for VicBus {
     fn read(&mut self, address: u16) -> u8 {
         self.access_clock();
         self.update_inputs();
-        let value = self.peek(address);
+        let mut value = self.peek(address);
+        if let Some(Cartridge::Board(board)) = &mut self.cartridge
+            && let Some(answer) = board.read(address)
+        {
+            value = answer;
+        }
         if matches!(address, 0x9000..=0x93ff) {
             let h = &mut self.hardware;
             if address & 0x10 != 0 {
@@ -566,6 +613,32 @@ impl Vic20 {
             _ => None,
         }
     }
+    /// Puts an empty tape in and presses RECORD, or takes it out again.
+    pub fn record_tape(&mut self, on: bool) -> Result<(), String> {
+        if on && self.bus.tape.is_some() {
+            return Err("a tape is in the cassette unit: it cannot record as well".to_string());
+        }
+        self.bus.recorder = on.then(|| TapeRecorder::with_pulses(KERNAL_PULSES));
+        self.bus.update_inputs();
+        Ok(())
+    }
+
+    /// What has been recorded, as a VIC-20 TAP file.
+    pub fn recorded_tape(&self) -> Result<Option<Vec<u8>>, String> {
+        use c64_tape::vic20::VideoStandard;
+        let Some(recorder) = self.bus.recorder.as_ref().filter(|r| !r.is_empty()) else {
+            return Ok(None);
+        };
+        let standard = match self.vic().standard() {
+            Standard::Pal => VideoStandard::Pal,
+            Standard::Ntsc => VideoStandard::Ntsc,
+        };
+        let tape = c64_tape::Tape::from_pulses(recorder.pulses());
+        c64_tape::vic20::write(standard, &tape)
+            .map(Some)
+            .map_err(|error| error.to_string())
+    }
+
     /// Connects a printer to the serial bus (devices 4 and 5).
     pub fn attach_printer(&mut self) {
         self.bus.printer = Some(SerialPrinter::default());
@@ -688,7 +761,74 @@ impl Vic20 {
     }
 
     pub fn load_cartridge(&mut self, extension: &str, bytes: &[u8]) -> Result<(), String> {
-        let cartridge = vic20_cartridge::parse(extension, bytes)?;
+        if extension.eq_ignore_ascii_case("crt") {
+            return match vic20_cartridge::crt::parse(bytes)? {
+                Image::Generic(cartridge) => self.attach_rom(cartridge),
+                Image::Board { kind, image } => self.attach_board(kind, image),
+            };
+        }
+        self.attach_rom(vic20_cartridge::parse(extension, bytes)?)
+    }
+
+    /// A raw image of a cartridge with registers.
+    pub fn load_board(&mut self, kind: BoardKind, bytes: &[u8]) -> Result<(), String> {
+        self.attach_board(kind, kind.image(bytes)?)
+    }
+
+    fn attach_board(&mut self, kind: BoardKind, image: Vec<u8>) -> Result<(), String> {
+        if self.expansion() != Expansion::None {
+            return Err(format!(
+                "a {} fills the expansion port and brings its own RAM: it takes no RAM expansion",
+                kind.name()
+            ));
+        }
+        self.bus.cartridge = Some(Cartridge::Board(Box::new(Board::new(kind, image))));
+        self.reset();
+        Ok(())
+    }
+
+    fn board(&self) -> Option<&Board> {
+        match &self.bus.cartridge {
+            Some(Cartridge::Board(board)) => Some(board),
+            _ => None,
+        }
+    }
+
+    /// Fills an attached board's RAM, for tests that want to know what was never written.
+    pub fn fill_board_ram(&mut self, value: u8) {
+        if let Some(Cartridge::Board(board)) = &mut self.bus.cartridge {
+            board.fill_ram(value);
+        }
+    }
+
+    /// The attached board's name and registers.
+    pub fn board_registers(&self) -> Option<(&'static str, [u8; 16])> {
+        let board = self.board()?;
+        Some((board.kind().name(), board.registers()))
+    }
+
+    /// The cartridge as a `.crt` file when its flash has been programmed.
+    pub fn changed_cartridge(&self) -> Option<Vec<u8>> {
+        self.board()?.changed_crt()
+    }
+
+    pub fn has_nvram(&self) -> bool {
+        self.board().is_some_and(Board::has_nvram)
+    }
+
+    /// The Mega-Cart's battery-backed RAM when the program has written to it.
+    pub fn changed_nvram(&self) -> Option<&[u8]> {
+        self.board()?.changed_nvram()
+    }
+
+    pub fn set_nvram(&mut self, bytes: &[u8]) -> Result<(), String> {
+        match &mut self.bus.cartridge {
+            Some(Cartridge::Board(board)) => board.set_nvram(bytes),
+            _ => Err("no cartridge with battery-backed RAM is attached".to_string()),
+        }
+    }
+
+    fn attach_rom(&mut self, cartridge: vic20_cartridge::Cartridge) -> Result<(), String> {
         if let Some((base, _)) = cartridge
             .blocks()
             .find(|&(base, _)| self.expansion().maps(base))
@@ -697,7 +837,7 @@ impl Vic20 {
                 "VIC-20 cartridge block ${base:04x} conflicts with RAM expansion"
             ));
         }
-        self.bus.cartridge = Some(cartridge);
+        self.bus.cartridge = Some(Cartridge::Rom(cartridge));
         self.reset();
         Ok(())
     }
@@ -713,7 +853,11 @@ impl Vic20 {
     }
 
     fn cartridge_id(&self) -> Option<[u8; 20]> {
-        self.bus.cartridge.as_ref().map(|cart| {
+        // A board's part of the state names its own image.
+        let Some(Cartridge::Rom(cart)) = &self.bus.cartridge else {
+            return None;
+        };
+        Some({
             let mut hash = Sha1::new();
             for (base, data) in cart.blocks() {
                 hash.update(base.to_le_bytes());
@@ -779,6 +923,11 @@ impl Vic20 {
         if speed == 0 {
             return Err("VIC-20 tape speed must be positive".to_string());
         }
+        if self.bus.recorder.is_some() {
+            return Err(
+                "RECORD is pressed on the cassette unit: it takes no other tape".to_string(),
+            );
+        }
         let (video, tape) = c64_tape::vic20::parse(bytes)
             .map_err(|error| format!("invalid VIC-20 TAP: {error}"))?;
         if video.clock_hz() != self.vic().standard().clock_hz() {
@@ -814,7 +963,12 @@ impl Vic20 {
 }
 
 /// What version 6 of a state adds.
-type Extra = (vic_i::Display, Pointer, Option<Rs232Line>);
+type Extra = (
+    vic_i::Display,
+    Pointer,
+    Option<Rs232Line>,
+    Option<board::Saved>,
+);
 
 #[derive(Serialize, Deserialize)]
 struct State {
@@ -850,7 +1004,11 @@ impl Machine for Vic20 {
     fn frame_rate(&self) -> FrameRate {
         FrameRate {
             num: self.vic().standard().clock_hz(),
-            den: self.vic().standard().cycles_per_frame(),
+            den: match self.vic().interlaced() {
+                // 525 lines of 65 cycles in two fields, near enough to half a cycle.
+                true => 525 * 65 / 2,
+                false => self.vic().standard().cycles_per_frame(),
+            },
         }
     }
     fn run(&mut self, running: &mut dyn FnMut(&dyn Machine) -> bool) -> RunStats {
@@ -870,6 +1028,9 @@ impl Machine for Vic20 {
             for _ in 0..cycles {
                 self.bus.tick();
             }
+        }
+        if self.board().is_some_and(Board::wants_reset) {
+            self.reset();
         }
         cycles
     }
@@ -933,6 +1094,9 @@ impl Machine for Vic20 {
         if let Some(printer) = &mut self.bus.printer {
             printer.reset();
         }
+        if let Some(Cartridge::Board(board)) = &mut self.bus.cartridge {
+            board.reset();
+        }
         let h = &mut self.bus.hardware;
         h.via1 = Via::new();
         h.via2 = Via::new();
@@ -979,14 +1143,19 @@ impl Machine for Vic20 {
                 }),
                 self.cartridge_id(),
                 self.cpu.irq_poll_mask(),
-                (self.vic().display(), &self.bus.pointer, &self.bus.serial),
+                (
+                    self.vic().display(),
+                    &self.bus.pointer,
+                    &self.bus.serial,
+                    self.board().map(Board::save),
+                ),
             ),
             bincode::config::standard(),
         )
         .expect("VIC-20 state is encodable")
     }
     fn load_state(&mut self, bytes: &[u8]) -> Result<(), String> {
-        if bytes.len() > 1_048_576 {
+        if bytes.len() > 24 << 20 {
             return Err("VIC-20 state exceeds 1 MiB".to_string());
         }
         let (mut state, used): (State, usize) = bincode::serde::decode_from_slice(
@@ -1038,7 +1207,7 @@ impl Machine for Vic20 {
                 if state.version == 6 {
                     let (more, count) = bincode::serde::decode_from_slice::<Extra, _>(
                         &bytes[end..],
-                        bincode::config::standard().with_limit::<1_048_576>(),
+                        bincode::config::standard().with_limit::<{ 24 << 20 }>(),
                     )
                     .map_err(|error| format!("invalid VIC-20 display state: {error}"))?;
                     extra = Some(more);
@@ -1070,10 +1239,15 @@ impl Machine for Vic20 {
         {
             return Err("invalid VIC-20 memory or input state".to_string());
         }
-        let (display, pointer, serial) = extra
-            .map_or((None, None, None), |(display, pointer, serial)| {
-                (Some(display), Some(pointer), serial)
-            });
+        let (display, pointer, serial, board) = extra.map_or(
+            (None, None, None, None),
+            |(display, pointer, serial, board)| (Some(display), Some(pointer), serial, board),
+        );
+        match (self.board(), &board) {
+            (Some(attached), Some(saved)) => attached.accepts(saved)?,
+            (None, None) => {}
+            _ => return Err("VIC-20 state cartridge attachment or ROM differs".to_string()),
+        }
         state.hardware.vic.validate()?;
         state.hardware.vic.set_display(display)?;
         if cartridge_id != self.cartridge_id() {
@@ -1115,6 +1289,9 @@ impl Machine for Vic20 {
         }
         if let (Some(line), Some(saved)) = (&mut self.bus.serial, serial) {
             line.restore(saved);
+        }
+        if let (Some(Cartridge::Board(attached)), Some(saved)) = (&mut self.bus.cartridge, board) {
+            attached.restore(saved);
         }
         self.bus.audio.clear();
         Ok(())

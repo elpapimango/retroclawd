@@ -332,7 +332,7 @@ Only speed 1 is firmware-verified. `tape_speed` scales pulse durations against
 CPU time; it is not a transparent stock-ROM loading accelerator. Use Host
 fast-forward for faster wall-clock loading. Motor inertia and physical
 rising-edge phase are not modeled: READ returns high immediately after each
-falling edge. Recording and tape export remain unsupported.
+falling edge. Recording works since 2026-12-29 (`tape_record`, #120).
 
 ### 1541 disk
 
@@ -618,3 +618,12 @@ the last 24 dots of a line, which leave the chip after the line has ended and wh
 Two differences by design: interlace is checked only by a unit test (525 lines in two fields), and the printer, the
 RS-232 interface and the paddles by programs running on the real KERNAL (`tests/peripherals.rs`), not against VICE.
 The existing VIA shift-register model has documented limitations.
+
+## Cartridges with registers (2026-12-29, #120)
+
+Mega-Cart, Behr Bonz, Vic Flash Plugin, UltiMem (512K, 8M, 16M) and Final Expansion 3 follow VICE 3.10. No image of a real
+cartridge was available here: `scenarios/vic20/cart_probe.py` compares random traffic instead (42 cartridges, 4875 reads, all
+equal; reads of RAM nobody had written are left out, and the toggle bit of a flash chip that failed to program, which VICE takes
+from its clock). Not compared with VICE: erasing (unit tests), and what a Mega-Cart does between its reset register and the next reset.
+Not implemented: the `.crt` types 6 Rabbit, 7 Super Expander, 8 Mikro Assembler, 9 Write Now and 10 Minimon (their ROMs
+work as generic cartridges where they are plain ROM), and VICE's own block 0 (`$0400`) chips, which VICE's loader refuses too.

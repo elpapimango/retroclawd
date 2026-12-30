@@ -5,6 +5,8 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 
 [dependencies]
+flash-040 = { path = "../../chips/flash-040" }
+tape-recorder = { path = "../../formats/tape-recorder" }
 rs232-line = { path = "../../chips/rs232-line" }
 cbm-printer = { path = "../cbm-printer" }
 write-log = { path = "../../../../../shared/crates/write-log", optional = true }

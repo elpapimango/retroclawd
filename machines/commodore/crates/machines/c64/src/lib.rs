@@ -5,14 +5,12 @@ pub(crate) use cia6526 as cia;
 mod controllers;
 #[cfg(test)]
 mod cycle_tests;
-mod flash;
 mod georam;
 mod keyboard;
 mod reu;
 mod rrnet;
 mod save_state;
 mod tape_position;
-mod tape_recorder;
 
 pub use bus::{C64, JoystickButton, VicAccuracy};
 pub use cartridge::{Cartridge, UNIFIED_DIAG_HARDWARE};

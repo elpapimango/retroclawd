@@ -12,7 +12,7 @@
 
 use c64_cartridge::{ChipKind, Crt};
 
-use crate::flash::{FLASH_SIZE, Flash040};
+use flash_040::{FLASH_SIZE, Flash040};
 
 const BANK: usize = 0x2000;
 

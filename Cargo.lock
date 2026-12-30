@@ -2301,6 +2301,7 @@ dependencies = [
  "cia6526",
  "cs8900a",
  "drive-link",
+ "flash-040",
  "rc-c64-cartridge",
  "rc-c64-tape",
  "rc-cbm-dos",
@@ -2312,6 +2313,7 @@ dependencies = [
  "rs232-line",
  "serde",
  "sid",
+ "tape-recorder",
  "vic-ii",
  "virtual-drive",
  "write-log",
@@ -2334,6 +2336,7 @@ dependencies = [
  "rc-g64",
  "rc-machine",
  "rc-mos6502",
+ "rs232-line",
  "serde",
  "toml 0.8.23",
 ]
@@ -3212,6 +3215,13 @@ name = "fixedbitset"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5905ec755cc8386d7928353e4d356d2be3e89e81e5ca01fe630a1ca4d08dc175"
+
+[[package]]
+name = "flash-040"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "flate2"
@@ -7181,6 +7191,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "tape-recorder"
+version = "0.1.0"
+
+[[package]]
 name = "tempfile"
 version = "3.27.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7858,13 +7872,17 @@ version = "0.1.0"
 dependencies = [
  "bincode",
  "c1541",
+ "cbm-printer",
  "drive-link",
+ "flash-040",
  "rc-c64-tape",
  "rc-d64",
  "rc-machine",
  "rc-mos6502",
+ "rs232-line",
  "serde",
  "sha1",
+ "tape-recorder",
  "via6522",
  "vic-i",
  "vic20-cartridge",
@@ -7880,6 +7898,7 @@ dependencies = [
  "build-info",
  "rc-machine",
  "rc-mos6502",
+ "rs232-line",
  "serde",
  "vic-i",
  "vic20",
@@ -7888,6 +7907,9 @@ dependencies = [
 [[package]]
 name = "vic20-cartridge"
 version = "0.1.0"
+dependencies = [
+ "rc-c64-cartridge",
+]
 
 [[package]]
 name = "virtual-drive"

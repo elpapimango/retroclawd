@@ -3,3 +3,6 @@ name = "vic20-cartridge"
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
+
+[dependencies]
+c64-cartridge = { package = "rc-c64-cartridge", version = "0.1" }

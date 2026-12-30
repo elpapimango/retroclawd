@@ -1,7 +1,9 @@
-//! Read-only VIC-20 generic ROM cartridges, not C64 CRT containers.
+//! VIC-20 cartridges: read-only generic ROMs from raw files, and `.crt` files ([`crt`]).
 //!
 //! Layouts follow VICE's pinned `vic20-generic.c`; see `vic20.intake.toml`.
 //! Parsing does not reset a Machine or decide RAM-expansion conflicts.
+
+pub mod crt;
 
 const BASES: [u16; 4] = [0x2000, 0x4000, 0x6000, 0xa000];
 

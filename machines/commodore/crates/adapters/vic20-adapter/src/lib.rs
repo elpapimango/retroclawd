@@ -1,6 +1,7 @@
 //! VIC-20 Adapter. Firmware and Media are never embedded.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
 #[cfg(feature = "debug")]
@@ -20,7 +21,7 @@ use adapter_api::{
 use machine::Machine;
 use rs232_line::net::{SerialNet, Spec};
 use serde::{Deserialize, Serialize};
-use vic20::{Expansion, Mouse, Roms, Standard, Timing, Vic20};
+use vic20::{BoardKind, Expansion, Mouse, Roms, Standard, Timing, Vic20};
 
 const COMBOS: &[(&str, &str)] = &[
     ("ArrowLeft", "CursorLeftRight"),
@@ -182,6 +183,31 @@ fn device_options() -> Vec<MachineOptionInfo> {
             "Connect the serial interface to a TCP peer: connect:host:port (retried \
             while down) or listen:port (127.0.0.1 only). Without it the line is not connected and the carrier stays down",
         ),
+        choice(
+            "cartridge_type",
+            &[
+                "auto",
+                "megacart",
+                "behrbonz",
+                "flashplugin",
+                "ultimem",
+                "finalexpansion",
+            ],
+            "auto",
+            "The board a raw \
+            cartridge image (.bin) is of; a .crt file says so itself, and auto takes a raw image for plain ROM with a load address",
+        ),
+        option(
+            "cartridge_nvram",
+            MachineOptionKind::Text,
+            DebugValue::Text(DEFAULT_NVRAM.to_string()),
+            "File for a Mega-Cart's battery-backed RAM; \
+            none keeps it in memory",
+        ),
+        switch(
+            "tape_record",
+            "Put an empty tape in and press RECORD; --tape-save writes what was recorded",
+        ),
         switch(
             "printer",
             "Connect a printer of the MPS-803 kind to the serial bus (devices 4 and 5); what it prints is written by --printer-out",
@@ -252,6 +278,58 @@ struct Instance {
     pending_program: Option<(u16, Vec<u8>)>,
     serial_net: Option<SerialNet>,
     printer_picture: bool,
+    /// The board a raw cartridge image is of (`cartridge_type`).
+    board: Option<BoardKind>,
+    /// Where a Mega-Cart's battery-backed RAM is kept.
+    nvram: Option<PathBuf>,
+}
+
+const DEFAULT_NVRAM: &str = "saves/vic20-megacart.nvram";
+
+impl Instance {
+    /// Reads the battery's file into a Mega-Cart just attached.
+    fn load_nvram(&mut self) -> Result<(), String> {
+        let Some(path) = self.nvram.as_ref().filter(|_| self.machine.has_nvram()) else {
+            return Ok(());
+        };
+        match std::fs::read(path) {
+            Ok(bytes) => self.machine.set_nvram(&bytes).map_err(|error| {
+                format!("option \"cartridge_nvram\": {}: {error}", path.display())
+            }),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(format!(
+                "option \"cartridge_nvram\": {}: {error}",
+                path.display()
+            )),
+        }
+    }
+
+    /// Writes it when the program has changed it (to a temporary file, then renamed).
+    fn save_nvram(&self) {
+        let (Some(path), Some(bytes)) = (&self.nvram, self.machine.changed_nvram()) else {
+            return;
+        };
+        let write = || -> std::io::Result<()> {
+            if let Some(dir) = path.parent().filter(|dir| !dir.as_os_str().is_empty()) {
+                std::fs::create_dir_all(dir)?;
+            }
+            let temporary = path.with_extension("tmp");
+            std::fs::write(&temporary, bytes)?;
+            std::fs::rename(&temporary, path)
+        };
+        if let Err(error) = write() {
+            eprintln!(
+                "vic20: could not write the cartridge's RAM to {}: {error}",
+                path.display()
+            );
+        }
+    }
+}
+
+impl Drop for Instance {
+    fn drop(&mut self) {
+        self.save_nvram();
+    }
 }
 
 /// The KERNAL's "wait for a key" loop (`LDA $C6 / STA $CC / STA $0292 / BEQ`) in both KERNALs (901486-06 and -07): the machine
@@ -328,6 +406,8 @@ impl Instance {
         let (mut mouse, mut printer, mut printer_picture) = (Mouse::Off, false, false);
         let (mut serial, mut serial_baud, mut serial_rts, mut serial_net) =
             (false, 1200, false, None);
+        let (mut board, mut nvram, mut tape_record) =
+            (None, Some(PathBuf::from(DEFAULT_NVRAM)), false);
         let mut seen = BTreeSet::new();
         for option in &request.options {
             if !seen.insert(&option.key) {
@@ -338,6 +418,16 @@ impl Instance {
                 ("true_drive", DebugValue::Bool(value)) => true_drive = *value,
                 ("run", DebugValue::Bool(value)) => auto_run = *value,
                 ("printer", DebugValue::Bool(value)) => printer = *value,
+                ("tape_record", DebugValue::Bool(value)) => tape_record = *value,
+                ("cartridge_nvram", DebugValue::Text(value)) => {
+                    nvram = (value != "none").then(|| PathBuf::from(value));
+                }
+                ("cartridge_type", DebugValue::Text(value)) => {
+                    board = BoardKind::ALL.into_iter().find(|kind| kind.key() == value);
+                    if board.is_none() && value != "auto" {
+                        return Err(format!("unknown cartridge_type {value:?}"));
+                    }
+                }
                 ("serial_rts", DebugValue::Bool(value)) => serial_rts = *value,
                 ("serial_net", DebugValue::Text(value)) => serial_net = Spec::parse(value)?,
                 ("serial_baud", DebugValue::Text(value)) => {
@@ -434,6 +524,7 @@ impl Instance {
         if serial {
             machine.attach_serial(serial_baud, serial_rts);
         }
+        machine.record_tape(tape_record)?;
         let serial_net = serial_net
             .filter(|_| serial)
             .map(SerialNet::start)
@@ -441,6 +532,8 @@ impl Instance {
         Ok(Self {
             serial_net,
             printer_picture,
+            board,
+            nvram,
             machine,
             paused: false,
             breakpoints: BTreeSet::new(),
@@ -505,16 +598,40 @@ impl Instance {
     fn metadata(&self) -> MachineMetadata {
         let rate = self.machine.frame_rate();
         MachineMetadata {
-            machine_id: "vic20".to_string(), model: Some("vic20".to_string()),
-            region: Some(match self.machine.vic().standard() { Standard::Pal => "pal", Standard::Ntsc => "ntsc" }.to_string()),
+            machine_id: "vic20".to_string(),
+            model: Some("vic20".to_string()),
+            region: Some(
+                match self.machine.vic().standard() {
+                    Standard::Pal => "pal",
+                    Standard::Ntsc => "ntsc",
+                }
+                .to_string(),
+            ),
             notes: vec![
-                "Verified against VICE 3.9 with real firmware (docs/vic20-gaps.md); not implemented: banking, flash and RAM cartridges, VIC CRT".to_string(),
-                "Sub-clock VIC effects, interlace, paddles, light pen, cassette, cartridge and disk Media are not implemented".to_string(),
-                format!("execution_mode={:?}; ram_expansion={:?}", self.machine.timing(), self.machine.expansion()),
+                "Verified against VICE 3.10 with real firmware (docs/vic20-gaps.md)".to_string(),
+                format!(
+                    "execution_mode={:?}; ram_expansion={:?}",
+                    self.machine.timing(),
+                    self.machine.expansion()
+                ),
             ],
-            bitmap_palette: vic_i::PALETTE.into_iter().enumerate().map(|(index, rgb)| BitmapPaletteColor { name: format!("VIC-I {index}"), rgb }).collect(),
-            bitmap_defaults: Some(BitmapExplorerDefaults { address: 0x8000, bytes_width: 8, bitplanes: 1, zoom: 2 }),
-            frame_rate: (rate.num, rate.den), audio_channels: 1, audio_sample_rate: vic_i::SAMPLE_RATE,
+            bitmap_palette: vic_i::PALETTE
+                .into_iter()
+                .enumerate()
+                .map(|(index, rgb)| BitmapPaletteColor {
+                    name: format!("VIC-I {index}"),
+                    rgb,
+                })
+                .collect(),
+            bitmap_defaults: Some(BitmapExplorerDefaults {
+                address: 0x8000,
+                bytes_width: 8,
+                bitplanes: 1,
+                zoom: 2,
+            }),
+            frame_rate: (rate.num, rate.den),
+            audio_channels: 1,
+            audio_sample_rate: vic_i::SAMPLE_RATE,
             ..MachineMetadata::default()
         }
     }
@@ -586,8 +703,8 @@ impl Instance {
                     value: DebugValue::U64(self.machine.audio_dropped()),
                 },
                 NamedValue {
-                    key: "unsupported_interlace".to_string(),
-                    value: DebugValue::Bool(self.machine.vic().interlace_requested()),
+                    key: "interlace".to_string(),
+                    value: DebugValue::Bool(self.machine.vic().interlaced()),
                 },
             ],
             blobs: Vec::new(),
@@ -660,7 +777,12 @@ impl Instance {
                 .cartridge_attached()
                 .then(|| adapter_api::CartridgeStatus {
                     attached: true,
-                    mapper: Some("VIC-20 generic read-only ROM".to_string()),
+                    mapper: Some(
+                        self.machine
+                            .board_registers()
+                            .map_or("VIC-20 generic read-only ROM", |(name, _)| name)
+                            .to_string(),
+                    ),
                     active_banks: Vec::new(),
                 }),
         }
@@ -895,17 +1017,33 @@ impl Instance {
                 if slot != 0 || !options.is_empty() {
                     return Err("VIC-20 cartridge requires slot 0 and no Media Options".to_string());
                 }
-                let extension = name.as_deref().and_then(|name| name.rsplit_once('.'))
+                let extension = name
+                    .as_deref()
+                    .and_then(|name| name.rsplit_once('.'))
                     .map(|(_, extension)| extension)
                     .ok_or("VIC-20 cartridge requires a filename with an extension")?;
-                self.machine.load_cartridge(extension, &bytes)?;
+                // The one that leaves may have a battery.
+                self.save_nvram();
+                match self
+                    .board
+                    .filter(|_| !extension.eq_ignore_ascii_case("crt"))
+                {
+                    Some(board) => self.machine.load_board(board, &bytes)?,
+                    None => self.machine.load_cartridge(extension, &bytes)?,
+                }
+                self.load_nvram()?;
                 Ok(MachineResponse::Ack)
             }
-            MachineCommand::DetachMedia { slot: MediaSlot::Cartridge { slot: 0 } } => {
+            MachineCommand::DetachMedia {
+                slot: MediaSlot::Cartridge { slot: 0 },
+            } => {
+                self.save_nvram();
                 self.machine.eject_cartridge();
                 Ok(MachineResponse::Ack)
             }
-            MachineCommand::ExportCartridge => Ok(MachineResponse::CartridgeImage(None)),
+            MachineCommand::ExportCartridge => Ok(MachineResponse::CartridgeImage(
+                self.machine.changed_cartridge(),
+            )),
             MachineCommand::AttachMedia {
                 slot: MediaSlot::Other(slot),
                 kind: MediaKind::Program,
@@ -914,8 +1052,17 @@ impl Instance {
                 ..
             } if slot == "program" => {
                 let address = match options.as_slice() {
-                    [NamedValue { key, value: DebugValue::U64(address) }] if key == "org" => *address,
-                    _ => return Err("VIC-20 program requires exactly one unsigned org Option".to_string()),
+                    [
+                        NamedValue {
+                            key,
+                            value: DebugValue::U64(address),
+                        },
+                    ] if key == "org" => *address,
+                    _ => {
+                        return Err(
+                            "VIC-20 program requires exactly one unsigned org Option".to_string()
+                        );
+                    }
                 };
                 check_address(address)?;
                 self.machine.load_program(address as u16, &bytes)?;
@@ -932,23 +1079,41 @@ impl Instance {
                 options,
             } => {
                 if drive != 0 {
-                    return Err(format!("VIC-20 Drive {drive} does not exist; only Drive 0 (IEC 8) is supported"));
+                    return Err(format!(
+                        "VIC-20 Drive {drive} does not exist; only Drive 0 (IEC 8) is supported"
+                    ));
                 }
-                if !options.is_empty() || !name.as_deref().is_some_and(|name| name.rsplit_once('.').is_some_and(|(_, extension)| extension.eq_ignore_ascii_case("d64"))) {
-                    return Err("VIC-20 disk requires a .d64 filename and no Media Options".to_string());
+                if !options.is_empty()
+                    || !name.as_deref().is_some_and(|name| {
+                        name.rsplit_once('.')
+                            .is_some_and(|(_, extension)| extension.eq_ignore_ascii_case("d64"))
+                    })
+                {
+                    return Err(
+                        "VIC-20 disk requires a .d64 filename and no Media Options".to_string()
+                    );
                 }
                 self.machine.load_disk(&bytes)?;
                 Ok(MachineResponse::Ack)
             }
-            MachineCommand::DetachMedia { slot: MediaSlot::Disk { drive: 0 } } => {
+            MachineCommand::DetachMedia {
+                slot: MediaSlot::Disk { drive: 0 },
+            } => {
                 self.machine.eject_disk();
                 Ok(MachineResponse::Ack)
             }
-            MachineCommand::ExportDisk { drive, only_if_modified } => {
+            MachineCommand::ExportDisk {
+                drive,
+                only_if_modified,
+            } => {
                 if drive != 0 {
-                    return Err(format!("VIC-20 Drive {drive} does not exist; only Drive 0 is supported"));
+                    return Err(format!(
+                        "VIC-20 Drive {drive} does not exist; only Drive 0 is supported"
+                    ));
                 }
-                Ok(MachineResponse::DiskImage(self.machine.disk_image(only_if_modified)))
+                Ok(MachineResponse::DiskImage(
+                    self.machine.disk_image(only_if_modified),
+                ))
             }
             MachineCommand::MarkDiskSaved { drive: 0 } => {
                 self.machine.mark_disk_saved();
@@ -961,21 +1126,35 @@ impl Instance {
                 bytes,
                 options,
             } => {
-                if !name.as_deref().is_some_and(|name| name.rsplit_once('.').is_some_and(|(_, extension)| extension.eq_ignore_ascii_case("tap"))) {
+                if !name.as_deref().is_some_and(|name| {
+                    name.rsplit_once('.')
+                        .is_some_and(|(_, extension)| extension.eq_ignore_ascii_case("tap"))
+                }) {
                     return Err("VIC-20 tape requires a .tap filename".to_string());
                 }
                 let speed = match options.as_slice() {
                     [] => 1,
-                    [NamedValue { key, value: DebugValue::U64(speed) }] if key == "tape_speed" => {
-                        u32::try_from(*speed).ok().filter(|&n| n > 0)
-                            .ok_or("VIC-20 tape_speed must be in 1..=4294967295")?
+                    [
+                        NamedValue {
+                            key,
+                            value: DebugValue::U64(speed),
+                        },
+                    ] if key == "tape_speed" => u32::try_from(*speed)
+                        .ok()
+                        .filter(|&n| n > 0)
+                        .ok_or("VIC-20 tape_speed must be in 1..=4294967295")?,
+                    _ => {
+                        return Err(
+                            "VIC-20 tape accepts only one unsigned tape_speed Option".to_string()
+                        );
                     }
-                    _ => return Err("VIC-20 tape accepts only one unsigned tape_speed Option".to_string()),
                 };
                 self.machine.load_tape(&bytes, speed)?;
                 Ok(MachineResponse::Ack)
             }
-            MachineCommand::DetachMedia { slot: MediaSlot::Tape } => {
+            MachineCommand::DetachMedia {
+                slot: MediaSlot::Tape,
+            } => {
                 self.machine.eject_tape();
                 Ok(MachineResponse::Ack)
             }
@@ -1043,9 +1222,21 @@ impl Instance {
                 Ok(MachineResponse::Ack)
             }
             MachineCommand::MouseWheel { .. } => Ok(MachineResponse::Ack),
-            MachineCommand::ExportPrinter => {
-                Ok(MachineResponse::PrinterText(self.machine.printed(self.printer_picture)))
+            MachineCommand::ExportTape { format } => {
+                if !format.eq_ignore_ascii_case("tap") {
+                    return Err(format!(
+                        "unsupported tape format {format:?} for the VIC-20 (expected tap)"
+                    ));
+                }
+                Ok(MachineResponse::TapeImage(self.machine.recorded_tape()?))
             }
+            MachineCommand::GetFrameRate => {
+                let rate = self.machine.frame_rate();
+                Ok(MachineResponse::FrameRate(rate.num, rate.den))
+            }
+            MachineCommand::ExportPrinter => Ok(MachineResponse::PrinterText(
+                self.machine.printed(self.printer_picture),
+            )),
             MachineCommand::RenderFrame => {
                 let (width, height, rgb) =
                     self.machine.render_frame().expect("VIC-I produces video");
@@ -1065,7 +1256,10 @@ impl Instance {
             MachineCommand::WriteIo { .. } | MachineCommand::SetPortWatches { .. } => Err(
                 "unsupported: VIC-20 has memory-mapped I/O, not a separate port space".to_string(),
             ),
-            _ => Err("unsupported VIC-20 operation: recording, disk, cartridge, Snapshot, and axis support is not implemented".to_string()),
+            _ => Err(
+                "unsupported VIC-20 operation (snapshots and analogue axes are not implemented)"
+                    .to_string(),
+            ),
         }
     }
 }
