@@ -89,12 +89,15 @@ const MAX_HALF_TRACK: u16 = 82;
 pub enum Medium {
     D64(d64::D64),
     D71(d71::D71),
+    /// Raw GCR tracks.
+    G64(crate::g64disk::G64Disk),
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
 enum MediumBytes {
     D64(Vec<u8>),
     D71(Vec<u8>),
+    G64(Vec<u8>),
 }
 
 impl From<Medium> for MediumBytes {
@@ -102,6 +105,7 @@ impl From<Medium> for MediumBytes {
         match medium {
             Medium::D64(disk) => Self::D64(disk.to_bytes()),
             Medium::D71(disk) => Self::D71(disk.to_bytes()),
+            Medium::G64(disk) => Self::G64(disk.to_bytes()),
         }
     }
 }
@@ -117,6 +121,7 @@ impl TryFrom<MediumBytes> for Medium {
             MediumBytes::D71(bytes) => d71::D71::parse(&bytes)
                 .map(Self::D71)
                 .map_err(|error| format!("invalid saved D71: {error}")),
+            MediumBytes::G64(bytes) => crate::g64disk::G64Disk::parse(&bytes).map(Self::G64),
         }
     }
 }
@@ -124,7 +129,7 @@ impl TryFrom<MediumBytes> for Medium {
 impl Medium {
     fn sides(&self) -> u8 {
         match self {
-            Medium::D64(_) => 1,
+            Medium::D64(_) | Medium::G64(_) => 1,
             Medium::D71(_) => 2,
         }
     }
@@ -133,6 +138,7 @@ impl Medium {
         match self {
             Medium::D64(d) => d.variant().track_count(),
             Medium::D71(_) => 35,
+            Medium::G64(_) => 42,
         }
     }
 
@@ -140,6 +146,7 @@ impl Medium {
         match self {
             Medium::D64(d) => d.to_bytes(),
             Medium::D71(d) => d.to_bytes(),
+            Medium::G64(d) => d.to_bytes(),
         }
     }
 
@@ -147,6 +154,7 @@ impl Medium {
         match self {
             Medium::D64(d) => d.write_sector(track, sector, data).is_ok(),
             Medium::D71(d) => d.write_sector(track, sector, data).is_ok(),
+            Medium::G64(_) => false,
         }
     }
 }
@@ -156,6 +164,7 @@ impl gcr::SectorSource for Medium {
         match self {
             Medium::D64(d) => d.disk_id(),
             Medium::D71(d) => d.disk_id(),
+            Medium::G64(_) => [0; 2],
         }
     }
 
@@ -163,6 +172,7 @@ impl gcr::SectorSource for Medium {
         match self {
             Medium::D64(_) => d64::sectors_per_track(track),
             Medium::D71(_) => d71::sectors_per_track(track),
+            Medium::G64(_) => 0,
         }
     }
 
@@ -170,6 +180,7 @@ impl gcr::SectorSource for Medium {
         match self {
             Medium::D64(d) => d.read_sector(track, sector).ok()?.try_into().ok(),
             Medium::D71(d) => d.read_sector(track, sector).ok()?.try_into().ok(),
+            Medium::G64(_) => None,
         }
     }
 }
@@ -203,7 +214,7 @@ pub(crate) struct DiskMechanism {
     /// Raw `DS1:DS0` value (0-3), indexing `ZONE_BITS_PER_SEC`.
     density: u8,
     track_gcr: Vec<u8>,
-    /// Which track number `track_gcr` was last built for -- `None` forces
+    /// Which half track (bit 7: the second side) `track_gcr` was last built for -- `None` forces
     /// a rebuild (used right after a disk attach/detach or a head seek).
     track_gcr_cached_for: Option<u8>,
     /// Bit index into `track_gcr`'s bitstream (MSB-first within each
@@ -240,6 +251,11 @@ pub(crate) struct DiskMechanism {
     track_dirty: bool,
     /// The attached image differs from what was inserted.
     disk_modified: bool,
+    /// The tracks of a sector image the write head has changed, as it left them, by side and half track: a formatted
+    /// track keeps its new disk ID and gaps before the DOS has written the BAM. (Not in a save state: the sectors are
+    /// in the image.)
+    #[serde(skip)]
+    written: std::collections::BTreeMap<(u8, u16), Vec<u8>>,
 }
 
 /// `crate::disk::DiskMechanism`'s own mechanical/timing state, mirrored
@@ -283,6 +299,7 @@ impl DiskMechanism {
     pub(crate) fn attach(&mut self, disk: Medium) {
         self.commit_track();
         self.disk = Some(disk);
+        self.written.clear();
         self.track_gcr_cached_for = None;
     }
 
@@ -318,6 +335,7 @@ impl DiskMechanism {
     pub(crate) fn detach(&mut self) {
         self.commit_track();
         self.disk = None;
+        self.written.clear();
         self.track_gcr.clear();
         self.track_gcr_cached_for = None;
     }
@@ -348,6 +366,14 @@ impl DiskMechanism {
             self.commit_track();
         }
         self.write_mode = on && self.disk.is_some();
+        if self.write_mode {
+            self.ensure_track_cached();
+            if self.track_gcr.is_empty() {
+                // An unformatted track takes one turn's worth of bytes at the selected density.
+                let turn = [6250, 6666, 7142, 7692][usize::from(self.density)];
+                self.track_gcr = vec![0; turn];
+            }
+        }
     }
 
     /// Decodes every complete sector the write head laid down on the current
@@ -361,6 +387,13 @@ impl DiskMechanism {
         let Some(disk) = &mut self.disk else {
             return;
         };
+        if let Medium::G64(disk) = disk {
+            disk.set_track(self.half_track, self.track_gcr.clone(), self.density);
+            self.disk_modified = true;
+            return;
+        }
+        self.written
+            .insert((self.side, self.half_track), self.track_gcr.clone());
         for found in gcr::decode_track(&self.track_gcr) {
             if found.track != track {
                 continue;
@@ -483,17 +516,29 @@ impl DiskMechanism {
     }
 
     fn ensure_track_cached(&mut self) {
-        let track = self.logical_track();
-        if self.track_gcr_cached_for == Some(track) {
+        let position = self.half_track as u8 | self.side << 7;
+        if self.track_gcr_cached_for == Some(position) {
             return;
         }
+        let track = self.logical_track();
+        // The disk goes on turning while the head steps: the new track is met at the same angle.
+        let angle = match self.track_gcr.len() {
+            0 => 0.0,
+            length => self.bit_position as f64 / (length * 8) as f64,
+        };
         self.track_gcr = match &self.disk {
+            Some(Medium::G64(disk)) if self.side == 0 => {
+                disk.track(self.half_track).unwrap_or_default().to_vec()
+            }
             Some(disk)
                 if self.half_track.is_multiple_of(2)
                     && self.side < disk.sides()
                     && self.track_number() <= disk.tracks_per_side() =>
             {
-                gcr::build_track_gcr(disk, track)
+                match self.written.get(&(self.side, self.half_track)) {
+                    Some(track) => track.clone(),
+                    None => gcr::build_track_gcr(disk, track),
+                }
             }
             // Odd half-tracks (a real, valid stepper position with no
             // sector data of its own) and a track outside the attached
@@ -501,8 +546,9 @@ impl DiskMechanism {
             // same as an unformatted track on real hardware.
             _ => Vec::new(),
         };
-        self.track_gcr_cached_for = Some(track);
-        self.bit_position = 0;
+        self.track_gcr_cached_for = Some(position);
+        // On a byte boundary of the image, where the write head starts its cells.
+        self.bit_position = (angle * self.track_gcr.len() as f64) as usize * 8;
         self.bit_accumulator = 0.0;
         self.consecutive_ones = 0;
         self.bits_since_byte = 0;
@@ -800,7 +846,7 @@ mod tests {
         disk.attach(Medium::D64(blank_disk_with_id(b'6', b'4')));
         disk.set_motor_on(true);
         disk.tick(1000); // caches track 1
-        assert_eq!(disk.track_gcr_cached_for, Some(1));
+        assert_eq!(disk.track_gcr_cached_for, Some(0));
 
         disk.update_stepper(0b01);
         disk.update_stepper(0b11); // now at track 2

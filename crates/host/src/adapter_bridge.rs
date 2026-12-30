@@ -183,6 +183,20 @@ impl Drop for HostedMachine {
     }
 }
 
+/// Where a disk image can go when `path` was asked for: a Commodore disk with raw tracks (`.g64`) and one with sectors
+/// only cannot stand in for each other, so an image of the other kind gets its own extension added to the name.
+pub fn disk_file_for(path: &Path, image: &[u8]) -> PathBuf {
+    let extension = path.extension().map(|e| e.to_ascii_lowercase());
+    let named = |name: &str| extension.as_deref().is_some_and(|e| e == name);
+    let mut out = path.as_os_str().to_owned();
+    match image.starts_with(b"GCR-1541") {
+        true if !named("g64") => out.push(".g64"),
+        false if named("g64") || named("nib") => out.push(".d64"),
+        _ => {}
+    }
+    PathBuf::from(out)
+}
+
 /// Writes `bytes` to `path` via a sibling temp file and a rename, so an
 /// interrupted write can never leave a truncated disk image behind.
 pub fn write_file_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
@@ -1544,7 +1558,7 @@ impl HostedMachine {
                 return;
             }
         };
-        match policy.save_to {
+        match policy.save_to.map(|path| disk_file_for(&path, &image)) {
             Some(path) => match write_file_atomically(&path, &image) {
                 Ok(()) => {
                     let _ = self.mark_disk_saved(drive);
@@ -1933,6 +1947,20 @@ mod tests {
             "temp file must be renamed away"
         );
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn raw_tracks_and_sectors_never_replace_each_other() {
+        let file = |path: &str, image: &[u8]| {
+            super::disk_file_for(std::path::Path::new(path), image)
+                .display()
+                .to_string()
+        };
+        assert_eq!(file("a.G64", b"GCR-1541"), "a.G64");
+        assert_eq!(file("a.d64", b"GCR-1541"), "a.d64.g64");
+        assert_eq!(file("a.nib", b"GCR-1541"), "a.nib.g64");
+        assert_eq!(file("a.g64", b"sectors"), "a.g64.d64");
+        assert_eq!(file("a.dsk", b"sectors"), "a.dsk");
     }
 
     #[test]

@@ -82,7 +82,12 @@ pub(crate) fn encode(c64: &C64) -> Vec<u8> {
     let mut bytes = IRQ_STATE_HEADER.to_vec();
     bytes.extend(
         bincode::serde::encode_to_vec(
-            (&state, c64.cpu.irq_poll_mask()),
+            (
+                &state,
+                c64.cpu.irq_poll_mask(),
+                &c64.bus.drive,
+                c64.bus.tape_spin_up,
+            ),
             bincode::config::standard(),
         )
         .expect("C64 save state should always be encodable"),
@@ -107,7 +112,19 @@ pub(crate) fn decode(c64: &mut C64, bytes: &[u8]) -> Result<(), String> {
     } else {
         (None, 0)
     };
-    if used + extra != bytes.len() {
+    // States from before the virtual drive end here.
+    let rest = &bytes[used + extra..];
+    let drive = if rest.is_empty() || !versioned {
+        None
+    } else {
+        let (drive, length) = bincode::serde::decode_from_slice(rest, bincode::config::standard())
+            .map_err(|e| format!("invalid C64 drive state: {e}"))?;
+        if length != rest.len() {
+            return Err("invalid C64 state trailing bytes".to_string());
+        }
+        Some(drive)
+    };
+    if !versioned && !rest.is_empty() {
         return Err("invalid C64 state trailing bytes".to_string());
     }
     state.cpu.restore_irq_poll_mask(mask);
@@ -131,6 +148,9 @@ pub(crate) fn decode(c64: &mut C64, bytes: &[u8]) -> Result<(), String> {
         return Err(vic_ii::wrong_accuracy(state.vic.cycle_engine_enabled()));
     }
 
+    let (drive, spin_up): (virtual_drive::VirtualDrive, u32) = drive.unwrap_or_default();
+    c64.bus.drive = drive;
+    c64.bus.tape_spin_up = spin_up;
     c64.cpu = state.cpu;
     c64.bus.ram = state.ram;
     c64.bus.color_ram = state.color_ram;

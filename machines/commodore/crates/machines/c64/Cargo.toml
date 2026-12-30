@@ -15,6 +15,7 @@ acia6551 = { path = "../../chips/acia-6551" }
 cs8900a = { path = "../../chips/cs8900a" }
 c64-tape = { package = "rc-c64-tape", version = "0.1" }
 c64-cartridge = { package = "rc-c64-cartridge", version = "0.1" }
+virtual-drive = { path = "../virtual-drive" }
 cbm-dos = { package = "rc-cbm-dos", version = "0.1" }
 d64 = { package = "rc-d64", version = "0.1" }
 d71 = { package = "rc-d71", version = "0.1" }

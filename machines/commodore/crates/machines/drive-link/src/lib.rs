@@ -13,7 +13,7 @@
 //! hand). Accuracy tier: instruction granularity, no sub-instruction bus
 //! timing -- the same level as the rest of this project's 6502 machines.
 
-use c1541::{C1541, C1581, DriveModel, IecBus, Medium};
+use c1541::{C1541, C1581, DriveModel, G64Disk, IecBus, Medium};
 use machine::Machine as _;
 
 /// The computer end of the serial bus: what it asserts and how it is told the
@@ -78,6 +78,29 @@ pub enum Disk {
     Gcr(Medium),
     /// A `.d81` for the 1581.
     D81(d81::D81),
+}
+
+impl Disk {
+    /// Reads a disk image by its file extension. `.g64` and `.nib` keep their raw tracks, copy protection included.
+    pub fn parse(extension: &str, bytes: &[u8]) -> Result<Self, String> {
+        Ok(Self::Gcr(match extension {
+            "d64" => Medium::D64(d64::D64::parse(bytes).map_err(|e| e.to_string())?),
+            "x64" => Medium::D64(d64::D64::parse_x64(bytes).map_err(|e| e.to_string())?),
+            "g64" => Medium::G64(G64Disk::parse(bytes)?),
+            "nib" => Medium::G64(G64Disk::parse_nib(bytes)?),
+            "d71" => Medium::D71(d71::D71::parse(bytes).map_err(|e| e.to_string())?),
+            "d81" => {
+                return Ok(Self::D81(
+                    d81::D81::parse(bytes).map_err(|e| e.to_string())?,
+                ));
+            }
+            other => {
+                return Err(format!(
+                    "a true drive reads .d64, .x64, .g64, .nib, .d71 and .d81, not .{other}"
+                ));
+            }
+        }))
+    }
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]

@@ -274,7 +274,7 @@ fn machine_profile() -> MachineProfile {
                 description: "Run a real 1541 (its own 6502 and firmware, --rom-1541) on the IEC \
                     bus instead of the instant KERNAL LOAD/SAVE traps; a real DOS SAVE goes \
                     through the write head into the image (--disk-save/--disk-writeback \
-                    apply); .d64/.g64/.x64 images work, .d71 on a 1570/1571, .d81 on a 1581"
+                    apply); .d64/.g64/.nib/.x64 images work, .d71 on a 1570/1571, .d81 on a 1581"
                     .to_string(),
             },
             MachineOptionInfo {
@@ -1341,30 +1341,7 @@ fn handle_machine_command(
                 if let Some(drive) = &mut record.drive {
                     // True drive: the disk goes into the drive (GCR mechanism with
                     // a write head), not the C64's fast loader.
-                    let disk = match extension.as_str() {
-                        "d64" => drive::Disk::Gcr(c1541::Medium::D64(
-                            d64::D64::parse(&bytes).map_err(|e| e.to_string())?,
-                        )),
-                        "x64" => drive::Disk::Gcr(c1541::Medium::D64(
-                            d64::D64::parse_x64(&bytes).map_err(|e| e.to_string())?,
-                        )),
-                        "g64" => drive::Disk::Gcr(c1541::Medium::D64(
-                            g64::parse(&bytes)
-                                .map_err(|e| e.to_string())?
-                                .to_d64()
-                                .map_err(|e| e.to_string())?
-                                .disk,
-                        )),
-                        "d71" => drive::Disk::Gcr(c1541::Medium::D71(
-                            d71::D71::parse(&bytes).map_err(|e| e.to_string())?,
-                        )),
-                        "d81" => drive::Disk::D81(d81::D81::parse(&bytes).map_err(|e| e.to_string())?),
-                        other => {
-                            return Err(format!(
-                                "a true drive reads .d64, .x64, .g64, .d71 and .d81, not .{other}"
-                            ));
-                        }
-                    };
+                    let disk = drive::Disk::parse(&extension, &bytes)?;
                     drive.attach_disk(disk)?;
                     return Ok(MachineResponse::Ack);
                 }
@@ -1388,10 +1365,13 @@ fn handle_machine_command(
                         record.machine.load_disk(decoded.disk);
                     }
                     "nib" => {
-                        return Err(
-                            ".nib disk images are not supported (convert to .g64 or .d64)"
-                                .to_string(),
-                        );
+                        // The same, after finding one turn of every raw track.
+                        let disk = c1541::G64Disk::parse_nib(&bytes)?;
+                        let decoded = g64::parse(&disk.to_bytes())
+                            .map_err(|e| e.to_string())?
+                            .to_d64()
+                            .map_err(|e| e.to_string())?;
+                        record.machine.load_disk(decoded.disk);
                     }
                     "d71" => {
                         let disk = d71::D71::parse(&bytes).map_err(|e| e.to_string())?;
@@ -1403,7 +1383,7 @@ fn handle_machine_command(
                     }
                     other => {
                         return Err(format!(
-                            "unsupported disk extension for c64 adapter: .{other} (expected .d64, .x64, .g64, .d71, or .d81)"
+                            "unsupported disk extension for c64 adapter: .{other} (expected .d64, .x64, .g64, .nib, .d71, or .d81)"
                         ));
                     }
                 }

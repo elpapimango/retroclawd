@@ -756,14 +756,17 @@ The notes below were written in the host repository before the split and refer t
   full voice) so `$D418` writes are audible -- this is what makes 4-bit
   sample playback work on the 6581 and stay faint on the 8580; the ratio is
   the documented behaviour, the magnitudes are this project's own choice.
-  Still approximations: filter curves are linear (no per-chip DAC table),
-  combined waveforms use the AND rule for both models.
+  **Measured against VICE's reSID (2026-12-29, #304)**: `scenarios/c64/sid_probe.py` runs probe programs in x64sc and
+  dumps OSC3/ENV3 (its sound driver must be `dump`, in real time: with `+sound`, `dummy` or `-warp` those registers read wrong),
+  `sid_filter.py` fits the filter from a recording, and `tests/sid_probe.rs` (ignored, `RC_SID_PROBE=DIR`) compares. The envelope has
+  the free-running rate counter and so the ADSR delay bug; the combined waveforms are the bit-coupling model `sid::Mix` (up to 3 %
+  of the bits differ); the cutoff and resonance are curves by model; the test bit clocks and, on a 6581, refills the noise register.
   **Disk containers (2026-10-11)**: `crates/formats/g64` parses `GCR-1541` and
   decodes the bitstream back to a `.d64` (`G64::to_d64`: per half-track circular scan for the
   sync run, header block `0x08` and data block `0x07`, GCR 5-to-4 decode); `D64::parse_x64` strips
   the 64-byte `43 15 41 64` header. The C64 family sniffs `.g64`/`.x64` next to `.d64`/`.d71`/`.d81`,
-  `.nib` is a clear error, and `--run` treats them like `.d64`. `--disk x.g64 --disk-writeback`
-  is refused (the decoded image would not round-trip raw tracks); use `--disk-save out.d64`.
+  `.nib` (nibtools) goes through the same decoder (`c1541::G64Disk::parse_nib`), and `--run` treats them like `.d64`. `--disk x.g64 --disk-writeback`
+  without a true drive saves the sectors as `x.g64.d64`.
   `--disk list.m3u` (`apps/retroclawd/src/playlist.rs`) attaches the first entry and the
   `next_disk`/`prev_disk` hotkeys swap (wrapping, unsaved-disk question as for manual swaps).
   **Disk SAVE** (`C64::try_fast_kernal_save_trap`, `d64::D64::save_program`):
@@ -1053,6 +1056,16 @@ The notes below were written in the host repository before the split and refer t
   timing is modeled, not real bit-by-bit `CB2` data movement. 17 tests
   cover every mode above. Now wired into a real 1541 machine and a real
   IEC bus to `c64::C64` -- see `c1541`'s own bullet below.
+- **Virtual drive (2026-12-29, #305)**: `crates/machines/virtual-drive` is the DOS without a drive: channels, SEQ/USR/PRG/REL files, `#`
+  buffers, the command and error channel. With a disk attached and no true drive the C64 traps the KERNAL's serial routines
+  (`C64Bus::try_serial_trap`: LISTEN, SECOND, CIOUT, UNLSN, TALK, TKSA, ACPTR, UNTLK), so OPEN/PRINT#/GET#/VERIFY work; LOAD and SAVE
+  stay instant and report to the same error channel. `tests/dos_programs.rs` (ignored, `--release`) types BASIC programs and compares screen,
+  directory and sectors with a true 1541 running the real DOS ROM. `M-R`/`M-W`/`M-E` have no drive memory behind them: a game's own
+  drive code needs `--true-drive`. That comparison found the true drive could not format: its tracks were shorter than a real turn.
+- **Raw tracks (2026-12-29)**: with `--true-drive`, `.g64` and `.nib` keep every (half) track's GCR (`c1541::G64Disk`, `Medium::G64`), are written
+  in place and saved as `.g64` (`host::adapter_bridge::disk_file_for` never puts one kind of image into the other's file). Weak bits are not random.
+- **Tape position (2026-12-29)**: a trapped tape LOAD leaves the tape behind the program (`c64/src/tape_position.rs`), so a turbo loader finds
+  its blocks; the motor takes 32 000 cycles to start.
 - **`c1541` 1570/1571 (2026-10-12)**: `c1541::DriveModel` (`C1541`/`C1570`/`C1571`,
   `C1541::with_model`; `C1541::new` is still the 16K 1541) adds the 32K-ROM family. Memory map from
   VICE `memiec.c`: 2K RAM mirrored over `$0000-$0FFF`, VIA1 `$1800`, VIA2 `$1C00`, WD1770 window

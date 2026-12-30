@@ -1,0 +1,13 @@
+[package]
+name = "virtual-drive"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+cbm-dos = { package = "rc-cbm-dos", version = "0.1" }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+d64 = { package = "rc-d64", version = "0.1" }
+d81 = { package = "rc-d81", version = "0.1" }

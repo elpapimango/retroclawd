@@ -93,7 +93,11 @@ const KERNAL_LOAD_MESSAGE_ROUTINES: [(u16, &[u8]); 3] = [
     ),
     (0xF5A9, &[0x18, 0xA6, 0xAE, 0xA4, 0xAF, 0x60]),
 ];
+/// `SAVING <name>`, in direct mode; it returns to whoever called SAVE.
+const KERNAL_SAVE_MESSAGE_ROUTINE: (u16, [u8; 6]) = (0xF68F, [0xA5, 0x9D, 0x10, 0xFB, 0xA0, 0x51]);
 const ZP_VERCK: u16 = 0x93;
+/// How long a Datasette's motor takes to bring the tape up to speed, about a thirtieth of a second (VICE's figure).
+const TAPE_SPIN_UP_CYCLES: u32 = 32_000;
 const ZP_FNLEN: u16 = 0xB7;
 const ZP_SA: u16 = 0xB9;
 const ZP_FA: u16 = 0xBA;
@@ -205,6 +209,12 @@ pub struct C64Bus {
     /// (for the fast LOAD trap) and the "tape position" after the last one
     /// loaded.
     pub(crate) tape_files: Vec<c64_tape::rom_format::RomFile>,
+    /// The pulse after each of `tape_files`, where a real LOAD of it leaves the tape (a turbo loader's own blocks come
+    /// next), and the player as it is with the tape rewound.
+    tape_ends: Vec<usize>,
+    tape_rewound: Option<c64_tape::TapePosition>,
+    /// Cycles until a motor just switched on has the tape up to speed.
+    pub(crate) tape_spin_up: u32,
     pub(crate) tape_cursor: usize,
     /// Whether KERNAL LOAD/SAVE from/to the cassette is served instantly
     /// (default) instead of through the real-time pulse path.
@@ -278,6 +288,9 @@ pub struct C64Bus {
     /// uniform-sector 1581) behind the identical CBM DOS directory/file
     /// chain format, see `AttachedDisk`'s own doc comment.
     pub(crate) disk: Option<AttachedDisk>,
+    /// The drive's side of the serial bus for that image: channels, commands
+    /// and the error channel (`C64::try_serial_trap`).
+    pub(crate) drive: virtual_drive::VirtualDrive,
     /// Set when the SAVE trap changed the attached image; cleared by
     /// `C64::mark_disk_saved`/`take_modified_disk_image` and by attaching a
     /// new image. Not part of save states (the image itself is external).
@@ -296,6 +309,17 @@ pub(crate) enum AttachedDisk {
     D64(d64::D64),
     D71(d71::D71),
     D81(d81::D81),
+}
+
+/// Runs `$body` with `$image` bound to whichever image is attached.
+macro_rules! with_image {
+    ($disk:expr, $image:ident => $body:expr) => {
+        match $disk {
+            AttachedDisk::D64($image) => $body,
+            AttachedDisk::D71($image) => $body,
+            AttachedDisk::D81($image) => $body,
+        }
+    };
 }
 
 /// Finds a program by real CBM DOS filename-matching rules and returns its
@@ -460,6 +484,9 @@ impl C64Bus {
             iec_data_in: true,
             tape: None,
             tape_files: Vec::new(),
+            tape_ends: Vec::new(),
+            tape_rewound: None,
+            tape_spin_up: 0,
             tape_cursor: 0,
             fast_tape: true,
             tape_recorder: Some(crate::tape_recorder::TapeRecorder::new()),
@@ -481,6 +508,7 @@ impl C64Bus {
             step_cycles: 0,
             stalled_cycles: 0,
             disk: None,
+            drive: virtual_drive::VirtualDrive::default(),
             disk_modified: false,
         };
         // Seeds CIA1's own FLAG-pin edge-tracking to the same idle-high
@@ -587,6 +615,9 @@ impl C64Bus {
         }
         if let Some(tape) = &mut self.tape {
             if motor_on {
+                if !tape.playback_state().playing {
+                    self.tape_spin_up = TAPE_SPIN_UP_CYCLES;
+                }
                 tape.play();
             } else {
                 tape.pause();
@@ -598,8 +629,11 @@ impl C64Bus {
     /// -- see `crate::C64::load_tape`.
     pub(crate) fn attach_tape(&mut self, tape: c64_tape::Tape) {
         self.tape_files = c64_tape::rom_format::decode_files(&tape);
+        self.tape_ends = crate::tape_position::file_ends(tape.pulses(), self.tape_files.len());
         self.tape_cursor = 0;
-        self.tape = Some(c64_tape::TapePlayer::new(tape));
+        let player = c64_tape::TapePlayer::new(tape);
+        self.tape_rewound = Some(player.dump_state());
+        self.tape = Some(player);
         self.apply_tape_motor();
     }
 
@@ -627,6 +661,25 @@ impl C64Bus {
             .chain(0..self.tape_cursor.min(count))
             .find(|&i| matches(&self.tape_files[i]))?;
         self.tape_cursor = found + 1;
+        if let (Some(tape), Some(&end), Some(start)) = (
+            &mut self.tape,
+            self.tape_ends.get(found),
+            &self.tape_rewound,
+        ) {
+            let now = tape.playback_state();
+            if now.position > end {
+                tape.restore_state(*start);
+            }
+            tape.set_speed_multiplier(1);
+            tape.play();
+            while tape.playback_state().position < end && !tape.finished() {
+                tape.tick(64);
+            }
+            tape.set_speed_multiplier(now.speed_multiplier);
+            if !now.playing {
+                tape.pause();
+            }
+        }
         let file = &self.tape_files[found];
         Some((file.start, file.data.clone()))
     }
@@ -642,6 +695,7 @@ impl C64Bus {
     pub(crate) fn attach_disk(&mut self, disk: AttachedDisk) {
         self.disk = Some(disk);
         self.disk_modified = false;
+        self.drive.disk_changed();
     }
 
     /// Advances the currently loaded tape's playback by `cycles` real CPU
@@ -653,7 +707,9 @@ impl C64Bus {
     /// comparison.
     pub(crate) fn tick_tape(&mut self, cycles: u32) {
         let Some(tape) = &mut self.tape else { return };
-        let transitions = tape.tick(cycles);
+        let waited = self.tape_spin_up.min(cycles);
+        self.tape_spin_up -= waited;
+        let transitions = tape.tick(cycles - waited);
         // Every `.tap` pulse ends in one falling edge on the READ line (the
         // time between falling edges is exactly what a pulse length is), so
         // each completed pulse is a low blip on FLAG. Toggling the level per
@@ -1659,6 +1715,7 @@ impl C64 {
     fn step_line_mode(&mut self) -> u32 {
         let cpu_cycles = if self.try_fast_kernal_load_trap()
             || self.try_fast_kernal_save_trap()
+            || self.try_serial_trap()
             || self.try_printer_trap()
         {
             // Near-zero: the entire point is collapsing what would be a
@@ -1691,6 +1748,7 @@ impl C64 {
         let (mut irq, mut nmi) = (false, false);
         if self.try_fast_kernal_load_trap()
             || self.try_fast_kernal_save_trap()
+            || self.try_serial_trap()
             || self.try_printer_trap()
         {
             // A trap replaces a whole serial transfer by about six cycles.
@@ -2002,11 +2060,8 @@ impl C64 {
     ///
     /// Only real LOAD (`A == 0` on entry, the `VERCK` flag `$F49E`'s own
     /// first instructions haven't stored into zero page yet) is trapped --
-    /// VERIFY (`A == 1`) falls through to real (non-functional, since no
-    /// disk drive really exists to answer it either way) KERNAL execution,
-    /// an explicit, documented scope cut rather than hand-modeling LOAD's
-    /// own internal VERIFY-mismatch signaling path, which this trap never
-    /// needed to understand to implement LOAD correctly.
+    /// VERIFY (`A == 1`) runs the KERNAL's own code, which reads the file
+    /// through `try_serial_trap`, and so does `LOAD"$"`.
     ///
     /// On success: writes the file's own payload bytes (its first 2 bytes
     /// are always a real embedded load-address header, exactly like
@@ -2054,9 +2109,14 @@ impl C64 {
             .map(|i| self.bus.read(fnadr.wrapping_add(i)))
             .collect();
 
+        if on_disk && name.first() == Some(&b'$') {
+            return false; // the KERNAL reads the directory through `try_serial_trap`
+        }
         let found = if on_disk {
             let disk = self.bus.disk.as_ref().expect("checked Some above");
-            disk.find_program_bytes(&name)
+            let found = disk.find_program_bytes(&name);
+            self.bus.drive.report_load(found.is_some().then_some(&name));
+            found
         } else {
             self.bus.next_tape_program(&name)
         };
@@ -2133,9 +2193,7 @@ impl C64 {
     /// see: an empty name is its own error (`8`, carry set); a drive-side
     /// failure (file exists, disk full, name over 16 characters) returns
     /// success with the image untouched, exactly as real hardware does -- the
-    /// drive's error channel (`63`/`72`/`33`) is not modelled, so such a
-    /// failed save is silent. `.d71`/`.d81` fall through to the real KERNAL
-    /// (no writable BAM decode yet), as does a tape device.
+    /// drive's error channel then says why (`63`, `72`, `33`).
     /// Serial-bus printer: the KERNAL's `LISTEN`/`SECOND`/`CIOUT`/`UNLSN` jump
     /// table entries, answered for device 4/5 when a printer is switched on,
     /// so `OPEN`/`PRINT#`/`CLOSE` to the printer succeed without an IEC
@@ -2188,6 +2246,67 @@ impl C64 {
             _ => return false,
         }
         self.bus.write(ZP_STATUS, 0);
+        self.cpu.p &= !0x01;
+        self.simulate_rts();
+        true
+    }
+
+    /// The KERNAL's serial bus routines, answered by a virtual drive while a
+    /// disk image is attached (devices 8 and up). Everything the KERNAL builds
+    /// on them works unchanged: `OPEN`, `GET#`, `PRINT#`, `VERIFY`,
+    /// `LOAD"$",8`, the error channel.
+    fn try_serial_trap(&mut self) -> bool {
+        const TALK: u16 = 0xED09; // ORA #$40
+        const LISTEN: u16 = 0xED0C; // ORA #$20
+        const SECOND: u16 = 0xEDB9; // STA $95
+        const TKSA: u16 = 0xEDC7; // STA $95
+        const CIOUT: u16 = 0xEDDD; // BIT $94
+        const UNTLK: u16 = 0xEDEF; // SEI, JSR
+        const UNLSN: u16 = 0xEDFE; // LDA #$3F
+        const ACPTR: u16 = 0xEE13; // SEI, LDA #0
+        if self.bus.disk.is_none() {
+            return false;
+        }
+        let pc = self.cpu.pc;
+        let expected: [u8; 2] = match pc {
+            TALK => [0x09, 0x40],
+            LISTEN => [0x09, 0x20],
+            SECOND | TKSA => [0x85, 0x95],
+            CIOUT => [0x24, 0x94],
+            UNTLK => [0x78, 0x20],
+            UNLSN => [0xA9, 0x3F],
+            ACPTR => [0x78, 0xA9],
+            _ => return false,
+        };
+        if [self.bus.read(pc), self.bus.read(pc + 1)] != expected {
+            return false;
+        }
+        let a = self.cpu.a;
+        let bus = &mut self.bus;
+        let (Some(disk), drive) = (bus.disk.as_mut(), &mut bus.drive) else {
+            return false;
+        };
+        let mut changed = false;
+        let mut status = 0;
+        match pc {
+            TALK if (8..31).contains(&(a & 0x1F)) => drive.talk(),
+            LISTEN if (8..31).contains(&(a & 0x1F)) => drive.listen(),
+            SECOND if drive.is_listening() => {
+                changed = with_image!(disk, image => drive.second(image, a));
+            }
+            CIOUT if drive.is_listening() => drive.receive(a),
+            UNLSN if drive.is_listening() => {
+                changed = with_image!(disk, image => drive.unlisten(image));
+            }
+            TKSA if drive.is_talking() => drive.talk_second(a),
+            UNTLK if drive.is_talking() => drive.untalk(),
+            ACPTR if drive.is_talking() => (self.cpu.a, status) = drive.send(),
+            _ => return false,
+        }
+        bus.disk_modified |= changed;
+        // The KERNAL clears the status itself before a file operation; these routines only add to it.
+        let status = self.bus.read(ZP_STATUS) | status;
+        self.bus.write(ZP_STATUS, status);
         self.cpu.p &= !0x01;
         self.simulate_rts();
         true
@@ -2262,13 +2381,24 @@ impl C64 {
                 .disk
                 .as_mut()
                 .and_then(|disk| disk.save_program(&name, &data, replace));
-            if matches!(saved, Some(Ok(()))) {
-                self.bus.disk_modified = true;
+            if let Some(result) = saved {
+                self.bus.disk_modified |= result.is_ok();
+                self.bus.drive.report_save(result);
             }
         }
         self.bus.write(ZP_STATUS, 0);
         self.cpu.p &= !0x01;
-        self.simulate_rts();
+        let (message, code) = KERNAL_SAVE_MESSAGE_ROUTINE;
+        if (0..)
+            .zip(code)
+            .all(|(i, b)| self.bus.read(message + i) == b)
+        {
+            // Through LOAD's exit, which clears the carry the message printer leaves set.
+            self.push_return_address(KERNAL_LOAD_MESSAGE_ROUTINES[2].0);
+            self.cpu.pc = message;
+        } else {
+            self.simulate_rts();
+        }
         true
     }
 
@@ -3591,7 +3721,7 @@ mod tests {
         c64.bus.write(0xDC0D, 0x80 | 0x10); // enable CIA1's FLAG interrupt
 
         let mut landed = None;
-        for _ in 0..40 {
+        for _ in 0..TAPE_SPIN_UP_CYCLES / 2 + 40 {
             c64.step();
             if !matches!(c64.pc(), 0x0300..=0x0303) {
                 landed = Some(c64.pc());
@@ -4156,7 +4286,7 @@ mod tests {
 
         assert!(
             !c64.try_fast_kernal_load_trap(),
-            "VERIFY is an explicit, documented scope cut -- must fall through"
+            "VERIFY runs the KERNAL's own code over `try_serial_trap`"
         );
     }
 

@@ -12,6 +12,7 @@ mod printer;
 mod reu;
 mod rrnet;
 mod save_state;
+mod tape_position;
 mod tape_recorder;
 
 pub use bus::{C64, JoystickButton, VicAccuracy};

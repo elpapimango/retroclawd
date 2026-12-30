@@ -38,6 +38,7 @@ members = [
   "machines/commodore/crates/machines/c128",
   "machines/commodore/crates/machines/1541",
   "machines/commodore/crates/machines/drive-link",
+  "machines/commodore/crates/machines/virtual-drive",
   "machines/commodore/crates/adapters/vic20-adapter",
   "machines/commodore/crates/adapters/c64-adapter",
   "machines/commodore/crates/adapters/c128-adapter",

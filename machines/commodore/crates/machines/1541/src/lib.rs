@@ -2,6 +2,7 @@ mod bus;
 mod disk;
 mod drive1581;
 mod floppy81;
+mod g64disk;
 mod gcr;
 mod iec;
 mod save_state;
@@ -9,6 +10,7 @@ mod save_state;
 pub use bus::{C1541, DriveModel, ROM_SIZE, ROM_SIZE_1571};
 pub use disk::Medium;
 pub use drive1581::{C1581, ROM_SIZE_1581};
+pub use g64disk::G64Disk;
 pub use iec::IecBus;
 
 /// What the serial-bus wiring needs from a drive of any model.

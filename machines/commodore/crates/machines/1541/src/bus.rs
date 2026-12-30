@@ -586,6 +586,10 @@ impl C1541 {
                 Ok(())
             }
             crate::disk::Medium::D71(d) => self.attach_d71(d),
+            raw @ crate::disk::Medium::G64(_) => {
+                self.bus.attach_disk(raw);
+                Ok(())
+            }
         }
     }
 

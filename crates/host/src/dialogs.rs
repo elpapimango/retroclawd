@@ -153,7 +153,7 @@ pub fn extensions_for(kind: FileKind, machine_id: &str) -> &'static [&'static st
         FileKind::Disk if cpc => &["dsk", "edsk"],
         FileKind::Disk if atari8 => &["atr", "xfd"],
         FileKind::Disk if machine_id == "commodore-c64" || machine_id == "commodore-c128" => {
-            &["d64", "d71", "d81", "g64", "x64"]
+            &["d64", "d71", "d81", "g64", "nib", "x64"]
         }
         FileKind::Disk if machine_id.starts_with("atari-") => &["st", "msa"],
         FileKind::Disk if machine_id.starts_with("amiga-") => &["adf", "adz"],
@@ -689,8 +689,11 @@ fn input_extension_of(path: &Path) -> String {
 }
 
 fn write_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    crate::adapter_bridge::write_file_atomically(path, bytes)
-        .map_err(|e| format!("Could not write {}: {e}", path.display()))
+    crate::adapter_bridge::write_file_atomically(
+        &crate::adapter_bridge::disk_file_for(path, bytes),
+        bytes,
+    )
+    .map_err(|e| format!("Could not write {}: {e}", path.display()))
 }
 
 // ---- the real ports -------------------------------------------------------

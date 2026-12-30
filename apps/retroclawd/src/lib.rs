@@ -1385,10 +1385,12 @@ fn resolve_auto_run_profile(
         let c64_mode = matches!(resolved_options.get("mode"),
             Some(DebugValue::Text(mode)) if mode == "c64");
         return match extension.as_str() {
-            "d64" | "d71" | "d81" | "g64" | "x64" if c64_mode => {
+            "d64" | "d71" | "d81" | "g64" | "nib" | "x64" if c64_mode => {
                 Ok(Some(gui::AutoRunProfile::C128C64Disk))
             }
-            "d64" | "d71" | "d81" | "g64" | "x64" => Ok(Some(gui::AutoRunProfile::C128Disk)),
+            "d64" | "d71" | "d81" | "g64" | "nib" | "x64" => {
+                Ok(Some(gui::AutoRunProfile::C128Disk))
+            }
             "prg" if c64_mode => Ok(Some(gui::AutoRunProfile::C64Run)),
             "prg" => Ok(Some(gui::AutoRunProfile::C128Run)),
             ext if is_p00_extension(ext) && c64_mode => Ok(Some(gui::AutoRunProfile::C64Run)),
@@ -1407,7 +1409,7 @@ fn resolve_auto_run_profile(
         // trap's own `AttachedDisk` abstraction already made the format
         // irrelevant past "a disk is attached", see `c64::bus`'s own
         // doc comment.
-        "d64" | "d71" | "d81" | "g64" | "x64" => Ok(Some(gui::AutoRunProfile::C64Load)),
+        "d64" | "d71" | "d81" | "g64" | "nib" | "x64" => Ok(Some(gui::AutoRunProfile::C64Load)),
         "prg" | "t64" => Ok(Some(gui::AutoRunProfile::C64Run)),
         ext if is_p00_extension(ext) => Ok(Some(gui::AutoRunProfile::C64Run)),
         // Instant when the fast tape trap is on (the default): a bare LOAD takes
@@ -3362,13 +3364,6 @@ pub fn run() -> ExitCode {
             eprintln!(
                 "--disk-writeback cannot rewrite {path}: it is a URL or a zip, not a plain file; \
                  use --disk-save <file> to write the modified image elsewhere"
-            );
-            return ExitCode::FAILURE;
-        }
-        if args.disk_writeback && extension == "g64" {
-            eprintln!(
-                "--disk-writeback cannot rewrite {path}: a .g64 is decoded to sectors when attached \
-                 and is not written back as raw tracks; use --disk-save <file.d64> instead"
             );
             return ExitCode::FAILURE;
         }

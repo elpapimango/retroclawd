@@ -1021,30 +1021,7 @@ fn handle_machine_command(
                 };
                 let extension =
                     media_extension(name.as_deref()).unwrap_or_else(|| "d64".to_string());
-                let disk = match extension.as_str() {
-                    "d64" => drive::Disk::Gcr(c1541::Medium::D64(
-                        d64::D64::parse(&bytes).map_err(|e| e.to_string())?,
-                    )),
-                    "x64" => drive::Disk::Gcr(c1541::Medium::D64(
-                        d64::D64::parse_x64(&bytes).map_err(|e| e.to_string())?,
-                    )),
-                    "g64" => drive::Disk::Gcr(c1541::Medium::D64(
-                        g64::parse(&bytes)
-                            .map_err(|e| e.to_string())?
-                            .to_d64()
-                            .map_err(|e| e.to_string())?
-                            .disk,
-                    )),
-                    "d71" => drive::Disk::Gcr(c1541::Medium::D71(
-                        d71::D71::parse(&bytes).map_err(|e| e.to_string())?,
-                    )),
-                    "d81" => drive::Disk::D81(d81::D81::parse(&bytes).map_err(|e| e.to_string())?),
-                    other => {
-                        return Err(format!(
-                            "a true drive reads .d64, .x64, .g64, .d71 and .d81, not .{other}"
-                        ));
-                    }
-                };
+                let disk = drive::Disk::parse(&extension, &bytes)?;
                 drive.attach_disk(disk)?;
                 Ok(MachineResponse::Ack)
             }

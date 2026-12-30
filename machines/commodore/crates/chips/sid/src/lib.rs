@@ -316,7 +316,11 @@ static MIXED: LazyLock<Vec<[u16; 4096]>> = LazyLock::new(|| {
                 let mut sum = m.pulse;
                 for (bit, w) in weight[out].iter_mut().enumerate() {
                     let distance = out.abs_diff(bit) as f32;
-                    let slope = if out > bit { m.from_below } else { m.from_above };
+                    let slope = if out > bit {
+                        m.from_below
+                    } else {
+                        m.from_above
+                    };
                     *w = (-distance * slope).exp();
                     sum += *w;
                 }
@@ -941,7 +945,8 @@ impl Sid {
         }
 
         let master_volume = (self.mode_volume & 0x0F) as f32 / 15.0;
-        ((((bypass_sum + filtered_out * self.model.filter_gain()) / 3.0) + self.model.volume_dc()) * master_volume)
+        ((((bypass_sum + filtered_out * self.model.filter_gain()) / 3.0) + self.model.volume_dc())
+            * master_volume)
             .clamp(-1.0, 1.0)
     }
 }
@@ -1076,8 +1081,16 @@ mod tests {
 
     #[test]
     fn the_test_bit_clocks_the_noise_register_and_fills_it_on_a_6581() {
-        for (model, long) in [(SidModel::Mos6581, 0x7F_FFF8), (SidModel::Mos8580, 0x7F_FFF0)] {
-            for (cycles, expected) in [(1000, 0x7F_FFF0), (30_000, 0x7F_FFF0), (40_000, long), (400_000, long)] {
+        for (model, long) in [
+            (SidModel::Mos6581, 0x7F_FFF8),
+            (SidModel::Mos8580, 0x7F_FFF0),
+        ] {
+            for (cycles, expected) in [
+                (1000, 0x7F_FFF0),
+                (30_000, 0x7F_FFF0),
+                (40_000, long),
+                (400_000, long),
+            ] {
                 let mut sid = Sid::new();
                 sid.set_model(model);
                 write_voice(&mut sid, 0, 4, TEST_BIT);

@@ -81,7 +81,10 @@ fn osc3_and_env3_read_as_in_vice() {
                 !(low.saturating_sub(1)..=high.saturating_add(1)).contains(&ours[i])
             });
             if let Some(at) = wrong {
-                println!("{name}: wrong level at {at}: {} instead of {}", ours[at], vice[at]);
+                println!(
+                    "{name}: wrong level at {at}: {} instead of {}",
+                    ours[at], vice[at]
+                );
                 failed.push(name);
             }
             continue;

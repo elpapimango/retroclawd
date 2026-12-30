@@ -2268,7 +2268,6 @@ dependencies = [
  "rc-d64",
  "rc-d71",
  "rc-d81",
- "rc-g64",
  "rc-machine",
  "rc-mos6502",
  "rc-z80",
@@ -2312,6 +2311,7 @@ dependencies = [
  "serde",
  "sid",
  "vic-ii",
+ "virtual-drive",
  "write-log",
 ]
 
@@ -7874,6 +7874,16 @@ dependencies = [
 [[package]]
 name = "vic20-cartridge"
 version = "0.1.0"
+
+[[package]]
+name = "virtual-drive"
+version = "0.1.0"
+dependencies = [
+ "rc-cbm-dos",
+ "rc-d64",
+ "rc-d81",
+ "serde",
+]
 
 [[package]]
 name = "virtue"
