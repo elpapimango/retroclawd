@@ -557,10 +557,19 @@ impl Cartridge {
         }
         self.state = state;
         self.state.ram.resize(self.ram_size(), 0xFF);
-        if self.mapper == Mapper::RetroReplay
-            && let Some(chips) = &mut self.state.flash
-        {
-            chips.iter_mut().for_each(Flash040::restored_as_010);
+        if self.state.ram.is_empty() {
+            // Nothing to show: a state that says otherwise is not one of ours.
+            self.state.export_ram = false;
+            self.state.flags &= !16;
+        }
+        if self.mapper == Mapper::RetroReplay {
+            // The jumper decides whether there is a flash to program (and an image long enough for it).
+            self.state.flash = self.flash_jumper.then(|| {
+                let mut chips = (self.state.flash.take())
+                    .unwrap_or_else(|| [Flash040::new_010(), Flash040::new_010()]);
+                chips.iter_mut().for_each(Flash040::restored_as_010);
+                chips
+            });
         }
         self.state.bank %= self.roml_banks().max(16) as u16;
         if self.mapper == Mapper::EasyFlash && self.state.flash.is_none() {
@@ -1465,6 +1474,28 @@ mod tests {
     }
 
     /// Banks filled with `base + bank`, as in `banks_8k`.
+    #[test]
+    fn a_state_that_does_not_fit_the_cartridge_is_harmless() {
+        for (kind, banks) in [(30, 4), (35, 2), (36, 8)] {
+            let mut cart = banks_8k(kind, false, true, banks, 0x10);
+            let state = CartState {
+                active: true,
+                export_ram: true,
+                flags: 16,
+                bank: 0xFFFF,
+                flash: Some([Flash040::new(), Flash040::new()]),
+                ..cart.state()
+            };
+            cart.restore_state(state);
+            for offset in 0..=255 {
+                cart.io2_peek(0xDF00 + offset);
+                cart.read_roml(0x8000 + offset);
+                cart.write_hook(0x8000 + offset, 1, true, false);
+            }
+            cart.tick(10_000_000);
+        }
+    }
+
     #[test]
     fn the_other_freezers_follow_their_registers() {
         // Atomic Power: an Action Replay with RAM at $A000 in mode $22.
