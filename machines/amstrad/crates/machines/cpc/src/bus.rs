@@ -2390,10 +2390,10 @@ impl Cpc {
         true
     }
 
-    /// Plugs in a Net4CPC, whose sockets are this computer's.
-    pub fn attach_net4cpc(&mut self) {
+    /// Plugs in a Net4CPC, whose sockets are this computer's; `lan` lets it reach private and loopback addresses too.
+    pub fn attach_net4cpc(&mut self, lan: bool) {
         self.bus.peripherals.net4cpc = Some(std::sync::Arc::new(std::sync::Mutex::new(
-            crate::net4cpc::Net4Cpc::new(),
+            crate::net4cpc::Net4Cpc::new(lan),
         )));
     }
 

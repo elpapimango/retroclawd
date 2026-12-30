@@ -5,6 +5,8 @@
 use std::collections::VecDeque;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpListener, TcpStream, UdpSocket};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Duration;
 
@@ -12,6 +14,8 @@ const SOCKETS: usize = 4;
 const BUFFER: u16 = 2048;
 const MASK: u16 = BUFFER - 1;
 const VERSION: usize = 0x0080;
+/// Connections being opened at once, those of closed sockets included.
+const MAX_CONNECTING: usize = 8;
 
 // A socket's registers, from `0x400 + 0x100 * socket`.
 const MODE: usize = 0x00;
@@ -64,14 +68,32 @@ pub(crate) struct Net4Cpc {
     memory: Box<[u8; 0x8000]>,
     address: u16,
     sockets: [Socket; SOCKETS],
+    /// Private and loopback addresses can be reached too.
+    lan: bool,
+    connecting: Arc<AtomicUsize>,
+}
+
+/// An address on the public internet.
+fn is_public(address: Ipv4Addr) -> bool {
+    let [a, b, ..] = address.octets();
+    !(address.is_loopback()
+        || address.is_private()
+        || address.is_link_local()
+        || a == 0
+        || a >= 224
+        || (a == 100 && b & 0xC0 == 64)
+        || (a == 192 && b == 0)
+        || (a == 198 && b & 0xFE == 18))
 }
 
 impl Net4Cpc {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(lan: bool) -> Self {
         let mut chip = Self {
             memory: Box::new([0; 0x8000]),
             address: 0,
             sockets: Default::default(),
+            lan,
+            connecting: Arc::default(),
         };
         chip.reset();
         chip
@@ -148,10 +170,13 @@ impl Net4Cpc {
         self.memory[base(socket) + INTERRUPT] |= interrupt;
     }
 
-    fn peer(&self, socket: usize) -> SocketAddr {
+    /// Where the program wants to go; `None` for a place it may not reach.
+    fn peer(&self, socket: usize) -> Option<SocketAddr> {
         let at = base(socket) + PEER;
         let [a, b, c, d] = [0, 1, 2, 3].map(|n| self.memory[at + n]);
-        SocketAddrV4::new(Ipv4Addr::new(a, b, c, d), self.word(socket, PEER_PORT)).into()
+        let address = Ipv4Addr::new(a, b, c, d);
+        (self.lan || is_public(address))
+            .then(|| SocketAddrV4::new(address, self.word(socket, PEER_PORT)).into())
     }
 
     fn command(&mut self, socket: usize, command: u8) {
@@ -170,17 +195,13 @@ impl Net4Cpc {
                     Err(_) => self.close(socket, 0),
                 }
             }
-            0x04 if status == INIT => {
-                let (tell, told) = channel();
-                let peer = self.peer(socket);
-                std::thread::spawn(move || {
-                    let stream = TcpStream::connect_timeout(&peer, Duration::from_secs(10))
-                        .and_then(|s| s.set_nonblocking(true).map(|()| s));
-                    let _ = tell.send(stream.ok());
-                });
-                self.sockets[socket].link = Link::Connecting(told);
-                self.set_status(socket, CONNECTING, 0);
-            }
+            0x04 if status == INIT => match self.connect(socket) {
+                Some(told) => {
+                    self.sockets[socket].link = Link::Connecting(told);
+                    self.set_status(socket, CONNECTING, 0);
+                }
+                None => self.set_status(socket, CLOSED, TIMED_OUT),
+            },
             0x08 => self.close(socket, DISCONNECTED),
             0x10 => self.close(socket, 0),
             0x20 => self.send(socket),
@@ -189,6 +210,28 @@ impl Net4Cpc {
         }
         // The command register reads 0 again: the command was taken.
         self.memory[base(socket) + COMMAND] = 0;
+    }
+
+    /// Opens the connection on a thread of its own; `None` when it may not or when too many are being opened.
+    fn connect(&self, socket: usize) -> Option<Receiver<Option<TcpStream>>> {
+        let peer = self.peer(socket)?;
+        if self.connecting.fetch_add(1, Ordering::Relaxed) >= MAX_CONNECTING {
+            self.connecting.fetch_sub(1, Ordering::Relaxed);
+            return None;
+        }
+        let (tell, told) = channel();
+        let connecting = self.connecting.clone();
+        let thread = std::thread::Builder::new().spawn(move || {
+            let stream = TcpStream::connect_timeout(&peer, Duration::from_secs(10))
+                .and_then(|s| s.set_nonblocking(true).map(|()| s));
+            connecting.fetch_sub(1, Ordering::Relaxed);
+            let _ = tell.send(stream.ok());
+        });
+        if thread.is_err() {
+            self.connecting.fetch_sub(1, Ordering::Relaxed);
+            return None;
+        }
+        Some(told)
     }
 
     fn open(&mut self, socket: usize) {
@@ -231,7 +274,9 @@ impl Net4Cpc {
         let Socket { link, out, .. } = &mut self.sockets[socket];
         match link {
             Link::Udp(link) => {
-                let _ = link.send_to(&data, peer);
+                if let Some(peer) = peer {
+                    let _ = link.send_to(&data, peer);
+                }
             }
             Link::Tcp(_) => {
                 let room = usize::from(BUFFER) - out.len();
@@ -375,6 +420,34 @@ mod tests {
     }
 
     #[test]
+    fn only_the_internet_unless_the_lan_is_allowed() {
+        for private in [
+            [127, 0, 0, 1],
+            [192, 168, 1, 1],
+            [10, 0, 0, 1],
+            [169, 254, 0, 1],
+        ] {
+            let mut chip = Net4Cpc::new(false);
+            poke(&mut chip, 0x400, &[1, 1]);
+            poke(&mut chip, 0x40C, &private);
+            poke(&mut chip, 0x401, &[0x04]);
+            assert_eq!(peek(&mut chip, 0x402), [TIMED_OUT, CLOSED]);
+        }
+        assert!(is_public(Ipv4Addr::new(9, 9, 9, 9)));
+    }
+
+    #[test]
+    fn connections_being_opened_are_counted() {
+        let mut chip = Net4Cpc::new(true);
+        chip.connecting.store(MAX_CONNECTING, Ordering::Relaxed);
+        poke(&mut chip, 0x400, &[1, 1]);
+        poke(&mut chip, 0x40C, &[127, 0, 0, 1]);
+        poke(&mut chip, 0x401, &[0x04]);
+        assert_eq!(peek(&mut chip, 0x402), [TIMED_OUT, CLOSED]);
+        assert_eq!(chip.connecting.load(Ordering::Relaxed), MAX_CONNECTING);
+    }
+
+    #[test]
     fn a_program_talks_to_a_host_over_tcp() {
         let server = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = server.local_addr().unwrap().port();
@@ -385,7 +458,7 @@ mod tests {
             data.reverse();
             peer.write_all(&data).unwrap();
         });
-        let mut chip = Net4Cpc::new();
+        let mut chip = Net4Cpc::new(true);
         assert_eq!(chip.read(0), 0x03);
         poke(&mut chip, 0x400, &[1, 1]);
         assert_eq!(peek(&mut chip, 0x403), [INIT]);
@@ -409,7 +482,7 @@ mod tests {
     fn a_datagram_comes_with_its_sender() {
         let server = UdpSocket::bind("127.0.0.1:0").unwrap();
         let port = server.local_addr().unwrap().port();
-        let mut chip = Net4Cpc::new();
+        let mut chip = Net4Cpc::new(true);
         poke(&mut chip, 0x700, &[2, 1]);
         assert_eq!(peek(&mut chip, 0x703), [UDP]);
         poke(&mut chip, 0x70C, &[127, 0, 0, 1]);

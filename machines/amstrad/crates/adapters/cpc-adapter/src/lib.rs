@@ -358,9 +358,11 @@ fn cpc_options(kind: CpcKind) -> Vec<MachineOptionInfo> {
         );
         plug(
             "net4cpc",
-            MachineOptionKind::Bool,
-            Some(DebugValue::Bool(false)),
-            "Plug in a Net4CPC (W5100S at &FD20): programs in the CPC can then open network connections from this computer",
+            MachineOptionKind::Enum {
+                choices: ["off", "internet", "lan"].map(String::from).to_vec(),
+            },
+            Some(DebugValue::Text("off".to_string())),
+            "Plug in a Net4CPC (W5100S at &FD20): programs in the CPC can then open network connections from this computer,                 to public internet addresses, or with lan also to the local network and this computer itself",
         );
     }
     if !kind.model().has_asic() {
@@ -670,8 +672,15 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     if option_bool(&req.options, "printer")? == Some(true) {
         machine.attach_printer();
     }
-    if option_bool(&req.options, "net4cpc")? == Some(true) {
-        machine.attach_net4cpc();
+    match option_value(&req.options, "net4cpc") {
+        None => {}
+        Some(DebugValue::Text(reach)) => match reach.as_str() {
+            "off" => {}
+            "internet" => machine.attach_net4cpc(false),
+            "lan" => machine.attach_net4cpc(true),
+            other => return Err(format!("unknown net4cpc {other:?}")),
+        },
+        Some(_) => return Err("option net4cpc must be text".to_string()),
     }
     if let Some(rom) = blob(&req.roms, "rom_multiface") {
         machine.attach_multiface(rom.to_vec())?;

@@ -941,12 +941,12 @@ leader, not emulation timing). Self-saved tapes written at the
 ## Peripherals (2026-12-30, #302, #110)
 
 `crates/machines/cpc/src/peripherals.rs` and `net4cpc.rs`. Options: `--mouse magnum|trojan|lightpen|symbiface`, `--printer` with
-`--printer-out`, `--rom-multiface FILE` (the 1988 ROM, SHA-1 `1431ec62...`; the `freeze` hotkey is the red button) and `--net4cpc`.
+`--printer-out`, `--rom-multiface FILE` (the 1988 ROM, SHA-1 `1431ec62...`; the `freeze` hotkey is the red button) and `--net4cpc internet|lan`.
 
 - **Multiface Two:** the real ROM opens its menu over BASIC and returns (`--at 300:freeze`). It is in the save state, behind the rest, only when plugged in.
 - **Light guns and pen:** the CRTC keeps the address of the character under the aim plus 4 (Caprice32's delay, found with games). No light gun
   game is on this computer, so none was run. The sensor does not look at the brightness, as in the references.
 - **Printer:** bytes are written as sent. Without one BUSY (port B bit 6) is high, so `PRINT #8` waits as on the machine.
-- **Net4CPC:** the four sockets are the host's (TCP, UDP, LISTEN on 127.0.0.1 only); off unless asked for. No real driver was run.
+- **Net4CPC:** the four sockets are the host's (TCP, UDP, LISTEN on 127.0.0.1 only); off unless asked for, and only `lan` reaches private addresses. No real driver was run.
 - A machine reset shows the ROMs again (Gate Array, RAM configuration and ROM number); before, only the CPU was reset.
 - **Not done:** Dandanator and the Kempston mouse (CPCWiki, the only source found, refuses automated reading).
