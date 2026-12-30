@@ -99,6 +99,8 @@ struct InstanceRecord {
     breakpoints: Vec<u64>,
     /// The opt-in true drive (`true_drive` + `rom_1541`).
     drive: Option<drive::DriveLink>,
+    printer: Option<drive::SerialPrinter>,
+    printer_picture: bool,
     /// Booted into C64 mode (`mode = c64`): picks the idle loop to wait for.
     c64_mode: bool,
     /// A BASIC program waiting for the machine to finish booting: the
@@ -144,8 +146,13 @@ impl InstanceRecord {
     fn step(&mut self) -> u32 {
         let cycles = self.machine.step();
         self.inject_pending_program();
-        if let Some(drive) = &mut self.drive {
-            drive.after_host_step(&mut IecHost(&mut self.machine), cycles);
+        if self.drive.is_some() || self.printer.is_some() {
+            drive::after_host_step(
+                &mut IecHost(&mut self.machine),
+                cycles,
+                self.drive.as_mut(),
+                self.printer.as_mut(),
+            );
         }
         cycles
     }
@@ -332,6 +339,30 @@ fn machine_profile() -> MachineProfile {
                 description: "Which drive --true-drive runs: 1541, 1570, 1571 (the C128's own \
                     drive; double-sided .d71) or 1581 (3.5\" .d81). The C128 uses the drive in \
                     its ordinary serial mode (burst mode is not modelled)"
+                    .to_string(),
+            },
+            MachineOptionInfo {
+                key: "printer".to_string(),
+                flag: "printer".to_string(),
+                short: None,
+                kind: MachineOptionKind::Bool,
+                default: Some(DebugValue::Bool(false)),
+                required: false,
+                description: "Connect a printer of the MPS-803 kind to the serial bus (devices 4 and 5); what it prints is \
+                    written by --printer-out"
+                    .to_string(),
+            },
+            MachineOptionInfo {
+                key: "printer_output".to_string(),
+                flag: "printer-output".to_string(),
+                short: None,
+                kind: MachineOptionKind::Enum {
+                    choices: ["text", "picture"].map(String::from).to_vec(),
+                },
+                default: Some(DebugValue::Text("text".to_string())),
+                required: false,
+                description: "What --printer-out writes: the text, or a picture of the paper (PBM) with the bit \
+                    images, wide and reversed letters"
                     .to_string(),
             },
             MachineOptionInfo {
@@ -577,6 +608,10 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
             paused: false,
             breakpoints: Vec::new(),
             drive,
+            printer: (option_bool(&req.options, "printer")? == Some(true))
+                .then(drive::SerialPrinter::default),
+            printer_picture: option_text(&req.options, "printer_output")?.as_deref()
+                == Some("picture"),
             c64_mode,
             pending_program: None,
         },
@@ -1066,11 +1101,16 @@ fn handle_machine_command(
         MachineCommand::ExportTape { .. } => {
             Err("unsupported: the c128 adapter has no cassette".to_string())
         }
-        MachineCommand::Freeze
-        | MachineCommand::ExportCartridge
-        | MachineCommand::ExportPrinter => {
-            Err("unsupported: the c128 adapter has no freezer, cartridge or printer".to_string())
+        MachineCommand::Freeze | MachineCommand::ExportCartridge => {
+            Err("unsupported: the c128 adapter has no freezer or cartridge".to_string())
         }
+        MachineCommand::ExportPrinter => Ok(MachineResponse::PrinterText(
+            record.printer.as_ref().and_then(|printer| {
+                printer
+                    .paper
+                    .export(record.printer_picture, record.machine.char_rom())
+            }),
+        )),
         MachineCommand::GetMediaSnapshot => Ok(MachineResponse::MediaSnapshot(MediaSnapshot {
             tape: None,
             disks: Vec::new(),

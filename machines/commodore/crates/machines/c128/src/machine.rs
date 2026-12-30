@@ -221,6 +221,11 @@ impl C128 {
         self.bus.release_key(key);
     }
 
+    /// The character ROM in use, 4K (a printer without its own ROM draws with it).
+    pub fn char_rom(&self) -> &[u8] {
+        self.bus.chargen_4k()
+    }
+
     /// What the computer asserts onto the serial bus: `(ATN, CLOCK, DATA)`.
     pub fn iec_output(&self) -> (bool, bool, bool) {
         self.bus.iec_output()

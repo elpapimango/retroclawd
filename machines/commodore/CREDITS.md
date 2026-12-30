@@ -1311,3 +1311,13 @@ kernal, character ROM halves) was confirmed by running the ROMs. The C128 Progra
 Reference Guide gives the MMU register table. `roms/c128/` is user-supplied (from the VICE data set). The
 C64-mode mapping reuses the C64 PLA behaviour documented above. Everything was then checked by running the
 real ROMs (`crates/machines/c128/tests/{boot,drive}.rs`), not by comparing with VICE output.
+
+## C64 disks, cartridges, serial line and printer (2026-12-29)
+
+- `.nib` track layout: the public description of the nibtools format. Datasette motor start-up (32 000 cycles): VICE 3.10 `datasette.c`, a figure.
+- Freezer cartridges (`crates/machines/c64/src/cartridge.rs`): the registers of Atomic Power, Super Snapshot 5, Action Replay 3 and 4, Game
+  Killer, Freeze Frame, the Expert's RESTORE line, the Retro Replay's jumpers, flash and clock port and the Nordic Replay as VICE 3.10's
+  `src/c64/cart/*.c` describe them; read as a reference, not copied. The `.crt` type numbers are VICE's `cartridge.h`.
+- User port RS-232 (`crates/chips/rs232-line`): the pin assignment of the Commodore 64 and VIC-20 Programmer's Reference Guides.
+- Printer (`crates/machines/cbm-printer`): the control codes of the MPS-803 user's manual, the bus protocol of the Commodore 64
+  Programmer's Reference Guide ("The serial bus").

@@ -8,7 +8,6 @@ mod cycle_tests;
 mod flash;
 mod georam;
 mod keyboard;
-mod printer;
 mod reu;
 mod rrnet;
 mod save_state;

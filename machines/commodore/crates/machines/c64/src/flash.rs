@@ -50,6 +50,9 @@ pub struct Flash040 {
     countdown: Option<u32>,
     /// Flips on every status read (DQ6 while programming).
     toggle: bool,
+    /// The 29F010: 128 KB in 16 KB sectors, and 15 address lines in the unlock sequence.
+    #[serde(skip)]
+    small: bool,
 }
 
 impl Default for Flash040 {
@@ -68,12 +71,37 @@ impl Flash040 {
             erase_mask: 0,
             countdown: None,
             toggle: false,
+            small: false,
         }
+    }
+
+    /// The 29F010 of a Retro Replay.
+    pub fn new_010() -> Self {
+        Self {
+            small: true,
+            ..Self::new()
+        }
+    }
+
+    /// The state does not say which chip it is of.
+    pub fn restored_as_010(&mut self) {
+        self.small = true;
+    }
+
+    fn size(&self) -> usize {
+        if self.small { 0x20000 } else { FLASH_SIZE }
+    }
+
+    fn sector_size(&self) -> usize {
+        if self.small { 0x4000 } else { SECTOR_SIZE }
     }
 
     /// The reset line / `$F0` command: back to array-read mode.
     pub fn reset(&mut self) {
-        *self = Self::new();
+        *self = Self {
+            small: self.small,
+            ..Self::new()
+        };
     }
 
     /// True while a command sequence or erase is in progress.
@@ -81,22 +109,31 @@ impl Flash040 {
         self.state != State::Read && self.state != State::Autoselect
     }
 
-    fn magic_1(addr: usize) -> bool {
-        addr & MAGIC_MASK == MAGIC_1
+    fn magic_1(&self, addr: usize) -> bool {
+        if self.small {
+            addr & 0x7FFF == 0x5555
+        } else {
+            addr & MAGIC_MASK == MAGIC_1
+        }
     }
 
-    fn magic_2(addr: usize) -> bool {
-        addr & MAGIC_MASK == MAGIC_2
+    fn magic_2(&self, addr: usize) -> bool {
+        if self.small {
+            addr & 0x7FFF == 0x2AAA
+        } else {
+            addr & MAGIC_MASK == MAGIC_2
+        }
     }
 
     /// A bus read. Reads during a command show chip status instead of data.
     pub fn read(&mut self, data: &[u8], addr: usize) -> u8 {
-        let addr = addr % FLASH_SIZE;
+        let addr = addr % self.size();
         let value = match self.state {
             State::Autoselect => match addr & 0xFF {
-                0 => 0x01, // manufacturer: AMD
-                1 => 0xA4, // device: AM29F040
-                2 => 0,    // sector protection
+                0 => 0x01,               // manufacturer: AMD
+                1 if self.small => 0x20, // device: AM29F010
+                1 => 0xA4,               // device: AM29F040
+                2 => 0,                  // sector protection
                 _ => data[addr],
             },
             State::ByteProgramError => {
@@ -123,23 +160,23 @@ impl Flash040 {
 
     /// A bus write. Returns `true` when the array changed.
     pub fn store(&mut self, data: &mut [u8], addr: usize, byte: u8) -> bool {
-        let addr = addr % FLASH_SIZE;
+        let addr = addr % self.size();
         let mut changed = false;
         match self.state {
             State::Read => {
-                if Self::magic_1(addr) && byte == 0xAA {
+                if self.magic_1(addr) && byte == 0xAA {
                     self.state = State::Magic1;
                 }
             }
             State::Magic1 => {
-                self.state = if Self::magic_2(addr) && byte == 0x55 {
+                self.state = if self.magic_2(addr) && byte == 0x55 {
                     State::Magic2
                 } else {
                     self.base_state
                 };
             }
             State::Magic2 => {
-                self.state = if Self::magic_1(addr) {
+                self.state = if self.magic_1(addr) {
                     match byte {
                         0x90 => {
                             self.base_state = State::Autoselect;
@@ -170,26 +207,26 @@ impl Flash040 {
                 };
             }
             State::EraseMagic1 => {
-                self.state = if Self::magic_1(addr) && byte == 0xAA {
+                self.state = if self.magic_1(addr) && byte == 0xAA {
                     State::EraseMagic2
                 } else {
                     self.base_state
                 };
             }
             State::EraseMagic2 => {
-                self.state = if Self::magic_2(addr) && byte == 0x55 {
+                self.state = if self.magic_2(addr) && byte == 0x55 {
                     State::EraseSelect
                 } else {
                     self.base_state
                 };
             }
             State::EraseSelect => {
-                if Self::magic_1(addr) && byte == 0x10 {
+                if self.magic_1(addr) && byte == 0x10 {
                     self.state = State::ChipErase;
                     self.program_byte = 0;
                     self.countdown = Some(ERASE_CHIP_CYCLES);
                 } else if byte == 0x30 {
-                    self.erase_mask |= 1 << (addr / SECTOR_SIZE);
+                    self.erase_mask |= 1 << (addr / self.sector_size());
                     self.program_byte = 0;
                     self.state = State::SectorEraseTimeout;
                     self.countdown = Some(ERASE_TIMEOUT_CYCLES);
@@ -199,7 +236,7 @@ impl Flash040 {
             }
             State::SectorEraseTimeout => {
                 if byte == 0x30 {
-                    self.erase_mask |= 1 << (addr / SECTOR_SIZE);
+                    self.erase_mask |= 1 << (addr / self.sector_size());
                 } else {
                     self.state = self.base_state;
                     self.erase_mask = 0;
@@ -219,7 +256,7 @@ impl Flash040 {
                 }
             }
             State::ByteProgramError | State::Autoselect => {
-                if Self::magic_1(addr) && byte == 0xAA {
+                if self.magic_1(addr) && byte == 0xAA {
                     self.state = State::Magic1;
                 }
                 if byte == 0xF0 {
@@ -252,7 +289,7 @@ impl Flash040 {
                 let sector = (0..8).find(|s| self.erase_mask & (1 << s) != 0);
                 let mut changed = false;
                 if let Some(s) = sector {
-                    data[s * SECTOR_SIZE..(s + 1) * SECTOR_SIZE].fill(0xFF);
+                    data[s * self.sector_size()..(s + 1) * self.sector_size()].fill(0xFF);
                     self.erase_mask &= !(1 << s);
                     changed = true;
                 }
@@ -264,7 +301,7 @@ impl Flash040 {
                 changed
             }
             State::ChipErase => {
-                data[..FLASH_SIZE].fill(0xFF);
+                data[..self.size()].fill(0xFF);
                 self.state = self.base_state;
                 true
             }

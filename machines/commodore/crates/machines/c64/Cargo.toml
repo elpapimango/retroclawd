@@ -11,6 +11,7 @@ mos6502 = { package = "rc-mos6502", version = "0.1" }
 vic-ii = { path = "../../chips/vic-ii" }
 sid = { path = "../../chips/sid" }
 cia6526 = { path = "../../chips/cia-6526" }
+rs232-line = { path = "../../chips/rs232-line" }
 acia6551 = { path = "../../chips/acia-6551" }
 cs8900a = { path = "../../chips/cs8900a" }
 c64-tape = { package = "rc-c64-tape", version = "0.1" }
@@ -29,6 +30,7 @@ bincode = { version = "2", features = ["serde"] }
 # production dependency on the other in either direction, this is purely a
 # test-time coupling Cargo's own dev-dependency mechanism exists for.
 c1541 = { path = "../1541" }
+drive-link = { path = "../drive-link" }
 c64-tape = { package = "rc-c64-tape", version = "0.1" }
 [features]
 debug = ["dep:write-log"]

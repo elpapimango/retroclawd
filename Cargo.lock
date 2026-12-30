@@ -2300,6 +2300,7 @@ dependencies = [
  "c1541",
  "cia6526",
  "cs8900a",
+ "drive-link",
  "rc-c64-cartridge",
  "rc-c64-tape",
  "rc-cbm-dos",
@@ -2308,6 +2309,7 @@ dependencies = [
  "rc-d81",
  "rc-machine",
  "rc-mos6502",
+ "rs232-line",
  "serde",
  "sid",
  "vic-ii",
@@ -2407,6 +2409,10 @@ dependencies = [
  "rc-z80",
  "serde",
 ]
+
+[[package]]
+name = "cbm-printer"
+version = "0.1.0"
 
 [[package]]
 name = "cc"
@@ -3055,6 +3061,7 @@ dependencies = [
  "bincode",
  "c1541",
  "c64",
+ "cbm-printer",
  "rc-d64",
  "rc-d71",
  "rc-d81",
@@ -6408,6 +6415,13 @@ dependencies = [
 
 [[package]]
 name = "rp5c15"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "rs232-line"
 version = "0.1.0"
 dependencies = [
  "serde",

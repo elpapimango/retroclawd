@@ -536,12 +536,12 @@ The notes below were written in the host repository before the split and refer t
   Final Cartridge III (4 or 16 banks, register `$DFFF`: bank, EXROM/GAME, NMI bit,
   hide bit; the freezer maps Ultimax for the CPU while the VIC keeps RAM),
   36 Retro Replay (8 banks, 32K RAM, `$DE00`/`$DE01` with write-once flags,
-  REU-compatible map, freeze with NoFreeze; Retro Replay revision only, no
-  clockport, no flash jumper) and 62 Expert (8K RAM image from the CRT; switch
+  REU-compatible map, freeze with NoFreeze; since 2026-12-29 also its flash and bank jumpers, options `rr_flash_jumper` and
+  `rr_bank_jumper`, an RR-Net on its clock port and the Nordic Replay, CRT version 1.1 revision 1) and 6 Expert (8K RAM image from the CRT; switch
   `--expert-switch prg|on|off`: prg = 8K game with writable RAM at `$8000`, on =
   RAM overlaid at `$8000`/`$E000` through `Cartridge::overlay_read` with the
-  `$DE00` toggle and the freeze button; the RESTORE-key NMI acknowledge is not
-  modelled). Sources: VICE `actionreplay.c`/`kcs.c`/`final3.c`/`retroreplay.c`/
+  `$DE00` toggle and the freeze button; RESTORE is acknowledged since
+  2026-12-29). Sources: VICE `actionreplay.c`/`kcs.c`/`final3.c`/`retroreplay.c`/
   `expert.c`/`c64cartmem.c` read as references (CREDITS.md). `Cartridge::write_hook`
   lets a cartridge swallow CPU writes into the ROM windows (cartridge RAM, flash)
   with `rom_visible`/`ultimax` from the PLA; `C64::freeze()` presses the button and
@@ -582,14 +582,9 @@ The notes below were written in the host repository before the split and refer t
   thread dials out (`connect:host:port`, retried every 2 s) or accepts one peer on
   `127.0.0.1:port` (`listen:port`); `InstanceRecord::step` pumps bytes every 256 instructions
   and sets the carrier (DCD/DSR low) while a peer is connected, so a hang-up drops it.
-  **Printer**: with `--printer` (`printer` family option) `try_printer_trap` answers the
-  KERNAL's own serial routines `LISTEN $ED0C`, `SECOND $EDB9`, `CIOUT $EDDD`, `UNLSN $EDFE`
-  (checked by their first two opcode bytes, identical on every committed KERNAL; the `$FFxx`
-  jump-table entries and OPEN/CHKOUT's internal calls both land there) for devices 4/5, so
-  `OPEN 1,4,7 : PRINT#1,"HI" : CLOSE 1` succeeds with no IEC device and the bytes collect in
-  `printer::Printer`; `MachineCommand::ExportPrinter` (protocol v10) and `--printer-out` write
-  them as ASCII (PETSCII `$0D` -> newline, secondary 7 or `$0E` = lower/upper case mode,
-  graphics `?`). Without `--printer` device 4 is "not present" as before. Tests:
+**Printer (2026-12-29, #116)**: `cbm-printer` is an MPS-803-like printer on the real serial bus (devices 4 and 5; C64, C128 and
+  VIC-20, driven by `drive_link::after_host_step` next to the drive, no KERNAL trap). `--printer-out` writes text or, with
+  `--printer-output picture`, the paper as a PBM (bit images, wide, reversed, positioned letters in the computer's own font). Tests:
   `acia6551` (9), `cs8900a` (8), `printer::tests` (3), `bus::tests` (RR-Net loopback and
   isolated, SwiftLink NMI, exclusion), `tests/peripherals.rs` against the real KERNAL
   (printer through OPEN/CHKOUT/CHROUT/CLOSE, a SwiftLink send+receive program, RR-Net product
@@ -1058,6 +1053,11 @@ The notes below were written in the host repository before the split and refer t
   timing is modeled, not real bit-by-bit `CB2` data movement. 17 tests
   cover every mode above. Now wired into a real 1541 machine and a real
   IEC bus to `c64::C64` -- see `c1541`'s own bullet below.
+- **Cartridges, serial and network (2026-12-29, #114, #115)**: also `.crt` types 9 Atomic Power, 20 Super Snapshot 5, 30 and 35 Action
+  Replay 4 and 3, 42 Game Killer, 45 Freeze Frame (unit tests only, no images here). The cartridge holds the NMI line as a level.
+  `serial = userport` is an RS-232 interface on the user port (`rs232-line`): the KERNAL's device 2 at `serial_baud`; with `serial_rts` the
+  peer obeys RTS. The KERNAL misreads the first byte it receives after power-on (its flag `$A9` starts at 0). `rrnet = network` with
+  `rrnet_net = udp:LOCALPORT:HOST:PORT` carries one Ethernet frame per datagram, as QEMU's `-netdev socket,udp=` does.
 - **Virtual drive (2026-12-29, #305)**: `crates/machines/virtual-drive` is the DOS without a drive: channels, SEQ/USR/PRG/REL files, `#`
   buffers, the command and error channel. With a disk attached and no true drive the C64 traps the KERNAL's serial routines
   (`C64Bus::try_serial_trap`: LISTEN, SECOND, CIOUT, UNLSN, TALK, TKSA, ACPTR, UNTLK), so OPEN/PRINT#/GET#/VERIFY work; LOAD and SAVE

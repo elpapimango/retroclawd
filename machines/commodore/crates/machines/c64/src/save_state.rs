@@ -43,7 +43,15 @@ struct SaveState {
     georam: Option<crate::georam::GeoRamState>,
     acia: Option<(acia6551::Acia, u8)>,
     rrnet: Option<crate::rrnet::RrNet>,
-    printer: Option<crate::printer::Printer>,
+    /// The printer was here once; old states may hold one.
+    printer: Option<OldPrinter>,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct OldPrinter {
+    _bytes: Vec<u8>,
+    _listening: bool,
+    _secondary: u8,
 }
 
 pub(crate) fn encode(c64: &C64) -> Vec<u8> {
@@ -77,7 +85,7 @@ pub(crate) fn encode(c64: &C64) -> Vec<u8> {
         georam: c64.bus.georam.as_ref().map(crate::georam::GeoRam::state),
         acia: c64.bus.acia.clone(),
         rrnet: c64.bus.rrnet.clone(),
-        printer: c64.bus.printer.clone(),
+        printer: None,
     };
     let mut bytes = IRQ_STATE_HEADER.to_vec();
     bytes.extend(
@@ -87,6 +95,7 @@ pub(crate) fn encode(c64: &C64) -> Vec<u8> {
                 c64.cpu.irq_poll_mask(),
                 &c64.bus.drive,
                 c64.bus.tape_spin_up,
+                &c64.bus.user_port,
             ),
             bincode::config::standard(),
         )
@@ -114,7 +123,12 @@ pub(crate) fn decode(c64: &mut C64, bytes: &[u8]) -> Result<(), String> {
     };
     // States from before the virtual drive end here.
     let rest = &bytes[used + extra..];
-    let drive: Option<(virtual_drive::VirtualDrive, u32)> = if rest.is_empty() || !versioned {
+    type Extra = (
+        virtual_drive::VirtualDrive,
+        u32,
+        Option<rs232_line::Rs232Line>,
+    );
+    let drive: Option<Extra> = if rest.is_empty() || !versioned {
         None
     } else {
         let (drive, length) = bincode::serde::decode_from_slice(rest, bincode::config::standard())
@@ -124,7 +138,7 @@ pub(crate) fn decode(c64: &mut C64, bytes: &[u8]) -> Result<(), String> {
         }
         Some(drive)
     };
-    let (drive, spin_up) = drive.unwrap_or_default();
+    let (drive, spin_up, user_port) = drive.unwrap_or_default();
     if !drive.is_valid() {
         return Err("invalid C64 drive state".to_string());
     }
@@ -182,6 +196,7 @@ pub(crate) fn decode(c64: &mut C64, bytes: &[u8]) -> Result<(), String> {
     // image already attached; with none attached there is nothing to restore.
     if let (Some(saved), Some(cartridge)) = (state.cartridge, &mut c64.bus.cartridge) {
         cartridge.restore_state(saved);
+        c64.bus.sync_nmi_line();
     }
     if let (Some(saved), Some(reu)) = (state.reu, &mut c64.bus.reu) {
         reu.restore_state(saved);
@@ -189,17 +204,19 @@ pub(crate) fn decode(c64: &mut C64, bytes: &[u8]) -> Result<(), String> {
     if let (Some(saved), Some(georam)) = (state.georam, &mut c64.bus.georam) {
         georam.restore_state(saved);
     }
-    // Serial, ethernet and printer state only applies onto a machine fitted
+    // Serial and ethernet state only applies onto a machine fitted
     // with the same device; their queues travel with the state.
     if let (Some(saved), Some(slot)) = (state.acia, &mut c64.bus.acia)
         && saved.0.mode() == slot.0.mode()
     {
+        let rts_flow = slot.0.rts_flow();
         *slot = saved;
+        slot.0.set_rts_flow(rts_flow);
     }
     if let (Some(saved), Some(slot)) = (state.rrnet, &mut c64.bus.rrnet) {
         *slot = saved;
     }
-    if let (Some(saved), Some(slot)) = (state.printer, &mut c64.bus.printer) {
+    if let (Some(saved), Some(slot)) = (user_port, &mut c64.bus.user_port) {
         *slot = saved;
     }
     Ok(())

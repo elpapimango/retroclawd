@@ -14,6 +14,7 @@
 //! timing -- the same level as the rest of this project's 6502 machines.
 
 use c1541::{C1541, C1581, DriveModel, G64Disk, IecBus, Medium};
+pub use cbm_printer::SerialPrinter;
 use machine::Machine as _;
 
 /// The computer end of the serial bus: what it asserts and how it is told the
@@ -198,6 +199,35 @@ pub struct DriveLink {
     /// A disk waiting out the swap gap, with the drive cycles left until it
     /// is inserted.
     pending_disk: Option<(Disk, u64)>,
+    /// The printer on the same bus pulls DATA low.
+    printer_data: bool,
+}
+
+/// Called after the computer ran for `cycles`: runs what is on its serial bus for the same time.
+pub fn after_host_step(
+    host: &mut impl IecHost,
+    cycles: u32,
+    drive: Option<&mut DriveLink>,
+    printer: Option<&mut SerialPrinter>,
+) {
+    let mut low = false;
+    if let Some(printer) = printer {
+        let (attention, mut clock, mut data) = host.iec_output();
+        if let Some(drive) = &drive {
+            let (drive_clock, drive_data) = drive.drive.iec_output();
+            clock |= drive_clock;
+            data |= drive_data;
+        }
+        let microseconds = f64::from(cycles) * 1e6 / host.clock_hz() as f64;
+        low = printer.step(microseconds, attention, clock, data);
+        if drive.is_none() {
+            host.set_iec_input(!clock, !(data || low));
+        }
+    }
+    if let Some(drive) = drive {
+        drive.printer_data = low;
+        drive.after_host_step(host, cycles);
+    }
 }
 
 impl DriveLink {
@@ -280,6 +310,7 @@ impl DriveLink {
             bus: IecBus::new(),
             owed: 0.0,
             pending_disk: None,
+            printer_data: false,
         };
         link.settle();
         Ok(link)
@@ -299,7 +330,8 @@ impl DriveLink {
         let (atn, clock, data) = host.iec_output();
         self.bus.set_computer_outputs(atn, clock, data);
         let (drive_clock, drive_data) = self.drive.iec_output();
-        self.bus.set_drive_outputs(drive_clock, drive_data);
+        self.bus
+            .set_drive_outputs(drive_clock, drive_data || self.printer_data);
         host.set_iec_input(self.bus.clock(), self.bus.data());
         self.drive
             .set_iec_input(self.bus.atn(), self.bus.clock(), self.bus.data());

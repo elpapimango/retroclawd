@@ -814,9 +814,9 @@ struct CommonArgs {
     #[arg(long, value_name = "FILE", requires = "cartridge")]
     cartridge_save: Option<String>,
 
-    /// Write the C64's printer output to this text file at exit.
+    /// Write a Commodore printer's output to this file at exit.
     ///
-    /// Write what the C64 prints to its serial-bus printer (device 4/5, needs
+    /// Write what a Commodore prints to its serial-bus printer (device 4/5, needs
     /// `--printer`) to this text file when the session ends, PETSCII converted
     /// to ASCII.
     #[arg(long, value_name = "FILE")]
