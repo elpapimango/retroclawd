@@ -26,15 +26,13 @@
 //! guidance"), not something verified against this codebase's own chip
 //! silicon. See `CREDITS.md` for the specific sources.
 //!
-//! Two real hardware quirks are approximated rather than bit-exact, and
-//! documented as such (same epistemic tier as `ay-3-8910`'s own volume
-//! table, or `zx_spectrum::SpeakerType`'s filter cutoffs): combined-waveform
-//! selection (more than one waveform bit set in a voice's control register)
-//! uses the common "bitwise AND of the selected waveforms' own 12-bit
-//! values" approximation most non-cycle-exact SID emulators use, not a
-//! per-chip-measured combined-waveform table; and the real "ADSR delay bug"
-//! (retriggering the envelope while its rate counter is mid-count can delay
-//! the next state change by one extra cycle) is not modeled.
+//! The envelope (with its "ADSR delay bug"), the combined waveforms and the
+//! filter's cutoff and resonance curves were measured on VICE 3.10's reSID as
+//! a black box (`machines/commodore/scenarios/c64/sid_probe.py`): the envelope
+//! takes the same steps at the same cycles, the other two are models fitted to the measurements (`Mix`,
+//! `CUTOFF_6581`).
+
+use std::sync::LazyLock;
 
 /// SID's own documented envelope rate-counter period table (in system clock
 /// cycles) -- one entry per 4-bit Attack/Decay/Release register value. A
@@ -45,24 +43,23 @@
 /// republished across SID-emulation projects and hardware references, not
 /// measured against this codebase's own silicon.
 const RATE_PERIODS: [u16; 16] = [
-    9, 32, 63, 95, 149, 220, 267, 313, 392, 977, 1954, 3126, 3906, 11720, 19531, 31250,
+    9, 32, 63, 95, 149, 220, 267, 313, 392, 977, 1954, 3126, 3907, 11720, 19532, 31251,
 ];
 
-/// The real SID envelope generator's decay/release phases are exponential,
-/// not linear -- achieved by only letting the linear rate counter above
-/// actually decrement the envelope value once every N times it elapses,
-/// where N depends on the envelope's current level. This is the chip's own
-/// widely-published exponential-divisor breakpoint table (see
-/// `CREDITS.md`). Attack always uses divisor 1 (linear ramp) -- only
-/// decay/release/sustain-hold use this.
-fn exponential_divisor(level: u8) -> u16 {
+/// Decay and release are exponential: the envelope only steps once every N
+/// matches of the rate counter. N changes when the level *reaches* one of
+/// these values, and otherwise stays what it was (so an attack that starts
+/// half way down keeps the N of the last level passed until the next one).
+fn exponential_period_at(level: u8) -> Option<u8> {
     match level {
-        93..=255 => 1,
-        54..=92 => 2,
-        26..=53 => 4,
-        14..=25 => 8,
-        6..=13 => 16,
-        0..=5 => 30,
+        255 => Some(1),
+        93 => Some(2),
+        54 => Some(4),
+        26 => Some(8),
+        14 => Some(16),
+        6 => Some(30),
+        0 => Some(1),
+        _ => None,
     }
 }
 
@@ -74,6 +71,7 @@ enum EnvelopePhase {
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(from = "SavedEnvelope", into = "SavedEnvelope")]
 struct Envelope {
     attack: u8,
     decay: u8,
@@ -83,9 +81,79 @@ struct Envelope {
     /// The chip's own linear 8-bit envelope counter (0-255); this is the
     /// value actually used to scale a voice's output.
     level: u8,
+    /// 15 bits, compared for *equality* with the period and never reset by
+    /// the gate or a register write: see `tick_one_cycle`.
+    rate_counter: u16,
+    exponential_counter: u8,
+    exponential_period: u8,
+    /// Set when the level counts down to zero: it stays there until the next
+    /// attack.
+    hold_zero: bool,
+    gate: bool,
+}
+
+/// How an envelope is stored in a save state: the layout from before the
+/// exponential period and the hold were kept, with those two in the counter's
+/// high byte (zero in the older states, where they follow from the level).
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+struct SavedEnvelope {
+    attack: u8,
+    decay: u8,
+    sustain: u8,
+    release: u8,
+    phase: EnvelopePhase,
+    level: u8,
     rate_counter: u16,
     exponential_counter: u16,
     gate: bool,
+}
+
+const SAVED_HOLD: u16 = 0x8000;
+
+impl From<Envelope> for SavedEnvelope {
+    fn from(e: Envelope) -> Self {
+        Self {
+            attack: e.attack,
+            decay: e.decay,
+            sustain: e.sustain,
+            release: e.release,
+            phase: e.phase,
+            level: e.level,
+            rate_counter: e.rate_counter,
+            exponential_counter: u16::from(e.exponential_counter)
+                | u16::from(e.exponential_period) << 8
+                | if e.hold_zero { SAVED_HOLD } else { 0 },
+            gate: e.gate,
+        }
+    }
+}
+
+impl From<SavedEnvelope> for Envelope {
+    fn from(s: SavedEnvelope) -> Self {
+        let period = (s.exponential_counter >> 8) as u8 & 0x7F;
+        let older = period == 0;
+        Self {
+            attack: s.attack,
+            decay: s.decay,
+            sustain: s.sustain,
+            release: s.release,
+            phase: s.phase,
+            level: s.level,
+            rate_counter: s.rate_counter & 0x7FFF,
+            exponential_counter: s.exponential_counter as u8,
+            exponential_period: if older {
+                (s.level..=255).find_map(exponential_period_at).unwrap_or(1)
+            } else {
+                period
+            },
+            hold_zero: if older {
+                s.level == 0 && s.phase != EnvelopePhase::Attack
+            } else {
+                s.exponential_counter & SAVED_HOLD != 0
+            },
+            gate: s.gate,
+        }
+    }
 }
 
 impl Default for Envelope {
@@ -99,6 +167,8 @@ impl Default for Envelope {
             level: 0,
             rate_counter: 0,
             exponential_counter: 0,
+            exponential_period: 1,
+            hold_zero: true,
             gate: false,
         }
     }
@@ -137,54 +207,134 @@ impl Envelope {
         } else {
             EnvelopePhase::Release
         };
-        self.rate_counter = 0;
-        self.exponential_counter = 0;
+        if gate {
+            self.hold_zero = false;
+        }
     }
 
+    /// The rate counter runs freely round 32767 states and the envelope steps
+    /// when it *equals* the period. Selecting a period below where the
+    /// counter already is therefore delays the next step by up to a whole
+    /// round (33 ms): the "ADSR delay bug", which players work around with a
+    /// hard restart. Measured on VICE 3.10's reSID (`sid_probe.py`, cases
+    /// `env_*`), whose ENV3 dumps this reproduces.
     fn tick_one_cycle(&mut self) {
         self.rate_counter += 1;
-        if self.rate_counter < self.rate_period() {
+        if self.rate_counter == 0x8000 {
+            self.rate_counter = 1;
+        }
+        if self.rate_counter != self.rate_period() {
             return;
         }
         self.rate_counter = 0;
-
+        if self.phase != EnvelopePhase::Attack {
+            self.exponential_counter += 1;
+            if self.exponential_counter < self.exponential_period {
+                return;
+            }
+        }
+        self.exponential_counter = 0;
+        if self.hold_zero {
+            return;
+        }
         match self.phase {
             EnvelopePhase::Attack => {
-                // Attack is a real linear ramp -- the published rate-period
-                // table already accounts for the full 0-255 sweep taking the
-                // chip's documented attack time, no exponential divisor.
-                self.level = self.level.saturating_add(1);
+                self.level = self.level.wrapping_add(1);
                 if self.level == 255 {
                     self.phase = EnvelopePhase::Decay;
-                    self.exponential_counter = 0;
                 }
             }
-            EnvelopePhase::Decay => {
-                let target = self.sustain_target();
-                if self.level <= target {
-                    return;
-                }
-                self.exponential_counter += 1;
-                if self.exponential_counter < exponential_divisor(self.level) {
-                    return;
-                }
-                self.exponential_counter = 0;
-                self.level = self.level.saturating_sub(1).max(target);
+            // Only equality stops the decay: raising the sustain level above
+            // the envelope lets it go on down to zero.
+            EnvelopePhase::Decay if self.level == self.sustain_target() => return,
+            EnvelopePhase::Decay | EnvelopePhase::Release => {
+                self.level = self.level.wrapping_sub(1);
             }
-            EnvelopePhase::Release => {
-                if self.level == 0 {
-                    return;
-                }
-                self.exponential_counter += 1;
-                if self.exponential_counter < exponential_divisor(self.level) {
-                    return;
-                }
-                self.exponential_counter = 0;
-                self.level = self.level.saturating_sub(1);
-            }
+        }
+        if let Some(period) = exponential_period_at(self.level) {
+            self.exponential_period = period;
+            self.hold_zero = self.level == 0;
         }
     }
 }
+
+/// How two or three waveforms selected together mix. The selectors join the
+/// bit lines of the waveform generators, so neighbouring bits pull each other
+/// down. The model: an output bit is 1 when the weighted mean of the input
+/// bits around it passes `threshold`; the weight falls off as `exp(-distance *
+/// from_below)` for lower input bits and `exp(-distance * from_above)` for
+/// higher ones, a high pulse adds a line of weight `pulse` that is always 1,
+/// and the top input bit counts `top` times.
+///
+/// The numbers were fitted to OSC3 of VICE 3.10's reSID over a whole waveform
+/// (`sid_probe.py`, 4096 steps, the 8 bits OSC3 shows): 24 to 914 of 32768 bits
+/// differ, where the bitwise AND used before got 8202 to 15708 wrong.
+struct Mix {
+    threshold: f32,
+    from_below: f32,
+    from_above: f32,
+    pulse: f32,
+    top: f32,
+}
+
+const fn mix(threshold: f32, from_below: f32, from_above: f32, pulse: f32, top: f32) -> Mix {
+    Mix {
+        threshold,
+        from_below,
+        from_above,
+        pulse,
+        top,
+    }
+}
+
+/// By model, then triangle+sawtooth, pulse+triangle, pulse+sawtooth, all three.
+const MIXES: [[Mix; 4]; 2] = [
+    [
+        mix(0.99, 1.4445267, 2.245864, 0.0, 0.0016),
+        mix(0.8388405, 0.20727575, 0.10669433, 3.708937, 1.357945),
+        mix(0.7511145, 0.023126911, 0.090435736, 0.008591988, 0.0),
+        mix(0.99, 0.5881149, 0.21637607, 0.0, 0.0),
+    ],
+    [
+        mix(0.97515196, 1.679782, 0.79055583, 0.0, 0.9762848),
+        mix(0.8810122, 0.5527453, 0.1577357, 3.8905387, 1.1869259),
+        mix(0.8779724, 0.48399913, 0.17755874, 3.9956558, 1.1358751),
+        mix(0.95269006, 0.7431462, 0.15963249, 0.82145274, 1.0368648),
+    ],
+];
+
+/// The output for each 12-bit input of each `MIXES` entry. The input is the
+/// sawtooth, or the triangle for pulse+triangle.
+static MIXED: LazyLock<Vec<[u16; 4096]>> = LazyLock::new(|| {
+    MIXES
+        .iter()
+        .flatten()
+        .map(|m| {
+            let mut weight = [[0.0f32; 12]; 12];
+            let mut limit = [0.0f32; 12];
+            for out in 0..12 {
+                let mut sum = m.pulse;
+                for (bit, w) in weight[out].iter_mut().enumerate() {
+                    let distance = out.abs_diff(bit) as f32;
+                    let slope = if out > bit { m.from_below } else { m.from_above };
+                    *w = (-distance * slope).exp();
+                    sum += *w;
+                }
+                weight[out][11] *= m.top;
+                limit[out] = m.threshold * sum - m.pulse;
+            }
+            std::array::from_fn(|input| {
+                (0..12).fold(0, |value, out| {
+                    let sum: f32 = (0..12)
+                        .filter(|bit| input >> bit & 1 == 1)
+                        .map(|bit| weight[out][bit])
+                        .sum();
+                    value | u16::from(sum > limit[out]) << out
+                })
+            })
+        })
+        .collect()
+});
 
 /// One of the SID's 3 identical voices: a combined
 /// triangle/sawtooth/pulse/noise oscillator plus its own ADSR envelope.
@@ -198,11 +348,10 @@ struct Voice {
     control: u8,
     envelope: Envelope,
     /// 24-bit (real hardware width) phase accumulator; only the low 24 bits
-    /// are ever meaningful.
+    /// are ever meaningful to the waveforms. While `TEST` holds them at zero the top byte counts cycles for the noise
+    /// register's refill (see `hold_test`).
     accumulator: u32,
-    /// 23-bit noise LFSR (real hardware width). Seeded non-zero -- an
-    /// all-zero LFSR would never produce output, same reasoning as
-    /// `ay_3_8910::Noise`'s own seed.
+    /// 23-bit noise LFSR (real hardware width). The bits above it count how long `TEST` has been held.
     noise_lfsr: u32,
 }
 
@@ -214,7 +363,7 @@ impl Default for Voice {
             control: 0,
             envelope: Envelope::default(),
             accumulator: 0,
-            noise_lfsr: 0x7FFFFF,
+            noise_lfsr: NOISE_AT_POWER_ON,
         }
     }
 }
@@ -223,12 +372,40 @@ const GATE_BIT: u8 = 0x01;
 const SYNC_BIT: u8 = 0x02;
 const RING_MOD_BIT: u8 = 0x04;
 const TEST_BIT: u8 = 0x08;
-const TRIANGLE_BIT: u8 = 0x10;
-const SAWTOOTH_BIT: u8 = 0x20;
-const PULSE_BIT: u8 = 0x40;
-const NOISE_BIT: u8 = 0x80;
+
+const NOISE_MASK: u32 = 0x007F_FFFF;
+/// The noise register's contents after power-on and after a 6581's `TEST` bit was held long enough to fill it with
+/// ones, both as VICE 3.10 shows them (`scenarios/c64/sid_probe.py`, the `noise` cases).
+const NOISE_AT_POWER_ON: u32 = 0x007F_FFF8;
+const NOISE_REFILLED: u32 = 0x007F_FFFC;
+/// How long that takes on a 6581, in units of 256 cycles. An 8580 needs several seconds, which is not modelled.
+const NOISE_REFILL: u32 = 0x8000 / 256;
 
 impl Voice {
+    /// One clock of the noise register; releasing `TEST` clocks it too, with a zero shifted in.
+    fn shift_noise(&mut self, feedback: u32) {
+        self.noise_lfsr = ((self.noise_lfsr << 1) | feedback) & NOISE_MASK;
+    }
+
+    /// One cycle with `TEST` set: the oscillator stays at zero and, on a 6581, the noise register slowly fills.
+    fn hold_test(&mut self, model: SidModel) {
+        self.accumulator = (self.accumulator & 0xFF00_0000).wrapping_add(0x0100_0000);
+        if self.accumulator == 0 && model == SidModel::Mos6581 {
+            let held = self.noise_lfsr >> 23;
+            if held + 1 == NOISE_REFILL {
+                self.noise_lfsr = NOISE_REFILLED | (NOISE_REFILL << 23);
+            } else if held < NOISE_REFILL {
+                self.noise_lfsr += NOISE_MASK + 1;
+            }
+        }
+    }
+
+    /// `TEST` was released.
+    fn release_test(&mut self) {
+        self.accumulator = 0;
+        self.shift_noise(!(self.noise_lfsr >> 17) & 1);
+    }
+
     fn test(&self) -> bool {
         self.control & TEST_BIT != 0
     }
@@ -249,8 +426,8 @@ impl Voice {
         } else {
             self.accumulator & 0x0080_0000 != 0
         };
-        let bits = ((self.accumulator >> 11) & 0x1FFE) as u16;
-        if msb { !bits & 0x1FFE } else { bits }
+        let bits = ((self.accumulator >> 11) & 0xFFE) as u16;
+        if msb { !bits & 0xFFE } else { bits }
     }
 
     /// Pulse: high whenever the accumulator's top 12 bits reach the
@@ -283,34 +460,36 @@ impl Voice {
             | (bit(2) << 4)) as u16
     }
 
-    /// Combined waveform output per the control register's selected bits.
-    /// More than one bit set is the documented "combined waveform" quirk --
-    /// approximated here as a bitwise AND of the selected waveforms' own
-    /// 12-bit values (see this module's own doc comment for the accuracy
-    /// caveat).
-    fn waveform_output(&self, ring_mod_msb: bool) -> u16 {
-        let mut result: u16 = 0xFFF;
-        let mut any = false;
-        if self.control & TRIANGLE_BIT != 0 {
-            result &= self.triangle(ring_mod_msb);
-            any = true;
+    /// The waveform the control register selects; several at once go through
+    /// `MIXED`. Noise together with another waveform is the bitwise AND of the
+    /// two (on the chip it also eats into the noise register, not modelled).
+    fn waveform_output(&self, ring_mod_msb: bool, model: SidModel) -> u16 {
+        let selected = self.control >> 4;
+        let mixed = |entry: usize, input: u16| {
+            MIXED[model as usize * 4 + entry][usize::from(input & 0xFFF)]
+        };
+        let tones = match selected & 7 {
+            0 => 0xFFF,
+            1 => self.triangle(ring_mod_msb),
+            2 => self.sawtooth(),
+            3 => mixed(0, self.sawtooth()),
+            4 => self.pulse(),
+            _ if self.pulse() == 0 => 0,
+            5 => mixed(1, self.triangle(ring_mod_msb)),
+            6 => mixed(2, self.sawtooth()),
+            _ => mixed(3, self.sawtooth()),
+        };
+        match selected {
+            0 => 0,
+            8.. => tones & self.noise(),
+            _ => tones,
         }
-        if self.control & SAWTOOTH_BIT != 0 {
-            result &= self.sawtooth();
-            any = true;
-        }
-        if self.control & PULSE_BIT != 0 {
-            result &= self.pulse();
-            any = true;
-        }
-        if self.control & NOISE_BIT != 0 {
-            result &= self.noise();
-            any = true;
-        }
-        if any { result } else { 0 }
     }
 
     fn write_control(&mut self, value: u8) {
+        if self.test() && value & TEST_BIT == 0 {
+            self.release_test();
+        }
         self.control = value;
         self.envelope.set_gate(value & GATE_BIT != 0);
     }
@@ -320,8 +499,8 @@ impl Voice {
     /// always mixed directly into the final sum before the filter existed;
     /// now also the filter's own per-cycle *input* for whichever voices are
     /// routed through it (see `Sid::tick_one_cycle`).
-    fn sample(&self, ring_mod_msb: bool) -> f32 {
-        (self.waveform_output(ring_mod_msb) as f32 / 0xFFF as f32)
+    fn sample(&self, ring_mod_msb: bool, model: SidModel) -> f32 {
+        (self.waveform_output(ring_mod_msb, model) as f32 / 0xFFF as f32)
             * (self.envelope.level as f32 / 255.0)
     }
 }
@@ -355,7 +534,7 @@ impl Filter {
     /// (the filter-routed voices' current samples) and returns the
     /// high-pass output for this same instant. `w0` is the per-cycle
     /// integrator coefficient (`cutoff_coefficient`, below); `q_inv` is the
-    /// resonance feedback term (`resonance_q_inv`, below).
+    /// resonance feedback term (`1 / SidModel::filter_q`).
     fn tick(&mut self, input: f32, w0: f32, q_inv: f32) -> f32 {
         let high = input - self.low - q_inv * self.band;
         self.band += w0 * high;
@@ -375,23 +554,30 @@ impl Filter {
 /// comment for how this is used.
 const ASSUMED_FILTER_CLOCK_HZ: f32 = 1_000_000.0;
 
-/// The real SID's cutoff-register-to-frequency mapping is famously
-/// nonlinear and differs significantly between the 6581 and 8580 revisions
-/// (driven by real DAC nonlinearity that even varies between individual
-/// 6581 chips) -- reproducing either curve exactly needs a per-chip-
-/// measured lookup table (reSID's own approach), which this crate doesn't
-/// have. This uses a single linear approximation across both chip
-/// revisions instead (same "no `--sid-model` split yet" scope this crate's
-/// module doc comment already states elsewhere), spanning the commonly
-/// cited real range of roughly 30Hz-12kHz -- same documented-approximation
-/// epistemic tier as this crate's combined-waveform/ADSR-delay-bug notes
-/// above.
-const FILTER_MIN_CUTOFF_HZ: f32 = 30.0;
-const FILTER_MAX_CUTOFF_HZ: f32 = 12_000.0;
-/// The lowest cutoff a 6581 reaches with FC = 0: "FCmin = 220Hz (measured
-/// value)" in reSID's own `filter.h` for the 6581's 470pF filter capacitor.
-/// The 8580 keeps the older 30 Hz floor.
-const FILTER_MIN_CUTOFF_HZ_6581: f32 = 220.0;
+/// The 6581's cutoff in Hz at every 128th value of the cutoff register (the last entry is 2047), and the filter's Q there with
+/// the resonance at 0. Read out of VICE 3.10's reSID: a sawtooth recorded through the low pass, a two-pole response fitted to
+/// its harmonics (`sid_probe.py` case `filter_lp`, `sid_filter.py`). Real 6581s differ a lot from chip to chip.
+const CUTOFF_6581: [f32; 17] = [
+    436.0, 548.0, 980.0, 1915.0, 2688.0, 3641.0, 4888.0, 5830.0, 6815.0, 8383.0, 10557.0, 12625.0,
+    14132.0, 16509.0, 17034.0, 19530.0, 20968.0,
+];
+const Q_6581: [f32; 17] = [
+    0.23, 0.33, 0.43, 0.48, 0.61, 0.77, 0.79, 0.90, 0.88, 0.88, 0.83, 0.79, 0.79, 0.80, 0.82, 0.81,
+    0.83,
+];
+/// The 8580's cutoff is a straight line through zero, from the same measurement (18551 Hz at 2047).
+const CUTOFF_STEP_8580: f32 = 9.06;
+/// Q against the resonance register at cutoff 1024, by model.
+const Q_RESONANCE: [[f32; 16]; 2] = [
+    [
+        0.88, 0.94, 1.02, 1.10, 1.14, 1.22, 1.30, 1.44, 1.55, 1.73, 1.94, 2.24, 2.47, 2.70, 3.01,
+        3.53,
+    ],
+    [
+        0.75, 0.81, 0.88, 0.98, 1.07, 1.17, 1.28, 1.42, 1.57, 1.72, 1.90, 2.11, 2.29, 2.53, 2.81,
+        3.09,
+    ],
+];
 
 /// Which SID revision is fitted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -418,39 +604,41 @@ impl SidModel {
         }
     }
 
-    fn min_cutoff_hz(self) -> f32 {
+    /// The level of the filter's output against a voice that goes past it (measured with the cutoff curve).
+    fn filter_gain(self) -> f32 {
         match self {
-            SidModel::Mos6581 => FILTER_MIN_CUTOFF_HZ_6581,
-            SidModel::Mos8580 => FILTER_MIN_CUTOFF_HZ,
+            SidModel::Mos6581 => 0.69,
+            SidModel::Mos8580 => 1.03,
+        }
+    }
+
+    fn cutoff_hz(self, cutoff: u16) -> f32 {
+        match self {
+            SidModel::Mos6581 => between(&CUTOFF_6581, cutoff),
+            SidModel::Mos8580 => f32::from(cutoff & 0x07FF) * CUTOFF_STEP_8580,
+        }
+    }
+
+    fn filter_q(self, cutoff: u16, resonance: u8) -> f32 {
+        let q = Q_RESONANCE[self as usize][usize::from(resonance & 0x0F)];
+        match self {
+            // The 6581 loses resonance at low cutoffs.
+            SidModel::Mos6581 => q * between(&Q_6581, cutoff) / Q_RESONANCE[0][0],
+            SidModel::Mos8580 => q,
         }
     }
 }
 
-/// Maps the 11-bit cutoff register (`$15`/`$16`, `0..=2047`) to the
-/// discrete-time state-variable filter's per-cycle integrator coefficient
-/// (`w0 = 2*pi*fc/clock`, the standard derivation for this exact filter
-/// topology -- see `Filter`'s own doc comment). Clamped well below the
-/// recurrence's real stability limit (`w0 < 2`) as a numerical safety
-/// margin, not a hardware fact.
-fn cutoff_coefficient(cutoff: u16, model: SidModel) -> f32 {
-    let t = (cutoff & 0x07FF) as f32 / 2047.0;
-    let min = model.min_cutoff_hz();
-    let hz = min + t * (FILTER_MAX_CUTOFF_HZ - min);
-    (2.0 * std::f32::consts::PI * hz / ASSUMED_FILTER_CLOCK_HZ).min(1.0)
+/// The value of a curve given at every 128th cutoff.
+fn between(curve: &[f32; 17], cutoff: u16) -> f32 {
+    let at = f32::from(cutoff & 0x07FF) / 128.0;
+    let i = at as usize;
+    curve[i] + (curve[i + 1] - curve[i]) * at.fract()
 }
 
-/// Maps the 4-bit resonance nibble (`$17` bits 7:4) to the state-variable
-/// filter's feedback term. Real SID resonance behavior is widely documented
-/// as inconsistent across individual chips (part of the same DAC-mismatch
-/// story `cutoff_coefficient` already cites) and can reach self-oscillation
-/// at the top of its real range -- this uses a documented, clearly-
-/// approximate linear mapping from "unity-ish Q" at `0` down toward a
-/// bounded, deliberately-not-quite-self-oscillating minimum at `15`
-/// (`q_inv` must stay comfortably above `0` for this recurrence to stay
-/// numerically stable), not a chip-measured curve.
-fn resonance_q_inv(resonance: u8) -> f32 {
-    let r = (resonance & 0x0F) as f32 / 15.0;
-    1.0 - r * 0.85
+/// The integrator coefficient per cycle (`2 * pi * fc / clock`) for a cutoff register value.
+fn cutoff_coefficient(cutoff: u16, model: SidModel) -> f32 {
+    2.0 * std::f32::consts::PI * model.cutoff_hz(cutoff) / ASSUMED_FILTER_CLOCK_HZ
 }
 
 /// A MOS 6581/8580 SID: 3 voices, addressed through the classic 25-register
@@ -463,7 +651,7 @@ pub struct Sid {
     filter_cutoff: u16,
     /// Which revision this chip is (`set_model`).
     model: SidModel,
-    /// Register `$17`: resonance (high nibble, see `resonance_q_inv`) +
+    /// Register `$17`: resonance (high nibble, see `SidModel::filter_q`) +
     /// per-voice filter routing (bits 0-2: voice 1/2/3 routed through the
     /// filter when set, bypassing it straight to the mixer otherwise) +
     /// external-input filter routing (bit 3 -- no external audio input
@@ -588,7 +776,7 @@ impl Sid {
     pub fn read(&self, addr: u8) -> u8 {
         match addr & 0x1F {
             0x19 | 0x1A => 0xFF,
-            0x1B => (self.voices[2].waveform_output(false) >> 4) as u8,
+            0x1B => (self.voices[2].waveform_output(self.ring_mod_msb()[2], self.model) >> 4) as u8,
             0x1C => self.voices[2].envelope.level,
             _ => 0xFF,
         }
@@ -619,7 +807,7 @@ impl Sid {
 
         for voice in &mut self.voices {
             if voice.test() {
-                voice.accumulator = 0;
+                voice.hold_test(self.model);
             } else {
                 voice.accumulator = (voice.accumulator + voice.freq as u32) & 0x00FF_FFFF;
             }
@@ -649,7 +837,7 @@ impl Sid {
             if !self.voices[i].test() && !old_bit19[i] && new_bit19 {
                 let l = self.voices[i].noise_lfsr;
                 let feedback = ((l >> 22) & 1) ^ ((l >> 17) & 1);
-                self.voices[i].noise_lfsr = ((l << 1) | feedback) & 0x007F_FFFF;
+                self.voices[i].shift_noise(feedback);
             }
             self.voices[i].envelope.tick_one_cycle();
         }
@@ -678,7 +866,7 @@ impl Sid {
                 continue;
             }
             if self.filter_resonance_routing & (1 << i) != 0 {
-                filtered_input += voice.sample(ring_mod_msb[i]);
+                filtered_input += voice.sample(ring_mod_msb[i], self.model);
             }
         }
         let key = (
@@ -690,7 +878,7 @@ impl Sid {
             Some((cached, w0, q_inv)) if cached == key => (w0, q_inv),
             _ => {
                 let w0 = cutoff_coefficient(key.0, key.2);
-                let q_inv = resonance_q_inv(key.1);
+                let q_inv = 1.0 / key.2.filter_q(key.0, key.1);
                 self.filter_coefficients = Some((key, w0, q_inv));
                 (w0, q_inv)
             }
@@ -731,7 +919,7 @@ impl Sid {
                 continue;
             }
             if self.filter_resonance_routing & (1 << i) == 0 {
-                bypass_sum += voice.sample(ring_mod_msb[i]);
+                bypass_sum += voice.sample(ring_mod_msb[i], self.model);
             }
         }
 
@@ -753,7 +941,7 @@ impl Sid {
         }
 
         let master_volume = (self.mode_volume & 0x0F) as f32 / 15.0;
-        ((((bypass_sum + filtered_out) / 3.0) + self.model.volume_dc()) * master_volume)
+        ((((bypass_sum + filtered_out * self.model.filter_gain()) / 3.0) + self.model.volume_dc()) * master_volume)
             .clamp(-1.0, 1.0)
     }
 }
@@ -761,6 +949,10 @@ impl Sid {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const SAWTOOTH_BIT: u8 = 0x20;
+    const PULSE_BIT: u8 = 0x40;
+    const NOISE_BIT: u8 = 0x80;
 
     /// What the short cut in `tick_one_cycle` relies on.
     #[test]
@@ -770,7 +962,7 @@ mod tests {
                 for model in [SidModel::Mos6581, SidModel::Mos8580] {
                     let mut filter = Filter::default();
                     let w0 = cutoff_coefficient(cutoff, model);
-                    let high = filter.tick(0.0, w0, resonance_q_inv(resonance));
+                    let high = filter.tick(0.0, w0, 1.0 / model.filter_q(cutoff, resonance));
                     let bits = [high, filter.low, filter.band].map(f32::to_bits);
                     assert_eq!(bits, [0; 3]);
                 }
@@ -877,7 +1069,23 @@ mod tests {
         write_voice(&mut sid, 0, 1, 0xFF);
         write_voice(&mut sid, 0, 4, TEST_BIT);
         sid.tick(1000);
+        assert_eq!(sid.voices[0].sawtooth(), 0);
+        write_voice(&mut sid, 0, 4, 0);
         assert_eq!(sid.voices[0].accumulator, 0);
+    }
+
+    #[test]
+    fn the_test_bit_clocks_the_noise_register_and_fills_it_on_a_6581() {
+        for (model, long) in [(SidModel::Mos6581, 0x7F_FFF8), (SidModel::Mos8580, 0x7F_FFF0)] {
+            for (cycles, expected) in [(1000, 0x7F_FFF0), (30_000, 0x7F_FFF0), (40_000, long), (400_000, long)] {
+                let mut sid = Sid::new();
+                sid.set_model(model);
+                write_voice(&mut sid, 0, 4, TEST_BIT);
+                sid.tick(cycles);
+                write_voice(&mut sid, 0, 4, 0);
+                assert_eq!(sid.voices[0].noise_lfsr, expected);
+            }
+        }
     }
 
     #[test]
@@ -1191,16 +1399,31 @@ mod tests {
     }
 
     #[test]
-    fn a_6581_filter_never_closes_below_about_220_hz() {
-        let w6581 = cutoff_coefficient(0, SidModel::Mos6581);
-        let w8580 = cutoff_coefficient(0, SidModel::Mos8580);
-        let hz = |w: f32| w * ASSUMED_FILTER_CLOCK_HZ / (2.0 * std::f32::consts::PI);
-        assert!((hz(w6581) - 220.0).abs() < 1.0, "{}", hz(w6581));
-        assert!(hz(w8580) < 60.0, "{}", hz(w8580));
-        // The top of the range is shared.
-        assert_eq!(
-            cutoff_coefficient(2047, SidModel::Mos6581),
-            cutoff_coefficient(2047, SidModel::Mos8580)
-        );
+    fn an_envelope_survives_a_save_state_and_an_older_one_is_completed() {
+        let mut envelope = Envelope::default();
+        envelope.set_gate(true);
+        (0..2000).for_each(|_| envelope.tick_one_cycle());
+        envelope.set_gate(false);
+        for _ in 0..3000 {
+            envelope.tick_one_cycle();
+            let back = Envelope::from(SavedEnvelope::from(envelope.clone()));
+            assert_eq!(format!("{back:?}"), format!("{envelope:?}"));
+        }
+        let mut saved = SavedEnvelope::from(envelope);
+        (saved.level, saved.exponential_counter) = (40, 1);
+        let back = Envelope::from(saved);
+        assert_eq!((back.exponential_period, back.hold_zero), (4, false));
+    }
+
+    #[test]
+    fn the_cutoff_follows_the_measured_curves() {
+        // Low on the 6581's flat foot, near closed on the 8580; both open to about 20 kHz.
+        assert_eq!(SidModel::Mos6581.cutoff_hz(0), 436.0);
+        assert_eq!(SidModel::Mos8580.cutoff_hz(0), 0.0);
+        assert_eq!(SidModel::Mos6581.cutoff_hz(64), 492.0);
+        for model in [SidModel::Mos6581, SidModel::Mos8580] {
+            assert!((18_000.0..21_000.0).contains(&model.cutoff_hz(2047)));
+            assert!((1..2048).all(|c| model.cutoff_hz(c) > model.cutoff_hz(c - 1)));
+        }
     }
 }
