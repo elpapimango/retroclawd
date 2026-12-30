@@ -48,3 +48,21 @@ fn the_display_takes_the_bus_from_the_cpu_as_in_gearlynx() {
         assert!(ours.abs_diff(theirs) <= theirs / 100, "{took:?}");
     }
 }
+
+#[test]
+fn lines_shorter_than_their_own_fetch_do_not_stop_the_cpu() {
+    let mut lynx = Lynx::new(b"\x80\x08\x02\x00\0\0BS93\xea".to_vec(), vec![0; 512]).unwrap();
+    let mikey = &mut lynx.core.mikey;
+    for (register, value) in [
+        (0x08, 104),
+        (0x0a, 50),
+        (0x00, 0),
+        (0x01, 0x18),
+        (0x92, 0x0d),
+    ] {
+        mikey.write(register, value);
+    }
+    for _ in 0..100 {
+        assert!(lynx.step() < 5000);
+    }
+}

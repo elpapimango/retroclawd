@@ -1,7 +1,7 @@
 //! GTIA playfield and player/missile graphics, collisions and input.
 //! Source: Altirra Hardware Reference (2026-01-02), chapter 6 and section 14.3:
 //! <https://www.virtualdub.org/downloads/Altirra%20Hardware%20Reference%20Manual.pdf>.
-//! No composite artifacting. RGB is an analytical YIQ
+//! Composite artifacts are the machine's (`atari_8bit::Artifacts`). RGB is an analytical YIQ
 //! approximation, not a measured palette.
 #![forbid(unsafe_code)]
 

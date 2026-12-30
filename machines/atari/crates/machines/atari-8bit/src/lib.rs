@@ -14,6 +14,8 @@ use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
 use std::collections::VecDeque;
 mod cart;
+mod composite;
+pub use composite::Artifacts;
 pub mod console;
 use cart::Slot;
 pub use console::ConsolePorts;
@@ -160,6 +162,7 @@ struct AtariBus {
     timing: Timing,
     in_cpu: bool,
     palette: [[u8; 3]; 256],
+    artifacts: Option<Artifacts>,
     audio: Vec<f32>,
     sio: Sio,
     mmu: Mmu,
@@ -360,7 +363,7 @@ impl AtariBus {
         self.hardware.sample_phase += u64::from(AUDIO_SAMPLE_RATE);
         if self.hardware.sample_phase >= self.clock_hz() {
             self.hardware.sample_phase -= self.clock_hz();
-            let sample = self.hardware.pokey.output()
+            let sample = self.hardware.pokey.output() * 2.0
                 + if self.hardware.gtia.speaker() {
                     0.1
                 } else {
@@ -559,6 +562,7 @@ impl Atari800 {
                 timing,
                 in_cpu: false,
                 palette: Gtia::palette(),
+                artifacts: None,
                 audio: Vec::new(),
                 sio: Sio::new(if pal { 1_773_447 } else { 1_789_772 }),
                 mmu: Mmu::new(profile),
@@ -645,6 +649,18 @@ impl Atari800 {
         *input = (*input & !(15 << shift)) | ((!directions & 15) << shift);
         self.bus.hardware.pia.set_input(side, *input);
         self.bus.hardware.gtia.set_trigger(port, fire)
+    }
+    /// The paddles' knobs: where each pot crosses its threshold, 228 (left) to 1.
+    pub fn set_paddles(&mut self, pots: [u8; 8]) {
+        self.bus.hardware.pokey.set_pots(pots);
+    }
+    /// Shows the colours a composite television makes of hires patterns (NTSC only).
+    pub fn set_artifacts(&mut self, artifacts: Option<Artifacts>) -> Result<(), String> {
+        if artifacts.is_some() && self.pal() {
+            return Err("colour artifacts are an NTSC effect: use --region ntsc".to_string());
+        }
+        self.bus.artifacts = artifacts;
+        Ok(())
     }
     pub fn load_program(&mut self, address: u16, bytes: &[u8]) -> Result<(), String> {
         if bytes.len() > 65536
@@ -876,6 +892,13 @@ impl Machine for Atari800 {
         ]
     }
     fn render_frame(&self) -> Option<(u32, u32, Vec<u8>)> {
+        if let Some(artifacts) = self.bus.artifacts {
+            let mut rgb = Vec::with_capacity(WIDTH * HEIGHT * 3);
+            for line in self.bus.hardware.screen.as_chunks::<WIDTH>().0 {
+                composite::line(line, &self.bus.palette, artifacts, &mut rgb);
+            }
+            return Some((WIDTH as u32, HEIGHT as u32, rgb));
+        }
         Some((
             WIDTH as u32,
             HEIGHT as u32,

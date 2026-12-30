@@ -6,15 +6,15 @@ use adapter_api::{
 };
 use adapter_api::{
     BitmapExplorerDefaults, BitmapPaletteColor, CartridgeStatus, CpuFamily, CpuInfo, DebugValue,
-    DiskStatus, ExecutionMode, FnAdapter, ListProfilesRequest, ListProfilesResponse,
-    MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability, MachineCommand,
-    MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
+    DiskStatus, ExecutionMode, FnAdapter, HostMouseButton, ListProfilesRequest,
+    ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability,
+    MachineCommand, MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
     MachineInstanceCallResponse, MachineKeyInfo, MachineMetadata, MachineOptionInfo,
     MachineOptionKind, MachineProfile, MachineResponse, MediaKind, MediaSlot, MediaSnapshot,
     NamedValue, REQUIRED_MACHINE_DEBUG_CAPABILITIES, StepResult, TapeStatus,
 };
 use atari_8bit::console::{self, ConsolePorts};
-use atari_8bit::{Atari800, Profile, Roms, Timing};
+use atari_8bit::{Artifacts, Atari800, Profile, Roms, Timing};
 use machine::Machine;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -83,6 +83,11 @@ fn pad_name(key: &str) -> String {
         key.to_string()
     }
 }
+/// Paddles with keys and a place on the mouse: the four of ports 1 and 2.
+const PADDLES: usize = 4;
+/// CPU cycles in which a held paddle key turns the knob by one step: the whole range in a second.
+const PADDLE_STEP: u32 = 7_800;
+
 fn key_names(model: Profile) -> Vec<MachineKeyInfo> {
     if model == Profile::Atari5200 {
         return console_key_names();
@@ -109,6 +114,9 @@ fn key_names(model: Profile) -> Vec<MachineKeyInfo> {
         .flat_map(|port| {
             ["Up", "Down", "Left", "Right", "Fire1"].map(move |key| format!("Joy{port}{key}"))
         })
+        .chain((1..=PADDLES).flat_map(|paddle| {
+            ["Left", "Right", "Fire"].map(move |key| format!("Paddle{paddle}{key}"))
+        }))
         .collect();
     names.extend(adapter_api::key_infos(joysticks.iter().map(String::as_str)));
     for key in &mut names {
@@ -165,6 +173,17 @@ fn profile(model: Profile) -> MachineProfile {
         required,
         description: description.to_string(),
     };
+    let choice = |key: &str, choices: &[&str], description: &str| MachineOptionInfo {
+        key: key.to_string(),
+        flag: key.replace('_', "-"),
+        short: None,
+        kind: MachineOptionKind::Enum {
+            choices: choices.iter().map(|c| c.to_string()).collect(),
+        },
+        default: Some(DebugValue::Text(choices[0].to_string())),
+        required: false,
+        description: description.to_string(),
+    };
     let mut profile = MachineProfile {
         machine_id: model.id().to_string(),
         display_name: match model {
@@ -209,6 +228,16 @@ fn profile(model: Profile) -> MachineProfile {
                 ExecutionMode::Fast,
                 "fast (default): instruction-batched accesses, not raster-exact; accurate: per-bus-cycle Chip clocks, DMA HALT, WSYNC and interrupt polling",
             ),
+            choice(
+                "mouse",
+                &["off", "paddles"],
+                "Paddles in place of the joysticks, two on each port: paddle 1 on the mouse across, 2 up and down, the buttons their triggers, and the keys Paddle1Left, Paddle1Right, Paddle1Fire to Paddle4Fire",
+            ),
+            choice(
+                "artifacts",
+                &["off", "gtia", "ctia"],
+                "Colours a composite television makes of hires patterns, NTSC only: gtia (even pixels green, odd ones purple) or ctia (the other way round)",
+            ),
         ],
         key_names: key_names(model),
         cpus: vec![CpuInfo {
@@ -230,7 +259,7 @@ fn profile(model: Profile) -> MachineProfile {
         profile.options = vec![
             file("rom", false, "ROM image (.a52, .bin or .car cartridge)"),
             file("rom_os", true, "5200 BIOS ROM, 2048 bytes"),
-            profile.options.pop().expect("execution mode"),
+            profile.options.swap_remove(2),
         ];
     }
     profile
@@ -241,6 +270,22 @@ struct Instance {
     breakpoints: BTreeSet<u64>,
     paused: bool,
     border: bool,
+    /// The knobs as POKEY reads them (228 left, 1 right) and the triggers the mouse holds, when there are paddles.
+    paddles: Option<Paddles>,
+}
+struct Paddles {
+    knobs: [u8; PADDLES],
+    mouse_fire: [bool; 2],
+    cycles: u32,
+}
+impl Default for Paddles {
+    fn default() -> Self {
+        Self {
+            knobs: [114; PADDLES],
+            mouse_fire: [false; 2],
+            cycles: 0,
+        }
+    }
 }
 #[derive(Serialize, Deserialize)]
 struct InputState {
@@ -268,8 +313,37 @@ impl Instance {
         };
         let execution = ExecutionMode::from_options(&request.options)?.unwrap_or_default();
         let mut seen = BTreeSet::new();
+        let (mut paddles, mut artifacts) = (None, None);
         for option in &request.options {
-            if option.key != "execution_mode" || !seen.insert(&option.key) {
+            match (option.key.as_str(), &option.value) {
+                ("execution_mode", _) => {}
+                ("mouse", DebugValue::Text(value)) if !console => {
+                    paddles = match value.as_str() {
+                        "off" => None,
+                        "paddles" => Some(Paddles::default()),
+                        other => {
+                            return Err(format!("unknown mouse {other:?}: off or paddles"));
+                        }
+                    }
+                }
+                ("artifacts", DebugValue::Text(value)) if !console => {
+                    artifacts = match value.as_str() {
+                        "off" => None,
+                        "gtia" => Some(Artifacts::Gtia),
+                        "ctia" => Some(Artifacts::Ctia),
+                        other => {
+                            return Err(format!("unknown artifacts {other:?}: off, gtia or ctia"));
+                        }
+                    }
+                }
+                _ => {
+                    return Err(format!(
+                        "unknown or invalid Atari 800 Option {:?}",
+                        option.key
+                    ));
+                }
+            }
+            if !seen.insert(&option.key) {
                 return Err(format!(
                     "unknown or duplicate Atari 800 Option {:?}",
                     option.key
@@ -304,7 +378,10 @@ impl Instance {
             breakpoints: BTreeSet::new(),
             paused: false,
             border: true,
+            paddles,
         };
+        instance.machine.set_artifacts(artifacts)?;
+        instance.apply_keys()?;
         if let Some(bytes) = cartridge {
             let extension = if bytes.starts_with(b"CART") {
                 "car"
@@ -320,7 +397,40 @@ impl Instance {
             self.paused = true;
             4
         } else {
-            self.machine.step()
+            let cycles = self.machine.step();
+            self.turn_paddles(cycles);
+            cycles
+        }
+    }
+    /// Turns the knobs whose keys are held.
+    fn turn_paddles(&mut self, cycles: u32) {
+        let Some(paddles) = &mut self.paddles else {
+            return;
+        };
+        paddles.cycles += cycles;
+        if paddles.cycles < PADDLE_STEP {
+            return;
+        }
+        paddles.cycles -= PADDLE_STEP;
+        for (n, knob) in paddles.knobs.iter_mut().enumerate() {
+            let held = |key: &str| i32::from(self.held.contains(&format!("Paddle{}{key}", n + 1)));
+            *knob = (i32::from(*knob) + held("Left") - held("Right")).clamp(1, 228) as u8;
+        }
+        self.apply_paddles();
+    }
+    fn apply_paddles(&mut self) {
+        let mut pots = [228; 8];
+        if let Some(paddles) = &self.paddles {
+            pots[..PADDLES].copy_from_slice(&paddles.knobs);
+        }
+        self.machine.set_paddles(pots);
+    }
+    fn mouse(&mut self, dx: i32, dy: i32) {
+        if let Some(paddles) = &mut self.paddles {
+            for (knob, by) in paddles.knobs.iter_mut().zip([dx, dy]) {
+                *knob = i32::from(*knob).saturating_sub(by).clamp(1, 228) as u8;
+            }
+            self.apply_paddles();
         }
     }
     fn key(&mut self, name: &str, pressed: bool) -> Result<(), String> {
@@ -387,19 +497,30 @@ impl Instance {
                 .set_console(bit as u8, self.held.contains(*name))?;
         }
         for port in 1..=self.machine.joystick_count() {
-            let directions =
+            let mut directions =
                 ["Up", "Down", "Left", "Right"]
                     .iter()
                     .enumerate()
                     .fold(0, |bits, (bit, name)| {
                         bits | (u8::from(self.held.contains(&format!("Joy{port}{name}"))) << bit)
                     });
+            // a paddle's trigger is on the port's left line, the second one's on the right
+            if let Some(paddles) = &self.paddles {
+                for second in 0..2 {
+                    let paddle = (port - 1) * 2 + second;
+                    let mouse = paddles.mouse_fire.get(paddle).copied().unwrap_or(false);
+                    if mouse || self.held.contains(&format!("Paddle{}Fire", paddle + 1)) {
+                        directions |= 4 << second;
+                    }
+                }
+            }
             self.machine.set_joystick(
                 port - 1,
                 directions,
                 self.held.contains(&format!("Joy{port}Fire1")),
             )?;
         }
+        self.apply_paddles();
         Ok(())
     }
     fn metadata(&self) -> MachineMetadata {
@@ -411,10 +532,10 @@ impl Instance {
             bitmap_defaults:Some(BitmapExplorerDefaults {address:0x3000,bytes_width:40,bitplanes:1,zoom:2}),
             notes:vec![
                 format!("{} KiB RAM; explicit OS and optional BASIC ROMs", self.machine.profile().ram_size()/1024),
-                "ANTIC scrolling/DMA, GTIA P/M and modes 9/10/11; no composite artifacting or overlapping abnormal character-DMA model".to_string(),
+                "ANTIC scrolling/DMA, GTIA P/M and modes 9/10/11; no overlapping abnormal character-DMA model".to_string(),
                 "Read/write ATR/XFD on D1:/D2: via PIA/POKEY serial pins; sector peripherals, not emulated 810 CPUs/FDCs or protected disks".to_string(),
                 "Standard CAS playback and standard/XEGS CAR cartridges; no turbo cassette, recording or advanced mappers".to_string(),
-                "POKEY digital timers/noise and linear mixer; analogue calibration unverified. CPU clock rounded down by 0.5 Hz".to_string(),
+                "POKEY digital timers/noise and a saturating mixer. CPU clock rounded down by 0.5 Hz".to_string(),
             ],
             ..MachineMetadata::default()
         };
@@ -757,6 +878,13 @@ impl Instance {
             }
             MachineCommand::DetachMedia{slot:MediaSlot::Tape}=>{self.machine.eject_tape();Ok(MachineResponse::Ack)}
             MachineCommand::KeyEvent{key,pressed}=>{self.key(&key,pressed)?;Ok(MachineResponse::Ack)}
+            MachineCommand::MouseMotion{dx,dy} if self.paddles.is_some()=>{self.mouse(dx.into(),dy.into());Ok(MachineResponse::Ack)}
+            MachineCommand::MouseButton{button,pressed} if self.paddles.is_some()=>{
+                let index=match button {HostMouseButton::Left=>0,HostMouseButton::Right=>1,_=>return Ok(MachineResponse::Ack)};
+                if let Some(paddles)=&mut self.paddles {paddles.mouse_fire[index]=pressed;}
+                self.apply_keys()?;
+                Ok(MachineResponse::Ack)
+            }
             MachineCommand::SetBorder{enabled}=>{self.border=enabled;Ok(MachineResponse::Ack)}
             MachineCommand::RenderFrame=>{
                 let (mut width,mut height,mut rgb)=self.machine.render_frame().expect("ANTIC frame");
@@ -783,8 +911,8 @@ impl Instance {
                 }
                 self.machine.load_state(&state.machine)?;
                 self.held=state.held;
-                // the 5200's controllers are inputs that the machine does not save
-                if self.machine.profile()==Profile::Atari5200 {self.apply_keys()?;}
+                // controllers are inputs that the machine does not save
+                self.apply_keys()?;
                 Ok(MachineResponse::Ack)
             }
             MachineCommand::GetMediaSnapshot=>Ok(MachineResponse::MediaSnapshot(self.media())),
@@ -1008,6 +1136,56 @@ mod tests {
             wrong.roms[0].bytes = vec![0; if model.is_xl_xe() { 10240 } else { 16384 }];
             assert!(Instance::create(wrong).is_err());
         }
+    }
+
+    #[test]
+    fn the_mouse_and_the_keys_turn_the_paddles() {
+        let option = |key: &str, value: &str| NamedValue {
+            key: key.to_string(),
+            value: DebugValue::Text(value.to_string()),
+        };
+        let mut args = request();
+        args.options = vec![option("mouse", "paddles")];
+        let mut instance = Instance::create(args).unwrap();
+        let pots = |instance: &mut Instance| {
+            // PACTL: the port; SKCTL, POTGO, then a scan of 228 lines
+            let program = [
+                0xa9, 4, 0x8d, 2, 0xd3, 0xa9, 3, 0x8d, 0x0f, 0xd2, 0x8d, 0x0b, 0xd2, 0x4c, 0x0d, 6,
+            ];
+            instance.machine.load(0x600, &program);
+            instance.machine.set_pc(0x600);
+            let end = instance.machine.cycles() + 114 * 230;
+            while instance.machine.cycles() < end {
+                instance.step();
+            }
+            [0, 1, 2].map(|n| instance.machine.read_memory(0xd200 + n))
+        };
+        assert_eq!(pots(&mut instance), [114, 114, 114]);
+        for command in [
+            MachineCommand::MouseMotion { dx: 14, dy: -20 },
+            MachineCommand::MouseButton {
+                button: HostMouseButton::Right,
+                pressed: true,
+            },
+        ] {
+            instance.command(command).unwrap();
+        }
+        assert_eq!(pots(&mut instance), [100, 134, 114]);
+        // the second paddle's trigger is the joystick's right line
+        assert_eq!(instance.machine.read_memory(0xd300), 0xf7);
+        instance.key("Paddle1Right", true).unwrap();
+        for _ in 0..4 {
+            pots(&mut instance);
+        }
+        instance.key("Paddle1Right", false).unwrap();
+        let [turned, ..] = pots(&mut instance);
+        assert!((80..100).contains(&turned), "{turned}");
+
+        let mut args = request();
+        args.options = vec![option("artifacts", "gtia")];
+        assert!(Instance::create(args.clone()).is_err(), "PAL has none");
+        args.region = Some("ntsc".to_string());
+        assert!(Instance::create(args).is_ok());
     }
 
     #[test]

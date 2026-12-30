@@ -118,10 +118,10 @@ impl Core {
     /// The CPU uses the bus, and waits for the display and the refresh.
     fn occupy(&mut self, ticks: u64) {
         self.advance(ticks);
-        while self.stolen > 0 {
-            let ticks = std::mem::take(&mut self.stolen);
-            self.advance(ticks);
-        }
+        let taken = std::mem::take(&mut self.stolen);
+        self.advance(taken);
+        // lines shorter than their own fetch must not stop the CPU for good
+        self.stolen = self.stolen.min(LINE_DMA + REFRESH);
     }
 
     fn end_frame(&mut self) {
