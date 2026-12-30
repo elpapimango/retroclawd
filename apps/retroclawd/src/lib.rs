@@ -814,7 +814,7 @@ struct CommonArgs {
     #[arg(long, value_name = "FILE", requires = "cartridge")]
     cartridge_save: Option<String>,
 
-    /// Write a Commodore printer's output to this file at exit.
+    /// Write the printer's output to this file at exit.
     ///
     /// Write what a Commodore prints to its serial-bus printer (device 4/5, needs
     /// `--printer`) to this text file when the session ends, PETSCII converted
@@ -1613,7 +1613,10 @@ fn hide_options_of_other_machines(mut cmd: Command, machine_id: &str) -> Command
         || machine_id.starts_with("commodore-vic20");
     let atari_st = matches!(machine_id, "atari-st" | "atari-ste" | "atari-mega-st");
     for (id, applies) in [
-        ("printer_out", commodore),
+        (
+            "printer_out",
+            commodore || machine_id.starts_with("amstrad-cpc") && has_arg(&cmd, "printer"),
+        ),
         (
             "cartridge_save",
             machine_id.starts_with("commodore-c64") || machine_id.starts_with("commodore-vic20"),
@@ -2108,6 +2111,7 @@ fn uses_mouse(machine_id: &str, options: &HashMap<String, DebugValue>) -> bool {
         .any(|prefix| machine_id.starts_with(prefix));
     built_in
         || matches!(options.get("amx_mouse"), Some(DebugValue::Bool(true)))
+        || matches!(options.get("mouse"), Some(DebugValue::Text(v)) if matches!(v.as_str(), "magnum" | "trojan" | "symbiface"))
         || ["mouse", "port1", "port2"].iter().any(|key| {
             matches!(options.get(*key), Some(DebugValue::Text(v))
                 if v == "mouse" || v == "lightpen" || v.starts_with("1351") || v.starts_with("paddle"))

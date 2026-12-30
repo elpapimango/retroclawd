@@ -18,8 +18,7 @@
 //! Caprice32's `crtc.cpp` for the type-independent counter/address rules.
 //!
 //! Deliberately *not* modelled (documented scope, not oversights):
-//! interlace (`R8` bits 1-0), cursor and light-pen registers (`R16`/`R17`
-//! always read `0`), the ACCC's sub-character (microsecond) effects and its
+//! interlace (`R8` bits 1-0), the cursor, the ACCC's sub-character (microsecond) effects and its
 //! rarely-exercised counter-overflow / "rupture" corner cases beyond the
 //! start-address behaviour described on [`Crtc::advance_scanline`].
 
@@ -341,6 +340,19 @@ impl Crtc {
         }
     }
 
+    /// LPEN rose: `R16`/`R17` keep the address `ma`.
+    pub(crate) fn strobe_light_pen(&mut self, ma: u16) {
+        [self.registers[16], self.registers[17]] = (ma & 0x3FFF).to_be_bytes();
+        self.lpen_read = false;
+    }
+
+    /// The address of the character on the bus.
+    pub(crate) fn current_address(&self) -> u16 {
+        self.row_address
+            .wrapping_add(u16::from(self.horizontal_counter))
+            & 0x3FFF
+    }
+
     /// Register read (CPC port `&BFxx`, function 3). What comes back
     /// depends on the type: ACCC §21.2 / §28.1.9.
     pub fn read_register(&self) -> u8 {
@@ -388,8 +400,8 @@ impl Crtc {
             // Real type-0 chips "randomly return 255 or 127"; the floating
             // high value is used here.
             CrtcType::Type0 | CrtcType::Type2 => 0xFF,
-            // Bit 6: the light-pen register is "full" from power-on until R16/R17 is read (no light pen
-            // here to strobe it again). Bit 5: the BORDER-R6 latch.
+            // Bit 6: the light-pen register is "full" from power-on, and after a strobe, until R16/R17 is read.
+            // Bit 5: the BORDER-R6 latch.
             CrtcType::Type1 => {
                 (if self.border_r6_status { 0x20 } else { 0x00 })
                     | (if self.lpen_read { 0x00 } else { 0x40 })

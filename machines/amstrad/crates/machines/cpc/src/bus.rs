@@ -100,6 +100,8 @@ const TAPE_WAVEFORM_SAMPLE_INTERVAL_CYCLES: u32 = 96;
 const TAPE_PULSE_WIDTH_SAMPLES: usize = 16;
 const CPC_PORT_B_FIXED_HIGH_MASK: u8 = 0x1E;
 const CPC_PORT_B_FIXED_LOW_MASK: u8 = 0x60;
+/// PPI port B bit 6, the printer's BUSY line.
+const PRINTER_BUSY: u8 = 0x40;
 
 /// Debug-overlay telemetry snapshot exported through the CPC machine adapter.
 #[derive(Debug, Clone)]
@@ -306,6 +308,7 @@ pub struct CpcBus {
     /// Optional AMX-style mouse on the joystick-0 port (matrix line 9); see
     /// `crate::amx_mouse`. Transient host input, not saved in save states.
     amx_mouse: crate::amx_mouse::AmxMouse,
+    pub(crate) peripherals: crate::peripherals::Peripherals,
     /// The cassette output line (PPI Port C bit 5) recorded as pulses while
     /// the motor runs -- see `crate::tape_recorder`.
     tape_recorder: crate::tape_recorder::TapeRecorder,
@@ -429,6 +432,7 @@ impl CpcBus {
             cycles_total: 0,
             port_watch: machine::PortWatcher::default(),
             amx_mouse: crate::amx_mouse::AmxMouse::default(),
+            peripherals: Default::default(),
             tape_recorder: crate::tape_recorder::TapeRecorder::default(),
             video_events: Vec::new(),
             crtc_replay_base: None,
@@ -584,6 +588,14 @@ impl CpcBus {
 
     /// Pure read with no side effects -- for `Machine::read_memory`.
     pub(crate) fn peek(&self, addr: u16) -> u8 {
+        if let Some(byte) = self
+            .peripherals
+            .multiface
+            .as_ref()
+            .and_then(|m| m.read(addr))
+        {
+            return byte;
+        }
         if let Some(byte) = self.asic_rom_overlay(addr) {
             return byte;
         }
@@ -1621,6 +1633,9 @@ impl CpcBus {
         }
         value |= CPC_PORT_B_FIXED_HIGH_MASK;
         value &= !CPC_PORT_B_FIXED_LOW_MASK;
+        if self.peripherals.printed().is_none() && self.asic.is_none() {
+            value |= PRINTER_BUSY; // nothing pulls the line down
+        }
         value
     }
 
@@ -1657,7 +1672,7 @@ impl CpcBus {
     fn keyboard_line(&self, line: u8) -> u8 {
         let keys = self.keyboard.read(line);
         if line == 9 {
-            keys & self.amx_mouse.line9_mask()
+            keys & self.amx_mouse.line9_mask() & self.peripherals.line9_mask()
         } else {
             keys
         }
@@ -1785,6 +1800,11 @@ impl Bus for CpcBus {
             self.log_write(LOG_ASIC, addr, val);
             return;
         }
+        if let Some(multiface) = &mut self.peripherals.multiface
+            && multiface.write(addr, val)
+        {
+            return;
+        }
         let index = self.ram_index(addr);
         self.ram[index] = val;
     }
@@ -1796,6 +1816,10 @@ impl Bus for CpcBus {
         #[cfg(feature = "debug")]
         self.log_port(port, val);
 
+        if self.peripherals.write_io(port, val) {
+            let address = crate::peripherals::latched(self.crtc.current_address());
+            self.crtc.strobe_light_pen(address);
+        }
         // Gate Array: A15=0, A14=1.
         if port & 0xC000 == 0x4000 {
             self.gate_array_write(val);
@@ -1928,7 +1952,7 @@ impl Bus for CpcBus {
                 };
             }
         }
-        data
+        self.peripherals.read_io(port).unwrap_or(data)
     }
 
     /// Classic CPC has no vectoring controller (default floating-bus
@@ -2336,10 +2360,50 @@ impl Cpc {
     /// an AMX mouse is plugged in.
     pub fn mouse_motion(&mut self, dx: i8, dy: i8) {
         self.bus.amx_mouse.motion(dx, dy);
+        self.bus.peripherals.motion(dx, dy);
     }
 
     pub fn mouse_button(&mut self, button: crate::amx_mouse::MouseButton, pressed: bool) {
         self.bus.amx_mouse.button(button, pressed);
+        self.bus.peripherals.button(button, pressed);
+    }
+
+    /// Plugs in a light gun, a light pen or the SYMBiFACE II's mouse, moved like the AMX mouse.
+    pub fn set_pointer(&mut self, pointer: Option<crate::Pointer>) {
+        self.bus.peripherals.set_pointer(pointer);
+    }
+
+    /// Plugs in a Multiface Two with this ROM.
+    pub fn attach_multiface(&mut self, rom: Vec<u8>) -> Result<(), String> {
+        self.bus.peripherals.multiface = Some(crate::peripherals::Multiface::new(rom)?);
+        Ok(())
+    }
+
+    /// Presses the Multiface's red button; `false` without one.
+    pub fn press_multiface(&mut self) -> bool {
+        let Some(multiface) = &mut self.bus.peripherals.multiface else {
+            return false;
+        };
+        if multiface.press() {
+            self.cpu.request_nmi();
+        }
+        true
+    }
+
+    /// Plugs in a Net4CPC, whose sockets are this computer's.
+    pub fn attach_net4cpc(&mut self) {
+        self.bus.peripherals.net4cpc = Some(std::sync::Arc::new(std::sync::Mutex::new(
+            crate::net4cpc::Net4Cpc::new(),
+        )));
+    }
+
+    pub fn attach_printer(&mut self) {
+        self.bus.peripherals.plug_printer();
+    }
+
+    /// What was sent to the printer; `None` without one.
+    pub fn printed(&self) -> Option<&[u8]> {
+        self.bus.peripherals.printed()
     }
 
     pub fn press_key(&mut self, key: crate::keyboard::CpcKey) {
@@ -2511,7 +2575,11 @@ impl Cpc {
         self.bus.crtc.set_pri(pri);
         let Cpc { bus, raster, .. } = self;
         let CpcBus {
-            crtc, ram, asic, ..
+            crtc,
+            ram,
+            asic,
+            peripherals,
+            ..
         } = bus;
         let ram = &ram[..PRIMARY_RAM_SIZE];
         let scroll = match asic {
@@ -2521,9 +2589,15 @@ impl Cpc {
             }
             _ => 0,
         };
-        crtc.tick_with(tstates, |clock| {
+        let mut seen = None;
+        let events = crtc.tick_with(tstates, |clock| {
             raster.on_char(clock, crate::raster::fetch_video_bytes(ram, clock, scroll));
-        })
+            seen = peripherals.beam(clock).or(seen);
+        });
+        if let Some(address) = seen {
+            crtc.strobe_light_pen(address);
+        }
+        events
     }
 
     /// CPC has no separate beeper the way ZX Spectrum does -- the
@@ -2565,6 +2639,9 @@ impl Machine for Cpc {
             self.cpu.request_interrupt();
         }
         self.bus.begin_instruction();
+        if let Some(multiface) = &mut self.bus.peripherals.multiface {
+            multiface.fetch(self.cpu.pc);
+        }
         let cycles = u32::from(self.cpu.step(&mut self.bus));
         self.bus.finish_instruction(cycles);
         let events = self.advance_video(cycles);
@@ -2709,6 +2786,16 @@ impl Machine for Cpc {
 
     fn reset(&mut self) {
         self.cpu = z80::Cpu::new();
+        // The reset line shows the ROMs at &0000 and &C000 again, or the CPU would start in whatever RAM holds.
+        self.bus.gate_array.write(0x80);
+        self.bus.set_ram_configuration(0);
+        self.bus.set_upper_rom_select(0);
+        if let Some(multiface) = &mut self.bus.peripherals.multiface {
+            multiface.reset();
+        }
+        if let Some(net) = &self.bus.peripherals.net4cpc {
+            net.lock().unwrap_or_else(|e| e.into_inner()).reset();
+        }
     }
 
     fn drain_audio(&mut self) -> Vec<f32> {
@@ -3611,7 +3698,11 @@ pub(crate) mod tests {
         cpc.bus.set_vsync_input(false);
         let low_vsync = cpc.bus.read_io(0xF500);
         assert_eq!(low_vsync & 0x1E, 0x1E, "bits 1..4 are fixed high");
-        assert_eq!(low_vsync & 0x60, 0x00, "bits 5..6 are fixed low");
+        assert_eq!(
+            low_vsync & 0x60,
+            0x40,
+            "expansion low, no printer: BUSY high"
+        );
         assert_eq!(low_vsync & 0x80, 0x80, "idle cassette input reads high");
         assert_eq!(low_vsync & 0x01, 0x00, "vsync low should clear bit 0");
 

@@ -79,12 +79,20 @@ pub(crate) fn encode(cpc: &Cpc) -> Vec<u8> {
         keyboard_row_select,
         psg_selected_register,
     };
-    bincode::serde::encode_to_vec(&state, bincode::config::standard())
-        .expect("CPC save state should always be encodable")
+    let mut bytes = bincode::serde::encode_to_vec(&state, bincode::config::standard())
+        .expect("CPC save state should always be encodable");
+    // Behind the rest, and only with one: a state without a Multiface is as it was.
+    if let Some(multiface) = &cpc.bus.peripherals.multiface {
+        bytes.extend(
+            bincode::serde::encode_to_vec(&multiface.state, bincode::config::standard())
+                .expect("CPC save state should always be encodable"),
+        );
+    }
+    bytes
 }
 
 pub(crate) fn decode(cpc: &mut Cpc, bytes: &[u8]) -> Result<(), String> {
-    let (state, _): (SaveState, usize) =
+    let (state, used): (SaveState, usize) =
         bincode::serde::decode_from_slice(bytes, bincode::config::standard())
             .map_err(|e| format!("failed to decode CPC save state: {e}"))?;
 
@@ -94,6 +102,25 @@ pub(crate) fn decode(cpc: &mut Cpc, bytes: &[u8]) -> Result<(), String> {
             state.model.name(),
             cpc.model().name()
         ));
+    }
+
+    let multiface: Option<crate::peripherals::MultifaceState> = match &bytes[used..] {
+        [] => None,
+        rest => Some(
+            bincode::serde::decode_from_slice(rest, bincode::config::standard())
+                .map_err(|e| format!("failed to decode the Multiface in a CPC save state: {e}"))?
+                .0,
+        ),
+    };
+    match (multiface, &mut cpc.bus.peripherals.multiface) {
+        (Some(saved), Some(multiface)) => multiface.restore(saved)?,
+        (Some(_), None) => {
+            return Err(
+                "the save state has a Multiface plugged in: start with its ROM".to_string(),
+            );
+        }
+        (None, Some(multiface)) => multiface.reset(),
+        (None, None) => {}
     }
 
     cpc.bus.set_additional_ram_banks(state.additional_ram_banks);
