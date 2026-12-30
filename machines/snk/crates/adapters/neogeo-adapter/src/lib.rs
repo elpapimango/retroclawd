@@ -20,9 +20,11 @@ use adapter_api::{
 use adapter_api::{RegisterField, RegisterSnapshot};
 use neogeo::system::{FRAME_CLOCKS, NeoGeo};
 
-/// The console and the arcade board, `(id, display name)`. Both run the same machine: the board, its coin slots and the MVS BIOS.
+/// The console (AES) and the arcade board (MVS), `(id, display name)`. The console has its own BIOS and no coin inputs, calendar chip
+/// or backup RAM (fact N60).
+const CONSOLE: &str = "snk-neo-geo";
 const MACHINES: [(&str, &str); 2] = [
-    ("snk-neo-geo", "SNK Neo Geo"),
+    (CONSOLE, "SNK Neo Geo"),
     ("snk-neo-geo-mvs", "SNK Neo Geo MVS (arcade)"),
 ];
 const ADAPTER_ID: &str = "retroclawd.neogeo.machine";
@@ -161,6 +163,15 @@ fn option(
 }
 
 fn machine_profile(machine_id: &str, display_name: &str) -> MachineProfile {
+    let console = machine_id == CONSOLE;
+    // still taken on the console, where settings files have them from when it was the arcade board
+    let describe = |text: &str| {
+        if console {
+            format!("Not used: the console has none (snk-neo-geo-mvs has). {text}")
+        } else {
+            text.to_string()
+        }
+    };
     MachineProfile {
         machine_id: machine_id.to_string(),
         display_name: display_name.to_string(),
@@ -191,20 +202,28 @@ fn machine_profile(machine_id: &str, display_name: &str) -> MachineProfile {
                     "rom_bios",
                     MachineOptionKind::File,
                     None,
-                    "The system ROM set: neogeo.zip as a whole (write neogeo.zip#* for a file; --firmware auto finds it on RomM): the 68000 BIOS files, sm1.sm1, sfix.sfix and 000-lo.lo",
+                    if console {
+                        "The system ROM set: neogeo.zip as a whole (write neogeo.zip#* for a file; --firmware auto finds it on RomM). The console runs neo-epo.bin or neo-po.bin, else the Universe BIOS (uni-bios_4_0.rom), and needs sm1.sm1, sfix.sfix and 000-lo.lo"
+                    } else {
+                        "The system ROM set: neogeo.zip as a whole (write neogeo.zip#* for a file; --firmware auto finds it on RomM): the 68000 BIOS files, sm1.sm1, sfix.sfix and 000-lo.lo"
+                    },
                 )
             },
             option(
                 "backup_ram",
                 MachineOptionKind::Text,
                 Some(DebugValue::Text(DEFAULT_BACKUP.to_string())),
-                "Where the board's 64 KB backup RAM (settings, bookkeeping, game saves) is kept between sessions (default saves/neogeo-backup.bin; none: no file, the RAM starts empty each time); read at start, written at exit when it changed",
+                &describe(
+                    "Where the board's 64 KB backup RAM (settings, bookkeeping, game saves) is kept between sessions (default saves/neogeo-backup.bin; none: no file, the RAM starts empty each time); read at start, written at exit when it changed",
+                ),
             ),
             option(
                 "rtc_time",
                 MachineOptionKind::Text,
                 Some(DebugValue::Text("2000-01-01 00:00:00".to_string())),
-                "The calendar chip's date and time at power-on, YYYY-MM-DD HH:MM:SS (2000 to 2099; default 2000-01-01 00:00:00); it counts machine time from there, and the BIOS can set it",
+                &describe(
+                    "The calendar chip's date and time at power-on, YYYY-MM-DD HH:MM:SS (2000 to 2099; default 2000-01-01 00:00:00); it counts machine time from there, and the BIOS can set it",
+                ),
             ),
             option(
                 "memory_card",
@@ -275,6 +294,7 @@ const KEYS: [(&str, &[&str]); 23] = [
     ("Select2", &["3", "digit3"]),
 ];
 
+/// The console has the coin and service names too, so that settings made for both still load; there they press nothing.
 fn key_names() -> Vec<MachineKeyInfo> {
     KEYS.iter()
         .map(|(name, aliases)| MachineKeyInfo::with_aliases(name, aliases))
@@ -355,12 +375,13 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
             bios.len()
         ));
     }
-    let mut machine = NeoGeo::from_sets(bios, &game)?;
+    let console = machine_id == CONSOLE;
+    let mut machine = NeoGeo::from_sets(bios, &game, console)?;
     if let Some(t) = rtc_time {
         machine.bus.rtc_start = t;
     }
     let backup_path = backup_file.unwrap_or_else(|| std::path::PathBuf::from(DEFAULT_BACKUP));
-    let no_file = backup_path.as_os_str() == "none";
+    let no_file = console || backup_path.as_os_str() == "none";
     match std::fs::read(&backup_path) {
         _ if no_file => {}
         Ok(bytes) if bytes.len() == machine.bus.backup.len() => machine.bus.backup = bytes,
@@ -624,7 +645,8 @@ fn handle_machine_command(
         MachineCommand::RequestInterrupt => Ok(MachineResponse::Ack),
         MachineCommand::Reset => {
             // the reset button: the machine starts again from its BIOS; the battery-backed RAM keeps what it held
-            let mut fresh = NeoGeo::from_sets(&record.sets.0, &record.sets.1)?;
+            let console = record.machine.bus.console;
+            let mut fresh = NeoGeo::from_sets(&record.sets.0, &record.sets.1, console)?;
             fresh.bus.backup = std::mem::take(&mut record.machine.bus.backup);
             fresh.bus.card = record.machine.bus.card.take();
             fresh.bus.card_protect = record.machine.bus.card_protect;

@@ -74,6 +74,10 @@ pub struct Bus {
     pub write_log: write_log::WriteLog,
     #[serde(skip)]
     pub bios: std::sync::Arc<Vec<u8>>,
+    /// The console (AES) and not the arcade board (MVS): no coin inputs, calendar chip or backup RAM, and REG_STATUS_B says so
+    /// (fact N60). Set by `NeoGeo::from_sets`; not in a state, which belongs to one of the two (`state::identity`).
+    #[serde(skip)]
+    pub console: bool,
     pub p: std::sync::Arc<Vec<u8>>,
     pub work: Vec<u8>,
     /// Two banks of `PALETTE_RAM` bytes; the window at `$400000` shows the one the latch selects (fact N14).
@@ -175,6 +179,7 @@ impl Bus {
             #[cfg(feature = "debug")]
             write_log: write_log::WriteLog::default(),
             bios: bios.into(),
+            console: false,
             p: p.into(),
             work: vec![0; WORK_RAM],
             palette: vec![0; 2 * PALETTE_RAM],
@@ -384,6 +389,7 @@ impl Bus {
             0x10_0000..=0x1F_FFFF => Some(self.work[a & (WORK_RAM - 1)]),
             0xC0_0000..=0xCF_FFFF => self.bios.get(a & (BIOS_SIZE - 1)).copied(),
             0x40_0000..=0x7F_FFFF => Some(self.palette[self.palette_at(a)]),
+            0xD0_0000..=0xD0_FFFF if self.console => Some(0),
             0xD0_0000..=0xD0_FFFF => Some(self.backup[a & (BACKUP_RAM - 1)]),
             _ if a & 0xFE_0081 == 0x30_0001 => Some(self.dips),
             // REG_SYSTYPE / the test switch: bit 7 is the test button (active low), bit 0 the slot count (fact N23)
@@ -396,7 +402,8 @@ impl Bus {
                     Some(_) => u8::from(self.card_protect) << 6,
                     None => 0x70,
                 };
-                Some(!self.pressed_b & 0x8F | card)
+                let system = if self.console { 0x0F } else { 0x8F };
+                Some(!self.pressed_b & system | card)
             }
             // the memory card: an 8-bit card answers on the odd bytes, card byte n at `$800001 + 2n` (fact N56)
             0x80_0000..=0xBF_FFFF => Some(match &self.card {
@@ -430,6 +437,7 @@ impl Bus {
             }
             // REG_SOUND read: the Z80's reply (fact N25)
             _ if a & 0xFE_0001 == 0x32_0000 => Some(self.sound.reply),
+            _ if a & 0xFE_0001 == 0x32_0001 && self.console => Some(0x67),
             _ if a & 0xFE_0001 == 0x32_0001 => Some(
                 (0x07 & !self.pressed_a)
                     | ((((self.clock - self.tp_phase_base()) / self.tp_half_period()) & 1) as u8)
@@ -472,6 +480,7 @@ impl Bus {
                 let at = self.palette_at(a);
                 self.palette[at] = v;
             }
+            0xD0_0000..=0xD0_FFFF if self.console => {}
             0xD0_0000..=0xD0_FFFF => {
                 if (0xD0_0100..0xD0_0102).contains(&a) && self.rtc_log.len() < 6000 {
                     self.rtc_log.push(('B', v, self.current_pc));

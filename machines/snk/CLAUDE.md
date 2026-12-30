@@ -25,6 +25,9 @@ The LSPC timer interrupt is in (fact N41). Next: the Art of Fighting defect, Fat
 (detune, LFO, SSG-EG), the level laws, more games; see `docs/neogeo-gaps.md`. Save states, the backup RAM file (`backup_ram`, default
 `saves/neogeo-backup.bin`, `none` for no file) and the memory card (`memory_card FILE`, `memory_card_protect`) are in since 2026-11-27.
 
+`snk-neo-geo` is the home console (AES) and `snk-neo-geo-mvs` the arcade board since 2026-12-29 (fact N60): `Bus::console`; manifests
+`neogeo-aes.manifest.toml` and `neogeo.manifest.toml`. A probe runs as the console with `run_probe.py X.asm --aes`.
+
 ## Rules (same as the other families)
 
 - Clean room: no code, tables or constants copied from FBNeo or any emulator; reference sources are read for understanding only.

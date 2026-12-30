@@ -1,5 +1,8 @@
 # Known gaps of the Neo Geo machine (2026-10-31)
 
+- **The home console: in (2026-12-29, fact N60).** `snk-neo-geo` is an AES: its own BIOS (`neo-epo.bin` or `neo-po.bin`, else the Universe
+  BIOS), no coins, calendar or backup RAM. `neogeo-aes.manifest.toml` compares it with FinalBurn Neo, with `neo-epo.bin`
+  and with the Universe BIOS: the same frames. `neo-po.bin` (Japan) is not compared.
 - **Horizontal shrink pattern: in (2026-11-27, fact N57).** The columns a shrunk sprite keeps follow the wiki's table instead of being
   spread evenly. Open: whether the pattern applies before or after a horizontal flip (`[H?]`, taken before here).
 - **Frame timing.** The game's own clock starts a few frames from FinalBurn Neo's (the plane of Aero Fighters 2 is about 4 pixels apart at

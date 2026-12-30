@@ -58,6 +58,8 @@ fn first_fetches() {
     let mut spr_last_frame = u64::MAX;
     let mut spr_last = [(0u16, 0u16, 0u16); 2];
     let mut machine = NeoGeo::new(Bus::new(bios, set.p, sm1, set.m), graphics);
+    // the console and not the board (fact N60); RC_BIOS_NAME=uni-bios_4_0.rom goes with it
+    machine.bus.console = std::env::var("RC_AES").is_ok();
     machine.trace_nth_nmi = std::env::var("RC_NMI").ok().and_then(|v| v.parse().ok());
     if let Ok(path) = std::env::var("RC_LOAD_BACKUP") {
         let data = std::fs::read(path).unwrap();
