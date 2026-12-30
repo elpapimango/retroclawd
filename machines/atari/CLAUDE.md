@@ -172,7 +172,7 @@ modified by being read. Never committed; without the variable the tests pass and
 
 ## National keyboards (2026-12-28, issue 340)
 
-- `--country` (us uk de fr es it se fi sg no nl ca) picks the EmuTOS image (`firmware.toml` `when = { country = .. }`); the keymap names it otherwise.
+- `--country` (us uk de fr es it se fi sg no nl ca, and since 2026-12-29 cz gr hu pl ro ru tr, whose characters are those of the image's own font, `charset.rs`; the Greek and Russian ROMs have a second layout, which the typed-character keys switch to with Alternate + left Shift as needed) picks the EmuTOS image (`firmware.toml` `when = { country = .. }`); the keymap names it otherwise.
 - Typing: `keytables.rs` finds the ROM's tables (EmuTOS' struct of pointers; a ROM without it gives plain and Shift only), `virtualkeys.rs`
   names a key `Char00E5` for each character and presses the scancodes with Shift, Alternate or a dead key; `GetKeyNames` lists them first.
 - Checks: `RC_TOS_DIR=<EmuTOS images> cargo test -p atari-st-adapter -- --ignored` (every image types ASCII);

@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::charset::to_char;
+use crate::charset::Charset;
 
 /// One key with the modifiers held for it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,6 +22,8 @@ pub struct Stroke {
 pub struct Typed {
     pub dead: Option<Stroke>,
     pub stroke: Stroke,
+    /// The key is one of the second layout (Greek, Russian), which has to be switched on.
+    pub second: bool,
 }
 
 type Pairs = Vec<(u8, u8)>;
@@ -29,6 +31,13 @@ type Pairs = Vec<(u8, u8)>;
 /// The tables of one ROM.
 #[derive(Debug)]
 pub struct KeyTables {
+    charset: Charset,
+    /// The Latin layout, and the national one the user switches to on a Greek or Russian EmuTOS.
+    layouts: Vec<Layout>,
+}
+
+#[derive(Debug)]
+struct Layout {
     norm: [u8; 128],
     shift: [u8; 128],
     alt: Pairs,
@@ -72,7 +81,6 @@ fn pairs(rom: &[u8], at: usize) -> Option<Pairs> {
 #[must_use]
 pub fn find(rom: &[u8]) -> Option<KeyTables> {
     let base = long(rom, 8)?;
-    let offset = |pointer: u32| usize::try_from(pointer.checked_sub(base)?).ok();
     let plain: Vec<usize> = rom
         .windows(128)
         .enumerate()
@@ -89,18 +97,37 @@ pub fn find(rom: &[u8]) -> Option<KeyTables> {
         let found = rom.windows(12).position(|w| w == wanted)?;
         Some((at, found))
     });
-    let (norm_at, alt, alt_shift, dead_at) = match structure {
-        Some((at, s)) => {
-            let list = |index: usize| -> Option<Pairs> {
-                match long(rom, s + 4 * index)? {
-                    0 => Some(Vec::new()),
-                    pointer => pairs(rom, offset(pointer)?),
-                }
-            };
-            (at, list(3)?, list(4)?, long(rom, s + 24)?)
-        }
-        None => (*plain.first()?, Vec::new(), Vec::new(), 0),
+    let charset = Charset::of(rom);
+    let Some((norm, found)) = structure else {
+        let layout = layout(rom, *plain.first()?, None, 0)?;
+        return Some(KeyTables {
+            charset,
+            layouts: vec![layout],
+        });
     };
+    let offset = |pointer: u32| usize::try_from(pointer.checked_sub(base)?).ok();
+    let field = |index: usize| long(rom, found + 4 * index);
+    let dead = field(6)?;
+    // A ROM with a second layout has its three tables where the others have the Alternate lists.
+    let second = offset(field(3)?).filter(|at| plain.contains(at));
+    let layouts = match second {
+        Some(at) => vec![layout(rom, norm, None, dead)?, layout(rom, at, None, dead)?],
+        None => vec![layout(rom, norm, Some((field(3)?, field(4)?)), dead)?],
+    };
+    Some(KeyTables { charset, layouts })
+}
+
+/// The layout whose plain table is at `norm_at`, with the pointers to its Alternate lists and to the dead keys' (0: none).
+fn layout(rom: &[u8], norm_at: usize, alt: Option<(u32, u32)>, dead_at: u32) -> Option<Layout> {
+    let base = long(rom, 8)?;
+    let offset = |pointer: u32| usize::try_from(pointer.checked_sub(base)?).ok();
+    let list = |pointer: u32| -> Option<Pairs> {
+        match pointer {
+            0 => Some(Vec::new()),
+            pointer => pairs(rom, offset(pointer)?),
+        }
+    };
+    let (alt, alt_shift) = alt.unwrap_or_default();
     let norm = table(rom, norm_at)?;
     let shift = table(rom, norm_at + 128)?;
     let mut dead = Vec::new();
@@ -113,11 +140,11 @@ pub fn find(rom: &[u8]) -> Option<KeyTables> {
             }
         }
     }
-    Some(KeyTables {
+    Some(Layout {
         norm,
         shift,
-        alt,
-        alt_shift,
+        alt: list(alt)?,
+        alt_shift: list(alt_shift)?,
         dead,
     })
 }
@@ -129,9 +156,35 @@ fn is_typing_key(scancode: u8) -> bool {
 
 impl KeyTables {
     /// Every character the ROM's keys make, each with the fewest modifiers: plain, Shift, Alternate, Alternate+Shift,
-    /// then through a dead key.
+    /// then through a dead key, then with the second layout.
     #[must_use]
     pub fn typing(&self) -> BTreeMap<char, Typed> {
+        let mut typing = BTreeMap::new();
+        for (i, layout) in self.layouts.iter().enumerate() {
+            for (c, typed) in layout.typing(self.charset, i > 0) {
+                typing.entry(c).or_insert(typed);
+            }
+        }
+        // Romanian: the fonts and keyboards of the time write s and t with a cedilla where Unicode has a comma
+        for (comma, cedilla) in [('ș', 'ş'), ('ț', 'ţ'), ('Ș', 'Ş'), ('Ț', 'Ţ')] {
+            if let Some(&typed) = typing.get(&cedilla)
+                && typing.contains_key(&'ţ')
+            {
+                typing.entry(comma).or_insert(typed);
+            }
+        }
+        typing
+    }
+
+    /// Whether the ROM has a second layout.
+    #[must_use]
+    pub fn dual(&self) -> bool {
+        self.layouts.len() > 1
+    }
+}
+
+impl Layout {
+    fn typing(&self, charset: Charset, second: bool) -> BTreeMap<char, Typed> {
         let stroke = |scancode, shift, alt| Stroke {
             scancode,
             shift,
@@ -146,16 +199,22 @@ impl KeyTables {
                     .iter()
                     .map(|&(s, c)| (stroke(s, true, true), c)),
             )
-            .filter(|(k, _)| is_typing_key(k.scancode));
+            .filter(|(k, _)| is_typing_key(k.scancode))
+            // Alternate with the number row is a function code: the Swiss and Hungarian ROMs list characters there and type none
+            .filter(|(k, _)| !(k.alt && matches!(k.scancode, 0x02..=0x0D)));
         let mut typing = BTreeMap::new();
         let mut dead_keys = Vec::new();
         for (key, byte) in strokes {
             if DEAD.contains(&byte) {
                 dead_keys.push((key, byte));
-            } else if byte >= 0x20 && byte != 0x7F {
-                typing.entry(to_char(byte)).or_insert(Typed {
+            } else if byte >= 0x20
+                && byte != 0x7F
+                && let Some(c) = charset.to_char(byte)
+            {
+                typing.entry(c).or_insert(Typed {
                     dead: None,
                     stroke: key,
+                    second,
                 });
             }
         }
@@ -165,12 +224,14 @@ impl KeyTables {
                 continue;
             };
             for &(letter, result) in results {
-                if let Some(second) = direct.get(&to_char(letter))
-                    && result >= 0x20
+                if result >= 0x20
+                    && let Some(typed) = charset.to_char(letter).and_then(|c| direct.get(&c))
+                    && let Some(c) = charset.to_char(result)
                 {
-                    typing.entry(to_char(result)).or_insert(Typed {
+                    typing.entry(c).or_insert(Typed {
                         dead: Some(key),
-                        stroke: second.stroke,
+                        stroke: typed.stroke,
+                        second,
                     });
                 }
             }
@@ -249,6 +310,7 @@ mod tests {
         Typed {
             dead: None,
             stroke: stroke(scancode, shift, alt),
+            second: false,
         }
     }
 
@@ -288,16 +350,42 @@ mod tests {
             typing[&'â'],
             Typed {
                 dead,
-                stroke: stroke(0x1E, false, false)
+                stroke: stroke(0x1E, false, false),
+                second: false,
             }
         );
         assert_eq!(
             typing[&'^'],
             Typed {
                 dead,
-                stroke: stroke(0x39, false, false)
+                stroke: stroke(0x39, false, false),
+                second: false,
             }
         );
+    }
+
+    #[test]
+    fn tables_in_place_of_the_alternate_lists_are_a_second_layout() {
+        let mut rom = rom(true);
+        put(&mut rom, 0x1800, &table(&[(0x1E, 0x98), (0x08, b'7')]));
+        put(&mut rom, 0x1880, &table(&[(0x1E, 0x80)]));
+        pointer(&mut rom, STRUCT + 12, 0x1800);
+        rom[0x1D] = 0x3F;
+        put(&mut rom, 0x2C, b"ETOS");
+        let tables = find(&rom).unwrap();
+        assert!(tables.dual());
+        let typing = tables.typing();
+        assert_eq!(typing[&'a'], direct(0x1E, false, false));
+        assert_eq!(typing[&'7'], direct(0x08, false, false), "in both layouts");
+        assert_eq!(
+            (typing[&'α'].second, typing[&'α'].stroke.shift),
+            (true, false)
+        );
+        assert_eq!(
+            (typing[&'Α'].second, typing[&'Α'].stroke.shift),
+            (true, true)
+        );
+        assert!(!find(&self::rom(true)).unwrap().dual());
     }
 
     #[test]
@@ -321,15 +409,39 @@ mod tests {
         let mut missing = Vec::new();
         for size in [192, 256] {
             for country in [
-                "us", "uk", "de", "fr", "es", "it", "se", "fi", "sg", "no", "nl", "ca",
+                "us", "uk", "de", "fr", "es", "it", "se", "fi", "sg", "no", "nl", "ca", "cz", "gr",
+                "hu", "pl", "ro", "ru", "tr",
             ] {
                 let name = format!("etos{size}{country}.img");
                 let rom = std::fs::read(std::path::Path::new(&dir).join(&name)).expect("image");
-                let typing = find(&rom).expect("tables").typing();
-                for c in ' '..='~' {
-                    if !typing.contains_key(&c) {
-                        missing.push(format!("{name}: {c}"));
-                    }
+                let typing = find(&rom)
+                    .unwrap_or_else(|| panic!("{name}: no tables"))
+                    .typing();
+                let national = match country {
+                    "cz" => "ěščřžýáíéúůó",
+                    "gr" => "αβγδεζηθικλμνξοπρστυφχψωςάέήίόύώϊϋΑΒΓΔΩΆΈ",
+                    "hu" => "öüóőúéáűíÖÜÓŐÚÉÁŰÍ§",
+                    "pl" => "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ",
+                    "ro" => "ăîâșțĂÂȘȚ",
+                    "ru" => "абвгдежзийклмнопрстуфхцчшщъыьэюяёАБВГДЕЖЗИЙЁ№",
+                    "tr" => "ğüşıöçĞÜŞİÖÇ€",
+                    _ => "",
+                };
+                // what no key of that ROM makes (the capitals of the Czech letters are on Caps Lock)
+                let absent = match country {
+                    "cz" => "$+;[\\]{|}~",
+                    "hu" => "'?^`~",
+                    "ro" => "\"'<>[\\]{|}",
+                    "sg" => "#@|~",
+                    "tr" => "`",
+                    _ => "",
+                };
+                let found: String = (' '..='~')
+                    .chain(national.chars())
+                    .filter(|c| !typing.contains_key(c))
+                    .collect();
+                if found != absent {
+                    missing.push(format!("{name}: {found}"));
                 }
             }
         }

@@ -8,7 +8,7 @@ has the variant.
 
 | Machine | National versions found | Where the key table comes from | Source of the list |
 |---|---|---|---|
-| Atari ST / Mega ST / STE | EmuTOS 1.4: us uk de fr es it se no fi sg cz gr hu nl pl ro ru tr ca. Atari TOS: de es fr nl se sg uk it (by model) | EmuTOS national image (`etos192de.img` ...), tables `bios/keyb_*.h` | EmuTOS zip and `country.mk`; MAME `st_*`, `megast_*`, `ste_*`. **Done 2026-12-28** for us uk de fr es it se fi sg no nl ca (`--country`); not yet cz gr hu pl ro ru tr |
+| Atari ST / Mega ST / STE | EmuTOS 1.4: us uk de fr es it se no fi sg cz gr hu nl pl ro ru tr ca. Atari TOS: de es fr nl se sg uk it (by model) | EmuTOS national image (`etos192de.img` ...), tables `bios/keyb_*.h` | EmuTOS zip and `country.mk`; MAME `st_*`, `megast_*`, `ste_*`. **Done 2026-12-28** for us uk de fr es it se fi sg no nl ca (`--country`), **2026-12-29** for cz gr hu pl ro ru tr (no keymap of their own: use `--country`) |
 | C64 | Sweden/Finland (C64, C64C, SX-64), Denmark, Japan, Turkey, Croatia; Spain (C64C, character ROM only) | National KERNAL + character ROM | MAME `c64_se`, `c64_jp`, `c64c_es`, `c64c_se`; zimmers.net |
 | C128 | German, Swedish/Finnish, Danish, French/Belgian, Italian, Norwegian, Spanish, Swiss (and a Swedish/Norwegian/Danish C64-mode KERNAL) | National KERNAL or DCR system ROM + character ROM (DIN set) | MAME `c128_de`, `c128_se`; zimmers.net |
 | VIC-20 | Japan (VIC-1001), Sweden/Finland, Denmark (patched KERNAL) | National KERNAL + character ROM | MAME `vic1001`, `vic20_se`; zimmers.net |
