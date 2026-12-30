@@ -1,0 +1,64 @@
+machine = "atari-5200"
+# The games are the owner's dumps and the goldens are the reference's pictures: neither is committed, the script below makes both.
+
+[reference]
+emulator = "a5200"
+version = "libretro core, SHA-1 6b437588e3db0ef47460b47d30655774da734662"
+command = "machines/atari/scenarios/consoles/prepare.py (also puts the games and the tone cartridge in machines/atari/software/consoles/)"
+
+[files]
+rom-os = "atari/software/consoles/5200.rom"
+
+# The BIOS' own screen: rainbow logo, copyright.
+[[scenario]]
+id = "S1-centipede"
+kind = "screen"
+frames = 300
+files = { rom = "atari/software/consoles/centipede.a52" }
+golden = "atari-5200/S1-centipede.png"
+golden_sha256 = "b79a45f3ef840797f82fd486554ce85efe6e7f56b6a80a7808cd53caaa913119"
+compare = { mode = "similarity", max_mad = 1.6, crop = [0.08333333333333333, 0.03333333333333333, 0.9166666666666666, 0.9666666666666667], golden_crop = [0.0, 0.0, 1.0, 1.0], reason = "the same frame of the game; a5200 shows 320 x 224 of our 384 x 240 and has another palette" }
+
+[[scenario]]
+id = "S1-defender"
+kind = "screen"
+frames = 900
+files = { rom = "atari/software/consoles/defender.a52" }
+golden = "atari-5200/S1-defender.png"
+golden_sha256 = "db44bf04cad5b9395149bc1e459875ace7740cd9a206e41dcbe8ac6a77e991fd"
+compare = { mode = "similarity", max_mad = 1.4, crop = [0.08333333333333333, 0.03333333333333333, 0.9166666666666666, 0.9666666666666667], golden_crop = [0.0, 0.0, 1.0, 1.0], reason = "the same frame of the game; a5200 shows 320 x 224 of our 384 x 240 and has another palette" }
+
+# Start begins the game.
+[[scenario]]
+id = "S2-defender"
+kind = "screen"
+frames = 1100
+files = { rom = "atari/software/consoles/defender.a52" }
+actions = ["900:key_down=Joy1Start", "910:key_up=Joy1Start"]
+golden = "atari-5200/S2-defender.png"
+golden_sha256 = "015b5bd05b2deea32baa07229de7d1b290c855a1f2b6eb6bc5233941b6b77d45"
+compare = { mode = "similarity", max_mad = 0.6, crop = [0.08333333333333333, 0.03333333333333333, 0.9166666666666666, 0.9666666666666667], golden_crop = [0.0, 0.0, 1.0, 1.0], reason = "the same frame of the game; a5200 shows 320 x 224 of our 384 x 240 and has another palette" }
+
+# AUDF 60, AUDC $AA: 1.7897725 MHz / 28 / 61 / 2.
+[[scenario]]
+id = "S4"
+kind = "audio"
+frames = 22
+files = { rom = "atari/software/consoles/tone5200.a52" }
+audio = { from_s = 0.05, to_s = 0.3, tone_hz = 523.93, tone_tolerance_pct = 0.5, min_amplitude = 0.05 }
+
+[[scenario]]
+id = "S5"
+kind = "state"
+frames = 900
+more_frames = 100
+files = { rom = "atari/software/consoles/defender.a52" }
+
+# 262 lines of 114 cycles.
+[[scenario]]
+id = "S6"
+kind = "timing"
+frames = 300
+files = { rom = "atari/software/consoles/defender.a52" }
+cycles_per_frame = 29868
+cycles_tolerance = 8

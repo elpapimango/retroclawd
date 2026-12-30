@@ -3244,7 +3244,18 @@ pub fn run() -> ExitCode {
     let mut rom_blobs = Vec::new();
     for (key, path) in &resolved_options.rom_paths {
         let bytes = match inputs::load(&path.to_string_lossy()) {
-            Ok(loaded) => loaded.bytes.clone(),
+            Ok(loaded) => {
+                if key == "rom" {
+                    prefer_pal(
+                        &declared_options,
+                        args.region.is_some() || config.region.is_some(),
+                        resolved.region,
+                        &loaded.name,
+                        &mut resolved_options.values,
+                    );
+                }
+                loaded.bytes.clone()
+            }
             Err(e) => {
                 eprintln!("{e}");
                 return ExitCode::FAILURE;
@@ -3713,6 +3724,36 @@ pub fn run() -> ExitCode {
 /// (never inside it: the config is the user's to edit).
 fn dialog_state_path(config: Option<&PathBuf>) -> PathBuf {
     config_dir(config).join("retroclawd.state.toml")
+}
+
+/// A cartridge dump without a header does not say which television it is for. A machine that offers `auto-pal` for its
+/// `tv` option gets it, unless the user chose a `tv`, when the region was given as PAL or, no region being given, the file
+/// is named as one for Europe or Australia only.
+fn prefer_pal(
+    declared: &[MachineOptionInfo],
+    region_given: bool,
+    region: RegionArg,
+    name: &str,
+    values: &mut HashMap<String, DebugValue>,
+) {
+    let offered = declared.iter().any(|option| {
+        option.key == "tv"
+            && matches!(&option.kind, MachineOptionKind::Enum { choices }
+                if choices.iter().any(|choice| choice == "auto-pal"))
+    });
+    let chosen = values
+        .get("tv")
+        .is_some_and(|tv| !matches!(tv, DebugValue::Text(tv) if tv == "auto"));
+    let pal = if region_given {
+        matches!(region, RegionArg::Pal)
+    } else {
+        ["(Europe)", "(Australia)", "(PAL)"]
+            .iter()
+            .any(|tag| name.contains(tag))
+    };
+    if offered && !chosen && pal {
+        values.insert("tv".to_string(), DebugValue::Text("auto-pal".to_string()));
+    }
 }
 
 /// The game given with a machine option (`--rom`, `--disc`). `--rom` names a game only on a machine whose ROM it is not.
@@ -4262,6 +4303,42 @@ fn run_headless(
 mod tests {
     /// What each machine declares it takes. `--help` lists the media options by this, so an adapter that starts taking another kind of
     /// media (or stops) must change its declaration and this table together, or its option vanishes from (or lingers in) the help.
+    #[test]
+    fn a_european_file_name_or_the_pal_region_asks_for_pal_where_the_machine_offers_it() {
+        let tv = |choices: &[&str]| MachineOptionInfo {
+            key: "tv".to_string(),
+            flag: "tv".to_string(),
+            short: None,
+            kind: MachineOptionKind::Enum {
+                choices: choices.iter().map(ToString::to_string).collect(),
+            },
+            default: None,
+            required: false,
+            description: String::new(),
+        };
+        let run = |choices: &[&str], given: Option<&str>, region: Option<RegionArg>, name: &str| {
+            let mut values = HashMap::new();
+            if let Some(given) = given {
+                values.insert("tv".to_string(), DebugValue::Text(given.to_string()));
+            }
+            let (known, region) = (region.is_some(), region.unwrap_or(RegionArg::Pal));
+            prefer_pal(&[tv(choices)], known, region, name, &mut values);
+            match values.remove("tv") {
+                Some(DebugValue::Text(tv)) => tv,
+                _ => String::new(),
+            }
+        };
+        let offers = ["auto", "auto-pal", "ntsc", "pal"];
+        let (europe, both) = ("Game (Europe).bin", "Game (USA, Europe).bin");
+        assert_eq!(run(&offers, None, None, europe), "auto-pal");
+        assert_eq!(run(&offers, Some("auto"), None, europe), "auto-pal");
+        assert_eq!(run(&offers, None, None, both), "");
+        assert_eq!(run(&offers, Some("ntsc"), None, europe), "ntsc");
+        assert_eq!(run(&offers, None, Some(RegionArg::Ntsc), europe), "");
+        assert_eq!(run(&offers, None, Some(RegionArg::Pal), both), "auto-pal");
+        assert_eq!(run(&["auto", "ntsc", "pal"], None, None, europe), "");
+    }
+
     #[test]
     fn a_game_section_naming_no_game_is_reported() {
         let config: AppConfig = toml::from_str(

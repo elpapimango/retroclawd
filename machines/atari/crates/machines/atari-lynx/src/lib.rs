@@ -52,6 +52,8 @@ pub struct Core {
     pad: u8,
     pause: bool,
     sleeping: bool,
+    /// Ticks Suzy still needs the bus for the sprites she was given.
+    painting: u64,
     /// Where Mikey reads the next line of the picture.
     line_address: u16,
     drawing: Vec<u16>,
@@ -61,6 +63,9 @@ pub struct Core {
     frame_start: u64,
     timer_phase: u32,
     sample_phase: u64,
+    /// Mikey's level added up over the microseconds of the sample being made: a voice above the audible range averages out.
+    sample_sum: f32,
+    sample_count: u32,
     #[serde(skip)]
     samples: Vec<f32>,
     /// The page of the last opcode fetch, which the RAM answers sooner when it repeats.
@@ -75,6 +80,8 @@ impl Core {
             if self.timer_phase == MICROSECOND {
                 self.timer_phase = 0;
                 let events = self.mikey.tick();
+                self.sample_sum += self.mikey.level();
+                self.sample_count += 1;
                 if events.line {
                     self.line();
                 }
@@ -88,7 +95,9 @@ impl Core {
                 if self.samples.len() >= AUDIO_SAMPLE_RATE as usize {
                     self.samples.clear();
                 }
-                self.samples.push(self.mikey.level());
+                let count = std::mem::take(&mut self.sample_count).max(1);
+                self.samples
+                    .push(std::mem::take(&mut self.sample_sum) / count as f32);
             }
         }
         if self.ticks - self.frame_start >= STALE_FRAME {
@@ -152,10 +161,16 @@ impl Core {
         }
     }
 
-    /// Lets Suzy paint while the CPU stands still.
+    /// The CPU sleeps while Suzy paints. An interrupt wakes it, whatever its own mask, and Suzy waits for the bus until it sleeps
+    /// again (`lynx4.html`, "CPU Sleep"): the sound of many games runs on a timer through long paintings. The picture is made at
+    /// once, only the time is spread.
     fn paint(&mut self) {
         if self.suzy.started() {
-            let ticks = self.suzy.run(&mut self.ram);
+            self.painting += self.suzy.run(&mut self.ram);
+        }
+        while self.painting > 0 && !self.mikey.irq() {
+            let ticks = self.painting.min(u64::from(MICROSECOND));
+            self.painting -= ticks;
             self.advance(ticks);
         }
     }
@@ -182,6 +197,8 @@ impl Core {
             0xfc00..=0xfcff if self.map & 1 == 0 => match address {
                 0xfcb0 => self.joypad(),
                 0xfcb1 => u8::from(self.pause),
+                // bit 0: the sprites are not finished
+                0xfc92 => self.suzy.read(0x92) | u8::from(self.painting > 0),
                 _ => self.suzy.read(address as u8),
             },
             0xfd00..=0xfdff if self.map & 2 == 0 => match address as u8 {
@@ -311,6 +328,7 @@ impl Lynx {
                 pad: 0,
                 pause: false,
                 sleeping: false,
+                painting: 0,
                 line_address: 0,
                 drawing: vec![0; WIDTH * HEIGHT],
                 frame: vec![0; WIDTH * HEIGHT],
@@ -319,6 +337,8 @@ impl Lynx {
                 frame_start: 0,
                 timer_phase: 0,
                 sample_phase: 0,
+                sample_sum: 0.0,
+                sample_count: 0,
                 samples: Vec::new(),
                 page: 0,
             },
@@ -452,6 +472,7 @@ impl Machine for Lynx {
         core.ram.fill(0xff);
         (core.map, core.system, core.directions, core.port) = (0, 0, 0, 0);
         (core.sleeping, core.line_address, core.page) = (false, 0, 0);
+        core.painting = 0;
         core.drawing.fill(0);
         core.frame.fill(0);
         self.cpu = Cpu::new();
@@ -460,7 +481,7 @@ impl Machine for Lynx {
     fn save_state(&self) -> Vec<u8> {
         bincode::serde::encode_to_vec(
             State {
-                magic: *b"ALY1",
+                magic: *b"ALY2",
                 rom: self.fingerprint,
                 cpu: self.cpu,
                 core: self.core.clone(),
@@ -470,7 +491,7 @@ impl Machine for Lynx {
         .expect("Lynx state encoding")
     }
     fn load_state(&mut self, bytes: &[u8]) -> Result<(), String> {
-        if bytes.get(..4) != Some(b"ALY1") {
+        if bytes.get(..4) != Some(b"ALY2") {
             return Err("not an Atari Lynx state".to_string());
         }
         let (mut state, used): (State, usize) = bincode::serde::decode_from_slice(
@@ -487,7 +508,9 @@ impl Machine for Lynx {
             || core.frame.len() != mine.frame.len()
             || core.timer_phase >= MICROSECOND
             || core.sample_phase >= CLOCK_HZ
+            || !core.sample_sum.is_finite()
             || core.frame_start > core.ticks
+            || core.painting > 1 << 32
             || (core.cart.page, core.cart.rotation) != (mine.cart.page, mine.cart.rotation)
             || core.cart.counter > 0x7ff
             || !core.suzy.valid()
@@ -535,6 +558,38 @@ mod tests {
         file.extend(b"BS93");
         file.extend(code);
         file
+    }
+
+    #[test]
+    fn an_interrupt_wakes_the_cpu_while_sprites_are_painted() {
+        let mut machine = Lynx::new(homebrew(), boot()).unwrap();
+        let core = &mut machine.core;
+        core.painting = 160_000;
+        // timer 1: 1 us clock, 100 periods, with its interrupt
+        for (register, value) in [(0x04, 99), (0x05, 0x98)] {
+            core.mikey.write(register, value);
+        }
+        core.paint();
+        assert!((140_000..160_000).contains(&core.painting));
+        assert_eq!(core.peek(0xfc92) & 1, 1);
+        core.mikey.write(0x05, 0);
+        core.mikey.write(0x80, 0xff);
+        core.paint();
+        assert_eq!((core.painting, core.peek(0xfc92) & 1), (0, 0));
+    }
+
+    #[test]
+    fn a_voice_above_the_audible_range_averages_out() {
+        let mut machine = Lynx::new(homebrew(), boot()).unwrap();
+        let mikey = &mut machine.core.mikey;
+        // volume 64, the first tap, a flip every microsecond: 500 kHz
+        for (register, value) in [(0x20, 64), (0x21, 1), (0x24, 0), (0x25, 0x18)] {
+            mikey.write(register, value);
+        }
+        machine.core.advance(CLOCK_HZ / 100);
+        let samples = machine.drain_audio();
+        assert!(samples.len() > 400);
+        assert!(samples[10..].iter().all(|v| v.abs() < 0.01), "{samples:?}");
     }
 
     #[test]

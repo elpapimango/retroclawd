@@ -6,7 +6,7 @@
 
 mod cart;
 
-pub use cart::{Cartridge, is_7800};
+pub use cart::{Cartridge, header, is_7800};
 
 use machine::{AUDIO_SAMPLE_RATE, Addr, Bus, Clock, FrameRate, Machine, RunStats};
 use maria::{DMA_START, LINE_CYCLES, Maria};
@@ -108,9 +108,10 @@ impl Core {
             if self.samples.len() >= AUDIO_SAMPLE_RATE as usize {
                 self.samples.clear();
             }
-            let mut level = (self.audio[0].level() + self.audio[1].level()) * 0.5;
+            let mut level = tia::mix(&self.audio);
             if self.cart.pokey.is_some() {
-                level = (level + self.pokey.output()) * 0.5;
+                // one TIA voice at full volume against one of the POKEY's, as in ProSystem
+                level = (level * 0.75 + self.pokey.output()) * 0.5;
             }
             self.samples.push(level);
         }

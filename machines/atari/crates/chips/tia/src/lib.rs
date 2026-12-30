@@ -9,7 +9,7 @@
 
 mod audio;
 
-pub use audio::Channel;
+pub use audio::{Channel, mix};
 use serde::{Deserialize, Serialize};
 
 pub const LINE_CLOCKS: u16 = 228;
@@ -59,6 +59,9 @@ pub struct Tia {
     graphics_old: [u8; 2],
     ball_old: u8,
     collisions: u16,
+    /// The playfield bit being drawn: the shift register moves on every fourth clock, so a write in the middle of one
+    /// of its pixels shows from the next.
+    playfield: bool,
     /// Writes that take effect some clocks later: (clocks left, register, value).
     delayed: [(u8, u8, u8); 4],
     /// `HMOVE`: clocks until the next extra motion clock and the count of them so far (16: done).
@@ -87,6 +90,7 @@ impl Default for Tia {
             graphics_old: [0; 2],
             ball_old: 0,
             collisions: 0,
+            playfield: false,
             delayed: [(0, 0, 0); 4],
             move_wait: 0,
             move_step: 16,
@@ -386,13 +390,16 @@ impl Tia {
 
         let x = usize::from(self.clock.wrapping_sub(BLANK_CLOCKS));
         let mut pixel = None;
+        if self.clock >= BLANK_CLOCKS && x.is_multiple_of(4) {
+            self.playfield = self.playfield_pixel(x);
+        }
         if visible {
             let p0 = self.player_pixel(0);
             let p1 = self.player_pixel(1);
             let m0 = self.missile_pixel(0);
             let m1 = self.missile_pixel(1);
             let bl = self.ball_pixel();
-            let pf = self.playfield_pixel(x);
+            let pf = self.playfield;
             for object in &mut self.objects {
                 Self::advance(object);
             }
@@ -535,6 +542,26 @@ mod tests {
                 [(55 + shift) as usize],
                 "HM {value:02x}"
             );
+        }
+    }
+
+    #[test]
+    fn a_playfield_write_within_a_pixel_shows_from_the_next() {
+        for (clock, first) in [(73, 76), (75, 76), (76, 80), (77, 80)] {
+            let mut tia = Tia::default();
+            tia.write(0x08, 0x0e);
+            to(&mut tia, BLANK_CLOCKS + clock);
+            tia.write(0x0f, 0xff);
+            tia.write(0x0d, 0xf0);
+            let mut out = vec![];
+            while tia.clock != 0 {
+                if let Some((x, colour)) = tia.tick()
+                    && colour != 0
+                {
+                    out.push(x);
+                }
+            }
+            assert_eq!(out[0], first, "written at {clock}");
         }
     }
 
