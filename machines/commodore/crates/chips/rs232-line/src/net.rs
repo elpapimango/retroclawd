@@ -14,7 +14,7 @@ use std::collections::VecDeque;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 /// The computer's end of the line.
@@ -61,6 +61,9 @@ impl Spec {
 #[derive(Default)]
 struct Shared {
     rx: Mutex<VecDeque<u8>>,
+    /// What waits to go out, and the writer's wake-up call.
+    tx: Mutex<VecDeque<u8>>,
+    sent: Condvar,
     stream: Mutex<Option<TcpStream>>,
     connected: AtomicBool,
     stop: AtomicBool,
@@ -78,11 +81,18 @@ pub struct SerialNet {
 const PUMP_INTERVAL: u32 = 256;
 /// Bytes handed to the ACIA per transfer, so a flood cannot starve the CPU.
 const RX_BATCH: usize = 64;
+/// Bytes that may wait in either direction. A peer that sends faster than the line runs is held back by TCP; what the program sends to a peer
+/// that does not read is lost past this, as on a line without a handshake.
+const QUEUE_LIMIT: usize = 64 * 1024;
 
 fn reader(shared: Arc<Shared>, mut stream: TcpStream) {
     let _ = stream.set_read_timeout(Some(Duration::from_millis(100)));
     let mut buf = [0u8; 512];
-    while !shared.stop.load(Ordering::Relaxed) {
+    while !shared.stop.load(Ordering::Relaxed) && shared.connected.load(Ordering::Relaxed) {
+        if shared.rx.lock().is_ok_and(|q| q.len() > QUEUE_LIMIT) {
+            std::thread::sleep(Duration::from_millis(20));
+            continue;
+        }
         match stream.read(&mut buf) {
             Ok(0) => break,
             Ok(n) => {
@@ -104,15 +114,58 @@ fn reader(shared: Arc<Shared>, mut stream: TcpStream) {
     }
 }
 
+/// Sends what the program sent, so that a peer that stops reading never holds the machine up.
+fn writer(shared: Arc<Shared>, mut stream: TcpStream) {
+    let _ = stream.set_write_timeout(Some(Duration::from_millis(100)));
+    while !shared.stop.load(Ordering::Relaxed) && shared.connected.load(Ordering::Relaxed) {
+        let Ok(mut queue) = shared.tx.lock() else {
+            break;
+        };
+        if queue.is_empty() {
+            let wait = Duration::from_millis(100);
+            drop(shared.sent.wait_timeout(queue, wait));
+            continue;
+        }
+        let next: Vec<u8> = queue.iter().copied().take(512).collect();
+        drop(queue);
+        match stream.write(&next) {
+            Ok(count @ 1..) => {
+                if let Ok(mut queue) = shared.tx.lock() {
+                    let count = count.min(queue.len());
+                    queue.drain(..count);
+                }
+            }
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                ) => {}
+            _ => {
+                // The reader sees the end and tidies up.
+                let _ = stream.shutdown(std::net::Shutdown::Both);
+                break;
+            }
+        }
+    }
+}
+
 fn adopt(shared: &Arc<Shared>, stream: TcpStream) -> Option<std::thread::JoinHandle<()>> {
     let _ = stream.set_nodelay(true);
     let read_half = stream.try_clone().ok()?;
+    let write_half = stream.try_clone().ok()?;
+    shared.rx.lock().ok()?.clear();
+    shared.tx.lock().ok()?.clear();
     *shared.stream.lock().ok()? = Some(stream);
     shared.connected.store(true, Ordering::Relaxed);
     let sh = shared.clone();
     std::thread::Builder::new()
         .name("c64-serial-rx".into())
-        .spawn(move || reader(sh, read_half))
+        .spawn(move || {
+            let sending = sh.clone();
+            let sender = std::thread::spawn(move || writer(sending, write_half));
+            reader(sh, read_half);
+            let _ = sender.join();
+        })
         .ok()
 }
 
@@ -211,12 +264,11 @@ impl SerialNet {
         let tx = machine.take_sent();
         if !tx.is_empty()
             && connected
-            && let Ok(mut guard) = self.shared.stream.lock()
-            && let Some(stream) = guard.as_mut()
-            && stream.write_all(&tx).is_err()
+            && let Ok(mut queue) = self.shared.tx.lock()
         {
-            *guard = None;
-            self.shared.connected.store(false, Ordering::Relaxed);
+            let room = QUEUE_LIMIT.saturating_sub(queue.len());
+            queue.extend(tx.iter().take(room));
+            self.shared.sent.notify_one();
         }
         // Keep only a short backlog in the chip so the line behaves like a
         // paced serial port rather than dumping a whole buffer at once.
@@ -244,5 +296,58 @@ impl Drop for SerialNet {
         for t in self.threads.drain(..) {
             let _ = t.join();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Line {
+        send: Vec<u8>,
+        carrier: bool,
+        received: usize,
+    }
+
+    impl Endpoint for Line {
+        fn set_carrier(&mut self, present: bool) {
+            self.carrier = present;
+        }
+        fn take_sent(&mut self) -> Vec<u8> {
+            self.send.clone()
+        }
+        fn push(&mut self, _byte: u8) {
+            self.received += 1;
+        }
+        fn backlog(&self) -> usize {
+            RX_BATCH
+        }
+    }
+
+    #[test]
+    fn a_peer_that_never_reads_and_floods_neither_blocks_nor_fills_the_memory() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        let mut net = SerialNet::start(Spec::Connect(address)).unwrap();
+        let (mut peer, _) = listener.accept().unwrap();
+        let mut line = Line {
+            send: vec![0x55; 4096],
+            carrier: false,
+            received: 0,
+        };
+        peer.set_write_timeout(Some(Duration::from_millis(200)))
+            .unwrap();
+        while !line.carrier {
+            net.pump(&mut line);
+        }
+        let start = std::time::Instant::now();
+        for _ in 0..2000 {
+            net.pump(&mut line);
+        }
+        assert!(start.elapsed() < Duration::from_secs(1));
+        while peer.write_all(&[0xAA; 65536]).is_ok() {}
+        assert!(net.shared.rx.lock().unwrap().len() <= QUEUE_LIMIT + 512);
+        assert!(net.shared.tx.lock().unwrap().len() <= QUEUE_LIMIT);
+        assert_eq!(line.received, 0);
     }
 }

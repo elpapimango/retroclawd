@@ -333,7 +333,16 @@ impl Vic {
         };
         let size = self.completed.len();
         if display.cells.len() != MAX_COLUMNS
-            || usize::from(display.fetched) > MAX_COLUMNS
+            || display.cells.iter().any(|&(_, color)| color > 15)
+            || usize::from(display.fetched)
+                >= MAX_COLUMNS
+                    + usize::from(display.fetch == Fetch::Done || display.fetch == Fetch::Idle)
+            || matches!(display.fetch, Fetch::Start(left) if left > 4)
+            || display.row_line > 15
+            || [display.start, display.drawn_start]
+                .iter()
+                .flatten()
+                .any(|&cycle| cycle >= self.standard.cycles_per_line())
             || (!display.other.is_empty() && display.other.len() != size)
             || display.other.iter().any(|&dot| dot > 15)
             || display.drawn_row >= self.standard.height()
@@ -529,7 +538,7 @@ impl Vic {
                 } else {
                     display.columns.into()
                 };
-                display.row += 1;
+                display.row = display.row.wrapping_add(1);
                 if display.row == display.rows {
                     display.area = Area::Below;
                 }
@@ -989,5 +998,19 @@ mod tests {
                 .sqrt();
             assert!((rms / expected - 1.0).abs() < 0.01, "{standard:?}: {rms}");
         }
+    }
+
+    #[test]
+    fn a_state_whose_fetch_runs_past_the_line_is_refused() {
+        let mut vic = Vic::new(Standard::Pal);
+        for fetch in [Fetch::Matrix, Fetch::Glyph, Fetch::Start(5)] {
+            let display = Display {
+                fetch,
+                fetched: MAX_COLUMNS as u8,
+                ..Display::default()
+            };
+            assert!(vic.set_display(Some(display)).is_err());
+        }
+        assert!(vic.set_display(Some(Display::default())).is_ok());
     }
 }
