@@ -47,5 +47,7 @@ Found and fixed:
 
 Repeat it with `scenarios/plus/compare_plus.py` (games) and `scenarios/plus/probe_cartridges.py` (the probes).
 
-Not compared: the 464 Plus and 6128 Plus with their system cartridge (here they take the firmware ROMs, not a `.cpr`), sound, and
-anything that needs a key press.
+The 464 Plus and 6128 Plus start from a cartridge as well (`--rom system.cpr`, issue 361): the system cartridge's menu differs in 0.00%
+of the pixels at frames 200 and 500 (`compare_plus.py --machine amstrad-cpc6128plus`). Without one they still take the firmware ROMs.
+
+Not compared: sound, and anything that needs a key press.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Boots CPC Plus / GX4000 cartridges here and in RetroArch's Caprice32 core (a black box) and compares the pictures.
 
-    compare_plus.py --rcd rcd --core cap32_libretro.dll --out DIR [--frames 400,1000,2000] [--jobs 8] GAME.cpr...
+    compare_plus.py --rcd rcd --core cap32_libretro.dll --out DIR [--machine amstrad-gx4000] [--frames 400,1000,2000] [--jobs 8] GAME.cpr...
 
 The two do not start their games in the same frame, so each of our pictures is compared with the reference's of the 40 frames on
 either side and the closest counts. Shown per game and frame: the mean difference of a colour channel (0-255), the share of pixels
@@ -48,7 +48,7 @@ def compare(game, args):
     out = args.out / tag
     out.mkdir(parents=True, exist_ok=True)
     for f in args.frames:
-        run = subprocess.run([args.rcd, "amstrad-gx4000", "--rom", game, "--headless", "--frames", str(f), "--dump-screen",
+        run = subprocess.run([args.rcd, args.machine, "--rom", game, "--headless", "--frames", str(f), "--dump-screen",
                               out / f"ours{f}.png"], capture_output=True, text=True)
         if run.returncode:
             return [f"{tag}: fails here: {(run.stderr or run.stdout).strip().splitlines()[-1]}"]
@@ -80,6 +80,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--rcd", default="rcd")
     ap.add_argument("--core", required=True)
+    ap.add_argument("--machine", default="amstrad-gx4000", help="amstrad-cpc464plus and -cpc6128plus take a cartridge as well")
     ap.add_argument("--out", type=pathlib.Path, required=True)
     ap.add_argument("--frames", type=lambda s: [int(x) for x in s.split(",")], default=[400, 1000, 2000])
     ap.add_argument("--step", type=int, default=2, help="compare every Nth reference frame")

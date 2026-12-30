@@ -368,10 +368,10 @@ leader, not emulation timing). Self-saved tapes written at the
   no internal firmware at all (real hardware fact) -- boots solely from
   a mandatory cartridge image (the same "rom" blob every model already
   uses), 1-32 real 16K banks, validated by `Cpc::new`
-  (`MAX_CARTRIDGE_BANKS`); 464Plus/6128Plus keep their own classic-
-  shaped internal firmware unchanged, RMR2 relocation present but inert
-  without a separately attached cartridge (not wired to any attach path
-  this pass). 6128Plus keeps the real built-in floppy its non-Plus
+  (`MAX_CARTRIDGE_BANKS`); 464Plus/6128Plus take a
+  `.cpr` as `--rom` too and boot from it like the GX4000 (2026-12-29,
+  the real machines' system cartridge); given plain firmware ROMs they
+  keep the classic-shaped internal firmware. 6128Plus keeps the real built-in floppy its non-Plus
   counterpart has (`Model::has_128k_paging`/`has_fdc` both extended);
   GX4000 has neither a floppy nor a cassette port and rejects tape media
   with a clear family-level error.

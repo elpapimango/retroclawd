@@ -278,6 +278,10 @@ fn cpc_options(kind: CpcKind) -> Vec<MachineOptionInfo> {
         required: true,
         description: if kind.model() == Model::Gx4000 {
             "Cartridge image: raw 16K-aligned banks or a .cpr container".to_string()
+        } else if kind.model().has_asic() {
+            "Combined firmware ROM image, or the cartridge to boot from (.cpr, or its raw 16K \
+                pages): the system cartridge or a game"
+                .to_string()
         } else {
             "Combined firmware ROM image".to_string()
         },
@@ -527,10 +531,24 @@ fn option_tape_motor_mode(options: &[NamedValue]) -> Result<TapeMotorMode, Strin
     }
 }
 
-fn cpc_rom_bytes(kind: CpcKind, bytes: &[u8]) -> Result<Vec<u8>, String> {
-    if kind.model() != Model::Gx4000 || !bytes.starts_with(b"RIFF") {
-        return Ok(bytes.to_vec());
+/// The machine for the "rom" blob: a firmware image, or on the models with the ASIC a cartridge (a `.cpr`, or raw pages
+/// of any size but the firmware's).
+fn machine_from_rom(kind: CpcKind, bytes: &[u8]) -> Result<Cpc, String> {
+    let model = kind.model();
+    if !model.has_asic() {
+        return Cpc::new(bytes.to_vec(), model);
     }
+    if bytes.starts_with(b"RIFF") {
+        return Cpc::with_cartridge(cartridge_pages(bytes)?, model);
+    }
+    if model.has_internal_rom() && bytes.len() == model.rom_image_size() {
+        return Cpc::new(bytes.to_vec(), model);
+    }
+    Cpc::with_cartridge(bytes.to_vec(), model)
+}
+
+/// A `.cpr` container's pages, each at its place in the cartridge.
+fn cartridge_pages(bytes: &[u8]) -> Result<Vec<u8>, String> {
     let (cartridge, repairs) =
         cpc_cartridge::parse_lenient(bytes).map_err(|e| format!("invalid .cpr cartridge: {e}"))?;
     for repair in repairs {
@@ -544,7 +562,7 @@ fn cpc_rom_bytes(kind: CpcKind, bytes: &[u8]) -> Result<Vec<u8>, String> {
         .ok_or_else(|| "CPC cartridge contains no pages".to_string())?;
     if max_bank as usize >= cpc::MAX_CARTRIDGE_BANKS {
         return Err(format!(
-            "GX4000 cartridge page {} exceeds hardware bank limit {}",
+            "CPC cartridge page {} exceeds hardware bank limit {}",
             max_bank,
             cpc::MAX_CARTRIDGE_BANKS - 1
         ));
@@ -563,22 +581,10 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
 
     let rom =
         blob(&req.roms, "rom").ok_or_else(|| "missing required binary blob: rom".to_string())?;
-    let rom_bytes = cpc_rom_bytes(kind, rom)?;
-    if kind.has_internal_rom() {
-        let expected = kind.model().rom_image_size();
-        if rom_bytes.len() != expected {
-            return Err(format!(
-                "rom blob has wrong size: expected {expected} bytes, got {}",
-                rom_bytes.len()
-            ));
-        }
-    }
-    // GX4000: no fixed size -- `Cpc::new` validates the normalized
-    // cartridge's 1-8 bank range.
 
     let tape_motor_mode = option_tape_motor_mode(&req.options)?;
     let region = parse_region(req.region.as_deref())?;
-    let mut machine = Cpc::new(rom_bytes, kind.model())?;
+    let mut machine = machine_from_rom(kind, rom)?;
     machine.set_tape_motor_mode(tape_motor_mode);
     if let Some(ms) = option_u32(&req.options, "tape_leader")? {
         machine.set_tape_leader_ms(ms);
@@ -727,8 +733,11 @@ fn attach_media(
             Ok(())
         }
         MediaKind::Cartridge => {
-            if record.kind.model() != Model::Gx4000 {
-                return Err("CPC cartridges require GX4000 machine creation".to_string());
+            if !record.kind.model().has_asic() {
+                return Err(format!(
+                    "{} has no cartridge slot (the 464 Plus, 6128 Plus and GX4000 do)",
+                    record.kind.machine_id()
+                ));
             }
             let extension = media_extension(MediaKind::Cartridge, name.as_deref());
             if extension != "cpr" {
@@ -737,7 +746,7 @@ fn attach_media(
                 ));
             }
             cpc_cartridge::parse_lenient(&bytes).map_err(|e| e.to_string())?;
-            Err("GX4000 cartridge must be supplied as the creation rom blob".to_string())
+            Err("a CPC cartridge is what the machine boots from: give it as --rom".to_string())
         }
         MediaKind::Program => {
             let org = option_u32(&options, "org")?.unwrap_or(0x4000);
