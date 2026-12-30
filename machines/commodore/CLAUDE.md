@@ -1077,12 +1077,19 @@ The notes below were written in the host repository before the split and refer t
   drive code needs `--true-drive`. That comparison found the true drive could not format: its tracks were shorter than a real turn.
 - **Raw tracks (2026-12-29)**: with `--true-drive`, `.g64` and `.nib` keep every (half) track's GCR (`c1541::G64Disk`, `Medium::G64`), are written
   in place and saved as `.g64` (`host::adapter_bridge::disk_file_for` never puts one kind of image into the other's file). Weak bits are not random.
+- **Fast serial and MFM (2026-12-29, #117)**: the CIA's serial register sends sixteen changes of CNT a byte (`Cia::take_sent`, `receive`;
+  81 timings equal VICE's: `scenarios/c64/sdr_probe.py`, `tests/sdr_probe.rs`). `drive_link` carries whole bytes between CIA1 of a C128 (direction: MMU
+  MCR bit 3) and the CIA of a 1570, 1571 or 1581; the bits are shorter than an instruction. The kernal's burst LOAD of 20 000 bytes takes 3.84M
+  cycles from a 1581 (VICE 3.85M) and 8.32M from a 1571 (VICE 8.08M): `scenarios/c128/burst_time.asm`. The 1570/1571 have their WD1770 at `$2000`
+  on the same head and motor; `--disk x.dsk` (CPCEMU, any sector sizes and IDs) is an MFM disk (`mfm.rs`, `floppy_mfm.rs`, shared with the
+  1581). The real 1571 DOS logs in, reads both sides and formats it (`c128/tests/drive.rs`, `--ignored`). CP/M itself was not run with one: no
+  CP/M disk is on this computer.
 - **Tape position (2026-12-29)**: a trapped tape LOAD leaves the tape behind the program (`c64/src/tape_position.rs`), so a turbo loader finds
   its blocks; the motor takes 32 000 cycles to start.
 - **`c1541` 1570/1571 (2026-10-12)**: `c1541::DriveModel` (`C1541`/`C1570`/`C1571`,
   `C1541::with_model`; `C1541::new` is still the 16K 1541) adds the 32K-ROM family. Memory map from
   VICE `memiec.c`: 2K RAM mirrored over `$0000-$0FFF`, VIA1 `$1800`, VIA2 `$1C00`, WD1770 window
-  `$2000-$2FFF` (not wired yet, reads `$FF`), a **6526 CIA at `$4000-$7FFF`** (`cia6526`, ticked each
+  `$2000-$2FFF`, a **6526 CIA at `$4000-$7FFF`** (`cia6526`, ticked each
   step, IRQ to the CPU), ROM `$8000-$FFFF`. VIA1 Port A (VICE `via1d1541.c` 1571 branches): bit 7 reads
   0 while a disk byte waits (`BIT $180F / BMI` loops; `byte_ready_latch`, set by the mechanism, taken by
   a read **or write** of VIA2 Port A -- the write matters: without it the 1571 write loop outruns the
@@ -1100,8 +1107,7 @@ The notes below were written in the host repository before the split and refer t
   side 2 of a `.d71` after `U0>M1`, and SAVE onto a blank `.d71` through the write head; live through the
   binary (`--true-drive --drive-type 1571 --rom-1541 roms/c64/VC1571`) the directory loads. Correction to
   earlier notes: the 1570/1571/1581 CPUs are plain NMOS 6502s (VICE runs only the FD2000/4000/CMD HD with
-  a 65C02) -- no 65C02 core is needed for the C128 drives. Not done: the WD1770 (MFM) side of the 1571,
-  fast serial/burst (the C128 exists now but burst mode is not modelled, see `c128`'s notes), the 1571's CIA SDR wiring.
+  a 65C02) -- no 65C02 core is needed for the C128 drives. 
 - **1581 and the WD1770 (2026-10-12)**: `wd1770::Wd1770<F: Floppy>` is the controller as a command
   state machine against the raw byte stream of a rotating track (one byte per 32 us, `Floppy::read/write`
   with bit 8 = sync byte, index pulses, TR00, step pulses): restore/seek/step with verify and settle
@@ -1113,7 +1119,7 @@ The notes below were written in the host repository before the split and refer t
   `$8000` (VICE `memiec.c`); the CIA's Port A is head select (bit 0), motor (bit 2, 0 = on), device
   number (bits 4:3) and disk-change (bit 7), Port B the serial bus like the 1541's VIA1 PB plus
   write-protect (bit 6) and fast direction (bit 5). **ATN must also reach the CIA's FLAG pin** -- without
-  it the real DOS idles forever (found by watching its program counter sit in one loop). `floppy81.rs`
+  it the real DOS idles forever (found by watching its program counter sit in one loop). `floppy_mfm.rs`
   turns a `.d81` into the MFM track the head sees (80 cylinders, 10 x 512-byte sectors per side, IDs
   `C H R N` with `H` and the half of the image the data comes from both given by CIA Port A bit 0;
   one physical sector = two DOS sectors at `(cyl*2+half)*20 + 2*(R-1)`) and decodes written tracks
@@ -1124,9 +1130,7 @@ The notes below were written in the host repository before the split and refer t
   1581 DOS lists a `.d81` and loads a 3000-byte file over IEC, SAVEs a file through the WD1770 (read back
   with the `d81` crate) and **formats a blank all-zero image with `N:FRESH,81`** (160 Write Track
   revolutions) after which it lists as `FRESH`; live through the binary
-  (`--true-drive --drive-type 1581 --rom-1541 roms/c64/VC1581 --disk x.d81`). Not done: 1581 fast serial
-  (C128 burst), Read Track is implemented but nothing drives it, disk-image weak/odd sector layouts, the
-  1571's WD1770 (MFM) mode, `.d81` write-back through `--disk-save` is wired but only the 1541 path has
+  (`--true-drive --drive-type 1581 --rom-1541 roms/c64/VC1581 --disk x.d81`). Not done: Read Track is implemented but nothing drives it, disk-image weak/odd sector layouts, `.d81` write-back through `--disk-save` is wired but only the 1541 path has
   a live check.
 - **`vdc8563`** (`crates/chips/vdc-8563`, 2026-10-12) -- the C128's 80-column video chip. Same
   host-agnostic-chip convention as `vic-ii`/`sid`: no `machine`/CPU dependency. The CPU sees two ports
@@ -1213,12 +1217,9 @@ The notes below were written in the host repository before the split and refer t
   after power-on/`reset` (`C128::cpu_started`, in the save state) and afterwards just resumes it. Test:
   `tests/drive.rs::the_cpm_plus_system_disk_boots_to_the_a_prompt` (real ROMs + the committed disk, 120 emulated
   seconds, asserts `CP/M 3.0`, `Commodore 128` and `A>` on the VDC screen read as ASCII; `probe_disk` gained
-  `TRACE=1` and `ASCII=1`). Not done for CP/M: the CP/M file system itself is MFM on a double-sided disk, which
-  needs the 1571's WD1770 side (below), so only the CBM-format boot disk is exercised; no CP/M program has been
+  `TRACE=1` and `ASCII=1`). Only the CBM-format boot disk is exercised; no CP/M program has been
   run past the prompt.
-  *Not done (C128 closed with these as the honest gaps)*: **burst/fast serial** (the
-  kernal falls back to the ordinary serial protocol with a 1571/1581, which works), the 1571's MFM mode (CP/M
-  disks), the external-function ROM slots (read as open bus),
+  *Not done (C128 closed with these as the honest gaps)*: the external-function ROM slots (read as open bus),
   REU/cartridges/printer/datasette (the C64's expansion devices are not wired to the C128), and an
   automatic `LOAD` trap -- a disk needs `--true-drive` (see `drive-link` below), unlike the C64.
 - **`drive-link`** (`crates/machines/drive-link`, extracted 2026-10-12 from `c64-adapter`) -- the

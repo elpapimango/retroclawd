@@ -2,7 +2,7 @@
 //! second computer -- a 6502 at 2 MHz, 8K RAM, a 32K DOS ROM, a 6526 CIA
 //! that talks to the IEC bus and the drive's control lines, and a WD1770
 //! floppy controller reading and writing the raw MFM track of a
-//! [`crate::floppy81::Floppy81`].
+//! [`crate::floppy_mfm::MfmFloppy`].
 //!
 //! Memory map (VICE `drive/iec/memiec.c`, the 1581 branch):
 //! - `$0000-$1FFF`: 8K RAM
@@ -21,7 +21,7 @@
 
 use machine::{Bus, Machine, RunStats};
 
-use crate::floppy81::{Floppy81, Floppy81State};
+use crate::floppy_mfm::{Image, MfmFloppy, MfmFloppyState};
 
 /// 32K, `$8000-$FFFF`.
 pub const ROM_SIZE_1581: usize = 0x8000;
@@ -45,7 +45,7 @@ struct Bus1581 {
     ram: Vec<u8>,
     rom: Vec<u8>,
     cia: cia6526::Cia,
-    wd: wd1770::Wd1770<Floppy81>,
+    wd: wd1770::Wd1770<MfmFloppy>,
     /// The device number minus 8 (CIA Port A bits 4:3).
     device_bits: u8,
     iec_atn_in: bool,
@@ -61,7 +61,7 @@ impl Bus1581 {
             ram: vec![0; RAM_SIZE],
             rom,
             cia: cia6526::Cia::new(),
-            wd: wd1770::Wd1770::new(Floppy81::default(), 2, false),
+            wd: wd1770::Wd1770::new(MfmFloppy::default(), 2, false),
             device_bits: ((device_number - 8) & 3) << 3,
             iec_atn_in: true,
             iec_clock_in: true,
@@ -202,8 +202,23 @@ impl C1581 {
         self.bus.iec_data_in = data;
     }
 
+    /// A byte the drive has put on the fast serial bus.
+    pub fn take_fast_byte(&mut self) -> Option<u8> {
+        self.bus
+            .cia
+            .take_sent()
+            .filter(|_| self.bus.fast_serial_out)
+    }
+
+    /// A byte the computer has put there.
+    pub fn receive_fast_byte(&mut self, byte: u8) {
+        if !self.bus.fast_serial_out {
+            self.bus.cia.receive(byte);
+        }
+    }
+
     pub fn attach_d81(&mut self, disk: d81::D81) {
-        self.bus.wd.floppy.attach(disk);
+        self.bus.wd.floppy.attach(Image::D81(disk));
     }
 
     pub fn detach_disk(&mut self) {
@@ -367,7 +382,7 @@ struct State1581 {
     ram: Vec<u8>,
     cia: cia6526::Cia,
     wd: wd1770::Wd1770State,
-    floppy: Floppy81State,
+    floppy: MfmFloppyState,
     iec: (bool, bool, bool),
     fast_serial_out: bool,
 }

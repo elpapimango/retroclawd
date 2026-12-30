@@ -318,7 +318,6 @@ impl DiskMechanism {
         self.cpu_mhz = mhz.max(1);
     }
 
-    #[cfg(test)]
     pub(crate) fn side(&self) -> u8 {
         self.side
     }
@@ -471,6 +470,10 @@ impl DiskMechanism {
         // it -- force a rebuild against *this* instance's own currently
         // attached disk (which may differ, or be entirely absent).
         self.track_gcr_cached_for = None;
+    }
+
+    pub(crate) fn motor_on(&self) -> bool {
+        self.motor_on
     }
 
     pub(crate) fn set_motor_on(&mut self, on: bool) {

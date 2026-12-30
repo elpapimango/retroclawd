@@ -2246,6 +2246,7 @@ dependencies = [
  "rc-d64",
  "rc-d71",
  "rc-d81",
+ "rc-dsk",
  "rc-machine",
  "rc-mos6502",
  "rc-z80",
@@ -2284,6 +2285,7 @@ dependencies = [
  "rc-d64",
  "rc-d71",
  "rc-d81",
+ "rc-dsk",
  "rc-machine",
  "rc-mos6502",
  "serde",
@@ -3068,6 +3070,7 @@ dependencies = [
  "rc-d64",
  "rc-d71",
  "rc-d81",
+ "rc-dsk",
  "rc-machine",
  "serde",
 ]

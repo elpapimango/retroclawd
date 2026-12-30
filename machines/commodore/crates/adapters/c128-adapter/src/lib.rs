@@ -34,6 +34,12 @@ impl drive::IecHost for IecHost<'_> {
     fn set_iec_input(&mut self, clock: bool, data: bool) {
         self.0.set_iec_input(clock, data);
     }
+    fn take_fast_byte(&mut self) -> Option<u8> {
+        self.0.take_fast_byte()
+    }
+    fn receive_fast_byte(&mut self, byte: u8) {
+        self.0.receive_fast_byte(byte);
+    }
     fn clock_hz(&self) -> u64 {
         Machine::clock_hz(self.0)
     }
@@ -337,7 +343,7 @@ fn machine_profile() -> MachineProfile {
                 default: Some(DebugValue::Text("1571".to_string())),
                 required: false,
                 description: "Which drive --true-drive runs: 1541, 1570, 1571 (the C128's own \
-                    drive; double-sided .d71) or 1581 (3.5\" .d81). The C128 uses the drive in \
+                    drive; double-sided .d71, MFM .dsk) or 1581 (3.5\" .d81). The C128 uses the drive in \
                     its ordinary serial mode (burst mode is not modelled)"
                     .to_string(),
             },

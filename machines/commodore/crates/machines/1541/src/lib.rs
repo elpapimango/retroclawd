@@ -1,10 +1,11 @@
 mod bus;
 mod disk;
 mod drive1581;
-mod floppy81;
+mod floppy_mfm;
 mod g64disk;
 mod gcr;
 mod iec;
+mod mfm;
 mod save_state;
 
 pub use bus::{C1541, DriveModel, ROM_SIZE, ROM_SIZE_1571};

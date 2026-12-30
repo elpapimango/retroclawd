@@ -11,6 +11,7 @@ via6522 = { path = "../../chips/via-6522" }
 d64 = { package = "rc-d64", version = "0.1" }
 d71 = { package = "rc-d71", version = "0.1" }
 cia6526 = { path = "../../chips/cia-6526" }
+dsk = { package = "rc-dsk", version = "0.1" }
 d81 = { package = "rc-d81", version = "0.1" }
 wd1770 = { path = "../../../../../shared/crates/chips/wd1770" }
 serde = { version = "1", features = ["derive"] }

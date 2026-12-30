@@ -20,16 +20,10 @@
 //! reference epistemic tier as `ay-3-8910`'s own entry in `CREDITS.md`, not
 //! independently verified against a datasheet scan in this session.
 //!
-//! **Explicitly not modeled**: the CNT and SP pins (external clock/serial-
-//! data lines) have no real host wiring in this project at all yet -- no
-//! real IEC serial-bus clock, no RS-232 line driver -- so every CNT-gated
-//! timer input mode (`INMODE` values that count CNT edges rather than
-//! phi2 cycles or Timer A underflows) and the shift register's own
-//! CNT-clocked *input* mode are inert: storage-only, consistent with this
-//! file's original scope-cut, not silently approximated as "always
-//! ticking". The output-mode shift register *is* modeled (see its own doc
-//! comment below), since its real clock source is Timer A, which this
-//! chip already ticks.
+//! The serial port works by whole bytes: `take_sent` gives what the shifter
+//! (clocked by Timer A, `clock_shifter`) has put on SP, `receive` is a byte
+//! clocked in from outside. The CNT pin itself is not modeled, so the timer
+//! input modes that count its edges never advance.
 //!
 //! **The FLAG pin is now wired** (`set_flag`, below) -- CIA1's own FLAG
 //! input is the real cassette READ line on actual hardware (see
@@ -173,16 +167,34 @@ pub struct Cia {
     prescaler_and_stages: u16,
 
     sdr: u8,
-    /// Real hardware, output mode only: writing `SDR` loads this with `8`
-    /// and clocks one bit out per Timer A underflow; reaching `0` sets the
-    /// ICR's SP bit (byte fully shifted). `0` = idle, nothing queued.
-    sdr_shift_count: u8,
+    /// The serial register's shifter in output mode, packed as the `SR_` constants say. One field because bincode writes
+    /// a value below 251 as the single byte the bit count used to be.
+    shifter: u32,
 
     /// The FLAG pin's own last known external level, for edge detection in
     /// `set_flag` -- mirrors `via6522::Via`'s own `ca1_level` field
     /// exactly, just fixed to negative-edge-only instead of `PCR`-selected.
     flag_level: bool,
 }
+
+/// `Cia::shifter`: changes of CNT left (0-17).
+const SR_TOGGLES: u32 = 0x1F;
+/// SDR was written while a byte was under way: it follows.
+const SR_NEXT: u32 = 0x20;
+/// The port was turned to input with CNT low.
+const SR_CUT: u32 = 0x40;
+/// Bits 16-23 hold a byte that went out (bits 8-15 the one going out).
+const SR_SENT: u32 = 0x80;
+/// Stages: a timer A underflow on its way to CNT, and CNT's last change on its way to the interrupt.
+const SR_TOGGLE: u32 = 1 << 24;
+const SR_TOGGLE_LAST: u32 = 1 << 25;
+const SR_IRQ: u32 = 1 << 26;
+const SR_IRQ_LAST: u32 = 1 << 27;
+const SR_IRQ_STAGES: u32 = 3 << 26;
+/// CNT has just gone high.
+const SR_HIGH: u32 = 1 << 28;
+const SR_HIGH_LAST: u32 = 1 << 29;
+const SR_STAGES: u32 = 0x3F << 24;
 
 impl Cia {
     pub fn new() -> Self {
@@ -356,16 +368,75 @@ impl Cia {
                 | shift_stages(a, self.timer_a_running())
                 | shift_stages(b, feed_b) << B_SHIFT;
 
-            if self.cra & CRA_SP_OUTPUT != 0 && self.sdr_shift_count > 0 && ta_underflowed {
-                self.sdr_shift_count -= 1;
-                if self.sdr_shift_count == 0 {
-                    self.icr_data |= ICR_SP;
-                }
+            if self.shifter != 0 {
+                self.clock_shifter(ta_underflowed);
             }
 
             self.tick_tod_input();
         }
         self.icr_data & self.icr_mask != 0
+    }
+
+    /// Puts SDR in the shifter: eight bits are sixteen changes of the CNT line.
+    fn load_shifter(&mut self) {
+        let left = (self.shifter & SR_TOGGLES) + 16;
+        self.shifter =
+            self.shifter & !(SR_TOGGLES | SR_NEXT | 0xFF00) | left | u32::from(self.sdr) << 8;
+    }
+
+    fn clock_shifter(&mut self, underflow: bool) {
+        let stages = self.shifter & SR_STAGES;
+        self.shifter = self.shifter & !SR_STAGES
+            | (stages << 1) & (SR_TOGGLE_LAST | SR_IRQ_LAST | SR_HIGH_LAST);
+        if stages & SR_IRQ_LAST != 0 {
+            self.icr_data |= ICR_SP;
+        }
+        if stages & SR_TOGGLE_LAST != 0 && self.shifter & SR_TOGGLES != 0 {
+            self.shifter -= 1;
+            if self.shifter & 1 == 0 {
+                self.shifter |= SR_HIGH;
+            }
+            if self.shifter & SR_TOGGLES == 1 {
+                // The last bit is on the line: the byte is out.
+                self.shifter =
+                    self.shifter & !0xFF_0000 | SR_SENT | SR_IRQ | (self.shifter & 0xFF00) << 8;
+                if self.shifter & SR_NEXT != 0 {
+                    self.load_shifter();
+                }
+            }
+        }
+        if underflow && self.cra & CRA_SP_OUTPUT != 0 && self.shifter & SR_TOGGLES != 0 {
+            self.shifter |= SR_TOGGLE;
+        }
+    }
+
+    /// CRA bit 6 changes. The chip clocks its shifter from the CNT line, which goes high now: a byte under way is cut short
+    /// with its interrupt, and one left with the line low interrupts when the port next turns to output (as VICE has it).
+    fn turn_serial_port(&mut self, output: bool) {
+        let left = self.shifter & SR_TOGGLES;
+        let mut kept = self.shifter & (SR_SENT | 0xFF_0000 | SR_IRQ_STAGES);
+        if (2..=15).contains(&left) || output && self.shifter & SR_CUT != 0 {
+            kept |= SR_IRQ;
+        }
+        if !output && (left & 1 != 0 || self.shifter & (SR_HIGH | SR_HIGH_LAST) != 0) {
+            kept |= SR_CUT;
+        }
+        self.shifter = kept;
+    }
+
+    /// The last byte the serial port has shifted out, once.
+    pub fn take_sent(&mut self) -> Option<u8> {
+        let sent = self.shifter & SR_SENT != 0;
+        self.shifter &= !SR_SENT;
+        sent.then_some((self.shifter >> 16) as u8)
+    }
+
+    /// A whole byte arrives on SP, clocked by CNT; heard only while the port is an input.
+    pub fn receive(&mut self, byte: u8) {
+        if self.cra & CRA_SP_OUTPUT == 0 {
+            self.sdr = byte;
+            self.icr_data |= ICR_SP;
+        }
     }
 
     /// Whether the interrupt output is currently asserted: any enabled
@@ -500,7 +571,10 @@ impl Cia {
             0x0C => {
                 self.sdr = val;
                 if self.cra & CRA_SP_OUTPUT != 0 {
-                    self.sdr_shift_count = 8;
+                    match self.shifter & SR_TOGGLES {
+                        0 | 1 => self.load_shifter(),
+                        _ => self.shifter |= SR_NEXT,
+                    }
                 }
             }
             0x0D => {
@@ -512,6 +586,9 @@ impl Cia {
                 }
             }
             0x0E => {
+                if (val ^ self.cra) & CRA_SP_OUTPUT != 0 {
+                    self.turn_serial_port(val & CRA_SP_OUTPUT != 0);
+                }
                 self.cra = val & !CRA_FORCE_LOAD;
                 if val & CRA_FORCE_LOAD != 0 {
                     self.prescaler_and_stages |= A_LOAD_NEXT;
@@ -898,7 +975,7 @@ mod tests {
     }
 
     #[test]
-    fn serial_output_mode_shifts_a_byte_out_over_eight_timer_a_underflows() {
+    fn serial_output_mode_shifts_a_byte_out_over_sixteen_timer_a_underflows() {
         let mut cia = Cia::new();
         cia.write(0x04, 0x01);
         cia.write(0x05, 0x00); // TA latch = 1 -> underflows every other tick
@@ -907,12 +984,15 @@ mod tests {
         cia.write(0x0C, 0xAA); // write SDR -> queues an 8-bit shift
 
         let mut fired = false;
-        for _ in 0..32 {
+        for _ in 0..40 {
             if cia.tick(1) {
                 fired = true;
                 break;
             }
         }
         assert!(fired, "SDR should report its IRQ once fully shifted out");
+        assert_eq!((cia.take_sent(), cia.take_sent()), (Some(0xAA), None));
+        cia.receive(0x55);
+        assert_eq!(cia.peek(0x0C), 0xAA, "an output hears nothing");
     }
 }

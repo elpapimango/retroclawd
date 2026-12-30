@@ -153,7 +153,7 @@ pub fn extensions_for(kind: FileKind, machine_id: &str) -> &'static [&'static st
         FileKind::Disk if cpc => &["dsk", "edsk"],
         FileKind::Disk if atari8 => &["atr", "xfd"],
         FileKind::Disk if machine_id == "commodore-c64" || machine_id == "commodore-c128" => {
-            &["d64", "d71", "d81", "g64", "nib", "x64"]
+            &["d64", "d71", "d81", "g64", "nib", "x64", "dsk"]
         }
         FileKind::Disk if machine_id.starts_with("atari-") => &["st", "msa"],
         FileKind::Disk if machine_id.starts_with("amiga-") => &["adf", "adz"],

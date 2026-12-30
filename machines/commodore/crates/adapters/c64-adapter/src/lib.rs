@@ -288,7 +288,7 @@ fn machine_profile() -> MachineProfile {
                 description: "Run a real 1541 (its own 6502 and firmware, --rom-1541) on the IEC \
                     bus instead of the instant KERNAL LOAD/SAVE traps; a real DOS SAVE goes \
                     through the write head into the image (--disk-save/--disk-writeback \
-                    apply); .d64/.g64/.nib/.x64 images work, .d71 on a 1570/1571, .d81 on a 1581"
+                    apply); .d64/.g64/.nib/.x64 images work, .d71 and MFM .dsk on a 1570/1571, .d81 on a 1581"
                     .to_string(),
             },
             MachineOptionInfo {

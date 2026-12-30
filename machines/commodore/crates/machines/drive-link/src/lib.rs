@@ -26,6 +26,12 @@ pub trait IecHost {
     fn set_iec_input(&mut self, clock: bool, data: bool);
     /// The computer's clock in Hz (the drive's cycles are scaled to it).
     fn clock_hz(&self) -> u64;
+    /// A byte the computer has put on the fast serial bus: only a C128 has one.
+    fn take_fast_byte(&mut self) -> Option<u8> {
+        None
+    }
+    /// A byte the drive has put there.
+    fn receive_fast_byte(&mut self, _byte: u8) {}
 }
 
 /// How long a drive stays empty between taking one disk out and putting the
@@ -77,6 +83,8 @@ impl DriveKind {
 pub enum Disk {
     /// A GCR disk for the 1541/1570/1571.
     Gcr(Medium),
+    /// An MFM disk (CPCEMU `.dsk`) for the 1570/1571.
+    Mfm(dsk::Disk),
     /// A `.d81` for the 1581.
     D81(d81::D81),
 }
@@ -95,9 +103,12 @@ impl Disk {
                     d81::D81::parse(bytes).map_err(|e| e.to_string())?,
                 ));
             }
+            "dsk" => {
+                return Ok(Self::Mfm(dsk::parse(bytes).map_err(|e| e.to_string())?));
+            }
             other => {
                 return Err(format!(
-                    "a true drive reads .d64, .x64, .g64, .nib, .d71 and .d81, not .{other}"
+                    "a true drive reads .d64, .x64, .g64, .nib, .d71, .d81 and .dsk (MFM), not .{other}"
                 ));
             }
         }))
@@ -140,6 +151,14 @@ impl Unit {
         unit!(self, d => d.step())
     }
 
+    fn take_fast_byte(&mut self) -> Option<u8> {
+        unit!(self, d => d.take_fast_byte())
+    }
+
+    fn receive_fast_byte(&mut self, byte: u8) {
+        unit!(self, d => d.receive_fast_byte(byte));
+    }
+
     fn clock_hz(&self) -> u64 {
         unit!(self, d => d.clock_hz())
     }
@@ -167,6 +186,7 @@ impl Unit {
     fn attach(&mut self, disk: Disk) -> Result<(), String> {
         match (self, disk) {
             (Unit::Gcr(d), Disk::Gcr(medium)) => d.attach_medium(medium),
+            (Unit::Gcr(d), Disk::Mfm(disk)) => d.attach_mfm(disk),
             (Unit::Mfm(d), Disk::D81(image)) => {
                 d.attach_d81(image);
                 Ok(())
@@ -174,7 +194,9 @@ impl Unit {
             (Unit::Gcr(_), Disk::D81(_)) => {
                 Err("a 1541/1570/1571 cannot read .d81 images (use --drive-type 1581)".to_string())
             }
-            (Unit::Mfm(_), Disk::Gcr(_)) => Err("a 1581 reads .d81 images only".to_string()),
+            (Unit::Mfm(_), Disk::Gcr(_) | Disk::Mfm(_)) => {
+                Err("a 1581 reads .d81 images only".to_string())
+            }
         }
     }
 
@@ -335,6 +357,13 @@ impl DriveLink {
         host.set_iec_input(self.bus.clock(), self.bus.data());
         self.drive
             .set_iec_input(self.bus.atn(), self.bus.clock(), self.bus.data());
+        // The fast bus goes by whole bytes: its bits are shorter than an instruction.
+        if let Some(byte) = host.take_fast_byte() {
+            self.drive.receive_fast_byte(byte);
+        }
+        if let Some(byte) = self.drive.take_fast_byte() {
+            host.receive_fast_byte(byte);
+        }
     }
 
     /// Called after the computer ran for `host_cycles`: publishes its bus outputs
@@ -369,12 +398,17 @@ impl DriveLink {
                     "a 1541 cannot read .d71 images (use --drive-type 1570 or 1571)".to_string(),
                 );
             }
+            (Unit::Gcr(d), Disk::Mfm(_)) if !d.model().is_1571_adapter() => {
+                return Err(
+                    "a 1541 cannot read MFM disks (use --drive-type 1570 or 1571)".to_string(),
+                );
+            }
             (Unit::Gcr(_), Disk::D81(_)) => {
                 return Err(
                     "a 1541/1570/1571 cannot read .d81 images (use --drive-type 1581)".to_string(),
                 );
             }
-            (Unit::Mfm(_), Disk::Gcr(_)) => {
+            (Unit::Mfm(_), Disk::Gcr(_) | Disk::Mfm(_)) => {
                 return Err("a 1581 reads .d81 images only".to_string());
             }
             _ => {}

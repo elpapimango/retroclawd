@@ -52,7 +52,11 @@ use machine::{Bus, Machine, RunStats};
 pub const ROM_SIZE: usize = 0x4000;
 /// 32K, `$8000`-`$FFFF` -- the 1570/1571 DOS ROM's size.
 pub const ROM_SIZE_1571: usize = 0x8000;
+use crate::floppy_mfm::{Image, MfmFloppy};
+
 const RAM_SIZE: usize = 0x0800;
+const WD_BASE: u16 = 0x2000;
+const WD_END: u16 = 0x2FFF;
 const CIA_BASE: u16 = 0x4000;
 const CIA_END: u16 = 0x7FFF;
 
@@ -192,9 +196,11 @@ pub(crate) struct C1541Bus {
     /// since (what VIA1 Port A bit 7 reports on the 1570/1571).
     pub(crate) byte_ready_latch: bool,
     /// VIA1 Port A bit 1 as the DOS last drove it: the fast serial line
-    /// direction (1 = drive drives the line). Stored for the C128 burst
-    /// path.
+    /// direction (1 = drive drives the line), used in the C128's burst
+    /// protocol.
     pub(crate) fast_serial_out: bool,
+    /// The 1570/1571's MFM controller at `$2000`, on the same head and motor as `disk`.
+    pub(crate) wd: wd1770::Wd1770<MfmFloppy>,
 }
 
 impl C1541Bus {
@@ -214,6 +220,8 @@ impl C1541Bus {
             cia: cia6526::Cia::new(),
             byte_ready_latch: false,
             fast_serial_out: false,
+            // Told the time in halves of a microsecond, whatever the CPU's clock is.
+            wd: wd1770::Wd1770::new(MfmFloppy::without_stepper(), 2, false),
         };
         // Port A (the fast-serial/parallel connector on real hardware) is
         // unused this pass -- floats high, matching every other unwired
@@ -244,13 +252,19 @@ impl C1541Bus {
     /// `--tape`/`--disk` convention every other machine here already
     /// uses (never part of a save state, see `crate::save_state`).
     pub(crate) fn attach_disk(&mut self, disk: crate::disk::Medium) {
+        self.wd.floppy.detach();
         self.disk.attach(disk);
         self.refresh_via2_inputs();
     }
 
     pub(crate) fn detach_disk(&mut self) {
         self.disk.detach();
+        self.wd.floppy.detach();
         self.refresh_via2_inputs();
+    }
+
+    pub(crate) fn has_disk(&self) -> bool {
+        self.disk.has_disk() || self.wd.floppy.has_disk()
     }
 
     /// Reflects VIA2's own currently *effective* Port B state (driven
@@ -281,10 +295,18 @@ impl C1541Bus {
         if !self.disk.sync_detected() {
             ext |= VIA2_PB_SYNC_N;
         }
-        if self.disk.has_disk() {
+        if self.has_disk() {
             ext |= VIA2_PB_WPS;
         }
         self.via2.set_external_port_b(ext);
+    }
+
+    pub(crate) fn tick_wd(&mut self, cycles: u32) {
+        let floppy = &mut self.wd.floppy;
+        floppy.set_cylinder(self.disk.track_number() - 1);
+        floppy.set_head(self.disk.side());
+        floppy.set_motor(self.disk.motor_on());
+        self.wd.tick(cycles * 2 / self.disk.cpu_mhz());
     }
 
     pub(crate) fn tick_disk(&mut self, cycles: u32) -> bool {
@@ -414,6 +436,7 @@ impl C1541Bus {
             0x0800..=0x0FFF if adapter => self.ram[(addr & 0x07FF) as usize],
             VIA1_BASE..=VIA1_END => self.via1.peek((addr & 0x0F) as u8),
             VIA2_BASE..=VIA2_END => self.via2.peek((addr & 0x0F) as u8),
+            WD_BASE..=WD_END if adapter => self.wd.peek((addr & 3) as u8),
             CIA_BASE..=CIA_END if adapter => self.cia.peek((addr & 0x0F) as u8),
             _ if addr >= self.model.rom_base() => self.rom[(addr - self.model.rom_base()) as usize],
             // Real hardware's own address decode in this unmapped gap
@@ -448,6 +471,7 @@ impl Bus for C1541Bus {
                 }
                 value
             }
+            WD_BASE..=WD_END if adapter => self.wd.read((addr & 3) as u8),
             CIA_BASE..=CIA_END if adapter => self.cia.read((addr & 0x0F) as u8),
             _ if addr >= self.model.rom_base() => self.rom[(addr - self.model.rom_base()) as usize],
             _ => 0xFF,
@@ -473,6 +497,7 @@ impl Bus for C1541Bus {
                 }
                 self.sync_disk_control();
             }
+            WD_BASE..=WD_END if adapter => self.wd.write((addr & 3) as u8, val),
             CIA_BASE..=CIA_END if adapter => self.cia.write((addr & 0x0F) as u8, val),
             // ROM writes and the unmapped gap both silently drop, same
             // convention every other machine's own ROM-window write
@@ -533,25 +558,27 @@ impl C1541 {
     /// The disk in the drive as image bytes, with anything the drive has
     /// written since it was inserted.
     pub fn disk_image(&self) -> Option<Vec<u8>> {
-        self.bus.disk.disk_bytes()
+        match self.bus.wd.floppy.has_disk() {
+            true => self.bus.wd.floppy.disk_bytes(),
+            false => self.bus.disk.disk_bytes(),
+        }
     }
 
     /// The same, only if the drive has changed it since the last
     /// `mark_disk_saved`.
     pub fn take_modified_disk_image(&mut self) -> Option<Vec<u8>> {
-        self.bus
-            .disk
-            .disk_modified()
-            .then(|| self.bus.disk.disk_bytes())
-            .flatten()
+        // Anything still in the track buffer is written back first.
+        self.bus.wd.floppy.commit();
+        self.disk_modified().then(|| self.disk_image()).flatten()
     }
 
     pub fn disk_modified(&self) -> bool {
-        self.bus.disk.disk_modified()
+        self.bus.disk.disk_modified() || self.bus.wd.floppy.modified()
     }
 
     pub fn mark_disk_saved(&mut self) {
         self.bus.disk.mark_disk_saved();
+        self.bus.wd.floppy.mark_saved();
     }
 
     /// What this drive is currently asserting onto `CLOCK`/`DATA` -- see
@@ -603,12 +630,38 @@ impl C1541 {
         Ok(())
     }
 
+    /// Mounts an MFM disk, a CPCEMU `.dsk` image with its own sector layout: the CP/M disks of other makers.
+    pub fn attach_mfm(&mut self, disk: dsk::Disk) -> Result<(), String> {
+        if !self.bus.model.is_1571_adapter() {
+            return Err("a 1541 cannot read MFM disks (use a 1570 or 1571)".to_string());
+        }
+        self.bus.detach_disk();
+        self.bus.wd.floppy.attach(Image::Dsk(disk));
+        self.bus.refresh_via2_inputs();
+        Ok(())
+    }
+
+    /// A byte the drive has put on the fast serial bus.
+    pub fn take_fast_byte(&mut self) -> Option<u8> {
+        self.bus
+            .cia
+            .take_sent()
+            .filter(|_| self.bus.fast_serial_out)
+    }
+
+    /// A byte the computer has put there.
+    pub fn receive_fast_byte(&mut self, byte: u8) {
+        if self.bus.model.is_1571_adapter() && !self.bus.fast_serial_out {
+            self.bus.cia.receive(byte);
+        }
+    }
+
     pub fn detach_disk(&mut self) {
         self.bus.detach_disk();
     }
 
     pub fn has_disk(&self) -> bool {
-        self.bus.disk.has_disk()
+        self.bus.has_disk()
     }
 
     /// The real track number (1-based) the disk mechanism's head is
@@ -638,8 +691,11 @@ impl Machine for C1541 {
         // before VIA2's own timer tick below, so a same-step-enabled CA1
         // interrupt is visible to that same call's own IFR/IER check --
         // see `C1541Bus::tick_disk`'s own doc comment.
-        if self.bus.model.is_1571_adapter() && self.bus.cia.tick(cycles as u8) {
-            self.cpu.request_irq();
+        if self.bus.model.is_1571_adapter() {
+            if self.bus.cia.tick(cycles as u8) {
+                self.cpu.request_irq();
+            }
+            self.bus.tick_wd(cycles);
         }
         if self.bus.tick_disk(cycles) {
             // Real hardware fact: byte-ready is wired directly to the

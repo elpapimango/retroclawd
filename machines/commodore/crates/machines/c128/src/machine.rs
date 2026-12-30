@@ -237,6 +237,18 @@ impl C128 {
         self.bus.iec_data_in = data;
     }
 
+    /// A byte CIA1 has shifted onto the fast serial bus, whose direction is bit 3 of the MMU's mode register.
+    pub fn take_fast_byte(&mut self) -> Option<u8> {
+        let output = self.bus.mmu.mcr() & 8 != 0;
+        self.bus.cia1.take_sent().filter(|_| output)
+    }
+
+    pub fn receive_fast_byte(&mut self, byte: u8) {
+        if self.bus.mmu.mcr() & 8 == 0 {
+            self.bus.cia1.receive(byte);
+        }
+    }
+
     /// The 80-column chip's video RAM (for debugging and tests).
     pub fn vdc_ram(&self) -> &[u8] {
         self.bus.vdc.ram()

@@ -1325,3 +1325,5 @@ real ROMs (`crates/machines/c128/tests/{boot,drive}.rs`), not by comparing with 
 - User port RS-232 (`crates/chips/rs232-line`): the pin assignment of the Commodore 64 and VIC-20 Programmer's Reference Guides.
 - Printer (`crates/machines/cbm-printer`): the control codes of the MPS-803 user's manual, the bus protocol of the Commodore 64
   Programmer's Reference Guide ("The serial bus").
+- The CIA's serial register (`cia-6526`): the flag's timing and what turning the port round does, from VICE's `core/ciacore.c` (reference only),
+  then measured with `scenarios/c64/sdr_probe.py`. The 1571's burst commands: the ones its User's Guide documents.
