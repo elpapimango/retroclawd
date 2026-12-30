@@ -99,8 +99,7 @@ impl Core {
             if self.audio.len() >= AUDIO_SAMPLE_RATE as usize {
                 self.audio.clear();
             }
-            self.audio
-                .push((self.tia.audio[0].level() + self.tia.audio[1].level()) * 0.5);
+            self.audio.push(tia::mix(&self.tia.audio));
         }
     }
 
@@ -361,7 +360,7 @@ impl Machine for Atari2600 {
     fn save_state(&self) -> Vec<u8> {
         bincode::serde::encode_to_vec(
             State {
-                magic: *b"A261",
+                magic: *b"A262",
                 rom: self.fingerprint,
                 cpu: self.cpu,
                 irq_poll: self.cpu.irq_poll_mask(),
@@ -372,7 +371,7 @@ impl Machine for Atari2600 {
         .expect("2600 state encoding")
     }
     fn load_state(&mut self, bytes: &[u8]) -> Result<(), String> {
-        if bytes.get(..4) != Some(b"A261") {
+        if bytes.get(..4) != Some(b"A262") {
             return Err("not an Atari 2600 state".to_string());
         }
         let (mut state, used): (State, usize) = bincode::serde::decode_from_slice(

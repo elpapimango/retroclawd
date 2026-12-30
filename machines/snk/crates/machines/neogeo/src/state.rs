@@ -40,6 +40,9 @@ fn identity(m: &NeoGeo) -> u32 {
     h.update(&m.bus.bios);
     h.update(&m.graphics.s);
     h.update(&m.bus.sound.m1_cart);
+    if m.bus.console {
+        h.update(b"AES");
+    }
     h.finalize()
 }
 
@@ -121,6 +124,7 @@ pub fn load(m: &mut NeoGeo, bytes: &[u8]) -> Result<(), String> {
     let old = &mut m.bus;
     bus.bios = std::mem::take(&mut old.bios);
     bus.board = old.board;
+    bus.console = old.console;
     bus.sound.m1_board = std::mem::take(&mut old.sound.m1_board);
     bus.sound.m1_cart = std::mem::take(&mut old.sound.m1_cart);
     bus.sound.v_a = std::mem::take(&mut old.sound.v_a);
@@ -230,6 +234,20 @@ mod tests {
         }
         assert_eq!(fingerprint(&m), after);
         assert!(!m.bus.bios.is_empty(), "the BIOS stays");
+    }
+
+    #[test]
+    fn the_console_and_the_board_do_not_share_states() {
+        let mut board = machine();
+        let mut console = machine();
+        console.bus.console = true;
+        for (saved, other) in [(save(&board), &mut console), (save(&machine()), &mut board)] {
+            assert_eq!(load(other, &saved).is_err(), other.bus.console);
+        }
+        assert!(load(&mut board, &save(&console)).is_err());
+        let own = save(&console);
+        load(&mut console, &own).unwrap();
+        assert!(console.bus.console, "it stays a console");
     }
 
     #[test]

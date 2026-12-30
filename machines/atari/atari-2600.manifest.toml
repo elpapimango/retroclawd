@@ -1,0 +1,69 @@
+machine = "atari-2600"
+# The games are the owner's dumps and the goldens are the reference's pictures: neither is committed, the script below makes both.
+
+[reference]
+emulator = "Stella"
+version = "libretro core, SHA-1 6ad6fba55ce68cca4c1343ec3080697feb1f5cb6, stella_phosphor=off"
+command = "machines/atari/scenarios/consoles/prepare.py (also puts the games and the tone cartridge in machines/atari/software/consoles/)"
+
+[[scenario]]
+id = "S1-riverraid"
+kind = "screen"
+frames = 300
+files = { rom = "atari/software/consoles/riverraid.a26" }
+golden = "atari-2600/S1-riverraid.png"
+golden_sha256 = "7825cafabe31ee174765e06f8654b20f1373f150ae369ffac59cc4457c38b3f6"
+compare = { mode = "similarity", max_mad = 15.5, reason = "the same frame of the game; Stella has another palette and gives 160 pixels a line" }
+
+[[scenario]]
+id = "S1-pitfall"
+kind = "screen"
+frames = 300
+files = { rom = "atari/software/consoles/pitfall.a26" }
+golden = "atari-2600/S1-pitfall.png"
+golden_sha256 = "e6345cfd31b36d5d635a84ca9c620df504efc61ec14732fd6e9d64c0ea9c0818"
+compare = { mode = "similarity", max_mad = 15.0, reason = "the same frame of the game; Stella has another palette and gives 160 pixels a line" }
+
+[[scenario]]
+id = "S1-invaders"
+kind = "screen"
+frames = 900
+files = { rom = "atari/software/consoles/invaders.a26" }
+golden = "atari-2600/S1-invaders.png"
+golden_sha256 = "6ddfb8492ad676b543d1796e67e9a8ab4539f8cf4cb898fd3a0e682b28a4ad58"
+compare = { mode = "similarity", max_mad = 3.6, reason = "the same frame of the game; Stella has another palette and gives 160 pixels a line" }
+
+# The joystick held right for 50 frames: Harry has run as far as in Stella.
+[[scenario]]
+id = "S2-pitfall"
+kind = "screen"
+frames = 360
+files = { rom = "atari/software/consoles/pitfall.a26" }
+actions = ["300:key_down=Joy1Right", "350:key_up=Joy1Right"]
+golden = "atari-2600/S2-pitfall.png"
+golden_sha256 = "c4d38df9de5047ae95cedc76df291d67f755819f708eff15502f20a1fe3549cf"
+compare = { mode = "similarity", max_mad = 15.0, reason = "the same frame of the game; Stella has another palette and gives 160 pixels a line" }
+
+# AUDC 4, AUDF 10: 3.579545 MHz / 114 / 2 / 11.
+[[scenario]]
+id = "S4"
+kind = "audio"
+frames = 22
+files = { rom = "atari/software/consoles/tone2600.a26" }
+audio = { from_s = 0.05, to_s = 0.3, tone_hz = 1427.25, tone_tolerance_pct = 0.5, min_amplitude = 0.1 }
+
+[[scenario]]
+id = "S5"
+kind = "state"
+frames = 200
+more_frames = 100
+files = { rom = "atari/software/consoles/pitfall.a26" }
+
+# 262 lines of 76 CPU cycles; the first frames are the program setting up.
+[[scenario]]
+id = "S6"
+kind = "timing"
+frames = 300
+files = { rom = "atari/software/consoles/pitfall.a26" }
+cycles_per_frame = 19912
+cycles_tolerance = 120

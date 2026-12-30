@@ -1,9 +1,12 @@
 //! The cartridge: PRG and CHR memory and the mapper chips that bank them (mappers 0 NROM, 1 MMC1, 2 UxROM, 3 CNROM, 4 MMC3, 7 AxROM, 9 MMC2, 10 MMC4, 11 Color Dreams,
-//! 34 BNROM and NINA-001, 66 GxROM, 69 FME-7, 71 Camerica, 79 NINA-003/006, 87, and 5 MMC5 in `mmc5.rs`).
+//! 34 BNROM and NINA-001, 66 GxROM, 69 FME-7, 71 Camerica, 79 NINA-003/006, 87, 5 MMC5 in `mmc5.rs`, 19 Namco 163 in `n163.rs`, and
+//! Konami's VRC2, 4, 6 and 7, 21-26 and 85, in `vrc.rs`).
 //! Written from the nesdev wiki's register descriptions; nothing here comes from another emulator's source.
 
 pub(crate) use crate::mmc5::Fetch;
 use crate::mmc5::{Bank, Mmc5};
+use crate::n163::{self, N163, Target};
+use crate::vrc::Vrc;
 use ines::{Ines, Mirroring as InesMirroring};
 use serde::{Deserialize, Serialize};
 
@@ -15,6 +18,11 @@ pub enum Mirror {
     Single1,
     FourScreen,
 }
+
+/// A step of a VRC6 voice on the console mixer's scale: at full volume its pulse is as loud as the console's.
+const VRC6_LEVEL: f64 = 0.1494 / 15.0;
+/// A step of a 163 voice (sample times volume): as loud as in Mesen. Boards differed, by up to three times.
+const N163_LEVEL: f64 = 0.1494 / 40.0;
 
 /// The boards with one or two bank registers and nothing else.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -94,6 +102,10 @@ enum Chip {
         irq: bool,
     },
     Mmc5(Box<Mmc5>),
+    /// Mappers 21-26 and 85.
+    Vrc(Box<Vrc>),
+    /// Mapper 19.
+    N163(Box<N163>),
 }
 
 #[derive(Clone, Debug)]
@@ -259,6 +271,8 @@ impl Cart {
                 a12_low_since: 0,
             },
             5 => Chip::Mmc5(Box::new(Mmc5::new())),
+            21..=26 | 85 => Chip::Vrc(Box::new(Vrc::new(n.mapper, n.submapper))),
+            19 => Chip::N163(Box::default()),
             m => return Err(Unsupported(m)),
         };
         let chr_ram = n.chr_rom.is_empty();
@@ -269,7 +283,8 @@ impl Cart {
         };
         // an MMC5 board has up to 64 KiB and the header seldom says how much
         let least = if n.mapper == 5 { 64 } else { 8 };
-        let wram_size = (n.prg_ram + n.prg_nvram).max(least * 1024) as usize;
+        let own = if n.mapper == 19 { n163::RAM } else { 0 };
+        let wram_size = (n.prg_ram + n.prg_nvram).max(least * 1024) as usize + own;
         let mirror = if n.mirroring == InesMirroring::FourScreen {
             Mirror::FourScreen
         } else if n.mirroring == InesMirroring::Vertical {
@@ -337,6 +352,11 @@ impl Cart {
             } else {
                 None
             };
+        }
+        if let Chip::N163(m) = &self.chip
+            && addr < 0x6000
+        {
+            return m.read(addr, &self.wram[self.wram.len() - n163::RAM..]);
         }
         match addr {
             0x6000..=0x7FFF => {
@@ -434,6 +454,8 @@ impl Cart {
                     }
                 }
             }
+            Chip::Vrc(m) => m.prg_bank(a / 0x2000, n8) * 0x2000 + (a & 0x1FFF),
+            Chip::N163(m) => m.prg_bank(a / 0x2000, n8) * 0x2000 + (a & 0x1FFF),
             Chip::Mmc3 { select, regs, .. } => {
                 let swap = select & 0x40 != 0;
                 let slot = a / 0x2000;
@@ -494,6 +516,15 @@ impl Cart {
             }
             _ => {}
         }
+        if let Chip::N163(m) = &mut self.chip {
+            let own = self.wram.len() - n163::RAM;
+            if !(0x6000..0x8000).contains(&addr) {
+                m.write(addr, v, &mut self.wram[own..]);
+            } else if m.ram_writable(addr) {
+                self.wram[usize::from(addr - 0x6000)] = v;
+            }
+            return;
+        }
         if addr < 0x6000 {
             return;
         }
@@ -520,7 +551,12 @@ impl Cart {
             return;
         }
         match &mut self.chip {
-            Chip::Nrom | Chip::Mmc5(_) => {}
+            Chip::Nrom | Chip::Mmc5(_) | Chip::N163(_) => {}
+            Chip::Vrc(m) => {
+                if let Some(mirror) = m.write(addr, v) {
+                    self.mirror = mirror;
+                }
+            }
             Chip::Discrete { kind, prg, chr } => match kind {
                 Discrete::Axrom => {
                     *prg = v & 7;
@@ -690,6 +726,10 @@ impl Cart {
         let len = self.chr_len();
         match &self.chip {
             Chip::Mmc5(m) => m.chr_offset(a) % len,
+            Chip::Vrc(m) => m.chr_offset(a) % len,
+            Chip::N163(m) => match m.target(a as u16) {
+                Target::Chr(o) | Target::Ciram(o) => o % len,
+            },
             Chip::Nrom | Chip::Uxrom { .. } => a % len,
             Chip::Cnrom { bank } => (*bank as usize * 0x2000 + a) % len,
             Chip::Discrete { kind, chr, .. } => match kind {
@@ -730,6 +770,17 @@ impl Cart {
         }
     }
 
+    /// A pattern address the board leads to the console's nametable memory instead (the 163).
+    pub(crate) fn chr_in_vram(&self, addr: u16) -> Option<usize> {
+        match &self.chip {
+            Chip::N163(m) => match m.target(addr) {
+                Target::Ciram(o) => Some(o),
+                Target::Chr(_) => None,
+            },
+            _ => None,
+        }
+    }
+
     pub fn chr_read(&self, addr: u16) -> u8 {
         self.chr[self.chr_offset(addr)]
     }
@@ -758,6 +809,9 @@ impl Cart {
         if let Chip::Mmc5(m) = &mut self.chip {
             m.read_done(addr);
         }
+        if let Chip::N163(m) = &mut self.chip {
+            m.read_done(addr);
+        }
     }
 
     /// The nametable byte at a PPU address `$2000-$2FFF`, as the PPU reads it.
@@ -765,12 +819,18 @@ impl Cart {
         if let Chip::Mmc5(m) = &mut self.chip {
             return m.nt_read(addr, vram);
         }
-        vram[self.nt_offset(addr)]
+        self.nt_peek(addr, vram)
     }
 
     pub(crate) fn nt_peek(&self, addr: u16, vram: &[u8]) -> u8 {
         if let Chip::Mmc5(m) = &self.chip {
             return m.nt_peek(addr, vram);
+        }
+        if let Chip::N163(m) = &self.chip {
+            return match m.target(addr & 0x2FFF) {
+                Target::Chr(o) => self.chr[o % self.chr.len()],
+                Target::Ciram(o) => vram[o],
+            };
         }
         vram[self.nt_offset(addr)]
     }
@@ -778,6 +838,12 @@ impl Cart {
     pub(crate) fn nt_write(&mut self, addr: u16, v: u8, vram: &mut [u8]) {
         if let Chip::Mmc5(m) = &mut self.chip {
             return m.nt_write(addr, v, vram);
+        }
+        if let Chip::N163(m) = &self.chip {
+            if let Target::Ciram(o) = m.target(addr & 0x2FFF) {
+                vram[o] = v;
+            }
+            return;
         }
         vram[self.nt_offset(addr)] = v;
     }
@@ -800,6 +866,8 @@ impl Cart {
     pub(crate) fn sound(&self) -> f64 {
         match &self.chip {
             Chip::Mmc5(m) => m.sound(),
+            Chip::Vrc(m) => f64::from(m.sound()) * VRC6_LEVEL,
+            Chip::N163(m) => m.sound(&self.wram[self.wram.len() - n163::RAM..]) * N163_LEVEL,
             _ => 0.0,
         }
     }
@@ -880,10 +948,27 @@ impl Cart {
         if let Chip::Mmc5(m) = &self.chip {
             return m.irq();
         }
+        match &self.chip {
+            Chip::Vrc(m) => return m.irq(),
+            Chip::N163(m) => return m.irq(),
+            _ => {}
+        }
         matches!(
             self.chip,
             Chip::Mmc3 { irq: true, .. } | Chip::Fme7 { irq: true, .. }
         )
+    }
+
+    /// A CPU cycle begins (the VRC and 163 counters: a write does not count its own cycle).
+    pub fn cpu_begin(&mut self) {
+        match &mut self.chip {
+            Chip::Vrc(m) => m.tick(),
+            Chip::N163(m) => {
+                let own = self.wram.len() - n163::RAM;
+                m.tick(&mut self.wram[own..]);
+            }
+            _ => {}
+        }
     }
 
     /// One CPU cycle has passed (the FME-7's counter runs on the CPU clock).
@@ -919,6 +1004,121 @@ mod tests {
             .collect();
         let chr = (0..chr_kib).flat_map(|b| vec![b as u8; 0x400]).collect();
         Cart::from_ines(&Ines::new(mapper, prg, chr)).unwrap()
+    }
+
+    /// Each wiring of the VRC2 and VRC4 finds its CHR registers, and submapper 0 finds both boards'.
+    #[test]
+    fn the_vrc_boards_wire_their_registers_differently() {
+        for (mapper, submapper, pins) in [
+            (21, 1, [2, 4]),
+            (21, 2, [0x40, 0x80]),
+            (21, 0, [2, 4]),
+            (21, 0, [0x40, 0x80]),
+            (22, 0, [2, 1]),
+            (23, 1, [1, 2]),
+            (23, 2, [4, 8]),
+            (23, 3, [1, 2]),
+            (23, 0, [4, 8]),
+            (25, 1, [2, 1]),
+            (25, 2, [8, 4]),
+            (25, 0, [2, 1]),
+        ] {
+            let mut rom = Ines::new(mapper, vec![0; 0x20000], Vec::new());
+            rom.chr_rom = (0..256usize).flat_map(|b| vec![b as u8; 0x400]).collect();
+            rom.submapper = submapper;
+            let mut c = Cart::from_ines(&rom).unwrap();
+            // bank $5A in the register pair of slot 3 ($C002, $C003)
+            c.cpu_write(0xC000 | pins[1], 0x0A, 0);
+            c.cpu_write(0xC000 | pins[1] | pins[0], 0x05, 0);
+            let want = if mapper == 22 { 0x2D } else { 0x5A };
+            assert_eq!(c.chr_read(0x0C00), want, "{mapper}.{submapper}");
+        }
+    }
+
+    #[test]
+    fn vrc4_swaps_its_fixed_bank() {
+        let mut c = board(23, 128, 0);
+        c.cpu_write(0x8000, 5, 0);
+        c.cpu_write(0xA000, 6, 0);
+        let banks = |c: &Cart| [0x8000, 0xA000, 0xC000, 0xE000].map(|a| c.cpu_read(a).unwrap());
+        assert_eq!(banks(&c), [5, 6, 14, 15]);
+        c.cpu_write(0x9002, 2, 0);
+        assert_eq!(banks(&c), [14, 6, 5, 15]);
+    }
+
+    #[test]
+    fn the_vrc_counter_runs_by_line_or_by_cycle() {
+        for (control, cycles) in [(2, 114 * 3), (6, 3)] {
+            let mut c = board(24, 128, 128);
+            c.cpu_write(0xF000, 0xFD, 0);
+            c.cpu_write(0xF001, control, 0);
+            let after = (1..).find(|_| {
+                c.cpu_begin();
+                c.irq()
+            });
+            // three lines of 341 dots are 341 cycles
+            assert_eq!(after, Some(if control == 2 { 341 } else { cycles }));
+            c.cpu_write(0xF002, 0, 0);
+            assert!(!c.irq());
+        }
+    }
+
+    #[test]
+    fn vrc7_banks_three_windows() {
+        let mut c = board(85, 128, 128);
+        c.cpu_write(0x8000, 3, 0);
+        c.cpu_write(0x8010, 4, 0);
+        c.cpu_write(0x9000, 5, 0);
+        c.cpu_write(0xD008, 77, 0);
+        assert_eq!(
+            [0x8000, 0xA000, 0xC000, 0xE000].map(|a| c.cpu_read(a).unwrap()),
+            [3, 4, 5, 15]
+        );
+        assert_eq!(c.chr_read(0x1C00), 77);
+    }
+
+    #[test]
+    fn the_163_banks_nametables_and_keeps_its_ram() {
+        let mut c = board(19, 128, 128);
+        let mut vram = vec![0; 0x1000];
+        c.cpu_write(0xC000, 0xE1, 0);
+        c.cpu_write(0xC800, 9, 0);
+        c.nt_write(0x2005, 0x42, &mut vram);
+        c.nt_write(0x2405, 0x43, &mut vram);
+        assert_eq!((vram[0x405], c.nt_peek(0x2405, &vram)), (0x42, 9));
+        c.cpu_write(0x8000, 0xE1, 0);
+        assert_eq!(c.chr_in_vram(5), Some(0x405));
+        c.cpu_write(0xE800, 0x40, 0);
+        assert_eq!(c.chr_in_vram(5), None);
+        // the chip's RAM steps by itself and reads back; work RAM needs $4x in $F800
+        c.cpu_write(0xF800, 0x80, 0);
+        c.cpu_write(0x4800, 0x11, 0);
+        c.cpu_write(0x4800, 0x22, 0);
+        c.cpu_write(0x6000, 0x33, 0);
+        assert_eq!(c.wram()[0x2000..0x2002], [0x11, 0x22]);
+        assert_eq!(c.cpu_read(0x6000), Some(0));
+        c.cpu_write(0xF800, 0x4E, 0);
+        c.cpu_write(0x6000, 0x33, 0);
+        c.cpu_write(0x6800, 0x33, 0);
+        assert_eq!(
+            (c.cpu_read(0x6000), c.cpu_read(0x6800)),
+            (Some(0x33), Some(0))
+        );
+    }
+
+    #[test]
+    fn the_163_counts_cycles_up_to_7fff() {
+        let mut c = board(19, 128, 128);
+        c.cpu_write(0x5000, 0xF0, 0);
+        c.cpu_write(0x5800, 0xFF, 0);
+        for _ in 0..14 {
+            c.cpu_begin();
+        }
+        assert!(!c.irq());
+        c.cpu_begin();
+        assert!(c.irq());
+        c.cpu_write(0x5000, 0, 0);
+        assert!(!c.irq());
     }
 
     #[test]

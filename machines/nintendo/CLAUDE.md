@@ -26,6 +26,10 @@ with a test ROM or the hardware documentation, the test ROM or documentation dec
   after scrolling some rows change 8 lines later than ours (kept as ours: the notes do not say, no split game to judge by).
   Pulse pitches equal Mesen's, their level is about 1.2 times it (ours is the 2A03 pulse's); Mesen gave no output for the
   sample channel, so it is unchecked.
+- Mappers 21-26 and 85 (Konami VRC2, VRC4, VRC6, VRC7: `vrc.rs`) and 19 (Namco 163: `n163.rs`), 2026-12-29, with the VRC6's and the 163's
+  sound. No game with them was at hand (Japanese only), so they are judged by our own cartridges (`scenarios/nes/vrc_n163_build.py`)
+  against Mesen: pictures equal but for the lines of an interrupt, where 2-4 pixels of a tile differ; sound level within 4%, equal pitches.
+  Not done: the VRC7's FM sound.
 - Mappers 0-4, 7, 9, 10, 11, 34, 66, 69, 71, 79, 87 (`cart.rs`; games of 7, 9, 11, 34, 66, 69, 71 and 79 were compared with Mesen on 2026-12-22, 10 and 87 have unit tests only; new `Chip` variants go at the end of the enum so old save states keep their numbers); MMC3 counts A12 rises from the PPU's address bus. Battery RAM: file `saves/nes-<hash>.sav`.
 - The 512-colour palette is data observed from Mesen with `scenarios/nes/palette.asm` (built with rcasm/rcld).
 

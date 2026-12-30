@@ -28,6 +28,17 @@ const BIOS_CHOICES: [&str; 6] = [
     "uni-bios_4_0.rom",
 ];
 
+/// The console's (AES): SNK's two, then the Universe BIOS, which owners fit in consoles and which finds out for itself where it
+/// runs (fact N60). An MVS BIOS on a console would wait for a calendar chip that is not there.
+const CONSOLE_BIOS_CHOICES: [&str; 6] = [
+    "neo-epo.bin",
+    "neo-po.bin",
+    "uni-bios_4_0.rom",
+    "uni-bios_3_3.rom",
+    "uni-bios_3_2.rom",
+    "uni-bios_3_1.rom",
+];
+
 /// Master clocks in a frame (fact N20).
 pub const FRAME_CLOCKS: u64 = crate::LINE_CLOCKS * crate::FRAME_LINES;
 
@@ -102,8 +113,9 @@ impl NeoGeo {
         }
     }
 
-    /// Builds the machine from the BIOS set (`neogeo.zip`) and a cartridge set (fact N2, N24).
-    pub fn from_sets(bios_zip: &[u8], game_zip: &[u8]) -> Result<NeoGeo, String> {
+    /// Builds the machine from the BIOS set (`neogeo.zip`) and a cartridge set (fact N2, N24): the arcade board, or with `console`
+    /// the home console (fact N60).
+    pub fn from_sets(bios_zip: &[u8], game_zip: &[u8], console: bool) -> Result<NeoGeo, String> {
         let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bios_zip))
             .map_err(|e| format!("rom_bios is not a readable zip: {e}"))?;
         let mut file = |name: &str| -> Option<Vec<u8>> {
@@ -115,13 +127,30 @@ impl NeoGeo {
                 .ok()?;
             Some(data)
         };
-        let bios = BIOS_CHOICES.iter().find_map(|n| file(n)).ok_or(
-            "rom_bios holds none of the 68000 BIOS files this machine knows (sp-s3.sp1, ...)",
-        )?;
-        let sm1 = file("sm1.sm1").ok_or("rom_bios has no sm1.sm1 (the sound program)")?;
-        let sfix = file("sfix.sfix").ok_or("rom_bios has no sfix.sfix (the fix tiles)")?;
+        let choices = if console {
+            &CONSOLE_BIOS_CHOICES
+        } else {
+            &BIOS_CHOICES
+        };
+        let bios = choices.iter().find_map(|n| file(n)).ok_or_else(|| {
+            format!(
+                "rom_bios holds none of the 68000 BIOS files this machine takes ({})",
+                choices.join(", ")
+            )
+        })?;
+        let mut sm1 = file("sm1.sm1").ok_or("rom_bios has no sm1.sm1 (the sound program)")?;
+        let mut sfix = file("sfix.sfix").ok_or("rom_bios has no sfix.sfix (the fix tiles)")?;
         let lo = file("000-lo.lo").ok_or("rom_bios has no 000-lo.lo (the shrink table)")?;
         let set = neo_set::load(game_zip).map_err(|e| format!("the game set: {e}"))?;
+        // a console has no fix tiles or sound program of its own: whatever the latch says, the cartridge's are used
+        if console {
+            if !set.m.is_empty() {
+                sm1.clone_from(&set.m);
+            }
+            if !set.s.is_empty() {
+                sfix.clone_from(&set.s);
+            }
+        }
         let graphics = Graphics {
             sfix: sfix.into(),
             lo: lo.into(),
@@ -130,6 +159,7 @@ impl NeoGeo {
         };
         let mut bus = Bus::new(bios, set.p, sm1, set.m);
         bus.board = set.board;
+        bus.console = console;
         bus.sound.v_a = set.v_a.into();
         bus.sound.v_b = set.v_b.into();
         Ok(NeoGeo::new(bus, graphics))

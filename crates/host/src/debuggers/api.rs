@@ -68,6 +68,9 @@ pub struct DebuggerStateSnapshot {
     /// (cleared on resume and on the next step), like `last_break`.
     #[serde(default)]
     pub last_port_hit: Option<PortHitInfo>,
+    /// The memory change that stopped it, the same way.
+    #[serde(default)]
+    pub last_memory_hit: Option<MemoryHit>,
     /// `file:line` of the source line at the PC, when `--source-info` knows it.
     #[serde(default)]
     pub source_line: Option<String>,
@@ -198,6 +201,18 @@ pub enum DebuggerHostCommand {
         on_write: bool,
     },
     ClearPortBreakpoints,
+    /// Stop after the instruction that changes a byte of the range (`DebuggerCommand::SetMemoryWatch`).
+    SetMemoryWatch {
+        address: Addr,
+        len: u32,
+        on: bool,
+    },
+    /// Answered with `Cpus`.
+    ListCpus,
+    /// A debug command the machine answers itself, for one of its CPUs; answered with `Machine`.
+    Machine {
+        command: adapter_api::DebugCommand,
+    },
     /// Run frames, then pause.
     RunFrames {
         frames: u32,
@@ -239,6 +254,8 @@ pub enum DebuggerHostResponse {
     Bytes(Vec<u8>),
     Text(String),
     AssembledBytes(Vec<u8>),
+    Cpus(Vec<adapter_api::CpuInfo>),
+    Machine(adapter_api::DebugResponse),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -254,4 +271,12 @@ pub struct DebuggerInfo {
     pub display_name: String,
     pub summary: String,
     pub options: Vec<DebuggerOptionInfo>,
+}
+
+/// The change that tripped a memory watch: the first byte of the watched range that differs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MemoryHit {
+    pub address: Addr,
+    pub old: u8,
+    pub new: u8,
 }

@@ -449,9 +449,10 @@ ExecutionMode::Fast,
     }
 }
 
-/// The countries with an EmuTOS image whose characters are in the ST's Western character set.
-const COUNTRIES: [&str; 12] = [
-    "us", "uk", "de", "fr", "es", "it", "se", "fi", "sg", "no", "nl", "ca",
+/// The countries with an EmuTOS image.
+const COUNTRIES: [&str; 19] = [
+    "us", "uk", "de", "fr", "es", "it", "se", "fi", "sg", "no", "nl", "ca", "cz", "gr", "hu", "pl",
+    "ro", "ru", "tr",
 ];
 
 /// Host joystick names: `Joy1*` is the ST's joystick port (port 1), `Joy2*` the mouse port (port 0); the bit is the
@@ -805,7 +806,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         machine.set_write_protect(drive, write_protect);
     }
     let keyboard = keytables::find(rom)
-        .map(|tables| virtualkeys::Keyboard::new(tables.typing()))
+        .map(|tables| virtualkeys::Keyboard::new(tables.typing(), tables.dual()))
         .unwrap_or_default();
     let typed_keys = Some(keyboard.key_names())
         .filter(|keys| !keys.is_empty())
@@ -1089,6 +1090,7 @@ fn handle_machine_command(
         MachineCommand::GetPc => Ok(MachineResponse::Pc(record.machine.pc())),
         MachineCommand::Reset => {
             record.machine.reset();
+            record.keyboard.reset();
             Ok(MachineResponse::Ack)
         }
         MachineCommand::ReadMemory { address, len, .. } => Ok(MachineResponse::Memory(
@@ -1535,7 +1537,8 @@ mod tests {
         assert_eq!(
             choices,
             &[
-                "us", "uk", "de", "fr", "es", "it", "se", "fi", "sg", "no", "nl", "ca"
+                "us", "uk", "de", "fr", "es", "it", "se", "fi", "sg", "no", "nl", "ca", "cz", "gr",
+                "hu", "pl", "ro", "ru", "tr"
             ]
         );
         let id = create(&[0x60FE], vec![text("country", "se")]);

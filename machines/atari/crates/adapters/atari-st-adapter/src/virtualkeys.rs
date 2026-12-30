@@ -24,6 +24,12 @@ pub struct Keyboard {
     /// Holders of each modifier: the host's own key counts as one.
     holders: HashMap<&'static str, u32>,
     physical: HashSet<&'static str>,
+    /// The ROM has a second layout (Greek, Russian), which Alternate and left Shift together switch on and off.
+    dual: bool,
+    /// It is on, as far as the keys sent tell.
+    second: bool,
+    /// Which of the two shared modifiers the machine sees down.
+    sent: HashSet<&'static str>,
 }
 
 fn name_of(c: char) -> String {
@@ -46,14 +52,27 @@ fn key_of(scancode: u8) -> Result<&'static str, String> {
 
 impl Keyboard {
     #[must_use]
-    pub fn new(typing: BTreeMap<char, Typed>) -> Keyboard {
+    pub fn new(typing: BTreeMap<char, Typed>, dual: bool) -> Keyboard {
         let mut keys = BTreeMap::new();
         for (&c, &typed) in &typing {
             // A letter has one key, named by its capital, which adds no Shift: the host's held Shift decides the case.
-            if c.is_ascii_uppercase() {
+            // Not where the capital is on another key (Turkish `i` and `I`): then each has its own.
+            let shifted = |t: Typed| Typed {
+                stroke: Stroke {
+                    shift: true,
+                    ..t.stroke
+                },
+                ..t
+            };
+            let paired = |lower: char, upper: char| match (typing.get(&lower), typing.get(&upper)) {
+                (Some(&l), Some(&u)) => shifted(l) == u,
+                _ => true,
+            };
+            let pair = paired(c.to_ascii_lowercase(), c.to_ascii_uppercase());
+            if c.is_ascii_uppercase() && pair {
                 continue;
             }
-            let c_named = if c.is_ascii_lowercase() {
+            let c_named = if c.is_ascii_lowercase() && pair {
                 c.to_ascii_uppercase()
             } else {
                 c
@@ -62,6 +81,7 @@ impl Keyboard {
         }
         Keyboard {
             keys,
+            dual,
             ..Keyboard::default()
         }
     }
@@ -69,8 +89,14 @@ impl Keyboard {
     /// The virtual keys with the character each types, for the host's symbolic layout.
     #[must_use]
     pub fn key_names(&self) -> Vec<MachineKeyInfo> {
-        self.keys
+        // a small letter with a key of its own goes first: the host takes a capital's key for both
+        let (small, rest): (Vec<_>, Vec<_>) = self
+            .keys
             .iter()
+            .partition(|(_, (c, _))| c.is_ascii_lowercase());
+        small
+            .into_iter()
+            .chain(rest)
             .map(|(name, &(c, _))| MachineKeyInfo {
                 chars: c.to_string(),
                 ..MachineKeyInfo::new(name)
@@ -78,11 +104,48 @@ impl Keyboard {
             .collect()
     }
 
+    /// The machine starts again, in the first layout.
+    pub fn reset(&mut self) {
+        self.second = false;
+    }
+
+    fn send(&mut self, modifier: &'static str, down: bool, emit: Emit) -> Result<(), String> {
+        if down {
+            if self.sent.insert(modifier) && self.sent.len() == 2 {
+                self.second = self.dual && !self.second;
+            }
+        } else {
+            self.sent.remove(modifier);
+        }
+        emit(modifier, down)
+    }
+
+    /// Switches to the layout a character is in, with whatever modifiers are held out of the way.
+    fn layout(&mut self, second: bool, emit: Emit) -> Result<(), String> {
+        if !self.dual || self.second == second {
+            return Ok(());
+        }
+        let held: Vec<_> = [SHIFT, ALT]
+            .into_iter()
+            .filter(|m| self.sent.contains(m))
+            .collect();
+        for &m in &held {
+            self.send(m, false, emit)?;
+        }
+        for (m, down) in [(ALT, true), (SHIFT, true), (SHIFT, false), (ALT, false)] {
+            self.send(m, down, emit)?;
+        }
+        for &m in &held {
+            self.send(m, true, emit)?;
+        }
+        Ok(())
+    }
+
     fn hold(&mut self, modifier: &'static str, emit: Emit) -> Result<(), String> {
         let holders = self.holders.entry(modifier).or_default();
         *holders += 1;
         if *holders == 1 {
-            emit(modifier, true)?;
+            self.send(modifier, true, emit)?;
         }
         Ok(())
     }
@@ -91,7 +154,7 @@ impl Keyboard {
         let holders = self.holders.entry(modifier).or_default();
         *holders = holders.saturating_sub(1);
         if *holders == 0 {
-            emit(modifier, false)?;
+            self.send(modifier, false, emit)?;
         }
         Ok(())
     }
@@ -103,6 +166,7 @@ impl Keyboard {
                 if self.down.contains_key(name) {
                     return Ok(());
                 }
+                self.layout(typed.second, emit)?;
                 if let Some(dead) = typed.dead {
                     let key = key_of(dead.scancode)?;
                     for m in modifiers(dead) {
@@ -143,7 +207,7 @@ impl Keyboard {
         } else if self.holders.get(modifier).is_some_and(|&n| n > 0) {
             Ok(()) // a typed character still holds it
         } else {
-            emit(modifier, false)
+            self.send(modifier, false, emit)
         }
     }
 }
@@ -162,6 +226,7 @@ mod tests {
         let direct = |s| Typed {
             dead: None,
             stroke: s,
+            second: false,
         };
         Keyboard::new(
             [
@@ -174,11 +239,20 @@ mod tests {
                     Typed {
                         dead: Some(stroke(0x1A, false, false)),
                         stroke: stroke(0x1E, false, false),
+                        second: false,
+                    },
+                ),
+                (
+                    'α',
+                    Typed {
+                        second: true,
+                        ..direct(stroke(0x1E, false, false))
                     },
                 ),
             ]
             .into_iter()
             .collect(),
+            true,
         )
     }
 
@@ -224,6 +298,28 @@ mod tests {
     }
 
     #[test]
+    fn a_letter_whose_capital_is_on_another_key_has_two_keys() {
+        let key = |scancode, shift| Typed {
+            dead: None,
+            stroke: Stroke {
+                scancode,
+                shift,
+                alt: false,
+            },
+            second: false,
+        };
+        // Turkish: dotless i on the I key, i two keys right of L
+        let typing = [('i', key(0x28, false)), ('I', key(0x17, true))];
+        let mut k = Keyboard::new(typing.into_iter().collect(), false);
+        let chars: Vec<String> = k.key_names().into_iter().map(|k| k.chars).collect();
+        assert_eq!(chars, ["i", "I"]);
+        let sent = run(&mut k, &[("Char0069", true), ("Char0069", false)]);
+        assert_eq!(sent, ["+Quote", "-Quote"]);
+        let sent = run(&mut k, &[("Char0049", true), ("Char0049", false)]);
+        assert_eq!(sent, ["+ShiftLeft", "+KeyI", "-KeyI", "-ShiftLeft"]);
+    }
+
+    #[test]
     fn a_shared_modifier_goes_up_after_the_last_key() {
         for released in [["Char002F", "Char0022"], ["Char0022", "Char002F"]] {
             let mut k = keyboard();
@@ -261,6 +357,30 @@ mod tests {
     fn a_dead_stroke_is_tapped_first() {
         let sent = run(&mut keyboard(), &[("Char00E2", true), ("Char00E2", false)]);
         assert_eq!(sent, ["+BracketLeft", "-BracketLeft", "+KeyA", "-KeyA"]);
+    }
+
+    #[test]
+    fn a_character_of_the_other_layout_switches_to_it_and_back() {
+        let mut k = keyboard();
+        let tap = |k: &mut _, name| run(k, &[(name, true), (name, false)]);
+        let switch = ["+AltLeft", "+ShiftLeft", "-ShiftLeft", "-AltLeft"];
+        let key = ["+KeyA", "-KeyA"];
+        assert_eq!(tap(&mut k, "Char03B1"), [&switch[..], &key].concat());
+        assert_eq!(tap(&mut k, "Char03B1"), key, "it is on already");
+        assert_eq!(tap(&mut k, "Char0041"), [&switch[..], &key].concat());
+        // the user's own Alternate + Shift switches as well
+        run(&mut k, &[("ShiftLeft", true), ("AltLeft", true)]);
+        run(&mut k, &[("AltLeft", false), ("ShiftLeft", false)]);
+        assert_eq!(tap(&mut k, "Char03B1"), key);
+        k.reset();
+        assert_eq!(tap(&mut k, "Char0041"), key);
+        // a held Shift is let go for the switch and comes back
+        run(&mut k, &[("ShiftLeft", true)]);
+        let sent = run(&mut k, &[("Char03B1", true)]);
+        assert_eq!(
+            sent,
+            [&["-ShiftLeft"], &switch[..], &["+ShiftLeft", "+KeyA"]].concat()
+        );
     }
 
     #[test]

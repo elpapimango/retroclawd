@@ -72,11 +72,13 @@ def patched_set(code, syms, work):
     return out
 
 
-def run_ours(game, frames, work):
+def run_ours(game, frames, work, aes=False):
     dump = work / "ours"
     dump.mkdir(exist_ok=True)
     env = dict(os.environ, RC_NEOGEO_ZIP=str(SYSTEM / "fbneo" / "neogeo.zip"), RC_GAME=str(game), RC_FRAMES=str(frames), RC_STEPS="1000000000",
                RC_DUMP_WORK=str(dump / "work.bin"))
+    if aes:
+        env.update(RC_AES="1", RC_BIOS_NAME="uni-bios_4_0.rom")
     r = subprocess.run(["cargo", "test", "-q", "--release", "-p", "neogeo", "--test", "bios", "--", "--ignored",
                         "--nocapture", "first_fetches"], cwd=REPO, env=env, capture_output=True, text=True)
     if r.returncode != 0:
@@ -84,7 +86,7 @@ def run_ours(game, frames, work):
     return (dump / "work.bin").read_bytes()
 
 
-def run_reference(game, frames, work):
+def run_reference(game, frames, work, aes=False):
     system = work / "system"
     (system / "fbneo" / "patched").mkdir(parents=True, exist_ok=True)
     shutil.copyfile(SYSTEM / "fbneo" / "neogeo.zip", system / "fbneo" / "neogeo.zip")
@@ -93,6 +95,8 @@ def run_reference(game, frames, work):
     cmd = [sys.executable, "-I", str(RUNNER), str(CORES / "fbneo_libretro.dll"), str(SETS / "cyberlip.zip"),
            "--frames", str(frames), "--system-dir", str(system), "--option", "fbneo-allow-patched-romsets=enabled",
            "--out-ram", str(ram)]
+    if aes:
+        cmd += ["--option", "fbneo-neogeo-mode=UNIBIOS", "--option", "fbneo-dipswitch-cyberlip-Unibios_mode=AES"]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
     if r.returncode != 0 or not ram.exists():
         sys.exit(r.stdout[-2000:] + r.stderr[-2000:])
@@ -151,13 +155,14 @@ def main():
     ap.add_argument("--frames", type=int, default=600)
     ap.add_argument("--work", default=str(REPO / "target" / "neogeo-probe"))
     ap.add_argument("--mame", help="mame.exe: add MAME as a third column")
+    ap.add_argument("--aes", action="store_true", help="the console: ours as snk-neo-geo, the reference with the Universe BIOS in AES mode")
     args = ap.parse_args()
     work = Path(args.work)
     work.mkdir(parents=True, exist_ok=True)
     code, syms = assemble(HERE / args.source, work)
     game = patched_set(code, syms, work)
-    ours = words(run_ours(game, args.frames, work), False)
-    ref_raw = run_reference(game, args.frames, work)
+    ours = words(run_ours(game, args.frames, work, args.aes), False)
+    ref_raw = run_reference(game, args.frames, work, args.aes)
     # the core's RAM is little-endian words: the done mark $AAAA reads the same either way, so pick by the counters
     ref = words(ref_raw, True)
     if ref[1] > 0x1000 and words(ref_raw, False)[1] < 0x1000:

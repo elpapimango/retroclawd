@@ -219,7 +219,10 @@ impl Ppu {
         let addr = addr & 0x3FFF;
         cart.ppu_bus(addr, self.dots);
         match addr {
-            0..=0x1FFF => cart.chr_read(addr),
+            0..=0x1FFF => match cart.chr_in_vram(addr) {
+                Some(o) => self.vram[o],
+                None => cart.chr_read(addr),
+            },
             0x2000..=0x3EFF => cart.nt_read(addr, &self.vram),
             _ => self.palette[Self::palette_index(addr)],
         }
@@ -229,7 +232,10 @@ impl Ppu {
         let addr = addr & 0x3FFF;
         cart.ppu_bus(addr, self.dots);
         match addr {
-            0..=0x1FFF => cart.chr_write(addr, v),
+            0..=0x1FFF => match cart.chr_in_vram(addr) {
+                Some(o) => self.vram[o] = v,
+                None => cart.chr_write(addr, v),
+            },
             0x2000..=0x3EFF => {
                 cart.nt_write(addr, v, &mut self.vram);
             }

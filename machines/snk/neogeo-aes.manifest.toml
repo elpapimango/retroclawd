@@ -1,0 +1,55 @@
+machine = "snk-neo-geo"
+# The home console (AES); the arcade board is neogeo.manifest.toml, which says where the files go. `--firmware auto` takes the system set of
+# RomM, which has the console's own BIOS (neo-epo.bin); the set in snk/roms has none, and the console then runs the Universe BIOS.
+
+[reference]
+emulator = "finalburn-neo"
+version = "v1.0.0.03 GIT2b0c1c0 (libretro core), Neo-Geo mode AES_EUR, or UNIBIOS in AES mode"
+command = "machines/snk/scenarios/capture_neogeo_goldens.py"
+
+# The console BIOS: its logo, then the game's introduction (no coins, no attract cycle).
+[[scenario]]
+id = "S1-logo-200"
+kind = "screen"
+frames = 200
+files = { rom = "snk/software/sets/cyberlip.zip" }
+args = ["--firmware", "auto"]
+golden = "neogeo/aes-S1-logo-200.png"
+golden_sha256 = "2defac168329a168496f806c18554e3a10da5f186f5dc7759e87b1114f252a01"
+compare = { mode = "similarity", max_mad = 0.5, crop = [0.025, 0.0, 0.975, 1.0], golden_crop = [0.0, 0.0, 1.0, 1.0], reason = "another emulator's colour levels" }
+
+[[scenario]]
+id = "S1-intro-1000"
+kind = "screen"
+frames = 1000
+files = { rom = "snk/software/sets/cyberlip.zip" }
+args = ["--firmware", "auto"]
+golden = "neogeo/aes-S1-intro-1000.png"
+golden_sha256 = "b253c11d0c1954be6e2a220df524b0b8e6038808aabee329c77e38dad56b56cb"
+compare = { mode = "similarity", max_mad = 0.5, crop = [0.025, 0.0, 0.975, 1.0], golden_crop = [0.0, 0.0, 1.0, 1.0], reason = "another emulator's colour levels" }
+
+# The Universe BIOS as a console.
+[[scenario]]
+id = "S1-cyberlip-1000"
+kind = "screen"
+frames = 1000
+files = { rom = "snk/software/sets/cyberlip.zip", rom-bios = "snk/roms/neogeo.zip#*" }
+golden = "neogeo/aes-S1-cyberlip-1000.png"
+golden_sha256 = "b7f57c3ff852a838916c2ea8a069a51e53021d9a580705c0765b341198277584"
+compare = { mode = "similarity", max_mad = 1.6, crop = [0.025, 0.0, 0.975, 1.0], golden_crop = [0.0, 0.0, 1.0, 1.0], reason = "another emulator's frame timing and colour levels" }
+
+[[scenario]]
+id = "S1-cyberlip-1600"
+kind = "screen"
+frames = 1600
+files = { rom = "snk/software/sets/cyberlip.zip", rom-bios = "snk/roms/neogeo.zip#*" }
+golden = "neogeo/aes-S1-cyberlip-1600.png"
+golden_sha256 = "f189d237f006bb7664db4bc20e030d93be75a765f0c61f370deb85fb406a2cb6"
+compare = { mode = "similarity", max_mad = 0.6, crop = [0.025, 0.0, 0.975, 1.0], golden_crop = [0.0, 0.0, 1.0, 1.0], reason = "another emulator's frame timing and colour levels" }
+
+[[scenario]]
+id = "S5"
+kind = "state"
+frames = 1000
+more_frames = 60
+files = { rom = "snk/software/sets/cyberlip.zip", rom-bios = "snk/roms/neogeo.zip#*" }

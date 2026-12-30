@@ -190,12 +190,10 @@ pub struct CpcBus {
     lower_rom: Vec<u8>,
     basic_rom: Vec<u8>,
     amsdos_rom: Option<Vec<u8>>,
-    /// GX4000's mandatory cartridge image (and, for Cpc464Plus/
-    /// Cpc6128Plus, an optional attached cartridge -- not wired to any
-    /// attach path yet, so always empty for those two models this
-    /// session), sliced into `ROM_SIZE`-byte banks. Empty for every
-    /// classic model, which always uses `lower_rom`/`basic_rom`/
-    /// `amsdos_rom` instead.
+    /// The cartridge image of a GX4000 (mandatory) or of a 464 Plus or 6128
+    /// Plus built with one (`Cpc::with_cartridge`), sliced into `ROM_SIZE`-byte
+    /// banks. Empty for every other machine, which uses `lower_rom`/
+    /// `basic_rom`/`amsdos_rom` instead.
     cartridge_banks: Vec<Vec<u8>>,
     /// Standard Memory Expansion ROM slots 1-6/8-15 (slot 0 is always
     /// BASIC, slot 7 is always AMSDOS on FDC-equipped models -- neither
@@ -348,11 +346,10 @@ impl CpcBus {
         }
     }
 
-    /// `image`: the classic-shaped combined firmware ROM for every model
-    /// with `Model::has_internal_rom()`, or (GX4000 only) the mandatory
-    /// cartridge image, already size-validated by `Cpc::new`.
-    fn new(image: Vec<u8>, model: Model) -> Self {
-        let (lower_rom, basic_rom, amsdos_rom, cartridge_banks) = if model.has_internal_rom() {
+    /// `image`: the classic-shaped combined firmware ROM, or with `cartridge`
+    /// a cartridge's pages, already size-validated by `Cpc`'s constructors.
+    fn new(image: Vec<u8>, model: Model, cartridge: bool) -> Self {
+        let (lower_rom, basic_rom, amsdos_rom, cartridge_banks) = if !cartridge {
             let lower = image[..ROM_SIZE].to_vec();
             let basic = image[ROM_SIZE..ROM_SIZE * 2].to_vec();
             let amsdos = model
@@ -360,8 +357,7 @@ impl CpcBus {
                 .then(|| image[ROM_SIZE * 2..ROM_SIZE * 3].to_vec());
             (lower, basic, amsdos, Vec::new())
         } else {
-            // GX4000: no internal firmware at all -- the image itself is
-            // the mandatory cartridge, sliced into ROM_SIZE-byte banks.
+            // No internal firmware: all of it is in the cartridge.
             let banks: Vec<Vec<u8>> = image.chunks(ROM_SIZE).map(<[u8]>::to_vec).collect();
             (Vec::new(), Vec::new(), None, banks)
         };
@@ -860,6 +856,14 @@ impl CpcBus {
         if self.cartridge_banks.is_empty() {
             return self.selected_upper_rom()[offset];
         }
+        // A ROM board on the expansion port of a 464 Plus or 6128 Plus.
+        if let Some(rom) = self
+            .expansion_roms
+            .get(usize::from(self.upper_rom_select))
+            .and_then(Option::as_deref)
+        {
+            return rom[offset];
+        }
         // The classic numbers: the ASIC shows cartridge page 3 (AMSDOS) as
         // ROM 7 and page 1 (BASIC) as every other one (CPCWiki, "ASIC" and
         // "Dump of CPC Plus Cartridge").
@@ -939,7 +943,9 @@ impl CpcBus {
         match window {
             0 if !self.gate_array.lower_rom_disabled() => "ROM lower".to_string(),
             3 if self.upper_rom_visible() => {
-                if self.upper_rom_select == 7 && self.amsdos_rom.is_some() {
+                if !self.cartridge_banks.is_empty() {
+                    format!("ROM upper[{}]=cartridge", self.upper_rom_select)
+                } else if self.upper_rom_select == 7 && self.amsdos_rom.is_some() {
                     "ROM upper[7]=AMSDOS".to_string()
                 } else {
                     format!("ROM upper[{}]=BASIC", self.upper_rom_select)
@@ -1684,7 +1690,8 @@ impl CpcBus {
             ram_bytes: self.ram.len(),
             rom_bytes: self.lower_rom.len()
                 + self.basic_rom.len()
-                + self.amsdos_rom.as_ref().map_or(0, Vec::len),
+                + self.amsdos_rom.as_ref().map_or(0, Vec::len)
+                + self.cartridge_banks.len() * ROM_SIZE,
             map_0000: self.window_source_label(0),
             map_4000: self.window_source_label(1),
             map_8000: self.window_source_label(2),
@@ -2028,35 +2035,48 @@ impl Cpc {
     /// `ROM_SIZE` bytes from 1 to `MAX_CARTRIDGE_BANKS` banks -- real
     /// GX4000 games come in 128K and 512K cartridges.
     pub fn new(rom: Vec<u8>, model: Model) -> Result<Self, String> {
-        if model.has_internal_rom() {
-            let expected = model.rom_image_size();
-            if rom.len() != expected {
-                return Err(format!(
-                    "{} ROM image must be {expected} bytes, got {}",
-                    model.name(),
-                    rom.len()
-                ));
-            }
-        } else {
-            let max = ROM_SIZE * MAX_CARTRIDGE_BANKS;
-            if rom.is_empty() || !rom.len().is_multiple_of(ROM_SIZE) || rom.len() > max {
-                return Err(format!(
-                    "{} cartridge image must be a multiple of {ROM_SIZE} bytes, 1-{MAX_CARTRIDGE_BANKS} banks (up to {max} bytes), got {}",
-                    model.name(),
-                    rom.len()
-                ));
-            }
+        if !model.has_internal_rom() {
+            return Self::with_cartridge(rom, model);
         }
-        let bus = CpcBus::new(rom, model);
+        let expected = model.rom_image_size();
+        if rom.len() != expected {
+            return Err(format!(
+                "{} ROM image must be {expected} bytes, got {}",
+                model.name(),
+                rom.len()
+            ));
+        }
+        Ok(Self::with_bus(CpcBus::new(rom, model, false)))
+    }
+
+    /// Builds a Plus or GX4000 that boots from the cartridge `image`: any multiple of `ROM_SIZE` bytes, from 1 to
+    /// `MAX_CARTRIDGE_BANKS` pages. The real machines have no other firmware: the 464 Plus and 6128 Plus came with a
+    /// system cartridge (OS, BASIC, AMSDOS and Burnin' Rubber) in the slot.
+    pub fn with_cartridge(image: Vec<u8>, model: Model) -> Result<Self, String> {
+        if !model.has_asic() {
+            return Err(format!("{} has no cartridge slot", model.name()));
+        }
+        let max = ROM_SIZE * MAX_CARTRIDGE_BANKS;
+        if image.is_empty() || !image.len().is_multiple_of(ROM_SIZE) || image.len() > max {
+            return Err(format!(
+                "{} cartridge image must be a multiple of {ROM_SIZE} bytes, 1-{MAX_CARTRIDGE_BANKS} banks (up to {max} bytes), got {}",
+                model.name(),
+                image.len()
+            ));
+        }
+        Ok(Self::with_bus(CpcBus::new(image, model, true)))
+    }
+
+    fn with_bus(bus: CpcBus) -> Self {
         let raster = crate::raster::FrameBuilder::new(bus.video_state());
-        Ok(Self {
+        Self {
             cpu: z80::Cpu::default(),
             bus,
             audio_cycle_accumulator: 0.0,
             ay_cycle_debt: 0,
             audio_buffer: Vec::new(),
             raster,
-        })
+        }
     }
 
     /// Restarts the picture trace from the live Gate Array/ASIC state --
@@ -4214,6 +4234,26 @@ pub(crate) mod tests {
         small.bus.write_io(0xDF00, 0x8A);
         assert_eq!(small.bus.peek(0xC000), 2, "a small cartridge repeats");
     }
+    /// A 464 Plus and a 6128 Plus map their cartridge as a GX4000 does, plus a ROM board; the classic models have no slot.
+    #[test]
+    fn plus_machines_boot_from_a_cartridge() {
+        let image = || {
+            (0..8u8)
+                .flat_map(|bank| vec![bank; ROM_SIZE])
+                .collect::<Vec<u8>>()
+        };
+        for model in [Model::Cpc464Plus, Model::Cpc6128Plus] {
+            let mut cpc = Cpc::with_cartridge(image(), model).unwrap();
+            assert_eq!(cpc.bus.peek(0x0000), 0);
+            cpc.load_expansion_rom(4, vec![0xAA; ROM_SIZE]).unwrap();
+            for (select, byte) in [(0, 1), (7, 3), (0x85, 5), (4, 0xAA)] {
+                cpc.bus.write_io(0xDF00, select);
+                assert_eq!(cpc.bus.peek(0xC000), byte, "ROM {select:#x}");
+            }
+        }
+        assert!(Cpc::with_cartridge(image(), Model::Cpc6128).is_err());
+    }
+
     /// Merged (every check kept): `gx4000_boots_from_cartridge_bank_zero_by_default`, `gx4000_upper_rom_select_picks_a_cartridge_bank`.
     #[test]
     fn gx4000_cartridge_banks() {
@@ -4852,7 +4892,7 @@ mod write_log_tests {
 
     #[test]
     fn a_gate_array_write_is_logged() {
-        let mut bus = CpcBus::new(vec![0; 0xC000], Model::Cpc6128);
+        let mut bus = CpcBus::new(vec![0; 0xC000], Model::Cpc6128, false);
         bus.write_log
             .enable(&LOG_CHIPS, &["gate-array".to_string()])
             .unwrap();

@@ -1,0 +1,72 @@
+machine = "atari-lynx"
+# The games are the owner's dumps and the goldens are the reference's pictures: neither is committed, the script below makes both.
+
+[reference]
+emulator = "Gearlynx"
+version = "libretro core, SHA-1 9f2b4626f32e24528b89a3af6b161c87de8c80f6"
+command = "machines/atari/scenarios/consoles/prepare.py (also puts the games and the tone cartridge in machines/atari/software/consoles/)"
+
+[files]
+rom-bios = "atari/software/consoles/lynxboot.img"
+
+[[scenario]]
+id = "S1-shanghai"
+kind = "screen"
+frames = 300
+files = { rom = "atari/software/consoles/shanghai.lyx" }
+golden = "atari-lynx/S1-shanghai.png"
+golden_sha256 = "6debd89a8baf92dccdabfc22afb01f691caf6c7de6cadcc6822b658dd7076b02"
+compare = { mode = "similarity", max_mad = 0.7, reason = "a screen that stands still, the same pens and colour steps" }
+
+[[scenario]]
+id = "S1-chips"
+kind = "screen"
+frames = 300
+files = { rom = "atari/software/consoles/chips.lyx" }
+golden = "atari-lynx/S1-chips.png"
+golden_sha256 = "2b73b3c8a64e640017434d30662d964eaced52fada016d83e0a4ab89bba0a695"
+compare = { mode = "similarity", max_mad = 1.4, reason = "a screen that stands still, the same pens and colour steps" }
+
+[[scenario]]
+id = "S1-xybots"
+kind = "screen"
+frames = 300
+files = { rom = "atari/software/consoles/xybots.lyx" }
+golden = "atari-lynx/S1-xybots.png"
+golden_sha256 = "3a26ad88e03d41e90f7ca801bc5f8ea9184fe21e33c036be986e4411e26c6735"
+compare = { mode = "similarity", max_mad = 0.7, reason = "a screen that stands still, the same pens and colour steps" }
+
+# A leaves the title for the choice of a puzzle.
+[[scenario]]
+id = "S2-shanghai"
+kind = "screen"
+frames = 1500
+files = { rom = "atari/software/consoles/shanghai.lyx" }
+actions = ["900:key_down=A", "915:key_up=A"]
+golden = "atari-lynx/S2-shanghai.png"
+golden_sha256 = "0d6545735e51fdccd1b203e203329c0b097c9c880ffe4c1b6dc522c1969fb8c2"
+compare = { mode = "similarity", max_mad = 0.6, reason = "a screen that stands still, the same pens and colour steps" }
+
+# The title music's C4, as Gearlynx plays it (there is no tone cartridge: the Lynx only starts encrypted loaders).
+[[scenario]]
+id = "S4"
+kind = "audio"
+frames = 620
+files = { rom = "atari/software/consoles/shanghai.lyx" }
+audio = { from_s = 9.35, to_s = 9.55, tone_hz = 262.0, tone_tolerance_pct = 0.5, min_amplitude = 0.02 }
+
+[[scenario]]
+id = "S5"
+kind = "state"
+frames = 600
+more_frames = 100
+files = { rom = "atari/software/consoles/shanghai.lyx" }
+
+# 105 lines of 159 microseconds at 16 MHz; before the game sets the timers a frame is 1/30 s.
+[[scenario]]
+id = "S6"
+kind = "timing"
+frames = 300
+files = { rom = "atari/software/consoles/shanghai.lyx" }
+cycles_per_frame = 267120
+cycles_tolerance = 4000

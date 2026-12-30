@@ -42,7 +42,7 @@ Layout (every directory is a workspace member crate or holds them):
 | `machines/amstrad` | CPC464/664/6128, CPC+ / GX4000, `.cpr` cartridges, SNA snapshots, i8255 |
 | `machines/commodore` | VIC-20/VIC-I; C64, C128, 1541/1570/1571/1581, VIC-II, SID, CIAs, VIA, WD1770, VDC, CBM disk formats |
 | `machines/atari` | Atari ST/STF/STFM/Mega ST/STE (`atari-st`) and the 8-bit Atari 800/XL/XE/130XE (`atari-8bit`) |
-| `machines/snk` | SNK Neo Geo (`neogeo`): the ids `snk-neo-geo` (console) and `snk-neo-geo-mvs` (arcade, the one `rcda` has) run the same MVS board |
+| `machines/snk` | SNK Neo Geo (`neogeo`): `snk-neo-geo` is the home console (AES, since 2026-12-29: fact N60, manifest `neogeo-aes`), `snk-neo-geo-mvs` the arcade board (the one `rcda` has) |
 | `machines/sega` | Sega Mega Drive / Genesis, Mega-CD, 32X, Master System and Game Gear (`sms-vdp`, `sms`, `sms-adapter`) |
 | `machines/sharp` | Sharp X68000 and X68030 (`x68000`), its chips and floppy formats |
 | `machines/nec` | NEC PC Engine / TurboGrafx-16 (HuCards): `huc6270`, `huc6260`, `huc6280-psg`, `pce-card`, `pcengine`; the HuC6280 core is `shared/crates/core/huc6280` |
@@ -174,7 +174,7 @@ Manifest `machines/snk/neogeo.manifest.toml`: 5 pass, no gap.
 fast/accurate execution. Shared NMOS 6502 and `pia-6520` are reused; ANTIC,
 GTIA and POKEY live in the Atari Family. No Host machine-specific code or ABI
 change is needed. Explicit Altirra replacements boot and execute BASIC;
-original Atari firmware has not been verified.
+original Atari firmware is compared too since 2026-12-29 (`machines/atari/scenarios/original_os.py`: 78 cases equal the Atari800 core).
 
 Per-profile manifests cover reference boot, raw/XEX/ATR/XFD/CAR execution,
 tone pitch, State and raster timing. Native OS tests also prove D2 writes
@@ -186,7 +186,7 @@ on XL/XE. Since 2026-11-30 typed input (S2) and a cassette boot (S3-cas) are com
 (`rctools/scripts/capture_atari8bit_libretro.py`; the standalone 7.2.1 takes no printable keys) and S7 is judged by Acid800's own
 verdict lines (`machines/atari/scenarios/acid800_verdict.py`; the reference fails 31 tests itself); S4 is compared with the core by pitch and duty cycle
 (its level is its own output scale). Manifests 58/0/2 each, the gaps being fast mode's S7 (instruction batching). Every other golden is reproducible with
-`rctools/scripts/capture_atari8bit_goldens.py` (2026-10-30); original Atari firmware and general games are not proven.
+`rctools/scripts/capture_atari8bit_goldens.py` (2026-10-30); general games are not proven.
 Read the Family intakes and
 `machines/atari/docs/atari800-gaps.md` before extending it. C16/Plus4 stay parked.
 
@@ -194,7 +194,8 @@ Read the Family intakes and
 
 Machine ids `atari-5200` (a profile of the 8-bit adapter), `atari-2600`, `atari-7800`, `atari-lynx` (`atari-console-adapter`).
 Crates: `chips/{tia,riot-6532,maria,mikey,suzy,cpu-65sc02}`, `machines/atari-{2600,7800,lynx}`. The Lynx needs its boot ROM
-(`rom_bios`, `--firmware auto`). Decisions and open differences: `docs/decisions/atari-consoles.md`.
+(`rom_bios`, `--firmware auto`). Manifests `machines/atari/atari-{5200,2600,7800,lynx}.manifest.toml` (media and goldens: `machines/atari/scenarios/consoles/prepare.py`),
+sound against the reference cores with `sound.py` there (2026-12-29). Decisions and open differences: `docs/decisions/atari-consoles.md`.
 
 ## Atari ST (slice 1, 2026-10-20)
 ## Atari ST (Phase 1 done: slices 1-6, 2026-10-21)

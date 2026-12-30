@@ -142,6 +142,7 @@ struct StateResponse {
     bitmap_defaults: Option<adapter_api::BitmapExplorerDefaults>,
     port_breakpoints: Vec<adapter_api::PortWatchSpec>,
     last_port_hit: Option<adapter_api::PortHitInfo>,
+    last_memory_hit: Option<crate::debugger::MemoryHit>,
     source_line: Option<String>,
 }
 
@@ -191,6 +192,7 @@ impl From<DebuggerStateSnapshot> for StateResponse {
             bitmap_defaults: state.bitmap_defaults,
             port_breakpoints: state.port_breakpoints,
             last_port_hit: state.last_port_hit,
+            last_memory_hit: state.last_memory_hit,
             source_line: state.source_line,
         }
     }

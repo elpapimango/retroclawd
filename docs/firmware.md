@@ -183,6 +183,13 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | atari-st, atari-mega-st | rom | etos192no.img | country=no | preferred | 196608 | `fb9cb597b8e96c05799aaca1dde22fb34ef7b749` | `059b0f02838833d97e09778978f96938da9c00a43a2e5dcd6e4fe0ac9772fed1` | accepted | - |
 | atari-st, atari-mega-st | rom | etos192nl.img | country=nl | preferred | 196608 | `4a6e7a317af741a0d660faeccbd07b86d42c6f66` | `d6e04f2f7c1968bad1a82eef04e092b97af42e8238af075cd8e10fbbc7418830` | accepted | - |
 | atari-st, atari-mega-st | rom | etos192ca.img | country=ca | preferred | 196608 | `d84a22cf6b872885e72bbb836e242afdc3a7eba1` | `c4fec6f77c0d17056a1f4ea0948a970143085a76a3fd3570dae5a79decb24b38` | accepted | - |
+| atari-st, atari-mega-st | rom | 04e92efc4920d7009c52389b7fa19ddd24f8a81b.bin | country=cz | preferred | 196608 | `04e92efc4920d7009c52389b7fa19ddd24f8a81b` | `10447957ba263e6c9c14951d093de77c510a3c0115cbf1a8618c6dab47fdf68e` | tested | - |
+| atari-st, atari-mega-st | rom | 41b58a9dab1b0b461f60ad9136995df34f0423ca.bin | country=gr | preferred | 196608 | `41b58a9dab1b0b461f60ad9136995df34f0423ca` | `705a2f46932adb8c834cc436c108f20f7610ed1127d3ca4c4bd36eac47cae9a6` | tested | - |
+| atari-st, atari-mega-st | rom | f3bd671a14be3ca3e96cd6b9983cdad11c1649c8.bin | country=hu | preferred | 196608 | `f3bd671a14be3ca3e96cd6b9983cdad11c1649c8` | `3ef29068faa75f4a45bd7d27b6dcf943a52479bc73cf0ba1e72a1bf9418563f9` | tested | - |
+| atari-st, atari-mega-st | rom | 940d848f9ed829b43663aa1fbbe71edccb1e9cdb.bin | country=pl | preferred | 196608 | `940d848f9ed829b43663aa1fbbe71edccb1e9cdb` | `3f3e6f4da83618c3a9e7be43ce36ee971cee409e6a904bea442a65f574437987` | tested | - |
+| atari-st, atari-mega-st | rom | 14fdca1005bd96bc83b11f7baf82ce04ed5b5b8c.bin | country=ro | preferred | 196608 | `14fdca1005bd96bc83b11f7baf82ce04ed5b5b8c` | `894f596139ebd410c752aa565226a41a7d5851bb50efa4921112f1c4687bdfb3` | tested | - |
+| atari-st, atari-mega-st | rom | 1b40667a7e28f14146a7069d39cfc3760de4f8ac.bin | country=ru | preferred | 196608 | `1b40667a7e28f14146a7069d39cfc3760de4f8ac` | `6e367746a6e8ca5f44b747de3fa844156827035068450122166eb1112ca989b3` | tested | - |
+| atari-st, atari-mega-st | rom | 0fa6bafd47272f34cdd976e9911e7f03853ede4a.bin | country=tr | preferred | 196608 | `0fa6bafd47272f34cdd976e9911e7f03853ede4a` | `3ff3a3c4a14ab9fe7946d7be1e30cf23ec7f74e16f31adc9d63d2bc1dcc859a0` | tested | - |
 | atari-ste | rom | 2e0a0160d14e5340913b330aa7fe817adcf62365.bin | country=us | preferred | 262144 | `2e0a0160d14e5340913b330aa7fe817adcf62365` | `f1fe68360db345551231791edc6a7769e825edadf3632f59b10f3b2100ed75b3` | tested | - |
 | atari-ste | rom | b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72.bin | country=uk | preferred | 262144 | `b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72` | `3bfdc561eb193a8f65aa772169aa2aca241015a2bad9388a2fea3326b1b0aeb0` | tested | - |
 | atari-ste | rom | etos256de.img | country=de | preferred | 262144 | `d513f9fe9e0012023f6721cf41218b092d8fa67d` | `93d4ba5a322afb059b622d07bb5f3c572ab79f2127a5a53a62fe9cc4a045f3e8` | accepted | - |
@@ -195,6 +202,13 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | atari-ste | rom | etos256no.img | country=no | preferred | 262144 | `761881dbcc0c308259add4faf4509d8999a6929a` | `0d629d17699e5f3eda99ad28197bf72b9f05e25f61f963876e5508d3b2e87341` | accepted | - |
 | atari-ste | rom | etos256nl.img | country=nl | preferred | 262144 | `404fb67e66b74028e13891b58d1bfe287e500b41` | `d7102dd44338778c2989f32a6ff4d6f268fb13e0a260a5cbc333d132758ee3c4` | accepted | - |
 | atari-ste | rom | etos256ca.img | country=ca | preferred | 262144 | `e4c2b6d15125beaf6f18097f215f7e0873f5c18c` | `69d5a2a8cd518f9a5574a703bdfe6299f4c70fa4e5f8a531f0f2825a36ff2f5e` | accepted | - |
+| atari-ste | rom | 2884ab2c264be493f32b870c94621af5f08b1e4c.bin | country=cz | preferred | 262144 | `2884ab2c264be493f32b870c94621af5f08b1e4c` | `3e9bd40f72b8959e623959e1c3ab2647b6b9d756175a86beb6ed52429dbe0584` | tested | - |
+| atari-ste | rom | c52d0326401753e2cead40c47b1f43b6e289fff7.bin | country=gr | preferred | 262144 | `c52d0326401753e2cead40c47b1f43b6e289fff7` | `c3310c93a58be4208621ce8766685bdfb38b0a99d937578c15712a5e2fbb1c3d` | tested | - |
+| atari-ste | rom | 7ba57e589e2925ac3bfcf87625b5cfd11ce6eff1.bin | country=hu | preferred | 262144 | `7ba57e589e2925ac3bfcf87625b5cfd11ce6eff1` | `108c4c5b1cab0142b1695ab828a4aabcc7ec05bd47f01ce23f4bc019b4add4a8` | tested | - |
+| atari-ste | rom | c702bf94806f6a9a5376923d3ccbe01ec50a7378.bin | country=pl | preferred | 262144 | `c702bf94806f6a9a5376923d3ccbe01ec50a7378` | `0e9ee1291a866a27d101e0b9d0923d1a60b591a73612d3a5527ca353b8964575` | tested | - |
+| atari-ste | rom | 0c3fab3442463b5b05d97e00427bd808e6572587.bin | country=ro | preferred | 262144 | `0c3fab3442463b5b05d97e00427bd808e6572587` | `d1d1dcf46f6b7a8d46aab7ff9169026f34e9b91a50abc1829613c8390cda3cd4` | tested | - |
+| atari-ste | rom | e139d017daeb73c7f55b49c69c62b9a556d487da.bin | country=ru | preferred | 262144 | `e139d017daeb73c7f55b49c69c62b9a556d487da` | `3d9fc459ff80afccff3804959af8ef2e4291d91bacfe110ec9969dd455e43f3c` | tested | - |
+| atari-ste | rom | 484d5622da0c1707951226a7440ba675e8137d5b.bin | country=tr | preferred | 262144 | `484d5622da0c1707951226a7440ba675e8137d5b` | `f5d980d8d6a2b80dcf23fc17d3ec2554980a7cf0cf63b57f55f9d927b4669d5f` | tested | - |
 
 ## sega
 
@@ -270,7 +284,7 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 
 ## Not yet in RetroBIOS
 
-78 of the 129 distinct files are not in the [RetroBIOS](https://github.com/Abdess/retrobios) collection by hash: candidates to submit (`bios/Manufacturer/Console/filename`, see its CONTRIBUTING.md). EmuTOS and the Altirra OS/BASIC replacements are free software.
+92 of the 143 distinct files are not in the [RetroBIOS](https://github.com/Abdess/retrobios) collection by hash: candidates to submit (`bios/Manufacturer/Console/filename`, see its CONTRIBUTING.md). EmuTOS and the Altirra OS/BASIC replacements are free software.
 
 | file | machines | status | size | SHA-1 |
 |---|---|---|---|---|

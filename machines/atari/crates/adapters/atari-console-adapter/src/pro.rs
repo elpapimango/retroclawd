@@ -7,7 +7,7 @@ use adapter_api::{
     MachineCapability, MachineMetadata, MachineProfile, MediaKind, NamedValue,
     REQUIRED_MACHINE_DEBUG_CAPABILITIES,
 };
-use atari_7800::{Atari7800, Controls, is_7800};
+use atari_7800::{Atari7800, Controls, header, is_7800};
 use machine::Machine;
 
 pub(crate) const ID: &str = "atari-7800";
@@ -59,8 +59,8 @@ pub(crate) fn profile() -> MachineProfile {
             ),
             text_option(
                 "tv",
-                &["auto", "ntsc", "pal"],
-                "Television; auto reads the .a78 header, else NTSC",
+                &["auto", "auto-pal", "ntsc", "pal"],
+                "Television; auto reads the .a78 header, else NTSC; auto-pal: else PAL, the default for --region pal and a file named (Europe)",
             ),
             text_option(
                 "pokey",
@@ -94,6 +94,8 @@ pub(crate) fn create(
     };
     let pal = match option("tv").as_deref() {
         None | Some("auto") => None,
+        Some("auto-pal") if header(&rom) => None,
+        Some("auto-pal") => Some(true),
         Some("ntsc") => Some(false),
         Some("pal") => Some(true),
         Some(other) => return Err(format!("unknown television {other:?}")),
@@ -106,7 +108,8 @@ pub(crate) fn create(
         Some(other) => return Err(format!("unknown pokey setting {other:?}")),
     };
     if !is_7800(&rom) && rom.len() <= 0x8000 {
-        let tv = option("tv");
+        // a 2600 cartridge shows its own standard
+        let tv = option("tv").filter(|tv| tv != "auto-pal");
         let vcs = Vcs::new(rom, |key| if key == "tv" { tv.clone() } else { None })?;
         return Ok(Box::new(Compatible(vcs)));
     }

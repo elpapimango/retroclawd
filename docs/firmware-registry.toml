@@ -1602,6 +1602,230 @@ machines = ["atari-ste"]
 size = 262144
 
 [[file]]
+family = "atari"
+option = "rom"
+label = "EmuTOS 1.4 192K (Czech keyboard)"
+region = "country=cz"
+role = "preferred"
+name = "04e92efc4920d7009c52389b7fa19ddd24f8a81b.bin"
+md5 = "f512d4851bcc10c21fde5812aeb0d191"
+sha1 = "04e92efc4920d7009c52389b7fa19ddd24f8a81b"
+sha256 = "10447957ba263e6c9c14951d093de77c510a3c0115cbf1a8618c6dab47fdf68e"
+crc32 = "069471d0"
+status = "tested"
+retrobios = ""
+machines = ["atari-st", "atari-mega-st"]
+size = 196608
+
+[[file]]
+family = "atari"
+option = "rom"
+label = "EmuTOS 1.4 192K (Greek keyboard)"
+region = "country=gr"
+role = "preferred"
+name = "41b58a9dab1b0b461f60ad9136995df34f0423ca.bin"
+md5 = "91764ce96d4bd6d8e8750eb5af11371b"
+sha1 = "41b58a9dab1b0b461f60ad9136995df34f0423ca"
+sha256 = "705a2f46932adb8c834cc436c108f20f7610ed1127d3ca4c4bd36eac47cae9a6"
+crc32 = "6ebebbdd"
+status = "tested"
+retrobios = ""
+machines = ["atari-st", "atari-mega-st"]
+size = 196608
+
+[[file]]
+family = "atari"
+option = "rom"
+label = "EmuTOS 1.4 192K (Hungarian keyboard)"
+region = "country=hu"
+role = "preferred"
+name = "f3bd671a14be3ca3e96cd6b9983cdad11c1649c8.bin"
+md5 = "9b4c90e7db96c15287454e36ebbe9d98"
+sha1 = "f3bd671a14be3ca3e96cd6b9983cdad11c1649c8"
+sha256 = "3ef29068faa75f4a45bd7d27b6dcf943a52479bc73cf0ba1e72a1bf9418563f9"
+crc32 = "5189e84c"
+status = "tested"
+retrobios = ""
+machines = ["atari-st", "atari-mega-st"]
+size = 196608
+
+[[file]]
+family = "atari"
+option = "rom"
+label = "EmuTOS 1.4 192K (Polish keyboard)"
+region = "country=pl"
+role = "preferred"
+name = "940d848f9ed829b43663aa1fbbe71edccb1e9cdb.bin"
+md5 = "dcd6dee0cfb210affadb57b670e64f4c"
+sha1 = "940d848f9ed829b43663aa1fbbe71edccb1e9cdb"
+sha256 = "3f3e6f4da83618c3a9e7be43ce36ee971cee409e6a904bea442a65f574437987"
+crc32 = "ba2ebcdc"
+status = "tested"
+retrobios = ""
+machines = ["atari-st", "atari-mega-st"]
+size = 196608
+
+[[file]]
+family = "atari"
+option = "rom"
+label = "EmuTOS 1.4 192K (Romanian keyboard)"
+region = "country=ro"
+role = "preferred"
+name = "14fdca1005bd96bc83b11f7baf82ce04ed5b5b8c.bin"
+md5 = "aab8af2e6dc829320d322d62d9e52c44"
+sha1 = "14fdca1005bd96bc83b11f7baf82ce04ed5b5b8c"
+sha256 = "894f596139ebd410c752aa565226a41a7d5851bb50efa4921112f1c4687bdfb3"
+crc32 = "acd1f206"
+status = "tested"
+retrobios = ""
+machines = ["atari-st", "atari-mega-st"]
+size = 196608
+
+[[file]]
+family = "atari"
+option = "rom"
+label = "EmuTOS 1.4 192K (Russian keyboard)"
+region = "country=ru"
+role = "preferred"
+name = "1b40667a7e28f14146a7069d39cfc3760de4f8ac.bin"
+md5 = "32730d6be10853c5a1cc838cbe04491e"
+sha1 = "1b40667a7e28f14146a7069d39cfc3760de4f8ac"
+sha256 = "6e367746a6e8ca5f44b747de3fa844156827035068450122166eb1112ca989b3"
+crc32 = "ab397189"
+status = "tested"
+retrobios = ""
+machines = ["atari-st", "atari-mega-st"]
+size = 196608
+
+[[file]]
+family = "atari"
+option = "rom"
+label = "EmuTOS 1.4 192K (Turkish keyboard)"
+region = "country=tr"
+role = "preferred"
+name = "0fa6bafd47272f34cdd976e9911e7f03853ede4a.bin"
+md5 = "fe85af7e37f22d08778541466fe72808"
+sha1 = "0fa6bafd47272f34cdd976e9911e7f03853ede4a"
+sha256 = "3ff3a3c4a14ab9fe7946d7be1e30cf23ec7f74e16f31adc9d63d2bc1dcc859a0"
+crc32 = "b7f48d8c"
+status = "tested"
+retrobios = ""
+machines = ["atari-st", "atari-mega-st"]
+size = 196608
+
+[[file]]
+family = "atari"
+option = "rom"
+label = "EmuTOS 1.4 256K (Czech keyboard)"
+region = "country=cz"
+role = "preferred"
+name = "2884ab2c264be493f32b870c94621af5f08b1e4c.bin"
+md5 = "c63441d3272ee23f73bf408f90f271b4"
+sha1 = "2884ab2c264be493f32b870c94621af5f08b1e4c"
+sha256 = "3e9bd40f72b8959e623959e1c3ab2647b6b9d756175a86beb6ed52429dbe0584"
+crc32 = "64f473cb"
+status = "tested"
+retrobios = ""
+machines = ["atari-ste"]
+size = 262144
+
+[[file]]
+family = "atari"
+option = "rom"
+label = "EmuTOS 1.4 256K (Greek keyboard)"
+region = "country=gr"
+role = "preferred"
+name = "c52d0326401753e2cead40c47b1f43b6e289fff7.bin"
+md5 = "1d2d88f418111baec3648d3d1ee59826"
+sha1 = "c52d0326401753e2cead40c47b1f43b6e289fff7"
+sha256 = "c3310c93a58be4208621ce8766685bdfb38b0a99d937578c15712a5e2fbb1c3d"
+crc32 = "137dcfdd"
+status = "tested"
+retrobios = ""
+machines = ["atari-ste"]
+size = 262144
+
+[[file]]
+family = "atari"
+option = "rom"
+label = "EmuTOS 1.4 256K (Hungarian keyboard)"
+region = "country=hu"
+role = "preferred"
+name = "7ba57e589e2925ac3bfcf87625b5cfd11ce6eff1.bin"
+md5 = "e5582f9802be5fdf64de92b4240a8e59"
+sha1 = "7ba57e589e2925ac3bfcf87625b5cfd11ce6eff1"
+sha256 = "108c4c5b1cab0142b1695ab828a4aabcc7ec05bd47f01ce23f4bc019b4add4a8"
+crc32 = "378b1736"
+status = "tested"
+retrobios = ""
+machines = ["atari-ste"]
+size = 262144
+
+[[file]]
+family = "atari"
+option = "rom"
+label = "EmuTOS 1.4 256K (Polish keyboard)"
+region = "country=pl"
+role = "preferred"
+name = "c702bf94806f6a9a5376923d3ccbe01ec50a7378.bin"
+md5 = "b56eb39518044328820404732ab9b57e"
+sha1 = "c702bf94806f6a9a5376923d3ccbe01ec50a7378"
+sha256 = "0e9ee1291a866a27d101e0b9d0923d1a60b591a73612d3a5527ca353b8964575"
+crc32 = "8f0190bd"
+status = "tested"
+retrobios = ""
+machines = ["atari-ste"]
+size = 262144
+
+[[file]]
+family = "atari"
+option = "rom"
+label = "EmuTOS 1.4 256K (Romanian keyboard)"
+region = "country=ro"
+role = "preferred"
+name = "0c3fab3442463b5b05d97e00427bd808e6572587.bin"
+md5 = "38c9c42bd8d0e23e1fc8087d4df81d79"
+sha1 = "0c3fab3442463b5b05d97e00427bd808e6572587"
+sha256 = "d1d1dcf46f6b7a8d46aab7ff9169026f34e9b91a50abc1829613c8390cda3cd4"
+crc32 = "bdeea93c"
+status = "tested"
+retrobios = ""
+machines = ["atari-ste"]
+size = 262144
+
+[[file]]
+family = "atari"
+option = "rom"
+label = "EmuTOS 1.4 256K (Russian keyboard)"
+region = "country=ru"
+role = "preferred"
+name = "e139d017daeb73c7f55b49c69c62b9a556d487da.bin"
+md5 = "99d8734a6a6f90d6f3c24865e42dc805"
+sha1 = "e139d017daeb73c7f55b49c69c62b9a556d487da"
+sha256 = "3d9fc459ff80afccff3804959af8ef2e4291d91bacfe110ec9969dd455e43f3c"
+crc32 = "eb7d5bee"
+status = "tested"
+retrobios = ""
+machines = ["atari-ste"]
+size = 262144
+
+[[file]]
+family = "atari"
+option = "rom"
+label = "EmuTOS 1.4 256K (Turkish keyboard)"
+region = "country=tr"
+role = "preferred"
+name = "484d5622da0c1707951226a7440ba675e8137d5b.bin"
+md5 = "f40452b89c043b44bc8d6d1dc63ee10c"
+sha1 = "484d5622da0c1707951226a7440ba675e8137d5b"
+sha256 = "f5d980d8d6a2b80dcf23fc17d3ec2554980a7cf0cf63b57f55f9d927b4669d5f"
+crc32 = "fa21cd27"
+status = "tested"
+retrobios = ""
+machines = ["atari-ste"]
+size = 262144
+
+[[file]]
 family = "sega"
 option = "rom_tmss"
 label = "Mega Drive TMSS boot ROM (bios_MD.bin)"

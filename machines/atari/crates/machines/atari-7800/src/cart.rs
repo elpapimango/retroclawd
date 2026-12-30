@@ -6,7 +6,9 @@ const HEADER: usize = 128;
 const BANK: usize = 0x4000;
 const RAM: usize = 0x4000;
 
-fn header(rom: &[u8]) -> bool {
+/// Whether the file has the `.a78` header.
+#[must_use]
+pub fn header(rom: &[u8]) -> bool {
     rom.len() > HEADER && &rom[1..10] == b"ATARI7800"
 }
 

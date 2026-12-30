@@ -16,7 +16,7 @@ Private verification used explicitly identified, permissively licensed
 AltirraOS 800 3.11 and the replacement BASIC ROM that displays **1.59**.
 The upstream BASIC C source's older label is not the version shown at boot.
 The exact SHA-1/SHA-256 values and sources are in `atari-800.intake.toml`.
-No original Atari ROM was available from the configured RomM. No ROM bytes,
+Original Atari ROMs were compared on 2026-12-29 (next section). No ROM bytes,
 reference binaries, diagnostic binaries, goldens or private captures are committed.
 
 The real release Host loads `atari_8bit_adapter.dll`, executes the OS
@@ -37,6 +37,12 @@ Regions and modes. S7 now executes and differs from the independently captured
 reference; S2 still has no reference golden.
 No game/demo/application compatibility claim follows from these small scenarios.
 
+## Original firmware (2026-12-29, issue 122)
+
+`scenarios/original_os.py` boots the original OS dumps here and in the Atari800 libretro core and compares the pictures: 800 with OS A
+(NTSC and PAL) and B, 800XL and 130XE with BB 00 rev. 1 and BB 01 rev. 2 and 3; without BASIC, with BASIC A, B and C (a typed
+program), and with a boot disk; fast and accurate. All 78 cases differ in 0 pixels. The dumps are the owner's; games were not part of it.
+
 ## Reference capture
 
 **2026-10-30, reproducing every golden.** With the three replacement ROMs built from the Atari800 sources
@@ -48,7 +54,7 @@ manifests then run 44 passed, 0 failed, 10 known gaps each (the gaps are the doc
 S7 Acid800 comparison against a reference that itself fails hardware tests). **Since 2026-11-30** (S2 and S3-cas from the libretro core, S7 by
 Acid800's verdict) each runs 58 passed, 0 failed, 2 known gaps: S7 and S7-ntsc in fast mode (S4-reference-rms became the four S4-reference
 waveform rows the same day). Original Atari OS dumps exist on the author's machine
-(`REV02(800XL-65XE-130XE)`, `Atari OS vB`, `BASIC revC`) but are not what the manifests pin, so they stay untested here.
+(`REV02(800XL-65XE-130XE)`, `Atari OS vB`, `BASIC revC`) but are not what the manifests pin; they were compared on 2026-12-29 (next section).
 
 Reference: Atari800 7.2.1 Win64, source
 `63a381884175e3cbfc745ff00dfb3d70d928eb50`; portable ZIP SHA-256

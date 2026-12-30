@@ -1,0 +1,82 @@
+machine = "atari-7800"
+# The games are the owner's dumps and the goldens are the reference's pictures: neither is committed, the script below makes both.
+
+[reference]
+emulator = "ProSystem"
+version = "libretro core, SHA-1 20ae7177fec418d3bb050afcf51477a73112c374"
+command = "machines/atari/scenarios/consoles/prepare.py (also puts the games and the tone cartridge in machines/atari/software/consoles/)"
+
+[[scenario]]
+id = "S1-xevious"
+kind = "screen"
+frames = 900
+files = { rom = "atari/software/consoles/xevious.bin" }
+golden = "atari-7800/S1-xevious.png"
+golden_sha256 = "ab575090e853794d54bac1ab6eeca83ad1ba879a0e8fa50e282a828d22effe96"
+compare = { mode = "similarity", max_mad = 4.6, normalize = true, crop = [0.0, 0.04132231404958678, 1.0, 0.9628099173553719], golden_crop = [0.0, 0.0, 1.0, 1.0], reason = "the same frame of the game; ProSystem leaves out ten lines above and below and has another palette" }
+
+[[scenario]]
+id = "S1-joust"
+kind = "screen"
+frames = 300
+files = { rom = "atari/software/consoles/joust.bin" }
+args = ["--tv", "pal"]
+golden = "atari-7800/S1-joust.png"
+golden_sha256 = "1b775929db1cb558ba69e6195649b7873b49a4bf7f5732583382a9929e2a07c7"
+compare = { mode = "similarity", max_mad = 8.2, normalize = true, crop = [0.0, 0.03424657534246575, 1.0, 0.9657534246575342], golden_crop = [0.0, 0.0, 1.0, 1.0], reason = "the same frame of the game; ProSystem leaves out ten lines above and below and has another palette" }
+
+[[scenario]]
+id = "S1-galaga"
+kind = "screen"
+frames = 900
+files = { rom = "atari/software/consoles/galaga.bin" }
+args = ["--tv", "pal"]
+golden = "atari-7800/S1-galaga.png"
+golden_sha256 = "56c2b26e4afd1413e8da0f66ec2ba9a2e6eb600600d67cb9e808915ee6ef8e2d"
+compare = { mode = "similarity", max_mad = 0.4, normalize = true, crop = [0.0, 0.03424657534246575, 1.0, 0.9657534246575342], golden_crop = [0.0, 0.0, 1.0, 1.0], reason = "the same frame of the game; ProSystem leaves out ten lines above and below and has another palette" }
+
+# The button begins the game.
+[[scenario]]
+id = "S2-galaga"
+kind = "screen"
+frames = 500
+files = { rom = "atari/software/consoles/galaga.bin" }
+args = ["--tv", "pal"]
+actions = ["300:key_down=Joy1Fire1", "310:key_up=Joy1Fire1"]
+golden = "atari-7800/S2-galaga.png"
+golden_sha256 = "a7402e14ab6050d1f3f8c93af2136854521a1d95d19b47f7c8a7798e05b91228"
+compare = { mode = "similarity", max_mad = 0.4, normalize = true, crop = [0.0, 0.03424657534246575, 1.0, 0.9657534246575342], golden_crop = [0.0, 0.0, 1.0, 1.0], reason = "the same frame of the game; ProSystem leaves out ten lines above and below and has another palette" }
+
+# The TIA at AUDC 4, AUDF 10: 3.579545 MHz / 114 / 2 / 11.
+[[scenario]]
+id = "S4"
+kind = "audio"
+frames = 22
+files = { rom = "atari/software/consoles/tone7800.a78" }
+audio = { from_s = 0.05, to_s = 0.3, tone_hz = 1427.25, tone_tolerance_pct = 0.5, min_amplitude = 0.06 }
+
+[[scenario]]
+id = "S5"
+kind = "state"
+frames = 400
+more_frames = 100
+files = { rom = "atari/software/consoles/galaga.bin" }
+
+# NTSC: 263 lines of 454 clocks of 7.16 MHz.
+[[scenario]]
+id = "S6"
+kind = "timing"
+frames = 300
+files = { rom = "atari/software/consoles/xevious.bin" }
+cycles_per_frame = 119402
+cycles_tolerance = 8
+
+# PAL: 313 lines.
+[[scenario]]
+id = "S6-pal"
+kind = "timing"
+frames = 300
+files = { rom = "atari/software/consoles/galaga.bin" }
+args = ["--tv", "pal"]
+cycles_per_frame = 142102
+cycles_tolerance = 8

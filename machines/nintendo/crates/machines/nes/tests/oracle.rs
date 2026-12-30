@@ -1,7 +1,8 @@
 //! Our picture against the reference emulator's (Mesen through libretro, a black box) for the same ROM and input script:
 //! per-frame hashes of the RGB picture, first divergent frame reported. `RC_LIBRETRO_CORES` (the folder with
 //! `mesen_libretro.dll`), `RC_FIRMWARE_DIR` and `RC_ROMS_DIR` must be set; skipped otherwise.
-//! `ORACLE_ROMS=a.nes;b.nes` (names under `$RC_ROMS_DIR/nes`), `ORACLE_FRAMES` and `ORACLE_TV=pal` choose what runs.
+//! `ORACLE_ROMS=a.nes;b.nes` (names under `$RC_ROMS_DIR/nes`), `ORACLE_FRAMES` and `ORACLE_TV=pal` choose what runs;
+//! `ORACLE_DUMP=<dir>` writes both pictures of the first divergent frame, or of frame `ORACLE_AT`.
 
 use refharness::core::{Options, run};
 use refharness::{InputScript, video_hash};
@@ -131,7 +132,13 @@ pub fn compare(
             };
         }
     }
-    if let (Some(dir), Some(first)) = (std::env::var_os("ORACLE_DUMP"), best.first_divergence) {
+    if let (Some(dir), Some(first)) = (
+        std::env::var_os("ORACLE_DUMP"),
+        std::env::var("ORACLE_AT")
+            .ok()
+            .and_then(|f| f.parse().ok())
+            .or(best.first_divergence),
+    ) {
         let ppm = |rgb: &[u8]| {
             let mut v = format!("P6\n{} {}\n255\n", nes::WIDTH, nes::HEIGHT).into_bytes();
             v.extend_from_slice(rgb);

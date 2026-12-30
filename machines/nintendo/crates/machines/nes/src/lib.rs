@@ -7,10 +7,12 @@
 pub mod apu;
 pub mod cart;
 mod mmc5;
+mod n163;
 pub mod palette;
 mod palette_data;
 pub mod ppu;
 pub mod state;
+mod vrc;
 
 use cart::Cart;
 use mos6502::{Bus, Cpu};
@@ -131,6 +133,7 @@ impl System {
     }
 
     fn begin_cycle(&mut self) {
+        self.cart.cpu_begin();
         self.apu.tick(self.cart.sound());
         self.tick_ppu(pre());
     }

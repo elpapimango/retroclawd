@@ -1,5 +1,5 @@
 //! The TIA's two sound channels: a 5-bit frequency divider in front of 4, 5 and 9-bit polynomial counters,
-//! chosen by `AUDC`, and a 4-bit volume. Stella Programmer's Guide, "Audio"; the circuit is clocked twice a line.
+//! chosen by `AUDC`, and a 4-bit volume. Stella Programmer's Guide, "Channel"; the circuit is clocked twice a line.
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
@@ -90,12 +90,38 @@ impl Channel {
         self.out = self.poly4 & 1 != 0;
     }
 
-    /// 0.0 to 0.5.
-    pub fn level(&self) -> f32 {
-        if self.out {
-            f32::from(self.volume & 0x0f) / 30.0
-        } else {
-            0.0
-        }
+    /// The volume when the waveform is high, 0 to 15.
+    fn level(&self) -> u8 {
+        if self.out { self.volume & 0x0f } else { 0 }
+    }
+}
+
+/// Both voices on the chip's one output, 0.0 to 0.5. They pull it together through resistors, so it is not a straight line: with
+/// `s` the sum of the volumes it is `2 s / (30 + s)` of the full level. That is Stella's output to the last bit for every sum tried
+/// (`scenarios/consoles/sound.py`); ProSystem's is straight.
+#[must_use]
+pub fn mix(voices: &[Channel; 2]) -> f32 {
+    let sum = f32::from(voices[0].level() + voices[1].level());
+    sum / (30.0 + sum)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn low_volumes_are_louder_than_their_share() {
+        let level = |a, b| {
+            let voice = |volume| Channel {
+                out: true,
+                volume,
+                ..Channel::default()
+            };
+            (mix(&[voice(a), voice(b)]) * 2.0 * 32767.0) as i32
+        };
+        assert_eq!(
+            [(0, 0), (1, 0), (2, 0), (15, 0), (8, 8), (15, 15)].map(|(a, b)| level(a, b)),
+            [0, 2114, 4095, 21844, 22794, 32767]
+        );
     }
 }

@@ -15,11 +15,28 @@ Related: the Atari 8-bit issues 122-125. Branch `atari-consoles-246-248` in retr
 
 - 5200: eight games match a5200.
 - 2600: most games differ from Stella in at most 0.1 % of pixels; Demon Attack 0.37 %, Enduro 0.87 %, Ms. Pac-Man 0.8 %,
-  Frogger 2.06 %, Yars' Revenge 6.58 % (not investigated).
-- 7800: 17 cartridges run; pictures agree in structure with ProSystem (European dumps run as PAL). Open: Commando still
-  shows its copyright screen at frame 1800 where ProSystem shows the title; a dark red strip at the top of Ballblazer.
+  Frogger 2.06 %, Yars' Revenge 6.58 %: a playfield defect, fixed (2026-12-29 below).
+- 7800: 17 cartridges run; pictures agree in structure with ProSystem (European dumps run as PAL). Commando and Ballblazer:
+  see 2026-12-29 below.
 - Lynx: ten games match Gearlynx at frame 2400 up to animation phase. Ours reaches a title later (Electrocop about frame
   640, Gearlynx by 300, Handy between 300 and 500), with the documented CPU tick costs.
+
+## 2026-12-29 (issues 282-285)
+
+- **Manifests**: `machines/atari/atari-{2600,5200,7800,lynx}.manifest.toml` (28 scenarios, no gap); `scenarios/consoles/prepare.py` makes their
+  media and goldens. Colours map one to one; the similarity limits are the palettes' difference.
+- **Yars' Revenge**: the TIA now latches the playfield where it is read. What is left against Stella is its phosphor blending
+  (`stella_phosphor=off`), the random power-on RAM the game draws its neutral zone from, and the palette.
+- **Commando, Ballblazer**: they are European games and were run at NTSC timing. `tv` `auto-pal` is what the player picks for a file name
+  marked European; Commando then reaches its title and Ballblazer has no strip.
+- **Sound**, `scenarios/consoles/sound.py`: tone cartridges on the 2600 (Stella), 5200 (a5200) and 7800 (ProSystem). Every pitch agrees, noises
+  differ by their phase. Fixed: the 2600's volume is not a straight line (`s / (30 + s)` of the two voices' sum, Stella's output to
+  1 part in 1000); the 7800 uses the same curve on purpose, ProSystem a straight line; TIA against POKEY balanced as in ProSystem;
+  AUDC `$A`, silent in ProSystem, is as in Stella.
+- **Lynx sound**: the owner's games against Gearlynx, no tone cartridge (encrypted loaders). Waves equal (correlation 0.996 and more) where one
+  voice plays. Two defects fixed: a voice above the audible range was sampled as noise instead of averaging out, and an interrupt
+  did not wake the CPU while Suzy painted (`lynx4.html`, "CPU Sleep"), so timer-driven music slowed down (Xybots four times).
+  Still about 9 % early at start-up: video DMA does not take the bus here.
 
 ## Decisions
 

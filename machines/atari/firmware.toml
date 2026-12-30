@@ -351,3 +351,143 @@ url = "https://downloads.sourceforge.net/project/emutos/emutos/1.4/emutos-256k-1
 archive_sha1 = "3cd44f8a60658859761d86170a0f17a294eba31c"
 entry = "emutos-256k-1.4/etos256ca.img"
 when = { country = "ca" }
+
+[[rom]]
+machines = ["atari-st", "atari-mega-st"]
+option = "rom"
+label = "EmuTOS 1.4 192K (Czech keyboard)"
+sha1 = ["04e92efc4920d7009c52389b7fa19ddd24f8a81b"]
+url = "https://downloads.sourceforge.net/project/emutos/emutos/1.4/emutos-192k-1.4.zip"
+archive_sha1 = "6f146a126065f0671a1df3d9a273c01f962e9d06"
+entry = "emutos-192k-1.4/etos192cz.img"
+when = { country = "cz" }
+
+[[rom]]
+machines = ["atari-st", "atari-mega-st"]
+option = "rom"
+label = "EmuTOS 1.4 192K (Greek keyboard)"
+sha1 = ["41b58a9dab1b0b461f60ad9136995df34f0423ca"]
+url = "https://downloads.sourceforge.net/project/emutos/emutos/1.4/emutos-192k-1.4.zip"
+archive_sha1 = "6f146a126065f0671a1df3d9a273c01f962e9d06"
+entry = "emutos-192k-1.4/etos192gr.img"
+when = { country = "gr" }
+
+[[rom]]
+machines = ["atari-st", "atari-mega-st"]
+option = "rom"
+label = "EmuTOS 1.4 192K (Hungarian keyboard)"
+sha1 = ["f3bd671a14be3ca3e96cd6b9983cdad11c1649c8"]
+url = "https://downloads.sourceforge.net/project/emutos/emutos/1.4/emutos-192k-1.4.zip"
+archive_sha1 = "6f146a126065f0671a1df3d9a273c01f962e9d06"
+entry = "emutos-192k-1.4/etos192hu.img"
+when = { country = "hu" }
+
+[[rom]]
+machines = ["atari-st", "atari-mega-st"]
+option = "rom"
+label = "EmuTOS 1.4 192K (Polish keyboard)"
+sha1 = ["940d848f9ed829b43663aa1fbbe71edccb1e9cdb"]
+url = "https://downloads.sourceforge.net/project/emutos/emutos/1.4/emutos-192k-1.4.zip"
+archive_sha1 = "6f146a126065f0671a1df3d9a273c01f962e9d06"
+entry = "emutos-192k-1.4/etos192pl.img"
+when = { country = "pl" }
+
+[[rom]]
+machines = ["atari-st", "atari-mega-st"]
+option = "rom"
+label = "EmuTOS 1.4 192K (Romanian keyboard)"
+sha1 = ["14fdca1005bd96bc83b11f7baf82ce04ed5b5b8c"]
+url = "https://downloads.sourceforge.net/project/emutos/emutos/1.4/emutos-192k-1.4.zip"
+archive_sha1 = "6f146a126065f0671a1df3d9a273c01f962e9d06"
+entry = "emutos-192k-1.4/etos192ro.img"
+when = { country = "ro" }
+
+[[rom]]
+machines = ["atari-st", "atari-mega-st"]
+option = "rom"
+label = "EmuTOS 1.4 192K (Russian keyboard)"
+sha1 = ["1b40667a7e28f14146a7069d39cfc3760de4f8ac"]
+url = "https://downloads.sourceforge.net/project/emutos/emutos/1.4/emutos-192k-1.4.zip"
+archive_sha1 = "6f146a126065f0671a1df3d9a273c01f962e9d06"
+entry = "emutos-192k-1.4/etos192ru.img"
+when = { country = "ru" }
+
+[[rom]]
+machines = ["atari-st", "atari-mega-st"]
+option = "rom"
+label = "EmuTOS 1.4 192K (Turkish keyboard)"
+sha1 = ["0fa6bafd47272f34cdd976e9911e7f03853ede4a"]
+url = "https://downloads.sourceforge.net/project/emutos/emutos/1.4/emutos-192k-1.4.zip"
+archive_sha1 = "6f146a126065f0671a1df3d9a273c01f962e9d06"
+entry = "emutos-192k-1.4/etos192tr.img"
+when = { country = "tr" }
+
+[[rom]]
+machines = ["atari-ste"]
+option = "rom"
+label = "EmuTOS 1.4 256K (Czech keyboard)"
+sha1 = ["2884ab2c264be493f32b870c94621af5f08b1e4c"]
+url = "https://downloads.sourceforge.net/project/emutos/emutos/1.4/emutos-256k-1.4.zip"
+archive_sha1 = "3cd44f8a60658859761d86170a0f17a294eba31c"
+entry = "emutos-256k-1.4/etos256cz.img"
+when = { country = "cz" }
+
+[[rom]]
+machines = ["atari-ste"]
+option = "rom"
+label = "EmuTOS 1.4 256K (Greek keyboard)"
+sha1 = ["c52d0326401753e2cead40c47b1f43b6e289fff7"]
+url = "https://downloads.sourceforge.net/project/emutos/emutos/1.4/emutos-256k-1.4.zip"
+archive_sha1 = "3cd44f8a60658859761d86170a0f17a294eba31c"
+entry = "emutos-256k-1.4/etos256gr.img"
+when = { country = "gr" }
+
+[[rom]]
+machines = ["atari-ste"]
+option = "rom"
+label = "EmuTOS 1.4 256K (Hungarian keyboard)"
+sha1 = ["7ba57e589e2925ac3bfcf87625b5cfd11ce6eff1"]
+url = "https://downloads.sourceforge.net/project/emutos/emutos/1.4/emutos-256k-1.4.zip"
+archive_sha1 = "3cd44f8a60658859761d86170a0f17a294eba31c"
+entry = "emutos-256k-1.4/etos256hu.img"
+when = { country = "hu" }
+
+[[rom]]
+machines = ["atari-ste"]
+option = "rom"
+label = "EmuTOS 1.4 256K (Polish keyboard)"
+sha1 = ["c702bf94806f6a9a5376923d3ccbe01ec50a7378"]
+url = "https://downloads.sourceforge.net/project/emutos/emutos/1.4/emutos-256k-1.4.zip"
+archive_sha1 = "3cd44f8a60658859761d86170a0f17a294eba31c"
+entry = "emutos-256k-1.4/etos256pl.img"
+when = { country = "pl" }
+
+[[rom]]
+machines = ["atari-ste"]
+option = "rom"
+label = "EmuTOS 1.4 256K (Romanian keyboard)"
+sha1 = ["0c3fab3442463b5b05d97e00427bd808e6572587"]
+url = "https://downloads.sourceforge.net/project/emutos/emutos/1.4/emutos-256k-1.4.zip"
+archive_sha1 = "3cd44f8a60658859761d86170a0f17a294eba31c"
+entry = "emutos-256k-1.4/etos256ro.img"
+when = { country = "ro" }
+
+[[rom]]
+machines = ["atari-ste"]
+option = "rom"
+label = "EmuTOS 1.4 256K (Russian keyboard)"
+sha1 = ["e139d017daeb73c7f55b49c69c62b9a556d487da"]
+url = "https://downloads.sourceforge.net/project/emutos/emutos/1.4/emutos-256k-1.4.zip"
+archive_sha1 = "3cd44f8a60658859761d86170a0f17a294eba31c"
+entry = "emutos-256k-1.4/etos256ru.img"
+when = { country = "ru" }
+
+[[rom]]
+machines = ["atari-ste"]
+option = "rom"
+label = "EmuTOS 1.4 256K (Turkish keyboard)"
+sha1 = ["484d5622da0c1707951226a7440ba675e8137d5b"]
+url = "https://downloads.sourceforge.net/project/emutos/emutos/1.4/emutos-256k-1.4.zip"
+archive_sha1 = "3cd44f8a60658859761d86170a0f17a294eba31c"
+entry = "emutos-256k-1.4/etos256tr.img"
+when = { country = "tr" }
