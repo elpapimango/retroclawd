@@ -253,6 +253,8 @@ pub struct C64Bus {
     /// True only while `mos6502::Cpu::step` runs, so the debugger's, the
     /// traps' and the REU's own `read`/`write` calls never tick the clock.
     in_cpu: bool,
+    /// The address of the CPU's bus access (cycle mode).
+    cpu_address: u16,
     /// What the interrupt inputs were at the start of the last CPU cycles, the latest in bit 0 (cycle mode). The 6510 polls
     /// them in the second to last cycle of an instruction, so a request that comes in the last one waits for the next.
     pub(crate) irq_seen: u8,
@@ -501,6 +503,7 @@ impl C64Bus {
             dma_cycles: 0,
             cycle_mode: false,
             in_cpu: false,
+            cpu_address: 0,
             irq_seen: 0,
             nmi_seen: 0,
             pending_nmi: false,
@@ -750,24 +753,16 @@ impl C64Bus {
     /// the interrupt lines is kept in `irq_seen`/`nmi_seen`.
     fn tick_cycle(&mut self) {
         let base = self.vic_bank_base();
-        let result = {
+        {
             let view = VicView {
                 ram: &self.ram[base..base + 0x4000],
                 base,
                 char_rom: &self.char_rom,
                 color_ram: &self.color_ram,
                 ultimax: self.cartridge.as_ref().filter(|c| c.vic_ultimax()),
+                cpu_data: self.ram[usize::from(self.cpu_address)],
             };
-            self.vic.cycle(&view)
-        };
-        // Sprite collisions stay a per-line scan (see `advance_peripherals`).
-        if let Some(line) = result.entered_line {
-            let ultimax_copy = self.vic_ultimax_copy();
-            let window = ultimax_copy
-                .as_deref()
-                .unwrap_or(&self.ram[base..base + 0x4000]);
-            self.vic
-                .scan_sprite_collisions(line, window, &self.char_rom, &self.color_ram);
+            self.vic.cycle(&view);
         }
         self.tick_tape(1);
         self.stamp += 1;
@@ -807,19 +802,35 @@ impl C64Bus {
         }
     }
 
-    /// Runs the REU's programmed transfer against this bus and books the
-    /// cycles it took for `C64::step` to charge.
+    /// The clock cycle of one REU access (cycle mode): the VIC-II's BA holds it. The write of a fetch and the read of a
+    /// swap (`late`) still happen in its first low cycle.
+    fn dma_cycle(&mut self, late: bool) {
+        if self.cycle_mode {
+            let held = self.vic.ba_low();
+            self.tick_cycle();
+            if late && !held {
+                return;
+            }
+            while self.vic.ba_low() {
+                self.tick_cycle();
+            }
+        }
+    }
+
+    /// Runs the REU's programmed transfer against this bus. In cycle mode the machine runs along with it; in line mode the
+    /// cycles it took are booked for `C64::step` to charge.
     fn run_reu(&mut self) {
         let Some(mut reu) = self.reu.take() else {
             return;
         };
-        // The REU moves bytes through `read`/`write`; those are not CPU
-        // cycles (the DMA time is charged separately below).
+        // The REU moves bytes through `read`/`write`; those are not CPU cycles.
         let was_cpu = std::mem::replace(&mut self.in_cpu, false);
         let cycles = reu.run(self);
         self.in_cpu = was_cpu;
         self.reu = Some(reu);
-        self.dma_cycles = self.dma_cycles.saturating_add(cycles);
+        if !self.cycle_mode {
+            self.dma_cycles = self.dma_cycles.saturating_add(cycles);
+        }
     }
 
     /// Does `addr` fall in the I/O window of the fitted serial cartridge?
@@ -1170,12 +1181,19 @@ impl Bus for C64Bus {
         if write {
             self.write(addr, value);
         } else if self.in_cpu {
-            self.cpu_cycle(false);
+            // A read whose value nobody wants still clears a CIA's interrupt flags or switches a cartridge.
+            if addr >= 0x8000 {
+                self.read(addr);
+            } else {
+                self.cpu_address = addr;
+                self.cpu_cycle(false);
+            }
         }
     }
 
     fn read(&mut self, addr: u16) -> u8 {
         if self.in_cpu {
+            self.cpu_address = addr;
             self.cpu_cycle(false);
         }
         match addr {
@@ -1220,6 +1238,7 @@ impl Bus for C64Bus {
 
     fn write(&mut self, addr: u16, val: u8) {
         if self.in_cpu {
+            self.cpu_address = addr;
             self.cpu_cycle(true);
         }
         match addr {
@@ -1279,6 +1298,7 @@ struct VicView<'a> {
     char_rom: &'a [u8],
     color_ram: &'a [u8],
     ultimax: Option<&'a crate::cartridge::Cartridge>,
+    cpu_data: u8,
 }
 
 impl vic_ii::VicMemory for VicView<'_> {
@@ -1296,14 +1316,20 @@ impl vic_ii::VicMemory for VicView<'_> {
     fn color_ram(&self, index: u16) -> u8 {
         self.color_ram[usize::from(index) % self.color_ram.len()]
     }
+
+    fn cpu_data(&self) -> u8 {
+        self.cpu_data
+    }
 }
 
 impl crate::reu::DmaBus for C64Bus {
-    fn dma_read(&mut self, addr: u16) -> u8 {
+    fn dma_read(&mut self, addr: u16, swap: bool) -> u8 {
+        self.dma_cycle(swap);
         self.read(addr)
     }
 
-    fn dma_write(&mut self, addr: u16, value: u8) {
+    fn dma_write(&mut self, addr: u16, value: u8, swap: bool) {
+        self.dma_cycle(!swap);
         self.write(addr, value);
     }
 }
@@ -1767,11 +1793,6 @@ impl C64 {
             let poll = self.bus.poll_bit(opcode, cpu_cycles);
             irq |= self.bus.irq_seen & poll != 0;
             nmi |= self.bus.nmi_seen & poll != 0;
-        }
-        // An REU transfer holds the CPU off the bus while the rest runs.
-        let dma = std::mem::take(&mut self.bus.dma_cycles);
-        for _ in 0..dma {
-            self.bus.tick_cycle();
         }
         if irq {
             self.cpu.request_irq();

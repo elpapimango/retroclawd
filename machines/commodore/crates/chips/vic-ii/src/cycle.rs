@@ -27,23 +27,21 @@
 //! multiplexing show up as they do on a monitor.
 //!
 //! Known simplifications, stated so they are not mistaken for hardware
-//! facts: the c-accesses of a bad line that starts after cycle 15 read the
-//! right data here (real silicon reads whatever the CPU left on the bus for
-//! the first few); a sprite whose X expansion changes while it is drawn is not shifted out as
-//! the chip does it; sprite pixels wrap at the end of the line but the
-//! sprite-versus-sprite/background collision flags stay the per-line scan
-//! (`Vic::scan_sprite_collisions`). Sprite crunch falls out of the real flip flop rules: MCBASE is a
+//! facts: a sprite whose X expansion changes while it is drawn is not shifted out as
+//! the chip does it. The collision registers follow the pixels, and the first three c-accesses of a line that turns bad
+//! after cycle 12 read `$FF` and the CPU's data bus (both compared with VICE 3.10, `scenarios/c64/vic_limits.py`). Sprite crunch falls out of the real flip flop rules: MCBASE is a
 //! 6-bit counter, the Y-expansion flip flop is held set while MxYE is clear and
 //! a write that clears MxYE sets it for good (`Vic::write`), so clearing the
 //! bit around cycles 15/16 advances a row that should have repeated. Only the comparisons change the vertical
 //! border flip flop, so a bottom border that was opened leaves the top of the next frame open as well.
 
 use super::{
-    BMM_BIT, DEN_BIT, ECM_BIT, FIRST_DMA_LINE, IRQ_RASTER, LAST_DMA_LINE, MCM_BIT, PALETTE,
-    REG_BACKGROUND_COLOR0, REG_BORDER_COLOR, REG_CONTROL1, REG_CONTROL2, REG_SPRITE_COLOR_BASE,
-    REG_SPRITE_ENABLE, REG_SPRITE_MULTICOLOR_ENABLE, REG_SPRITE_MULTICOLOR0,
-    REG_SPRITE_MULTICOLOR1, REG_SPRITE_PRIORITY, REG_SPRITE_X_EXPAND, REG_SPRITE_X_MSB,
-    REG_SPRITE_Y_EXPAND, Raster, SPRITE_COUNT, SPRITE_POINTER_OFFSET, Vic,
+    BMM_BIT, DEN_BIT, ECM_BIT, FIRST_DMA_LINE, IRQ_RASTER, IRQ_SPRITE_BACKGROUND,
+    IRQ_SPRITE_SPRITE, LAST_DMA_LINE, MCM_BIT, PALETTE, REG_BACKGROUND_COLOR0, REG_BORDER_COLOR,
+    REG_CONTROL1, REG_CONTROL2, REG_SPRITE_COLOR_BASE, REG_SPRITE_ENABLE,
+    REG_SPRITE_MULTICOLOR_ENABLE, REG_SPRITE_MULTICOLOR0, REG_SPRITE_MULTICOLOR1,
+    REG_SPRITE_PRIORITY, REG_SPRITE_X_EXPAND, REG_SPRITE_X_MSB, REG_SPRITE_Y_EXPAND, Raster,
+    SPRITE_COUNT, SPRITE_POINTER_OFFSET, Vic,
 };
 
 /// What differs between the chips: everything after the display window of a line, and the number of lines. The numbers
@@ -136,6 +134,9 @@ pub trait VicMemory {
     fn vic_read(&self, addr: u16) -> u8;
     /// Colour RAM nibble `index` (`0..1000`).
     fn color_ram(&self, index: u16) -> u8;
+    /// What is on the CPU's data bus: the byte in RAM at the address the CPU holds. The c-accesses of a line that turns bad
+    /// late take their colour from it, because the CPU still has the bus.
+    fn cpu_data(&self) -> u8;
 }
 
 /// One character cell as the sequencer sees it: the graphics byte a g-access
@@ -172,6 +173,15 @@ struct SpriteShifter {
 enum Color {
     Fixed(u8),
     Register(u8),
+}
+
+/// What the sprites show in a pixel.
+struct SpritePixel {
+    /// Of the first sprite that is not transparent, and whether it is behind the foreground (`$D01B`).
+    color: Color,
+    behind: bool,
+    /// All that are not transparent, bit n = sprite n.
+    opaque: u8,
 }
 
 /// The eight pixels of the cycle just run. They are drawn when the next one starts, because a register the CPU writes in a
@@ -234,7 +244,7 @@ pub(crate) struct CycleEngine {
     vmli: u8,
     /// Display state (true) or idle state (false).
     display: bool,
-    /// c-accesses of this line are under way / when the first one is done.
+    /// c-accesses of this line are under way / when the CPU has let go of the bus, so that they read what they ask for.
     char_dma: bool,
     char_dma_from: u32,
     /// The video matrix line the c-accesses fill (character codes) and its
@@ -287,6 +297,11 @@ pub(crate) struct CycleEngine {
     /// The sprites being shifted out: their X position was reached and their register is not empty yet.
     #[serde(skip)]
     sprites_shifting: u8,
+    /// Those that started in the line before, and what sprites 0-2 showed in it.
+    #[serde(skip)]
+    sprites_carried: u8,
+    #[serde(skip)]
+    carried_rows: [u8; 9],
     /// Draw every cycle pixel by pixel, to check `draw_quiet_pixels` against.
     #[cfg(test)]
     #[serde(skip)]
@@ -615,13 +630,17 @@ impl Vic {
         }
 
         // c-access (second phase of 15-54 once started).
-        if self.engine.char_dma
-            && (C_ACCESS_FIRST..=C_ACCESS_LAST).contains(&cyc)
-            && cyc >= self.engine.char_dma_from
-        {
+        if self.engine.char_dma && (C_ACCESS_FIRST..=C_ACCESS_LAST).contains(&cyc) {
             let column = usize::from(self.engine.vmli).min(CHAR_COLUMNS - 1);
-            self.engine.matrix[column] = mem.vic_read((vm | (self.engine.vc & 0x3FF)) & 0x3FFF);
-            self.engine.colors[column] = mem.color_ram(self.engine.vc & 0x3FF) & 0x0F;
+            (self.engine.matrix[column], self.engine.colors[column]) =
+                if cyc >= self.engine.char_dma_from {
+                    (
+                        mem.vic_read((vm | (self.engine.vc & 0x3FF)) & 0x3FFF),
+                        mem.color_ram(self.engine.vc & 0x3FF) & 0x0F,
+                    )
+                } else {
+                    (0xFF, mem.cpu_data() & 0x0F)
+                };
         }
 
         if cyc == RC_CHECK_CYCLE {
@@ -706,10 +725,26 @@ impl Vic {
                 if self.engine.sprite_dma & (1 << n) != 0 {
                     self.sprite_fetch(mem, n, 0);
                 }
-            } else if cyc == next && self.engine.sprite_dma & (1 << n) != 0 {
-                self.sprite_fetch(mem, n, 1);
-                self.sprite_fetch(mem, n, 2);
-                if n >= 3 {
+            } else if cyc == next {
+                let bit = 1u8 << n;
+                if self.engine.sprite_dma & bit != 0 {
+                    self.sprite_fetch(mem, n, 1);
+                    self.sprite_fetch(mem, n, 2);
+                }
+                let e = &mut self.engine;
+                if n < 3 {
+                    // Sprites 0-2 show the new row from here on, or in the next line if they are being shown now.
+                    let row = n * 3..n * 3 + 3;
+                    e.line_sprite_display = e.line_sprite_display & !bit | e.sprite_display & bit;
+                    e.carried_rows[row.clone()].copy_from_slice(&e.sprite_row[row.clone()]);
+                    e.sprite_row[row.clone()].copy_from_slice(&e.sprite_data[row]);
+                    if e.sprites_shifting & bit != 0 {
+                        e.sprites_carried |= bit;
+                    } else {
+                        e.sprites_carried &= !bit;
+                        e.sprite_shifters[n] = SpriteShifter::default();
+                    }
+                } else if e.sprite_dma & bit != 0 {
                     // Sprites 3-7 fetch in the line they are displayed in.
                     let base = n * 3;
                     let row: [u8; 3] = [
@@ -791,13 +826,20 @@ impl Vic {
         {
             let e = &mut self.engine;
             e.cell_cur = e.cell_pending;
+            if e.border_vertical {
+                // The vertical border turns the graphics off, not only their colours.
+                e.cell_cur.g = 0;
+            }
             if cyc == 1 {
-                // Sprites 0-2 fetched their row at the end of the previous
-                // line; the rest fetch in cycles 1-10 below.
-                e.line_sprite_display = e.sprite_display;
-                e.sprite_row[..9].copy_from_slice(&e.sprite_data[..9]);
-                e.sprite_shifters = Default::default();
-                e.sprites_shifting = 0;
+                // Sprites 3-7 fetch their row in cycles 1-10; sprites 0-2 had theirs at the end of the previous line. A sprite
+                // that started near the end of the line goes on.
+                e.line_sprite_display = e.line_sprite_display & 7 | e.sprite_display & !7;
+                e.sprites_carried = e.sprites_carried & 7 | e.sprites_shifting & !7;
+                for (n, shifter) in e.sprite_shifters.iter_mut().enumerate().skip(3) {
+                    if e.sprites_carried & (1 << n) == 0 {
+                        *shifter = SpriteShifter::default();
+                    }
+                }
             }
             if e.frame_building.len() != FRAME_WIDTH * FRAME_HEIGHT {
                 e.frame_building = vec![0; FRAME_WIDTH * FRAME_HEIGHT];
@@ -811,8 +853,8 @@ impl Vic {
             (cyc - 14) * 8
         };
         let sprites = self.engine.line_sprite_display;
-        let hidden = cyc < VISIBLE_FIRST_CYCLE;
-        if cyc > VISIBLE_LAST_CYCLE || (hidden && sprites == 0) {
+        let hidden = !(VISIBLE_FIRST_CYCLE..=VISIBLE_LAST_CYCLE).contains(&cyc);
+        if hidden && sprites == 0 {
             return;
         }
         let mut pixels = Pixels {
@@ -829,7 +871,9 @@ impl Vic {
             for n in (0..SPRITE_COUNT).filter(|n| sprites & (1 << n) != 0) {
                 let msb = u32::from((self.registers[REG_SPRITE_X_MSB] >> n) & 1);
                 let sprite_x = u32::from(self.registers[n * 2]) | (msb << 8);
-                if (x_start..x_start + 8).contains(&sprite_x) {
+                // Sprites 0-2 do not start while their data is fetched.
+                let fetching = n < 3 && cyc == schedule.sprite_p[n] + 1;
+                if (x_start..x_start + 8).contains(&sprite_x) && !fetching {
                     pixels.sprite_starts[(sprite_x - x_start) as usize] |= 1 << n;
                 }
             }
@@ -877,7 +921,9 @@ impl Vic {
         if p.hidden {
             if self.engine.sprites_shifting != 0 || p.sprite_starts != [0; 8] {
                 for i in 0..8 {
-                    self.shift_sprites(&p, i);
+                    if let Some(sprite) = self.shift_sprites(&p, i) {
+                        self.collide(sprite.opaque, false);
+                    }
                 }
             }
             return;
@@ -939,18 +985,19 @@ impl Vic {
                     self.engine.border_main = false;
                 }
             }
+            let (graphics, foreground) = graphics_pixel(control1, control2, cell, self.engine.pair);
+            if let Some(sprite) = &sprite {
+                self.collide(sprite.opaque, foreground);
+            }
             let Some(row) = p.row else {
                 continue;
             };
             let color = if self.engine.border_main {
                 Color::Register(0)
             } else {
-                match (
-                    sprite,
-                    graphics_pixel(control1, control2, cell, self.engine.pair),
-                ) {
-                    (Some((sprite, behind)), (_, foreground)) if !(behind && foreground) => sprite,
-                    (_, (color, _)) => color,
+                match sprite {
+                    Some(sprite) if !(sprite.behind && foreground) => sprite.color,
+                    _ => graphics,
                 }
             };
             let column = p.column + i;
@@ -989,6 +1036,9 @@ impl Vic {
             Color::Register(r) => p.colors[usize::from(r)] & 0x0F,
         };
         let border = self.engine.border_main;
+        let sprites = self.engine.sprites_shifting != 0 || p.sprite_starts != [0; 8];
+        // Sprites collide with the graphics under the border too.
+        let hidden = border && !sprites;
         let mut out = [p.colors[0] & 0x0F; 8];
         let mut foreground = [false; 8];
         let mcm = p.control2 & MCM_BIT != 0;
@@ -1008,7 +1058,7 @@ impl Vic {
             if !mcm {
                 self.engine.pair = (data << (to - from - 1)) >> 6 & 2;
                 self.engine.pair_shown = true;
-                if !border {
+                if !hidden {
                     let colors = [show(0), show(2)];
                     for (n, i) in (from..to).enumerate() {
                         (out[i], foreground[i]) = colors[usize::from((data << n) >> 7)];
@@ -1017,7 +1067,7 @@ impl Vic {
                 continue;
             }
             let multicolor = p.control1 & BMM_BIT != 0 || cell.c & 8 != 0;
-            let colors = if border {
+            let colors = if hidden {
                 [(0, false); 4]
             } else {
                 [show(0), show(1), show(2), show(3)]
@@ -1033,21 +1083,23 @@ impl Vic {
                     self.engine.pair = bits;
                 }
                 self.engine.pair_shown = !self.engine.pair_shown;
-                if !border {
+                if !hidden {
                     (out[i], foreground[i]) = colors[usize::from(self.engine.pair)];
                 }
             }
         }
-        if self.engine.sprites_shifting != 0 || p.sprite_starts != [0; 8] {
+        if sprites {
             for i in 0..8 {
-                // The registers move on under the border too.
-                if let Some((color, behind)) = self.shift_sprites(p, i)
-                    && !border
-                    && !(behind && foreground[i])
-                {
-                    out[i] = palette(color);
+                if let Some(sprite) = self.shift_sprites(p, i) {
+                    self.collide(sprite.opaque, foreground[i]);
+                    if !(sprite.behind && foreground[i]) {
+                        out[i] = palette(sprite.color);
+                    }
                 }
             }
+        }
+        if border {
+            out = [p.colors[0] & 0x0F; 8];
         }
         if let Some(row) = p.row {
             let width = FRAME_WIDTH.saturating_sub(p.column).min(8);
@@ -1056,9 +1108,25 @@ impl Vic {
         }
     }
 
-    /// Moves the sprites' shift registers on by one pixel, the `i`th of `p`. Returns the
-    /// colour of the highest-priority opaque sprite pixel and whether that sprite is behind the foreground (`$D01B`).
-    fn shift_sprites(&mut self, p: &Pixels, i: usize) -> Option<(Color, bool)> {
+    /// Records what the sprites in `opaque` hit in one pixel: each other, and the graphics if those are `foreground`. A register
+    /// raises its interrupt when it stops being zero.
+    fn collide(&mut self, opaque: u8, foreground: bool) {
+        if opaque.count_ones() >= 2 {
+            if self.collision_sprite_sprite == 0 {
+                self.irq_status |= IRQ_SPRITE_SPRITE;
+            }
+            self.collision_sprite_sprite |= opaque;
+        }
+        if foreground {
+            if self.collision_sprite_background == 0 {
+                self.irq_status |= IRQ_SPRITE_BACKGROUND;
+            }
+            self.collision_sprite_background |= opaque;
+        }
+    }
+
+    /// Moves the sprites' shift registers on by one pixel, the `i`th of `p`.
+    fn shift_sprites(&mut self, p: &Pixels, i: usize) -> Option<SpritePixel> {
         self.engine.sprites_shifting |= p.sprite_starts[i];
         let mut shifting = self.engine.sprites_shifting;
         if shifting == 0 {
@@ -1070,7 +1138,7 @@ impl Vic {
         let priority = pick(6, p.sprite_priority, REG_SPRITE_PRIORITY);
         let x_expand = pick(6, p.sprite_x_expand, REG_SPRITE_X_EXPAND);
         let multicolor = pick(7, p.sprite_multicolor, REG_SPRITE_MULTICOLOR_ENABLE);
-        let mut top = None;
+        let mut top: Option<SpritePixel> = None;
         while shifting != 0 {
             let n = shifting.trailing_zeros() as usize;
             let bit = 1u8 << n;
@@ -1079,9 +1147,17 @@ impl Vic {
             if !shifter.hold {
                 if shifter.shifted == SPRITE_SHIFTS {
                     self.engine.sprites_shifting &= !bit;
+                    if self.engine.sprites_carried & bit != 0 {
+                        self.engine.sprites_carried &= !bit;
+                        *shifter = SpriteShifter::default();
+                    }
                     continue;
                 }
-                let row = &self.engine.sprite_row[n * 3..n * 3 + 3];
+                let row = if n < 3 && self.engine.sprites_carried & bit != 0 {
+                    &self.engine.carried_rows[n * 3..n * 3 + 3]
+                } else {
+                    &self.engine.sprite_row[n * 3..n * 3 + 3]
+                };
                 let data = u32::from_be_bytes([row[0], row[1], row[2], 0]) << shifter.shifted;
                 shifter.shifted += 1;
                 if multicolor & bit == 0 {
@@ -1102,7 +1178,12 @@ impl Vic {
                 2 => register(REG_SPRITE_COLOR_BASE + n),
                 _ => register(REG_SPRITE_MULTICOLOR1),
             };
-            top = top.or(Some((color, priority & bit != 0)));
+            top.get_or_insert(SpritePixel {
+                color,
+                behind: priority & bit != 0,
+                opaque: 0,
+            })
+            .opaque |= bit;
         }
         top
     }
@@ -1158,6 +1239,9 @@ mod tests {
         }
         fn color_ram(&self, index: u16) -> u8 {
             self.color[index as usize]
+        }
+        fn cpu_data(&self) -> u8 {
+            0xEA
         }
     }
 
@@ -1382,6 +1466,43 @@ mod tests {
         }
         assert_eq!(low, (29..=54).collect::<Vec<u32>>());
     }
+
+    #[test]
+    fn a_line_that_turns_bad_late_reads_three_columns_from_the_cpus_bus() {
+        let mut mem = Mem::new();
+        let mut vic = started();
+        vic.write(0x18, 0x10);
+        mem.ram[0x0400..0x0428].fill(0x20);
+        mem.color[..40].fill(1);
+        vic.write(0x11, 0x18);
+        run_to(&mut vic, &mem, 0x33, 28);
+        vic.write(0x11, 0x1B);
+        run_to(&mut vic, &mem, 0x33, 63);
+        let (matrix, colors) = vic.line_matrix();
+        let late: Vec<usize> = (0..40).filter(|&i| matrix[i] == 0xFF).collect();
+        assert_eq!(late.len(), 3, "{matrix:02x?}");
+        assert!(late.iter().all(|&i| colors[i] == 0xEA & 0x0F));
+    }
+
+    #[test]
+    fn collisions_show_in_the_cycle_the_pixels_are_drawn() {
+        let mut mem = Mem::new();
+        let mut vic = started();
+        sprite_setup(&mut mem, &mut vic, 0, 100, 0x20);
+        sprite_setup(&mut mem, &mut vic, 1, 100, 0x20);
+        mem.ram[0x800..0x840].fill(0xFF);
+        vic.write(0x15, 3);
+        for register in [0x00, 0x02] {
+            vic.write(register, 200);
+        }
+        // X = 200 is drawn in cycle 39 and shown when the next one starts.
+        run_to(&mut vic, &mem, 101, 39);
+        assert_eq!(vic.read(0x1E), 0);
+        run_to(&mut vic, &mem, 101, 40);
+        assert_eq!(vic.read(0x1E), 3);
+        assert_eq!(vic.read(0x19) & 6, 4, "the sprite-sprite interrupt only");
+    }
+
     /// Merged (every check kept): `without_den_no_line_is_a_bad_line_and_ba_stays_high`, `a_bad_line_holds_ba_low_for_cycles_12_to_54_and_fetches_the_matrix`, `a_bad_line_seen_late_starts_the_c_accesses_three_cycles_after_ba_low`.
     #[test]
     fn bad_line_ba_windows() {

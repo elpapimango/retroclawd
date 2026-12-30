@@ -325,7 +325,9 @@ The notes below were written in the host repository before the split and refer t
   at the pixel it does in VICE (since 2026-12-26; positions and how they were measured are at `Pixels` in `cycle.rs`;
   a cycle's pixels are drawn when the next cycle starts): border opening, FLD, split screens and sprite multiplexing show up.
   Verified against the static renderer pixel for pixel in every display mode and with sprites. The
-  sprite collision flags stay the per-line scan. `Vic::ba_low()` is the per-cycle bus-request line. The
+  sprite collision registers follow the pixels since 2026-12-29 (#306; line mode keeps the per-line scan), a line that turns bad after
+  cycle 12 reads `$FF` for three columns with colours from the CPU's bus, the REU moves its bytes cycle by cycle and dummy reads reach
+  the chips: `scenarios/c64/vic_limits.py` runs one probe in x64sc, `tests/vic_limits.rs` compares. `Vic::ba_low()` is the per-cycle bus-request line. The
   line-accurate `tick` model is `--execution-mode fast`.
   A read held by BA goes on polling the interrupt inputs (`cpu_cycle` in both `bus.rs`): an interrupt that arrives while an
   instruction's last read waits is taken right after it. Compare the demo ONE MEGAHERTZ with VICE from a cleared screen in
