@@ -1,7 +1,7 @@
 //! Cheat codes (fact H13): Game Genie codes, which patch a word of the ROM, and raw `AAAAAA:DDDD` / `AAAAAA:DD` codes, which
 //! patch the ROM (an address below `$400000`) or poke work RAM (`$FF0000` and up) once a frame, as a Pro Action Replay does.
 //!
-//! There is no lock-on cartridge behind this: the Game Genie's own ROM and its menus are not emulated, only what its codes do.
+//! The cartridges themselves, with their menus, are `cheat_cart`.
 
 /// What a code does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

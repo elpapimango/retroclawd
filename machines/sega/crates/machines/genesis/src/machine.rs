@@ -78,6 +78,11 @@ impl Genesis {
         if config.rom.is_empty() {
             return Err("the cartridge ROM is empty".to_string());
         }
+        let cheat_cart = config
+            .cheat_cart
+            .clone()
+            .map(crate::cheat_cart::CheatCart::new)
+            .transpose()?;
         let mut machine = Self {
             cpu: Cpu::new(),
             bus: Bus::new(&config),
@@ -91,9 +96,13 @@ impl Genesis {
                 if let Some(upper) = &config.lock_on {
                     h.update(upper);
                 }
+                if let Some(program) = &config.cheat_cart {
+                    h.update(program);
+                }
                 h.finalize()
             },
         };
+        machine.bus.cart.cheat_cart = cheat_cart;
         // A TMSS console without its boot ROM: the registers the boot ROM sets are set here (mode 5, display off, 40 cells,
         // increment 2), as the reference emulators do.
         if config.tmss.as_ref().is_some_and(|t| t.boot_rom.is_none()) {
@@ -139,6 +148,11 @@ impl Genesis {
     /// Whether battery RAM changed since it was loaded or last saved.
     pub fn sram_dirty(&self) -> bool {
         self.bus.cart.sram_dirty()
+    }
+
+    /// Flips the switch of an Action Replay; its new position, or `None` without one.
+    pub fn flip_cheat_switch(&mut self) -> Option<bool> {
+        self.bus.cart.cheat_cart.as_mut()?.flip_switch()
     }
 
     pub fn mark_sram_saved(&mut self) {
@@ -326,6 +340,11 @@ impl Machine for Genesis {
             self.bus.expansion().is_some(),
         )
         .map_err(|e| e.to_string())?;
+        match (&loaded.cart.cheat_cart, &self.bus.cart.cheat_cart) {
+            (None, None) => {}
+            (Some(a), Some(b)) if a.same_kind(b) => {}
+            _ => return Err("the state was saved with another cheat cartridge".to_string()),
+        }
         // the expansion goes first: it is the only part that can still refuse, and it changes nothing when it does
         if let (Some(blob), Some(exp)) = (loaded.expansion.as_deref(), self.bus.expansion_mut()) {
             exp.load_state(blob, loaded.now)?;

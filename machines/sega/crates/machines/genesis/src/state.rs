@@ -113,8 +113,15 @@ pub fn save(cpu: &Cpu, bus: &Bus, rom_crc: u32) -> Vec<u8> {
         tmss: bus.tmss.clone(),
         expansion: bus.expansion().and_then(|e| e.save_state()),
     };
-    let body = bincode::serde::encode_to_vec(&payload, bincode::config::standard())
+    let mut body = bincode::serde::encode_to_vec(&payload, bincode::config::standard())
         .expect("a state always encodes");
+    // a cheat cartridge comes behind the rest, so that states without one keep their layout
+    if let Some(d) = &bus.cart.cheat_cart {
+        body.extend(
+            bincode::serde::encode_to_vec(d, bincode::config::standard())
+                .expect("a state always encodes"),
+        );
+    }
     let mut out = Vec::with_capacity(body.len() + 64);
     out.extend_from_slice(MAGIC);
     out.push(MACHINE_ID.len() as u8);
@@ -174,9 +181,16 @@ pub fn load(
     if crc32fast::hash(body) != body_crc {
         return Err(StateError::BadChecksum);
     }
-    let (payload, used): (Payload, usize) =
+    let (mut payload, mut used): (Payload, usize) =
         bincode::serde::decode_from_slice(body, bincode::config::standard())
             .map_err(|e| StateError::Corrupt(e.to_string()))?;
+    if used < body.len() {
+        let (device, more) =
+            bincode::serde::decode_from_slice(&body[used..], bincode::config::standard())
+                .map_err(|e| StateError::Corrupt(e.to_string()))?;
+        payload.cart.cheat_cart = Some(device);
+        used += more;
+    }
     if used != body.len() {
         return Err(StateError::Corrupt("trailing bytes".to_string()));
     }
