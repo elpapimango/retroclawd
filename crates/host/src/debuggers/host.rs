@@ -27,6 +27,9 @@ pub(super) enum HostError {
     Internal,
 }
 
+/// How long the emulation thread may take to answer a question.
+const REPLY: std::time::Duration = std::time::Duration::from_millis(500);
+
 impl HostError {
     fn label(self) -> &'static str {
         match self {
@@ -321,6 +324,36 @@ fn execute_host_command(
             )?;
             port_breakpoint_reply(&rx)
         }
+        DebuggerHostCommand::SetMemoryWatch { address, len, on } => {
+            let (reply, rx) = std::sync::mpsc::channel();
+            send_command(
+                &ctx.commands,
+                DebuggerCommand::SetMemoryWatch {
+                    addr: address,
+                    len,
+                    on,
+                    reply,
+                },
+            )?;
+            match rx.recv_timeout(REPLY).map_err(|_| HostError::Internal)? {
+                Ok(()) => Ok(DebuggerHostResponse::Ack),
+                Err(e) => Ok(DebuggerHostResponse::Failed(e)),
+            }
+        }
+        DebuggerHostCommand::ListCpus => {
+            let (reply, rx) = std::sync::mpsc::channel();
+            send_command(&ctx.commands, DebuggerCommand::ListCpus(reply))?;
+            let cpus = rx.recv_timeout(REPLY).map_err(|_| HostError::Internal)?;
+            Ok(DebuggerHostResponse::Cpus(cpus))
+        }
+        DebuggerHostCommand::Machine { command } => {
+            let (reply, rx) = std::sync::mpsc::channel();
+            send_command(&ctx.commands, DebuggerCommand::Machine { command, reply })?;
+            match rx.recv_timeout(REPLY).map_err(|_| HostError::Internal)? {
+                Ok(response) => Ok(DebuggerHostResponse::Machine(response)),
+                Err(e) => Ok(DebuggerHostResponse::Failed(e)),
+            }
+        }
         DebuggerHostCommand::RunFrames { frames } => {
             send_command(&ctx.commands, DebuggerCommand::RunFrames(frames))?;
             Ok(DebuggerHostResponse::Ack)
@@ -606,6 +639,7 @@ fn state_snapshot(state: &DebuggerState) -> DebuggerStateSnapshot {
         bitmap_defaults: state.bitmap_defaults,
         port_breakpoints: state.port_breakpoints.clone(),
         last_port_hit: state.last_port_hit,
+        last_memory_hit: state.last_memory_hit,
         source_line: state.source_line.clone(),
     }
 }

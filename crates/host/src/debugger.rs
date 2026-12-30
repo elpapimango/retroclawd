@@ -191,6 +191,22 @@ pub enum DebuggerCommand {
     ClearPortBreakpoints {
         reply: Sender<Result<(), String>>,
     },
+    /// Stop after the instruction that changes a byte of `addr..addr + len` in the primary CPU's memory (`on`), or no longer.
+    /// Seen by comparing the bytes after every instruction, so it works on every machine: a write of the value that is
+    /// already there does not stop, and neither does a read.
+    SetMemoryWatch {
+        addr: Addr,
+        len: u32,
+        on: bool,
+        reply: Sender<Result<(), String>>,
+    },
+    /// The machine's CPUs, the primary one first; empty for a machine that lists none.
+    ListCpus(Sender<Vec<adapter_api::CpuInfo>>),
+    /// A debug command for the machine as it is (one CPU's registers or memory). Not for commands that run it.
+    Machine {
+        command: adapter_api::DebugCommand,
+        reply: Sender<Result<adapter_api::DebugResponse, String>>,
+    },
     /// Run this many frames, then pause (a breakpoint or a port hit ends the run early).
     RunFrames(u32),
     /// Answered once the state shows everything sent before it: at once after the next publish, or with `until_stopped`
@@ -213,6 +229,11 @@ pub enum DebuggerCommand {
     /// End the program.
     Quit,
 }
+
+pub use crate::debuggers::api::MemoryHit;
+
+/// The most bytes all memory watches cover: every one is read after every instruction.
+const MAX_WATCHED_BYTES: usize = 256;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DebuggerTimingCounters {
@@ -294,6 +315,8 @@ pub struct DebuggerState {
     pub following_pc: bool,
     pub port_breakpoints: Vec<PortWatchSpec>,
     pub last_port_hit: Option<PortHitInfo>,
+    /// The memory change that stopped the machine, the same way.
+    pub last_memory_hit: Option<MemoryHit>,
     /// `file:line` of the source line at the PC (`--source-info`).
     pub source_line: Option<String>,
 }
@@ -321,6 +344,7 @@ impl DebuggerState {
             bitmap_defaults: None,
             port_breakpoints: Vec::new(),
             last_port_hit: None,
+            last_memory_hit: None,
             source_line: None,
         }
     }
@@ -392,6 +416,10 @@ pub struct DebuggerLink {
     port_hit: Option<PortHitInfo>,
     /// The hit that is currently the reason for being stopped (published).
     last_port_hit: Option<PortHitInfo>,
+    /// Watched memory: where, and the bytes as they were after the last instruction.
+    memory_watches: Vec<(Addr, Vec<u8>)>,
+    memory_hit: Option<MemoryHit>,
+    last_memory_hit: Option<MemoryHit>,
     last_break: Option<Addr>,
     last_event: Option<String>,
     total_cycles: u64,
@@ -433,6 +461,9 @@ impl DebuggerLink {
             port_breakpoints: Vec::new(),
             port_hit: None,
             last_port_hit: None,
+            memory_watches: Vec::new(),
+            memory_hit: None,
+            last_memory_hit: None,
             last_break: None,
             last_event: None,
             total_cycles: 0,
@@ -525,10 +556,11 @@ impl DebuggerLink {
             self.frames_left = None;
         }
         let pc = machine.pc();
-        let why = match &self.last_port_hit {
-            Some(hit) => format_port_hit(hit),
-            None if self.last_break == Some(pc) => "breakpoint".to_string(),
-            None => self.last_event.clone().unwrap_or_default(),
+        let why = match (&self.last_port_hit, &self.last_memory_hit) {
+            (Some(hit), _) => format_port_hit(hit),
+            (None, Some(hit)) => format_memory_hit(hit),
+            _ if self.last_break == Some(pc) => "breakpoint".to_string(),
+            _ => self.last_event.clone().unwrap_or_default(),
         };
         let line = format!(
             "{}\t{why}\tpc=0x{pc:04X}\tframe={}",
@@ -615,11 +647,80 @@ impl DebuggerLink {
         was_pending
     }
 
+    fn rebase_memory_watches(&mut self, machine: &HostedMachine) {
+        for (addr, bytes) in &mut self.memory_watches {
+            for (i, byte) in bytes.iter_mut().enumerate() {
+                *byte = machine.read_memory(addr.wrapping_add(i as u64));
+            }
+        }
+    }
+
+    /// Compares the watched memory with what it was after the last instruction.
+    fn check_memory_watches(&mut self, machine: &HostedMachine) {
+        for (addr, bytes) in &mut self.memory_watches {
+            for (i, old) in bytes.iter_mut().enumerate() {
+                let address = addr.wrapping_add(i as u64);
+                let new = machine.read_memory(address);
+                if new != *old {
+                    self.memory_hit.get_or_insert(MemoryHit {
+                        address,
+                        old: *old,
+                        new,
+                    });
+                    *old = new;
+                }
+            }
+        }
+    }
+
+    fn set_memory_watch(
+        &mut self,
+        machine: &HostedMachine,
+        addr: Addr,
+        len: u32,
+        on: bool,
+    ) -> Result<(), String> {
+        let len = len as usize;
+        let same = |(a, b): &(Addr, Vec<u8>)| *a == addr && b.len() == len;
+        if !on {
+            self.memory_watches.retain(|w| !same(w));
+            return Ok(());
+        }
+        if self.memory_watches.iter().any(same) {
+            return Ok(());
+        }
+        let watched: usize = self.memory_watches.iter().map(|(_, b)| b.len()).sum();
+        if len == 0 || watched.saturating_add(len) > MAX_WATCHED_BYTES {
+            return Err(format!(
+                "at most {MAX_WATCHED_BYTES} bytes of memory can be watched"
+            ));
+        }
+        self.memory_watches.push((addr, vec![0; len]));
+        self.rebase_memory_watches(machine);
+        Ok(())
+    }
+
     /// Drains every pending command -- called once at the top of `tick`,
     /// mirroring the existing `input_rx.try_recv()` drain loop exactly.
     pub fn drain_commands(&mut self, machine: &mut HostedMachine) {
+        let mut any = false;
         while let Ok(cmd) = self.commands.try_recv() {
+            any = true;
             match cmd {
+                DebuggerCommand::SetMemoryWatch {
+                    addr,
+                    len,
+                    on,
+                    reply,
+                } => {
+                    let _ = reply.send(self.set_memory_watch(machine, addr, len, on));
+                }
+                DebuggerCommand::ListCpus(reply) => {
+                    let _ = reply.send(machine.cpus());
+                }
+                DebuggerCommand::Machine { command, reply } => {
+                    let _ = reply.send(machine.debug(command));
+                }
                 DebuggerCommand::RunFrames(frames) => {
                     self.frames_left = (frames > 0).then_some(frames);
                     self.mode = if frames > 0 {
@@ -630,6 +731,7 @@ impl DebuggerLink {
                     self.history.clear();
                     self.last_break = None;
                     self.last_port_hit = None;
+                    self.last_memory_hit = None;
                     self.last_event = Some("running".to_string());
                 }
                 DebuggerCommand::Wait {
@@ -656,6 +758,7 @@ impl DebuggerLink {
                     self.history.clear();
                     self.last_break = None;
                     self.last_port_hit = None;
+                    self.last_memory_hit = None;
                     self.last_event = Some("running".to_string());
                 }
                 DebuggerCommand::ResetMachine => {
@@ -891,6 +994,10 @@ impl DebuggerLink {
                 }
             }
         }
+        if any {
+            // whatever the commands did to memory (a poke, a loaded state) is not the program's doing
+            self.rebase_memory_watches(machine);
+        }
     }
 
     /// Handles debugger-controlled single-step execution from paused mode.
@@ -900,7 +1007,7 @@ impl DebuggerLink {
         }
         let outcome = self.step_once(machine);
         self.last_break = None;
-        self.report_port_hit();
+        self.report_watch_hit();
         outcome.cycles
     }
 
@@ -912,7 +1019,7 @@ impl DebuggerLink {
         let mut total_cycles: u64 = 0;
         let outcome = self.step_once(machine);
         total_cycles = total_cycles.saturating_add(outcome.cycles);
-        if self.report_port_hit() {
+        if self.report_watch_hit() {
             return total_cycles;
         }
         let fallthrough_pc = outcome.before_pc.wrapping_add(outcome.consumed as u64);
@@ -932,7 +1039,7 @@ impl DebuggerLink {
             }
             let outcome = self.step_once(machine);
             total_cycles = total_cycles.saturating_add(outcome.cycles);
-            if self.report_port_hit() {
+            if self.report_watch_hit() {
                 return total_cycles;
             }
             if machine.pc() == fallthrough_pc {
@@ -957,7 +1064,7 @@ impl DebuggerLink {
         for _ in 0..RUN_MAX_INSTRUCTIONS {
             let outcome = self.step_once(machine);
             total = total.saturating_add(outcome.cycles);
-            if self.report_port_hit() {
+            if self.report_watch_hit() {
                 return total;
             }
             let fallthrough = outcome.before_pc.wrapping_add(outcome.consumed as u64);
@@ -990,7 +1097,7 @@ impl DebuggerLink {
         for _ in 0..RUN_MAX_INSTRUCTIONS {
             let outcome = self.step_once(machine);
             total = total.saturating_add(outcome.cycles);
-            if self.report_port_hit() {
+            if self.report_watch_hit() {
                 return total;
             }
             if machine.take_frame_end() {
@@ -1016,7 +1123,7 @@ impl DebuggerLink {
         for _ in 0..RUN_MAX_INSTRUCTIONS {
             let outcome = self.step_once(machine);
             total = total.saturating_add(outcome.cycles);
-            if self.report_port_hit() {
+            if self.report_watch_hit() {
                 return total;
             }
             if machine.pc() == target {
@@ -1052,7 +1159,10 @@ impl DebuggerLink {
                 self.execute_step_instruction(machine)
             });
             let Some(start) = &start else { break };
-            if self.last_break.is_some() || self.last_port_hit.is_some() {
+            if self.last_break.is_some()
+                || self.last_port_hit.is_some()
+                || self.last_memory_hit.is_some()
+            {
                 break;
             }
             let pc = machine.pc();
@@ -1149,10 +1259,11 @@ impl DebuggerLink {
         }
         if !self.port_breakpoints.is_empty() {
             self.port_hit = machine.take_port_hit();
-            if self.report_port_hit() {
-                self.mode = RunMode::Paused;
-                return true;
-            }
+        }
+        self.check_memory_watches(machine);
+        if self.report_watch_hit() {
+            self.mode = RunMode::Paused;
+            return true;
         }
         if let Some(hit) = self.breakpoint_hit_at_pc(machine) {
             self.mode = RunMode::Paused;
@@ -1224,6 +1335,7 @@ impl DebuggerLink {
             bitmap_defaults: machine.metadata().bitmap_defaults,
             port_breakpoints: self.port_breakpoints.clone(),
             last_port_hit: self.last_port_hit,
+            last_memory_hit: self.last_memory_hit,
             source_line: crate::debug_source::line_at(machine.pc())
                 .map(|(file, line)| format!("{file}:{line}")),
         };
@@ -1248,11 +1360,18 @@ impl DebuggerLink {
         Ok(())
     }
 
-    /// Turns a pending port hit into the visible "why we stopped" event.
+    /// Turns a pending port or memory hit into the visible "why we stopped" event.
     /// Returns whether there was one.
-    fn report_port_hit(&mut self) -> bool {
+    fn report_watch_hit(&mut self) -> bool {
+        let memory = self.memory_hit.take();
         let Some(hit) = self.port_hit.take() else {
-            return false;
+            let Some(hit) = memory else {
+                return false;
+            };
+            self.last_event = Some(format_memory_hit(&hit));
+            self.last_break = None;
+            self.last_memory_hit = Some(hit);
+            return true;
         };
         self.last_event = Some(format_port_hit(&hit));
         self.last_break = None;
@@ -1262,6 +1381,7 @@ impl DebuggerLink {
 
     fn step_once(&mut self, machine: &mut HostedMachine) -> StepOutcome {
         self.last_port_hit = None;
+        self.last_memory_hit = None;
         self.timeline.before_step(machine);
         let before_pc = machine.pc();
         let (text, consumed) = disassemble_one(machine, before_pc);
@@ -1270,6 +1390,7 @@ impl DebuggerLink {
         if !self.port_breakpoints.is_empty() {
             self.port_hit = machine.take_port_hit();
         }
+        self.check_memory_watches(machine);
         let after_pc = machine.pc();
         self.push_history_entry(InstructionHistoryEntry {
             before_pc,
@@ -1324,6 +1445,14 @@ pub fn format_port_hit(hit: &PortHitInfo) -> String {
             hit.port, hit.value
         )
     }
+}
+
+/// `memory watch: 0x6000 0x00 -> 0x2A`.
+pub fn format_memory_hit(hit: &MemoryHit) -> String {
+    format!(
+        "memory watch: 0x{:04X} 0x{:02X} -> 0x{:02X}",
+        hit.address, hit.old, hit.new
+    )
 }
 
 struct StepOutcome {
@@ -1717,6 +1846,45 @@ mod tests {
         }
         dbg.execute_step_instruction(&mut machine);
         assert_eq!(machine.pc(), ran - 19_999);
+    }
+
+    #[test]
+    fn a_memory_watch_stops_on_a_change_by_the_program_but_not_by_the_debugger() {
+        let mut machine = stub_machine();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mut dbg = super::DebuggerLink::new(rx, super::DebuggerLink::new_handle());
+        let set = |dbg: &mut super::DebuggerLink, machine: &mut _, len, on| {
+            let (reply, answer) = std::sync::mpsc::channel();
+            let addr = 0x4000;
+            tx.send(super::DebuggerCommand::SetMemoryWatch {
+                addr,
+                len,
+                on,
+                reply,
+            })
+            .unwrap();
+            dbg.drain_commands(machine);
+            answer.recv().unwrap()
+        };
+        assert!(set(&mut dbg, &mut machine, 0, true).is_err());
+        assert!(set(&mut dbg, &mut machine, 257, true).is_err());
+        set(&mut dbg, &mut machine, 2, true).unwrap();
+        machine.load(0x4001, &[7]);
+        // any command moves the starting point
+        tx.send(super::DebuggerCommand::Pause).unwrap();
+        dbg.drain_commands(&mut machine);
+        dbg.check_memory_watches(&machine);
+        assert!(!dbg.report_watch_hit());
+        machine.load(0x4001, &[9]);
+        machine.load(0x4002, &[9]);
+        dbg.check_memory_watches(&machine);
+        assert!(dbg.report_watch_hit());
+        let hit = dbg.last_memory_hit.unwrap();
+        assert_eq!((hit.address, hit.old, hit.new), (0x4001, 7, 9));
+        set(&mut dbg, &mut machine, 2, false).unwrap();
+        machine.load(0x4001, &[1]);
+        dbg.check_memory_watches(&machine);
+        assert!(!dbg.report_watch_hit());
     }
 
     /// Reverse-continue goes back to where a breakpoint would have stopped the machine, and says so when there is none.

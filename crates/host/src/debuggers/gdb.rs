@@ -1,7 +1,14 @@
 //! `debug-gdb`: a GDB remote serial protocol stub on a localhost TCP port. It talks to the machine through the same
 //! `HostBridge` the other debuggers use, so it works for every machine: the register layout GDB sees is whatever the adapter
 //! reports (sent as a target description), memory is the machine's primary address space, and `s`, `c`, breakpoints (`Z0`/`Z1`),
-//! `g`/`G`/`p`/`P`, `m`/`M` and the break byte (0x03) are supported. Watchpoints and multiple threads are not.
+//! `g`/`G`/`p`/`P`, `m`/`M` and the break byte (0x03) are supported. A write watchpoint (`Z2`, GDB's `watch`) stops after the
+//! instruction that changes the memory; read and access watchpoints (`rwatch`, `awatch`) are refused, as no machine reports
+//! its reads.
+//!
+//! Each CPU of the machine is a GDB process with one thread, the primary CPU process 1, as QEMU shows unlike CPUs: a process
+//! has its own registers and memory. `add-inferior`, `inferior 2`, `attach 2` adds the second. Running and stepping always
+//! move the whole machine by the primary CPU's instructions, and breakpoints and watchpoints are the primary CPU's. A client
+//! without the multiprocess extension sees the CPUs as threads 1, 2, ...
 //!
 //! `gdb -ex 'target remote :2331'` (any GDB or LLDB-compatible client; the register names come from the machine).
 
@@ -12,7 +19,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use adapter_api::{DebugValue, NamedValue};
+use adapter_api::{CpuInfo, DebugCommand, DebugResponse, DebugValue, NamedValue, RegisterField};
 
 use super::api::{
     DebuggerHostCommand, DebuggerHostRequest, DebuggerHostResponse, DebuggerInfo,
@@ -121,6 +128,37 @@ fn state(host: &HostBridge, instance: &str) -> Result<DebuggerStateSnapshot, Str
     }
 }
 
+/// The machine's own debug commands, for the CPU `cpu` (a `CpuInfo::id`).
+fn on_cpu(
+    host: &HostBridge,
+    instance: &str,
+    cpu: &CpuInfo,
+    command: DebugCommand,
+) -> Result<DebugResponse, String> {
+    let command = DebugCommand::OnCpu {
+        cpu: cpu.id.clone(),
+        command: Box::new(command),
+    };
+    match call(host, instance, DebuggerHostCommand::Machine { command })? {
+        DebuggerHostResponse::Machine(response) => Ok(response),
+        DebuggerHostResponse::Failed(e) => Err(e),
+        other => Err(format!("unexpected host response: {other:?}")),
+    }
+}
+
+/// The CPU number (from 1) a thread id names: `2`, or `p2.1` with the multiprocess extension. `0` and `-1` (any, all) are the
+/// first; `None` for a malformed one.
+fn thread_cpu(id: &str) -> Option<usize> {
+    let id = match id.strip_prefix('p') {
+        Some(id) => id.split('.').next().unwrap_or(id),
+        None => id,
+    };
+    if id == "-1" {
+        return Some(1);
+    }
+    usize::from_str_radix(id, 16).ok().map(|n| n.max(1))
+}
+
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -140,11 +178,11 @@ fn reg_bytes(value: u64, bits: u16) -> Vec<u8> {
     value.to_le_bytes()[..usize::from(bits).div_ceil(8).min(8)].to_vec()
 }
 
-fn target_xml(s: &DebuggerStateSnapshot) -> String {
+fn target_xml(registers: &[RegisterField]) -> String {
     let mut xml = String::from(
         "<?xml version=\"1.0\"?><!DOCTYPE target SYSTEM \"gdb-target.dtd\"><target version=\"1.0\"><feature name=\"org.retroclawd.cpu\">",
     );
-    for (i, r) in s.registers.iter().enumerate() {
+    for (i, r) in registers.iter().enumerate() {
         let kind = if r.name.eq_ignore_ascii_case("pc") {
             " type=\"code_ptr\""
         } else {
@@ -165,9 +203,114 @@ struct Link<'a> {
     host: &'a HostBridge,
     instance: &'a str,
     stop: &'a AtomicBool,
+    /// The machine's CPUs; empty when its profile lists none (it has one).
+    cpus: Vec<CpuInfo>,
+    /// The CPU (from 1) that `g`, `p` and `m` are about (`Hg`).
+    selected: usize,
+    /// The CPUs whose processes the client has attached to; the first always is.
+    attached: Vec<usize>,
+    multiprocess: bool,
 }
 
 impl Link<'_> {
+    fn cpu_count(&self) -> usize {
+        self.cpus.len().max(1)
+    }
+
+    /// The selected CPU when it is not the primary one, which is reached through the debugger itself.
+    fn other_cpu(&self) -> Option<&CpuInfo> {
+        self.selected.checked_sub(2)?;
+        self.cpus.get(self.selected - 1)
+    }
+
+    fn thread_id(&self, cpu: usize) -> String {
+        if self.multiprocess {
+            format!("p{cpu:x}.1")
+        } else {
+            format!("{cpu:x}")
+        }
+    }
+
+    fn registers(&self) -> Result<Vec<RegisterField>, String> {
+        match self.other_cpu() {
+            None => Ok(state(self.host, self.instance)?.registers),
+            Some(cpu) => match on_cpu(self.host, self.instance, cpu, DebugCommand::GetRegisters)? {
+                DebugResponse::Registers(r) => Ok(r.registers),
+                other => Err(format!("expected registers, got {other:?}")),
+            },
+        }
+    }
+
+    fn set_register(&self, name: String, value: u64) -> Result<(), String> {
+        match self.other_cpu() {
+            None => call(
+                self.host,
+                self.instance,
+                DebuggerHostCommand::SetRegister { name, value },
+            )
+            .map(drop),
+            Some(cpu) => on_cpu(
+                self.host,
+                self.instance,
+                cpu,
+                DebugCommand::SetRegister { name, value },
+            )
+            .map(drop),
+        }
+    }
+
+    fn read_memory(&self, address: u64, len: u32) -> Result<Vec<u8>, String> {
+        match self.other_cpu() {
+            None => match call(
+                self.host,
+                self.instance,
+                DebuggerHostCommand::ReadMemory { address, len },
+            )? {
+                DebuggerHostResponse::Bytes(b) => Ok(b),
+                other => Err(format!("unexpected host response: {other:?}")),
+            },
+            Some(cpu) => {
+                let command = DebugCommand::ReadMemory {
+                    address,
+                    len,
+                    space: Some(cpu.address_space.clone()),
+                };
+                match on_cpu(self.host, self.instance, cpu, command)? {
+                    DebugResponse::Memory(b) => Ok(b),
+                    other => Err(format!("expected memory, got {other:?}")),
+                }
+            }
+        }
+    }
+
+    fn write_memory(&self, address: u64, bytes: Vec<u8>) -> Result<(), String> {
+        match self.other_cpu() {
+            None => call(
+                self.host,
+                self.instance,
+                DebuggerHostCommand::Poke { address, bytes },
+            )
+            .map(drop),
+            Some(cpu) => {
+                let command = DebugCommand::WriteMemory {
+                    address,
+                    bytes,
+                    space: Some(cpu.address_space.clone()),
+                };
+                on_cpu(self.host, self.instance, cpu, command).map(drop)
+            }
+        }
+    }
+
+    /// Why the machine stands still: the memory change that stopped it, else a trap, always on the primary CPU.
+    fn stop_reply(&self, s: Option<&DebuggerStateSnapshot>) -> String {
+        let watch = s
+            .and_then(|s| s.last_memory_hit)
+            .map(|hit| format!("watch:{:x};", hit.address))
+            .unwrap_or_default();
+        format!("T05{watch}thread:{};", self.thread_id(1))
+    }
+
     fn send(&mut self, payload: &str) -> std::io::Result<()> {
         let sum = payload.bytes().fold(0u8, |a, b| a.wrapping_add(b));
         self.stream
@@ -242,6 +385,13 @@ fn serve(
         host,
         instance,
         stop,
+        cpus: match call(host, instance, DebuggerHostCommand::ListCpus) {
+            Ok(DebuggerHostResponse::Cpus(cpus)) => cpus,
+            _ => Vec::new(),
+        },
+        selected: 1,
+        attached: vec![1],
+        multiprocess: false,
     };
     // GDB expects the target halted when it connects
     let _ = call(host, instance, DebuggerHostCommand::Pause);
@@ -270,7 +420,7 @@ enum Reply {
 
 /// Waits for the target to stop after a step (`from_pc` is the pc before it) or a continue (`from_pc` is `None`: the machine
 /// must first be seen running, since the resume is only carried out on the emulation thread's next tick).
-fn wait_for_stop(link: &mut Link<'_>, from_pc: Option<u64>) -> Reply {
+fn wait_for_stop(link: &mut Link<'_>, from_pc: Option<u64>, hit_before: bool) -> Reply {
     let started = Instant::now();
     let mut saw_running = from_pc.is_some();
     loop {
@@ -284,11 +434,15 @@ fn wait_for_stop(link: &mut Link<'_>, from_pc: Option<u64>) -> Reply {
             }
             let moved = from_pc.is_none_or(|pc| s.pc != pc);
             if s.mode == DebuggerRunMode::Paused && moved && saw_running {
-                return Reply::Packet("S05".to_string());
+                return Reply::Packet(link.stop_reply(Some(&s)));
+            }
+            // a watched byte that changes in the first instructions after a resume stops the machine before it is seen running
+            if s.mode == DebuggerRunMode::Paused && s.last_memory_hit.is_some() && !hit_before {
+                return Reply::Packet(link.stop_reply(Some(&s)));
             }
             // a step that did not move the pc (a branch to itself), or a resume that never started, is reported after a while
             if started.elapsed() > STEP_TIMEOUT && s.mode == DebuggerRunMode::Paused {
-                return Reply::Packet("S05".to_string());
+                return Reply::Packet(link.stop_reply(Some(&s)));
             }
         }
         if link.stop.load(Ordering::Relaxed) {
@@ -324,21 +478,20 @@ fn handle(link: &mut Link<'_>, packet: &str) -> Reply {
     let empty = || Reply::Packet(String::new());
     let (head, rest) = packet.split_at(1);
     match head {
-        "?" => Reply::Packet("S05".to_string()),
-        "g" => match state(host, instance) {
-            Ok(s) => Reply::Packet(hex(&s
-                .registers
+        "?" => Reply::Packet(link.stop_reply(state(host, instance).ok().as_ref())),
+        "g" => match link.registers() {
+            Ok(registers) => Reply::Packet(hex(&registers
                 .iter()
                 .flat_map(|r| reg_bytes(r.value, r.width_bits))
                 .collect::<Vec<u8>>())),
             Err(_) => err(),
         },
         "G" => {
-            let (Ok(s), Some(bytes)) = (state(host, instance), unhex(rest)) else {
+            let (Ok(registers), Some(bytes)) = (link.registers(), unhex(rest)) else {
                 return err();
             };
             let mut at = 0;
-            for r in &s.registers {
+            for r in &registers {
                 let n = usize::from(r.width_bits).div_ceil(8).min(8);
                 let Some(chunk) = bytes.get(at..at + n) else {
                     return err();
@@ -346,14 +499,7 @@ fn handle(link: &mut Link<'_>, packet: &str) -> Reply {
                 at += n;
                 let mut le = [0u8; 8];
                 le[..n].copy_from_slice(chunk);
-                let _ = call(
-                    host,
-                    instance,
-                    DebuggerHostCommand::SetRegister {
-                        name: r.name.clone(),
-                        value: u64::from_le_bytes(le),
-                    },
-                );
+                let _ = link.set_register(r.name.clone(), u64::from_le_bytes(le));
             }
             ok()
         }
@@ -361,8 +507,8 @@ fn handle(link: &mut Link<'_>, packet: &str) -> Reply {
             let Ok(n) = usize::from_str_radix(rest, 16) else {
                 return err();
             };
-            match state(host, instance) {
-                Ok(s) => s.registers.get(n).map_or_else(err, |r| {
+            match link.registers() {
+                Ok(registers) => registers.get(n).map_or_else(err, |r| {
                     Reply::Packet(hex(&reg_bytes(r.value, r.width_bits)))
                 }),
                 Err(_) => err(),
@@ -372,27 +518,18 @@ fn handle(link: &mut Link<'_>, packet: &str) -> Reply {
             let Some((n, v)) = rest.split_once('=') else {
                 return err();
             };
-            let (Ok(n), Some(bytes), Ok(s)) = (
-                usize::from_str_radix(n, 16),
-                unhex(v),
-                state(host, instance),
-            ) else {
+            let (Ok(n), Some(bytes), Ok(registers)) =
+                (usize::from_str_radix(n, 16), unhex(v), link.registers())
+            else {
                 return err();
             };
-            let Some(r) = s.registers.get(n) else {
+            let Some(r) = registers.get(n) else {
                 return err();
             };
             let mut le = [0u8; 8];
             let k = bytes.len().min(8);
             le[..k].copy_from_slice(&bytes[..k]);
-            match call(
-                host,
-                instance,
-                DebuggerHostCommand::SetRegister {
-                    name: r.name.clone(),
-                    value: u64::from_le_bytes(le),
-                },
-            ) {
+            match link.set_register(r.name.clone(), u64::from_le_bytes(le)) {
                 Ok(_) => ok(),
                 Err(_) => err(),
             }
@@ -405,16 +542,9 @@ fn handle(link: &mut Link<'_>, packet: &str) -> Reply {
             else {
                 return err();
             };
-            match call(
-                host,
-                instance,
-                DebuggerHostCommand::ReadMemory {
-                    address,
-                    len: len.min(0x1000),
-                },
-            ) {
-                Ok(DebuggerHostResponse::Bytes(b)) => Reply::Packet(hex(&b)),
-                _ => err(),
+            match link.read_memory(address, len.min(0x1000)) {
+                Ok(b) => Reply::Packet(hex(&b)),
+                Err(_) => err(),
             }
         }
         "M" => {
@@ -427,17 +557,15 @@ fn handle(link: &mut Link<'_>, packet: &str) -> Reply {
             let (Ok(address), Some(bytes)) = (u64::from_str_radix(a, 16), unhex(data)) else {
                 return err();
             };
-            match call(host, instance, DebuggerHostCommand::Poke { address, bytes }) {
+            match link.write_memory(address, bytes) {
                 Ok(_) => ok(),
                 Err(_) => err(),
             }
         }
         "s" | "c" => {
-            let from = if head == "s" {
-                state(host, instance).ok().map(|s| s.pc)
-            } else {
-                None
-            };
+            let before = state(host, instance).ok();
+            let hit_before = before.as_ref().is_some_and(|s| s.last_memory_hit.is_some());
+            let from = before.filter(|_| head == "s").map(|s| s.pc);
             let command = if head == "s" {
                 DebuggerHostCommand::StepInstruction
             } else {
@@ -446,7 +574,7 @@ fn handle(link: &mut Link<'_>, packet: &str) -> Reply {
             if call(host, instance, command).is_err() {
                 return err();
             }
-            wait_for_stop(link, from)
+            wait_for_stop(link, from, hit_before)
         }
         "Z" | "z" => {
             let mut parts = rest.split(',');
@@ -456,10 +584,22 @@ fn handle(link: &mut Link<'_>, packet: &str) -> Reply {
             ) else {
                 return err();
             };
-            if kind != "0" && kind != "1" {
-                return empty(); // watchpoints: not supported
-            }
-            let command = if head == "Z" {
+            let len = parts.next().and_then(|l| {
+                // conditions may follow the kind after a `;`
+                u32::from_str_radix(l.split(';').next().unwrap_or(l), 16).ok()
+            });
+            let command = if kind == "2" {
+                let Some(len) = len else {
+                    return err();
+                };
+                DebuggerHostCommand::SetMemoryWatch {
+                    address,
+                    len,
+                    on: head == "Z",
+                }
+            } else if kind != "0" && kind != "1" {
+                return empty(); // read and access watchpoints: not supported
+            } else if head == "Z" {
                 DebuggerHostCommand::SetBreakpoint {
                     address,
                     condition: None,
@@ -468,18 +608,37 @@ fn handle(link: &mut Link<'_>, packet: &str) -> Reply {
                 DebuggerHostCommand::ClearBreakpoint { address }
             };
             match call(host, instance, command) {
+                Ok(DebuggerHostResponse::Failed(_)) | Err(_) => err(),
                 Ok(_) => ok(),
-                Err(_) => err(),
             }
         }
         "D" => {
+            // `D;PID` leaves one process; the machine runs on once none is left
+            if let Some(pid) = rest.strip_prefix(';').and_then(thread_cpu) {
+                link.attached.retain(|cpu| *cpu != pid);
+                if !link.attached.is_empty() {
+                    link.selected = link.attached[0];
+                    return ok();
+                }
+            }
             let _ = call(host, instance, DebuggerHostCommand::Resume);
             let _ = link.send("OK");
             Reply::Close
         }
         "k" => Reply::Close,
-        "H" => ok(),
-        "T" => ok(),
+        "H" => match rest.get(1..).and_then(thread_cpu) {
+            Some(cpu) if cpu <= link.cpu_count() => {
+                if rest.starts_with('g') {
+                    link.selected = cpu;
+                }
+                ok()
+            }
+            _ => err(),
+        },
+        "T" => match thread_cpu(rest) {
+            Some(cpu) if cpu <= link.cpu_count() => ok(),
+            _ => err(),
+        },
         "v" => {
             if rest == "Cont?" {
                 Reply::Packet("vCont;c;s".to_string())
@@ -487,6 +646,17 @@ fn handle(link: &mut Link<'_>, packet: &str) -> Reply {
                 match action.chars().next() {
                     Some(a @ ('c' | 's')) => handle(link, &a.to_string()),
                     _ => empty(),
+                }
+            } else if let Some(pid) = rest.strip_prefix("Attach;") {
+                match thread_cpu(pid) {
+                    Some(cpu) if cpu <= link.cpu_count() => {
+                        if !link.attached.contains(&cpu) {
+                            link.attached.push(cpu);
+                        }
+                        link.selected = cpu;
+                        Reply::Packet(format!("T05thread:{};", link.thread_id(cpu)))
+                    }
+                    _ => err(),
                 }
             } else if rest.starts_with("Kill") {
                 Reply::Close
@@ -496,29 +666,50 @@ fn handle(link: &mut Link<'_>, packet: &str) -> Reply {
         }
         "q" => {
             if rest.starts_with("Supported") {
-                Reply::Packet("PacketSize=2000;qXfer:features:read+".to_string())
+                link.multiprocess = rest.contains("multiprocess+");
+                Reply::Packet(format!(
+                    "PacketSize=2000;qXfer:features:read+{}",
+                    if link.multiprocess {
+                        ";multiprocess+"
+                    } else {
+                        ""
+                    }
+                ))
             } else if let Some(line) = rest.strip_prefix("Rcmd,") {
                 monitor(host, instance, line)
-            } else if rest == "Attached" {
+            } else if rest.starts_with("Attached") {
                 Reply::Packet("1".to_string())
             } else if rest == "C" {
-                Reply::Packet("QC1".to_string())
+                Reply::Packet(format!("QC{}", link.thread_id(link.selected)))
             } else if rest == "fThreadInfo" {
-                Reply::Packet("m1".to_string())
+                let cpus: Vec<usize> = if link.multiprocess {
+                    link.attached.clone()
+                } else {
+                    (1..=link.cpu_count()).collect()
+                };
+                let ids: Vec<String> = cpus.iter().map(|cpu| link.thread_id(*cpu)).collect();
+                Reply::Packet(format!("m{}", ids.join(",")))
+            } else if let Some(id) = rest.strip_prefix("ThreadExtraInfo,") {
+                match thread_cpu(id).and_then(|cpu| link.cpus.get(cpu - 1)) {
+                    Some(cpu) => {
+                        Reply::Packet(hex(format!("{} ({})", cpu.name, cpu.id).as_bytes()))
+                    }
+                    None => empty(),
+                }
             } else if rest == "sThreadInfo" {
                 Reply::Packet("l".to_string())
             } else if let Some(spec) = rest.strip_prefix("Xfer:features:read:target.xml:") {
                 let Some((off, len)) = spec.split_once(',') else {
                     return err();
                 };
-                let (Ok(off), Ok(len), Ok(s)) = (
+                let (Ok(off), Ok(len), Ok(registers)) = (
                     usize::from_str_radix(off, 16),
                     usize::from_str_radix(len, 16),
-                    state(host, instance),
+                    link.registers(),
                 ) else {
                     return err();
                 };
-                let xml = target_xml(&s);
+                let xml = target_xml(&registers);
                 let bytes = xml.as_bytes();
                 let end = (off + len).min(bytes.len());
                 let chunk =
@@ -545,6 +736,23 @@ mod tests {
         assert_eq!(hex(&reg_bytes(0xAB, 8)), "ab");
         assert_eq!(hex(&reg_bytes(0x1, 1)), "01");
         assert_eq!(hex(&reg_bytes(0x00AB_CDEF, 24)), "efcdab");
+    }
+
+    #[test]
+    fn thread_ids_name_cpus() {
+        for (id, cpu) in [
+            ("1", 1),
+            ("2", 2),
+            ("p2.1", 2),
+            ("p2.-1", 2),
+            ("p0.0", 1),
+            ("0", 1),
+            ("-1", 1),
+            ("p-1.-1", 1),
+        ] {
+            assert_eq!(thread_cpu(id), Some(cpu), "{id}");
+        }
+        assert_eq!(thread_cpu("x"), None);
     }
 
     #[test]
