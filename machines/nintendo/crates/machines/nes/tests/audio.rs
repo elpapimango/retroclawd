@@ -1,6 +1,7 @@
 //! Our sound against Mesen's (libretro, a black box) for the same cartridge: bit-exact hashes cannot match (the two cores
 //! resample and filter differently), so the comparison is on what a listener hears: the level (RMS) and the pitch (zero-crossings per second of the left channel) in windows of 30 frames.
-//! Needs `RC_LIBRETRO_CORES`, `RC_FIRMWARE_DIR`, `RC_ROMS_DIR`; skipped otherwise. `AUDIO_ROMS=a.nes;b.nes`, `AUDIO_FRAMES`.
+//! Needs `RC_LIBRETRO_CORES`, `RC_FIRMWARE_DIR`, `RC_ROMS_DIR`; skipped otherwise. `AUDIO_ROMS=a.nes;b.nes`, `AUDIO_FRAMES`;
+//! `AUDIO_WINDOW=<frames>` lists every window of that many frames.
 
 use refharness::InputScript;
 use refharness::core::{Options, run};
@@ -27,6 +28,8 @@ fn metrics(pcm: &[i16], rate: f64) -> (f64, f64) {
     if left.len() < 2 {
         return (0.0, 0.0);
     }
+    let mean = left.iter().sum::<f64>() / left.len() as f64;
+    let left: Vec<f64> = left.iter().map(|s| s - mean).collect();
     let rms = (left.iter().map(|s| s * s).sum::<f64>() / left.len() as f64).sqrt();
     let crossings = left
         .windows(2)
@@ -80,7 +83,10 @@ fn nes_sound_against_the_reference() {
             ours.run_frame();
             mine.push(ours.take_audio());
         }
-        let window = 30usize;
+        let listed = std::env::var("AUDIO_WINDOW")
+            .ok()
+            .and_then(|v| v.parse().ok());
+        let window: usize = listed.unwrap_or(30);
         let (mut env_t, mut env_m) = (Vec::new(), Vec::new());
         for w in (60..frames as usize).step_by(window) {
             let end = (w + window).min(frames as usize);
@@ -89,8 +95,15 @@ fn nes_sound_against_the_reference() {
                 .flat_map(|f| f.audio_pcm.clone().unwrap_or_default())
                 .collect();
             let m: Vec<i16> = mine[w..end].iter().flatten().copied().collect();
-            env_t.push(metrics(&t, theirs.sample_rate).0);
-            env_m.push(metrics(&m, RATE).0);
+            let (t, m) = (metrics(&t, theirs.sample_rate), metrics(&m, RATE));
+            if listed.is_some() {
+                println!(
+                    "frame {w}: level {:.0} / {:.0}, crossings {:.0} / {:.0} a second",
+                    m.0, t.0, m.1, t.1
+                );
+            }
+            env_t.push(t.0);
+            env_m.push(m.0);
         }
         let all_t: Vec<i16> = theirs.frames[60..]
             .iter()
