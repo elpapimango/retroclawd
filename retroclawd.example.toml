@@ -1817,6 +1817,66 @@ stick_up = ["Joy2Up", "Joy2PadUp"]
 up = ["Joy2Up", "Joy2PadUp"]
 west = "Joy2PadC"
 
+[machines.colecovision]
+# rom =  # a file
+# rom_bios =  # a file
+tv = "ntsc"  # ntsc | pal
+
+[machines.colecovision.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
+
+[machines.colecovision.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
+
+[machines.colecovision.keys]
+"ctrl+KC_8" = "Joy2Key8"
+"ctrl+KC_9" = "Joy2Key9"
+
+[machines.colecovision.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire2"
+l1 = "Joy1Key4"
+l2 = "Joy1Key6"
+l3 = "Joy1Star"
+left = "Joy1Left"
+north = "Joy1Key3"
+r1 = "Joy1Key5"
+r2 = "Joy1Key7"
+r3 = "Joy1Key0"
+right = "Joy1Right"
+select = "Joy1Hash"
+south = "Joy1Fire1"
+start = "Joy1Key1"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Key2"
+
+[machines.colecovision.pads.2]
+down = "Joy2Down"
+east = "Joy2Fire2"
+l1 = "Joy2Key4"
+l2 = "Joy2Key6"
+l3 = "Joy2Star"
+left = "Joy2Left"
+north = "Joy2Key3"
+r1 = "Joy2Key5"
+r2 = "Joy2Key7"
+r3 = "Joy2Key0"
+right = "Joy2Right"
+select = "Joy2Hash"
+south = "Joy2Fire1"
+start = "Joy2Key1"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2Key2"
+
 [machines.commodore-c128]
 # basic =  # a file
 # c64_basic =  # a file
@@ -1960,6 +2020,48 @@ stick_up = "Joy2Up"
 up = "Joy2Up"
 west = "Joy2Fire1"
 
+[machines.commodore-cbm-8032]
+ram = "32"  # 32 | 16 | 8 | 4
+# rom_basic =  # a file
+# rom_characters =  # a file
+# rom_editor =  # a file
+# rom_kernal =  # a file
+run = false
+
+[machines.commodore-cbm-8032.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
+
+[machines.commodore-cbm-8032.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
+
+[machines.commodore-cbm-8032.keys]
+KC_END = "Stop"
+KC_LSFT = "Shift"
+KC_PGDN = "Repeat"
+KC_PGUP = "ReverseOn"
+
+[machines.commodore-pet]
+model = "4032"  # 4032 | 2001 | 3032
+ram = "32"  # 32 | 16 | 8 | 4
+# rom_basic =  # a file
+# rom_characters =  # a file
+# rom_editor =  # a file
+# rom_kernal =  # a file
+run = false
+
+[machines.commodore-pet.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
+
+[machines.commodore-pet.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
+
+[machines.commodore-pet.keys]
+KC_ESC = "Stop"
+KC_LSFT = "Shift"
+KC_PGUP = "ReverseOn"
+
 [machines.commodore-vic20]
 # basic =  # a file
 cartridge_nvram = "saves/vic20-megacart.nvram"
@@ -2036,6 +2138,69 @@ r1 = "PaddleAInc"
 r2 = "PaddleBInc"
 select = "PaddleAFire"
 start = "PaddleBFire"
+
+[machines.msx]
+mapper = "auto"  # auto | plain | konami | konami-scc | ascii8 | ascii16
+mapper2 = "auto"  # auto | plain | konami | konami-scc | ascii8 | ascii16
+# rom =  # a file
+# rom2 =  # a file
+# rom_bios =  # a file
+tv = "auto"  # auto | 50hz | 60hz
+
+[machines.msx.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
+
+[machines.msx.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
+
+[machines.msx.keys]
+KC_END = "Stop"
+KC_LALT = "Graph"
+KC_LCTL = "Ctrl"
+KC_LSFT = "Shift"
+KC_PGDN = "Dead"
+KC_PGUP = "Select"
+KC_RALT = "Code"
+KC_RCTL = "Ctrl"
+KC_RSFT = "Shift"
+"ctrl+KC_PDOT" = "NumpadComma"
+
+[machines.msx.pads.1]
+down = "Joy1Down"
+east = "Joy1Fire2"
+l1 = "Joy1Fire1"
+l2 = "Joy1Fire1"
+left = "Joy1Left"
+north = "Joy1Fire2"
+r1 = "Joy1Fire2"
+r2 = "Joy1Fire2"
+right = "Joy1Right"
+south = "Joy1Fire1"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1Fire1"
+
+[machines.msx.pads.2]
+down = "Joy2Down"
+east = "Joy2Fire2"
+l1 = "Joy2Fire1"
+l2 = "Joy2Fire1"
+left = "Joy2Left"
+north = "Joy2Fire2"
+r1 = "Joy2Fire2"
+r2 = "Joy2Fire2"
+right = "Joy2Right"
+south = "Joy2Fire1"
+stick_down = "Joy2Down"
+stick_left = "Joy2Left"
+stick_right = "Joy2Right"
+stick_up = "Joy2Up"
+up = "Joy2Up"
+west = "Joy2Fire1"
 
 [machines.nec-pc-engine]
 backup_ram = "saves/pcengine-backup.bin"
@@ -2150,6 +2315,70 @@ stick_right = "Joy2Right"
 stick_up = "Joy2Up"
 up = "Joy2Up"
 west = "Joy2II"
+
+[machines.nintendo-game-boy]
+boot = "off"  # off | on
+# rom =  # a file
+# rom_boot =  # a file
+# sram =  # text; left out: a file in saves/ per cartridge
+
+[machines.nintendo-game-boy.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
+
+[machines.nintendo-game-boy.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
+
+[machines.nintendo-game-boy.keys]
+# Nothing here: [keys] applies. A line here overrides it for this machine.
+
+[machines.nintendo-game-boy.pads.1]
+down = "Joy1Down"
+east = "Joy1A"
+left = "Joy1Left"
+north = "Joy1A"
+right = "Joy1Right"
+select = "Joy1Select"
+south = "Joy1B"
+start = "Joy1Start"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1B"
+
+[machines.nintendo-game-boy-color]
+boot = "off"  # off | on
+# rom =  # a file
+# rom_boot =  # a file
+# sram =  # text; left out: a file in saves/ per cartridge
+
+[machines.nintendo-game-boy-color.hotkeys]
+# Nothing here: [hotkeys] applies. A line here overrides it for this machine.
+
+[machines.nintendo-game-boy-color.input]
+# Over [input], for this machine: keymap = "sv" (or uk, us, de, fr, es, no, da, or your own file),
+# layout = "symbolic" | "positional", paste_case, paste_delay_ms. See [input].
+
+[machines.nintendo-game-boy-color.keys]
+# Nothing here: [keys] applies. A line here overrides it for this machine.
+
+[machines.nintendo-game-boy-color.pads.1]
+down = "Joy1Down"
+east = "Joy1A"
+left = "Joy1Left"
+north = "Joy1A"
+right = "Joy1Right"
+select = "Joy1Select"
+south = "Joy1B"
+start = "Joy1Start"
+stick_down = "Joy1Down"
+stick_left = "Joy1Left"
+stick_right = "Joy1Right"
+stick_up = "Joy1Up"
+up = "Joy1Up"
+west = "Joy1B"
 
 [machines.nintendo-nes]
 # rom =  # a file

@@ -131,12 +131,16 @@ pub struct Filter {
 pub fn extensions_for(kind: FileKind, machine_id: &str) -> &'static [&'static str] {
     let spectrum = machine_id.starts_with("sinclair-zx-spectrum");
     let cpc = machine_id.starts_with("amstrad-cpc") || machine_id == "amstrad-gx4000";
+    let pet = matches!(machine_id, "commodore-pet" | "commodore-cbm-8032");
     let atari8 = matches!(
         machine_id,
         "atari-800" | "atari-800xl" | "atari-65xe" | "atari-130xe"
     );
     match kind {
         FileKind::Tape if atari8 => &["cas"],
+        FileKind::Tape if machine_id == "msx" => &["cas"],
+        FileKind::Tape if pet => &["tap"],
+        FileKind::Disk if pet => &["d64"],
         FileKind::Tape if spectrum => &["tap", "tzx", "pzx", "csw", "voc", "wav"],
         FileKind::Tape if cpc => &["cdt", "tzx", "voc", "wav"],
         FileKind::Tape if machine_id == "commodore-c64" => &["tap", "t64"],

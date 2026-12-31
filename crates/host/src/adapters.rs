@@ -78,12 +78,27 @@ pub fn machine_named(name: &str) -> String {
 pub fn machine_kind(id: &str) -> MachineKind {
     match id {
         "arcade" | "snk-neo-geo-mvs" => MachineKind::Arcade,
-        "amiga-cd32" | "amstrad-gx4000" | "sega-genesis" | "sega-cd" | "sega-32x"
-        | "sega-master-system" | "sega-game-gear" | "sega-sg-1000" | "sega-sc-3000"
-        | "snk-neo-geo" | "nec-pc-engine" | "nec-pc-engine-cd" | "nintendo-nes"
-        | "nintendo-snes" | "atari-5200" | "atari-2600" | "atari-7800" | "atari-lynx" => {
-            MachineKind::Console
-        }
+        "amiga-cd32"
+        | "amstrad-gx4000"
+        | "sega-genesis"
+        | "sega-cd"
+        | "sega-32x"
+        | "sega-master-system"
+        | "sega-game-gear"
+        | "sega-sg-1000"
+        | "sega-sc-3000"
+        | "snk-neo-geo"
+        | "nec-pc-engine"
+        | "nec-pc-engine-cd"
+        | "nintendo-nes"
+        | "nintendo-snes"
+        | "nintendo-game-boy"
+        | "nintendo-game-boy-color"
+        | "colecovision"
+        | "atari-5200"
+        | "atari-2600"
+        | "atari-7800"
+        | "atari-lynx" => MachineKind::Console,
         _ => MachineKind::Home,
     }
 }
@@ -125,6 +140,7 @@ pub fn all() -> Vec<&'static dyn MachineAdapter> {
         adapters.push(c64_adapter_impl::adapter());
         adapters.push(c128_adapter_impl::adapter());
         adapters.push(vic20_adapter_impl::adapter());
+        adapters.push(pet_adapter_impl::adapter());
     }
     #[cfg(feature = "atari")]
     if HOME {
@@ -168,6 +184,15 @@ pub fn all() -> Vec<&'static dyn MachineAdapter> {
     #[cfg(feature = "nintendo")]
     if CONSOLE {
         adapters.push(snes_adapter_impl::adapter());
+        adapters.push(gameboy_adapter_impl::adapter());
+    }
+    #[cfg(feature = "coleco")]
+    if CONSOLE {
+        adapters.push(coleco_adapter_impl::adapter());
+    }
+    #[cfg(feature = "msx")]
+    if HOME {
+        adapters.push(msx_adapter_impl::adapter());
     }
     adapters
 }
@@ -245,6 +270,20 @@ pub fn firmware_manifests() -> Vec<(&'static str, &'static str)> {
         manifests.push((
             "machines/nintendo/firmware.toml",
             include_str!("../../../machines/nintendo/firmware.toml"),
+        ));
+    }
+    #[cfg(feature = "coleco")]
+    if CONSOLE {
+        manifests.push((
+            "machines/coleco/firmware.toml",
+            include_str!("../../../machines/coleco/firmware.toml"),
+        ));
+    }
+    #[cfg(feature = "msx")]
+    if HOME {
+        manifests.push((
+            "machines/msx/firmware.toml",
+            include_str!("../../../machines/msx/firmware.toml"),
         ));
     }
     manifests

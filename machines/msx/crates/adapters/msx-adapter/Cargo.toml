@@ -1,0 +1,22 @@
+[package]
+name = "msx-adapter"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "msx_adapter_impl"
+
+[dependencies]
+build-info = { path = "../../../../../shared/crates/build-info" }
+adapter-api = { path = "../../../../../shared/crates/adapter-api" }
+machine-shell = { path = "../../../../../shared/crates/machine-shell" }
+z80 = { package = "rc-z80", version = "0.1" }
+msx1 = { path = "../../machines/msx1" }
+write-log = { path = "../../../../../shared/crates/write-log", optional = true }
+
+[build-dependencies]
+build-info = { path = "../../../../../shared/crates/build-info" }
+
+[features]
+debug = ["adapter-api/debug", "machine-shell/debug", "msx1/debug", "dep:write-log"]

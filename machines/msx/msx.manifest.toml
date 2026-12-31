@@ -1,0 +1,71 @@
+machine = "msx"
+# The goldens are our own pictures (never committed; `rctools/scripts/pin_goldens.py` makes and pins them): the references paint with other
+# palettes, so the pictures were compared once with `rctools/scripts/compare_shapes.py`, which pairs the colours. What it found is said below.
+# No game was at hand: the cartridge and the cassette are our own (machines/coleco/scenarios/build.sh builds both machines' media).
+
+[reference]
+emulator = "blueMSX"
+version = "RetroArch libretro core bluemsx_libretro.dll, machine MSX"
+command = "rctools/scripts/libretro_run.py bluemsx_libretro.dll check.rom --frames 900 --option bluemsx_msxtype=MSX"
+
+[files]
+rom-bios = "msx/roms/MSX.ROM"
+
+[[scenario]]
+id = "S1-basic"
+kind = "screen"
+frames = 500
+golden = "msx/S1-basic.png"
+golden_sha256 = "ff9c1344bda18dc30d4832f842aaae29e1385ba006a6f637a830c0dba31e7ecb"
+compare = { mode = "exact" }
+
+[[scenario]]
+id = "S2-typing"
+kind = "screen"
+frames = 700
+args = ["--type-after", "400", "--type", "print \"[a]\";2^3+1;(4*5)\n"]
+golden = "msx/S2-typing.png"
+golden_sha256 = "304eb9a213714eede540ccab23fa09be66f50187302540d9cc03e027bd0d019e"
+compare = { mode = "exact" }
+
+# Graphics II and sprites: 0 of 49152 pixels differ from blueMSX.
+[[scenario]]
+id = "S3-check"
+kind = "screen"
+frames = 900
+files = { rom = "msx/software/scenarios/check.rom" }
+golden = "msx/S3-check.png"
+golden_sha256 = "a5bd2f077c53908de25aea1238632ff8a4d08de2d63a6a417fca8273663223cf"
+compare = { mode = "exact" }
+
+[[scenario]]
+id = "S3-tape"
+kind = "screen"
+frames = 2600
+args = ["--type-after", "400", "--type", "load\"cas:\"\n"]
+files = { tape = "msx/software/scenarios/hello.cas" }
+golden = "msx/S3-tape.png"
+golden_sha256 = "8218279ac53bfb55d305c19f4cd3e64228ab8adba1177f2cf44a8bdb96b908e7"
+compare = { mode = "exact" }
+
+# The first tone: 440.2 Hz here, 440.1 Hz in blueMSX (the second 261.5 and 261.1 Hz).
+[[scenario]]
+id = "S4-check"
+kind = "audio"
+frames = 900
+files = { rom = "msx/software/scenarios/check.rom" }
+audio = { from_s = 8.0, to_s = 10.0, tone_hz = 440.2, tone_tolerance_pct = 0.5, min_amplitude = 0.01 }
+
+[[scenario]]
+id = "S5-check"
+kind = "state"
+frames = 500
+files = { rom = "msx/software/scenarios/check.rom" }
+more_frames = 120
+
+[[scenario]]
+id = "S6"
+kind = "timing"
+frames = 100
+cycles_per_frame = 71364
+cycles_tolerance = 12

@@ -2565,6 +2565,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "coleco-adapter"
+version = "0.1.0"
+dependencies = [
+ "adapter-api",
+ "build-info",
+ "colecovision",
+ "machine-shell",
+ "rc-z80",
+ "write-log",
+]
+
+[[package]]
+name = "colecovision"
+version = "0.1.0"
+dependencies = [
+ "machine-shell",
+ "rc-machine",
+ "rc-z80",
+ "serde",
+ "sms-vdp",
+ "sn76489",
+ "write-log",
+]
+
+[[package]]
 name = "colorchoice"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3418,6 +3443,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "gameboy"
+version = "0.1.0"
+dependencies = [
+ "machine-shell",
+ "serde",
+ "sm83",
+ "write-log",
+]
+
+[[package]]
+name = "gameboy-adapter"
+version = "0.1.0"
+dependencies = [
+ "adapter-api",
+ "build-info",
+ "gameboy",
+ "machine-shell",
+ "sm83",
+ "write-log",
+]
+
+[[package]]
 name = "generator"
 version = "0.8.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4260,6 +4307,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
+name = "konami-scc"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4402,6 +4456,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "machine-shell"
+version = "0.1.0"
+dependencies = [
+ "adapter-api",
+ "bincode",
+ "crc32fast",
+ "serde",
+ "write-log",
+]
+
+[[package]]
 name = "maria"
 version = "0.1.0"
 dependencies = [
@@ -4525,6 +4590,38 @@ name = "msm6258"
 version = "0.1.0"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "msx-adapter"
+version = "0.1.0"
+dependencies = [
+ "adapter-api",
+ "build-info",
+ "machine-shell",
+ "msx1",
+ "rc-z80",
+ "write-log",
+]
+
+[[package]]
+name = "msx-cas"
+version = "0.1.0"
+
+[[package]]
+name = "msx1"
+version = "0.1.0"
+dependencies = [
+ "ay-3-8910",
+ "crc32fast",
+ "konami-scc",
+ "machine-shell",
+ "msx-cas",
+ "rc-machine",
+ "rc-z80",
+ "serde",
+ "sms-vdp",
+ "write-log",
 ]
 
 [[package]]
@@ -5341,6 +5438,38 @@ name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
+
+[[package]]
+name = "pet"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "machine-shell",
+ "pia-6520",
+ "rc-c64-tape",
+ "rc-d64",
+ "rc-machine",
+ "rc-mos6502",
+ "serde",
+ "via6522",
+ "virtual-drive",
+ "write-log",
+]
+
+[[package]]
+name = "pet-adapter"
+version = "0.1.0"
+dependencies = [
+ "adapter-api",
+ "build-info",
+ "machine-shell",
+ "pet",
+ "pia-6520",
+ "rc-c64-tape",
+ "rc-d64",
+ "rc-mos6502",
+ "write-log",
+]
 
 [[package]]
 name = "petgraph"
@@ -6311,14 +6440,18 @@ dependencies = [
  "build-info",
  "c128-adapter",
  "c64-adapter",
+ "coleco-adapter",
  "cpc-adapter",
  "file-loader",
+ "gameboy-adapter",
  "interprocess",
  "jpeg-encoder",
  "libc",
+ "msx-adapter",
  "neogeo-adapter",
  "nes-adapter",
  "pcengine-adapter",
+ "pet-adapter",
  "png",
  "pok",
  "rc-dsk",
@@ -6880,6 +7013,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bdd58c3c93c3d278ca835519292445cb4b0d4dc59ccfdf7ceadaab3f8aeb4038"
 dependencies = [
  "version_check",
+]
+
+[[package]]
+name = "sm83"
+version = "0.1.0"
+dependencies = [
+ "serde",
 ]
 
 [[package]]

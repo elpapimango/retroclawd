@@ -195,9 +195,9 @@ north = "Joy{n}I"
 start = "Joy{n}Run"
 select = "Joy{n}Select"
 
-# NES: B on the bottom and left face buttons, A on the right and top ones (the pad's B sits left of A), Select and Start as labelled.
+# NES and Game Boy: B on the bottom and left face buttons, A on the right and top ones (the pad's B sits left of A), Select and Start as labelled.
 [[layout]]
-machines = ["nintendo-nes"]
+machines = ["nintendo-nes", "nintendo-game-boy", "nintendo-game-boy-color"]
 [layout.buttons]
 up = "Joy{n}Up"
 down = "Joy{n}Down"
@@ -436,6 +436,52 @@ l2 = "PaddleBDec"
 r2 = "PaddleBInc"
 start = "PaddleBFire"
 
+# ColecoVision: the two side buttons, and the keypad's keys a game is started with: 1 on Start, # on Select, * on a stick press.
+[[layout]]
+machines = ["colecovision"]
+[layout.buttons]
+up = "Joy{n}Up"
+down = "Joy{n}Down"
+left = "Joy{n}Left"
+right = "Joy{n}Right"
+stick_up = "Joy{n}Up"
+stick_down = "Joy{n}Down"
+stick_left = "Joy{n}Left"
+stick_right = "Joy{n}Right"
+south = "Joy{n}Fire1"
+east = "Joy{n}Fire2"
+start = "Joy{n}Key1"
+select = "Joy{n}Hash"
+l3 = "Joy{n}Star"
+west = "Joy{n}Key2"
+north = "Joy{n}Key3"
+l1 = "Joy{n}Key4"
+r1 = "Joy{n}Key5"
+l2 = "Joy{n}Key6"
+r2 = "Joy{n}Key7"
+r3 = "Joy{n}Key0"
+
+# MSX: a joystick with two buttons.
+[[layout]]
+machines = ["msx"]
+[layout.buttons]
+up = "Joy{n}Up"
+down = "Joy{n}Down"
+left = "Joy{n}Left"
+right = "Joy{n}Right"
+stick_up = "Joy{n}Up"
+stick_down = "Joy{n}Down"
+stick_left = "Joy{n}Left"
+stick_right = "Joy{n}Right"
+south = "Joy{n}Fire1"
+west = "Joy{n}Fire1"
+l1 = "Joy{n}Fire1"
+l2 = "Joy{n}Fire1"
+east = "Joy{n}Fire2"
+north = "Joy{n}Fire2"
+r1 = "Joy{n}Fire2"
+r2 = "Joy{n}Fire2"
+
 # Every other machine: a joystick with one fire button, which any face or shoulder button presses.
 [[layout]]
 machines = ["*"]
@@ -580,6 +626,44 @@ KC_RALT = "Opt2"
 "ctrl+KC_PDOT" = "KeypadComma"
 "ctrl+KC_NUM" = "InterruptSwitch"
 "shift+KC_END" = "Underscore"
+
+# ColecoVision: the second keypad's last two keys, which its pad has no button left for.
+[[keyboard]]
+machines = ["colecovision"]
+[keyboard.keys]
+"ctrl+KC_8" = "Joy2Key8"
+"ctrl+KC_9" = "Joy2Key9"
+
+# MSX: Alt is GRAPH and Alt Gr CODE; SELECT, STOP and the dead accent key are beside the cursor keys.
+[[keyboard]]
+machines = ["msx"]
+[keyboard.keys]
+KC_LSFT = "Shift"
+KC_RSFT = "Shift"
+KC_LCTL = "Ctrl"
+KC_RCTL = "Ctrl"
+KC_LALT = "Graph"
+KC_RALT = "Code"
+KC_PGUP = "Select"
+KC_END = "Stop"
+KC_PGDN = "Dead"
+"ctrl+KC_PDOT" = "NumpadComma"
+
+# PET: Escape is Run/Stop as on the C64, and Page Up is RVS. The business keyboard has an Escape of its own, so there End is Run/Stop.
+[[keyboard]]
+machines = ["commodore-pet"]
+[keyboard.keys]
+KC_LSFT = "Shift"
+KC_ESC = "Stop"
+KC_PGUP = "ReverseOn"
+
+[[keyboard]]
+machines = ["commodore-cbm-8032"]
+[keyboard.keys]
+KC_LSFT = "Shift"
+KC_END = "Stop"
+KC_PGUP = "ReverseOn"
+KC_PGDN = "Repeat"
 
 # VIC-20: as on the C64, where Escape is Run/Stop and Alt the Commodore key.
 [[keyboard]]

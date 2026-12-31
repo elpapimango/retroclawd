@@ -42,6 +42,12 @@ args_for() {
     arcade) ARGS=(--rom machines/arcade/software/1942.zip) ;;
     nec-pc-engine) ARGS=(--rom romm:7161) ;;
     nec-pc-engine-cd) ARGS=(--firmware auto --disc machines/nec/software/cd/sfz.chd) ;;
+    commodore-pet) ARGS=(--rom-basic $C/pet/basic-4.901465-23-20-21.bin --rom-editor $C/pet/edit-4-40-n-60Hz.901499-01.bin --rom-kernal $C/pet/kernal-4.901465-22.bin --rom-characters $C/pet/characters-2.901447-10.bin) ;;
+    commodore-cbm-8032) ARGS=(--rom-basic $C/pet/basic-4.901465-23-20-21.bin --rom-editor $C/pet/edit-4-80-b-60Hz.901474-03.bin --rom-kernal $C/pet/kernal-4.901465-22.bin --rom-characters $C/pet/characters-2.901447-10.bin) ;;
+    msx) ARGS=(--rom-bios machines/msx/roms/MSX.ROM) ;;
+    colecovision) ARGS=(--rom-bios machines/coleco/roms/coleco.rom) ;;
+    nintendo-game-boy) ARGS=(--sram none --rom machines/nintendo/software/scenarios/picture.gb) ;;
+    nintendo-game-boy-color) ARGS=(--sram none --rom machines/nintendo/software/scenarios/picture.gbc) ;;
     commodore-c64) ARGS=(--rom-kernal $C/c64/kernal-901227-03.bin --rom-basic $C/c64/basic-901226-01.bin --rom-char $C/c64/chargen-901225-01.bin) ;;
     commodore-c128) ARGS=(--rom-basic "$OUT/c128-basic.bin" --rom-kernal $C/c128/kernal-318020-05.bin --rom-char $C/c128/chargen-390059-01.bin --rom-c64-basic $C/c128/basic64-901226-01.bin --rom-c64-kernal $C/c128/kernal64-901227-03.bin) ;;
     atari-800) ARGS=(--rom-os machines/atari/roms/atari800/altirraos_800.rom --rom-basic machines/atari/roms/atari800/altirra_basic.rom) ;;

@@ -1,0 +1,53 @@
+machine = "colecovision"
+# The goldens are our own pictures (never committed; `rctools/scripts/pin_goldens.py` makes and pins them): the references paint with other
+# palettes, so the pictures were compared once with `rctools/scripts/compare_shapes.py`, which pairs the colours. What it found is said below.
+# No game was at hand: the cartridge is our own (scenarios/build.sh).
+
+[reference]
+emulator = "Gearcoleco"
+version = "RetroArch libretro core gearcoleco_libretro.dll"
+command = "rctools/scripts/libretro_run.py gearcoleco_libretro.dll check.col --frames 700"
+
+[files]
+rom-bios = "coleco/roms/coleco.rom"
+
+# The BIOS's title without a cartridge.
+[[scenario]]
+id = "S1-bios"
+kind = "screen"
+frames = 600
+golden = "coleco/S1-bios.png"
+golden_sha256 = "cf63c42c121061623451c9f1bb55e1ed19b396efd5eb5314afcca8c0af8fa43b"
+compare = { mode = "exact" }
+
+# Graphics II, sprites and the video interrupt: 0 of 49152 pixels differ from Gearcoleco.
+[[scenario]]
+id = "S3-check"
+kind = "screen"
+frames = 700
+files = { rom = "coleco/software/scenarios/check.col" }
+golden = "coleco/S3-check.png"
+golden_sha256 = "a5bd2f077c53908de25aea1238632ff8a4d08de2d63a6a417fca8273663223cf"
+compare = { mode = "exact" }
+
+# The first tone generator: 440.2 Hz here, 440.8 Hz in Gearcoleco.
+[[scenario]]
+id = "S4-check"
+kind = "audio"
+frames = 700
+files = { rom = "coleco/software/scenarios/check.col" }
+audio = { from_s = 8.0, to_s = 10.0, tone_hz = 440.5, tone_tolerance_pct = 0.5, min_amplitude = 0.01 }
+
+[[scenario]]
+id = "S5-check"
+kind = "state"
+frames = 200
+files = { rom = "coleco/software/scenarios/check.col" }
+more_frames = 120
+
+[[scenario]]
+id = "S6"
+kind = "timing"
+frames = 100
+cycles_per_frame = 59736
+cycles_tolerance = 12

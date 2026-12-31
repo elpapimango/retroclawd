@@ -40,11 +40,13 @@ Layout (every directory is a workspace member crate or holds them):
 | `shared/` | `adapter-api` (the machine protocol types and the `MachineAdapter` trait; nothing foreign-function; `typed_keys` for keyboards that type national characters), `ay-3-8910`, `ym2413`, `ym2151`, `nec765`, `wd1770`, `mc6850`, `pia-6520`, `build-info`, the `huc6280` core and `disc` (CD images: cue/bin, ISO, CHD; Mega-CD and PC Engine CD). The `machine` trait crate, the `z80`, `mos6502`, `m68k` cores and the file formats (`dsk`, `zx-tape`, `d64`, `chd`, the snapshot crates...) moved to retroclawd-core (crates.io `rc-*`, imported under the short names) |
 | `machines/sinclair` | ZX80, ZX81, ZX Spectrum 48K/128K/+2/+2A/+3 with its interfaces (disk, Microdrive, Multiface, DivIDE/DivMMC, printer, speech: `machines/sinclair/CLAUDE.md`), snapshot formats `.z80/.sna/.szx/.sp/.p/.o`, Sinclair keyboard |
 | `machines/amstrad` | CPC464/664/6128, CPC+ / GX4000, `.cpr` cartridges, SNA snapshots, i8255 |
-| `machines/commodore` | VIC-20/VIC-I; C64, C128, 1541/1570/1571/1581, VIC-II, SID, CIAs, VIA, WD1770, VDC, CBM disk formats |
+| `machines/commodore` | PET (`pet`, `pet-adapter`); VIC-20/VIC-I; C64, C128, 1541/1570/1571/1581, VIC-II, SID, CIAs, VIA, WD1770, VDC, CBM disk formats |
 | `machines/atari` | Atari ST/STF/STFM/Mega ST/STE (`atari-st`) and the 8-bit Atari 800/XL/XE/130XE (`atari-8bit`) |
 | `machines/snk` | SNK Neo Geo (`neogeo`): `snk-neo-geo` is the home console (AES, since 2026-12-29: fact N60, manifest `neogeo-aes`), `snk-neo-geo-mvs` the arcade board (the one `rcda` has) |
-| `machines/sega` | Sega Mega Drive / Genesis, Mega-CD, 32X, Master System and Game Gear (`sms-vdp`, `sms`, `sms-adapter`) |
+| `machines/sega` | Sega Mega Drive / Genesis, Mega-CD, 32X, Master System and Game Gear (`sms`, `sms-adapter`; the chips `sms-vdp` and `sn76489` are in `shared/crates/chips` since 2026-12-31) |
 | `machines/sharp` | Sharp X68000 and X68030 (`x68000`), its chips and floppy formats |
+| `machines/msx`, `machines/coleco` | MSX1 (`msx1`, `konami-scc`, `msx-cas`) and ColecoVision; both use the shared `sms-vdp` |
+| `machines/nintendo` | NES, SNES, Game Boy and Game Boy Color (`gameboy`, on the shared `sm83` core) |
 | `machines/nec` | NEC PC Engine / TurboGrafx-16 (HuCards): `huc6270`, `huc6260`, `huc6280-psg`, `pce-card`, `pcengine`; the HuC6280 core is `shared/crates/core/huc6280` |
 | `apps/retroclawd` | The application (`rcd`, `rcdd`): GUI, headless runs, the debuggers. `src/adapters.rs` links the machine adapters (and embeds their `firmware.toml`) by cargo feature |
 | `apps/retroclawd` front ends | Two, picked by cargo feature; `frontend-wgpu` is the default since 2026-12-20 (`gui/wgpu_front/`: `winit` window, `wgpu` 29 on DX12 / Metal / Vulkan, `cpal` sound, `gilrs` pads; the bundled WGSL shaders are preprocessed for plain wgpu in `gfx.rs`; text for toast, REC mark and the debug overlay from `font8x8`; `--present-mode auto\|fifo\|mailbox\|immediate`; `--run` auto-typing in `gui/autorun.rs`; the `variant-*` programs use it too). `frontend-bevy` is the original Bevy GUI, now opt-in: `cargo build --release -p retroclawd --no-default-features --features all-machines,frontend-bevy` (with both features on, Bevy is the one that runs). The shared routing (`keys`, `hotkeys`, `pads`, `paste`, `prompt`, `toast`, `shader`, `bezel`, `layout`, `audio_core`, `overlay_state`, `autorun`) builds with either |
@@ -292,6 +294,14 @@ window; 83 of 84 sampled games match the reference (2026-11-28; the other is a r
 `cargo run --release -p pcengine --example probe` (env `ROM`, `FRAMES`, `OUT`, `PRESS`, `RC_TRACE`, `RC_TRACE_END`, `RAMOUT`, `AUDIOOUT`, `VRAMAT`);
 `machines/nec/scenarios/sweep.py` boots a spread of the owner's games in the probe and the reference and compares the pictures (30 of 30 within 8 on 2026-12-01); since 2026-12-01 only sprite 0 collides (the `sprcoll` card, manifest `V10-sprcoll`, 18 scenarios pass; before it the flag was never raised), and the VRAM and sprite DMA durations are measured with the `dmatime` card but not modelled because Beetle PCE Fast and Beetle PCE disagree (`machines/nec/docs/pcengine-gaps.md`); Populous's save RAM is on hold (no such game on RomM); the Arcade Card (`arcade_card`) and changing discs are in since 2026-12-30;
 `build.py` builds the test cards (tone, pad) and `capture_pce_goldens.py` the goldens for `machines/nec/pcengine.manifest.toml`.
+
+## ColecoVision, MSX, PET and Game Boy (2026-12-31, issues 249, 201, 257, 250)
+
+Ids `colecovision`, `msx`, `commodore-pet` (`--model 2001|3032|4032`), `commodore-cbm-8032`, `nintendo-game-boy`, `nintendo-game-boy-color`. Their adapters are thin: `shared/crates/machine-shell`
+(`Emulated`, `Shell<M>`) does options, save states, battery files and sound, and is the start for the next small machine. No game was at hand: they were checked with our own test
+programs against Gearcoleco, blueMSX, VICE and MAME (`docs/decisions/new-machines-2026-12.md`; facts in `machines/coleco/docs`, `machines/msx/docs`, `machines/nintendo/docs/gameboy-facts.md`,
+`machines/commodore/docs/pet-facts.md`). Media: `machines/coleco/scenarios/build.sh`, `machines/nintendo/scenarios/gb/build.sh`, `machines/commodore/scenarios/pet/build.sh`; the manifests' goldens are our own
+pictures, pinned by `rctools/scripts/pin_goldens.py` after `compare_shapes.py` found them equal to the reference's by shape. The Oric (226) waits for its ROM.
 
 ## Amiga 500 (2026-12-03, branch `amiga-recon`: slices 1-3 and the blitter)
 

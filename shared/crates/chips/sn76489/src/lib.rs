@@ -31,10 +31,27 @@ const VOLUME: [f32; 16] = [
     0.0,
 ];
 
-/// The noise shift register starts, and starts again after every write to the noise register, with only its top bit set.
-const NOISE_SEED: u16 = 0x8000;
-/// White noise feeds back bits 0 and 3 (the integrated chip's taps).
-const NOISE_TAPS: u16 = 0x0009;
+/// Which chip it is: they differ in the noise and in a period of 0. The noise shift register starts, and starts again after every
+/// write to the noise register, with only its top bit set.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Variant {
+    /// The one inside Sega's video chips: 16 bits of noise, white from bits 0 and 3.
+    #[default]
+    Sega,
+    /// Texas Instruments' own SN76489A: 15 bits, white from bits 0 and 1, and a period of 0 counts 1024 (fact CV9 of the
+    /// ColecoVision).
+    Ti,
+}
+
+impl Variant {
+    /// The number of the shift register's top bit, and the bits white noise feeds back.
+    fn noise(self) -> (u32, u16) {
+        match self {
+            Variant::Sega => (15, 0x0009),
+            Variant::Ti => (14, 0x0003),
+        }
+    }
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Psg {
@@ -49,6 +66,9 @@ pub struct Psg {
     /// The tone flip-flops: high outputs the channel's volume, low outputs nothing.
     high: [bool; 3],
     lfsr: u16,
+    /// Configuration, not state: a state file does not carry it, its owner sets it again (`set_variant`).
+    #[serde(skip)]
+    variant: Variant,
 }
 
 impl Psg {
@@ -78,8 +98,21 @@ impl Psg {
             latch: 3,
             counter: [0; 4],
             high: [false; 3],
-            lfsr: NOISE_SEED,
+            lfsr: 0x8000,
+            variant: Variant::Sega,
         }
+    }
+
+    pub fn with_variant(variant: Variant) -> Self {
+        Self {
+            variant,
+            lfsr: 1 << variant.noise().0,
+            ..Self::new()
+        }
+    }
+
+    pub fn set_variant(&mut self, variant: Variant) {
+        self.variant = variant;
     }
 
     /// Writes a byte to the data port. A byte with bit 7 set latches a register and writes its low 4 bits; any other byte
@@ -110,7 +143,7 @@ impl Psg {
     fn write_noise(&mut self, value: u8) {
         self.noise = value;
         // The shift register restarts whenever the noise register is written (fact S7).
-        self.lfsr = NOISE_SEED;
+        self.lfsr = 1 << self.variant.noise().0;
         if value & 3 == 3 {
             self.counter[3] = self.counter[2];
         } else {
@@ -120,7 +153,10 @@ impl Psg {
 
     /// The period a tone channel reloads: zero acts as one on the integrated chip (fact S6).
     fn period(&self, channel: usize) -> u16 {
-        self.tone[channel].max(1)
+        match (self.tone[channel], self.variant) {
+            (0, Variant::Ti) => 0x400,
+            (n, _) => n.max(1),
+        }
     }
 
     /// The period of the noise shift register in steps.
@@ -150,12 +186,13 @@ impl Psg {
     }
 
     fn shift_noise(&mut self) {
+        let (top, taps) = self.variant.noise();
         let feedback = if self.noise & 4 != 0 {
-            u16::from((self.lfsr & NOISE_TAPS).count_ones() & 1 == 1)
+            u16::from((self.lfsr & taps).count_ones() & 1 == 1)
         } else {
             self.lfsr & 1
         };
-        self.lfsr = self.lfsr >> 1 | feedback << 15;
+        self.lfsr = self.lfsr >> 1 | feedback << top;
     }
 
     /// The mixed output right now: the sum of the channels' levels, each between 0 and 1 (nothing when a channel is low).
@@ -233,6 +270,22 @@ mod tests {
 
     fn volume(psg: &mut Psg, channel: u8, attenuation: u8) {
         psg.write(0x90 | channel << 5 | attenuation);
+    }
+
+    #[test]
+    fn the_ti_chip_has_fifteen_bits_of_noise() {
+        for (variant, white, periodic) in [(Variant::Ti, 32_767, 15), (Variant::Sega, 57_337, 16)] {
+            for (register, want) in [(0xE4, white), (0xE0, periodic)] {
+                let mut p = Psg::with_variant(variant);
+                p.write(register);
+                let start = p.lfsr;
+                let period = (1..100_000).find(|_| {
+                    p.shift_noise();
+                    p.lfsr == start
+                });
+                assert_eq!(period, Some(want), "{variant:?} {register:X}");
+            }
+        }
     }
 
     #[test]

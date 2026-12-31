@@ -72,6 +72,12 @@ pub const MACHINE_ALIASES: &[(&str, &str)] = &[
     ("atari800xl", "atari-800xl"),
     ("atari65xe", "atari-65xe"),
     ("atari130xe", "atari-130xe"),
+    ("coleco", "colecovision"),
+    ("gb", "nintendo-game-boy"),
+    ("gameboy", "nintendo-game-boy"),
+    ("gbc", "nintendo-game-boy-color"),
+    ("pet", "commodore-pet"),
+    ("cbm8032", "commodore-cbm-8032"),
 ];
 
 /// The id a name stands for (any letter case): an old id, a short name, or the id itself when it is neither.

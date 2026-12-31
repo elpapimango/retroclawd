@@ -1,0 +1,66 @@
+machine = "commodore-cbm-8032"
+# The goldens are our own pictures (never committed; `rctools/scripts/pin_goldens.py` makes and pins them): the references paint with other
+# palettes, so the pictures were compared once with `rctools/scripts/compare_shapes.py`, which pairs the colours. What it found is said below.
+# Compared with VICE: all 256 characters of both sets on every model. No pixel differs, but for the 2001's count of free memory
+# (VICE's has 8 KB). Media: scenarios/pet/build.sh.
+
+[reference]
+emulator = "VICE xpet"
+version = "3.10 GTK3 Win64"
+command = "rctools/scripts/capture_vice_screen.py xpet 20000000 OUT.png --keybuf TEXT -- -model MODEL"
+
+[files]
+rom-basic = "commodore/roms/pet/basic-4.901465-23-20-21.bin"
+rom-editor = "commodore/roms/pet/edit-4-80-b-60Hz.901474-03.bin"
+rom-kernal = "commodore/roms/pet/kernal-4.901465-22.bin"
+rom-characters = "commodore/roms/pet/characters-2.901447-10.bin"
+
+[[scenario]]
+id = "S1"
+kind = "screen"
+frames = 300
+golden = "pet/8032-S1.png"
+golden_sha256 = "80caff5c321fa689e502e643b2e2b9aded5e88e0beeaf133dfa55564d4bb5015"
+compare = { mode = "exact" }
+
+[[scenario]]
+id = "S2-characters"
+kind = "screen"
+frames = 900
+args = ["--type-after", "150", "--type", "for i=0to255:poke33168+i,i:next\n"]
+golden = "pet/8032-S2.png"
+golden_sha256 = "f71f3203ab8d32d5f168c08f0ec44406472653d4763cc4939685fb965aee0a8d"
+compare = { mode = "exact" }
+
+[[scenario]]
+id = "S3-tape"
+kind = "screen"
+frames = 2600
+args = ["--type-after", "150", "--type", "load\n"]
+files = { tape = "commodore/software/scenarios/pet-hello.tap" }
+golden = "pet/8032-S3-tape.png"
+golden_sha256 = "f34eadd5cafc321befd42a246658a3f5c4682edf84367654f2dc59ff5b47685c"
+compare = { mode = "exact" }
+
+[[scenario]]
+id = "S3-disk"
+kind = "screen"
+frames = 1500
+args = ["--type-after", "150", "--type", "load\"$\",8\nlist\n", "--type-delay", "200"]
+files = { disk = "commodore/software/scenarios/pet-hello.d64" }
+golden = "pet/8032-S3-disk.png"
+golden_sha256 = "f85f0859a210169f7181d95e05920b498bd8ff6fba0be903c76c5321e442729c"
+compare = { mode = "exact" }
+
+[[scenario]]
+id = "S5"
+kind = "state"
+frames = 300
+more_frames = 120
+
+[[scenario]]
+id = "S6"
+kind = "timing"
+frames = 100
+cycles_per_frame = 16640
+cycles_tolerance = 60

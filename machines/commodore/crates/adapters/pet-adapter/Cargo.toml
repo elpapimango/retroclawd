@@ -1,0 +1,25 @@
+[package]
+name = "pet-adapter"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "pet_adapter_impl"
+
+[dependencies]
+build-info = { path = "../../../../../shared/crates/build-info" }
+adapter-api = { path = "../../../../../shared/crates/adapter-api" }
+machine-shell = { path = "../../../../../shared/crates/machine-shell" }
+pia-6520 = { path = "../../../../../shared/crates/chips/pia-6520" }
+pet = { path = "../../machines/pet" }
+mos6502 = { package = "rc-mos6502", version = "0.1" }
+c64-tape = { package = "rc-c64-tape", version = "0.1" }
+d64 = { package = "rc-d64", version = "0.1" }
+write-log = { path = "../../../../../shared/crates/write-log", optional = true }
+
+[build-dependencies]
+build-info = { path = "../../../../../shared/crates/build-info" }
+
+[features]
+debug = ["adapter-api/debug", "machine-shell/debug", "pet/debug", "dep:write-log"]

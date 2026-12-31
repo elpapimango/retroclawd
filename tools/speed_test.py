@@ -17,6 +17,7 @@ from pathlib import Path
 
 # machine id -> extra arguments, paths from the top of the repository (the ROM folders there are not committed). A machine
 # not listed here is reported as NOT MEASURED.
+PET = "machines/commodore/roms/pet"
 ATARI8 = "machines/atari/roms"
 CASES = {
     **{m: [] for m in (
@@ -35,6 +36,14 @@ CASES = {
        for m in ("atari-800xl", "atari-65xe", "atari-130xe")},
     "amstrad-cpc664": ["--rom", "machines/amstrad/roms/cpc/cpc664.rom"],
     "amstrad-gx4000": ["--rom", "machines/amstrad/software/diagnostics/AmstradDiag.cpr"],
+    "commodore-pet": ["--rom-basic", f"{PET}/basic-4.901465-23-20-21.bin", "--rom-editor", f"{PET}/edit-4-40-n-60Hz.901499-01.bin",
+        "--rom-kernal", f"{PET}/kernal-4.901465-22.bin", "--rom-characters", f"{PET}/characters-2.901447-10.bin"],
+    "commodore-cbm-8032": ["--rom-basic", f"{PET}/basic-4.901465-23-20-21.bin", "--rom-editor", f"{PET}/edit-4-80-b-60Hz.901474-03.bin",
+        "--rom-kernal", f"{PET}/kernal-4.901465-22.bin", "--rom-characters", f"{PET}/characters-2.901447-10.bin"],
+    "msx": ["--rom-bios", "machines/msx/roms/MSX.ROM"],
+    "colecovision": ["--rom-bios", "machines/coleco/roms/coleco.rom", "--rom", "machines/coleco/software/scenarios/check.col"],
+    "nintendo-game-boy": ["--sram", "none", "--rom", "machines/nintendo/software/scenarios/picture.gb"],
+    "nintendo-game-boy-color": ["--sram", "none", "--rom", "machines/nintendo/software/scenarios/picture.gbc"],
     "sega-genesis": ["--rom", "romm:6759"],
     "sega-32x": ["--rom", "romm:7579"],
     "nintendo-nes": ["--rom", "software/roms/nes/Super Mario Bros. (World).nes"],
@@ -50,7 +59,7 @@ CASES = {
 }
 # machines no firmware.toml lists: `--firmware auto` refuses them
 NO_FIRMWARE = {"amiga-500plus", "amstrad-gx4000", "nec-pc-engine", "sega-master-system", "sega-game-gear", "sega-sg-1000", "sega-sc-3000",
-               "nintendo-nes", "nintendo-snes"}
+               "nintendo-nes", "nintendo-snes", "nintendo-game-boy", "nintendo-game-boy-color", "commodore-pet", "commodore-cbm-8032", "msx", "colecovision"}
 
 
 def machine_ids(list_text):

@@ -27,7 +27,7 @@ Machines:
 |---|---|---|
 | Sinclair | ZX80; ZX81; ZX Spectrum 48K, 128K, +2, +2A, +3 | Z80 |
 | Amstrad | CPC464, CPC664, CPC6128, CPC464+/6128+, GX4000 | Z80 |
-| Commodore | VIC-20; C64, C128 (8502 and Z80, 40/80 columns), 1541/1570/1571/1581 drives | 6502, 6510/8502, Z80 |
+| Commodore | PET 2001, 3032, 4032 and CBM 8032 (tape, disk); VIC-20; C64, C128 (8502 and Z80, 40/80 columns), 1541/1570/1571/1581 drives | 6502, 6510/8502, Z80 |
 | Atari | 2600 (cartridges, joysticks and paddles); 7800 (cartridges, POKEY, 2600 games); Lynx; 5200 (cartridges); 800/800XL/65XE/130XE; ST, Mega ST, STE (floppies, ACSI hard disks, Blitter, DMA sound) | 6507, 6502, 68000 |
 | Amiga | Amiga 500, 500 Plus and 1200 (four floppy drives, `.adf`/`.adz`); Amiga CD32 (`.chd`/`.cue`/`.iso` discs, two pads, save memory) | 68000, 68EC020 |
 | Sega | Mega Drive / Genesis (cartridges, lock-on, J-Cart, EEPROM); Mega-CD (real BIOS, `.cue`/`.iso`/`.chd` discs); 32X (cartridges, the three boot programs); Master System and Game Gear (cartridges, optional BIOS) | 68000, Z80, SH-2 |
@@ -35,7 +35,9 @@ Machines:
 | Arcade | `arcade`: Capcom 1942 and clones; the Capcom CPS1 library; six Capcom CPS2 games; eight Irem M72 family games, R-Type to Air Duel (`--rom` a full MAME set; `--dips lives=5,...`) | 1942: two Z80, two AY-3-8910; Willow: 68000, Z80, YM2151, OKI M6295; M72: V30 or V35, Z80, i8751 |
 | NEC | PC Engine / TurboGrafx-16 (HuCards, backup unit, SuperGrafx); CD-ROM² and Super CD-ROM² (no Arcade Card) | HuC6280 |
 | Sharp | X68000 (10 MHz; XVI with `--clock 16`) and X68030: floppies, FM and ADPCM sound, mouse, two joysticks; no hard disk | 68000, 68EC030 |
-| Nintendo | NES / Famicom (mappers 0-5, 7, 9-11, 34, 66, 69, 71, 79, 87); Super Nintendo / Super Famicom (LoROM, HiROM, no coprocessor chips) | 2A03, 65C816 + SPC700 |
+| Coleco | ColecoVision (cartridges, MegaCart; needs its BIOS) | Z80 |
+| MSX | MSX1 (cartridges with the Konami, SCC and ASCII chips, `.cas` tapes; needs a BIOS) | Z80 |
+| Nintendo | Game Boy and Game Boy Color (MBC1, 2, 3, 5; no boot ROM needed); NES / Famicom (mappers 0-5, 7, 9-11, 34, 66, 69, 71, 79, 87); Super Nintendo / Super Famicom (LoROM, HiROM, no coprocessor chips) | SM83, 2A03, 65C816 + SPC700 |
 
 The CPU cores (Z80, validated with ZEXALL/ZEXDOC; NMOS 6502 with the illegal opcodes, validated with Klaus
 Dormann's and Tom Seddon's suites; 68000, validated against SingleStepTests) and the chips several families share
@@ -87,7 +89,7 @@ The repository is one cargo workspace:
 |---|---|
 | `apps/retroclawd` | the application (`rcd`, `rcdd`) |
 | `shared/` | the shared crates: `machine`, `adapter-api` (the typed machine protocol), the Z80, 6502 and 68000 cores, AY-3-8910, uPD765A, WD1770, `.dsk`, tape formats |
-| `machines/<family>/` | `sinclair`, `amstrad`, `commodore`, `atari`, `amiga`, `sharp`, `sega`, `snk`, `nec`: machines, chips, formats, ROM tables (`firmware.toml`), documentation, scenario manifests; `roms/` and `software/` hold your own, git-ignored dumps |
+| `machines/<family>/` | `sinclair`, `amstrad`, `commodore`, `atari`, `amiga`, `sharp`, `msx`, `sega`, `snk`, `nec`, `nintendo`, `coleco`, `arcade`: machines, chips, formats, ROM tables (`firmware.toml`), documentation, scenario manifests; `roms/` and `software/` hold your own, git-ignored dumps |
 | `crates/` | app-only crates (configuration files, file loading, POK cheats) |
 | `rctools/` | the scenario runner and integration suites that drive `rcdd` (the command-line tools are their own project, see Tools) |
 | `tools/` | build, smoke-test and check scripts |
@@ -119,9 +121,9 @@ target/release/rcd <machine> [--rom <path-to-rom>] [options]      # after tools/
 cpc6128 --rom machines/amstrad/roms/cpc/cpc6128.rom`), the same convention `git`/`cargo`/`docker` use
 for their own leading subcommand-like argument. Machine ids are the machines linked into the
 program (`rcd -lm` prints the list): `sinclair-zx80`, `sinclair-zx81`, `sinclair-zx-spectrum`, `sinclair-zx-spectrum-128`, `sinclair-zx-spectrum-2a3`, `amstrad-cpc464`,
-`amstrad-cpc664`, `amstrad-cpc6128`, `amstrad-cpc464plus`, `amstrad-cpc6128plus`, `amstrad-gx4000`, `commodore-c64`, `commodore-c128`, `commodore-vic20`, `atari-800`, `atari-800xl`,
+`amstrad-cpc664`, `amstrad-cpc6128`, `amstrad-cpc464plus`, `amstrad-cpc6128plus`, `amstrad-gx4000`, `commodore-c64`, `commodore-c128`, `commodore-vic20`, `commodore-pet`, `commodore-cbm-8032`, `msx`, `atari-800`, `atari-800xl`,
 `atari-65xe`, `atari-130xe`, `amiga-500`, `amiga-500plus`, `amiga-1200`, `amiga-cd32`, `atari-st`, `atari-mega-st`, `atari-ste`, `sharp-x68000`, `sharp-x68030`, `sega-genesis`, `sega-cd`, `sega-32x`, `snk-neo-geo`, `snk-neo-geo-mvs` (the arcade board), `nec-pc-engine`,
-`nec-pc-engine-cd`, `nintendo-nes`, `nintendo-snes`. Ids start with the maker, and every machine also answers to short names: `genesis`, `sms`, `gg`, `c64`, `nes`, `snes`, `pce`, `a1200`, `st` and so on (any letter case; `rcd -lm` shows them beside each id). The machine (and every other setting)
+`nec-pc-engine-cd`, `nintendo-nes`, `nintendo-snes`, `nintendo-game-boy`, `nintendo-game-boy-color`, `colecovision`. Ids start with the maker, and every machine also answers to short names: `genesis`, `sms`, `gg`, `c64`, `nes`, `snes`, `pce`, `a1200`, `st` and so on (any letter case; `rcd -lm` shows them beside each id). The machine (and every other setting)
 can also come entirely from `--game-config`/`retroclawd.toml` -- see
 **Machine-specific options** below -- so `rcd amstrad-cpc6128 --disk
 game.dsk` works with no `--rom` flag at all once that machine's ROM path is
@@ -213,6 +215,10 @@ rcd snk-neo-geo --firmware auto --rom romm:7017             # a set as .zip or r
 rcd nec-pc-engine --rom game.pce                            # HuCards, no firmware; --supergrafx, --backup-ram
 rcd nec-pc-engine-cd --firmware auto --disc game.chd        # System Card by --firmware auto (--system-card 1|2|3); press Run to start
 rcd nintendo-nes --rom game.nes                                 # iNES / NES 2.0, common mappers; battery RAM in saves/nes-<hash>.sav
+rcd nintendo-game-boy --rom game.gb                             # also nintendo-game-boy-color --rom game.gbc; battery RAM in saves/
+rcd colecovision --rom-bios coleco.rom --rom game.col
+rcd msx --rom-bios MSX.ROM --rom game.rom                       # or --tape game.cas; --mapper names the bank chip when the guess is wrong
+rcd commodore-pet --firmware auto --program game.prg --run      # its ROMs from your server, or named; --model 2001|3032|4032; also --tape x.tap, --disk x.d64; commodore-cbm-8032
 rcd nintendo-snes --rom game.sfc                                # LoROM / HiROM, no coprocessors; battery RAM in saves/snes-<hash>.sav
 ```
 
@@ -586,7 +592,9 @@ Buttons are named by position: bottom, right, left and top face button, shoulder
 | Amstrad CPC / CPC+ / GX4000 | bottom = Fire1, right = Fire2, left = Fire3 (shoulders and triggers too); on a CPC+ and GX4000 the left stick also moves the analogue joystick |
 | Master System, Game Gear, SG-1000, SC-3000 | bottom and left = button 1, right and top = button 2, Start = Pause (Start on the Game Gear) |
 | PC Engine / TurboGrafx-16 and the CD unit | bottom and left = II, right and top = I, Start = Run, Select = Select |
-| NES | bottom and left = B, right and top = A, Start and Select |
+| NES, Game Boy, Game Boy Color | bottom and left = B, right and top = A, Start and Select |
+| ColecoVision | bottom and right = the two fire buttons; Start 1, Select #, left stick press *, left 2, top 3, shoulders 4 and 5, triggers 6 and 7, right stick press 0 |
+| MSX | bottom, left and left shoulder = trigger 1, right, top and right shoulder = trigger 2 |
 | SNES | the pad's own diamond (bottom B, right A, left Y, top X), shoulders L and R, Start and Select |
 | Neo Geo | bottom = A, right = B, left = C, top = D, Start = Start, Select = coin, right shoulder = Select |
 | Arcade | bottom and left = button 1, right = button 2, top = button 3, L1, R1, R2 = buttons 4-6 (L1/R1 turn Forgotten Worlds' dial), Start = Start, Select = coin |
@@ -614,6 +622,9 @@ Buttons are named by position: bottom, right, left and top face button, shoulder
 | Amiga | Page Up Help, Page Down the European key beside Return, End and Shift+End the numeric pad's `(` and `)`, the Windows keys (or Insert and Home) the Amiga keys (the CD32 has no keyboard) |
 | X68000, X68030 | the Alt keys Opt.1 and Opt.2; with Ctrl: F1-F5 XF1-XF5, F6 Kana, F7 Romaji, F8 Code Input, Home Help, End Break, Insert Copy, Delete Register, Backspace Symbol, Page Up Hiragana, Page Down Full Width, numeric Enter and `.` the numeric `=` and `,`, Num Lock the front INTERRUPT switch; Shift+End `_` |
 | VIC-20 | Escape Run/Stop, Alt Commodore, Page Up Restore |
+| PET | Escape Run/Stop, Page Up RVS; on the CBM 8032 End Run/Stop, Page Up RVS, Page Down Repeat |
+| MSX | Left Alt GRAPH, Right Alt CODE, Page Up SELECT, End STOP, Page Down the dead accent key, Ctrl and the numeric `.` its `,` |
+| ColecoVision | the first keypad is typed; Ctrl+8 and Ctrl+9 the second one's 8 and 9 |
 | C64 | Page Up Restore |
 | C128 | numeric * Restore, Insert Alt, End 40/80 Display (Page Up Help, Page Down Line Feed, Scroll Lock No Scroll) |
 | SC-3000 | left and right Alt the pad's two buttons, End Reset, numeric 8 4 6 2 the cursor keys, F1 Func, F2 Graph, F3 Eng, F4 pi |

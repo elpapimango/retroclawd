@@ -20,7 +20,7 @@ ROOT="$PWD"
 # Git Bash on Windows: hand native programs (cargo, the app) C:/... style paths.
 command -v cygpath >/dev/null 2>&1 && ROOT="$(cygpath -m "$PWD")"
 
-PROFILE=release; BUILD=1; UPDATE=0; FAMILIES="sinclair,amstrad,commodore,nintendo,atari,amiga,sharp,sega,snk,nec,arcade"; BUILD_FLAGS=()
+PROFILE=release; BUILD=1; UPDATE=0; FAMILIES="sinclair,amstrad,commodore,nintendo,atari,amiga,sharp,msx,coleco,sega,snk,nec,arcade"; BUILD_FLAGS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dev) PROFILE=debug; BUILD_FLAGS+=(--dev); shift ;;
@@ -66,6 +66,14 @@ CASES=(
   "cpc464|amstrad|4000000|cpc464 --rom $A/cpc/cpc464.rom"
   "cpc6128|amstrad|4000000|cpc6128 --rom $A/cpc/cpc6128.rom"
   "c64|commodore|2000000|c64 --rom-kernal $C/c64/kernal-901227-03.bin --rom-basic $C/c64/basic-901226-01.bin --rom-char $C/c64/chargen-901225-01.bin"
+  "pet-2001|commodore|300f|commodore-pet --model 2001 --rom-basic $C/pet/basic-1.901439-09-05-02-06.bin --rom-editor $C/pet/edit-1-n.901439-03.bin --rom-kernal $C/pet/kernal-1.901439-04-07.bin --rom-characters $C/pet/characters-1.901447-08.bin"
+  "pet-3032|commodore|300f|commodore-pet --model 3032 --rom-basic $C/pet/basic-2.901465-01-02.bin --rom-editor $C/pet/edit-2-n.901447-24.bin --rom-kernal $C/pet/kernal-2.901465-03.bin --rom-characters $C/pet/characters-2.901447-10.bin"
+  "pet-4032|commodore|300f|commodore-pet --model 4032 --rom-basic $C/pet/basic-4.901465-23-20-21.bin --rom-editor $C/pet/edit-4-40-n-60Hz.901499-01.bin --rom-kernal $C/pet/kernal-4.901465-22.bin --rom-characters $C/pet/characters-2.901447-10.bin"
+  "cbm-8032|commodore|300f|commodore-cbm-8032 --rom-basic $C/pet/basic-4.901465-23-20-21.bin --rom-editor $C/pet/edit-4-80-b-60Hz.901474-03.bin --rom-kernal $C/pet/kernal-4.901465-22.bin --rom-characters $C/pet/characters-2.901447-10.bin"
+  "msx|msx|500f|msx --rom-bios machines/msx/roms/MSX.ROM"
+  "colecovision|coleco|600f|colecovision --rom-bios machines/coleco/roms/coleco.rom"
+  "gameboy|nintendo|500f|nintendo-game-boy --sram none --rom machines/nintendo/software/scenarios/picture.gb"
+  "gameboy-color|nintendo|500f|nintendo-game-boy-color --sram none --rom machines/nintendo/software/scenarios/picture.gbc"
   "nes-smb|nintendo|300f|nes --rom $OUT/smb.nes"
   "snes-smw|nintendo|600f|snes --rom $OUT/smw.sfc"
   "c128|commodore|6000000|c128 --rom-basic $OUT/c128-basic.bin --rom-kernal $C/c128/kernal-318020-05.bin --rom-char $C/c128/chargen-390059-01.bin --rom-c64-basic $C/c128/basic64-901226-01.bin --rom-c64-kernal $C/c128/kernal64-901227-03.bin"
