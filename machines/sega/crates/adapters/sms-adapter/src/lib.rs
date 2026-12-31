@@ -813,6 +813,7 @@ fn handle_machine_command(
             },
         )),
         MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
+        MachineCommand::StepDisc { .. } => Err("this machine has no list of discs to change".to_string()),
         MachineCommand::GetFrameRate => Ok(MachineResponse::FrameRate(
             record.machine.sys.tv.clock_hz() as u32,
             record.machine.frame_cycles(),

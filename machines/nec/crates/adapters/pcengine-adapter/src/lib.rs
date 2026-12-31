@@ -47,6 +47,9 @@ struct InstanceRecord {
     breakpoints: Vec<u64>,
     /// The backup RAM's file and the contents read from it (written back at exit when they changed).
     backup: Option<(std::path::PathBuf, Vec<u8>)>,
+    /// The discs of a playlist (one without) and which is in the drive.
+    discs: Vec<std::path::PathBuf>,
+    disc_index: usize,
     /// The machine's stop report has been printed.
     stop_reported: bool,
 }
@@ -210,9 +213,18 @@ fn cd_profile() -> MachineProfile {
             kind: MachineOptionKind::Text,
             default: None,
             required: true,
-            description: "The CD: a .chd, a .cue sheet (with its .bin files beside it) or an .iso; a .zip or romm:<id> holding one is unpacked first".to_string(),
+            description: "The CD: a .chd, a .cue sheet (with its .bin files beside it) or an .iso; a .zip or romm:<id> holding one is unpacked first; an .m3u lists the discs of a game with several (the next_disk and prev_disk keys change them)".to_string(),
         },
     );
+    p.options.push(MachineOptionInfo {
+        key: "arcade_card".to_string(),
+        flag: "arcade-card".to_string(),
+        short: None,
+        kind: MachineOptionKind::Bool,
+        default: Some(DebugValue::Bool(false)),
+        required: false,
+        description: "The Arcade Card with its 2 MB of RAM, for the games that ask for it (needs system_card 3)".to_string(),
+    });
     p.options.insert(
         1,
         MachineOptionInfo {
@@ -320,11 +332,13 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     let mut supergrafx = false;
     let mut disc_path: Option<String> = None;
     let mut system_card = SystemCard::Three;
+    let mut arcade_card = false;
     for option in &req.options {
         match (option.key.as_str(), &option.value) {
             ("multitap", DebugValue::Bool(v)) => multitap = *v,
             ("supergrafx", DebugValue::Bool(v)) if !cd => supergrafx = *v,
             ("disc", DebugValue::Text(v)) if cd => disc_path = Some(v.clone()),
+            ("arcade_card", DebugValue::Bool(v)) if cd => arcade_card = *v,
             ("system_card", DebugValue::Text(v)) if cd => {
                 system_card = SystemCard::from_option(v)?;
             }
@@ -348,8 +362,19 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
             }
         }
     }
+    let mut discs = Vec::new();
     let mut machine = if cd {
-        cd_machine(&req, disc_path, system_card, console)?
+        let path = disc_path.ok_or_else(|| "missing required option: disc".to_string())?;
+        discs = disc::discs_of(std::path::Path::new(&path))
+            .map_err(|e| format!("option \"disc\": {path}: {e}"))?;
+        if arcade_card && system_card != SystemCard::Three {
+            return Err("option \"arcade_card\" needs system_card 3".to_string());
+        }
+        let mut machine = cd_machine(&req, &discs[0], system_card, console)?;
+        if let Some(cd) = machine.cd_mut() {
+            cd.set_arcade_card(arcade_card);
+        }
+        machine
     } else {
         card_machine(&req, console)?
     };
@@ -394,6 +419,8 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
             machine,
             breakpoints: Vec::new(),
             backup,
+            discs,
+            disc_index: 0,
             stop_reported: false,
         },
     );
@@ -406,7 +433,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
 /// The CD-ROM² console: the System Card in the slot and the disc in the drive.
 fn cd_machine(
     req: &MachineCreateRequest,
-    disc_path: Option<String>,
+    disc: &std::path::Path,
     card: SystemCard,
     console: Console,
 ) -> Result<PcEngine, String> {
@@ -428,9 +455,8 @@ fn cd_machine(
     if let Some(w) = syscard_warning(&syscard) {
         eprintln!("{w}");
     }
-    let path = disc_path.ok_or_else(|| "missing required option: disc".to_string())?;
-    let disc = disc::Disc::open(std::path::Path::new(&path))
-        .map_err(|e| format!("option \"disc\": {path}: {e}"))?;
+    let disc =
+        disc::Disc::open(disc).map_err(|e| format!("option \"disc\": {}: {e}", disc.display()))?;
     PcEngine::from_cd(syscard, disc, console, card)
 }
 
@@ -670,6 +696,24 @@ fn handle_machine_command(
                 Err(format!("unknown key \"{key}\" (try --list-keys)"))
             }
         }
+        MachineCommand::StepDisc { forward } => {
+            let count = record.discs.len();
+            let Some(cd) = record.machine.cd_mut().filter(|_| count > 1) else {
+                return Err(
+                    "there is no other disc: start with --disc list.m3u, a list of the game's discs"
+                        .to_string(),
+                );
+            };
+            let next = (record.disc_index + if forward { 1 } else { count - 1 }) % count;
+            let path = &record.discs[next];
+            let disc = disc::Disc::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            cd.change_disc(disc);
+            record.disc_index = next;
+            Ok(MachineResponse::DiscChanged {
+                number: next as u32 + 1,
+                count: count as u32,
+            })
+        }
         MachineCommand::SaveState => Ok(MachineResponse::StateBlob(record.machine.save_state())),
         MachineCommand::LoadState { bytes } => {
             record.machine.load_state(&bytes)?;
@@ -817,6 +861,8 @@ fn adapter_clone_instance(
         machine: record.machine.clone(),
         breakpoints: record.breakpoints.clone(),
         backup: None,
+        discs: record.discs.clone(),
+        disc_index: record.disc_index,
         stop_reported: record.stop_reported,
     };
     let handle = state.allocate_instance();

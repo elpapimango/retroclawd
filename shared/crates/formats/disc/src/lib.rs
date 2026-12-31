@@ -11,6 +11,31 @@ mod disc;
 pub use disc::{Disc, RAW_SECTOR, SECTORS_PER_SECOND, Track, USER_SECTOR};
 
 use std::fmt;
+use std::path::{Path, PathBuf};
+
+/// The discs a `disc` option names: the file itself, or the lines of an `.m3u` playlist (`#` lines are comments, a relative
+/// path starts at the playlist's own folder).
+pub fn discs_of(path: &Path) -> Result<Vec<PathBuf>, String> {
+    if !path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("m3u"))
+    {
+        return Ok(vec![path.to_path_buf()]);
+    }
+    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    let folder = path.parent().unwrap_or_else(|| Path::new("."));
+    let discs: Vec<PathBuf> = String::from_utf8_lossy(&bytes)
+        .trim_start_matches('\u{feff}')
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| folder.join(l.replace('\\', "/")))
+        .collect();
+    if discs.is_empty() {
+        return Err("the playlist lists no discs".to_string());
+    }
+    Ok(discs)
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DiscError {

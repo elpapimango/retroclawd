@@ -428,6 +428,10 @@ pub enum MediaOp {
     DiskBSaved,
     /// The ACSI hard disk behind this target (0 to 7) was written out: its changes are no longer unsaved.
     AcsiSaved(u8),
+    /// The next (or previous) CD of the machine's own list.
+    StepDisc {
+        forward: bool,
+    },
 }
 
 /// What a "save" dialog wants serialised.
@@ -982,6 +986,13 @@ impl HostControl {
             MediaOp::DiskBSaved => {
                 if let Err(e) = machine.mark_disk_saved(1) {
                     self.say(format!("Could not mark drive B saved: {e}"));
+                }
+                false
+            }
+            MediaOp::StepDisc { forward } => {
+                match machine.step_disc(forward) {
+                    Ok((number, count)) => self.say(format!("Disc {number} of {count}")),
+                    Err(e) => self.say(format!("Disc change failed: {e}")),
                 }
                 false
             }

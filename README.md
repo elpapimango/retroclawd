@@ -348,7 +348,7 @@ used by a hotkey is not also sent to the emulated machine.
 | `load_state` / `save_state` | unbound | file dialog: any `.state` file (quick-save slots stay on `quick_save`/`quick_load`) |
 | `save_tape` / `save_disk` | unbound | save the cassette recording (`.cdt/.tzx/.voc`, CPC) / a copy of the disk image |
 | `freeze` | `ctrl+KC_PAUS` | press the freeze button of a C64 cartridge that has one |
-| `next_disk` / `prev_disk` | unbound | swap the disk of an `.m3u` playlist |
+| `next_disk` / `prev_disk` | unbound | swap the disk of an `.m3u` playlist (or the CD, where `--disc` names one) |
 
 The defaults stay on F9-F12, Pause, Print Screen and Scroll Lock because no
 emulated machine uses them (the C64's F1/F3/F5/F7 stay the machine's). For a

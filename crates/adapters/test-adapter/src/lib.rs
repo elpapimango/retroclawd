@@ -410,6 +410,7 @@ fn handle_machine_command(
         }
         MachineCommand::ExportTape { .. } => Ok(MachineResponse::TapeImage(None)),
         MachineCommand::Freeze
+        | MachineCommand::StepDisc { .. }
         | MachineCommand::ExportCartridge
         | MachineCommand::ExportPrinter => {
             Err("unsupported: the stub machine has no freezer, cartridge or printer".to_string())

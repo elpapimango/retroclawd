@@ -436,6 +436,7 @@ fn handle_machine_command(
         })),
         // the frame now running ends where the PPU's vertical blank starts
         MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
+        MachineCommand::StepDisc { .. } => Err("this machine has no list of discs to change".to_string()),
         MachineCommand::GetFrameRate => Ok(MachineResponse::FrameRate(
             record.machine.tv().cpu_hz() as u32,
             record.machine.cycles_to_frame_end(),

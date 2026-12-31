@@ -74,6 +74,11 @@ const MAX_LBA: u32 = 0x00FF_FFFF;
 /// Sense codes (fact D5).
 const SENSE_BAD_COMMAND: u8 = 0x20;
 const SENSE_BAD_PLAY: u8 = 0x2C;
+/// The tray is open; the disc was changed (fact D25).
+const SENSE_TRAY_OPEN: u8 = 0x0D;
+const SENSE_DISC_CHANGED: u8 = 0x28;
+/// How long a change of disc keeps the tray open: a second and a half (our choice, long enough for a game to notice).
+const TRAY_CLOCKS: u32 = 32_216_000;
 const SENSE_BAD_PARAM: u8 = 0x22;
 const SENSE_END_OF_DISC: u8 = 0x25;
 
@@ -95,6 +100,14 @@ pub struct Drive {
     sent_data: bool,
     /// The sense code of the last command that failed, given by request sense.
     sense: u8,
+    /// Its sense key.
+    #[serde(skip)]
+    sense_key: u8,
+    /// Master clocks until the open tray is shut again, and whether the disc that came with it has not been reported yet.
+    #[serde(skip)]
+    tray: u32,
+    #[serde(skip)]
+    changed: bool,
     /// A read in progress: the next record and how many are left, and the clocks until the next record is in.
     read_lba: u32,
     read_left: u32,
@@ -155,6 +168,9 @@ impl Drive {
             status: 0,
             sent_data: false,
             sense: 0,
+            sense_key: 0,
+            tray: 0,
+            changed: false,
             read_lba: 0,
             read_left: 0,
             read_wait: 0,
@@ -182,6 +198,28 @@ impl Drive {
         self.sample = 0;
         self.play_mode = mode;
         self.audio = Audio::Playing;
+    }
+
+    /// The tray opens for another disc: what was read or played stops.
+    pub fn change_disc(&mut self) {
+        self.tray = TRAY_CLOCKS;
+        self.changed = true;
+        self.audio = Audio::Stopped;
+        if self.phase == Phase::DataIn && self.read_left > 0 {
+            self.read_left = 0;
+            self.fail_with(0x02, SENSE_TRAY_OPEN);
+        }
+    }
+
+    /// What a save state keeps apart from the rest: the tray and the sense key.
+    pub(super) fn tray_state(&self) -> (u32, bool, u8) {
+        (self.tray, self.changed, self.sense_key)
+    }
+
+    pub(super) fn set_tray_state(&mut self, (tray, changed, key): (u32, bool, u8)) {
+        self.tray = tray.min(TRAY_CLOCKS);
+        self.changed = changed;
+        self.sense_key = key & 0x0F;
     }
 
     /// Checks a loaded state: the values a run indexes or loops by are in range.
@@ -226,7 +264,9 @@ impl Drive {
         let position = self.position;
         let phase = self.sample_phase;
         let commands = self.commands.take();
+        let (tray, changed) = (self.tray, self.changed);
         *self = Self::new();
+        (self.tray, self.changed) = (tray, changed);
         self.commands = commands;
         self.position = position;
         self.sample_phase = phase;
@@ -370,6 +410,7 @@ impl Drive {
 
     /// Brings the drive up to date by `master` clocks: records of a read come in (fact D16).
     pub fn run(&mut self, master: u32, disc: Option<&mut disc::Disc>) {
+        self.tray = self.tray.saturating_sub(master);
         self.play(master);
         if self.read_left == 0 {
             return;
@@ -414,7 +455,12 @@ impl Drive {
     }
 
     fn fail(&mut self, sense: u8) {
+        self.fail_with(0x05, sense);
+    }
+
+    fn fail_with(&mut self, key: u8, sense: u8) {
         self.sense = sense;
+        self.sense_key = key;
         self.status = 0x01;
         self.reply.clear();
         self.phase = Phase::Status;
@@ -438,6 +484,15 @@ impl Drive {
         let Some(disc) = disc else {
             return self.fail(SENSE_BAD_COMMAND);
         };
+        // the commands that need a disc notice the open tray, and the first of them after it the new disc (fact D25)
+        if matches!(c[0], 0x00 | 0x08 | 0xD8..=0xDE) {
+            if self.tray > 0 {
+                return self.fail_with(0x02, SENSE_TRAY_OPEN);
+            }
+            if std::mem::take(&mut self.changed) {
+                return self.fail_with(0x06, SENSE_DISC_CHANGED);
+            }
+        }
         match c[0] {
             // test unit ready (fact D10)
             0x00 => {
@@ -450,7 +505,7 @@ impl Drive {
                 let mut r = [0u8; 18];
                 r[0] = 0x70;
                 if self.sense != 0 {
-                    r[2] = 0x05;
+                    r[2] = self.sense_key;
                 }
                 r[7] = 0x0A;
                 r[12] = self.sense;
@@ -671,6 +726,22 @@ mod tests {
         let (mut d, mut disc) = (Drive::new(), disc());
         assert_eq!(exec(&mut d, &mut disc, &[0, 0, 0, 0, 0, 0]), (0, vec![]));
         assert_eq!(d.phase(), Phase::Free);
+    }
+
+    #[test]
+    fn a_change_of_disc_opens_the_tray_then_reports_the_new_disc_once() {
+        let (mut d, mut disc) = (Drive::new(), disc());
+        let ready = [0u8; 6];
+        let sense = [0x03, 0, 0, 0, 10, 0];
+        d.change_disc();
+        assert_ne!(exec(&mut d, &mut disc, &ready).0, 0);
+        let (_, s) = exec(&mut d, &mut disc, &sense);
+        assert_eq!((s[2], s[12]), (0x02, SENSE_TRAY_OPEN));
+        d.run(TRAY_CLOCKS, Some(&mut disc));
+        assert_ne!(exec(&mut d, &mut disc, &ready).0, 0);
+        let (_, s) = exec(&mut d, &mut disc, &sense);
+        assert_eq!((s[2], s[12]), (0x06, SENSE_DISC_CHANGED));
+        assert_eq!(exec(&mut d, &mut disc, &ready).0, 0);
     }
 
     #[test]

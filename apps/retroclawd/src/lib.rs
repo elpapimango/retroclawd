@@ -649,7 +649,7 @@ struct CommonArgs {
     ///
     /// With `--frames`: run a hotkey / file-dialog action at the start of a frame, `FRAME:ACTION[=FILE]` (repeatable): `reset`,
     /// `freeze`, `screenshot[=FILE]`, `quick_save`, `quick_load`, `state_slot_next|prev`, `load_tape|load_disk|load_snapshot|
-    /// load_state=FILE`, `eject_tape|eject_disk`, `save_snapshot|save_state|save_tape|save_disk=FILE`. The same code as the
+    /// load_state=FILE`, `eject_tape|eject_disk`, `next_disc|prev_disc`, `save_snapshot|save_state|save_tape|save_disk=FILE`. The same code as the
     /// window's hotkeys and dialogs, with the file named here instead of asked for; an action that fails makes the run exit 1.
     #[arg(long = "at", value_name = "FRAME:ACTION", requires = "frames", value_parser = scripted::parse)]
     at: Vec<scripted::Scripted>,

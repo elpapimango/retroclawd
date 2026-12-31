@@ -425,7 +425,11 @@ impl Session<'_> {
             }
             FileAction::NextDisk | FileAction::PrevDisk => {
                 if self.playlist.len() < 2 {
-                    return Err("No disk playlist: start with --disk list.m3u".to_string());
+                    // the machine may have a list of CDs of its own, and says so if not
+                    self.emu.apply(MediaOp::StepDisc {
+                        forward: action == FileAction::NextDisk,
+                    });
+                    return Ok(None);
                 }
                 if !self.settle_disk("swapping")? {
                     return Ok(None);
@@ -965,6 +969,7 @@ mod tests {
                 MediaOp::EjectDiskB => "eject B".to_string(),
                 MediaOp::DiskBSaved => "disk B saved".to_string(),
                 MediaOp::AcsiSaved(target) => format!("ACSI {target} saved"),
+                MediaOp::StepDisc { forward } => format!("step disc {forward}"),
             };
             self.log.borrow_mut().push(Event::Apply(text));
         }

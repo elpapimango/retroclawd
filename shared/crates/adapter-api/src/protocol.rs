@@ -703,6 +703,11 @@ pub enum MachineCommand {
     /// keyboard tables): answered with `KeyNames`. It replaces the profile's `key_names` for typed characters; a machine
     /// that does not answer keeps them.
     GetKeyNames,
+    /// Puts the next (or previous) disc of the machine's own list into its CD drive (a `disc` option that names an `.m3u`), round
+    /// the list: answered with `DiscChanged`. An error where there is no other disc.
+    StepDisc {
+        forward: bool,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -712,6 +717,11 @@ pub enum MachineResponse {
     FrameHz(u64),
     /// Answer to `GetFrameRate`: (numerator, denominator) as `MachineMetadata::frame_rate`.
     FrameRate(u32, u32),
+    /// Answer to `StepDisc`: the disc now in the drive, from 1, and how many there are.
+    DiscChanged {
+        number: u32,
+        count: u32,
+    },
     /// Answer to `GetKeyNames`. Where two keys declare a character, the first wins.
     KeyNames(Vec<MachineKeyInfo>),
     Step(StepResult),

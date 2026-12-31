@@ -1285,6 +1285,9 @@ fn handle_machine_command(
             }
             Ok(MachineResponse::Ack)
         }
+        MachineCommand::StepDisc { .. } => {
+            Err("this machine has no list of discs to change".to_string())
+        }
         MachineCommand::GetKeyNames => record
             .typed_keys
             .clone()

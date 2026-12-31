@@ -512,6 +512,7 @@ fn handle_machine_command(
             )))
         }
         MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
+        MachineCommand::StepDisc { .. } => Err("this machine has no list of discs to change".to_string()),
         MachineCommand::GetFrameRate => {
             Ok(MachineResponse::FrameRate(m.clock_hz(), m.frame_clocks()))
         }

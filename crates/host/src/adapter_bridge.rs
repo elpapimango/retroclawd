@@ -1580,6 +1580,16 @@ impl HostedMachine {
         }
     }
 
+    /// Changes the CD in the drive for the next or previous of the machine's list; the disc's number and the count.
+    pub fn step_disc(&self, forward: bool) -> Result<(u32, u32), String> {
+        match self.call_machine(MachineCommand::StepDisc { forward })? {
+            MachineResponse::DiscChanged { number, count } => Ok((number, count)),
+            other => Err(format!(
+                "bridge returned wrong response for StepDisc: {other:?}"
+            )),
+        }
+    }
+
     /// Presses the cartridge's freeze button.
     pub fn freeze(&self) -> Result<(), String> {
         match self.call_machine(MachineCommand::Freeze)? {

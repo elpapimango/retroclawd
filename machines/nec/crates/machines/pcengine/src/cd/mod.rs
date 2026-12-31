@@ -11,8 +11,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use serde::{Deserialize, Serialize};
 
 pub mod adpcm;
+mod arcade;
 pub mod drive;
 use adpcm::Adpcm;
+use arcade::ArcadeCard;
 use drive::Drive;
 
 /// The CD unit's RAM: banks `$80-$87` (fact D1).
@@ -97,6 +99,19 @@ pub struct CdUnit {
     #[serde(skip)]
     audio_out: Vec<f32>,
     drive: Drive,
+    /// `$1804` as last written.
+    #[serde(skip)]
+    reset_reg: u8,
+    /// `$1803` bit 1 at its next read: the channel `$1805/$1806` give (fact D26).
+    #[serde(skip)]
+    right: bool,
+    /// The CD audio's level left and right when `$1805` or `$1806` was last written, and now.
+    #[serde(skip)]
+    level_latch: [u16; 2],
+    #[serde(skip)]
+    level_now: [u16; 2],
+    #[serde(skip)]
+    arcade: Option<Box<ArcadeCard>>,
     /// The disc in the drive (not saved; a state is loaded onto a machine that already has its disc).
     #[serde(skip)]
     disc: Option<SharedDisc>,
@@ -134,6 +149,11 @@ impl CdUnit {
             audio_sector: None,
             audio_out: Vec::new(),
             drive: Drive::new(),
+            reset_reg: 0,
+            right: false,
+            level_latch: [0; 2],
+            level_now: [0; 2],
+            arcade: None,
             disc: Some(Arc::new(Mutex::new(disc))),
             disc_id,
             stop: None,
@@ -186,6 +206,7 @@ impl CdUnit {
             });
             self.audio_out.push(l * level);
             self.audio_out.push(r * level);
+            self.level_now = [l, r].map(|v| (v.abs() * level / CD_GAIN) as u16);
         }
         if let Some((left, whole)) = self.cd_fade {
             self.cd_fade = Some((left.saturating_sub(master), whole));
@@ -319,6 +340,9 @@ impl CdUnit {
     }
 
     fn read_inner(&mut self, offset: u16) -> u8 {
+        if let (Some(card), 0x200) = (&mut self.arcade, offset & 0x300) {
+            return card.read(offset as u8);
+        }
         let reg = match Self::decode(offset) {
             Window::Open(v) => return v,
             Window::Id(i) => {
@@ -336,18 +360,18 @@ impl CdUnit {
             0x000 => self.drive.bus_status(),
             0x001 => self.drive.data(),
             0x002 => self.irq_mask,
-            // bit 1 reads set, except while data comes in (facts D9, D15: at the status phase it varies in the reference with
-            // no pattern found)
+            // every read turns bit 1 over (fact D26)
             0x003 => {
-                let bit1 = if self.drive.phase() == drive::Phase::DataIn {
-                    0
-                } else {
-                    0x02
-                };
+                let bit1 = u8::from(self.right) << 1;
+                self.right = !self.right;
                 self.flags() | bit1
             }
-            // the CD audio sample, the subcode, the ADPCM registers: nothing plays yet (fact D9)
-            0x004..=0x007 | 0x009 => 0,
+            0x004 => self.reset_reg,
+            0x005 | 0x006 => {
+                self.level_latch[usize::from(self.right)].to_le_bytes()[usize::from(reg - 5)]
+            }
+            // the subcode (none is read from the disc) and the ADPCM register that only writes
+            0x007 | 0x009 => 0,
             0x00B => self.adpcm_dma,
             0x00C..=0x00E => self.adpcm.read((offset & 0x0F) as u8),
             0x00F => self.fade,
@@ -380,6 +404,9 @@ impl CdUnit {
     }
 
     fn write_inner(&mut self, offset: u16, v: u8) {
+        if let (Some(card), 0x200) = (&mut self.arcade, offset & 0x300) {
+            return card.write(offset as u8, v);
+        }
         // a write to an ID location or to an address where nothing answers changes nothing (facts D8, D21)
         let Window::Register(reg) = Self::decode(offset) else {
             return;
@@ -403,6 +430,7 @@ impl CdUnit {
             0x003 | 0x007 => {}
             // reset (bit 1): the drive and the interface start afresh
             0x004 => {
+                self.reset_reg = v;
                 if v & 0x02 != 0 {
                     self.irq_flags = 0;
                     self.scsi_ctl = 0;
@@ -418,8 +446,9 @@ impl CdUnit {
                 self.cd_fade = (v & 0x0A == 0x08).then_some((whole, whole));
                 self.adpcm_fade = (v & 0x0A == 0x0A).then_some((whole, whole));
             }
-            // the read-only CD audio readout `$1805/$1806` and ADPCM status `$180C`, which System Card 2.x (US) writes as
-            // it clears the registers: no effect (no fact; taken as read-only)
+            // a write takes the CD audio's level at this moment for both registers (fact D26)
+            0x005 | 0x006 => self.level_latch = self.level_now,
+            // the read-only ADPCM status `$180C`, which System Card 2.x (US) writes as it clears the registers: no effect
             _ => {}
         }
     }
@@ -470,12 +499,60 @@ impl CdUnit {
             audio_sector: None,
             audio_out: Vec::new(),
             drive: self.drive.clone(),
+            reset_reg: self.reset_reg,
+            right: self.right,
+            level_latch: self.level_latch,
+            level_now: self.level_now,
+            arcade: self.arcade.clone(),
             disc: None,
             disc_id: self.disc_id,
             stop: None,
             log: None,
             adpcm_tap: None,
         }
+    }
+
+    /// Puts the Arcade Card in the slot (its System Card is a card 3).
+    pub fn set_arcade_card(&mut self, on: bool) {
+        self.arcade = on.then(Box::default);
+    }
+
+    /// The Arcade Card's port whose data a bank gives, if there is one (fact A2).
+    pub(crate) fn arcade_port(&mut self, bank: u8) -> Option<(&mut ArcadeCard, usize)> {
+        let card = self.arcade.as_deref_mut()?;
+        (0x40..=0x43)
+            .contains(&bank)
+            .then(|| (card, usize::from(bank & 3)))
+    }
+
+    /// Opens the tray and puts another disc in (fact D25).
+    pub fn change_disc(&mut self, disc: disc::Disc) {
+        self.put_disc(Arc::new(Mutex::new(disc)));
+        self.audio_sector = None;
+        self.drive.change_disc();
+    }
+
+    /// What save states since format 5 carry behind the rest.
+    pub(crate) fn extra(&self) -> CdExtra {
+        CdExtra {
+            reset_reg: self.reset_reg,
+            right: self.right,
+            level_latch: self.level_latch,
+            tray: self.drive.tray_state(),
+            arcade: self.arcade.clone(),
+        }
+    }
+
+    pub(crate) fn set_extra(&mut self, extra: CdExtra) {
+        self.reset_reg = extra.reset_reg;
+        self.right = extra.right;
+        self.level_latch = extra.level_latch;
+        self.drive.set_tray_state(extra.tray);
+        self.arcade = extra.arcade;
+    }
+
+    pub(crate) fn has_arcade_card(&self) -> bool {
+        self.arcade.is_some()
     }
 
     pub(crate) fn take_disc(&mut self) -> Option<SharedDisc> {
@@ -498,6 +575,16 @@ impl CdUnit {
     pub fn has_disc(&self) -> bool {
         self.disc.is_some()
     }
+}
+
+/// The parts of the CD unit that came with save state format 5.
+#[derive(Serialize, Deserialize)]
+pub(crate) struct CdExtra {
+    reset_reg: u8,
+    right: bool,
+    level_latch: [u16; 2],
+    tray: (u32, bool, u8),
+    pub(crate) arcade: Option<Box<ArcadeCard>>,
 }
 
 /// The open disc, shared with the copies of the unit made for run-ahead: the files are open once, and every read names
@@ -640,7 +727,7 @@ mod tests {
             .iter()
             .map(|&r| cd.read(0x1800 + r))
             .collect();
-        assert_eq!(regs, [0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(regs, [0; 14]);
         let ids: Vec<u8> = (0..8).map(|i| cd.read(0x18C0 + i)).collect();
         assert_eq!(ids, [0x00, 0xAA, 0x55, 0x03, 0xFF, 0xFF, 0xFF, 0xFF]);
         let mut two = CdUnit::new(a_disc(), SystemCard::Two);
@@ -805,7 +892,11 @@ mod tests {
         .iter()
         .map(|&a| cd.read(a))
         .collect();
-        assert_eq!(reads, [2, 2, 2, 0, 0, 0, 0, 0, 0xAA, 0xAA, 0xFF]);
+        assert_eq!(
+            reads,
+            [0, 2, 0, 0, 0, 0, 0, 0, 0xAA, 0xAA, 0xFF],
+            "bit 1 of $1803 turns over at every read"
+        );
         cd.write(0x18C0, 0x12);
         assert_eq!(
             cd.read(0x18C1),

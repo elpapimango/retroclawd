@@ -1598,6 +1598,7 @@ fn handle_machine_command(
         }
         // the frame length is the metadata's, fixed
         MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
+        MachineCommand::StepDisc { .. } => Err("this machine has no list of discs to change".to_string()),
         MachineCommand::GetFrameRate => Err("unsupported: GetFrameRate".to_string()),
         MachineCommand::TakePortHit => Ok(MachineResponse::PortHit(
             record
