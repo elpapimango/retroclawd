@@ -17,4 +17,4 @@ bincode = { version = "2", features = ["serde"] }
 disc = { path = "../../../../../shared/crates/formats/disc" }
 
 [features]
-debug = ["dep:write-log"]
+debug = ["dep:write-log", "huc6270/debug"]

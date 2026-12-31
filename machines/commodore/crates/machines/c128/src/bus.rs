@@ -89,6 +89,10 @@ fn z80_port_high(port: u16) -> u8 {
     (port >> 8) as u8
 }
 
+/// What the video hardware puts the picture together from, each part of which a debugger can hide.
+#[cfg(feature = "debug")]
+pub const LAYERS: [&str; 3] = ["graphics", "sprites", "border"];
+
 /// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
 pub const LOG_CHIPS: [&str; 7] = ["vic", "sid", "cia1", "cia2", "color", "vdc", "mmu"];
 #[cfg(feature = "debug")]

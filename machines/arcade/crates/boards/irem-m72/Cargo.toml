@@ -14,3 +14,7 @@ mcs51 = { path = "../../chips/mcs51" }
 upd71059 = { path = "../../chips/upd71059" }
 serde = { version = "1", features = ["derive"] }
 bincode = { version = "2", features = ["serde"] }
+
+[features]
+# the layers a debugger can hide
+debug = []

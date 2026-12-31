@@ -23,6 +23,10 @@ struct Px {
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Ppu {
+    /// The layers a debugger keeps out of the picture, a bit each in the order of the machine's `LAYERS`. The program does not notice.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub hidden_layers: u32,
     pub vram: Vec<u16>,
     #[serde(with = "crate::state::array")]
     pub cgram: [u16; 256],
@@ -126,6 +130,18 @@ const OBJ_SIZES: [(u8, u8); 8] = [
 ];
 
 impl Ppu {
+    /// Whether a debugger keeps this layer out of the picture.
+    #[inline]
+    fn hides(&self, layer: u32) -> bool {
+        #[cfg(feature = "debug")]
+        return self.hidden_layers >> layer & 1 != 0;
+        #[cfg(not(feature = "debug"))]
+        {
+            let _ = layer;
+            false
+        }
+    }
+
     /// The registers, most of which software cannot read back, for the debugger's dumps.
     pub(crate) fn debug_fields(&self) -> Vec<(&'static str, u64)> {
         vec![
@@ -181,6 +197,8 @@ impl Ppu {
 
     pub fn new() -> Ppu {
         Ppu {
+            #[cfg(feature = "debug")]
+            hidden_layers: 0,
             vram: vec![0; 0x8000],
             cgram: [0; 256],
             oam: [0; 544],
@@ -1187,7 +1205,7 @@ impl Ppu {
         column: usize,
     ) -> (u16, usize, bool) {
         for &(layer, prio) in order {
-            if enabled & (1 << layer) == 0 {
+            if enabled & (1 << layer) == 0 || self.hides(layer as u32) {
                 continue;
             }
             let px = if layer == 4 {

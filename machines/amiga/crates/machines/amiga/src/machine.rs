@@ -85,6 +85,12 @@ pub const CANVAS_H_NTSC: usize = 242;
 pub const CANVAS_Y0_NTSC: usize = 21;
 
 impl Amiga {
+    /// Keeps these layers out of the picture, a bit each in the order of `LAYERS`; the program does not notice.
+    #[cfg(feature = "debug")]
+    pub fn hide_layers(&mut self, hidden: u32) {
+        self.bus.denise.hidden_layers = hidden;
+    }
+
     #[cfg(feature = "debug")]
     pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
         &mut self.bus.write_log

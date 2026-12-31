@@ -660,6 +660,16 @@ impl Instance {
         }
         match command {
             #[cfg(feature = "debug")]
+            DebugCommand::Layers => Ok(DebugResponse::Names(
+                atari_8bit::LAYERS.iter().map(ToString::to_string).collect(),
+            )),
+            #[cfg(feature = "debug")]
+            DebugCommand::HideLayers { hidden } => {
+                self.machine
+                    .hide_layers(adapter_api::layer_bits(&atari_8bit::LAYERS, &hidden)?);
+                Ok(DebugResponse::Ack)
+            }
+            #[cfg(feature = "debug")]
             DebugCommand::SetWriteLog { chips } => {
                 self.machine
                     .write_log_mut()
@@ -677,7 +687,11 @@ impl Instance {
             #[cfg(not(feature = "debug"))]
             DebugCommand::SetWriteLog { .. }
             | DebugCommand::TakeWriteLog
-            | DebugCommand::WriteLogChips => Err("no write log in this build".to_string()),
+            | DebugCommand::Layers
+            | DebugCommand::HideLayers { .. }
+            | DebugCommand::WriteLogChips => {
+                Err("no write log or layers in this build".to_string())
+            }
             DebugCommand::Pause => {
                 self.paused = true;
                 Ok(DebugResponse::Ack)

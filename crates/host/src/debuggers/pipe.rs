@@ -24,6 +24,7 @@ BREAK addr|file:line [condition], UNBREAK addr|ALL, BREAKS, PORT_BREAK port [mas
 REGS, DISASM [addr] [n], READ [space@]start len, DUMP what, SCREENSHOT [file], HISTORY [n]
 POKE addr byte..., SET_REG name value, SET_PC addr, OUT port value
 DO action (as --at: key_down=NAME, mouse_move=X,Y, load_disk=FILE, save_state=FILE, ...)
+LAYERS [all|next|only:NAME|NAME] (what the picture shows; a NAME alone hides or shows it)
 LOG_WRITES chips|all file, LOG_WRITES OFF";
 
 pub(super) fn describe() -> DebuggerInfo {
@@ -419,6 +420,12 @@ impl Session<'_> {
                 self.command(Cmd::WritePort { port, value })
                     .map(|_| String::new())
             }
+            "LAYERS" => self.text(Cmd::Layers {
+                change: args
+                    .first()
+                    .filter(|a| !a.is_empty())
+                    .map(ToString::to_string),
+            }),
             "LOG_WRITES" => {
                 let (chips, path) = if arg(0)?.eq_ignore_ascii_case("OFF") {
                     (Vec::new(), None)

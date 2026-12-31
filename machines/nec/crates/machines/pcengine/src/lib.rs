@@ -67,6 +67,10 @@ pub enum Console {
     TurboGrafx16,
 }
 
+/// What the video hardware puts the picture together from, each part of which a debugger can hide.
+#[cfg(feature = "debug")]
+pub const LAYERS: [&str; 4] = ["background", "sprites", "background2", "sprites2"];
+
 /// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
 pub const LOG_CHIPS: [&str; 4] = ["vdc", "vce", "psg", "timer"];
 #[cfg(feature = "debug")]
@@ -566,6 +570,21 @@ pub struct PcEngine {
 }
 
 impl PcEngine {
+    /// The parts of `LAYERS` this machine has.
+    #[cfg(feature = "debug")]
+    pub fn layers(&self) -> &'static [&'static str] {
+        &LAYERS[..if self.hw.sgx.is_some() { 4 } else { 2 }]
+    }
+
+    /// Keeps these layers out of the picture, a bit each in the order of `LAYERS`; the program does not notice.
+    #[cfg(feature = "debug")]
+    pub fn hide_layers(&mut self, hidden: u32) {
+        self.hw.vdc.hidden_layers = hidden & 3;
+        if let Some(sgx) = &mut self.hw.sgx {
+            sgx.vdc2.hidden_layers = hidden >> 2;
+        }
+    }
+
     #[cfg(feature = "debug")]
     pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
         &mut self.hw.write_log

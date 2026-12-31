@@ -496,6 +496,10 @@ impl System {
     }
 }
 
+/// What the video hardware puts the picture together from, each part of which a debugger can hide.
+#[cfg(feature = "debug")]
+pub const LAYERS: [&str; 2] = ["background", "sprites"];
+
 /// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
 #[cfg(feature = "debug")]
 pub const LOG_CHIPS: [&str; 3] = ["vdp", "psg", "mapper"];

@@ -17,4 +17,4 @@ crc32fast = "1"
 write-log = { path = "../../../../../shared/crates/write-log", optional = true }
 
 [features]
-debug = ["dep:write-log"]
+debug = ["dep:write-log", "sms-vdp/debug"]

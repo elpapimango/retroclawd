@@ -234,6 +234,12 @@ impl Console for Pro {
 struct Compatible(Vcs);
 
 impl Console for Compatible {
+    fn layers(&self) -> &'static [&'static str] {
+        self.0.layers()
+    }
+    fn hide_layers(&mut self, hidden: u32) {
+        self.0.hide_layers(hidden);
+    }
     fn machine(&self) -> &dyn Machine {
         self.0.machine()
     }

@@ -1,6 +1,8 @@
 mod amx_mouse;
 mod asic;
 mod bus;
+#[cfg(feature = "debug")]
+pub use bus::LAYERS;
 pub use bus::LOG_CHIPS;
 mod crtc;
 mod gate_array;

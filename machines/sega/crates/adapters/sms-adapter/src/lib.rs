@@ -714,6 +714,15 @@ fn handle_debug_command(
             Ok(DebugResponse::Registers(register_snapshot(&record.machine)))
         }
         #[cfg(feature = "debug")]
+        DebugCommand::Layers => Ok(DebugResponse::Names(
+            sms::LAYERS.iter().map(ToString::to_string).collect(),
+        )),
+        #[cfg(feature = "debug")]
+        DebugCommand::HideLayers { hidden } => {
+            record.machine.sys.vdp.hidden_layers = adapter_api::layer_bits(&sms::LAYERS, &hidden)?;
+            Ok(DebugResponse::Ack)
+        }
+        #[cfg(feature = "debug")]
         DebugCommand::SetWriteLog { chips } => {
             record
                 .machine
@@ -813,7 +822,9 @@ fn handle_machine_command(
             },
         )),
         MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
-        MachineCommand::StepDisc { .. } => Err("this machine has no list of discs to change".to_string()),
+        MachineCommand::StepDisc { .. } => {
+            Err("this machine has no list of discs to change".to_string())
+        }
         MachineCommand::GetFrameRate => Ok(MachineResponse::FrameRate(
             record.machine.sys.tv.clock_hz() as u32,
             record.machine.frame_cycles(),

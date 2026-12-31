@@ -22,6 +22,10 @@ pub const ST_VD: u8 = 0x20;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Vdc {
+    /// The layers a debugger keeps out of the picture, a bit each in the order of the machine's `LAYERS`. The program does not notice.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub hidden_layers: u32,
     #[serde(with = "serde_words")]
     vram: Vec<u16>,
     #[serde(with = "serde_words")]
@@ -101,6 +105,18 @@ impl Default for Vdc {
 }
 
 impl Vdc {
+    /// Whether a debugger keeps this layer out of the picture.
+    #[inline]
+    fn hides(&self, layer: u32) -> bool {
+        #[cfg(feature = "debug")]
+        return self.hidden_layers >> layer & 1 != 0;
+        #[cfg(not(feature = "debug"))]
+        {
+            let _ = layer;
+            false
+        }
+    }
+
     /// The registers as little-endian words, and the state beside them, for the debugger's dumps.
     pub fn debug_dump(&self) -> (Vec<(&'static str, u64)>, Vec<u8>) {
         let fields = vec![
@@ -117,6 +133,8 @@ impl Vdc {
     #[must_use]
     pub fn new() -> Self {
         let mut v = Self {
+            #[cfg(feature = "debug")]
+            hidden_layers: 0,
             vram: vec![0; VRAM_WORDS],
             satb: vec![0; 256],
             reg: [0; 0x14],
@@ -509,11 +527,15 @@ impl Vdc {
         out.resize(width, 0);
         let cr = self.reg[5];
         let mut bg_opaque = vec![false; width];
-        if cr & 0x80 != 0 {
+        if cr & 0x80 != 0 && !self.hides(0) {
             self.draw_background(out, &mut bg_opaque);
         }
         if cr & 0x40 != 0 {
+            let without = self.hides(1).then(|| out.clone());
             self.draw_sprites(row, out, &bg_opaque);
+            if let Some(without) = without {
+                *out = without;
+            }
         }
     }
 

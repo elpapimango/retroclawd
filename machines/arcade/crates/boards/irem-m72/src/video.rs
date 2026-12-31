@@ -25,6 +25,9 @@ struct Gfx {
 
 #[derive(Clone)]
 pub(crate) struct Video {
+    /// The layers a debugger keeps out of the picture, a bit each in the order of the machine's `LAYERS`. The program does not notice.
+    #[cfg(feature = "debug")]
+    pub hidden_layers: u32,
     family: Family,
     shifts: [Shift; 2],
     vertical: bool,
@@ -78,6 +81,18 @@ const SPREAD: [u64; 256] = {
 };
 
 impl Video {
+    /// Whether a debugger keeps this layer out of the picture.
+    #[inline]
+    fn hides(&self, layer: u32) -> bool {
+        #[cfg(feature = "debug")]
+        return self.hidden_layers >> layer & 1 != 0;
+        #[cfg(not(feature = "debug"))]
+        {
+            let _ = layer;
+            false
+        }
+    }
+
     pub(crate) fn new(
         config: &Config,
         tiles: [&[u8]; 2],
@@ -85,6 +100,8 @@ impl Video {
         sprites2: &[u8],
     ) -> Video {
         Video {
+            #[cfg(feature = "debug")]
+            hidden_layers: 0,
             family: config.family,
             shifts: config.shifts,
             vertical: config.vertical,
@@ -121,10 +138,12 @@ impl Video {
             for (y, line) in (first..).zip(lines) {
                 self.draw_tiles(y as i32, ram, line);
             }
-            if self.family == Family::M82 {
+            if self.family == Family::M82 && !self.hides(0) {
                 self.draw_sprites(first, band, ram, &ram.sprites2, &self.gfx.sprites2);
             }
-            self.draw_sprites(first, band, ram, &ram.shown, &self.gfx.sprites);
+            if !self.hides(0) {
+                self.draw_sprites(first, band, ram, &ram.shown, &self.gfx.sprites);
+            }
             for pen in band {
                 *pen &= !HIDES;
             }
@@ -155,8 +174,14 @@ impl Video {
         let words = |dots: &[u8; WIDTH]| -> [u64; WIDTH / 8] {
             std::array::from_fn(|n| u64::from_le_bytes(dots.as_chunks().0[n]))
         };
-        let front = [words(&front.look), words(&front.place)];
-        let back = [words(&back.look), words(&back.place)];
+        let mut front = [words(&front.look), words(&front.place)];
+        let mut back = [words(&back.look), words(&back.place)];
+        if self.hides(1) {
+            front = [[0; WIDTH / 8]; 2];
+        }
+        if self.hides(2) {
+            back = [[0; WIDTH / 8]; 2];
+        }
         for (n, out) in line.as_chunks_mut::<8>().0.iter_mut().enumerate() {
             *out = mix(front.map(|words| words[n]), back.map(|words| words[n]));
         }

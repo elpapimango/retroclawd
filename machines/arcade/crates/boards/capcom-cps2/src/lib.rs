@@ -42,6 +42,10 @@ const LEVEL: [u8; 2] = [2, 4];
 
 pub type M68000 = m68k::m68000::Cpu;
 
+/// What the video hardware puts the picture together from, each part of which a debugger can hide.
+#[cfg(feature = "debug")]
+pub const LAYERS: [&str; 4] = ["sprites", "scroll1", "scroll2", "scroll3"];
+
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Cps2 {
     pub cpu: M68000,
@@ -70,6 +74,14 @@ struct Fixed {
 }
 
 impl Cps2 {
+    /// Keeps these layers out of the picture, a bit each in the order of `LAYERS`; the program does not notice.
+    #[cfg(feature = "debug")]
+    pub fn hide_layers(&mut self, hidden: u32) {
+        if let Some(part) = &mut self.fixed {
+            part.video.hidden_layers = hidden;
+        }
+    }
+
     /// The board of the game `name` with its ROM regions; an unknown game or a region that is missing or too short is
     /// an error.
     pub fn new(name: &str, regions: &BTreeMap<String, Vec<u8>>) -> Result<Self, String> {

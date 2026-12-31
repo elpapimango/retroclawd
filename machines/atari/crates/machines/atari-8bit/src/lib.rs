@@ -141,6 +141,10 @@ impl Hardware {
     }
 }
 
+/// What the video hardware puts the picture together from, each part of which a debugger can hide.
+#[cfg(feature = "debug")]
+pub const LAYERS: [&str; 3] = ["playfield", "players", "missiles"];
+
 /// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
 pub const LOG_CHIPS: [&str; 5] = ["gtia", "pokey", "pia", "antic", "cartridge"];
 #[cfg(feature = "debug")]
@@ -537,6 +541,12 @@ struct TapeState {
 }
 
 impl Atari800 {
+    /// Keeps these layers out of the picture, a bit each in the order of `LAYERS`; the program does not notice.
+    #[cfg(feature = "debug")]
+    pub fn hide_layers(&mut self, hidden: u32) {
+        self.bus.hardware.gtia.hidden_layers = hidden;
+    }
+
     #[cfg(feature = "debug")]
     pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
         &mut self.bus.write_log

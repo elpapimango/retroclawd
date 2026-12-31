@@ -10,6 +10,12 @@ use paula::Interrupts;
 
 const CHIP_WINDOW: u32 = 0x20_0000;
 
+/// What the video hardware puts the picture together from, each part of which a debugger can hide.
+#[cfg(feature = "debug")]
+pub const LAYERS: [&str; 9] = [
+    "plane1", "plane2", "plane3", "plane4", "plane5", "plane6", "plane7", "plane8", "sprites",
+];
+
 /// The machine's memory and devices as the 68000 sees them.
 /// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
 pub const LOG_CHIPS: [&str; 4] = ["custom", "cia-a", "cia-b", "akiko"];

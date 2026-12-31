@@ -166,6 +166,10 @@ pub(crate) enum VideoEventKind {
     HScroll(u8),
 }
 
+/// What the video hardware puts the picture together from, each part of which a debugger can hide.
+#[cfg(feature = "debug")]
+pub const LAYERS: [&str; 2] = ["screen", "sprites"];
+
 /// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
 pub const LOG_CHIPS: [&str; 7] = ["crtc", "gate-array", "ppi", "psg", "paging", "fdc", "asic"];
 #[cfg(feature = "debug")]
@@ -1993,6 +1997,9 @@ impl Bus for CpcBus {
 
 #[derive(Clone)]
 pub struct Cpc {
+    /// The layers a debugger keeps out of the picture, a bit each in the order of the machine's `LAYERS`. The program does not notice.
+    #[cfg(feature = "debug")]
+    pub hidden_layers: u32,
     pub(crate) cpu: z80::Cpu,
     pub(crate) bus: CpcBus,
 
@@ -2019,6 +2026,22 @@ pub struct Cpc {
 pub type ChipDump = (&'static str, Vec<(&'static str, u64)>, Vec<u8>);
 
 impl Cpc {
+    /// The parts of `LAYERS` this machine has.
+    #[cfg(feature = "debug")]
+    pub fn layers(&self) -> &'static [&'static str] {
+        if self.bus.asic.is_some() {
+            &LAYERS
+        } else {
+            &[]
+        }
+    }
+
+    /// Keeps these layers out of the picture, a bit each in the order of `LAYERS`; the program does not notice.
+    #[cfg(feature = "debug")]
+    pub fn hide_layers(&mut self, hidden: u32) {
+        self.hidden_layers = hidden;
+    }
+
     #[cfg(feature = "debug")]
     pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
         &mut self.bus.write_log
@@ -2094,6 +2117,8 @@ impl Cpc {
     fn with_bus(bus: CpcBus) -> Self {
         let raster = crate::raster::FrameBuilder::new(bus.video_state());
         Self {
+            #[cfg(feature = "debug")]
+            hidden_layers: 0,
             cpu: z80::Cpu::default(),
             bus,
             audio_cycle_accumulator: 0.0,
@@ -2753,7 +2778,17 @@ impl Machine for Cpc {
             // nothing displayed they sit at the standard layout's origin.
             let origin = display_origin
                 .unwrap_or(((4 * 16) as u32, crate::raster::VSYNC_TO_WINDOW_LINES as u32));
-            crate::plus_video::composite_sprites(&mut rgb, width, height, origin, asic);
+            #[cfg(feature = "debug")]
+            if self.hidden_layers & 1 != 0 {
+                rgb.fill(0);
+            }
+            #[cfg(feature = "debug")]
+            let sprites = self.hidden_layers & 2 == 0;
+            #[cfg(not(feature = "debug"))]
+            let sprites = true;
+            if sprites {
+                crate::plus_video::composite_sprites(&mut rgb, width, height, origin, asic);
+            }
         }
         Some((
             width,

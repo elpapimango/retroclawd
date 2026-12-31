@@ -142,6 +142,22 @@ impl Vcs {
 }
 
 impl Console for Vcs {
+    #[cfg(feature = "debug")]
+    fn layers(&self) -> &'static [&'static str] {
+        // the order of the bits of `Tia::hidden_layers`
+        &[
+            "playfield",
+            "ball",
+            "player0",
+            "player1",
+            "missile0",
+            "missile1",
+        ]
+    }
+    #[cfg(feature = "debug")]
+    fn hide_layers(&mut self, hidden: u32) {
+        self.machine.core.tia.hidden_layers = hidden;
+    }
     fn machine(&self) -> &dyn Machine {
         &self.machine
     }

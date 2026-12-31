@@ -1598,7 +1598,9 @@ fn handle_machine_command(
         }
         // the frame length is the metadata's, fixed
         MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
-        MachineCommand::StepDisc { .. } => Err("this machine has no list of discs to change".to_string()),
+        MachineCommand::StepDisc { .. } => {
+            Err("this machine has no list of discs to change".to_string())
+        }
         MachineCommand::GetFrameRate => Err("unsupported: GetFrameRate".to_string()),
         MachineCommand::TakePortHit => Ok(MachineResponse::PortHit(
             record
@@ -1637,6 +1639,22 @@ fn handle_debug_command(
 ) -> Result<DebugResponse, String> {
     match command {
         #[cfg(feature = "debug")]
+        DebugCommand::Layers => Ok(DebugResponse::Names(
+            record
+                .machine
+                .layers()
+                .iter()
+                .map(ToString::to_string)
+                .collect(),
+        )),
+        #[cfg(feature = "debug")]
+        DebugCommand::HideLayers { hidden } => {
+            record
+                .machine
+                .hide_layers(adapter_api::layer_bits(record.machine.layers(), &hidden)?);
+            Ok(DebugResponse::Ack)
+        }
+        #[cfg(feature = "debug")]
         DebugCommand::SetWriteLog { chips } => {
             record
                 .machine
@@ -1655,7 +1673,9 @@ fn handle_debug_command(
         #[cfg(not(feature = "debug"))]
         DebugCommand::SetWriteLog { .. }
         | DebugCommand::TakeWriteLog
-        | DebugCommand::WriteLogChips => Err("no write log in this build".to_string()),
+        | DebugCommand::Layers
+        | DebugCommand::HideLayers { .. }
+        | DebugCommand::WriteLogChips => Err("no write log or layers in this build".to_string()),
         DebugCommand::Pause => {
             record.paused = true;
             Ok(DebugResponse::Ack)

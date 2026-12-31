@@ -21,6 +21,19 @@ pub struct Genesis {
 }
 
 impl Genesis {
+    /// The parts of `LAYERS` this machine has.
+    #[cfg(feature = "debug")]
+    pub fn layers(&self) -> &'static [&'static str] {
+        let pictures = self.bus.expansion().is_some_and(|e| e.has_picture());
+        &crate::LAYERS[..if pictures { 5 } else { 4 }]
+    }
+
+    /// Keeps these layers out of the picture, a bit each in the order of `LAYERS`; the program does not notice.
+    #[cfg(feature = "debug")]
+    pub fn hide_layers(&mut self, hidden: u32) {
+        self.bus.vdp.hidden_layers = hidden;
+    }
+
     #[cfg(feature = "debug")]
     pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
         &mut self.bus.sound.write_log
@@ -292,6 +305,10 @@ impl Machine for Genesis {
         match self.bus.vdp.frame() {
             Some((w, h, rgb)) => {
                 let mut rgb = rgb.to_vec();
+                #[cfg(feature = "debug")]
+                if self.bus.vdp.hidden_layers >> 4 & 1 != 0 {
+                    return Some((w, h, rgb));
+                }
                 let w = match self.bus.expansion() {
                     Some(e) => e.compose(w, h, &mut rgb, self.bus.vdp.backdrop()),
                     None => w,

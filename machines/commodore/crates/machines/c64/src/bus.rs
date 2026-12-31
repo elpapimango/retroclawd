@@ -127,6 +127,10 @@ const KERNAL_ERROR_MISSING_FILE_NAME: u8 = 8;
 const KERNAL_SAVE_ENTRY: u16 = 0xF5DD;
 const KERNAL_SAVE_ENTRY_FIRST_BYTES: [u8; 2] = [0x86, 0xAE];
 
+/// What the video hardware puts the picture together from, each part of which a debugger can hide.
+#[cfg(feature = "debug")]
+pub const LAYERS: [&str; 3] = ["graphics", "sprites", "border"];
+
 /// Real C64 PLA/6510-port memory banking. `$A000`-`$BFFF` (BASIC),
 /// `$D000`-`$DFFF` (I/O vs. character ROM vs. RAM), and `$E000`-`$FFFF`
 /// (KERNAL) are the only banked windows -- `$0002`-`$9FFF` and
@@ -1406,6 +1410,12 @@ pub struct C64 {
 pub type ChipDump = (&'static str, Vec<(&'static str, u64)>, Vec<u8>);
 
 impl C64 {
+    /// Keeps these layers out of the picture, a bit each in the order of `LAYERS`; the program does not notice.
+    #[cfg(feature = "debug")]
+    pub fn hide_layers(&mut self, hidden: u32) {
+        self.bus.vic.hidden_layers = hidden;
+    }
+
     #[cfg(feature = "debug")]
     pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
         &mut self.bus.write_log

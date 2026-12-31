@@ -6,6 +6,8 @@ use crate::state::{self, Identity, StateError};
 use m68k::Processor;
 use x68k_floppy::Floppy;
 
+#[cfg(feature = "debug")]
+pub use crate::io::LAYERS;
 pub use crate::io::LOG_CHIPS;
 
 #[derive(serde::Serialize)]
@@ -438,6 +440,12 @@ impl X68000 {
     #[must_use]
     pub fn beam(&self) -> (u32, u32) {
         self.bus.beam()
+    }
+
+    /// Keeps these layers out of the picture, a bit each in the order of `LAYERS`; the program does not notice.
+    #[cfg(feature = "debug")]
+    pub fn hide_layers(&mut self, hidden: u32) {
+        self.bus.video.hidden_layers = hidden;
     }
 
     #[cfg(feature = "debug")]

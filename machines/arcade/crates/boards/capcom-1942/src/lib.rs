@@ -19,6 +19,10 @@ pub const LINE_CLOCKS: u64 = 192;
 pub const LINES: u64 = 262;
 pub const FRAME_CLOCKS: u64 = LINE_CLOCKS * LINES;
 
+/// What the video hardware puts the picture together from, each part of which a debugger can hide.
+#[cfg(feature = "debug")]
+pub const LAYERS: [&str; 3] = ["background", "sprites", "text"];
+
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Capcom1942 {
     pub cpu: z80::Cpu,
@@ -35,6 +39,12 @@ pub struct Capcom1942 {
 }
 
 impl Capcom1942 {
+    /// Keeps these layers out of the picture, a bit each in the order of `LAYERS`; the program does not notice.
+    #[cfg(feature = "debug")]
+    pub fn hide_layers(&mut self, hidden: u32) {
+        self.video.hidden_layers = hidden;
+    }
+
     /// A board with the game's regions; a region that is missing or too short is an error.
     pub fn new(regions: &BTreeMap<String, Vec<u8>>) -> Result<Self, String> {
         let region = |name: &str, len: usize| -> Result<std::sync::Arc<Vec<u8>>, String> {

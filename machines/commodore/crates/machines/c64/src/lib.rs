@@ -1,4 +1,6 @@
 mod bus;
+#[cfg(feature = "debug")]
+pub use bus::LAYERS;
 pub use bus::LOG_CHIPS;
 mod cartridge;
 pub(crate) use cia6526 as cia;

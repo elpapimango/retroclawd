@@ -9,3 +9,6 @@ description = "Sharp X68000 picture: CRTC, video controller, text, graphics, spr
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 
+[features]
+# the layers a debugger can hide
+debug = []

@@ -461,6 +461,8 @@ fn first_fetches() {
             }
         }
         let src = neogeo::video::Sources {
+            #[cfg(feature = "debug")]
+            hidden_layers: 0,
             vram: &vram,
             palette: &bus.palette[if bus.latch & 0x80 == 0 {
                 neogeo::PALETTE_RAM
@@ -499,6 +501,8 @@ fn first_fetches() {
             let mut scored: Vec<(u64, [u8; 4], [u8; 4], bool)> = Vec::new();
             let score = |layout: neogeo::video::SpriteLayout, dx: i32, dy: i32| -> u64 {
                 let trial = neogeo::video::Sources {
+                    #[cfg(feature = "debug")]
+                    hidden_layers: 0,
                     vram: src.vram,
                     palette: src.palette,
                     fix: src.fix,

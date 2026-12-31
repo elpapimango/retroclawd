@@ -35,4 +35,4 @@ c1541 = { path = "../1541" }
 drive-link = { path = "../drive-link" }
 c64-tape = { package = "rc-c64-tape", version = "0.1" }
 [features]
-debug = ["dep:write-log"]
+debug = ["dep:write-log", "vic-ii/debug"]

@@ -203,7 +203,16 @@ impl Gtia {
                 }
             }
         }
-        self.compose_video(normal, players, missiles)
+        if self.hides(0) {
+            let players = if self.hides(1) { 0 } else { players };
+            let missiles = if self.hides(2) { 0 } else { missiles };
+            return [self.compose(0, players, missiles); 2];
+        }
+        self.compose_video(
+            normal,
+            if self.hides(1) { 0 } else { players },
+            if self.hides(2) { 0 } else { missiles },
+        )
     }
 
     /// Clock the eight player and missile comparators and shifters at color clock `clock`; return the players and missiles

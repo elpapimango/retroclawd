@@ -992,11 +992,17 @@ impl Vic {
             let Some(row) = p.row else {
                 continue;
             };
-            let color = if self.engine.border_main {
+            // the background colour's register is the second of the colour registers
+            let (graphics, foreground) = if self.hides(0) {
+                (Color::Register(1), false)
+            } else {
+                (graphics, foreground)
+            };
+            let color = if self.engine.border_main && !self.hides(2) {
                 Color::Register(0)
             } else {
                 match sprite {
-                    Some(sprite) if !(sprite.behind && foreground) => sprite.color,
+                    Some(sprite) if !(sprite.behind && foreground || self.hides(1)) => sprite.color,
                     _ => graphics,
                 }
             };
@@ -1017,6 +1023,11 @@ impl Vic {
             return false;
         }
         let r = &self.registers;
+        // `draw_quiet_pixels` knows nothing of hidden layers.
+        #[cfg(feature = "debug")]
+        if self.hidden_layers != 0 {
+            return false;
+        }
         // The groups of eight pixels that hold a border comparison: 24 and 31, 335, 344.
         !matches!(p.x, 24 | 328 | 344)
             && r[REG_CONTROL1] == p.control1

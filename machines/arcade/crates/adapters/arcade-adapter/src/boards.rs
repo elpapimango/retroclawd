@@ -55,6 +55,12 @@ pub(crate) trait Board: Send {
     /// Sets a register of the main CPU; "PC" goes on from that address.
     #[cfg(feature = "debug")]
     fn set_register(&mut self, name: &str, value: u64) -> Result<(), String>;
+    /// The layers of the picture a debugger can hide.
+    #[cfg(feature = "debug")]
+    fn layers(&self) -> &'static [&'static str];
+    /// Hides these, a bit each.
+    #[cfg(feature = "debug")]
+    fn hide_layers(&mut self, hidden: u32);
     /// Writes a byte of the main CPU's RAM; `false` where there is none.
     #[cfg(feature = "debug")]
     fn poke(&mut self, address: u64, value: u8) -> bool;
@@ -274,6 +280,14 @@ const INFO_1942: BoardInfo = BoardInfo {
 };
 
 impl Board for Capcom1942 {
+    #[cfg(feature = "debug")]
+    fn layers(&self) -> &'static [&'static str] {
+        &capcom_1942::LAYERS
+    }
+    #[cfg(feature = "debug")]
+    fn hide_layers(&mut self, hidden: u32) {
+        Capcom1942::hide_layers(self, hidden);
+    }
     fn info(&self) -> BoardInfo {
         INFO_1942
     }
@@ -388,6 +402,14 @@ fn cps1_dips(title: Title) -> &'static [Dip] {
 }
 
 impl Board for Cps1 {
+    #[cfg(feature = "debug")]
+    fn layers(&self) -> &'static [&'static str] {
+        &capcom_cps1::LAYERS
+    }
+    #[cfg(feature = "debug")]
+    fn hide_layers(&mut self, hidden: u32) {
+        Cps1::hide_layers(self, hidden);
+    }
     fn info(&self) -> BoardInfo {
         let (audio_rate, audio_channels) = self.audio_format();
         let [a, b, c] = self.factory_dips();
@@ -509,6 +531,14 @@ fn cps2_info(pixel_aspect: (u16, u16)) -> BoardInfo {
 }
 
 impl Board for Cps2 {
+    #[cfg(feature = "debug")]
+    fn layers(&self) -> &'static [&'static str] {
+        &capcom_cps2::LAYERS
+    }
+    #[cfg(feature = "debug")]
+    fn hide_layers(&mut self, hidden: u32) {
+        Cps2::hide_layers(self, hidden);
+    }
     fn info(&self) -> BoardInfo {
         cps2_info(if self.cabinet().vertical {
             (9, 7)
@@ -635,6 +665,14 @@ const V30_REGISTERS: [&str; 8] = ["AW", "CW", "DW", "BW", "SP", "BP", "IX", "IY"
 const V30_SEGMENTS: [&str; 4] = ["DS1", "PS", "SS", "DS0"];
 
 impl Board for M72 {
+    #[cfg(feature = "debug")]
+    fn layers(&self) -> &'static [&'static str] {
+        &irem_m72::LAYERS
+    }
+    #[cfg(feature = "debug")]
+    fn hide_layers(&mut self, hidden: u32) {
+        M72::hide_layers(self, hidden);
+    }
     fn info(&self) -> BoardInfo {
         let [a, b] = self.title().factory_dips();
         BoardInfo {

@@ -929,6 +929,19 @@ fn handle_request(mut request: tiny_http::Request, host: &HostBridge, instance_i
             }
         }
 
+        (Method::Get | Method::Post, "/api/layers") => {
+            // `?change=all|next|only:NAME|NAME`, for a POST
+            let change = match request.method() {
+                Method::Post => query_param(request.url(), "change").map(|c| c.replace("%3A", ":")),
+                _ => None,
+            };
+            match host_command(host, instance_id, DebuggerHostCommand::Layers { change }) {
+                Ok(DebuggerHostResponse::Text(text)) => respond_bytes(request, text.into_bytes()),
+                Ok(other) => respond_error(request, format!("unexpected host response: {other:?}")),
+                Err(e) => respond_error(request, e),
+            }
+        }
+
         (Method::Get, "/api/dump") => match query_param(request.url(), "what") {
             Some(what) => {
                 // `@` and `:` may arrive percent-encoded

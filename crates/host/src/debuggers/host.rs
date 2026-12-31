@@ -379,6 +379,14 @@ fn execute_host_command(
                 Err(e) => Ok(DebuggerHostResponse::Failed(e)),
             }
         }
+        DebuggerHostCommand::Layers { change } => {
+            let (reply, rx) = std::sync::mpsc::channel();
+            send_command(&ctx.commands, DebuggerCommand::Layers { change, reply })?;
+            match rx.recv().map_err(|_| HostError::Internal)? {
+                Ok(text) => Ok(DebuggerHostResponse::Text(text)),
+                Err(e) => Ok(DebuggerHostResponse::Failed(e)),
+            }
+        }
         DebuggerHostCommand::LogWrites { chips, path } => {
             let (reply, rx) = std::sync::mpsc::channel();
             send_command(

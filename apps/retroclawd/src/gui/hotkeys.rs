@@ -59,6 +59,7 @@ pub(crate) enum Action {
     NextDisk,
     PrevDisk,
     Freeze,
+    Layers,
     Paste,
     ReleaseMouse,
 }
@@ -104,7 +105,7 @@ pub(crate) struct ActionInfo {
 /// and Scroll Lock (plus chords on those): none of them is a key any
 /// emulated machine uses (the C64's F1/F3/F5/F7 and the Spectrum/CPC/C64
 /// letter and modifier keys all stay with the machine).
-pub(crate) const ACTIONS: [ActionInfo; 38] = [
+pub(crate) const ACTIONS: [ActionInfo; 39] = [
     ActionInfo {
         action: Action::Reset,
         name: "reset",
@@ -357,6 +358,13 @@ pub(crate) const ACTIONS: [ActionInfo; 38] = [
         name: "freeze",
         default: Some("ctrl+pause"),
         help: "press the freeze button of the cartridge (Action Replay, Final Cartridge III, KCS Power, Retro Replay, Expert)",
+        hold: false,
+    },
+    ActionInfo {
+        action: Action::Layers,
+        name: "layers",
+        default: Some("ctrl+scroll_lock"),
+        help: "show each layer of the picture (tile planes, sprites) alone in turn, then all (rcdd only)",
         hold: false,
     },
     ActionInfo {

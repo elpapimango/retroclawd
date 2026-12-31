@@ -17,3 +17,7 @@ m68000-irq = { path = "../../chips/m68000-irq" }
 qsound = { path = "../../chips/qsound" }
 serde = { version = "1", features = ["derive"] }
 bincode = { version = "2", features = ["serde"] }
+
+[features]
+# the layers a debugger can hide
+debug = []

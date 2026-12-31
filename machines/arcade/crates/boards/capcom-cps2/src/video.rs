@@ -28,6 +28,9 @@ impl Place for SecondBank {
 
 #[derive(Clone)]
 pub(crate) struct Video {
+    /// The layers a debugger keeps out of the picture, a bit each in the order of the machine's `LAYERS`. The program does not notice.
+    #[cfg(feature = "debug")]
+    pub hidden_layers: u32,
     cabinet: &'static Cabinet,
     layers: TileLayers<SecondBank>,
     /// The picture being drawn, as pens: colours are looked up when it is done.
@@ -107,8 +110,22 @@ fn priorities(control: u16, register: u16) -> ([usize; 3], [u8; 8]) {
 }
 
 impl Video {
+    /// Whether a debugger keeps this layer out of the picture.
+    #[inline]
+    fn hides(&self, layer: u32) -> bool {
+        #[cfg(feature = "debug")]
+        return self.hidden_layers >> layer & 1 != 0;
+        #[cfg(not(feature = "debug"))]
+        {
+            let _ = layer;
+            false
+        }
+    }
+
     pub(crate) fn new(gfx: &[u8], cabinet: &'static Cabinet) -> Video {
         Video {
+            #[cfg(feature = "debug")]
+            hidden_layers: 0,
             cabinet,
             layers: TileLayers::new(Gfx::new(&unshuffle(gfx)), SecondBank),
             pens: vec![BACKGROUND; WIDTH * HEIGHT],
@@ -152,6 +169,7 @@ impl Video {
         let (order, hiding) = priorities(control, latched.priority);
         let shown = chips.shown(control, &cps_b::ENABLE);
         let flip = chips.flipped();
+        let hides: [bool; 4] = std::array::from_fn(|layer| self.hides(layer as u32));
         let mut painter = self.layers.painter(chips);
         for y in first..end {
             // a flipped screen shows the lines from the other end, each from right to left
@@ -159,7 +177,7 @@ impl Video {
             let pens = &mut self.pens[(y - TOP) * WIDTH..][..WIDTH];
             pens.fill(BACKGROUND);
             for (n, &layer) in order.iter().enumerate() {
-                if layer != 0 && shown[layer - 1] {
+                if layer != 0 && shown[layer - 1] && !hides[layer] {
                     put_layer(
                         pens,
                         painter.line(layer - 1, source),
@@ -167,7 +185,13 @@ impl Video {
                     );
                 }
             }
-            put_sprites(pens, self.sprites.line(source - TOP), &hiding);
+            // the marks have to go even without the sprites
+            let line = self.sprites.line(source - TOP);
+            put_sprites(
+                pens,
+                if hides[0] { &[NO_SPRITE; WIDTH] } else { line },
+                &hiding,
+            );
             if flip {
                 pens.reverse();
             }

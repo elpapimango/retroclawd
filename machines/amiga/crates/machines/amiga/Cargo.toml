@@ -30,4 +30,4 @@ name = "cd32-probe"
 path = "examples/cd32_probe.rs"
 
 [features]
-debug = ["dep:write-log"]
+debug = ["dep:write-log", "denise/debug"]

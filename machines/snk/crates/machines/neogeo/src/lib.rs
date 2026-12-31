@@ -59,6 +59,10 @@ fn swap_words(data: &mut [u8]) {
     }
 }
 
+/// What the video hardware puts the picture together from, each part of which a debugger can hide.
+#[cfg(feature = "debug")]
+pub const LAYERS: [&str; 2] = ["sprites", "fix"];
+
 /// What the 68000 sees. The cartridge's P ROM is `p`. A save state holds all of it except the BIOS, the board kind and the
 /// debugging logs (the program ROM is kept: Metal Slug 4 writes into it).
 /// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
@@ -70,6 +74,10 @@ const LOG_YM2610: u8 = 1;
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Bus {
+    /// The layers a debugger keeps out of the picture, a bit each in the order of the machine's `LAYERS`. The program does not notice.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub hidden_layers: u32,
     #[cfg(feature = "debug")]
     #[serde(skip)]
     pub write_log: write_log::WriteLog,
@@ -177,6 +185,8 @@ impl Bus {
         swap_words(&mut bios);
         swap_words(&mut p);
         Bus {
+            #[cfg(feature = "debug")]
+            hidden_layers: 0,
             #[cfg(feature = "debug")]
             write_log: write_log::WriteLog::default(),
             bios: bios.into(),

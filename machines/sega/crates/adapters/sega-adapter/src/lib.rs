@@ -1033,6 +1033,22 @@ fn handle_debug_command(
                 .collect(),
         )),
         #[cfg(feature = "debug")]
+        DebugCommand::Layers => Ok(DebugResponse::Names(
+            record
+                .machine
+                .layers()
+                .iter()
+                .map(ToString::to_string)
+                .collect(),
+        )),
+        #[cfg(feature = "debug")]
+        DebugCommand::HideLayers { hidden } => {
+            record
+                .machine
+                .hide_layers(adapter_api::layer_bits(record.machine.layers(), &hidden)?);
+            Ok(DebugResponse::Ack)
+        }
+        #[cfg(feature = "debug")]
         DebugCommand::SetWriteLog { chips } => {
             record
                 .machine

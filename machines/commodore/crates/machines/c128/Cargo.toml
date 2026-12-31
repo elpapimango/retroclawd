@@ -25,4 +25,4 @@ d81 = { package = "rc-d81", version = "0.1" }
 c1541 = { path = "../1541" }
 
 [features]
-debug = ["dep:write-log"]
+debug = ["dep:write-log", "vic-ii/debug"]

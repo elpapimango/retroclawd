@@ -45,6 +45,23 @@ pub struct Sources<'a> {
     pub anim: u8,
     /// The screen shadow, switched by the system latch (fact N65).
     pub shadow: bool,
+    /// The layers a debugger keeps out of the picture: bit 0 the sprites, bit 1 the fix layer.
+    #[cfg(feature = "debug")]
+    pub hidden_layers: u32,
+}
+
+impl Sources<'_> {
+    /// Whether a debugger keeps this layer out of the picture.
+    #[inline]
+    fn hides(&self, layer: u32) -> bool {
+        #[cfg(feature = "debug")]
+        return self.hidden_layers >> layer & 1 != 0;
+        #[cfg(not(feature = "debug"))]
+        {
+            let _ = layer;
+            false
+        }
+    }
 }
 
 /// A palette word as 0x00RRGGBB (fact N29).
@@ -141,8 +158,12 @@ pub fn render(src: &Sources, out: &mut [u32]) {
 pub fn render_line(src: &Sources, y: usize, line: &mut [u32]) {
     // the last colour of the last palette (fact N29)
     line.fill(palette_colour(src, 255, 15));
-    draw_sprites(src, y, line);
-    draw_fix(src, &fix_rows(src), y, line);
+    if !src.hides(0) {
+        draw_sprites(src, y, line);
+    }
+    if !src.hides(1) {
+        draw_fix(src, &fix_rows(src), y, line);
+    }
 }
 
 /// The bank of each visible row of fix tiles for a cartridge that picks them by row (fact N54): the list from `$7500` has a word
@@ -402,6 +423,8 @@ mod tests {
         palette[last + 1] = 0xFF;
         let vram = vec![0u16; 0x8800];
         let src = Sources {
+            #[cfg(feature = "debug")]
+            hidden_layers: 0,
             vram: &vram,
             palette: &palette,
             fix: &[],
@@ -427,6 +450,8 @@ mod tests {
         // tiles: columns 6-11 of the row whose list entry is 4 have the bits 01 10 11 00 01 10
         vram[0x7500 + 4 + 32] = 0b01_10_11_00_01_10;
         let mut src = Sources {
+            #[cfg(feature = "debug")]
+            hidden_layers: 0,
             vram: &vram,
             palette: &[],
             fix: &[],

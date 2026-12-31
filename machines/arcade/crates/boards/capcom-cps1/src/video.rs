@@ -14,6 +14,9 @@ use crate::config::{Config, Mapper, SPRITES};
 
 #[derive(Clone)]
 pub(crate) struct Video {
+    /// The layers a debugger keeps out of the picture, a bit each in the order of the machine's `LAYERS`. The program does not notice.
+    #[cfg(feature = "debug")]
+    pub hidden_layers: u32,
     config: Config,
     layers: TileLayers<&'static Mapper>,
     /// `0x00RRGGBB`.
@@ -46,6 +49,18 @@ struct Line {
 }
 
 impl Video {
+    /// Whether a debugger keeps this layer out of the picture.
+    #[inline]
+    fn hides(&self, layer: u32) -> bool {
+        #[cfg(feature = "debug")]
+        return self.hidden_layers >> layer & 1 != 0;
+        #[cfg(not(feature = "debug"))]
+        {
+            let _ = layer;
+            false
+        }
+    }
+
     pub(crate) fn new(gfx: &[u8], config: Config) -> Video {
         let stars = config.stars.and_then(|at| {
             let fields = gfx.get(at..at + 8 * STARS)?.as_chunks::<8>().0;
@@ -54,6 +69,8 @@ impl Video {
             ))
         });
         Video {
+            #[cfg(feature = "debug")]
+            hidden_layers: 0,
             config,
             layers: TileLayers::new(Gfx::new(gfx), config.mapper),
             frame: vec![0; WIDTH * HEIGHT],
@@ -106,6 +123,9 @@ impl Video {
     /// Puts the star fields that are on into `sky`; none leave it empty.
     fn draw_sky(&mut self, bus: &Bus, number: u64) {
         self.sky.clear();
+        if self.hides(4) {
+            return;
+        }
         let Some(stars) = &self.stars else {
             return;
         };
@@ -151,6 +171,7 @@ impl Video {
         let order: [u16; 4] = std::array::from_fn(|i| (control >> (6 + 2 * i)) & 3);
         let shown = chips.shown(control, &self.config.cps_b.enable);
         let flip = chips.flipped();
+        let hides: [bool; 4] = std::array::from_fn(|layer| self.hides(layer as u32));
         if order.contains(&0) {
             self.draw_sprites(bus);
         }
@@ -172,6 +193,9 @@ impl Video {
                 line.pens.copy_from_slice(sky);
             }
             for (i, &layer) in order.iter().enumerate() {
+                if hides[usize::from(layer)] {
+                    continue;
+                }
                 if layer == 0 {
                     line.merge_sprites(self.sprites.line(row), &priority);
                 } else if shown[usize::from(layer) - 1] {

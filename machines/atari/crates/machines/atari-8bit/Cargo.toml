@@ -22,4 +22,4 @@ name = "atari-timing"
 path = "examples/timing.rs"
 
 [features]
-debug = ["dep:write-log"]
+debug = ["dep:write-log", "gtia/debug"]

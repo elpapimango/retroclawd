@@ -71,6 +71,10 @@ fn pre() -> u32 {
     PRE
 }
 
+/// What the video hardware puts the picture together from, each part of which a debugger can hide.
+#[cfg(feature = "debug")]
+pub const LAYERS: [&str; 2] = ["background", "sprites"];
+
 /// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
 pub const LOG_CHIPS: [&str; 3] = ["ppu", "apu", "mapper"];
 #[cfg(feature = "debug")]
@@ -280,6 +284,12 @@ pub struct Nes {
 }
 
 impl Nes {
+    /// Keeps these layers out of the picture, a bit each in the order of `LAYERS`; the program does not notice.
+    #[cfg(feature = "debug")]
+    pub fn hide_layers(&mut self, hidden: u32) {
+        self.sys.ppu.hidden_layers = hidden;
+    }
+
     #[cfg(feature = "debug")]
     pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
         &mut self.sys.write_log

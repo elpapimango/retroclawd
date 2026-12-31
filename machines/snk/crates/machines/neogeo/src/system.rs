@@ -71,6 +71,8 @@ fn sources<'a>(bus: &'a Bus, graphics: &'a Graphics) -> Sources<'a> {
     // a console shows the cartridge's fix tiles whatever the latch says
     let cart_fix = (bus.latch & 0x20 != 0 || bus.console) && !graphics.s.is_empty();
     Sources {
+        #[cfg(feature = "debug")]
+        hidden_layers: bus.hidden_layers,
         vram: &bus.vram,
         palette: &bus.palette[bank..bank + crate::PALETTE_RAM],
         fix: if cart_fix {
@@ -92,6 +94,12 @@ fn sources<'a>(bus: &'a Bus, graphics: &'a Graphics) -> Sources<'a> {
 }
 
 impl NeoGeo {
+    /// Keeps these layers out of the picture, a bit each in the order of `LAYERS`; the program does not notice.
+    #[cfg(feature = "debug")]
+    pub fn hide_layers(&mut self, hidden: u32) {
+        self.bus.hidden_layers = hidden;
+    }
+
     #[cfg(feature = "debug")]
     pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
         &mut self.bus.write_log

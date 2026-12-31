@@ -363,6 +363,17 @@ fn handle_debug_command(
                 .collect(),
         )),
         #[cfg(feature = "debug")]
+        DebugCommand::Layers => Ok(DebugResponse::Names(
+            nes::LAYERS.iter().map(ToString::to_string).collect(),
+        )),
+        #[cfg(feature = "debug")]
+        DebugCommand::HideLayers { hidden } => {
+            record
+                .machine
+                .hide_layers(adapter_api::layer_bits(&nes::LAYERS, &hidden)?);
+            Ok(DebugResponse::Ack)
+        }
+        #[cfg(feature = "debug")]
         DebugCommand::SetWriteLog { chips } => {
             record
                 .machine
@@ -436,7 +447,9 @@ fn handle_machine_command(
         })),
         // the frame now running ends where the PPU's vertical blank starts
         MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
-        MachineCommand::StepDisc { .. } => Err("this machine has no list of discs to change".to_string()),
+        MachineCommand::StepDisc { .. } => {
+            Err("this machine has no list of discs to change".to_string())
+        }
         MachineCommand::GetFrameRate => Ok(MachineResponse::FrameRate(
             record.machine.tv().cpu_hz() as u32,
             record.machine.cycles_to_frame_end(),

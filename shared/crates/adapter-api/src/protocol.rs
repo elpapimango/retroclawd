@@ -485,6 +485,23 @@ pub enum DebugValue {
     Bytes(Vec<u8>),
 }
 
+/// The bits of the layers called `hidden`, in the order of `layers` (`DebugCommand::HideLayers`); an unknown name is an error.
+pub fn layer_bits(layers: &[&str], hidden: &[String]) -> Result<u32, String> {
+    hidden.iter().try_fold(0, |bits, name| {
+        layers
+            .iter()
+            .position(|layer| layer.eq_ignore_ascii_case(name))
+            .map(|n| bits | 1 << n)
+            .ok_or_else(|| {
+                if layers.is_empty() {
+                    "this machine's picture has no layers to hide".to_string()
+                } else {
+                    format!("no layer {name:?} (this machine has {})", layers.join(", "))
+                }
+            })
+    })
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DebugCommand {
     /// Log the register writes of these chips (`all`: every one; none: stop). Debug builds only.
@@ -495,6 +512,13 @@ pub enum DebugCommand {
     TakeWriteLog,
     /// The chips whose writes can be logged, in the order `Entry::chip` counts them.
     WriteLogChips,
+    /// The names of the layers the picture is made of that can be hidden (tile planes, sprites, ...); none on a machine without them.
+    Layers,
+    /// Keep these layers out of the picture and show the others. Only the drawing changes: what the program sees (collisions, sprite
+    /// limits, timing) does not. A layer drawn as the beam passes is gone from the next frame on.
+    HideLayers {
+        hidden: Vec<String>,
+    },
     Pause,
     Resume,
     StepInstruction,

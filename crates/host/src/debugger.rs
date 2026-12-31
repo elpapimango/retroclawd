@@ -220,6 +220,11 @@ pub enum DebuggerCommand {
         action: crate::scripted::Action,
         reply: Sender<Result<String, String>>,
     },
+    /// Hide or show layers of the picture (`HostedMachine::change_layers`), if a change is given; answers with a line for each layer.
+    Layers {
+        change: Option<String>,
+        reply: Sender<Result<String, String>>,
+    },
     /// Write the machine's register writes to `path` (`--log-writes`); `None` stops.
     LogWrites {
         chips: Vec<String>,
@@ -580,6 +585,20 @@ impl DebuggerLink {
         });
     }
 
+    /// `name<TAB>on|off` for each layer of the picture, after `change`.
+    fn layers(machine: &mut HostedMachine, change: Option<&str>) -> Result<String, String> {
+        if let Some(change) = change {
+            machine.change_layers(change)?;
+        }
+        let state = |shown| if shown { "on" } else { "off" };
+        Ok(machine
+            .layers()?
+            .iter()
+            .map(|(name, shown)| format!("{name}\t{}", state(*shown)))
+            .collect::<Vec<_>>()
+            .join("\n"))
+    }
+
     fn log_writes(
         machine: &mut HostedMachine,
         chips: &[String],
@@ -739,6 +758,9 @@ impl DebuggerLink {
                     reply,
                 } => self.waiters.push((until_stopped, reply)),
                 DebuggerCommand::Do { action, reply } => self.actions.push_back((action, reply)),
+                DebuggerCommand::Layers { change, reply } => {
+                    let _ = reply.send(Self::layers(machine, change.as_deref()));
+                }
                 DebuggerCommand::LogWrites { chips, path, reply } => {
                     let _ = reply.send(Self::log_writes(machine, &chips, path));
                 }

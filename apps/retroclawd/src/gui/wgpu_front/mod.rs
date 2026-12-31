@@ -696,6 +696,7 @@ impl Player {
         match trigger {
             Trigger::Pressed(Action::Reset) => send(EmuCommand::Reset),
             Trigger::Pressed(Action::Freeze) => send(EmuCommand::Freeze),
+            Trigger::Pressed(Action::Layers) => send(EmuCommand::Layers("next".to_string())),
             Trigger::Pressed(Action::Paste) => {
                 let message = paste::toggle(
                     &mut self.paste,

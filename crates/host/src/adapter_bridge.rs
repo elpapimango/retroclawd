@@ -140,6 +140,9 @@ pub struct HostedMachine {
     /// `--log-writes`; never cloned either.
     #[cfg(feature = "debug")]
     write_log: Option<crate::write_log::WriteLogSink>,
+    /// The layers a debugger keeps out of the picture; told to the machine again after what may replace its video chip.
+    #[cfg(feature = "debug")]
+    hidden_layers: Vec<String>,
     /// False once the machine has not answered `GetFrameRate`: its frame is the metadata's, and it is not asked again.
     reports_frame: std::cell::Cell<bool>,
     /// The machine said a frame of its own ended in an instruction since `take_frame_end` (`MachineAdapter::step_frame`).
@@ -154,7 +157,7 @@ impl Clone for HostedMachine {
             .backend
             .clone_instance(self.instance)
             .expect("cloning hosted machine instance should succeed");
-        Self {
+        let clone = Self {
             backend: self.backend.clone(),
             instance,
             machine_id: self.machine_id.clone(),
@@ -166,10 +169,14 @@ impl Clone for HostedMachine {
             printer_out: None,
             #[cfg(feature = "debug")]
             write_log: None,
+            #[cfg(feature = "debug")]
+            hidden_layers: self.hidden_layers.clone(),
             reports_frame: self.reports_frame.clone(),
             frame_end: false,
             ends_frames: self.ends_frames,
-        }
+        };
+        clone.hide_layers_again();
+        clone
     }
 }
 
@@ -662,6 +669,8 @@ pub fn create_hosted_machine(request: MachineCreateRequest) -> Result<HostedMach
         printer_out: None,
         #[cfg(feature = "debug")]
         write_log: None,
+        #[cfg(feature = "debug")]
+        hidden_layers: Vec::new(),
         reports_frame: std::cell::Cell::new(true),
         frame_end: false,
         ends_frames: false,
@@ -1075,6 +1084,51 @@ fn is_crash_error(error: &str) -> bool {
 }
 
 #[cfg_attr(not(feature = "debug"), allow(dead_code))]
+/// The hidden layers of `names` after `change` (`HostedMachine::change_layers`).
+#[cfg(feature = "debug")]
+fn layers_after(names: &[String], hidden: &[String], change: &str) -> Result<Vec<String>, String> {
+    let without = |shown: usize| {
+        let others = names.iter().enumerate().filter(|(n, _)| *n != shown);
+        others.map(|(_, name)| name.clone()).collect::<Vec<_>>()
+    };
+    let find = |wanted: &str| {
+        let found = names.iter().position(|n| n.eq_ignore_ascii_case(wanted));
+        found.ok_or_else(|| {
+            format!(
+                "no layer {wanted:?} (this machine has {})",
+                names.join(", ")
+            )
+        })
+    };
+    match change {
+        "all" => Ok(Vec::new()),
+        "next" => {
+            let alone = (0..names.len()).find(|&n| without(n) == hidden);
+            let next = match alone {
+                Some(n) if !hidden.is_empty() => n + 1,
+                _ => 0,
+            };
+            Ok(if next < names.len() {
+                without(next)
+            } else {
+                Vec::new()
+            })
+        }
+        _ => {
+            if let Some(name) = change.strip_prefix("only:") {
+                return find(name).map(without);
+            }
+            let name = &names[find(change)?];
+            // in the order of `names`, so that `next` recognises a layer that is alone
+            Ok(names
+                .iter()
+                .filter(|n| hidden.contains(n) != (*n == name))
+                .cloned()
+                .collect())
+        }
+    }
+}
+
 impl HostedMachine {
     pub fn machine_id(&self) -> &str {
         &self.machine_id
@@ -1294,6 +1348,61 @@ impl HostedMachine {
     ) -> Result<(), String> {
         self.write_log = Some(crate::write_log::WriteLogSink::start(self, chips, out)?);
         Ok(())
+    }
+
+    /// The layers of the machine's picture and whether each is shown.
+    #[cfg(feature = "debug")]
+    pub fn layers(&self) -> Result<Vec<(String, bool)>, String> {
+        match self.debug(DebugCommand::Layers)? {
+            DebugResponse::Names(names) => Ok(names
+                .into_iter()
+                .map(|name| {
+                    let shown = !self.hidden_layers.contains(&name);
+                    (name, shown)
+                })
+                .collect()),
+            other => Err(format!("expected layer names, got {other:?}")),
+        }
+    }
+
+    /// Changes what of the picture is shown: `all` layers, `next` (each one alone in turn, then all), `only:NAME`, or a layer's name to
+    /// hide or show it. Answers with the layers that are shown now.
+    #[cfg(feature = "debug")]
+    pub fn change_layers(&mut self, change: &str) -> Result<String, String> {
+        let names: Vec<String> = self.layers()?.into_iter().map(|(name, _)| name).collect();
+        if names.is_empty() {
+            return Err("this machine's picture has no layers to hide".to_string());
+        }
+        self.hidden_layers = layers_after(&names, &self.hidden_layers, change)?;
+        self.hide_layers()?;
+        let shown: Vec<&str> = names
+            .iter()
+            .filter(|name| !self.hidden_layers.contains(name))
+            .map(String::as_str)
+            .collect();
+        Ok(match shown.as_slice() {
+            [] => "Layers: none".to_string(),
+            _ if self.hidden_layers.is_empty() => "Layers: all".to_string(),
+            _ => format!("Layers: {}", shown.join(", ")),
+        })
+    }
+
+    #[cfg(feature = "debug")]
+    fn hide_layers(&self) -> Result<(), String> {
+        self.debug(DebugCommand::HideLayers {
+            hidden: self.hidden_layers.clone(),
+        })
+        .map(|_| ())
+    }
+
+    /// A state or a reset may have replaced the chip that hides layers.
+    fn hide_layers_again(&self) {
+        #[cfg(feature = "debug")]
+        if !self.hidden_layers.is_empty()
+            && let Err(e) = self.hide_layers()
+        {
+            eprintln!("the layers could not be hidden again: {e}");
+        }
     }
 
     /// Stops `--log-writes`.
@@ -1921,13 +2030,17 @@ impl Machine for HostedMachine {
         match self.call_machine(MachineCommand::LoadState {
             bytes: bytes.to_vec(),
         })? {
-            MachineResponse::Ack => Ok(()),
+            MachineResponse::Ack => {
+                self.hide_layers_again();
+                Ok(())
+            }
             _ => Err("bridge returned wrong response for LoadState".to_string()),
         }
     }
 
     fn reset(&mut self) {
         let _ = self.call_machine(MachineCommand::Reset);
+        self.hide_layers_again();
     }
 }
 
@@ -1941,6 +2054,39 @@ mod tests {
     #[cfg(feature = "debug")]
     use super::chip_blob_u16_pairs;
     use super::{validate_profile_contract, validate_profile_contract_with_version};
+
+    #[cfg(feature = "debug")]
+    #[test]
+    fn layers_go_round_one_at_a_time_and_toggle_by_name() {
+        let names = ["back", "front", "sprites"].map(String::from);
+        let after = |hidden: &[&str], change: &str| {
+            let hidden: Vec<String> = hidden.iter().map(ToString::to_string).collect();
+            super::layers_after(&names, &hidden, change).map(|h| h.join(" "))
+        };
+        // each alone in turn, then all, then round again
+        assert_eq!(after(&[], "next").unwrap(), "front sprites");
+        assert_eq!(
+            after(&["front", "sprites"], "next").unwrap(),
+            "back sprites"
+        );
+        assert_eq!(after(&["back", "front"], "next").unwrap(), "");
+        assert_eq!(after(&["front"], "next").unwrap(), "front sprites");
+        // hiding by name keeps the order, so `next` goes on from there
+        assert_eq!(after(&["sprites"], "BACK").unwrap(), "back sprites");
+        assert_eq!(after(&["back", "sprites"], "back").unwrap(), "sprites");
+        assert_eq!(after(&["back"], "only:sprites").unwrap(), "back front");
+        assert_eq!(after(&["back"], "all").unwrap(), "");
+        assert!(
+            after(&[], "window")
+                .unwrap_err()
+                .contains("back, front, sprites")
+        );
+        // one layer: `next` has nothing to hide
+        assert_eq!(
+            super::layers_after(&names[..1], &[], "next").unwrap(),
+            [""; 0]
+        );
+    }
 
     #[test]
     fn write_file_atomically_replaces_the_target_and_leaves_no_temp_file() {

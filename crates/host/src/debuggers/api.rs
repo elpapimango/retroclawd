@@ -225,6 +225,9 @@ pub enum DebuggerHostCommand {
     Do {
         action: crate::scripted::Action,
     },
+    Layers {
+        change: Option<String>,
+    },
     LogWrites {
         chips: Vec<String>,
         path: Option<String>,

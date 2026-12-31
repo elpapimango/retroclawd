@@ -42,6 +42,10 @@ pub enum Model {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Vdp {
+    /// The layers a debugger keeps out of the picture, a bit each in the order of the machine's `LAYERS`. The program does not notice.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub hidden_layers: u32,
     model: Model,
     vram: Vec<u8>,
     /// Palette RAM as 12-bit 0BGR colours (the Master System's two bits a channel are kept as four-bit values 0, 5, 10, 15).
@@ -73,8 +77,22 @@ pub struct Vdp {
 pub struct StateError(pub &'static str);
 
 impl Vdp {
+    /// Whether a debugger keeps this layer out of the picture.
+    #[inline]
+    pub(crate) fn hides(&self, layer: u32) -> bool {
+        #[cfg(feature = "debug")]
+        return self.hidden_layers >> layer & 1 != 0;
+        #[cfg(not(feature = "debug"))]
+        {
+            let _ = layer;
+            false
+        }
+    }
+
     pub fn new(model: Model) -> Self {
         let mut v = Self {
+            #[cfg(feature = "debug")]
+            hidden_layers: 0,
             model,
             vram: vec![0; VRAM_SIZE],
             cram: [0; 32],
@@ -331,8 +349,14 @@ impl Vdp {
         let mut pixels = [backdrop as u8; 256];
         if r[1] & 0x40 != 0 && r[0] & 4 != 0 {
             let mut bg_prio = [false; 256];
-            self.render_background(y, &mut pixels, &mut bg_prio);
+            if !self.hides(0) {
+                self.render_background(y, &mut pixels, &mut bg_prio);
+            }
+            let without = pixels;
             self.render_sprites(y, &mut pixels, &bg_prio);
+            if self.hides(1) {
+                pixels = without;
+            }
             if r[0] & 0x20 != 0 {
                 pixels[..8].fill(backdrop as u8);
             }

@@ -801,6 +801,10 @@ impl Instance {
             command = *nested;
         }
         match command {
+            DebugCommand::Layers => Ok(DebugResponse::Names(Vec::new())),
+            DebugCommand::HideLayers { hidden } => {
+                adapter_api::layer_bits(&[], &hidden).map(|_| DebugResponse::Ack)
+            }
             #[cfg(feature = "debug")]
             DebugCommand::SetWriteLog { chips } => {
                 self.machine
@@ -1251,7 +1255,9 @@ impl Instance {
             MachineCommand::Debug(command) => Ok(MachineResponse::Debug(self.debug(command)?)),
             // the frame length is the metadata's, fixed
             MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
-            MachineCommand::StepDisc { .. } => Err("this machine has no list of discs to change".to_string()),
+            MachineCommand::StepDisc { .. } => {
+                Err("this machine has no list of discs to change".to_string())
+            }
             MachineCommand::TakePortHit => Ok(MachineResponse::PortHit(None)),
             MachineCommand::WriteIo { .. } | MachineCommand::SetPortWatches { .. } => Err(
                 "unsupported: VIC-20 has memory-mapped I/O, not a separate port space".to_string(),

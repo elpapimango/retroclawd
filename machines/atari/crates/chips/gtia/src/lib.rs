@@ -14,6 +14,10 @@ pub use video::GtiaVideoState;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Gtia {
+    /// The layers a debugger keeps out of the picture, a bit each in the order of the machine's `LAYERS`. The program does not notice.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub hidden_layers: u32,
     registers: [u8; 32],
     triggers: [bool; 4],
     latched: [bool; 4],
@@ -28,8 +32,22 @@ pub struct Gtia {
 }
 
 impl Gtia {
+    /// Whether a debugger keeps this layer out of the picture.
+    #[inline]
+    fn hides(&self, layer: u32) -> bool {
+        #[cfg(feature = "debug")]
+        return self.hidden_layers >> layer & 1 != 0;
+        #[cfg(not(feature = "debug"))]
+        {
+            let _ = layer;
+            false
+        }
+    }
+
     pub fn new(pal: bool) -> Self {
         Self {
+            #[cfg(feature = "debug")]
+            hidden_layers: 0,
             registers: [0; 32],
             triggers: [true; 4],
             latched: [true; 4],

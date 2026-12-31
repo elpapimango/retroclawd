@@ -16,3 +16,7 @@ sha1 = "0.10"
 [[example]]
 name = "a2600-probe"
 path = "examples/probe.rs"
+
+[features]
+# the layers a debugger can hide
+debug = ["tia/debug"]

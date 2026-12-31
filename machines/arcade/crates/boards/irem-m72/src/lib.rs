@@ -48,6 +48,10 @@ struct Game {
     video: video::Video,
 }
 
+/// What the video hardware puts the picture together from, each part of which a debugger can hide.
+#[cfg(feature = "debug")]
+pub const LAYERS: [&str; 3] = ["sprites", "front", "back"];
+
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct M72 {
     pub cpu: V30,
@@ -62,6 +66,14 @@ pub struct M72 {
 }
 
 impl M72 {
+    /// Keeps these layers out of the picture, a bit each in the order of `LAYERS`; the program does not notice.
+    #[cfg(feature = "debug")]
+    pub fn hide_layers(&mut self, hidden: u32) {
+        if let Some(part) = &mut self.game {
+            part.video.hidden_layers = hidden;
+        }
+    }
+
     /// The board of the game `name` with its ROM regions; an unknown game or a region that is missing or too short is
     /// an error.
     pub fn new(name: &str, regions: &BTreeMap<String, Vec<u8>>) -> Result<Self, String> {

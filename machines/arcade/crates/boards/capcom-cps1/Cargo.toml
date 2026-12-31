@@ -18,3 +18,7 @@ okim6295 = { path = "../../chips/okim6295" }
 qsound = { path = "../../chips/qsound" }
 serde = { version = "1", features = ["derive"] }
 bincode = { version = "2", features = ["serde"] }
+
+[features]
+# the layers a debugger can hide
+debug = []

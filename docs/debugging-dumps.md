@@ -60,6 +60,35 @@ stub takes `monitor dump registers` (likewise).
 
 A chip missing from `--dump-list` has no dump yet.
 
+## Layers of the picture
+
+`rcdd` can leave tile planes, bitplanes and sprites out of the picture while a program runs, to see how an effect was made.
+Only the drawing changes: collisions, sprite limits, timing and save states are those of an untouched run.
+
+- Window: the hotkey `layers` (Ctrl+Scroll Lock) shows each layer alone in turn, then all of them.
+- Pipe: `rcdd ctl LAYERS` lists them; `LAYERS next`, `LAYERS all`, `LAYERS only:sprites`, `LAYERS sprites` (hides or shows one).
+- Debug UI: `GET /api/layers`, `POST /api/layers?change=next` (the same changes).
+- Batch run: `--at 600:layers=only:sprites`.
+
+Most machines draw as the beam passes, so while paused a change shows after the next frame.
+
+| Machine | Layers |
+|---|---|
+| Mega Drive, Mega-CD, 32X | `plane-a` `window` `plane-b` `sprites`, on the 32X also `32x` |
+| Master System, Game Gear, SG-1000, NES | `background` `sprites` |
+| SNES | `bg1` to `bg4` `sprites` |
+| PC Engine | `background` `sprites`, on the SuperGrafx also `background2` `sprites2` |
+| Neo Geo | `sprites` `fix` |
+| C64, C128 (VIC-II) | `graphics` `sprites` `border` (the last with the accurate engine) |
+| Amiga | `plane1` to `plane8` `sprites` |
+| Atari 8-bit, 5200 | `playfield` `players` `missiles` |
+| Atari 2600 | `playfield` `ball` `player0` `player1` `missile0` `missile1` |
+| X68000 | `text` `graphics` `sprites` `bg0` `bg1` |
+| CPC Plus, GX4000 | `screen` `sprites` |
+| Arcade | 1942 `background` `sprites` `text`; CPS1 and CPS2 `sprites` `scroll1` to `scroll3`, CPS1 also `stars`; M72 `sprites` `front` `back` |
+
+The other machines draw one picture and have none (Atari ST, 7800, Lynx, VIC-20, Spectrum, ZX81, the other CPCs).
+
 ## Register write log
 
 ```

@@ -362,6 +362,8 @@ pub enum EmuCommand {
     Reset,
     /// The cartridge's freeze button.
     Freeze,
+    /// Hide or show layers of the picture (`HostedMachine::change_layers`); debug builds only.
+    Layers(String),
     TogglePause,
     /// Save the current frame as a PNG under `screenshots/`.
     Screenshot,
@@ -777,6 +779,19 @@ impl HostControl {
                 );
                 let used = if path.exists() { "in use" } else { "empty" };
                 self.say(format!("State slot {} ({used})", self.slot));
+                false
+            }
+            #[cfg(feature = "debug")]
+            EmuCommand::Layers(change) => {
+                match machine.change_layers(&change) {
+                    Ok(shown) => self.say(shown),
+                    Err(e) => self.say(format!("Layers failed: {e}")),
+                }
+                true
+            }
+            #[cfg(not(feature = "debug"))]
+            EmuCommand::Layers(_) => {
+                self.say("Layers failed: only the debug program (rcdd) can hide them");
                 false
             }
             EmuCommand::ToggleRecording => {

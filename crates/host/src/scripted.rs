@@ -32,6 +32,7 @@ pub enum Action {
     EjectDisk,
     /// `next_disc` / `prev_disc`: another CD of an `.m3u` given as `--disc`.
     StepDisc(bool),
+    Layers(String),
     LoadDiskB(String),
     EjectDiskB,
     SaveDiskB(String),
@@ -133,6 +134,7 @@ pub fn parse(text: &str) -> Result<Scripted, String> {
         "state_slot_prev" => none(&arg).map(|()| Action::StateSlot(-1))?,
         "eject_tape" => none(&arg).map(|()| Action::EjectTape)?,
         "eject_disk" => none(&arg).map(|()| Action::EjectDisk)?,
+        "layers" => Action::Layers(arg.unwrap_or_else(|| "next".to_string())),
         "next_disc" => none(&arg).map(|()| Action::StepDisc(true))?,
         "prev_disc" => none(&arg).map(|()| Action::StepDisc(false))?,
         "eject_disk_b" => none(&arg).map(|()| Action::EjectDiskB)?,
@@ -266,6 +268,7 @@ fn perform(
         Action::StateSlot(delta) => command(control, EmuCommand::StateSlot(*delta), machine),
         Action::EjectTape => command(control, EmuCommand::Media(MediaOp::EjectTape), machine),
         Action::EjectDisk => command(control, EmuCommand::Media(MediaOp::EjectDisk), machine),
+        Action::Layers(change) => command(control, EmuCommand::Layers(change.clone()), machine),
         Action::StepDisc(forward) => {
             let op = MediaOp::StepDisc { forward: *forward };
             command(control, EmuCommand::Media(op), machine)

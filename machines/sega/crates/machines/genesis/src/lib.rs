@@ -12,6 +12,8 @@ mod expansion;
 mod io;
 mod machine;
 mod sound;
+#[cfg(feature = "debug")]
+pub use sound::LAYERS;
 pub use sound::LOG_CHIPS;
 mod state;
 mod tmss;

@@ -18,6 +18,10 @@ const YM_FULL_SCALE: f32 = 6.0 * 256.0 * 3.0 / 1.5;
 /// level the reference emulators give it, probe P-MIX).
 const PSG_FULL_SCALE: f32 = 0.51;
 
+/// What the video hardware puts the picture together from, each part of which a debugger can hide.
+#[cfg(feature = "debug")]
+pub const LAYERS: [&str; 5] = ["plane-a", "window", "plane-b", "sprites", "32x"];
+
 /// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
 pub const LOG_CHIPS: [&str; 3] = ["vdp", "ym2612", "psg"];
 #[cfg(feature = "debug")]

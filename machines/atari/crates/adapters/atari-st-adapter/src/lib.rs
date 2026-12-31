@@ -973,6 +973,10 @@ fn handle_debug_command(
     command: DebugCommand,
 ) -> Result<DebugResponse, String> {
     match command {
+        DebugCommand::Layers => Ok(DebugResponse::Names(Vec::new())),
+        DebugCommand::HideLayers { hidden } => {
+            adapter_api::layer_bits(&[], &hidden).map(|_| DebugResponse::Ack)
+        }
         #[cfg(feature = "debug")]
         DebugCommand::SetWriteLog { chips } => {
             record

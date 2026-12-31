@@ -21,5 +21,5 @@ pub use protocol::{
     MachineOptionKind, MachineProfile, MachineResponse, MediaKind, MediaSlot, MediaSnapshot,
     NamedValue, PROTOCOL_VERSION, PortHitInfo, PortWatchSpec, ProtocolEnvelope,
     REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField, RegisterSnapshot, StepResult, TapeStatus,
-    key_infos, normalize_key_name, set_key_chars,
+    key_infos, layer_bits, normalize_key_name, set_key_chars,
 };

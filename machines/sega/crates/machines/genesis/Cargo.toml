@@ -19,4 +19,4 @@ bincode = { version = "2", features = ["serde"] }
 crc32fast = "1"
 
 [features]
-debug = ["dep:write-log"]
+debug = ["dep:write-log", "vdp/debug"]
