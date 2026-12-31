@@ -496,13 +496,16 @@ impl Instance {
             self.machine
                 .set_console(bit as u8, self.held.contains(*name))?;
         }
+        // paddles are plugged in where the joysticks were
+        let joysticks = self.paddles.is_none();
         for port in 1..=self.machine.joystick_count() {
             let mut directions =
                 ["Up", "Down", "Left", "Right"]
                     .iter()
                     .enumerate()
                     .fold(0, |bits, (bit, name)| {
-                        bits | (u8::from(self.held.contains(&format!("Joy{port}{name}"))) << bit)
+                        let held = joysticks && self.held.contains(&format!("Joy{port}{name}"));
+                        bits | (u8::from(held) << bit)
                     });
             // a paddle's trigger is on the port's left line, the second one's on the right
             if let Some(paddles) = &self.paddles {
@@ -517,7 +520,7 @@ impl Instance {
             self.machine.set_joystick(
                 port - 1,
                 directions,
-                self.held.contains(&format!("Joy{port}Fire1")),
+                joysticks && self.held.contains(&format!("Joy{port}Fire1")),
             )?;
         }
         self.apply_paddles();
@@ -1187,6 +1190,9 @@ mod tests {
         }
         assert_eq!(pots(&mut instance), [100, 134, 114]);
         // the second paddle's trigger is the joystick's right line
+        assert_eq!(instance.machine.read_memory(0xd300), 0xf7);
+        // the pad presses the joystick's key too, which is not plugged in
+        instance.key("Joy1Left", true).unwrap();
         assert_eq!(instance.machine.read_memory(0xd300), 0xf7);
         instance.key("Paddle1Right", true).unwrap();
         for _ in 0..4 {

@@ -45,3 +45,9 @@ Compare with PUAE: `scenarios/cd32_trace.py` (needs `RC_CD32_ROMS`, a folder wit
 must stay at 0 differing; both need `RC_CD32_DISC` and `RCASM`. Manifest `amiga-cd32.manifest.toml`; `scenarios/build.sh` makes its audio disc. Tests: `tests/cd32.rs`.
 Pitfalls: check that a compared frame is not blank (three "equal" games were black there); the reference takes 2-34 frames to seek and ours none, so a game may be hundreds of frames ahead.
 The tests that compare with PUAE skip silently without `target/amiga/*.puae.*`: run them with `-- --nocapture` and look for "skipped". An adapter must set `audio_channels` in its metadata.
+
+## National keyboards (2026-12-31, issue 340)
+
+The keyboard has no nation: the ROM's keymap is the American one and the Workbench disk loads another with `SetMap`. The option `system_keymap` says which one that is, so
+that typed characters and paste reach the right keys, dead keys included (`amiga-adapter/src/system_keymaps.rs`, generated from the `devs:keymaps` files of the owner's
+Workbench disks). It changes nothing in the machine. Checked in a Kickstart 1.3 CLI after `SetMap s`, `d` and `f`.

@@ -1019,7 +1019,8 @@ mod tests {
                 "system_card",
                 "console",
                 "multitap",
-                "backup_ram"
+                "backup_ram",
+                "arcade_card"
             ]
         );
         assert!(p.options[0].required && p.options[1].required);

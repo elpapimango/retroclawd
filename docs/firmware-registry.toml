@@ -77,7 +77,7 @@ sha1 = "b6769a3197c77009e0933e038c15b43cf4c98c7a"
 sha256 = "9374711cb6a5fd53c1c98d1d20ecb444d01d621a322f3d066ef216d515ac5161"
 crc32 = "4c7fc597"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Sinclair/ZX 80/zx80.rom"
 machines = ["sinclair-zx80"]
 size = 4096
 
@@ -160,6 +160,38 @@ status = "tested"
 retrobios = ""
 machines = ["sinclair-zx-spectrum-128"]
 size = 32768
+
+[[file]]
+family = "sinclair"
+option = "rom"
+label = "ZX Spectrum 128K ROM, Spain"
+region = "country=es"
+role = "part"
+name = "128-spanish-0.rom"
+md5 = "c1231a70b8129311216acb7479b031d5"
+sha1 = "968937b1c750f0ef6205f01c6db4148da4cca4e3"
+sha256 = "b6a34475bfd5d88d58b5a96f64d5c368d69e5c91a68e8f3c6b2b173b00e66565"
+crc32 = "453d86b2"
+status = "accepted"
+retrobios = "bios/Sinclair/ZX Spectrum/128-spanish-0.rom"
+machines = ["sinclair-zx-spectrum-128"]
+size = 16384
+
+[[file]]
+family = "sinclair"
+option = "rom"
+label = "ZX Spectrum 128K ROM, Spain"
+region = "country=es"
+role = "part"
+name = "128-spanish-1.rom"
+md5 = "4f341936594cbcab75cfa62ce96e3682"
+sha1 = "bea3f397cc705eafee995ea629f4a82550562f90"
+sha256 = "88b351aea61427b105df32155704d176e09c36e19fe82106007987e654ec948b"
+crc32 = "6010e796"
+status = "accepted"
+retrobios = "bios/Sinclair/ZX Spectrum/128-spanish-1.rom"
+machines = ["sinclair-zx-spectrum-128"]
+size = 16384
 
 [[file]]
 family = "sinclair"
@@ -263,13 +295,13 @@ option = "rom_disk_interface"
 label = "Beta 128 TR-DOS 5.03 ROM"
 region = "disk_interface=beta128"
 role = "preferred"
-name = "21695e3f2a8f796386ce66eea8a246b0ac44810c.bin"
+name = "beta128.trdos.v5-03.rom"
 md5 = "0da70a5d2a0e733398e005b96b7e4ba6"
 sha1 = "21695e3f2a8f796386ce66eea8a246b0ac44810c"
 sha256 = "91259fca6a8ded428cc24046f5b48b31d4043f2afbd9087d8946eaf4e10d71a5"
 crc32 = "10751aba"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Sinclair/ZX Spectrum/beta128.trdos.v5-03.rom"
 machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
 size = 16384
 
@@ -295,13 +327,13 @@ option = "rom_disk_interface"
 label = "+D ROM"
 region = "disk_interface=plusd"
 role = "preferred"
-name = "plusd_g.rom"
+name = "+d.g+dos.v1-a.rom"
 md5 = "42e5de16fb5e50082bb954ec7ce45851"
 sha1 = "6b841dc5797ef7eb219ad455cd1e434ca3b9d30d"
 sha256 = "1529d74f90df9c75b7297ce2f9762b7a6fc85e6b0ee9218c82dd6bc39035e454"
 crc32 = "569f7e55"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Sinclair/ZX Spectrum/+d.g+dos.v1-a.rom"
 machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
 size = 8192
 
@@ -349,7 +381,7 @@ sha1 = "9a75ed4b293f968985be4c9aa893cd88276d1ced"
 sha256 = "efaedc62de4157d7a638634e6460f5dccff20dff2c043a876f830e04f1e988b1"
 crc32 = "82047489"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Sinclair/ZX Spectrum/disciple.rom"
 machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
 size = 8192
 
@@ -359,13 +391,13 @@ option = "rom_disk_interface"
 label = "Opus Discovery ROM"
 region = "disk_interface=opus"
 role = "preferred"
-name = "opus-22.rom"
+name = "opus.rom"
 md5 = "1eab43c99c738172820927e01797715b"
 sha1 = "0eee1c503f71709fce8b7560dadc2d07d15edb80"
 sha256 = "0a658b83257db99370f086f8ec57a5c9108ffc846e6fe567f262b63befc85dc9"
 crc32 = "50f0eae0"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Sinclair/ZX Spectrum/fuse/opus.rom"
 machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
 size = 8192
 
@@ -439,13 +471,13 @@ option = "rom_interface1"
 label = "ZX Interface 1 ROM"
 region = "interface1=true"
 role = "preferred"
-name = "5cfb6bca4177c45fefd571734576b55e3a127c08.bin"
+name = "if1-2.rom"
 md5 = "31b704ae925305e74f50699271fddd9a"
 sha1 = "5cfb6bca4177c45fefd571734576b55e3a127c08"
 sha256 = "ad392df2bd366a3412f186240a40dd6fd2750c96a1779ffae77cf10aa1faf7ee"
 crc32 = "bb66dd1e"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Sinclair/ZX Spectrum/if1-2.rom"
 machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
 size = 8192
 
@@ -461,7 +493,7 @@ sha1 = "4ffd9ed9c00cdc6f92ce69fdd8b618ef1203f48e"
 sha256 = "6bb2eb282723e539f627a33002c2c31b633b4d3b712755f28696f0c4e49470f2"
 crc32 = "e72a12ae"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Sinclair/ZX Spectrum/if1-1.rom"
 machines = ["sinclair-zx-spectrum", "sinclair-zx-spectrum-128", "sinclair-zx-spectrum-2a3"]
 size = 8192
 
@@ -883,10 +915,26 @@ size = 16384
 
 [[file]]
 family = "commodore"
-option = "kernal"
-label = "C128 KERNAL (editor + Z80 BIOS + kernal)"
+option = "char"
+label = "C128 character ROM (C64 set, then C128 set)"
 region = "any"
-role = "alternate"
+role = "preferred"
+name = "chargen-390059-01.bin"
+md5 = "46b3cb2140f244c0ed1150c819e7bdc4"
+sha1 = "29ed066d513f2d5c09ff26d9166ba23c2afb2b3f"
+sha256 = "f08d8f525b44f5cbb3f5776739fcdff737886e1813f1eb7a20aedb128db1d4a8"
+crc32 = "6aaaafe6"
+status = "tested"
+retrobios = "bios/Commodore/C128/vice/C128/chargen-390059-01.bin"
+machines = ["commodore-c128"]
+size = 8192
+
+[[file]]
+family = "commodore"
+option = "kernal"
+label = "C128 KERNAL (de)"
+region = "country=de"
+role = "preferred"
 name = "kernal-315078-03.bin"
 md5 = "9837409b6bdb7ce055409fa3eb3e9cf0"
 sha1 = "3629b3fa28b6a30bcc027b647f26654929ed1b0f"
@@ -900,16 +948,208 @@ size = 16384
 [[file]]
 family = "commodore"
 option = "char"
-label = "C128 character ROM (C64 set, then C128 set)"
-region = "any"
+label = "C128 character ROM (de)"
+region = "country=de"
 role = "preferred"
-name = "chargen-390059-01.bin"
-md5 = "46b3cb2140f244c0ed1150c819e7bdc4"
-sha1 = "29ed066d513f2d5c09ff26d9166ba23c2afb2b3f"
-sha256 = "f08d8f525b44f5cbb3f5776739fcdff737886e1813f1eb7a20aedb128db1d4a8"
-crc32 = "6aaaafe6"
-status = "tested"
-retrobios = "bios/Commodore/C128/vice/C128/chargen-390059-01.bin"
+name = "chargen-315079-01.bin"
+md5 = "ec9e71614010c4efb851b83bcd685e9c"
+sha1 = "638f8aff51c2ac4f99a55b12c4f8c985ef4bebd3"
+sha256 = "7a6aff617e4f10323263ed48805ee7e3bce61b02c5ed409ccd8b6bb47b924dde"
+crc32 = "fe5a2db1"
+status = "accepted"
+retrobios = "bios/Commodore/C128/vice/C128/chargen-315079-01.bin"
+machines = ["commodore-c128"]
+size = 8192
+
+[[file]]
+family = "commodore"
+option = "kernal"
+label = "C128 KERNAL (ch)"
+region = "country=ch"
+role = "preferred"
+name = "kernal-325172-01.bin"
+md5 = "90907477d39db1b8fe1732692278a0e9"
+sha1 = "98c34e0dec9f52d7862b56bb287d2573eb3f6364"
+sha256 = "7f3c16d39f29e99bab4036537cbc8681f71042bc001dffb5a856e8990b25aeaf"
+crc32 = "d311dab1"
+status = "accepted"
+retrobios = "bios/Commodore/C128/vice/C128/kernal-325172-01.bin"
+machines = ["commodore-c128"]
+size = 16384
+
+[[file]]
+family = "commodore"
+option = "char"
+label = "C128 character ROM (ch)"
+region = "country=ch"
+role = "preferred"
+name = "chargen-325173-01D.bin"
+md5 = "5cc3635e434fdc7023d0035e965ce76f"
+sha1 = "70eccd8b944146f6b60f1519b830a4ee8928d4fa"
+sha256 = "89d11aa6fced573bb7de07ff711c5216a013b0d89d7bdceef5b28ffb12ca9dae"
+crc32 = "c8def186"
+status = "accepted"
+retrobios = "bios/Commodore/C128/vice/C128/chargen-325173-01D.bin"
+machines = ["commodore-c128"]
+size = 8192
+
+[[file]]
+family = "commodore"
+option = "kernal"
+label = "C128 KERNAL (se)"
+region = "country=se"
+role = "preferred"
+name = "kernal-318034-01.bin"
+md5 = "7852922295c103f067ba3c0f56378a95"
+sha1 = "925177c99ee7e02870c32ad62a054db1327cf0c2"
+sha256 = "2222e29cd47ff5d1fdb7c2647d52400b619a0a4acbc6060ae1131afc0b3466dd"
+crc32 = "1cf7f729"
+status = "accepted"
+retrobios = "bios/Commodore/C128/vice/C128/kernal-318034-01.bin"
+machines = ["commodore-c128"]
+size = 16384
+
+[[file]]
+family = "commodore"
+option = "char"
+label = "C128 character ROM (se)"
+region = "country=se"
+role = "preferred"
+name = "chargen-325181-01.bin"
+md5 = "06e46af13d13aa869218275e64d48b00"
+sha1 = "aca3f7321ee7e6152f1f0afad646ae41964de4fb"
+sha256 = "ff702f8aa9c2a024d54a6f955c0b2889d884352d8b0f1fcc726100236fefbd32"
+crc32 = "7a70d9b8"
+status = "accepted"
+retrobios = "bios/Commodore/C128/vice/C128/chargen-325181-01.bin"
+machines = ["commodore-c128"]
+size = 8192
+
+[[file]]
+family = "commodore"
+option = "kernal"
+label = "C128 KERNAL (fi)"
+region = "country=fi"
+role = "preferred"
+name = "kernalfi"
+md5 = "0a0eb549ec08624de11cf1f249f6f3dc"
+sha1 = "d08e7991a6df14a843e92daafaf6756337959ba4"
+sha256 = "a7fce9cbd6fd3b6eb789f27ff7235433724e1ed0a9bdd5509bdfc8e1e62204da"
+crc32 = "d3ecea84"
+status = "accepted"
+retrobios = "bios/Commodore/C128/vice/C128/kernalfi"
+machines = ["commodore-c128"]
+size = 16384
+
+[[file]]
+family = "commodore"
+option = "char"
+label = "C128 character ROM (fi)"
+region = "country=fi"
+role = "preferred"
+name = "chargen-325181-01.bin"
+md5 = "06e46af13d13aa869218275e64d48b00"
+sha1 = "aca3f7321ee7e6152f1f0afad646ae41964de4fb"
+sha256 = "ff702f8aa9c2a024d54a6f955c0b2889d884352d8b0f1fcc726100236fefbd32"
+crc32 = "7a70d9b8"
+status = "accepted"
+retrobios = "bios/Commodore/C128/vice/C128/chargen-325181-01.bin"
+machines = ["commodore-c128"]
+size = 8192
+
+[[file]]
+family = "commodore"
+option = "kernal"
+label = "C128 KERNAL (no)"
+region = "country=no"
+role = "preferred"
+name = "kernalno"
+md5 = "498fdedaeab458931b6103d52d5a3ea1"
+sha1 = "00fe2fd610a812121befab1e7238fa882c0f8257"
+sha256 = "1a5dbdf241e1ce1719381b802dbf9b2cd14b56c02d312bceec8fe1fc566d16ec"
+crc32 = "a5406848"
+status = "accepted"
+retrobios = "bios/Commodore/C128/vice/C128/kernalno"
+machines = ["commodore-c128"]
+size = 16384
+
+[[file]]
+family = "commodore"
+option = "char"
+label = "C128 character ROM (no)"
+region = "country=no"
+role = "preferred"
+name = "chargen-325078-02.bin"
+md5 = "7eead22a114154c809b33320c9250e26"
+sha1 = "5a87faa457979e7b6f434251a9e32f4483b337b3"
+sha256 = "3e391b216ed62fea0ad1cfdbaba388381fcd316e87b0503372fad5e1175f361d"
+crc32 = "ba95c625"
+status = "accepted"
+retrobios = "bios/Commodore/C128/vice/C128/chargen-325078-02.bin"
+machines = ["commodore-c128"]
+size = 8192
+
+[[file]]
+family = "commodore"
+option = "kernal"
+label = "C128 KERNAL (fr)"
+region = "country=fr"
+role = "preferred"
+name = "kernalfr"
+md5 = "7a7747aa70fd63402c6a95fba0bd6806"
+sha1 = "a0680d04db3232fa9f58598e5c9f09c4fe94f601"
+sha256 = "0f9148ceabe738ec38757df6efd41b063fbb3fc3e111b4c508aeacddd1e59e21"
+crc32 = "2df282b8"
+status = "accepted"
+retrobios = "bios/Commodore/C128/vice/C128/kernalfr"
+machines = ["commodore-c128"]
+size = 16384
+
+[[file]]
+family = "commodore"
+option = "char"
+label = "C128 character ROM (fr)"
+region = "country=fr"
+role = "preferred"
+name = "chargen-325167-02.bin"
+md5 = "de3e110a48de76457dbc9ad320e2caa5"
+sha1 = "9119b27a1bf885fa4c76fff5d858c74c194dd2b8"
+sha256 = "718bebcc2617817935be241deaba1fff27750f2ec3339f279a12345aef36ddea"
+crc32 = "bad36b88"
+status = "accepted"
+retrobios = "bios/Commodore/C128/vice/C128/chargen-325167-02.bin"
+machines = ["commodore-c128"]
+size = 8192
+
+[[file]]
+family = "commodore"
+option = "kernal"
+label = "C128 KERNAL (it)"
+region = "country=it"
+role = "preferred"
+name = "kernalit"
+md5 = "142c8bd5934e9d97addb6776a2f2e8b8"
+sha1 = "592a626eb2b5372596ac374d3505c3ce78dd040f"
+sha256 = "3c7a629a3bb9a3957825b38f6af6e84204737dd11e42ffaca3d465c511e6cd56"
+crc32 = "74d6b084"
+status = "accepted"
+retrobios = "bios/Commodore/C128/vice/C128/kernalit"
+machines = ["commodore-c128"]
+size = 16384
+
+[[file]]
+family = "commodore"
+option = "char"
+label = "C128 character ROM (it)"
+region = "country=it"
+role = "preferred"
+name = "chargen-325167-02.bin"
+md5 = "de3e110a48de76457dbc9ad320e2caa5"
+sha1 = "9119b27a1bf885fa4c76fff5d858c74c194dd2b8"
+sha256 = "718bebcc2617817935be241deaba1fff27750f2ec3339f279a12345aef36ddea"
+crc32 = "bad36b88"
+status = "accepted"
+retrobios = "bios/Commodore/C128/vice/C128/chargen-325167-02.bin"
 machines = ["commodore-c128"]
 size = 8192
 
@@ -1068,7 +1308,7 @@ md5 = "693255fbec212bde1d0054a94d6ffb28"
 sha1 = "c03ae6379c88b31303dd6ebe63087054f716cba0"
 sha256 = "8fbbf8b44fc3e34281eaf8cda5265510e9af9ccda0e3e409111648060d244cfc"
 crc32 = "198c29f9"
-status = "accepted"
+status = "tested"
 retrobios = ""
 machines = ["atari-st", "atari-mega-st"]
 size = 196608
@@ -1159,13 +1399,13 @@ option = "rom_os"
 label = "Atari 5200 BIOS"
 region = "any"
 role = "preferred"
-name = "atari5200.bin"
+name = "5200.rom"
 md5 = "281f20ea4320404ec820fb7ec0693b38"
 sha1 = "6ad7a1e8c9fad486fbec9498cb48bf5bc3adc530"
 sha256 = "06b250f18983d058c0f156ce7ee88ae48b6eaf11e6f10f21dccf6ac7ffb6a6af"
 crc32 = "4248d3e3"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Atari/5200/5200.rom"
 machines = ["atari-5200"]
 size = 2048
 
@@ -1175,13 +1415,13 @@ option = "rom_bios"
 label = "Atari 7800 BIOS (Europe)"
 region = "bios=on, tv=pal"
 role = "preferred"
-name = "atari7800-eu.bin"
+name = "7800 BIOS (E).rom"
 md5 = "397bb566584be7b9764e7a68974c4263"
 sha1 = "5a140136a16d1d83e4ff32a19409ca376a8df874"
 sha256 = "63e1884e27c89d47e968e2c31dd268e17b415be590865739d5b366c76c123c48"
 crc32 = "d5b61170"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Atari/7800/7800 BIOS (E).rom"
 machines = ["atari-7800"]
 size = 16384
 
@@ -1191,13 +1431,13 @@ option = "rom_bios"
 label = "Atari 7800 BIOS (USA)"
 region = "bios=on"
 role = "preferred"
-name = "atari7800-us.bin"
+name = "7800 BIOS (U).rom"
 md5 = "0763f1ffb006ddbe32e52d497ee848ae"
 sha1 = "d9d134bb6b36907c615a594cc7688f7bfcef5b43"
 sha256 = "7d94551defcd8e7b045a34255654d6d169a683f63062d51dee3eedabf2042db0"
 crc32 = "5d13730c"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Atari/7800/7800 BIOS (U).rom"
 machines = ["atari-7800"]
 size = 4096
 
@@ -1207,13 +1447,13 @@ option = "rom_bios"
 label = "Atari Lynx boot ROM"
 region = "any"
 role = "preferred"
-name = "lynxboot.img"
+name = "Atari_LYNX_boot.img"
 md5 = "fcd403db69f54290b51035d82f835e7b"
 sha1 = "e4ed47fae31693e016b081c6bda48da5b70d7ccb"
 sha256 = "c26a36c1990bcf841155e5a6fea4d2ee1a4d53b3cc772e70f257a962ad43b383"
 crc32 = "0d973c9d"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Atari/Lynx/Atari_LYNX_boot.img"
 machines = ["atari-lynx"]
 size = 512
 
@@ -1228,7 +1468,7 @@ md5 = "693255fbec212bde1d0054a94d6ffb28"
 sha1 = "c03ae6379c88b31303dd6ebe63087054f716cba0"
 sha256 = "8fbbf8b44fc3e34281eaf8cda5265510e9af9ccda0e3e409111648060d244cfc"
 crc32 = "198c29f9"
-status = "accepted"
+status = "tested"
 retrobios = ""
 machines = ["atari-st", "atari-mega-st"]
 size = 196608
@@ -1260,7 +1500,7 @@ md5 = "85196e7007c1a71155defe55689386c9"
 sha1 = "8bd958c6e90b6735694491eba402d15110e5273e"
 sha256 = "168e90ddbdfb8312174b72106f6431cfeb0f52c36e8d51d7647515fe3bdad447"
 crc32 = "221accdb"
-status = "accepted"
+status = "tested"
 retrobios = ""
 machines = ["atari-st", "atari-mega-st"]
 size = 196608
@@ -1276,7 +1516,7 @@ md5 = "cf2847c15e5251653cd7e6c69d4a2d7f"
 sha1 = "c4241b0e55c02e9171d407615b6e1d5bd76cdcb4"
 sha256 = "9fe2fc9c4458818bd0d401fc7a5ad5d487c83a5d5501d75f7737fbb84b9a7692"
 crc32 = "42cf26d0"
-status = "accepted"
+status = "tested"
 retrobios = ""
 machines = ["atari-st", "atari-mega-st"]
 size = 196608
@@ -1292,7 +1532,7 @@ md5 = "bd9caa54226632c4e2ade3c71b598fd4"
 sha1 = "7baea8bec86732a273f52e5a12608fb968df97db"
 sha256 = "24f0d434b130166b4db72ed91980ebec1be7259d7482b668e5203ada602e4029"
 crc32 = "46f3ae26"
-status = "accepted"
+status = "tested"
 retrobios = ""
 machines = ["atari-st", "atari-mega-st"]
 size = 196608
@@ -1308,7 +1548,7 @@ md5 = "5b510f16a314dbff25fb845456d928bd"
 sha1 = "12baec95912dc949d8d5f2093c69d8592f40f008"
 sha256 = "efe68abe79249846cb1d65f7c94ffaf719b95e0838c3c3a07b79a9b67e302a90"
 crc32 = "6d4c602e"
-status = "accepted"
+status = "tested"
 retrobios = ""
 machines = ["atari-st", "atari-mega-st"]
 size = 196608
@@ -1324,7 +1564,7 @@ md5 = "8f6eba9473aa7fd43f228b26d80a7477"
 sha1 = "13f32055ff5afaa73b8cec1add8a2b010733ac6c"
 sha256 = "01caecb14324ce53e8041cedecc8b0aca30894fed447a5a9fb0296309860935f"
 crc32 = "b6531114"
-status = "accepted"
+status = "tested"
 retrobios = ""
 machines = ["atari-st", "atari-mega-st"]
 size = 196608
@@ -1340,7 +1580,7 @@ md5 = "6ae1b064ac9ff3e5f227b4c7478601d2"
 sha1 = "40c4330e67f35d87a59799a4c633a40e037b3d3e"
 sha256 = "21f339052d8dbc77585c0d4d9577b70bb0551ddbe98f8966cb247f32ba6f4bee"
 crc32 = "5a26dafa"
-status = "accepted"
+status = "tested"
 retrobios = ""
 machines = ["atari-st", "atari-mega-st"]
 size = 196608
@@ -1356,7 +1596,7 @@ md5 = "7f35dd27d7fde2cdb638806dbaeaed58"
 sha1 = "bb9d0bf384cc8688534d05e17172da42a0eec9ab"
 sha256 = "aa590d28def3901fc505275593a17b4d612df579175f9afc28e99a396be3496d"
 crc32 = "7762a207"
-status = "accepted"
+status = "tested"
 retrobios = ""
 machines = ["atari-st", "atari-mega-st"]
 size = 196608
@@ -1372,7 +1612,7 @@ md5 = "24ef35d3696b56f582a865f438da31bd"
 sha1 = "fb9cb597b8e96c05799aaca1dde22fb34ef7b749"
 sha256 = "059b0f02838833d97e09778978f96938da9c00a43a2e5dcd6e4fe0ac9772fed1"
 crc32 = "9c5bc93e"
-status = "accepted"
+status = "tested"
 retrobios = ""
 machines = ["atari-st", "atari-mega-st"]
 size = 196608
@@ -1388,7 +1628,7 @@ md5 = "c686aba3b359d1ff3ffc268f80b6efb5"
 sha1 = "4a6e7a317af741a0d660faeccbd07b86d42c6f66"
 sha256 = "d6e04f2f7c1968bad1a82eef04e092b97af42e8238af075cd8e10fbbc7418830"
 crc32 = "6a7ebcc5"
-status = "accepted"
+status = "tested"
 retrobios = ""
 machines = ["atari-st", "atari-mega-st"]
 size = 196608
@@ -1404,7 +1644,7 @@ md5 = "efce90b35353e4ad2a71eb250806dd1e"
 sha1 = "d84a22cf6b872885e72bbb836e242afdc3a7eba1"
 sha256 = "c4fec6f77c0d17056a1f4ea0948a970143085a76a3fd3570dae5a79decb24b38"
 crc32 = "cc898991"
-status = "accepted"
+status = "tested"
 retrobios = ""
 machines = ["atari-st", "atari-mega-st"]
 size = 196608
@@ -1452,7 +1692,7 @@ md5 = "9b4228877706c1faadcba846bbd0e7c6"
 sha1 = "d513f9fe9e0012023f6721cf41218b092d8fa67d"
 sha256 = "93d4ba5a322afb059b622d07bb5f3c572ab79f2127a5a53a62fe9cc4a045f3e8"
 crc32 = "69cbdb42"
-status = "accepted"
+status = "tested"
 retrobios = ""
 machines = ["atari-ste"]
 size = 262144
@@ -1468,7 +1708,7 @@ md5 = "7163b067464041b7c1042573929c8196"
 sha1 = "cb1d3b98074c7edbf0fb0c86be9813ff3caa5ab6"
 sha256 = "8a4c114ec850821260ac10d36fa9f62c7937053f8ebad84bc605cde229f3c3f5"
 crc32 = "51ea0756"
-status = "accepted"
+status = "tested"
 retrobios = ""
 machines = ["atari-ste"]
 size = 262144
@@ -1484,7 +1724,7 @@ md5 = "4f8b79072e23f86288e96cdb4fd46c26"
 sha1 = "d6598355a67c53151835c754f3535a855e2f3248"
 sha256 = "e0fbbdf5e611a0bd6a2598a96b0c221e5411467bed3a3d48e89aab3bc9b92ed3"
 crc32 = "9909b581"
-status = "accepted"
+status = "tested"
 retrobios = ""
 machines = ["atari-ste"]
 size = 262144
@@ -1500,7 +1740,7 @@ md5 = "cdc35a39a4f6e8c0ddff2ebc7fb1dc6b"
 sha1 = "7f73d4f984735175ecdbe0c67cb20c3c88bb615c"
 sha256 = "6603e23e36bc910665cf1a92b999a2e653547b26b30f6b144dc44f462123011f"
 crc32 = "7344b938"
-status = "accepted"
+status = "tested"
 retrobios = ""
 machines = ["atari-ste"]
 size = 262144
@@ -1516,7 +1756,7 @@ md5 = "533c4f8457db83c770b7d3a71ce1bb98"
 sha1 = "2564c15eda04d022df46117031c511b5f95aad26"
 sha256 = "1a0277ea241b9e08d7ab71449a5b0aa5c4f72a13157890444e97fee37d410b3a"
 crc32 = "abb9b73c"
-status = "accepted"
+status = "tested"
 retrobios = ""
 machines = ["atari-ste"]
 size = 262144
@@ -1532,7 +1772,7 @@ md5 = "65a1d25398b43e7c20e3d2ada85f74c6"
 sha1 = "58faf75a21a5b88319774d81eb0cd0f8e34f2e87"
 sha256 = "a7853caffb9e51709f1df69b95c2b31d5c24a73bcd7a4e434db3312ae2e546e1"
 crc32 = "25d54a35"
-status = "accepted"
+status = "tested"
 retrobios = ""
 machines = ["atari-ste"]
 size = 262144
@@ -1548,7 +1788,7 @@ md5 = "1d74f7cf7a0287808965b71552949ff1"
 sha1 = "582e68bf488a13085bbdea486b105a46689f447e"
 sha256 = "f310ed8cf88fbae1eb6d254278303d5bd3ef65a4fde414ae11846d453ffc84db"
 crc32 = "e6ae58c4"
-status = "accepted"
+status = "tested"
 retrobios = ""
 machines = ["atari-ste"]
 size = 262144
@@ -1564,7 +1804,7 @@ md5 = "e5e474c413c08dc86afb1116b00878ba"
 sha1 = "761881dbcc0c308259add4faf4509d8999a6929a"
 sha256 = "0d629d17699e5f3eda99ad28197bf72b9f05e25f61f963876e5508d3b2e87341"
 crc32 = "fefc62af"
-status = "accepted"
+status = "tested"
 retrobios = ""
 machines = ["atari-ste"]
 size = 262144
@@ -1580,7 +1820,7 @@ md5 = "be25810fa6164fae9b51a12fbfaaf138"
 sha1 = "404fb67e66b74028e13891b58d1bfe287e500b41"
 sha256 = "d7102dd44338778c2989f32a6ff4d6f268fb13e0a260a5cbc333d132758ee3c4"
 crc32 = "8bad7f2e"
-status = "accepted"
+status = "tested"
 retrobios = ""
 machines = ["atari-ste"]
 size = 262144
@@ -1596,7 +1836,7 @@ md5 = "fa2af002fd9b0670a190f81dd1a5ff1e"
 sha1 = "e4c2b6d15125beaf6f18097f215f7e0873f5c18c"
 sha256 = "69d5a2a8cd518f9a5574a703bdfe6299f4c70fa4e5f8a531f0f2825a36ff2f5e"
 crc32 = "91a62bc4"
-status = "accepted"
+status = "tested"
 retrobios = ""
 machines = ["atari-ste"]
 size = 262144
@@ -2109,7 +2349,7 @@ sha1 = "dbebd76a448447cb6e524ac3cb0fd19fc065d944"
 sha256 = "a2d6b6e1544467e27d404634de6e6b0a54ed4b3babb6b71739a260e1be04ebfc"
 crc32 = "5c12eae8"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Sega/32X/32X_G_BIOS.BIN"
 machines = ["sega-32x"]
 size = 256
 
@@ -2125,7 +2365,7 @@ sha1 = "1e5b0b2441a4979b6966d942b20cc76c413b8c5e"
 sha256 = "4c6128229bd24dae5f11d3f569ca592665f141bef26cef937e2ce4d9b548cc3b"
 crc32 = "dd9c46b8"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Sega/32X/32X_M_BIOS.BIN"
 machines = ["sega-32x"]
 size = 2048
 
@@ -2141,7 +2381,7 @@ sha1 = "4103668c1bbd66c5e24558e73d4f3f92061a109a"
 sha256 = "7bde4245ce00c51a23a1ce73a881752e7b14dc12416e175352a3807338e04745"
 crc32 = "bfda1fe5"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Sega/32X/32X_S_BIOS.BIN"
 machines = ["sega-32x"]
 size = 1024
 
@@ -2349,7 +2589,7 @@ sha1 = "3525be8887f79b5929e017b42380a79edfee542d"
 sha256 = "3586355514947b5ab48c8755dc004fab94f188b19e7bce491c8f9693499e830b"
 crc32 = "1e62d4a5"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Commodore/Amiga/amiga-os-310-cd32.rom"
 machines = ["amiga-cd32"]
 size = 524288
 
@@ -2365,7 +2605,7 @@ sha1 = "5bef3d628ce59cc02a66e6e4ae0da48f60e78f7f"
 sha256 = "d964826432559994ffe329f643fd4e42dbbff313362d9434945725d7119cae87"
 crc32 = "87746be2"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Commodore/Amiga/amiga-ext-310-cd32.rom"
 machines = ["amiga-cd32"]
 size = 524288
 
@@ -2375,13 +2615,13 @@ option = "rom_dsp"
 label = "DSP-1B math chip (dsp1b.rom)"
 region = "any"
 role = "preferred"
-name = "dsp1b.rom"
+name = "SNES_dsp1b.rom"
 md5 = "332273cc0df5775d3803f2fd88e95d18"
 sha1 = "78b724811f5f18d8c67669d9390397eb1a47a5e2"
 sha256 = "d789cb3c36b05c0b23b6c6f23be7aa37c6e78b6ee9ceac8d2d2aa9d8c4d35fa9"
 crc32 = "465c4e1c"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Nintendo/SNES/SNES_dsp1b.rom"
 machines = ["nintendo-snes"]
 size = 8192
 
@@ -2391,13 +2631,13 @@ option = "rom_dsp"
 label = "DSP-1B math chip (dsp1b.rom)"
 region = "any"
 role = "alternate"
-name = "dsp1.rom"
+name = "SNES_dsp1.rom"
 md5 = "428fdb968d54353d9c9eced1b0586671"
 sha1 = "188d471fefea71eb53f0ee7064697ff0971b1014"
 sha256 = "91e87d11e1c30d172556bed2211cce2efa94ba595f58c5d264809ef4d363a97b"
 crc32 = "e359f184"
 status = "accepted"
-retrobios = ""
+retrobios = "bios/Nintendo/SNES/SNES_dsp1.rom"
 machines = ["nintendo-snes"]
 size = 8192
 
@@ -2413,7 +2653,7 @@ sha1 = "e33cdcdb69cd257b0b211ef46e7a8b144637db57"
 sha256 = "743436ba571b73ba7d9e12cde2767d05f2885e1ec275fbc3cd0904994675b79a"
 crc32 = "00eeb408"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Sharp/X68000/iplromxv.dat"
 machines = ["sharp-x68000"]
 size = 131072
 
@@ -2429,7 +2669,7 @@ sha1 = "0ed038ed2133b9f78c6e37256807424e0d927560"
 sha256 = "8ead1d0f4ebb9c59a7fa118596f819e191c310442a00c56ab5ec5e9e7a189677"
 crc32 = "72bdf532"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Sharp/X68000/iplrom.dat"
 machines = ["sharp-x68000"]
 size = 131072
 
@@ -2445,7 +2685,7 @@ sha1 = "e33cdcdb69cd257b0b211ef46e7a8b144637db57"
 sha256 = "743436ba571b73ba7d9e12cde2767d05f2885e1ec275fbc3cd0904994675b79a"
 crc32 = "00eeb408"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Sharp/X68000/iplromxv.dat"
 machines = ["sharp-x68000"]
 size = 131072
 
@@ -2461,7 +2701,7 @@ sha1 = "77511fc58798404701f66b6bbc9cbde06596eba7"
 sha256 = "02ee212ef089924e760056dd5a481dc634da614a5c377899f1e379cec87b2e22"
 crc32 = "6c7ef608"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Sharp/X68000/iplromco.dat"
 machines = ["sharp-x68000"]
 size = 131072
 
@@ -2477,7 +2717,7 @@ sha1 = "239e9124568c862c31d9ec0605e32373ea74b86a"
 sha256 = "bdba942ab9c633a3172fbf1a8579849df52c0eeb0da8a3411402f4564d035a27"
 crc32 = "e8f8fdad"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Sharp/X68000/iplrom30.dat"
 machines = ["sharp-x68030"]
 size = 131072
 
@@ -2493,6 +2733,6 @@ sha1 = "8d72c5b4d63bb14c5dbdac495244d659aa1498b6"
 sha256 = "c4e47e1480af0b00b330a49650480c8caa34054a6e97db7ae03cbade9890185d"
 crc32 = "9f3195f1"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Sharp/X68000/cgrom.dat"
 machines = ["sharp-x68000", "sharp-x68030"]
 size = 786432

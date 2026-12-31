@@ -37,7 +37,7 @@ Layout (every directory is a workspace member crate or holds them):
 
 | Path | Holds |
 |---|---|
-| `shared/` | `adapter-api` (the machine protocol types and the `MachineAdapter` trait; nothing foreign-function), `ay-3-8910`, `nec765`, `wd1770`, `mc6850`, `pia-6520`, `build-info`, the `huc6280` core and `disc` (CD images: cue/bin, ISO, CHD; Mega-CD and PC Engine CD). The `machine` trait crate, the `z80`, `mos6502`, `m68k` cores and the file formats (`dsk`, `zx-tape`, `d64`, `chd`, the snapshot crates...) moved to retroclawd-core (crates.io `rc-*`, imported under the short names) |
+| `shared/` | `adapter-api` (the machine protocol types and the `MachineAdapter` trait; nothing foreign-function; `typed_keys` for keyboards that type national characters), `ay-3-8910`, `ym2413`, `ym2151`, `nec765`, `wd1770`, `mc6850`, `pia-6520`, `build-info`, the `huc6280` core and `disc` (CD images: cue/bin, ISO, CHD; Mega-CD and PC Engine CD). The `machine` trait crate, the `z80`, `mos6502`, `m68k` cores and the file formats (`dsk`, `zx-tape`, `d64`, `chd`, the snapshot crates...) moved to retroclawd-core (crates.io `rc-*`, imported under the short names) |
 | `machines/sinclair` | ZX80, ZX81, ZX Spectrum 48K/128K/+2/+2A/+3 with its interfaces (disk, Microdrive, Multiface, DivIDE/DivMMC, printer, speech: `machines/sinclair/CLAUDE.md`), snapshot formats `.z80/.sna/.szx/.sp/.p/.o`, Sinclair keyboard |
 | `machines/amstrad` | CPC464/664/6128, CPC+ / GX4000, `.cpr` cartridges, SNA snapshots, i8255 |
 | `machines/commodore` | VIC-20/VIC-I; C64, C128, 1541/1570/1571/1581, VIC-II, SID, CIAs, VIA, WD1770, VDC, CBM disk formats |
@@ -83,31 +83,10 @@ explicit selection through the other key. Contradictory selections are errors;
 configuration precedence applies per key, not across aliases. Existing state
 engine metadata preserves deterministic restoration. No ABI change is involved.
 
-**VIC-20:** the Commodore submodule supplies `vic20_adapter`,
-with no Host machine-specific code. It uses the common execution Option:
-instruction-batched or per-CPU-bus-cycle peripheral clocks, on PAL and NTSC.
-Raw programs, PRG/P00 Host parsing and read-only VIC-20 TAP-v0/v1 playback work;
-`--true-drive` adds the existing 1541/IEC implementation for writable D64 at
-device 8, with `--rom-1541` or hash-based Firmware sourcing. Disk export,
-writeback, swapping and complete Drive states work; Drive CPU steps remain
-instruction-granular in both modes. Recording does not work.
-Generic read-only cartridges use `--cartridge` with raw `.20/.40/.60/.a0/.b0`
-or addressed `.prg/.bin/.rom`. The adapter's format crate owns parsing; the Machine owns
-read-only mapping, RAM-conflict rejection and attach/eject reset. The Host sends
-explicit cartridge Media without machine-specific extension gating, preserving
-PRG Program semantics. State v4 validates canonical mapped-ROM identity and reads
-old v1/v2/v3 states with no cartridge. Banking/flash/RAM cartridges and VIC CRT are absent.
-Hash-verified RomM firmware boots and types BASIC in both
-modes and regions. `machines/commodore/vic20.manifest.toml` reports 62 passing
-S1-S7 variants and no known scenario gaps. External GPL-3.0 Dead Test v1.1.01
-matches all 1024 VICE memory bytes in both Regions/modes, as a cartridge and
-full-expansion replacement KERNAL. `tools/fetch_diagnostics` fetches its three
-hash-pinned release assets; peripheral/fidelity limits remain documented. Goldens pin
-the installed VICE 3.9 executable and captures. The nonlinear mixer calibration
-fixes the single-voice gain regression: RMS agrees within 1%, including PAL
-volume 7. `docs/vic20-gaps.md` in that Family records commands and proof.
-Uncaptured screen goldens are omitted, never invented; use the matching
-`rc-scenarios` feature branch until its missing-capture support is merged.
+**VIC-20:** `vic20_adapter`: PAL and NTSC, fast and accurate, programs, tapes (played and recorded: `tape_record`), a 1541
+(`--true-drive`), RAM, bank and flash cartridges (`cartridge_type`, `.crt` too), paddles and light pen (`mouse`), user port RS-232 (`serial`)
+and a printer. Manifest `machines/commodore/vic20.manifest.toml` (goldens VICE 3.9); details, proof and limits:
+`machines/commodore/docs/vic20-gaps.md` and `machines/commodore/CLAUDE.md`.
 
 **C16/Plus4 media prerequisite:** `c64-tape::ted` in the Commodore Family owns
 the TAP-v2 parser/writer used by `rctape`; there is no duplicate tools parser.
@@ -129,6 +108,12 @@ whatever Shift/AltGr or physical key produced it, so the AltGr layer and the ISO
 `\ | { } ~ [ ]` and `(c)` as the ROM's extended-mode sequence in machine time (`extended.rs`, other key events wait behind it in order); the CPC
 types `~` as Control+2. A `.prg` goes to the adapter as a ready-made program only on a 68000 machine (`program_goes_to_adapter`): the VIC-20 also
 declares `Program` but wants the host to read the load address, and used to fail with "requires exactly one unsigned org Option". The VIC-20 has `--run` since 2026-12-11 (`vic20-adapter`: the program is loaded again at the prompt, a BASIC program is linked, the host types `RUN`; checked headless with a `POKE 36879` program: `--run --type 'RUN\n'`).
+
+**National machines (2026-12-31, issue 340):** the C128 (`--country`), the Amigas (`--system-keymap`: the one Workbench loads) and the Spanish Spectrum 128
+type national characters too; what works and what lacks ROMs: `docs/keymaps-national.md`.
+
+**In `rcdd` since 2026-12-31:** hide and show the layers of the picture (hotkey `layers`, pipe `LAYERS`, `/api/layers`, `--at N:layers=`), and read and access
+watchpoints on every machine (GDB `Z3`/`Z4`, pipe `WATCH addr [len] [r|w|rw]`): `docs/debugging-dumps.md`.
 
 ## Scenario manifests (2026-10-18)
 
@@ -163,7 +148,8 @@ interrupt (N41), the watchdog reset (N51), program banking (N47), Fatal Fury 2's
 the open bus (N55), save states (RCST schema 6, `crates/machines/neogeo/src/state.rs`), the backup RAM file (option `backup_ram`, `none`
 to keep it in memory) and the memory card (options `memory_card FILE`, `memory_card_protect`; N56). YM2610 channel 3 special mode and CSM (Y14, 2026-11-29). The raster interrupt lines agree with MAME 0.289 (a second reference since 2026-11-30, `scenarios/probes/run_probe.py --mame`;
 FinalBurn Neo's two extra blank-reload interrupts are its own, `machines/snk/docs/neogeo-gaps.md`). The calendar chip keeps time from the option `rtc_time` (fact N59).
-Manifest `machines/snk/neogeo.manifest.toml`: 5 pass, no gap.
+Manifest `machines/snk/neogeo.manifest.toml`: 5 pass, no gap. Every official cartridge board is in since 2026-12-31 and the whole library was
+compared with FinalBurn Neo (`machines/snk/scenarios/sweep.py`, `docs/neogeo-gaps.md`).
 
 ## Atari 8-bit support
 
@@ -281,7 +267,7 @@ open), SSF2 mapper (> 4 MB or header `SEGA SSF`), battery SRAM (`sram_file`, sav
 (`--tmss auto|off|on`, `--rom-tmss`). Timing: bus refresh (2 of every 130 CPU cycles), Z80 access to the 68000's bus (3 Z80 clocks
 wait, 10 CPU cycles lost by the 68000, waits for DMA), VDP DMA holds the 68000. Save states are `RCST` v2 (ROM CRC, region, chip,
 full validation, fuzzed by `RC_SWEEP`). Interlace modes 1 and 2 (single field), serial EEPROM boards (EA, Sega, Acclaim) and the Sonic & Knuckles lock-on (`--lock-on`)
-are done, and since 2026-10-29 so are Codemasters J-Cart pads, cheat codes (option `cheats`: Game Genie `XXXX-YYYY`, `AAAAAA:DDDD`; no lock-on cartridge ROM), weave interlace (`interlace_output=weave`), the Sega Mouse, 4-Way Play and Menacer (options `port1`/`port2`), the Sonic 2 lock-on chip mechanism (`lock_on_chip`, untested against a real dump), `--execution-mode fast|accurate` (fast drops refresh, Z80 cost and FIFO stalls; `docs/benchmarks.md`) and mid-line palette/backdrop changes (fact V34). Not done: real Game Genie/Action Replay cartridge ROMs; see `TODO.md` "Sega Mega Drive". Oracles for comparison are the libretro cores in a RetroArch install
+are done, and since 2026-10-29 so are Codemasters J-Cart pads, cheat codes (option `cheats`: Game Genie `XXXX-YYYY`, `AAAAAA:DDDD`; no lock-on cartridge ROM), weave interlace (`interlace_output=weave`), the Sega Mouse, 4-Way Play and Menacer (options `port1`/`port2`), the Sonic 2 lock-on chip mechanism (`lock_on_chip`, untested against a real dump), `--execution-mode fast|accurate` (fast drops refresh, Z80 cost and FIFO stalls; `docs/benchmarks.md`) and mid-line palette/backdrop changes (fact V34). The Game Genie and Action Replay also run as cartridges with their own programs (`--cheat-cart FILE`, 2026-12-30). Oracles for comparison are the libretro cores in a RetroArch install
 (`rctools/scripts/libretro_run.py`; Genesis Plus GX is the main reference); `machines/sega/scenarios/` has the probes
 (`probe.py`), the frame comparison against Genesis Plus GX (`compare_frames.py`, `batch_compare.py`) and `sweep.py` (every game of
 `software/roms/` for N frames). Manifest: `machines/sega/genesis.manifest.toml` (`rc-scenarios`).
@@ -291,7 +277,7 @@ are done, and since 2026-10-29 so are Codemasters J-Cart pads, cheat codes (opti
 
 ## Sega Master System and Game Gear (2026-12-11, branch `master-system`)
 
-`machines/sega` also builds `sms-adapter` (crates `chips/sms-vdp`, `machines/sms`, `adapters/sms-adapter`; the PSG is the Genesis `sn76489`, the CPU `rc-z80`) with the ids `sega-master-system`, `sega-game-gear`, `sega-sg-1000` and `sega-sc-3000` (since 2026-12-18: the TMS9918A's four modes in `sms-vdp`, the SC-3000's keyboard on its 8255; facts T1-T9 and K1; both SG-1000 games on hand match Genesis Plus GX; the files in `software/roms/sms` named `(SC-3000)` are Master System programs, so the keyboard has no game to check it). Run: `rcd sega-master-system --rom game.sms` (a 512-byte copier header is removed, the Sega and Codemasters mappers are found by the header; no BIOS needed, `--bios on --rom-bios FILE` or `--firmware auto` use one; `console_region`, `tv`, `sram` options; Game Gear `--rom game.gg`). Start state without a BIOS: stack `$DFF0`, RAM byte 0 `$A8` (facts V1). Reference Genesis Plus GX 1.7.4 over 259 SMS games: 160 identical pictures at frames 120/400/900; the Game Gear numbers and the open timing items are in `machines/sega/docs/sms-facts.md`; decisions in `docs/decisions/master-system.md`; manifest `machines/sega/sms.manifest.toml` (not yet run through rc-scenarios); scripts `machines/sega/scenarios/sms/` (`compare_frames.py`, `sweep.sh`, `summarize.py`, `capture_sms_goldens.py`). Not done: YM2413, the 4 Pak mapper, the Sports Pad.
+`machines/sega` also builds `sms-adapter` (crates `chips/sms-vdp`, `machines/sms`, `adapters/sms-adapter`; the PSG is the Genesis `sn76489`, the CPU `rc-z80`) with the ids `sega-master-system`, `sega-game-gear`, `sega-sg-1000` and `sega-sc-3000` (since 2026-12-18: the TMS9918A's four modes in `sms-vdp`, the SC-3000's keyboard on its 8255; facts T1-T9 and K1; both SG-1000 games on hand match Genesis Plus GX; the files in `software/roms/sms` named `(SC-3000)` are Master System programs, so the keyboard has no game to check it). Run: `rcd sega-master-system --rom game.sms` (a 512-byte copier header is removed, the Sega and Codemasters mappers are found by the header; no BIOS needed, `--bios on --rom-bios FILE` or `--firmware auto` use one; `console_region`, `tv`, `sram` options; Game Gear `--rom game.gg`). Start state without a BIOS: stack `$DFF0`, RAM byte 0 `$A8` (facts V1). Reference Genesis Plus GX 1.7.4 over 259 SMS games: 160 identical pictures at frames 120/400/900; the Game Gear numbers and the open timing items are in `machines/sega/docs/sms-facts.md`; decisions in `docs/decisions/master-system.md`; manifest `machines/sega/sms.manifest.toml` (not yet run through rc-scenarios); scripts `machines/sega/scenarios/sms/` (`compare_frames.py`, `sweep.sh`, `summarize.py`, `capture_sms_goldens.py`). The YM2413 is in since 2026-12-30 (`shared/crates/chips/ym2413`, option `fm`), and every game that differs from the reference is explained in `sms-facts.md` (233 of 259 SMS and 233 of 246 GG games identical). Not done: the 4 Pak mapper, the Sports Pad.
 
 ## NEC PC Engine / TurboGrafx-16 (2026-11-22, branch `pcengine`)
 
@@ -304,7 +290,7 @@ window; 83 of 84 sampled games match the reference (2026-11-28; the other is a r
 (`pce`/`tg16`), `multitap`, `supergrafx`, `backup_ram`. Facts: `machines/nec/docs/hardware-facts.md` (tags `[H]` documentation recalled, `[O]`/`[T]` observed); what is open:
 `docs/pcengine-gaps.md` (since 2026-11-27 the backup unit, option `backup_ram`, and the SuperGrafx, option `supergrafx`). Since 2026-11-28 the CD-ROM² / Super CD-ROM² unit: machine `pcengine-cd` (`rcd pcengine-cd --firmware auto --disc game.chd`; options `system_card`, `console`, `backup_ram`; facts D1-D21; both of the owner's CD games match Beetle PCE Fast; manifest `machines/nec/pcengine-cd.manifest.toml` 14 pass, no gap (Zero Wing's title and demo too); the default console is `tg16`, bit 6 of the I/O port clear, fact M5). Reference: Beetle PCE Fast 1.31 (libretro), black box. Probe:
 `cargo run --release -p pcengine --example probe` (env `ROM`, `FRAMES`, `OUT`, `PRESS`, `RC_TRACE`, `RC_TRACE_END`, `RAMOUT`, `AUDIOOUT`, `VRAMAT`);
-`machines/nec/scenarios/sweep.py` boots a spread of the owner's games in the probe and the reference and compares the pictures (30 of 30 within 8 on 2026-12-01); since 2026-12-01 only sprite 0 collides (the `sprcoll` card, manifest `V10-sprcoll`, 18 scenarios pass; before it the flag was never raised), and the VRAM and sprite DMA durations are measured with the `dmatime` card but not modelled because Beetle PCE Fast and Beetle PCE disagree (`machines/nec/docs/pcengine-gaps.md`); Populous's save RAM and the Arcade Card are on hold (no such game on RomM);
+`machines/nec/scenarios/sweep.py` boots a spread of the owner's games in the probe and the reference and compares the pictures (30 of 30 within 8 on 2026-12-01); since 2026-12-01 only sprite 0 collides (the `sprcoll` card, manifest `V10-sprcoll`, 18 scenarios pass; before it the flag was never raised), and the VRAM and sprite DMA durations are measured with the `dmatime` card but not modelled because Beetle PCE Fast and Beetle PCE disagree (`machines/nec/docs/pcengine-gaps.md`); Populous's save RAM is on hold (no such game on RomM); the Arcade Card (`arcade_card`) and changing discs are in since 2026-12-30;
 `build.py` builds the test cards (tone, pad) and `capture_pce_goldens.py` the goldens for `machines/nec/pcengine.manifest.toml`.
 
 ## Amiga 500 (2026-12-03, branch `amiga-recon`: slices 1-3 and the blitter)

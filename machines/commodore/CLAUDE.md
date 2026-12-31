@@ -1455,3 +1455,9 @@ The notes below were written in the host repository before the split and refer t
   mirror struct, same "external media stays external" shape `nec765::
   Fdc`/`zx_tape::TapePlayer` already established -- see `CREDITS.md` for
   the full citation and the egress-blocked/cross-referencing story.
+
+## National C128s (2026-12-31, issue 340)
+
+`country` (de ch se fi no fr it) picks the national KERNAL and character ROM (`firmware.toml`, `when = { country = .. }`). The DIN key tables are read
+from the KERNAL itself (`$FD29` plain, `$FD82` Shift, `$FDDB` Commodore), the character ROM is known by its CRC32 (`c128-adapter/src/national.rs`), and CAPS LOCK is the
+ASCII/DIN key: it starts down, and picks the half of the character ROM in C128 mode (as VICE 3.10 shows). A national C64 has no ROM on hand.

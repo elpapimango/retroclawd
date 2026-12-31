@@ -593,7 +593,8 @@ Buttons are named by position: bottom, right, left and top face button, shoulder
 | Amiga | right = the second fire button, every other one the first |
 | Amiga CD32 | the pad's own diamond (bottom red, right blue, left green, top yellow), shoulders and triggers = reverse and forward, Start and Select = Play |
 | X68000, X68030 | bottom and top = Fire1, right and left = Fire2 |
-| Atari 8-bit | every face button, shoulder and trigger is fire; Start and Select are the console keys, a stick press is Option |
+| Atari 8-bit | every face button, shoulder and trigger is fire; Start and Select are the console keys, a stick press is Option; with `paddles` the pad is a paddle |
+| VIC-20 | a face button is fire; L1/R1 turn paddle A and Select is its button, L2/R2 and Start the same for paddle B |
 | Atari 2600 | bottom = fire, Start = Game Reset, Select = Game Select, top = colour / black and white, shoulders = the difficulty switches |
 | Atari Lynx | bottom and top = A, right and left = B, Start = Pause, shoulders = Option 1 and 2, Select = Option 1 |
 | Atari 7800 | bottom and left = button 1, right and top = button 2, Start = Pause, Select = Game Select, left stick press = Game Reset, shoulders = the difficulty switches |
