@@ -160,7 +160,11 @@ impl Gtia {
             return [self.compose(0, players, missiles); 2];
         }
         if s.mode == 0 {
-            return normal.map(|p| self.compose(p, players, missiles));
+            let first = self.compose(normal[0], players, missiles);
+            if normal[0] == normal[1] {
+                return [first; 2];
+            }
+            return [first, self.compose(normal[1], players, missiles)];
         }
         if s.mode == 2 {
             let pixel = s.delayed_pixel;

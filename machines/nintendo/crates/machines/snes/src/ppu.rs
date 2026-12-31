@@ -11,6 +11,14 @@ pub const WIDTH: usize = 256;
 pub const STRIDE: usize = 2 * WIDTH;
 pub const MAX_HEIGHT: usize = 478;
 
+/// What `Ppu::pick` needs of one screen.
+struct Ranked {
+    layers: [usize; 5],
+    count: usize,
+    /// By layer and priority, the place in the mode's order from the front.
+    rank: [[u8; 4]; 5],
+}
+
 #[derive(Clone, Copy, Default, PartialEq)]
 struct Px {
     /// 15-bit BGR colour, or 0 with `opaque` false.
@@ -1196,41 +1204,61 @@ impl Ppu {
         }
     }
 
+    /// The layers of one screen with where each of their priorities stands: the priority lists are walked once a line and not
+    /// for every pixel.
+    fn ranked(&self, order: &[(usize, u8)], enabled: u8) -> Ranked {
+        let mut ranked = Ranked {
+            layers: [0; 5],
+            count: 0,
+            rank: [[u8::MAX; 4]; 5],
+        };
+        for layer in 0..5 {
+            if enabled & (1 << layer) == 0 || self.hides(layer as u32) {
+                continue;
+            }
+            for (at, &(_, prio)) in order.iter().enumerate().filter(|(_, o)| o.0 == layer) {
+                ranked.rank[layer][usize::from(prio & 3)] = at as u8;
+            }
+            ranked.layers[ranked.count] = layer;
+            ranked.count += 1;
+        }
+        ranked
+    }
+
     fn pick(
         &self,
-        order: &[(usize, u8)],
-        enabled: u8,
+        screen: &Ranked,
         window_mask: u8,
         x: usize,
         column: usize,
     ) -> (u16, usize, bool) {
-        for &(layer, prio) in order {
-            if enabled & (1 << layer) == 0 || self.hides(layer as u32) {
-                continue;
-            }
+        let mut best = u8::MAX;
+        let mut picked = (self.cgram[0], 5, true);
+        for &layer in &screen.layers[..screen.count] {
             let px = if layer == 4 {
-                self.obj_line[x]
+                &self.obj_line[x]
             } else {
-                self.bg_line[layer][column]
+                &self.bg_line[layer][column]
             };
-            if !px.opaque || px.prio != prio {
+            let rank = screen.rank[layer][usize::from(px.prio & 3)];
+            if !px.opaque || rank >= best {
                 continue;
             }
             if window_mask & (1 << layer) != 0 && self.window_masked(layer, x) {
                 continue;
             }
+            best = rank;
             // objects with palettes 0-3 take no part in colour math
-            let math = layer != 4 || px.pal >= 4;
-            return (px.color, layer, math);
+            picked = (px.color, layer, layer != 4 || px.pal >= 4);
         }
-        (self.cgram[0], 5, true)
+        picked
     }
 
     fn compose(&mut self, y: usize) {
         let order = self.order();
         let bright = (self.inidisp & 15) as u32;
-        let tm = self.tm & 0x1F;
-        let ts = self.ts & 0x1F;
+        let main_screen = self.ranked(&order, self.tm & 0x1F);
+        let sub_screen = self.ranked(&order, self.ts & 0x1F);
         let fixed =
             (self.fixed[0] as u16) | (self.fixed[1] as u16) << 5 | (self.fixed[2] as u16) << 10;
         let (clip_mode, prevent_mode) = ((self.cgwsel >> 6) & 3, (self.cgwsel >> 4) & 3);
@@ -1263,7 +1291,7 @@ impl Ppu {
         for x in 0..WIDTH {
             // in modes 5 and 6 the main screen has the odd columns of a layer and the sub screen the even ones
             let (main_column, sub_column) = if hires { (2 * x + 1, 2 * x) } else { (x, x) };
-            let (main, layer, math_ok) = self.pick(&order, tm, self.tmw, x, main_column);
+            let (main, layer, math_ok) = self.pick(&main_screen, self.tmw, x, main_column);
             let in_color_window = self.window_masked(5, x);
             let region = |m: u8| match m {
                 0 => false,
@@ -1272,7 +1300,7 @@ impl Ppu {
                 _ => true,
             };
             let below = if split || add_sub {
-                Some(self.pick(&order, ts, self.tsw, x, sub_column))
+                Some(self.pick(&sub_screen, self.tsw, x, sub_column))
             } else {
                 None
             };
@@ -1313,6 +1341,56 @@ mod tests {
             self.0 ^= self.0 >> 7;
             self.0 ^= self.0 << 17;
             self.0
+        }
+    }
+
+    /// The front pixel as the mode's list of layers and priorities says it, entry by entry.
+    fn picked_in_order(p: &Ppu, enabled: u8, window: u8, x: usize) -> (u16, usize, bool) {
+        for (layer, prio) in p.order() {
+            let px = if layer == 4 {
+                p.obj_line[x]
+            } else {
+                p.bg_line[layer][x]
+            };
+            let masked = window & (1 << layer) != 0 && p.window_masked(layer, x);
+            if enabled & (1 << layer) != 0 && px.opaque && px.prio == prio && !masked {
+                return (px.color, layer, layer != 4 || px.pal >= 4);
+            }
+        }
+        (p.cgram[0], 5, true)
+    }
+
+    #[test]
+    fn the_front_pixel_found_by_rank_is_the_first_in_the_mode_s_order() {
+        let mut r = Random(0x0F1E_2D3C_4B5A_6978);
+        let mut p = Ppu::new();
+        p.cgram[0] = 0x7BDE;
+        for n in 0..4000 {
+            p.bgmode = r.next() as u8 & 0xF8 | (n % 8) as u8;
+            p.setini = r.next() as u8;
+            (p.w12sel, p.w34sel, p.wobjsel) = (r.next() as u8, r.next() as u8, r.next() as u8);
+            (p.wbglog, p.wobjlog) = (r.next() as u8, r.next() as u8);
+            p.wh = std::array::from_fn(|_| r.next() as u8);
+            let mut px = |prios: u64| Px {
+                color: r.next() as u16 & 0x7FFF,
+                opaque: r.next() & 3 != 0,
+                prio: (r.next() % prios) as u8,
+                pal: r.next() as u8 & 7,
+            };
+            for x in 0..64 {
+                for bg in 0..4 {
+                    p.bg_line[bg][x] = px(2);
+                }
+                p.obj_line[x] = px(4);
+            }
+            let (enabled, window) = (r.next() as u8 & 31, r.next() as u8 & 31);
+            let screen = p.ranked(&p.order(), enabled);
+            for x in 0..64 {
+                assert_eq!(
+                    p.pick(&screen, window, x, x),
+                    picked_in_order(&p, enabled, window, x)
+                );
+            }
         }
     }
 

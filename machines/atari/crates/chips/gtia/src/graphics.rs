@@ -58,6 +58,13 @@ fn write_delay(index: usize) -> usize {
     }
 }
 
+/// Whether one of the eight bytes is `value`, looked at all at once.
+fn holds(bytes: &[u8; 8], value: u8) -> bool {
+    const ONES: u64 = 0x0101_0101_0101_0101;
+    let differs = u64::from_ne_bytes(*bytes) ^ (ONES * u64::from(value));
+    differs.wrapping_sub(ONES) & !differs & (ONES << 7) != 0
+}
+
 impl Gtia {
     pub fn save_graphics(&self) -> GtiaGraphicsState {
         self.graphics.clone()
@@ -222,9 +229,9 @@ impl Gtia {
         let s = &self.graphics;
         let idle = s.shifts == [0; 8]
             && s.stretch == [0; 8]
-            && s.effective[8..12].iter().all(|size| size & 1 == 0)
+            && (s.effective[8] | s.effective[9] | s.effective[10] | s.effective[11]) & 1 == 0
             && s.effective[12] & 0x55 == 0
-            && !s.effective[..8].contains(&(clock as u8));
+            && !holds(s.effective.first_chunk().unwrap(), clock as u8);
         if idle {
             return (0, 0);
         }
