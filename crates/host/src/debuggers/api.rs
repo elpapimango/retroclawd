@@ -201,10 +201,11 @@ pub enum DebuggerHostCommand {
         on_write: bool,
     },
     ClearPortBreakpoints,
-    /// Stop after the instruction that changes a byte of the range (`DebuggerCommand::SetMemoryWatch`).
+    /// Stop after the instruction that changes or reads a byte of the range (`DebuggerCommand::SetMemoryWatch`).
     SetMemoryWatch {
         address: Addr,
         len: u32,
+        kind: WatchKind,
         on: bool,
     },
     /// Answered with `Cpus`.
@@ -224,6 +225,9 @@ pub enum DebuggerHostCommand {
     /// A scripted action, answered with `Text`.
     Do {
         action: crate::scripted::Action,
+    },
+    Layers {
+        change: Option<String>,
     },
     LogWrites {
         chips: Vec<String>,
@@ -273,10 +277,23 @@ pub struct DebuggerInfo {
     pub options: Vec<DebuggerOptionInfo>,
 }
 
-/// The change that tripped a memory watch: the first byte of the watched range that differs.
+/// What a memory watch stops at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WatchKind {
+    Write,
+    Read,
+    Access,
+}
+
+/// What tripped a memory watch: the first byte of the watched range that was changed, or was read (`old` and `new` are
+/// then what it holds).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MemoryHit {
     pub address: Addr,
     pub old: u8,
     pub new: u8,
+    /// The kind of the watch, not of the access.
+    pub kind: WatchKind,
+    pub read: bool,
 }

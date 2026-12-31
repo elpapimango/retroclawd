@@ -13,11 +13,16 @@ pub const HEIGHT: usize = 240;
 const ROWS: [u8; 16] = [1, 1, 8, 10, 8, 16, 8, 16, 8, 4, 4, 2, 1, 2, 1, 1];
 const BYTES: [u8; 16] = [0, 0, 40, 40, 40, 40, 20, 20, 10, 10, 20, 20, 20, 40, 40, 40];
 
+/// The colour clocks between two bytes of a mode's line are `80 / BYTES`, always a power of two: this is the power. It is asked
+/// for several times in every clock, and a division there showed in the profile.
+const STEP_SHIFT: [u8; 16] = [0, 0, 1, 1, 1, 1, 2, 2, 3, 3, 2, 2, 2, 1, 1, 1];
+
 /// The line-wide values `Antic::pixel_at` works from.
 #[derive(Clone, Copy)]
 struct PixelSetup {
     mode: usize,
-    pixels_per_byte: usize,
+    /// The pixels of a byte as a power of two: 8, 16 or 32.
+    byte_shift: u32,
     start: usize,
     width: usize,
     active: bool,
@@ -386,7 +391,6 @@ impl Antic {
         if !self.active() || self.wait_vblank || self.mode() < 2 {
             return None;
         }
-        let count = self.fetch_count();
         if self.dma.initialized {
             if self.mode() >= 8 {
                 return (self.dma.clock & 0x10 != 0)
@@ -395,31 +399,35 @@ impl Antic {
             if self.dma.start < 0 {
                 return None;
             }
-            let step = i16::from(80 / BYTES[self.mode()]);
-            let start = self.dma.start + if self.mode() <= 7 { 0 } else { 2 };
+            // names or bitmap data from the start on, and the font bytes three clocks behind them
+            let shift = STEP_SHIFT[self.mode()];
+            let between = (1 << shift) - 1;
             let end = if self.dma.stop < 0 {
                 113
             } else {
-                self.dma.stop + if self.mode() <= 7 { 0 } else { 2 }
+                self.dma.stop
             };
-            let position = i16::from(self.x) - start;
-            if position >= 0 && position % step == 0 && i16::from(self.x) <= end {
-                let index = usize::try_from(position / step).ok()?;
-                if index < 48 && (self.timing.first_line || self.mode() >= 8) {
+            let x = i16::from(self.x);
+            let position = x - self.dma.start;
+            if position < 0 || x > end + 3 {
+                return None;
+            }
+            if position & between == 0 && x <= end && self.timing.first_line {
+                let index = usize::from(position as u16 >> shift);
+                if index < 48 {
                     return Some((index, false));
                 }
             }
-            if self.mode() <= 7 {
-                let position = position - 3;
-                if position >= 0 && position % step == 0 && i16::from(self.x) <= end + 3 {
-                    let index = usize::try_from(position / step).ok()?;
-                    if index < 48 {
-                        return Some((index, true));
-                    }
+            let position = position - 3;
+            if position >= 0 && position & between == 0 {
+                let index = usize::from(position as u16 >> shift);
+                if index < 48 {
+                    return Some((index, true));
                 }
             }
             return None;
         }
+        let count = self.fetch_count();
         if count == 0 {
             return None;
         }
@@ -521,7 +529,8 @@ impl Antic {
 
     pub fn tick_with_bus(&mut self, mut read: impl FnMut(u16) -> u8, bus_value: u8) -> bool {
         self.clock_dma_deadlines();
-        if self.x < 8 && self.other_dma() && self.dma.pm_start.is_none() {
+        let other_dma = self.other_dma();
+        if self.x < 8 && other_dma && self.dma.pm_start.is_none() {
             self.dma.pm_start = Some(self.x);
         }
         let mut data_bus = bus_value;
@@ -532,7 +541,7 @@ impl Antic {
         };
         self.pm_transfer = None;
         self.timing.refresh_pending |= self.refresh_slot();
-        if !self.other_dma() {
+        if !other_dma {
             self.timing.refresh_pending = false;
         }
         if let Some(player) = self.pm_slot() {
@@ -741,8 +750,13 @@ impl Antic {
     }
 
     fn draw(&mut self) {
-        for x in 0..WIDTH {
-            self.line[x] = self.pixel_at(x);
+        let Some(setup) = self.pixel_setup() else {
+            self.line.fill(0);
+            return;
+        };
+        for x in (0..WIDTH).step_by(2) {
+            let pair = self.pixel_pair(&setup, x);
+            self.line[x..x + 2].copy_from_slice(&pair);
         }
     }
 
@@ -757,7 +771,25 @@ impl Antic {
         let Some(setup) = self.pixel_setup() else {
             return [0; N];
         };
+        if x.is_multiple_of(2) && N.is_multiple_of(2) {
+            let mut run = [0; N];
+            for (i, pair) in run.as_chunks_mut::<2>().0.iter_mut().enumerate() {
+                *pair = self.pixel_pair(&setup, x + i * 2);
+            }
+            return run;
+        }
         std::array::from_fn(|i| self.pixel_with(&setup, x + i))
+    }
+
+    /// The two pixels of a colour clock, `x` being even: only a high-resolution mode has them different.
+    #[inline]
+    fn pixel_pair(&self, setup: &PixelSetup, x: usize) -> [u8; 2] {
+        let first = self.pixel_with(setup, x);
+        if matches!(setup.mode, 2 | 3 | 15) {
+            [first, self.pixel_with(setup, x + 1)]
+        } else {
+            [first; 2]
+        }
     }
 
     /// What `pixel_at` derives from the registers and not from the pixel; `None` when every pixel is background.
@@ -767,7 +799,7 @@ impl Antic {
         if !self.video_active() || self.wait_vblank || mode < 2 || count == 0 {
             return None;
         }
-        let pixels_per_byte = match mode {
+        let pixels_per_byte: usize = match mode {
             6..=9 => 16 + usize::from(mode >= 8) * 16,
             10..=12 => 16,
             _ => 8,
@@ -776,7 +808,7 @@ impl Antic {
         let fetch_width = usize::from(self.fetch_count()) * pixels_per_byte;
         Some(PixelSetup {
             mode,
-            pixels_per_byte,
+            byte_shift: pixels_per_byte.trailing_zeros(),
             start: (WIDTH - width) / 2,
             width,
             active: self.active(),
@@ -793,7 +825,7 @@ impl Antic {
     fn pixel_with(&self, setup: &PixelSetup, x: usize) -> u8 {
         let PixelSetup {
             mode,
-            pixels_per_byte,
+            byte_shift,
             start,
             width,
             active,
@@ -810,18 +842,18 @@ impl Antic {
         if source < 0 || source >= fetch_width as isize {
             return 0;
         }
-        let mut i = source as usize / pixels_per_byte;
+        let mut i = source as usize >> byte_shift;
         if mode >= 8
             && let Some(origin) = self.dma.display_origin
         {
             i = (i + usize::from(origin)) % 63;
         }
-        let x = source as usize % pixels_per_byte;
+        let x = source as usize & ((1 << byte_shift) - 1);
         let byte = self.data.get(i).copied().unwrap_or(0xff);
         match mode {
             2 | 3 | 15 => 5 + ((byte >> (7 - x)) & 1),
             4 | 5 | 8 | 10 | 13 | 14 => {
-                let pair = (byte >> (6 - (x * 4 / pixels_per_byte) * 2)) & 3;
+                let pair = (byte >> (6 - ((x * 4) >> byte_shift) * 2)) & 3;
                 if pair == 3 && mode <= 5 && self.names[i] & 0x80 != 0 {
                     4
                 } else {
@@ -835,7 +867,7 @@ impl Antic {
                     0
                 }
             }
-            _ => u8::from(byte & (0x80 >> (x * 8 / pixels_per_byte)) != 0),
+            _ => u8::from(byte & (0x80 >> ((x * 8) >> byte_shift)) != 0),
         }
     }
 
@@ -862,6 +894,60 @@ impl Antic {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The fetch slots by the formula of AHR 4.14 as it is written there, for modes 2 to 7.
+    fn slot_by_division(a: &Antic) -> Option<(usize, bool)> {
+        if !a.active() || a.wait_vblank || a.mode() < 2 || a.dma.start < 0 {
+            return None;
+        }
+        let step = i16::from(80 / BYTES[a.mode()]);
+        let end = if a.dma.stop < 0 { 113 } else { a.dma.stop };
+        let x = i16::from(a.x);
+        for (late, font) in [(0, false), (3, true)] {
+            let position = x - a.dma.start - late;
+            if position >= 0 && position % step == 0 && x <= end + late && position / step < 48 {
+                let index = (position / step) as usize;
+                if font || a.timing.first_line {
+                    return Some((index, font));
+                }
+            }
+        }
+        None
+    }
+
+    #[test]
+    fn slots_found_by_shifting_are_those_found_by_division() {
+        let mut a = Antic::new(true);
+        a.dma.initialized = true;
+        a.y = 100;
+        let mut found = 0;
+        for instruction in 2..8 {
+            a.instruction = instruction;
+            for first_line in [false, true] {
+                a.timing.first_line = first_line;
+                for start in -1..60 {
+                    a.dma.start = start;
+                    for stop in [-1, 40, 88, 96, 104, 111] {
+                        a.dma.stop = stop;
+                        for x in 0..114 {
+                            a.x = x;
+                            let slot = slot_by_division(&a);
+                            assert_eq!(
+                                a.fetch_slot(),
+                                slot,
+                                "mode {instruction} {start}-{stop} at {x}"
+                            );
+                            found += usize::from(slot.is_some());
+                        }
+                    }
+                }
+            }
+        }
+        assert!(found > 10_000);
+        for (mode, &bytes) in BYTES.iter().enumerate().skip(2) {
+            assert_eq!(80 / bytes, 1 << STEP_SHIFT[mode]);
+        }
+    }
+
     #[test]
     fn width_writes_preserve_start_and_stop_comparator_history() {
         for mode in [2, 14] {

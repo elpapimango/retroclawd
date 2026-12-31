@@ -5,8 +5,13 @@ pub mod instance_map;
 pub mod protocol;
 #[cfg(feature = "testkit")]
 pub mod testkit;
+pub mod typed_keys;
 #[cfg(feature = "testkit")]
 pub use testkit::{decode_message, encode_message};
+
+/// The reads a debugger watches for, reported by the machines' buses.
+#[cfg(feature = "debug")]
+pub use write_log::reads;
 
 pub use adapter::{FnAdapter, MachineAdapter, MachineInstanceHandle};
 pub use execution_mode::ExecutionMode;
@@ -21,5 +26,5 @@ pub use protocol::{
     MachineOptionKind, MachineProfile, MachineResponse, MediaKind, MediaSlot, MediaSnapshot,
     NamedValue, PROTOCOL_VERSION, PortHitInfo, PortWatchSpec, ProtocolEnvelope,
     REQUIRED_MACHINE_DEBUG_CAPABILITIES, RegisterField, RegisterSnapshot, StepResult, TapeStatus,
-    key_infos, normalize_key_name, set_key_chars,
+    key_infos, layer_bits, normalize_key_name, set_key_chars,
 };

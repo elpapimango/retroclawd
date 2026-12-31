@@ -21,22 +21,6 @@ pub struct Cmc {
     pub key: u8,
 }
 
-/// The chip of a game, found by the number at the start of its file names (the NGH number).
-pub fn for_ngh(ngh: u32) -> Option<Cmc> {
-    let (chip, key) = match ngh {
-        70 => (Chip::Cmc42, 0xbd),  // Zupapa!
-        252 => (Chip::Cmc42, 0x07), // Ganryu
-        260 => (Chip::Cmc42, 0xff), // Nightmare in the Dark
-        261 => (Chip::Cmc42, 0xfe), // Sengoku 3
-        262 => (Chip::Cmc50, 0x1e), // The King of Fighters 2001
-        256 => (Chip::Cmc42, 0xad), // Metal Slug 3
-        263 => (Chip::Cmc50, 0x31), // Metal Slug 4
-        268 => (Chip::Cmc50, 0x19), // Metal Slug 5
-        _ => return None,
-    };
-    Some(Cmc { chip, key })
-}
-
 struct Tables {
     type0_t03: &'static [u8; 256],
     type0_t12: &'static [u8; 256],
@@ -208,17 +192,8 @@ pub fn fix_from_sprites(rom: &[u8], fix_len: usize) -> Vec<u8> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn the_games_are_found_by_their_number() {
-        assert_eq!(
-            for_ngh(261),
-            Some(Cmc {
-                chip: Chip::Cmc42,
-                key: 0xfe
-            })
-        );
-        assert_eq!(for_ngh(262).map(|c| c.chip), Some(Chip::Cmc50));
-        assert_eq!(for_ngh(5), None);
+    fn chip(chip: Chip, key: u8) -> Cmc {
+        Cmc { chip, key }
     }
 
     #[test]
@@ -261,7 +236,7 @@ mod tests {
     #[test]
     fn a_size_that_is_not_a_power_of_two_is_left_alone() {
         let mut rom = vec![7u8; 12];
-        let c = for_ngh(70).unwrap();
+        let c = chip(Chip::Cmc42, 0xbd);
         assert!(!decrypt_sprites(&mut rom, c));
         assert_eq!(rom, vec![7u8; 12]);
     }
@@ -270,7 +245,7 @@ mod tests {
     fn the_48_mib_layout_is_decrypted_without_leaving_its_chips() {
         // Metal Slug 4's six 8 MiB chips: the last two (16 MiB) permute among themselves
         let mut rom = vec![0u8; 0x300_0000];
-        let c = for_ngh(263).unwrap();
+        let c = chip(Chip::Cmc50, 0x31);
         assert!(decrypt_sprites(&mut rom, c));
         assert_eq!(rom.len(), 0x300_0000);
         let mut odd = vec![0u8; 0x300_0000 + 4];
@@ -282,7 +257,7 @@ mod tests {
         let mut a: Vec<u8> = (0..4096u32).map(|i| (i * 7 + 3) as u8).collect();
         let orig = a.clone();
         let mut b = a.clone();
-        let c = for_ngh(260).unwrap();
+        let c = chip(Chip::Cmc42, 0xff);
         assert!(decrypt_sprites(&mut a, c));
         assert!(decrypt_sprites(&mut b, c));
         assert_eq!(a, b);

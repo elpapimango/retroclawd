@@ -5,6 +5,10 @@ use crate::bus::Bus;
 /// The even byte beside an eight-bit chip's register.
 const OPEN: u8 = 0xFF;
 
+/// What the video hardware puts the picture together from, each part of which a debugger can hide.
+#[cfg(feature = "debug")]
+pub const LAYERS: [&str; 5] = ["text", "graphics", "sprites", "bg0", "bg1"];
+
 /// The chips the write log knows, by index.
 pub const LOG_CHIPS: &[&str] = &[
     "crtc", "video", "palette", "dmac", "mfp", "opm", "adpcm", "fdc", "scc", "ppi", "sprites",

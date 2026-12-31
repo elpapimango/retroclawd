@@ -482,10 +482,12 @@ CLI exists yet. That output remains a P1 tooling limit, not a claimed pass.
   effects and all consecutive abnormal bitmap-read aliases are incomplete.
   The implemented bitmap ring closes the actual HSCROL test; it is not every
   possible abnormal DMA stream.
-- GTIA: composite artifacting and analogue color calibration are not implemented;
-  the palette remains an analytical approximation.
-- POKEY: external serial clocks, sub-cycle high-pass behavior, nonlinear
-  analogue mixing and connected paddles are not implemented. Passing the
+- GTIA: analogue color calibration is not implemented; the palette remains an analytical approximation. Since 2026-12-30 (issue 123)
+  `--artifacts gtia|ctia` decodes hires patterns as an NTSC television does (`atari-8bit/src/composite.rs`; hues as in the Atari800
+  core's `old` mode with `scenarios/atari8bit-artifacts.asm`). The 800's and the XE's own phase, and PAL's artifacts, are left out.
+- POKEY: external serial clocks, sub-cycle high-pass behavior are not implemented. Since 2026-12-30 the
+  mix saturates as the Altirra manual describes (30 is 1.5 times 15, 60 about double; the Atari800 core is linear, measured with
+  `scenarios/atari8bit-mix.asm`) and `--mouse paddles` connects four paddles (mouse, `Paddle1Left`...). Passing the
   diagnostic cases is not full analogue or temperature-variant validation.
 - Ordinary IRQ/NMI delivery remains at instruction boundaries, with explicit
   pin/detection history; accurate BRK/IRQ vector selection can consume an NMI

@@ -110,7 +110,11 @@ pub(crate) fn encode(c1541: &C1541) -> Vec<u8> {
     let mut bytes = IRQ_STATE_HEADER.to_vec();
     bytes.extend(
         bincode::serde::encode_to_vec(
-            (&state, c1541.cpu.irq_poll_mask()),
+            (
+                &state,
+                c1541.cpu.irq_poll_mask(),
+                (c1541.bus.wd.dump_state(), c1541.bus.wd.floppy.dump_state()),
+            ),
             bincode::config::standard(),
         )
         .expect("1541 save state should always be encodable"),
@@ -122,7 +126,9 @@ pub(crate) fn decode(c1541: &mut C1541, bytes: &[u8]) -> Result<(), String> {
     apply(c1541, decode_machine(bytes)?)
 }
 
-fn decode_machine(bytes: &[u8]) -> Result<SaveState, String> {
+type WdState = (wd1770::Wd1770State, crate::floppy_mfm::MfmFloppyState);
+
+fn decode_machine(bytes: &[u8]) -> Result<(SaveState, Option<WdState>), String> {
     let (bytes, versioned) = match bytes.strip_prefix(IRQ_STATE_HEADER) {
         Some(payload) => (payload, true),
         None => (bytes, false),
@@ -141,14 +147,24 @@ fn decode_machine(bytes: &[u8]) -> Result<SaveState, String> {
     } else {
         (None, 0)
     };
-    if used + extra != bytes.len() {
+    let mut rest = &bytes[used + extra..];
+    // States from before the MFM controller end here.
+    let mut wd = None;
+    if versioned && !rest.is_empty() {
+        let (state, used) =
+            bincode::serde::decode_from_slice::<WdState, _>(rest, bincode::config::standard())
+                .map_err(|e| format!("invalid 1571 MFM state: {e}"))?;
+        wd = Some(state);
+        rest = &rest[used..];
+    }
+    if !rest.is_empty() {
         return Err("invalid 1541 state trailing bytes".to_string());
     }
     state.cpu.restore_irq_poll_mask(mask);
-    Ok(state)
+    Ok((state, wd))
 }
 
-fn apply(c1541: &mut C1541, state: SaveState) -> Result<(), String> {
+fn apply(c1541: &mut C1541, (state, wd): (SaveState, Option<WdState>)) -> Result<(), String> {
     if state.model != c1541.bus.model {
         return Err(format!(
             "the state was saved from a {}, this drive is a {}",
@@ -164,6 +180,13 @@ fn apply(c1541: &mut C1541, state: SaveState) -> Result<(), String> {
         ));
     }
 
+    match wd {
+        Some((wd, floppy)) => {
+            c1541.bus.wd.restore_state(wd);
+            c1541.bus.wd.floppy.restore_state(floppy);
+        }
+        None => c1541.bus.wd.reset(),
+    }
     c1541.cpu = state.cpu;
     c1541.bus.ram = state.ram;
     c1541.bus.via1 = state.via1;

@@ -450,6 +450,20 @@ fn handle_debug_command(
     command: DebugCommand,
 ) -> Result<DebugResponse, String> {
     match command {
+        DebugCommand::Layers => Ok(DebugResponse::Names(
+            record
+                .machine
+                .layers()
+                .iter()
+                .map(ToString::to_string)
+                .collect(),
+        )),
+        DebugCommand::HideLayers { hidden } => {
+            record
+                .machine
+                .hide_layers(adapter_api::layer_bits(record.machine.layers(), &hidden)?);
+            Ok(DebugResponse::Ack)
+        }
         DebugCommand::Pause | DebugCommand::Resume => Ok(DebugResponse::Ack),
         DebugCommand::StepInstruction | DebugCommand::StepOver => {
             record.machine.step();

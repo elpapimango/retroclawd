@@ -1,3 +1,15 @@
+# STATUS: 25 open items (branch `claude/go-issues-736735`, 2026-12-31)
+
+**Passes**
+- Every unit test with and without `debug`, clippy both ways, the smoke test (the Lynx case has a new hash: its CPU now loses the display's bus time, so the
+  title spins at another phase), `pipe_check.sh` 43 of 43.
+- Every scenario manifest that has its goldens here: all of Sinclair, Amstrad, Commodore, Atari, Neo Geo, NEC, Sharp, Genesis, Mega-CD, 32X, and the Amiga 500.
+
+**Open**
+- Not run for want of goldens or media on this computer: `arcade`, `amiga-cd32`, `sms`, one picture of `amiga-1200`.
+- `rc-z80` 0.1.3 (retroclawd-core pull request 26: `LD (IX+d),n` takes 19 clocks) waits to be published; the checks above ran with it, the lock file still names 0.1.2.
+- Follow-ups: issues 368, 369, 370; 307 stays open.
+
 # STATUS: Atari 5200, 2600, 7800 and Lynx (issues 246-248, branch `atari-consoles-246-248`, 2026-12-25)
 
 Decisions, references and comparisons: `docs/decisions/atari-consoles.md`. Bench: `docs/bench/atari-consoles.md`.

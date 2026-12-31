@@ -51,6 +51,10 @@ struct Object {
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Tia {
+    /// The layers a debugger keeps out of the picture, a bit each in the order of the machine's `LAYERS`. The program does not notice.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub hidden_layers: u32,
     registers: [[u8; 32]; 2],
     /// The colour clock within the line.
     pub clock: u16,
@@ -84,6 +88,8 @@ impl Default for Tia {
     fn default() -> Self {
         Self {
             registers: [[0; 32]; 2],
+            #[cfg(feature = "debug")]
+            hidden_layers: 0,
             clock: 0,
             objects: [Object::default(); 5],
             graphics: [0; 2],
@@ -106,6 +112,18 @@ impl Default for Tia {
 }
 
 impl Tia {
+    /// Whether a debugger keeps this layer out of the picture.
+    #[inline]
+    fn hides(&self, layer: u32) -> bool {
+        #[cfg(feature = "debug")]
+        return self.hidden_layers >> layer & 1 != 0;
+        #[cfg(not(feature = "debug"))]
+        {
+            let _ = layer;
+            false
+        }
+    }
+
     pub fn register(&self, index: u8) -> u8 {
         self.registers[usize::from(index >> 5) & 1][usize::from(index & 31)]
     }
@@ -424,6 +442,10 @@ impl Tia {
             for (bit, (a, b)) in pairs.into_iter().enumerate() {
                 self.collisions |= u16::from(a && b) << bit;
             }
+            let show = |on: bool, layer: u32| on && !self.hides(layer);
+            let (pf, bl) = (show(pf, 0), show(bl, 1));
+            let (p0, p1) = (show(p0, 2), show(p1, 3));
+            let (m0, m1) = (show(m0, 4), show(m1, 5));
             let control = self.register(CTRLPF);
             let priority = control & 4 != 0;
             let field_colour = if control & 2 != 0 && !priority && pf {

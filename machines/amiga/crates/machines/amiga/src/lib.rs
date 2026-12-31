@@ -6,6 +6,8 @@ pub mod autoconfig;
 pub mod blitter;
 pub mod bus;
 pub mod cd32;
+#[cfg(feature = "debug")]
+pub use bus::LAYERS;
 pub use bus::LOG_CHIPS;
 pub mod config;
 pub mod custom;

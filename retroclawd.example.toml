@@ -50,6 +50,7 @@ eject_tape = "none"
 fast_forward = "KC_SCRL"
 freeze = "ctrl+KC_PAUS"
 fullscreen = "KC_F11"
+layers = "ctrl+KC_SCRL"
 load_disk = "ctrl+shift+KC_F10"
 load_disk_b = "none"
 load_snapshot = "ctrl+shift+KC_F11"
@@ -112,6 +113,7 @@ fast_ram = 2048
 rtc_time = 946684800
 # serial_out =  # text
 slow_ram = 0
+system_keymap = "usa"  # usa | s | d | dk | n | f | e | i | is | ch1 | ch2 | cdn | gb
 
 [machines.amiga-1200.hotkeys]
 # Nothing here: [hotkeys] applies. A line here overrides it for this machine.
@@ -174,6 +176,7 @@ fast_ram = 1024
 rtc_time = 946684800
 # serial_out =  # text
 slow_ram = 1024
+system_keymap = "usa"  # usa | s | d | dk | n | f | e | i | is | ch1 | ch2 | cdn | gb
 
 [machines.amiga-500.hotkeys]
 # Nothing here: [hotkeys] applies. A line here overrides it for this machine.
@@ -236,6 +239,7 @@ fast_ram = 1024
 rtc_time = 946684800
 # serial_out =  # text
 slow_ram = 0
+system_keymap = "usa"  # usa | s | d | dk | n | f | e | i | is | ch1 | ch2 | cdn | gb
 
 [machines.amiga-500plus.hotkeys]
 # Nothing here: [hotkeys] applies. A line here overrides it for this machine.
@@ -361,7 +365,11 @@ west = "Joy2Green"
 [machines.amstrad-cpc464]
 amx_mouse = false
 crtc_type = 0
+mouse = "off"  # off | magnum | trojan | lightpen | symbiface
+net4cpc = "off"  # off | internet | lan
+printer = false
 rom = "machines/amstrad/roms/cpc/cpc464.rom"
+# rom_multiface =  # a file
 # rom_slot =  # slot = file, slots 1 to 15
 run = false
 tape_leader = 2000
@@ -416,6 +424,9 @@ west = "Joy2Fire3"
 [machines.amstrad-cpc464plus]
 amx_mouse = false
 crtc_type = 3
+mouse = "off"  # off | magnum | trojan | lightpen | symbiface
+net4cpc = "off"  # off | internet | lan
+printer = false
 # rom =  # a file
 # rom_slot =  # slot = file, slots 1 to 15
 run = false
@@ -471,8 +482,12 @@ west = "Joy2Fire3"
 [machines.amstrad-cpc6128]
 amx_mouse = false
 crtc_type = 1
+mouse = "off"  # off | magnum | trojan | lightpen | symbiface
+net4cpc = "off"  # off | internet | lan
+printer = false
 ram_banks = 0
 rom = "machines/amstrad/roms/cpc/cpc6128.rom"
+# rom_multiface =  # a file
 # rom_slot =  # slot = file, slots 1 to 15
 run = false
 tape_leader = 2000
@@ -527,6 +542,9 @@ west = "Joy2Fire3"
 [machines.amstrad-cpc6128plus]
 amx_mouse = false
 crtc_type = 3
+mouse = "off"  # off | magnum | trojan | lightpen | symbiface
+net4cpc = "off"  # off | internet | lan
+printer = false
 ram_banks = 0
 # rom =  # a file
 # rom_slot =  # slot = file, slots 1 to 15
@@ -583,7 +601,11 @@ west = "Joy2Fire3"
 [machines.amstrad-cpc664]
 amx_mouse = false
 crtc_type = 0
+mouse = "off"  # off | magnum | trojan | lightpen | symbiface
+net4cpc = "off"  # off | internet | lan
+printer = false
 rom = "machines/amstrad/roms/cpc/cpc664.rom"
+# rom_multiface =  # a file
 # rom_slot =  # slot = file, slots 1 to 15
 run = false
 tape_leader = 2000
@@ -799,7 +821,9 @@ up = "Joy4Up"
 west = "Joy4A"
 
 [machines.atari-130xe]
+artifacts = "off"  # off | gtia | ctia
 execution_mode = "fast"  # fast | accurate
+mouse = "off"  # off | paddles
 # rom_basic =  # a file
 # rom_os =  # a file
 
@@ -820,59 +844,83 @@ KC_F6 = "Inverse"
 
 [machines.atari-130xe.pads.1]
 down = "Joy1Down"
-east = "Joy1Fire1"
-l1 = "Joy1Fire1"
-l2 = "Joy1Fire1"
+east = ["Joy1Fire1", "Paddle1Fire"]
+l1 = ["Joy1Fire1", "Paddle1Fire"]
+l2 = ["Joy1Fire1", "Paddle1Fire"]
 l3 = "Option"
-left = "Joy1Left"
-north = "Joy1Fire1"
-r1 = "Joy1Fire1"
-r2 = "Joy1Fire1"
+left = ["Joy1Left", "Paddle1Left"]
+north = ["Joy1Fire1", "Paddle1Fire"]
+r1 = ["Joy1Fire1", "Paddle1Fire"]
+r2 = ["Joy1Fire1", "Paddle1Fire"]
 r3 = "Option"
-right = "Joy1Right"
+right = ["Joy1Right", "Paddle1Right"]
 select = "Select"
-south = "Joy1Fire1"
+south = ["Joy1Fire1", "Paddle1Fire"]
 start = "Start"
 stick_down = "Joy1Down"
-stick_left = "Joy1Left"
-stick_right = "Joy1Right"
+stick_left = ["Joy1Left", "Paddle1Left"]
+stick_right = ["Joy1Right", "Paddle1Right"]
 stick_up = "Joy1Up"
 up = "Joy1Up"
-west = "Joy1Fire1"
+west = ["Joy1Fire1", "Paddle1Fire"]
 
 [machines.atari-130xe.pads.2]
 down = "Joy2Down"
-east = "Joy2Fire1"
-l1 = "Joy2Fire1"
-l2 = "Joy2Fire1"
+east = ["Joy2Fire1", "Paddle2Fire"]
+l1 = ["Joy2Fire1", "Paddle2Fire"]
+l2 = ["Joy2Fire1", "Paddle2Fire"]
 l3 = "Option"
-left = "Joy2Left"
-north = "Joy2Fire1"
-r1 = "Joy2Fire1"
-r2 = "Joy2Fire1"
+left = ["Joy2Left", "Paddle2Left"]
+north = ["Joy2Fire1", "Paddle2Fire"]
+r1 = ["Joy2Fire1", "Paddle2Fire"]
+r2 = ["Joy2Fire1", "Paddle2Fire"]
 r3 = "Option"
-right = "Joy2Right"
+right = ["Joy2Right", "Paddle2Right"]
 select = "Select"
-south = "Joy2Fire1"
+south = ["Joy2Fire1", "Paddle2Fire"]
 start = "Start"
 stick_down = "Joy2Down"
-stick_left = "Joy2Left"
-stick_right = "Joy2Right"
+stick_left = ["Joy2Left", "Paddle2Left"]
+stick_right = ["Joy2Right", "Paddle2Right"]
 stick_up = "Joy2Up"
 up = "Joy2Up"
-west = "Joy2Fire1"
+west = ["Joy2Fire1", "Paddle2Fire"]
 
 [machines.atari-130xe.pads.3]
+east = "Paddle3Fire"
+l1 = "Paddle3Fire"
+l2 = "Paddle3Fire"
 l3 = "Option"
+left = "Paddle3Left"
+north = "Paddle3Fire"
+r1 = "Paddle3Fire"
+r2 = "Paddle3Fire"
 r3 = "Option"
+right = "Paddle3Right"
 select = "Select"
+south = "Paddle3Fire"
 start = "Start"
+stick_left = "Paddle3Left"
+stick_right = "Paddle3Right"
+west = "Paddle3Fire"
 
 [machines.atari-130xe.pads.4]
+east = "Paddle4Fire"
+l1 = "Paddle4Fire"
+l2 = "Paddle4Fire"
 l3 = "Option"
+left = "Paddle4Left"
+north = "Paddle4Fire"
+r1 = "Paddle4Fire"
+r2 = "Paddle4Fire"
 r3 = "Option"
+right = "Paddle4Right"
 select = "Select"
+south = "Paddle4Fire"
 start = "Start"
+stick_left = "Paddle4Left"
+stick_right = "Paddle4Right"
+west = "Paddle4Fire"
 
 [machines.atari-2600]
 controller = "joystick"  # joystick | paddles
@@ -1053,7 +1101,9 @@ up = "Joy4Up"
 west = "Joy4Key1"
 
 [machines.atari-65xe]
+artifacts = "off"  # off | gtia | ctia
 execution_mode = "fast"  # fast | accurate
+mouse = "off"  # off | paddles
 # rom_basic =  # a file
 # rom_os =  # a file
 
@@ -1074,59 +1124,83 @@ KC_F6 = "Inverse"
 
 [machines.atari-65xe.pads.1]
 down = "Joy1Down"
-east = "Joy1Fire1"
-l1 = "Joy1Fire1"
-l2 = "Joy1Fire1"
+east = ["Joy1Fire1", "Paddle1Fire"]
+l1 = ["Joy1Fire1", "Paddle1Fire"]
+l2 = ["Joy1Fire1", "Paddle1Fire"]
 l3 = "Option"
-left = "Joy1Left"
-north = "Joy1Fire1"
-r1 = "Joy1Fire1"
-r2 = "Joy1Fire1"
+left = ["Joy1Left", "Paddle1Left"]
+north = ["Joy1Fire1", "Paddle1Fire"]
+r1 = ["Joy1Fire1", "Paddle1Fire"]
+r2 = ["Joy1Fire1", "Paddle1Fire"]
 r3 = "Option"
-right = "Joy1Right"
+right = ["Joy1Right", "Paddle1Right"]
 select = "Select"
-south = "Joy1Fire1"
+south = ["Joy1Fire1", "Paddle1Fire"]
 start = "Start"
 stick_down = "Joy1Down"
-stick_left = "Joy1Left"
-stick_right = "Joy1Right"
+stick_left = ["Joy1Left", "Paddle1Left"]
+stick_right = ["Joy1Right", "Paddle1Right"]
 stick_up = "Joy1Up"
 up = "Joy1Up"
-west = "Joy1Fire1"
+west = ["Joy1Fire1", "Paddle1Fire"]
 
 [machines.atari-65xe.pads.2]
 down = "Joy2Down"
-east = "Joy2Fire1"
-l1 = "Joy2Fire1"
-l2 = "Joy2Fire1"
+east = ["Joy2Fire1", "Paddle2Fire"]
+l1 = ["Joy2Fire1", "Paddle2Fire"]
+l2 = ["Joy2Fire1", "Paddle2Fire"]
 l3 = "Option"
-left = "Joy2Left"
-north = "Joy2Fire1"
-r1 = "Joy2Fire1"
-r2 = "Joy2Fire1"
+left = ["Joy2Left", "Paddle2Left"]
+north = ["Joy2Fire1", "Paddle2Fire"]
+r1 = ["Joy2Fire1", "Paddle2Fire"]
+r2 = ["Joy2Fire1", "Paddle2Fire"]
 r3 = "Option"
-right = "Joy2Right"
+right = ["Joy2Right", "Paddle2Right"]
 select = "Select"
-south = "Joy2Fire1"
+south = ["Joy2Fire1", "Paddle2Fire"]
 start = "Start"
 stick_down = "Joy2Down"
-stick_left = "Joy2Left"
-stick_right = "Joy2Right"
+stick_left = ["Joy2Left", "Paddle2Left"]
+stick_right = ["Joy2Right", "Paddle2Right"]
 stick_up = "Joy2Up"
 up = "Joy2Up"
-west = "Joy2Fire1"
+west = ["Joy2Fire1", "Paddle2Fire"]
 
 [machines.atari-65xe.pads.3]
+east = "Paddle3Fire"
+l1 = "Paddle3Fire"
+l2 = "Paddle3Fire"
 l3 = "Option"
+left = "Paddle3Left"
+north = "Paddle3Fire"
+r1 = "Paddle3Fire"
+r2 = "Paddle3Fire"
 r3 = "Option"
+right = "Paddle3Right"
 select = "Select"
+south = "Paddle3Fire"
 start = "Start"
+stick_left = "Paddle3Left"
+stick_right = "Paddle3Right"
+west = "Paddle3Fire"
 
 [machines.atari-65xe.pads.4]
+east = "Paddle4Fire"
+l1 = "Paddle4Fire"
+l2 = "Paddle4Fire"
 l3 = "Option"
+left = "Paddle4Left"
+north = "Paddle4Fire"
+r1 = "Paddle4Fire"
+r2 = "Paddle4Fire"
 r3 = "Option"
+right = "Paddle4Right"
 select = "Select"
+south = "Paddle4Fire"
 start = "Start"
+stick_left = "Paddle4Left"
+stick_right = "Paddle4Right"
+west = "Paddle4Fire"
 
 [machines.atari-7800]
 bios = "off"  # off | on
@@ -1208,7 +1282,9 @@ select = "Select"
 start = "Pause"
 
 [machines.atari-800]
+artifacts = "off"  # off | gtia | ctia
 execution_mode = "fast"  # fast | accurate
+mouse = "off"  # off | paddles
 # rom_basic =  # a file
 # rom_os =  # a file
 
@@ -1228,94 +1304,96 @@ KC_F6 = "Inverse"
 
 [machines.atari-800.pads.1]
 down = "Joy1Down"
-east = "Joy1Fire1"
-l1 = "Joy1Fire1"
-l2 = "Joy1Fire1"
+east = ["Joy1Fire1", "Paddle1Fire"]
+l1 = ["Joy1Fire1", "Paddle1Fire"]
+l2 = ["Joy1Fire1", "Paddle1Fire"]
 l3 = "Option"
-left = "Joy1Left"
-north = "Joy1Fire1"
-r1 = "Joy1Fire1"
-r2 = "Joy1Fire1"
+left = ["Joy1Left", "Paddle1Left"]
+north = ["Joy1Fire1", "Paddle1Fire"]
+r1 = ["Joy1Fire1", "Paddle1Fire"]
+r2 = ["Joy1Fire1", "Paddle1Fire"]
 r3 = "Option"
-right = "Joy1Right"
+right = ["Joy1Right", "Paddle1Right"]
 select = "Select"
-south = "Joy1Fire1"
+south = ["Joy1Fire1", "Paddle1Fire"]
 start = "Start"
 stick_down = "Joy1Down"
-stick_left = "Joy1Left"
-stick_right = "Joy1Right"
+stick_left = ["Joy1Left", "Paddle1Left"]
+stick_right = ["Joy1Right", "Paddle1Right"]
 stick_up = "Joy1Up"
 up = "Joy1Up"
-west = "Joy1Fire1"
+west = ["Joy1Fire1", "Paddle1Fire"]
 
 [machines.atari-800.pads.2]
 down = "Joy2Down"
-east = "Joy2Fire1"
-l1 = "Joy2Fire1"
-l2 = "Joy2Fire1"
+east = ["Joy2Fire1", "Paddle2Fire"]
+l1 = ["Joy2Fire1", "Paddle2Fire"]
+l2 = ["Joy2Fire1", "Paddle2Fire"]
 l3 = "Option"
-left = "Joy2Left"
-north = "Joy2Fire1"
-r1 = "Joy2Fire1"
-r2 = "Joy2Fire1"
+left = ["Joy2Left", "Paddle2Left"]
+north = ["Joy2Fire1", "Paddle2Fire"]
+r1 = ["Joy2Fire1", "Paddle2Fire"]
+r2 = ["Joy2Fire1", "Paddle2Fire"]
 r3 = "Option"
-right = "Joy2Right"
+right = ["Joy2Right", "Paddle2Right"]
 select = "Select"
-south = "Joy2Fire1"
+south = ["Joy2Fire1", "Paddle2Fire"]
 start = "Start"
 stick_down = "Joy2Down"
-stick_left = "Joy2Left"
-stick_right = "Joy2Right"
+stick_left = ["Joy2Left", "Paddle2Left"]
+stick_right = ["Joy2Right", "Paddle2Right"]
 stick_up = "Joy2Up"
 up = "Joy2Up"
-west = "Joy2Fire1"
+west = ["Joy2Fire1", "Paddle2Fire"]
 
 [machines.atari-800.pads.3]
 down = "Joy3Down"
-east = "Joy3Fire1"
-l1 = "Joy3Fire1"
-l2 = "Joy3Fire1"
+east = ["Joy3Fire1", "Paddle3Fire"]
+l1 = ["Joy3Fire1", "Paddle3Fire"]
+l2 = ["Joy3Fire1", "Paddle3Fire"]
 l3 = "Option"
-left = "Joy3Left"
-north = "Joy3Fire1"
-r1 = "Joy3Fire1"
-r2 = "Joy3Fire1"
+left = ["Joy3Left", "Paddle3Left"]
+north = ["Joy3Fire1", "Paddle3Fire"]
+r1 = ["Joy3Fire1", "Paddle3Fire"]
+r2 = ["Joy3Fire1", "Paddle3Fire"]
 r3 = "Option"
-right = "Joy3Right"
+right = ["Joy3Right", "Paddle3Right"]
 select = "Select"
-south = "Joy3Fire1"
+south = ["Joy3Fire1", "Paddle3Fire"]
 start = "Start"
 stick_down = "Joy3Down"
-stick_left = "Joy3Left"
-stick_right = "Joy3Right"
+stick_left = ["Joy3Left", "Paddle3Left"]
+stick_right = ["Joy3Right", "Paddle3Right"]
 stick_up = "Joy3Up"
 up = "Joy3Up"
-west = "Joy3Fire1"
+west = ["Joy3Fire1", "Paddle3Fire"]
 
 [machines.atari-800.pads.4]
 down = "Joy4Down"
-east = "Joy4Fire1"
-l1 = "Joy4Fire1"
-l2 = "Joy4Fire1"
+east = ["Joy4Fire1", "Paddle4Fire"]
+l1 = ["Joy4Fire1", "Paddle4Fire"]
+l2 = ["Joy4Fire1", "Paddle4Fire"]
 l3 = "Option"
-left = "Joy4Left"
-north = "Joy4Fire1"
-r1 = "Joy4Fire1"
-r2 = "Joy4Fire1"
+left = ["Joy4Left", "Paddle4Left"]
+north = ["Joy4Fire1", "Paddle4Fire"]
+r1 = ["Joy4Fire1", "Paddle4Fire"]
+r2 = ["Joy4Fire1", "Paddle4Fire"]
 r3 = "Option"
-right = "Joy4Right"
+right = ["Joy4Right", "Paddle4Right"]
 select = "Select"
-south = "Joy4Fire1"
+south = ["Joy4Fire1", "Paddle4Fire"]
 start = "Start"
 stick_down = "Joy4Down"
-stick_left = "Joy4Left"
-stick_right = "Joy4Right"
+stick_left = ["Joy4Left", "Paddle4Left"]
+stick_right = ["Joy4Right", "Paddle4Right"]
 stick_up = "Joy4Up"
 up = "Joy4Up"
-west = "Joy4Fire1"
+west = ["Joy4Fire1", "Paddle4Fire"]
 
 [machines.atari-800xl]
+artifacts = "off"  # off | gtia | ctia
 execution_mode = "fast"  # fast | accurate
+mouse = "off"  # off | paddles
 # rom_basic =  # a file
 # rom_os =  # a file
 
@@ -1336,59 +1414,83 @@ KC_F6 = "Inverse"
 
 [machines.atari-800xl.pads.1]
 down = "Joy1Down"
-east = "Joy1Fire1"
-l1 = "Joy1Fire1"
-l2 = "Joy1Fire1"
+east = ["Joy1Fire1", "Paddle1Fire"]
+l1 = ["Joy1Fire1", "Paddle1Fire"]
+l2 = ["Joy1Fire1", "Paddle1Fire"]
 l3 = "Option"
-left = "Joy1Left"
-north = "Joy1Fire1"
-r1 = "Joy1Fire1"
-r2 = "Joy1Fire1"
+left = ["Joy1Left", "Paddle1Left"]
+north = ["Joy1Fire1", "Paddle1Fire"]
+r1 = ["Joy1Fire1", "Paddle1Fire"]
+r2 = ["Joy1Fire1", "Paddle1Fire"]
 r3 = "Option"
-right = "Joy1Right"
+right = ["Joy1Right", "Paddle1Right"]
 select = "Select"
-south = "Joy1Fire1"
+south = ["Joy1Fire1", "Paddle1Fire"]
 start = "Start"
 stick_down = "Joy1Down"
-stick_left = "Joy1Left"
-stick_right = "Joy1Right"
+stick_left = ["Joy1Left", "Paddle1Left"]
+stick_right = ["Joy1Right", "Paddle1Right"]
 stick_up = "Joy1Up"
 up = "Joy1Up"
-west = "Joy1Fire1"
+west = ["Joy1Fire1", "Paddle1Fire"]
 
 [machines.atari-800xl.pads.2]
 down = "Joy2Down"
-east = "Joy2Fire1"
-l1 = "Joy2Fire1"
-l2 = "Joy2Fire1"
+east = ["Joy2Fire1", "Paddle2Fire"]
+l1 = ["Joy2Fire1", "Paddle2Fire"]
+l2 = ["Joy2Fire1", "Paddle2Fire"]
 l3 = "Option"
-left = "Joy2Left"
-north = "Joy2Fire1"
-r1 = "Joy2Fire1"
-r2 = "Joy2Fire1"
+left = ["Joy2Left", "Paddle2Left"]
+north = ["Joy2Fire1", "Paddle2Fire"]
+r1 = ["Joy2Fire1", "Paddle2Fire"]
+r2 = ["Joy2Fire1", "Paddle2Fire"]
 r3 = "Option"
-right = "Joy2Right"
+right = ["Joy2Right", "Paddle2Right"]
 select = "Select"
-south = "Joy2Fire1"
+south = ["Joy2Fire1", "Paddle2Fire"]
 start = "Start"
 stick_down = "Joy2Down"
-stick_left = "Joy2Left"
-stick_right = "Joy2Right"
+stick_left = ["Joy2Left", "Paddle2Left"]
+stick_right = ["Joy2Right", "Paddle2Right"]
 stick_up = "Joy2Up"
 up = "Joy2Up"
-west = "Joy2Fire1"
+west = ["Joy2Fire1", "Paddle2Fire"]
 
 [machines.atari-800xl.pads.3]
+east = "Paddle3Fire"
+l1 = "Paddle3Fire"
+l2 = "Paddle3Fire"
 l3 = "Option"
+left = "Paddle3Left"
+north = "Paddle3Fire"
+r1 = "Paddle3Fire"
+r2 = "Paddle3Fire"
 r3 = "Option"
+right = "Paddle3Right"
 select = "Select"
+south = "Paddle3Fire"
 start = "Start"
+stick_left = "Paddle3Left"
+stick_right = "Paddle3Right"
+west = "Paddle3Fire"
 
 [machines.atari-800xl.pads.4]
+east = "Paddle4Fire"
+l1 = "Paddle4Fire"
+l2 = "Paddle4Fire"
 l3 = "Option"
+left = "Paddle4Left"
+north = "Paddle4Fire"
+r1 = "Paddle4Fire"
+r2 = "Paddle4Fire"
 r3 = "Option"
+right = "Paddle4Right"
 select = "Select"
+south = "Paddle4Fire"
 start = "Start"
+stick_left = "Paddle4Left"
+stick_right = "Paddle4Right"
+west = "Paddle4Fire"
 
 [machines.atari-lynx]
 # rom =  # a file
@@ -1720,12 +1822,15 @@ west = "Joy2PadC"
 # c64_basic =  # a file
 # c64_kernal =  # a file
 # char =  # a file
+# country =  # de | ch | se | fi | no | fr | it
 display = "40"  # 40 | 80
 drive_type = "1571"  # 1541 | 1570 | 1571 | 1581
 # execution_mode =  # fast | accurate; left out: accurate
 # kernal =  # a file
 mode = "c128"  # c128 | c64
 mouse = "off"  # off | lightpen
+printer = false
+printer_output = "text"  # text | picture
 # rom_1541 =  # a file
 run = false
 true_drive = false
@@ -1791,12 +1896,18 @@ io_page = "de00"  # de00 | df00
 kernal = "machines/commodore/roms/c64/kernal-901227-03.bin"
 mouse = "off"  # off | 1351-port1 | 1351-port2 | paddle-port1 | paddle-port2 | lightpen
 printer = false
+printer_output = "text"  # text | picture
 reu = "off"  # off | 128 | 256 | 512
 # rom_1541 =  # a file
-rrnet = "off"  # off | loopback | isolated
+rr_bank_jumper = false
+rr_flash_jumper = false
+rrnet = "off"  # off | loopback | isolated | network
+rrnet_net = ""
 run = false
-serial = "off"  # off | swiftlink | turbo232
+serial = "off"  # off | swiftlink | turbo232 | userport
+serial_baud = "1200"  # 300 | 600 | 1200 | 2400 | 4800 | 9600
 serial_net = ""
+serial_rts = false
 sid_model = "6581"  # 6581 | 8580
 true_drive = false
 # vic_accuracy =  # line | cycle; left out: as execution_mode says
@@ -1851,12 +1962,22 @@ west = "Joy2Fire1"
 
 [machines.commodore-vic20]
 # basic =  # a file
+cartridge_nvram = "saves/vic20-megacart.nvram"
+cartridge_type = "auto"  # auto | megacart | behrbonz | flashplugin | ultimem | finalexpansion
 # char =  # a file
 execution_mode = "fast"  # fast | accurate
 # kernal =  # a file
+mouse = "off"  # off | paddles | lightpen
+printer = false
+printer_output = "text"  # text | picture
 ram_expansion = "none"  # none | 3k | 8k | 16k | 24k | 32k | 35k
 # rom_1541 =  # a file
 run = false
+serial = "off"  # off | userport
+serial_baud = "1200"  # 300 | 600 | 1200 | 2400 | 4800 | 9600
+serial_net = ""
+serial_rts = false
+tape_record = false
 true_drive = false
 
 [machines.commodore-vic20.hotkeys]
@@ -1875,20 +1996,46 @@ KC_RALT = "Commodore"
 [machines.commodore-vic20.pads.1]
 down = "Joy1Down"
 east = "Joy1Fire1"
-l1 = "Joy1Fire1"
-l2 = "Joy1Fire1"
+l1 = "PaddleADec"
+l2 = "PaddleBDec"
 left = "Joy1Left"
 north = "Joy1Fire1"
-r1 = "Joy1Fire1"
-r2 = "Joy1Fire1"
+r1 = "PaddleAInc"
+r2 = "PaddleBInc"
 right = "Joy1Right"
+select = "PaddleAFire"
 south = "Joy1Fire1"
+start = "PaddleBFire"
 stick_down = "Joy1Down"
 stick_left = "Joy1Left"
 stick_right = "Joy1Right"
 stick_up = "Joy1Up"
 up = "Joy1Up"
 west = "Joy1Fire1"
+
+[machines.commodore-vic20.pads.2]
+l1 = "PaddleADec"
+l2 = "PaddleBDec"
+r1 = "PaddleAInc"
+r2 = "PaddleBInc"
+select = "PaddleAFire"
+start = "PaddleBFire"
+
+[machines.commodore-vic20.pads.3]
+l1 = "PaddleADec"
+l2 = "PaddleBDec"
+r1 = "PaddleAInc"
+r2 = "PaddleBInc"
+select = "PaddleAFire"
+start = "PaddleBFire"
+
+[machines.commodore-vic20.pads.4]
+l1 = "PaddleADec"
+l2 = "PaddleBDec"
+r1 = "PaddleAInc"
+r2 = "PaddleBInc"
+select = "PaddleAFire"
+start = "PaddleBFire"
 
 [machines.nec-pc-engine]
 backup_ram = "saves/pcengine-backup.bin"
@@ -1947,6 +2094,7 @@ up = "Joy2Up"
 west = "Joy2II"
 
 [machines.nec-pc-engine-cd]
+arcade_card = false
 backup_ram = "saves/pcengine-cd-backup.bin"
 console = "tg16"  # pce | tg16
 # disc =  # text
@@ -2313,6 +2461,7 @@ west = "Joy4A"
 [machines.sega-game-gear]
 bios = "auto"  # auto | off | on
 console_region = "auto"  # auto | export | japan
+fm = "auto"  # auto | off | on
 gg_mode = "auto"  # auto | gg | sms
 gg_screen = "full"  # full | lcd
 mapper = "auto"  # auto | sega | codemasters | korean | msx | nemesis | janggun
@@ -2367,6 +2516,7 @@ up = "Joy2Up"
 west = "Joy2A"
 
 [machines.sega-genesis]
+# cheat_cart =  # a file
 # cheats =  # text
 console_region = "auto"  # auto | japan | usa | europe
 execution_mode = "accurate"  # fast | accurate
@@ -2466,6 +2616,7 @@ west = "Joy4A"
 [machines.sega-master-system]
 bios = "auto"  # auto | off | on
 console_region = "auto"  # auto | export | japan
+fm = "auto"  # auto | off | on
 mapper = "auto"  # auto | sega | codemasters | korean | msx | nemesis | janggun
 port1 = "pad"  # pad | phaser | paddle
 port2 = "pad"  # pad | phaser | paddle
@@ -2827,6 +2978,7 @@ west = "Joy1Fire1"
 
 [machines.sinclair-zx-spectrum-128]
 ay_stereo = "mono"  # mono | abc | acb
+# country =  # uk | es
 dac = "none"  # none | covox | specdrum | gs-covox | stereo-covox | profi-covox | soundrive1 | soundrive2
 disk_interface = "none"  # none | beta128 | plusd | disciple | opus | didaktik
 div_interface = "none"  # none | divide | divmmc

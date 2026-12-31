@@ -71,8 +71,8 @@ impl Video {
         let width = self.width();
         let on = self.control[2];
         let mut rows = std::mem::take(&mut self.rows);
-        let text = on & 0x20 != 0;
-        let graphic = on & 0x1F != 0;
+        let text = on & 0x20 != 0 && !self.hides(0);
+        let graphic = on & 0x1F != 0 && !self.hides(1);
         // no sprites in the 768-dot modes (fact S5)
         let sprite = on & 0x40 != 0 && self.bg[4] & 0x200 != 0 && self.crtc[reg::MODE] & 2 == 0;
         if text {
@@ -350,7 +350,9 @@ impl Video {
         }
         // the sprites meet each other first, the lower number in front; only the dot that wins has its priority compared with the
         // backgrounds' (fact S6)
-        self.paint_sprites(&on_line[..count], dx, sprites);
+        if !self.hides(2) {
+            self.paint_sprites(&on_line[..count], dx, sprites);
+        }
         let put = |level: u8, codes: &mut [u8]| {
             for (o, &(c, l)) in codes.iter_mut().zip(sprites.iter()) {
                 if l == level {
@@ -360,11 +362,11 @@ impl Video {
         };
         let control = self.bg[4];
         put(1, codes);
-        if control & 8 != 0 && !wide {
+        if control & 8 != 0 && !wide && !self.hides(4) {
             self.paint_background(y, control >> 4 & 3, self.bg[2], self.bg[3], dx, wide, codes);
         }
         put(2, codes);
-        if control & 1 != 0 {
+        if control & 1 != 0 && !self.hides(3) {
             self.paint_background(y, control >> 1 & 3, self.bg[0], self.bg[1], dx, wide, codes);
         }
         put(3, codes);

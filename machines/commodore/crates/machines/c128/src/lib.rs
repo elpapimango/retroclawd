@@ -1,4 +1,6 @@
 mod bus;
+#[cfg(feature = "debug")]
+pub use bus::LAYERS;
 pub use bus::LOG_CHIPS;
 #[cfg(test)]
 mod cycle_tests;

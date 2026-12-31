@@ -9,6 +9,7 @@
 
 pub mod cart;
 pub mod eeprom;
+pub mod fm;
 pub mod lcd;
 pub mod sound;
 pub mod state;
@@ -212,6 +213,7 @@ pub struct System {
     pub vdp: Vdp,
     pub psg: Psg,
     pub sound: Sound,
+    pub fm: Option<fm::FmUnit>,
     pub ram: Vec<u8>,
     pub cart: Cart,
     pub bios: Option<Vec<u8>>,
@@ -331,6 +333,14 @@ impl System {
                 if right {
                     r += level;
                 }
+            }
+            if let Some(fm) = &mut self.fm {
+                if !fm.psg_heard() {
+                    (l, r) = (0.0, 0.0);
+                }
+                let level = fm.advance(STEP_CLOCKS);
+                l += level;
+                r += level;
             }
             self.sound.push(l, r);
         }
@@ -486,6 +496,10 @@ impl System {
     }
 }
 
+/// What the video hardware puts the picture together from, each part of which a debugger can hide.
+#[cfg(feature = "debug")]
+pub const LAYERS: [&str; 2] = ["background", "sprites"];
+
 /// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
 #[cfg(feature = "debug")]
 pub const LOG_CHIPS: [&str; 3] = ["vdp", "psg", "mapper"];
@@ -524,6 +538,8 @@ impl System {
 
 impl Bus for System {
     fn read(&mut self, addr: u16) -> u8 {
+        #[cfg(feature = "debug")]
+        write_log::reads::note(addr.into(), 1, 0xFFFF);
         self.peek(addr)
     }
 
@@ -557,6 +573,12 @@ impl Bus for System {
                 5 => self.gg_link[2],
                 _ => 0,
             };
+        }
+        if let Some(fm) = &self.fm
+            && p == 0xF2
+            && self.mem_ctrl & 4 != 0
+        {
+            return fm.control;
         }
         if self.model.is_sg() {
             return match p & 0xC1 {
@@ -620,7 +642,11 @@ impl Bus for System {
             0x40 | 0x41 => self.psg.write(value),
             0x80 => self.vdp.write_data(value),
             0x81 => self.vdp.write_control(value),
-            _ => {}
+            _ => {
+                if let Some(fm) = &mut self.fm {
+                    fm.write_io(p, value);
+                }
+            }
         }
     }
 }
@@ -680,6 +706,7 @@ impl Sms {
             vdp: Vdp::new(vdp_model),
             psg: Psg::new(),
             sound: Sound::new(config.tv.clock_hz()),
+            fm: None,
             ram: vec![0; RAM_SIZE],
             cart,
             // the BIOS leaves the memory control with itself and the card slot off; with no BIOS the machine starts there

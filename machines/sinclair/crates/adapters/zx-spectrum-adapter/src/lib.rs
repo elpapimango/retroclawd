@@ -340,6 +340,20 @@ fn zx_spectrum_options(kind: SpectrumKind) -> Vec<MachineOptionInfo> {
             on a 48K, for the AY of ay_box"
             .to_string(),
     });
+    if kind == SpectrumKind::Spectrum128 {
+        options.push(MachineOptionInfo {
+            key: "country".to_string(),
+            flag: "country".to_string(),
+            short: None,
+            kind: MachineOptionKind::Enum {
+                choices: vec!["uk".to_string(), "es".to_string()],
+            },
+            default: None,
+            required: false,
+            description: "Which country's ROM `--firmware auto` fetches: uk, or es for the Spanish 128 (a keymap may name it)"
+                .to_string(),
+        });
+    }
     if kind == SpectrumKind::Spectrum48 {
         options.push(MachineOptionInfo {
             key: "ay_box".to_string(),
@@ -1818,6 +1832,9 @@ fn handle_machine_command(
         }
         // the frame length is the metadata's, fixed
         MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
+        MachineCommand::StepDisc { .. } => {
+            Err("this machine has no list of discs to change".to_string())
+        }
         MachineCommand::GetFrameRate => Err("unsupported: GetFrameRate".to_string()),
         MachineCommand::TakePortHit => Ok(MachineResponse::PortHit(
             record
@@ -1855,6 +1872,10 @@ fn handle_debug_command(
     command: DebugCommand,
 ) -> Result<DebugResponse, String> {
     match command {
+        DebugCommand::Layers => Ok(DebugResponse::Names(Vec::new())),
+        DebugCommand::HideLayers { hidden } => {
+            adapter_api::layer_bits(&[], &hidden).map(|_| DebugResponse::Ack)
+        }
         #[cfg(feature = "debug")]
         DebugCommand::SetWriteLog { chips } => {
             record

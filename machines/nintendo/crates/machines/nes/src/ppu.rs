@@ -20,6 +20,10 @@ struct Sprite {
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Ppu {
+    /// The layers a debugger keeps out of the picture, a bit each in the order of the machine's `LAYERS`. The program does not notice.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub hidden_layers: u32,
     // registers
     ctrl: u8,
     mask: u8,
@@ -79,6 +83,18 @@ impl Default for Ppu {
 }
 
 impl Ppu {
+    /// Whether a debugger keeps this layer out of the picture.
+    #[inline]
+    fn hides(&self, layer: u32) -> bool {
+        #[cfg(feature = "debug")]
+        return self.hidden_layers >> layer & 1 != 0;
+        #[cfg(not(feature = "debug"))]
+        {
+            let _ = layer;
+            false
+        }
+    }
+
     /// The registers and the beam, for the debugger's dumps (palette and OAM are memory spaces).
     pub(crate) fn debug_fields(&self) -> Vec<(&'static str, u64)> {
         vec![
@@ -123,6 +139,8 @@ impl Ppu {
 
     pub fn new() -> Ppu {
         Ppu {
+            #[cfg(feature = "debug")]
+            hidden_layers: 0,
             pal: false,
             ctrl: 0,
             mask: 0,
@@ -634,6 +652,12 @@ impl Ppu {
         }
         if zero_pixel && bg != 0 && fg != 0 && x != 255 && mask & 0x18 == 0x18 {
             self.status |= 0x40;
+        }
+        if self.hides(0) {
+            bg = 0;
+        }
+        if self.hides(1) {
+            fg = 0;
         }
         let idx = if mask & 0x18 == 0 && self.v & 0x3F00 == 0x3F00 {
             // Rendering is off and the VRAM address points into the palette: the PPU shows that entry, not the backdrop.

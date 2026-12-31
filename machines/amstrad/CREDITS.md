@@ -435,3 +435,9 @@ scratchpad, read not copied):
   engineering choice (no source pins it down). Arkanoid's title screen uses `R4=38, R5=4`, i.e. 316 lines
   (`(38+1)*8+4`), which the old unconditional 312-line cut split into a 312-line field plus a 4-line stub.
 
+
+## Peripherals (2026-12-30)
+
+- Multiface Two, light guns, light pen, printer, SYMBiFACE II mouse: konCePCja `src/hw/{mf2,light_gun,printer,symbiface}.cpp`, Caprice32
+  `src/cap32.cpp` and `src/crtc.cpp`, MAME `src/devices/bus/cpc/mface2.cpp`, read as references for ports, bits and memory cells.
+- Net4CPC: Caprice32 `src/net4cpc.cpp` (ports, register map), WIZnet W5100S data sheet (LISTEN, interrupt bits, version register).

@@ -27,6 +27,10 @@ fn main() {
         }
         Err(_) => PcEngine::from_card(rom, console()).unwrap(),
     };
+    // ARCADE=1: with the Arcade Card
+    if let (Ok(_), Some(cd)) = (std::env::var("ARCADE"), e.cd_mut()) {
+        cd.set_arcade_card(true);
+    }
     e.set_supergrafx(std::env::var("SUPERGRAFX").is_ok());
     // RC_CDLOG=n: print the last n accesses to the CD interface at the end
     let cdlog: usize = std::env::var("RC_CDLOG")

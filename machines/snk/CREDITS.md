@@ -12,4 +12,8 @@
   other cartridge descramblers (approved by the owner, 2026-11-01): the SMA chip of Metal Slug 3, the PVC chip of Metal Slug 5 and the
   NEO-PCM2 sample decryption (`crates/formats/neo-set/src/carts.rs`, the bit orders, xor tables and block moves, and the two games' keys
   in `cmc.rs`) follow MAME's `prot_sma.cpp`, `prot_pvc.cpp` and `prot_pcm2.cpp`, BSD-3-Clause, copyright S. Smith, David Haywood,
-  Fabio Priuli, Razoola, Mr.K, under the same licence conditions. No other part of this repository uses MAME code.
+  Fabio Priuli, Razoola, Mr.K, under the same licence conditions. Since 2026-12-31 it covers the same chips in the other
+  official games that carry them, and `prot_kof2k2.cpp`, `prot_kof98.cpp` and `prot_mslugx.cpp` of the same directory (program orders, overlay
+  and check of KOF 98, KOF 2002, Matrimelee, Samurai Shodown V and Metal Slug X; `carts.rs`, `neogeo/src/protection.rs`).
+- Read for facts, not copied, and cited per fact (N43-N67): MAME 0.289's `prot_fatfury2.cpp`, `alpha_8921.cpp`, `neogeo_spr.cpp`, `neogeo_v.cpp`,
+  `neogeo.cpp` and `neogeo_ctrl/irrmaze` (BSD-3-Clause; Bryan McPhail, Ernesto Corvi, Andrew Prime, Zsolt Vasvari and others).

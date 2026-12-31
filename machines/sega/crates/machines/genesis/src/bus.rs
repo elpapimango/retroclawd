@@ -585,7 +585,14 @@ impl Bus {
 }
 
 impl M68kBus for Bus {
+    #[cfg(feature = "debug")]
+    write_log::note_program_operands!();
+
     fn read(&mut self, addr: u32, size: Size, _fc: FunctionCode) -> Result<u32, BusFault> {
+        #[cfg(feature = "debug")]
+        if _fc.0 & 3 != 2 {
+            write_log::reads::note(addr, size.bytes(), 0xFF_FFFF);
+        }
         self.bus_cycle();
         if let Some(e) = self.expansion.as_mut()
             && e.claims(addr)

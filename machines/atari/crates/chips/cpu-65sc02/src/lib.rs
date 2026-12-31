@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 pub trait Bus {
     fn read(&mut self, address: u16) -> u8;
     fn write(&mut self, address: u16, value: u8);
-    /// An opcode fetch, which memory may answer faster than other reads.
+    /// A read of the program, opcode or operand, which memory may answer faster than other reads.
     fn fetch(&mut self, address: u16) -> u8 {
         self.read(address)
     }
@@ -111,7 +111,7 @@ impl Cpu {
     }
 
     fn next(&mut self, bus: &mut impl Bus) -> u8 {
-        let value = bus.read(self.pc);
+        let value = bus.fetch(self.pc);
         self.pc = self.pc.wrapping_add(1);
         value
     }

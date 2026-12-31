@@ -32,4 +32,4 @@ name = "x68k-probe"
 path = "examples/probe.rs"
 
 [features]
-debug = ["dep:write-log"]
+debug = ["dep:write-log", "x68k-video/debug"]

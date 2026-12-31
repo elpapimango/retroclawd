@@ -12,7 +12,7 @@ use m68k::m68000::Cpu;
 const MAGIC: &[u8; 4] = b"RCST";
 const MACHINE_ID: &[u8] = b"neogeo";
 /// The payload layout: bump when a field is added, removed or reordered.
-const SCHEMA: u16 = 7;
+const SCHEMA: u16 = 8;
 /// The most a state may hold (the largest program ROMs are under 10 MB).
 pub const MAX_STATE_BYTES: usize = 64 * 1024 * 1024;
 
@@ -125,11 +125,12 @@ pub fn load(m: &mut NeoGeo, bytes: &[u8]) -> Result<(), String> {
     bus.bios = std::mem::take(&mut old.bios);
     bus.board = old.board;
     bus.console = old.console;
+    bus.ball = old.ball;
     bus.sound.m1_board = std::mem::take(&mut old.sound.m1_board);
     bus.sound.m1_cart = std::mem::take(&mut old.sound.m1_cart);
     bus.sound.v_a = std::mem::take(&mut old.sound.v_a);
     bus.sound.v_b = std::mem::take(&mut old.sound.v_b);
-    bus.lenient = old.lenient;
+    bus.log_accesses = old.log_accesses;
     #[cfg(feature = "debug")]
     {
         bus.write_log = std::mem::take(&mut m.bus.write_log);
@@ -139,6 +140,7 @@ pub fn load(m: &mut NeoGeo, bytes: &[u8]) -> Result<(), String> {
     m.z80 = p.z80;
     m.z80_clock = p.z80_clock;
     m.nmi_was_high = p.nmi_was_high;
+    m.redraw();
     Ok(())
 }
 
@@ -149,7 +151,7 @@ fn check(new: &Bus, old: &Bus) -> Result<(), String> {
         && new.palette.len() == old.palette.len()
         && new.backup.len() == old.backup.len()
         && new.vram.len() == old.vram.len()
-        && new.pvc_ram.len() == old.pvc_ram.len()
+        && new.cart_ram.len() == old.cart_ram.len()
         && new.sound.ram.len() == old.sound.ram.len()
         && new.card.as_ref().map(Vec::len) == old.card.as_ref().map(Vec::len);
     if !same {
@@ -208,6 +210,7 @@ mod tests {
             lo: vec![0; 0x1_0000].into(),
             s: vec![1, 2, 3].into(),
             c: Default::default(),
+            fix_banks: Default::default(),
         };
         NeoGeo::new(bus, graphics)
     }

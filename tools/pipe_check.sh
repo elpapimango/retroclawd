@@ -87,6 +87,11 @@ for m in "${MACHINES[@]}"; do
     REPLY="$answer"; printf '> %s\n%s\n' "$*" "$answer" >>"$log"
   }
   ask RUN 120;                          [[ $REPLY == *frame=120* ]] || errors+=("RUN 120 ended at: $REPLY")
+  ask LAYERS
+  if [[ -n $REPLY ]]; then
+    ask LAYERS next;                    [[ $(grep -c 'on$' <<< "$REPLY") -eq 1 ]] || errors+=("LAYERS next: $REPLY")
+    ask LAYERS all;                     [[ $REPLY != *off* ]] || errors+=("LAYERS all: $REPLY")
+  fi
   ask REGS;                             [[ -n $REPLY ]] || errors+=("REGS is empty")
   ask SCREENSHOT "$OUT/$m.png";         [[ -s $OUT/$m.png ]] || errors+=("no screenshot file")
   ask DISASM;                           [[ -n $REPLY ]] || errors+=("DISASM is empty")

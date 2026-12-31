@@ -75,6 +75,7 @@ def main():
     ap.add_argument("--retrobios", default=str(REPO / "target" / "retrobios" / "database.json"))
     ap.add_argument("--out", default=str(REPO / "docs" / "firmware-registry.toml"))
     ap.add_argument("--md", default=str(REPO / "docs" / "firmware.md"))
+    ap.add_argument("--also", action="append", default=[], metavar="FOLDER", help="another folder of firmware files (repeatable)")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
 
@@ -94,8 +95,15 @@ def main():
             if len(parts) >= 4 and len(parts[-1]) == 40 and parts[-2].isdigit():
                 romm_names.setdefault(parts[-1], " ".join(parts[1:-2]))
 
+    # what the list says already: this checkout may lack files another one had
+    before = {}
+    if Path(a.out).exists():
+        for f in tomllib.loads(Path(a.out).read_text(encoding="utf-8")).get("file", []):
+            if f["sha256"]:
+                before.setdefault(f["sha1"], f)
+
     local = {}
-    for folder in [REPO / "machines" / f / "roms" for f in FAMILIES] + [CACHE / "firmware", CACHE / "romm"]:
+    for folder in [REPO / "machines" / f / "roms" for f in FAMILIES] + [CACHE / "firmware", CACHE / "romm"] + a.also:
         scan(folder, local)
     tested = set()
     # the roms/ folders under machines/ hold only what this project runs with
@@ -122,6 +130,8 @@ def main():
                         if tested_join:
                             tested.add(sha1)
 
+    tested |= {s for s, f in before.items() if f["status"] == "tested"}
+
     rows, unresolved = [], []
     for family in FAMILIES:
         manifest = tomllib.loads((REPO / "machines" / family / "firmware.toml").read_text(encoding="utf-8"))
@@ -130,7 +140,8 @@ def main():
             for index, (kind, sha1) in enumerate(wanted):
                 info = local.get(sha1)
                 rb = retro.get(sha1)
-                src = info or rb
+                old = before.get(sha1, {})
+                src = info or rb or old
                 if not src:
                     unresolved.append(f"{family} {entry['label']}: {sha1}")
                 row = {
@@ -140,14 +151,14 @@ def main():
                     "label": entry["label"],
                     "region": ", ".join(f"{k}={v}" for k, v in entry.get("when", {}).items()) or "any",
                     "role": "part" if kind == "part" else ("preferred" if index == 0 else "alternate"),
-                    "name": (rb or {}).get("name") or romm_names.get(sha1) or (info or {}).get("file", ""),
+                    "name": (rb or {}).get("name") or romm_names.get(sha1) or old.get("name") or (info or {}).get("file", ""),
                     "size": src["size"] if src else 0,
                     "md5": src["md5"] if src else "",
                     "sha1": sha1,
                     "sha256": src["sha256"] if src else "",
                     "crc32": src.get("crc32", "") if src else "",
                     "status": "tested" if sha1 in tested else "accepted",
-                    "retrobios": rb["path"] if rb else "",
+                    "retrobios": rb["path"] if rb else old.get("retrobios", ""),
                 }
                 if entry.get("when"):
                     row["when"] = dict(entry["when"])

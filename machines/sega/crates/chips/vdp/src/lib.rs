@@ -26,6 +26,10 @@ pub const REGISTERS: usize = 24;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Vdp {
+    /// The layers a debugger keeps out of the picture, a bit each in the order of the machine's `LAYERS`. The program does not notice.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub hidden_layers: u32,
     pub(crate) pal: bool,
     pub(crate) regs: [u8; REGISTERS],
     pub(crate) vram: Vec<u8>,
@@ -101,6 +105,18 @@ pub struct Vdp {
 }
 
 impl Vdp {
+    /// Whether a debugger keeps this layer out of the picture.
+    #[inline]
+    pub(crate) fn hides(&self, layer: u32) -> bool {
+        #[cfg(feature = "debug")]
+        return self.hidden_layers >> layer & 1 != 0;
+        #[cfg(not(feature = "debug"))]
+        {
+            let _ = layer;
+            false
+        }
+    }
+
     /// The registers and the access state, for the debugger's dumps.
     pub fn debug_dump(&self) -> (Vec<(&'static str, u64)>, Vec<u8>) {
         let fields = vec![
@@ -116,6 +132,8 @@ impl Vdp {
 
     pub fn new(pal: bool) -> Self {
         Self {
+            #[cfg(feature = "debug")]
+            hidden_layers: 0,
             pal,
             regs: [0; REGISTERS],
             vram: vec![0; VRAM_BYTES],

@@ -96,6 +96,7 @@ pub(crate) fn hotkey_input(
         match trigger {
             Trigger::Pressed(Action::Reset) => send(EmuCommand::Reset),
             Trigger::Pressed(Action::Freeze) => send(EmuCommand::Freeze),
+            Trigger::Pressed(Action::Layers) => send(EmuCommand::Layers("next".to_string())),
             Trigger::Pressed(Action::Paste) => {
                 toast.push(super::paste::toggle(
                     &mut paste,

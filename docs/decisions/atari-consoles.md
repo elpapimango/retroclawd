@@ -36,7 +36,13 @@ Related: the Atari 8-bit issues 122-125. Branch `atari-consoles-246-248` in retr
 - **Lynx sound**: the owner's games against Gearlynx, no tone cartridge (encrypted loaders). Waves equal (correlation 0.996 and more) where one
   voice plays. Two defects fixed: a voice above the audible range was sampled as noise instead of averaging out, and an interrupt
   did not wake the CPU while Suzy painted (`lynx4.html`, "CPU Sleep"), so timer-driven music slowed down (Xybots four times).
-  Still about 9 % early at start-up: video DMA does not take the bus here.
+  Still about 9 % early at start-up: video DMA does not take the bus here (closed 2026-12-30, below).
+- **Lynx bus time** (2026-12-30, issue 366): the documentation says the display and the refresh pause the CPU, not for how long, so
+  `scenarios/consoles/lynx_bus.asm`, a program without an encrypted loader, times fixed work in Gearlynx: 244 ticks a displayed line, 4 in every
+  256 for the refresh; a fetch takes 4 ticks only right after the fetch before it (else 5), operands included; the sound registers 18.
+  `atari-lynx/tests/bus.rs` agrees within 0.3 % at real line lengths. Suzy is not slowed: the games' music fits Gearlynx better so, and
+  Handy and Beetle Lynx paint as fast with the display on. First sounds are now within 1 % (7.93 s against 7.88 s, Ms. Pac-Man). The three
+  cores differ a lot from each other here; Gearlynx is the one the games' start times were compared with.
 
 ## Decisions
 
@@ -47,8 +53,8 @@ Related: the Atari 8-bit issues 122-125. Branch `atari-consoles-246-248` in retr
 - **7800: boards other than flat and SuperGame are refused; PAL uses the NTSC hue table; a `.7z` with several files
   gives its one `.a78`; 2600 cartridges run as on a 2600.** Reason: no dump or source for the rest.
 - **Lynx: its own 65SC02 crate in the family.** Reason: changing the published `rc-mos6502` would need a publish.
-- **Lynx: no ComLynx, mono sound, no cycle stealing by video DMA; the timer interrupt latches whatever the mask.** Reason:
-  single player; the documentation gives the latch and no stealing figure that the games need.
+- **Lynx: no ComLynx, mono sound; the timer interrupt latches whatever the mask.** Reason:
+  single player; the documentation gives the latch.
 - **rcd's firmware lookup unpacks a `.7z` as well as a zip.** Reason: RomM stores the 5200 and 7800 BIOS that way.
 - **SKIPPED (hardware-only): analogue colour, controller electrical behaviour.** Reason: no real machines.
 - Tools gaps: retroclawd-tools `docs/decisions/atari.md`.

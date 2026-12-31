@@ -1,12 +1,14 @@
 //! The two processors and the bus together, advanced in master clocks (24 MHz): the 68000 at master / 2, the Z80 at
 //! master / 6 (fact N4), the Z80 run lazily up to the 68000's clock.
 
-use crate::Bus;
 use crate::video::{self, Sources, SpriteLayout};
+use crate::{Bus, FRAME_LINES, LINE_CLOCKS};
 use m68k::m68000::Cpu;
 use std::io::Read;
 
 const Z80_DIVIDER: u64 = 6;
+/// The first line of the picture: 8 lines of sync and 16 of border come before it (fact N20).
+const FIRST_LINE: u64 = 24;
 
 /// The graphics data that is not in the bus: the board's fix tiles and the cartridge's S and C ROMs.
 #[derive(Clone)]
@@ -16,6 +18,8 @@ pub struct Graphics {
     pub lo: std::sync::Arc<Vec<u8>>,
     pub s: std::sync::Arc<Vec<u8>>,
     pub c: std::sync::Arc<Vec<u8>>,
+    /// How the cartridge picks one of the banks of an `s` of more than 128 KiB (fact N54).
+    pub fix_banks: neo_set::carts::FixBanks,
 }
 
 /// The 68000 BIOS files tried in order when none is asked for (fact N2): first the one FinalBurn Neo runs.
@@ -55,9 +59,47 @@ pub struct NeoGeo {
     pub trace_nth_nmi: Option<usize>,
     pub z80_trace: Vec<u16>,
     nmis: usize,
+    /// The picture, 320 x 224 as 0x00RRGGBB: each line is drawn when the beam reaches it (fact N66).
+    picture: Vec<u32>,
+    /// The lines since power-on that are drawn or passed.
+    lines_done: u64,
+}
+
+/// What the picture is drawn from at this moment.
+fn sources<'a>(bus: &'a Bus, graphics: &'a Graphics) -> Sources<'a> {
+    let bank = usize::from(bus.latch & 0x80 == 0) * crate::PALETTE_RAM;
+    // a console shows the cartridge's fix tiles whatever the latch says
+    let cart_fix = (bus.latch & 0x20 != 0 || bus.console) && !graphics.s.is_empty();
+    Sources {
+        #[cfg(feature = "debug")]
+        hidden_layers: bus.hidden_layers,
+        vram: &bus.vram,
+        palette: &bus.palette[bank..bank + crate::PALETTE_RAM],
+        fix: if cart_fix {
+            &graphics.s
+        } else {
+            &graphics.sfix
+        },
+        fix_banks: if cart_fix {
+            graphics.fix_banks
+        } else {
+            neo_set::carts::FixBanks::None
+        },
+        sprites: &graphics.c,
+        layout: SpriteLayout::default(),
+        lo: &graphics.lo,
+        anim: bus.anim,
+        shadow: bus.latch & 1 != 0,
+    }
 }
 
 impl NeoGeo {
+    /// Keeps these layers out of the picture, a bit each in the order of `LAYERS`; the program does not notice.
+    #[cfg(feature = "debug")]
+    pub fn hide_layers(&mut self, hidden: u32) {
+        self.bus.hidden_layers = hidden;
+    }
+
     #[cfg(feature = "debug")]
     pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
         &mut self.bus.write_log
@@ -110,6 +152,8 @@ impl NeoGeo {
             trace_nth_nmi: None,
             z80_trace: Vec::new(),
             nmis: 0,
+            picture: vec![0; video::WIDTH * video::HEIGHT],
+            lines_done: 0,
         }
     }
 
@@ -142,6 +186,11 @@ impl NeoGeo {
         let mut sfix = file("sfix.sfix").ok_or("rom_bios has no sfix.sfix (the fix tiles)")?;
         let lo = file("000-lo.lo").ok_or("rom_bios has no 000-lo.lo (the shrink table)")?;
         let set = neo_set::load(game_zip).map_err(|e| format!("the game set: {e}"))?;
+        let bios = if set.bios.is_empty() || console {
+            bios
+        } else {
+            set.bios
+        };
         // a console has no fix tiles or sound program of its own: whatever the latch says, the cartridge's are used
         if console {
             if !set.m.is_empty() {
@@ -156,10 +205,12 @@ impl NeoGeo {
             lo: lo.into(),
             s: set.s.into(),
             c: set.c.into(),
+            fix_banks: set.fix_banks,
         };
         let mut bus = Bus::new(bios, set.p, sm1, set.m);
         bus.board = set.board;
         bus.console = console;
+        bus.ball = set.trackball.then_some([0; 2]);
         bus.sound.v_a = set.v_a.into();
         bus.sound.v_b = set.v_b.into();
         Ok(NeoGeo::new(bus, graphics))
@@ -167,26 +218,9 @@ impl NeoGeo {
 
     /// The picture as RGB bytes, 320 x 224 (fact N29-N32).
     pub fn render_rgb(&self) -> (u32, u32, Vec<u8>) {
-        let bus = &self.bus;
-        let bank = usize::from(bus.latch & 0x80 == 0) * crate::PALETTE_RAM;
-        let src = Sources {
-            vram: &bus.vram,
-            palette: &bus.palette[bank..bank + crate::PALETTE_RAM],
-            fix: if bus.latch & 0x20 != 0 && !self.graphics.s.is_empty() {
-                &self.graphics.s
-            } else {
-                &self.graphics.sfix
-            },
-            sprites: &self.graphics.c,
-            layout: SpriteLayout::default(),
-            lo: &self.graphics.lo,
-            anim: bus.anim,
-        };
-        let mut out = vec![0u32; video::WIDTH * video::HEIGHT];
-        video::render(&src, &mut out);
-        let mut rgb = Vec::with_capacity(out.len() * 3);
-        for px in out {
-            rgb.extend_from_slice(&[(px >> 16) as u8, (px >> 8) as u8, px as u8]);
+        let mut rgb = Vec::with_capacity(self.picture.len() * 3);
+        for px in &self.picture {
+            rgb.extend_from_slice(&[(px >> 16) as u8, (px >> 8) as u8, *px as u8]);
         }
         (video::WIDTH as u32, video::HEIGHT as u32, rgb)
     }
@@ -250,6 +284,7 @@ impl NeoGeo {
         self.bus.current_pc = self.cpu.pc;
         let clocks = u64::from(self.cpu.step(&mut self.bus)) * 2;
         self.bus.advance(clocks);
+        self.draw_lines();
         self.catch_up_z80();
         if self.bus.watchdog_expired() {
             self.bus.watchdog_reset();
@@ -258,6 +293,31 @@ impl NeoGeo {
             self.nmi_was_high = false;
         }
         clocks
+    }
+
+    /// Draws the lines the beam has reached since the last call.
+    fn draw_lines(&mut self) {
+        let now = self.bus.clock / LINE_CLOCKS;
+        while self.lines_done <= now {
+            let line = self.lines_done % FRAME_LINES;
+            self.lines_done += 1;
+            if let Some(y) = line.checked_sub(FIRST_LINE)
+                && y < video::HEIGHT as u64
+            {
+                let at = y as usize * video::WIDTH;
+                video::render_line(
+                    &sources(&self.bus, &self.graphics),
+                    y as usize,
+                    &mut self.picture[at..at + video::WIDTH],
+                );
+            }
+        }
+    }
+
+    /// Draws the whole picture from the memory as it is, after a state was loaded.
+    pub(crate) fn redraw(&mut self) {
+        self.lines_done = self.bus.clock / LINE_CLOCKS + 1;
+        video::render(&sources(&self.bus, &self.graphics), &mut self.picture);
     }
 
     fn catch_up_z80(&mut self) {

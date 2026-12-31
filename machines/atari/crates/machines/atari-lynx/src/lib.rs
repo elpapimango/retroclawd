@@ -20,6 +20,11 @@ pub const HEIGHT: usize = 102;
 const BOOT_ROM: usize = 512;
 /// A frame is made anyway after this long, so that time is seen to pass while the display is off.
 const STALE_FRAME: u64 = CLOCK_HZ / 30;
+/// The bus time the 80 bytes of a displayed line cost, and what refreshing the memory costs how often. The documentation says that
+/// both pause the CPU and Suzy but not for how long: fitted to Gearlynx (`tests/bus.rs`).
+const LINE_DMA: u64 = 244;
+const REFRESH: u64 = 4;
+const REFRESH_PERIOD: u64 = 256;
 
 /// The buttons: the joypad as held with the A and B buttons on the right.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -68,14 +73,19 @@ pub struct Core {
     sample_count: u32,
     #[serde(skip)]
     samples: Vec<f32>,
-    /// The page of the last opcode fetch, which the RAM answers sooner when it repeats.
-    page: u16,
+    /// The address whose fetch is a sequential cycle: the one after the last fetch, if no data was read or written since.
+    sequential: Option<u16>,
+    /// Ticks for which the display and the refresh still hold the bus.
+    stolen: u64,
 }
 
 impl Core {
     fn advance(&mut self, ticks: u64) {
         for _ in 0..ticks {
             self.ticks += 1;
+            if self.ticks.is_multiple_of(REFRESH_PERIOD) {
+                self.stolen += REFRESH;
+            }
             self.timer_phase += 1;
             if self.timer_phase == MICROSECOND {
                 self.timer_phase = 0;
@@ -105,6 +115,15 @@ impl Core {
         }
     }
 
+    /// The CPU uses the bus, and waits for the display and the refresh.
+    fn occupy(&mut self, ticks: u64) {
+        self.advance(ticks);
+        let taken = std::mem::take(&mut self.stolen);
+        self.advance(taken);
+        // lines shorter than their own fetch must not stop the CPU for good
+        self.stolen = self.stolen.min(LINE_DMA + REFRESH);
+    }
+
     fn end_frame(&mut self) {
         self.frame.copy_from_slice(&self.drawing);
         self.frames += 1;
@@ -130,6 +149,9 @@ impl Core {
             return;
         }
         let on = self.mikey.display_control & 1 != 0;
+        if on {
+            self.stolen += LINE_DMA;
+        }
         for byte in 0..WIDTH / 2 {
             let value = self.ram[usize::from(self.line_address)];
             let pens = if flip {
@@ -172,6 +194,7 @@ impl Core {
             let ticks = self.painting.min(u64::from(MICROSECOND));
             self.painting -= ticks;
             self.advance(ticks);
+            self.stolen = 0; // the display does not slow Suzy down in any of the three reference cores
         }
     }
 
@@ -242,8 +265,10 @@ impl Core {
     /// How long the CPU's access takes.
     fn cost(&self, address: u16, write: bool) -> u64 {
         match address {
-            // reading Suzy waits for it
-            0xfc00..=0xfcff if self.map & 1 == 0 && !write => 12,
+            // reading Suzy waits for it (9 to 15 ticks in the documentation)
+            0xfc00..=0xfcff if self.map & 1 == 0 && !write => 9,
+            // the sound registers are answered between the voices' own accesses (5 to 20 ticks)
+            0xfd20..=0xfd4f if self.map & 2 == 0 => 18,
             _ => 5,
         }
     }
@@ -251,21 +276,25 @@ impl Core {
 
 impl cpu_65sc02::Bus for Core {
     fn read(&mut self, address: u16) -> u8 {
-        self.advance(self.cost(address, false));
+        #[cfg(feature = "debug")]
+        write_log::reads::note(address.into(), 1, 0xFFFF);
+        self.sequential = None;
+        self.occupy(self.cost(address, false));
         self.read_hardware(address)
     }
     fn write(&mut self, address: u16, value: u8) {
-        self.advance(self.cost(address, true));
+        self.sequential = None;
+        self.occupy(self.cost(address, true));
         self.write_memory(address, value);
     }
     fn fetch(&mut self, address: u16) -> u8 {
-        let same = address >> 8 == self.page;
-        self.page = address >> 8;
-        self.advance(if same { 4 } else { 5 });
+        let sequential = self.sequential == Some(address) && address & 0xff != 0;
+        self.sequential = Some(address.wrapping_add(1));
+        self.occupy(if sequential { 4 } else { 5 });
         self.read_hardware(address)
     }
     fn idle(&mut self) {
-        self.advance(5);
+        self.occupy(5);
     }
 }
 
@@ -340,7 +369,8 @@ impl Lynx {
                 sample_sum: 0.0,
                 sample_count: 0,
                 samples: Vec::new(),
-                page: 0,
+                sequential: None,
+                stolen: 0,
             },
         };
         machine.cpu.reset(&mut machine.core);
@@ -471,7 +501,7 @@ impl Machine for Lynx {
         (core.cart.block, core.cart.counter) = (0, 0);
         core.ram.fill(0xff);
         (core.map, core.system, core.directions, core.port) = (0, 0, 0, 0);
-        (core.sleeping, core.line_address, core.page) = (false, 0, 0);
+        (core.sleeping, core.line_address, core.stolen) = (false, 0, 0);
         core.painting = 0;
         core.drawing.fill(0);
         core.frame.fill(0);
@@ -481,7 +511,7 @@ impl Machine for Lynx {
     fn save_state(&self) -> Vec<u8> {
         bincode::serde::encode_to_vec(
             State {
-                magic: *b"ALY2",
+                magic: *b"ALY3",
                 rom: self.fingerprint,
                 cpu: self.cpu,
                 core: self.core.clone(),
@@ -491,7 +521,7 @@ impl Machine for Lynx {
         .expect("Lynx state encoding")
     }
     fn load_state(&mut self, bytes: &[u8]) -> Result<(), String> {
-        if bytes.get(..4) != Some(b"ALY2") {
+        if bytes.get(..4) != Some(b"ALY3") {
             return Err("not an Atari Lynx state".to_string());
         }
         let (mut state, used): (State, usize) = bincode::serde::decode_from_slice(
@@ -503,6 +533,7 @@ impl Machine for Lynx {
         let mine = &self.core;
         if used != bytes.len()
             || state.rom != self.fingerprint
+            || core.stolen > 10 * LINE_DMA
             || core.ram.len() != mine.ram.len()
             || core.drawing.len() != mine.drawing.len()
             || core.frame.len() != mine.frame.len()

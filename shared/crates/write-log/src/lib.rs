@@ -1,6 +1,8 @@
 //! The register write log of the debug build (`--log-writes`): which chip register was written, with what, and where
 //! the beam was. A machine keeps one, pushes each write into it, and the host empties it after every frame.
 
+pub mod reads;
+
 use serde::{Deserialize, Serialize};
 
 /// Writes kept until the host takes them; more in one frame than any machine can make.

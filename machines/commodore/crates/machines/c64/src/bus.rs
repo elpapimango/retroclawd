@@ -93,7 +93,11 @@ const KERNAL_LOAD_MESSAGE_ROUTINES: [(u16, &[u8]); 3] = [
     ),
     (0xF5A9, &[0x18, 0xA6, 0xAE, 0xA4, 0xAF, 0x60]),
 ];
+/// `SAVING <name>`, in direct mode; it returns to whoever called SAVE.
+const KERNAL_SAVE_MESSAGE_ROUTINE: (u16, [u8; 6]) = (0xF68F, [0xA5, 0x9D, 0x10, 0xFB, 0xA0, 0x51]);
 const ZP_VERCK: u16 = 0x93;
+/// How long a Datasette's motor takes to bring the tape up to speed, about a thirtieth of a second (VICE's figure).
+const TAPE_SPIN_UP_CYCLES: u32 = 32_000;
 const ZP_FNLEN: u16 = 0xB7;
 const ZP_SA: u16 = 0xB9;
 const ZP_FA: u16 = 0xBA;
@@ -122,6 +126,10 @@ const KERNAL_ERROR_MISSING_FILE_NAME: u8 = 8;
 /// KERNALs (checked by hand against the ROM images).
 const KERNAL_SAVE_ENTRY: u16 = 0xF5DD;
 const KERNAL_SAVE_ENTRY_FIRST_BYTES: [u8; 2] = [0x86, 0xAE];
+
+/// What the video hardware puts the picture together from, each part of which a debugger can hide.
+#[cfg(feature = "debug")]
+pub const LAYERS: [&str; 3] = ["graphics", "sprites", "border"];
 
 /// Real C64 PLA/6510-port memory banking. `$A000`-`$BFFF` (BASIC),
 /// `$D000`-`$DFFF` (I/O vs. character ROM vs. RAM), and `$E000`-`$FFFF`
@@ -205,11 +213,17 @@ pub struct C64Bus {
     /// (for the fast LOAD trap) and the "tape position" after the last one
     /// loaded.
     pub(crate) tape_files: Vec<c64_tape::rom_format::RomFile>,
+    /// The pulse after each of `tape_files`, where a real LOAD of it leaves the tape (a turbo loader's own blocks come
+    /// next), and the player as it is with the tape rewound.
+    tape_ends: Vec<usize>,
+    tape_rewound: Option<c64_tape::TapePosition>,
+    /// Cycles until a motor just switched on has the tape up to speed.
+    pub(crate) tape_spin_up: u32,
     pub(crate) tape_cursor: usize,
     /// Whether KERNAL LOAD/SAVE from/to the cassette is served instantly
     /// (default) instead of through the real-time pulse path.
     pub(crate) fast_tape: bool,
-    pub(crate) tape_recorder: Option<crate::tape_recorder::TapeRecorder>,
+    pub(crate) tape_recorder: Option<tape_recorder::TapeRecorder>,
     /// The Datasette's RECORD button: pressing it (`arm_tape_recorder`)
     /// makes SENSE read low so the KERNAL's real-time SAVE starts at once.
     pub(crate) record_pressed: bool,
@@ -232,8 +246,8 @@ pub struct C64Bus {
     pub(crate) acia: Option<(acia6551::Acia, u8)>,
     /// An RR-Net / TFE ethernet cartridge.
     pub(crate) rrnet: Option<crate::rrnet::RrNet>,
-    /// A text printer on the serial bus (device 4/5), when the trap is enabled.
-    pub(crate) printer: Option<crate::printer::Printer>,
+    /// An RS-232 interface on the user port.
+    pub(crate) user_port: Option<rs232_line::Rs232Line>,
     dma_cycles: u32,
 
     /// `vic_accuracy = cycle`: every CPU bus cycle advances the whole machine
@@ -243,6 +257,8 @@ pub struct C64Bus {
     /// True only while `mos6502::Cpu::step` runs, so the debugger's, the
     /// traps' and the REU's own `read`/`write` calls never tick the clock.
     in_cpu: bool,
+    /// The address of the CPU's bus access (cycle mode).
+    cpu_address: u16,
     /// What the interrupt inputs were at the start of the last CPU cycles, the latest in bit 0 (cycle mode). The 6510 polls
     /// them in the second to last cycle of an instruction, so a request that comes in the last one waits for the next.
     pub(crate) irq_seen: u8,
@@ -278,6 +294,9 @@ pub struct C64Bus {
     /// uniform-sector 1581) behind the identical CBM DOS directory/file
     /// chain format, see `AttachedDisk`'s own doc comment.
     pub(crate) disk: Option<AttachedDisk>,
+    /// The drive's side of the serial bus for that image: channels, commands
+    /// and the error channel (`C64::try_serial_trap`).
+    pub(crate) drive: virtual_drive::VirtualDrive,
     /// Set when the SAVE trap changed the attached image; cleared by
     /// `C64::mark_disk_saved`/`take_modified_disk_image` and by attaching a
     /// new image. Not part of save states (the image itself is external).
@@ -296,6 +315,17 @@ pub(crate) enum AttachedDisk {
     D64(d64::D64),
     D71(d71::D71),
     D81(d81::D81),
+}
+
+/// Runs `$body` with `$image` bound to whichever image is attached.
+macro_rules! with_image {
+    ($disk:expr, $image:ident => $body:expr) => {
+        match $disk {
+            AttachedDisk::D64($image) => $body,
+            AttachedDisk::D71($image) => $body,
+            AttachedDisk::D81($image) => $body,
+        }
+    };
 }
 
 /// Finds a program by real CBM DOS filename-matching rules and returns its
@@ -460,9 +490,12 @@ impl C64Bus {
             iec_data_in: true,
             tape: None,
             tape_files: Vec::new(),
+            tape_ends: Vec::new(),
+            tape_rewound: None,
+            tape_spin_up: 0,
             tape_cursor: 0,
             fast_tape: true,
-            tape_recorder: Some(crate::tape_recorder::TapeRecorder::new()),
+            tape_recorder: Some(tape_recorder::TapeRecorder::new()),
             record_pressed: false,
             stamp: 0,
             cartridge: None,
@@ -470,10 +503,11 @@ impl C64Bus {
             georam: None,
             acia: None,
             rrnet: None,
-            printer: None,
+            user_port: None,
             dma_cycles: 0,
             cycle_mode: false,
             in_cpu: false,
+            cpu_address: 0,
             irq_seen: 0,
             nmi_seen: 0,
             pending_nmi: false,
@@ -481,6 +515,7 @@ impl C64Bus {
             step_cycles: 0,
             stalled_cycles: 0,
             disk: None,
+            drive: virtual_drive::VirtualDrive::default(),
             disk_modified: false,
         };
         // Seeds CIA1's own FLAG-pin edge-tracking to the same idle-high
@@ -587,6 +622,9 @@ impl C64Bus {
         }
         if let Some(tape) = &mut self.tape {
             if motor_on {
+                if !tape.playback_state().playing {
+                    self.tape_spin_up = TAPE_SPIN_UP_CYCLES;
+                }
                 tape.play();
             } else {
                 tape.pause();
@@ -598,8 +636,11 @@ impl C64Bus {
     /// -- see `crate::C64::load_tape`.
     pub(crate) fn attach_tape(&mut self, tape: c64_tape::Tape) {
         self.tape_files = c64_tape::rom_format::decode_files(&tape);
+        self.tape_ends = crate::tape_position::file_ends(tape.pulses(), self.tape_files.len());
         self.tape_cursor = 0;
-        self.tape = Some(c64_tape::TapePlayer::new(tape));
+        let player = c64_tape::TapePlayer::new(tape);
+        self.tape_rewound = Some(player.dump_state());
+        self.tape = Some(player);
         self.apply_tape_motor();
     }
 
@@ -627,6 +668,25 @@ impl C64Bus {
             .chain(0..self.tape_cursor.min(count))
             .find(|&i| matches(&self.tape_files[i]))?;
         self.tape_cursor = found + 1;
+        if let (Some(tape), Some(&end), Some(start)) = (
+            &mut self.tape,
+            self.tape_ends.get(found),
+            &self.tape_rewound,
+        ) {
+            let now = tape.playback_state();
+            if now.position > end {
+                tape.restore_state(*start);
+            }
+            tape.set_speed_multiplier(1);
+            tape.play();
+            while tape.playback_state().position < end && !tape.finished() {
+                tape.tick(64);
+            }
+            tape.set_speed_multiplier(now.speed_multiplier);
+            if !now.playing {
+                tape.pause();
+            }
+        }
         let file = &self.tape_files[found];
         Some((file.start, file.data.clone()))
     }
@@ -642,6 +702,7 @@ impl C64Bus {
     pub(crate) fn attach_disk(&mut self, disk: AttachedDisk) {
         self.disk = Some(disk);
         self.disk_modified = false;
+        self.drive.disk_changed();
     }
 
     /// Advances the currently loaded tape's playback by `cycles` real CPU
@@ -653,7 +714,9 @@ impl C64Bus {
     /// comparison.
     pub(crate) fn tick_tape(&mut self, cycles: u32) {
         let Some(tape) = &mut self.tape else { return };
-        let transitions = tape.tick(cycles);
+        let waited = self.tape_spin_up.min(cycles);
+        self.tape_spin_up -= waited;
+        let transitions = tape.tick(cycles - waited);
         // Every `.tap` pulse ends in one falling edge on the READ line (the
         // time between falling edges is exactly what a pulse length is), so
         // each completed pulse is a low blip on FLAG. Toggling the level per
@@ -665,12 +728,37 @@ impl C64Bus {
         }
     }
 
+    /// The RS-232 interface on the user port: TXD is PA2, RXD is both PB0 and CIA2's FLAG input.
+    fn tick_user_port(&mut self, cycles: u32) {
+        if let Some(line) = &mut self.user_port {
+            let txd = self.cia2.effective_port_a() & 0x04 != 0;
+            let rts = (self.cia2.port_b | !self.cia2.ddr_b) & rs232_line::RTS != 0;
+            let level = line.step(cycles, txd, rts);
+            self.cia2.set_flag(level);
+        }
+    }
+
+    /// CIA2's port B with the user port's lines on its inputs.
+    fn user_port_b(&self, value: u8) -> u8 {
+        match &self.user_port {
+            Some(line) => value & self.cia2.ddr_b | line.port_b() & !self.cia2.ddr_b,
+            None => value,
+        }
+    }
+
     /// Feeds CIA2's interrupt level to the NMI edge detector; `true` on the
     /// transition from released to asserted.
     fn cia2_nmi_edge(&mut self, level: bool) -> bool {
+        let level = level || self.cartridge.as_ref().is_some_and(|c| c.nmi_held());
         let edge = level && !self.cia2_nmi_active;
         self.cia2_nmi_active = level;
         edge
+    }
+
+    /// Takes the NMI line as it is now, without an edge.
+    pub(crate) fn sync_nmi_line(&mut self) {
+        let level = self.cia2.interrupt_asserted();
+        self.cia2_nmi_edge(level);
     }
 
     /// The level on the CPU's interrupt input: the VIC-II's and CIA1's outputs, wired together.
@@ -694,24 +782,16 @@ impl C64Bus {
     /// the interrupt lines is kept in `irq_seen`/`nmi_seen`.
     fn tick_cycle(&mut self) {
         let base = self.vic_bank_base();
-        let result = {
+        {
             let view = VicView {
                 ram: &self.ram[base..base + 0x4000],
                 base,
                 char_rom: &self.char_rom,
                 color_ram: &self.color_ram,
                 ultimax: self.cartridge.as_ref().filter(|c| c.vic_ultimax()),
+                cpu_data: self.ram[usize::from(self.cpu_address)],
             };
-            self.vic.cycle(&view)
-        };
-        // Sprite collisions stay a per-line scan (see `advance_peripherals`).
-        if let Some(line) = result.entered_line {
-            let ultimax_copy = self.vic_ultimax_copy();
-            let window = ultimax_copy
-                .as_deref()
-                .unwrap_or(&self.ram[base..base + 0x4000]);
-            self.vic
-                .scan_sprite_collisions(line, window, &self.char_rom, &self.color_ram);
+            self.vic.cycle(&view);
         }
         self.tick_tape(1);
         self.stamp += 1;
@@ -724,6 +804,7 @@ impl C64Bus {
             cartridge.tick(1);
         }
         self.cia1.tick(1);
+        self.tick_user_port(1);
         let cia2_level = self.cia2.tick(1);
         if self.cia2_nmi_edge(cia2_level) {
             self.pending_nmi = true;
@@ -751,19 +832,35 @@ impl C64Bus {
         }
     }
 
-    /// Runs the REU's programmed transfer against this bus and books the
-    /// cycles it took for `C64::step` to charge.
+    /// The clock cycle of one REU access (cycle mode): the VIC-II's BA holds it. The write of a fetch and the read of a
+    /// swap (`late`) still happen in its first low cycle.
+    fn dma_cycle(&mut self, late: bool) {
+        if self.cycle_mode {
+            let held = self.vic.ba_low();
+            self.tick_cycle();
+            if late && !held {
+                return;
+            }
+            while self.vic.ba_low() {
+                self.tick_cycle();
+            }
+        }
+    }
+
+    /// Runs the REU's programmed transfer against this bus. In cycle mode the machine runs along with it; in line mode the
+    /// cycles it took are booked for `C64::step` to charge.
     fn run_reu(&mut self) {
         let Some(mut reu) = self.reu.take() else {
             return;
         };
-        // The REU moves bytes through `read`/`write`; those are not CPU
-        // cycles (the DMA time is charged separately below).
+        // The REU moves bytes through `read`/`write`; those are not CPU cycles.
         let was_cpu = std::mem::replace(&mut self.in_cpu, false);
         let cycles = reu.run(self);
         self.in_cpu = was_cpu;
         self.reu = Some(reu);
-        self.dma_cycles = self.dma_cycles.saturating_add(cycles);
+        if !self.cycle_mode {
+            self.dma_cycles = self.dma_cycles.saturating_add(cycles);
+        }
     }
 
     /// Does `addr` fall in the I/O window of the fitted serial cartridge?
@@ -781,9 +878,14 @@ impl C64Bus {
 
     /// Does `addr` fall in the I/O window of the fitted ethernet cartridge?
     fn rrnet_hit(&self, addr: u16) -> bool {
-        self.rrnet
-            .as_ref()
-            .is_some_and(|r| (addr >> 8) as u8 == r.page && (addr & 0xFF) < 0x10)
+        let Some(rrnet) = &self.rrnet else {
+            return false;
+        };
+        match self.cartridge.as_ref().map(|c| c.clockport()) {
+            // On the clockport of a Retro Replay, whose own registers are at $DE00/$DE01.
+            Some(port) => port == Some(true) && (0xDE02..0xDE10).contains(&addr),
+            None => (addr >> 8) as u8 == rrnet.page && (addr & 0xFF) < 0x10,
+        }
     }
 
     /// True while something occupies the expansion port.
@@ -929,11 +1031,14 @@ impl C64Bus {
             0xDC00..=0xDCFF => self.cia1.read((addr & 0x0F) as u8),
             0xDD00..=0xDDFF if (addr & 0x0F) == 0 => self.cia2_port_a_read(),
             0xDD00..=0xDDFF => {
-                let value = self.cia2.read((addr & 0x0F) as u8);
+                let mut value = self.cia2.read((addr & 0x0F) as u8);
+                if addr & 0x0F == 1 {
+                    value = self.user_port_b(value);
+                }
                 // Reading the ICR releases the line at once; a source that
                 // asserts it again before the next step ends is a new edge.
                 if (addr & 0x0F) == 0x0D {
-                    self.cia2_nmi_active = self.cia2.interrupt_asserted();
+                    self.sync_nmi_line();
                 }
                 value
             }
@@ -980,6 +1085,7 @@ impl C64Bus {
             0xDC00..=0xDCFF if (addr & 0x0F) == 0 => self.joystick_port_a(),
             0xDC00..=0xDCFF => self.cia1.peek((addr & 0x0F) as u8),
             0xDD00..=0xDDFF if (addr & 0x0F) == 0 => self.cia2_port_a_read(),
+            0xDD00..=0xDDFF if (addr & 0x0F) == 1 => self.user_port_b(self.cia2.peek(1)),
             0xDD00..=0xDDFF => self.cia2.peek((addr & 0x0F) as u8),
             0xDE00..=0xDFFF if self.acia_hit(addr) => self
                 .acia
@@ -1114,12 +1220,21 @@ impl Bus for C64Bus {
         if write {
             self.write(addr, value);
         } else if self.in_cpu {
-            self.cpu_cycle(false);
+            // A read whose value nobody wants still clears a CIA's interrupt flags or switches a cartridge.
+            if addr >= 0x8000 {
+                self.read(addr);
+            } else {
+                self.cpu_address = addr;
+                self.cpu_cycle(false);
+            }
         }
     }
 
     fn read(&mut self, addr: u16) -> u8 {
+        #[cfg(feature = "debug")]
+        write_log::reads::note(addr.into(), 1, 0xFFFF);
         if self.in_cpu {
+            self.cpu_address = addr;
             self.cpu_cycle(false);
         }
         match addr {
@@ -1164,6 +1279,7 @@ impl Bus for C64Bus {
 
     fn write(&mut self, addr: u16, val: u8) {
         if self.in_cpu {
+            self.cpu_address = addr;
             self.cpu_cycle(true);
         }
         match addr {
@@ -1223,6 +1339,7 @@ struct VicView<'a> {
     char_rom: &'a [u8],
     color_ram: &'a [u8],
     ultimax: Option<&'a crate::cartridge::Cartridge>,
+    cpu_data: u8,
 }
 
 impl vic_ii::VicMemory for VicView<'_> {
@@ -1240,14 +1357,20 @@ impl vic_ii::VicMemory for VicView<'_> {
     fn color_ram(&self, index: u16) -> u8 {
         self.color_ram[usize::from(index) % self.color_ram.len()]
     }
+
+    fn cpu_data(&self) -> u8 {
+        self.cpu_data
+    }
 }
 
 impl crate::reu::DmaBus for C64Bus {
-    fn dma_read(&mut self, addr: u16) -> u8 {
+    fn dma_read(&mut self, addr: u16, swap: bool) -> u8 {
+        self.dma_cycle(swap);
         self.read(addr)
     }
 
-    fn dma_write(&mut self, addr: u16, value: u8) {
+    fn dma_write(&mut self, addr: u16, value: u8, swap: bool) {
+        self.dma_cycle(!swap);
         self.write(addr, value);
     }
 }
@@ -1289,6 +1412,12 @@ pub struct C64 {
 pub type ChipDump = (&'static str, Vec<(&'static str, u64)>, Vec<u8>);
 
 impl C64 {
+    /// Keeps these layers out of the picture, a bit each in the order of `LAYERS`; the program does not notice.
+    #[cfg(feature = "debug")]
+    pub fn hide_layers(&mut self, hidden: u32) {
+        self.bus.vic.hidden_layers = hidden;
+    }
+
     #[cfg(feature = "debug")]
     pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
         &mut self.bus.write_log
@@ -1406,11 +1535,20 @@ impl C64 {
         ))
     }
 
+    /// The CPU takes an NMI before its next instruction.
+    fn request_nmi(&mut self) {
+        if let Some(cartridge) = &mut self.bus.cartridge {
+            cartridge.nmi_taken();
+        }
+        self.cpu.request_nmi();
+    }
+
     /// The RESTORE key. It is not in the keyboard matrix: a press makes one short low pulse on the NMI line, which CIA2
-    /// shares. So holding the key gives one interrupt, and none at all comes while CIA2 already holds the line low.
+    /// and the cartridge share. So holding the key gives one interrupt, and none at all comes while one of them holds the
+    /// line low.
     pub fn restore_key(&mut self, pressed: bool) {
         if pressed && !self.restore_held && !self.bus.cia2_nmi_active {
-            self.cpu.request_nmi();
+            self.request_nmi();
         }
         self.restore_held = pressed;
     }
@@ -1521,16 +1659,17 @@ impl C64 {
         self.bus.reu = None;
         self.bus.georam = None;
         self.bus.acia = None;
-        self.bus.rrnet = None;
+        // A Retro Replay has a clockport, where the RR-Net sits.
+        if cartridge.clockport().is_none() {
+            self.bus.rrnet = None;
+        }
         self.bus.cartridge = Some(cartridge);
         self.reset();
     }
 
     /// Parses a `.crt` image and plugs it in -- see `load_cartridge`.
     pub fn load_cartridge_crt(&mut self, bytes: &[u8]) -> Result<(), String> {
-        let crt = c64_cartridge::parse(bytes).map_err(|e| format!("invalid .crt: {e}"))?;
-        let cartridge = crate::cartridge::Cartridge::from_crt(&crt)?;
-        self.load_cartridge(cartridge);
+        self.load_cartridge(crate::cartridge::Cartridge::parse(bytes)?);
         Ok(())
     }
 
@@ -1602,9 +1741,10 @@ impl C64 {
         // register-storage stub until this pass (never ticked at all), so
         // its timers/TOD/serial register never actually ran; this is the
         // real fix, not just documentation.
+        self.bus.tick_user_port(total_cycles);
         let cia2_level = self.bus.cia2.tick(total_cycles as u8);
         if self.bus.cia2_nmi_edge(cia2_level) {
-            self.cpu.request_nmi();
+            self.request_nmi();
         }
 
         self.bus.sid.tick(total_cycles);
@@ -1659,7 +1799,7 @@ impl C64 {
     fn step_line_mode(&mut self) -> u32 {
         let cpu_cycles = if self.try_fast_kernal_load_trap()
             || self.try_fast_kernal_save_trap()
-            || self.try_printer_trap()
+            || self.try_serial_trap()
         {
             // Near-zero: the entire point is collapsing what would be a
             // real IEC-bus byte-by-byte transfer into effectively nothing,
@@ -1691,7 +1831,7 @@ impl C64 {
         let (mut irq, mut nmi) = (false, false);
         if self.try_fast_kernal_load_trap()
             || self.try_fast_kernal_save_trap()
-            || self.try_printer_trap()
+            || self.try_serial_trap()
         {
             // A trap replaces a whole serial transfer by about six cycles.
             for _ in 0..6 {
@@ -1710,17 +1850,12 @@ impl C64 {
             irq |= self.bus.irq_seen & poll != 0;
             nmi |= self.bus.nmi_seen & poll != 0;
         }
-        // An REU transfer holds the CPU off the bus while the rest runs.
-        let dma = std::mem::take(&mut self.bus.dma_cycles);
-        for _ in 0..dma {
-            self.bus.tick_cycle();
-        }
         if irq {
             self.cpu.request_irq();
         }
         if nmi {
             self.bus.pending_nmi = false;
-            self.cpu.request_nmi();
+            self.request_nmi();
         }
         let cycles = self.bus.step_cycles;
         self.accumulate_audio(cycles);
@@ -1784,6 +1919,9 @@ impl C64 {
 
     /// Bytes the program has transmitted through the serial cartridge.
     pub fn serial_take_tx(&mut self) -> Vec<u8> {
+        if let Some(line) = &mut self.bus.user_port {
+            return line.take_sent();
+        }
         self.bus
             .acia
             .as_mut()
@@ -1792,19 +1930,26 @@ impl C64 {
 
     /// A byte arriving on the serial line.
     pub fn serial_push_rx(&mut self, byte: u8) {
-        if let Some((a, _)) = &mut self.bus.acia {
+        if let Some(line) = &mut self.bus.user_port {
+            line.push(byte);
+        } else if let Some((a, _)) = &mut self.bus.acia {
             a.push_rx(byte);
         }
     }
 
     /// Bytes still queued for the ACIA to receive.
     pub fn serial_rx_backlog(&self) -> usize {
+        if let Some(line) = &self.bus.user_port {
+            return line.backlog();
+        }
         self.bus.acia.as_ref().map_or(0, |(a, _)| a.rx_backlog())
     }
 
     /// Whether a peer is connected (the modem's DCD/DSR lines).
     pub fn serial_set_carrier(&mut self, present: bool) {
-        if let Some((a, _)) = &mut self.bus.acia {
+        if let Some(line) = &mut self.bus.user_port {
+            line.set_carrier(present);
+        } else if let Some((a, _)) = &mut self.bus.acia {
             a.set_carrier(present);
         }
     }
@@ -1812,6 +1957,25 @@ impl C64 {
     /// Fits an RR-Net ethernet cartridge (CS8900A) at `$DE00`/`$DF00`. With
     /// `loopback` every frame the program sends is received back; without it
     /// frames go nowhere.
+    /// Lets a peer hold back what it sends while the program's RTS is off (the serial cartridge).
+    pub fn set_serial_rts_flow(&mut self, on: bool) {
+        if let Some((a, _)) = &mut self.bus.acia {
+            a.set_rts_flow(on);
+        }
+    }
+
+    /// The oldest frame the RR-Net's program has sent, for a real network (not with loopback).
+    pub fn rrnet_take_frame(&mut self) -> Option<Vec<u8>> {
+        self.bus.rrnet.as_mut()?.outgoing.pop_front()
+    }
+
+    /// A frame from the network.
+    pub fn rrnet_push_frame(&mut self, frame: Vec<u8>) {
+        if let Some(rrnet) = &mut self.bus.rrnet {
+            rrnet.receive(frame);
+        }
+    }
+
     pub fn attach_rrnet(&mut self, page: u8, loopback: bool) -> Result<(), String> {
         if self.bus.expansion_taken() {
             return Err("the expansion port is already taken; an RR-Net needs it".to_string());
@@ -1828,22 +1992,16 @@ impl C64 {
         self.bus.rrnet.as_ref().map_or(0, |r| r.sent)
     }
 
-    /// Turns the serial-bus text printer (device 4/5) on or off.
-    pub fn set_printer(&mut self, enabled: bool) {
-        if enabled {
-            self.bus.printer.get_or_insert_with(Default::default);
-        } else {
-            self.bus.printer = None;
-        }
+    /// The 4K character ROM (a printer without its own ROM draws with it).
+    pub fn char_rom(&self) -> &[u8] {
+        &self.bus.char_rom
     }
 
-    /// What the printer has printed, as ASCII text; `None` if nothing was.
-    pub fn printer_text(&self) -> Option<String> {
-        self.bus
-            .printer
-            .as_ref()
-            .filter(|p| !p.is_empty())
-            .map(crate::printer::Printer::text)
+    /// Fits an RS-232 interface to the user port, its line running at `baud`. Bytes go through [`C64::serial_take_tx`] and
+    /// [`C64::serial_push_rx`] as with a serial cartridge. With `rts_flow` the far end waits while the program's RTS is off.
+    pub fn attach_user_port_serial(&mut self, baud: u32, rts_flow: bool) {
+        self.bus.user_port = Some(rs232_line::Rs232Line::new(baud, self.clock_hz(), rts_flow));
+        self.bus.cia2.set_flag(true);
     }
 
     pub fn reu_kilobytes(&self) -> Option<usize> {
@@ -1858,7 +2016,11 @@ impl C64 {
             return false;
         };
         if cart.freeze() {
-            self.cpu.request_nmi();
+            let pulse = cart.take_nmi() && !self.bus.cia2_nmi_active;
+            let level = self.bus.cia2.interrupt_asserted();
+            if self.bus.cia2_nmi_edge(level) || pulse {
+                self.request_nmi();
+            }
             true
         } else {
             false
@@ -1871,6 +2033,16 @@ impl C64 {
             .cartridge
             .as_ref()
             .is_some_and(crate::cartridge::Cartridge::has_freezer)
+    }
+
+    /// The Retro Replay's flash and bank jumpers (nothing on any other cartridge). Resets, as the board needs it to notice.
+    pub fn set_rr_jumpers(&mut self, flash: bool, bank: bool) {
+        if let Some(cart) = &mut self.bus.cartridge
+            && cart.clockport().is_some()
+        {
+            cart.set_rr_jumpers(flash, bank);
+            self.reset();
+        }
     }
 
     /// Moves an attached Expert cartridge's 3-way switch (0 off, 1 prg, 2 on)
@@ -2002,11 +2174,8 @@ impl C64 {
     ///
     /// Only real LOAD (`A == 0` on entry, the `VERCK` flag `$F49E`'s own
     /// first instructions haven't stored into zero page yet) is trapped --
-    /// VERIFY (`A == 1`) falls through to real (non-functional, since no
-    /// disk drive really exists to answer it either way) KERNAL execution,
-    /// an explicit, documented scope cut rather than hand-modeling LOAD's
-    /// own internal VERIFY-mismatch signaling path, which this trap never
-    /// needed to understand to implement LOAD correctly.
+    /// VERIFY (`A == 1`) runs the KERNAL's own code, which reads the file
+    /// through `try_serial_trap`, and so does `LOAD"$"`.
     ///
     /// On success: writes the file's own payload bytes (its first 2 bytes
     /// are always a real embedded load-address header, exactly like
@@ -2054,9 +2223,14 @@ impl C64 {
             .map(|i| self.bus.read(fnadr.wrapping_add(i)))
             .collect();
 
+        if on_disk && name.first() == Some(&b'$') {
+            return false; // the KERNAL reads the directory through `try_serial_trap`
+        }
         let found = if on_disk {
             let disk = self.bus.disk.as_ref().expect("checked Some above");
-            disk.find_program_bytes(&name)
+            let found = disk.find_program_bytes(&name);
+            self.bus.drive.report_load(found.is_some().then_some(&name));
+            found
         } else {
             self.bus.next_tape_program(&name)
         };
@@ -2133,61 +2307,63 @@ impl C64 {
     /// see: an empty name is its own error (`8`, carry set); a drive-side
     /// failure (file exists, disk full, name over 16 characters) returns
     /// success with the image untouched, exactly as real hardware does -- the
-    /// drive's error channel (`63`/`72`/`33`) is not modelled, so such a
-    /// failed save is silent. `.d71`/`.d81` fall through to the real KERNAL
-    /// (no writable BAM decode yet), as does a tape device.
-    /// Serial-bus printer: the KERNAL's `LISTEN`/`SECOND`/`CIOUT`/`UNLSN` jump
-    /// table entries, answered for device 4/5 when a printer is switched on,
-    /// so `OPEN`/`PRINT#`/`CLOSE` to the printer succeed without an IEC
-    /// device (see `crate::printer`). Anything else falls through.
-    fn try_printer_trap(&mut self) -> bool {
-        // The routines the jump table's JMPs and the KERNAL's own OPEN/CHKOUT
-        // code both reach, with their first two opcode bytes (identical on
-        // every committed KERNAL).
+    /// drive's error channel then says why (`63`, `72`, `33`).
+    /// The KERNAL's serial bus routines, answered by a virtual drive while a
+    /// disk image is attached (devices 8 and up). Everything the KERNAL builds
+    /// on them works unchanged: `OPEN`, `GET#`, `PRINT#`, `VERIFY`,
+    /// `LOAD"$",8`, the error channel.
+    fn try_serial_trap(&mut self) -> bool {
+        const TALK: u16 = 0xED09; // ORA #$40
         const LISTEN: u16 = 0xED0C; // ORA #$20
         const SECOND: u16 = 0xEDB9; // STA $95
+        const TKSA: u16 = 0xEDC7; // STA $95
         const CIOUT: u16 = 0xEDDD; // BIT $94
+        const UNTLK: u16 = 0xEDEF; // SEI, JSR
         const UNLSN: u16 = 0xEDFE; // LDA #$3F
-        if self.bus.printer.is_none() {
+        const ACPTR: u16 = 0xEE13; // SEI, LDA #0
+        if self.bus.disk.is_none() {
             return false;
         }
         let pc = self.cpu.pc;
         let expected: [u8; 2] = match pc {
+            TALK => [0x09, 0x40],
             LISTEN => [0x09, 0x20],
-            SECOND => [0x85, 0x95],
+            SECOND | TKSA => [0x85, 0x95],
             CIOUT => [0x24, 0x94],
+            UNTLK => [0x78, 0x20],
             UNLSN => [0xA9, 0x3F],
+            ACPTR => [0x78, 0xA9],
             _ => return false,
         };
         if [self.bus.read(pc), self.bus.read(pc + 1)] != expected {
             return false;
         }
         let a = self.cpu.a;
-        let listening = self.bus.printer.as_ref().is_some_and(|p| p.listening());
+        let bus = &mut self.bus;
+        let (Some(disk), drive) = (bus.disk.as_mut(), &mut bus.drive) else {
+            return false;
+        };
+        let mut changed = false;
+        let mut status = 0;
         match pc {
-            LISTEN if matches!(a & 0x1F, 4 | 5) => {
-                if let Some(p) = &mut self.bus.printer {
-                    p.listen();
-                }
+            TALK if (8..31).contains(&(a & 0x1F)) => drive.talk(),
+            LISTEN if (8..31).contains(&(a & 0x1F)) => drive.listen(),
+            SECOND if drive.is_listening() => {
+                changed = with_image!(disk, image => drive.second(image, a));
             }
-            SECOND if listening => {
-                if let Some(p) = &mut self.bus.printer {
-                    p.set_secondary(a);
-                }
+            CIOUT if drive.is_listening() => drive.receive(a),
+            UNLSN if drive.is_listening() => {
+                changed = with_image!(disk, image => drive.unlisten(image));
             }
-            CIOUT if listening => {
-                if let Some(p) = &mut self.bus.printer {
-                    p.push(a);
-                }
-            }
-            UNLSN if listening => {
-                if let Some(p) = &mut self.bus.printer {
-                    p.unlisten();
-                }
-            }
+            TKSA if drive.is_talking() => drive.talk_second(a),
+            UNTLK if drive.is_talking() => drive.untalk(),
+            ACPTR if drive.is_talking() => (self.cpu.a, status) = drive.send(),
             _ => return false,
         }
-        self.bus.write(ZP_STATUS, 0);
+        bus.disk_modified |= changed;
+        // The KERNAL clears the status itself before a file operation; these routines only add to it.
+        let status = self.bus.read(ZP_STATUS) | status;
+        self.bus.write(ZP_STATUS, status);
         self.cpu.p &= !0x01;
         self.simulate_rts();
         true
@@ -2262,13 +2438,24 @@ impl C64 {
                 .disk
                 .as_mut()
                 .and_then(|disk| disk.save_program(&name, &data, replace));
-            if matches!(saved, Some(Ok(()))) {
-                self.bus.disk_modified = true;
+            if let Some(result) = saved {
+                self.bus.disk_modified |= result.is_ok();
+                self.bus.drive.report_save(result);
             }
         }
         self.bus.write(ZP_STATUS, 0);
         self.cpu.p &= !0x01;
-        self.simulate_rts();
+        let (message, code) = KERNAL_SAVE_MESSAGE_ROUTINE;
+        if (0..)
+            .zip(code)
+            .all(|(i, b)| self.bus.read(message + i) == b)
+        {
+            // Through LOAD's exit, which clears the carry the message printer leaves set.
+            self.push_return_address(KERNAL_LOAD_MESSAGE_ROUTINES[2].0);
+            self.cpu.pc = message;
+        } else {
+            self.simulate_rts();
+        }
         true
     }
 
@@ -2323,6 +2510,21 @@ impl C64 {
     }
 }
 
+impl rs232_line::net::Endpoint for C64 {
+    fn set_carrier(&mut self, present: bool) {
+        self.serial_set_carrier(present);
+    }
+    fn take_sent(&mut self) -> Vec<u8> {
+        self.serial_take_tx()
+    }
+    fn push(&mut self, byte: u8) {
+        self.serial_push_rx(byte);
+    }
+    fn backlog(&self) -> usize {
+        self.serial_rx_backlog()
+    }
+}
+
 impl Machine for C64 {
     fn clock_hz(&self) -> u64 {
         if self.bus.vic.is_ntsc() {
@@ -2365,14 +2567,6 @@ impl Machine for C64 {
         }
         if let Some(rrnet) = &mut self.bus.rrnet {
             rrnet.pump();
-        }
-        if self
-            .bus
-            .cartridge
-            .as_mut()
-            .is_some_and(crate::cartridge::Cartridge::take_nmi)
-        {
-            self.cpu.request_nmi();
         }
         total
     }
@@ -2457,9 +2651,6 @@ impl Machine for C64 {
         }
         if let Some(rrnet) = &mut self.bus.rrnet {
             rrnet.chip.reset();
-        }
-        if let Some(printer) = &mut self.bus.printer {
-            printer.unlisten();
         }
         self.cpu.reset(&mut self.bus);
     }
@@ -3591,7 +3782,7 @@ mod tests {
         c64.bus.write(0xDC0D, 0x80 | 0x10); // enable CIA1's FLAG interrupt
 
         let mut landed = None;
-        for _ in 0..40 {
+        for _ in 0..TAPE_SPIN_UP_CYCLES / 2 + 40 {
             c64.step();
             if !matches!(c64.pc(), 0x0300..=0x0303) {
                 landed = Some(c64.pc());
@@ -4156,7 +4347,7 @@ mod tests {
 
         assert!(
             !c64.try_fast_kernal_load_trap(),
-            "VERIFY is an explicit, documented scope cut -- must fall through"
+            "VERIFY runs the KERNAL's own code over `try_serial_trap`"
         );
     }
 

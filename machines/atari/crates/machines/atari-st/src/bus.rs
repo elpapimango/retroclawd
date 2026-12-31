@@ -1287,6 +1287,10 @@ impl M68kBus for StBus {
         let result = self.read_access(addr, size, fc);
         // Instruction fetches (function codes 2 and 6) are not data accesses: a watch on code does not trip on running it.
         #[cfg(feature = "debug")]
+        if fc.0 & 3 != 2 {
+            write_log::reads::note(addr, size.bytes(), 0xFF_FFFF);
+        }
+        #[cfg(feature = "debug")]
         if !self.watch.is_empty()
             && fc.0 & 3 != 2
             && let Ok(v) = result
@@ -1304,6 +1308,7 @@ impl M68kBus for StBus {
         size: Size,
         fc: FunctionCode,
     ) -> Result<u32, BusFault> {
+        write_log::reads::note(addr, size.bytes(), 0xFF_FFFF);
         let result = self.read(addr, size, fc);
         if !self.watch.is_empty()
             && let Ok(v) = result

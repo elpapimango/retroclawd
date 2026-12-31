@@ -74,6 +74,10 @@ pub enum Scan {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Video {
+    /// The layers a debugger keeps out of the picture, a bit each in the order of the machine's `LAYERS`. The program does not notice.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub hidden_layers: u32,
     crtc: [u16; 24],
     op: u8,
     /// A fast clear asked for, waiting for the next display period, or running.
@@ -115,9 +119,23 @@ impl Default for Video {
 }
 
 impl Video {
+    /// Whether a debugger keeps this layer out of the picture.
+    #[inline]
+    fn hides(&self, layer: u32) -> bool {
+        #[cfg(feature = "debug")]
+        return self.hidden_layers >> layer & 1 != 0;
+        #[cfg(not(feature = "debug"))]
+        {
+            let _ = layer;
+            false
+        }
+    }
+
     #[must_use]
     pub fn new() -> Self {
         Self {
+            #[cfg(feature = "debug")]
+            hidden_layers: 0,
             crtc: [0; 24],
             op: 0,
             clear_waits: false,

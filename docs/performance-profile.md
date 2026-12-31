@@ -110,3 +110,20 @@ second (including start-up). "All 3" is `CARGO_PROFILE_RELEASE_OPT_LEVEL=3`.
 the table above `denise`, `agnus`, `paula`, `rc-m68k`, `cia-8520`, `vdp`, `ym2612` and the adapter crates.
 
 The A1200 as shipped ran below the 50 frames a second it needs on this PC under that load.
+
+## The thinnest machines, 2026-12-31 (issue 154)
+
+`tools/speed_test.py`, frames a second, before and after; pictures, sound and (Atari 8-bit) the frame hash are byte-identical in
+12 Atari 5200 games, 4 HuCards and 3 SNES games.
+
+| Machine | Before | After | What changed |
+|---|---|---|---|
+| Atari 8-bit, 5200 | 184 | 234 | ANTIC finds its fetch slots by shifting and once a clock, draws the wide modes a colour clock at a time; POKEY skips the timer loop between events |
+| PC Engine | 600 | 680 | the colour encoder looks colours up |
+| PC Engine CD | 490 | 535 | the same |
+| SNES | 350 | 359 | the priority list is walked once a line, not for every pixel |
+
+Slowest now: Amiga 1200 accurate 137, 32X 141, Amiga CD32 206. Their profiles are flat: on the A1200 no function has more than 6 % of
+the time (`chip_cycle`, `read`, `decode`), on the 32X the SH-2 cache lookup has 14 % and is already without branches. A profile without an
+administrator: Visual Studio's `VSDiagnostics.exe start 8 /launch:... /loadConfig:AgentConfigs\CpuUsageHigh.json`, `stop`, unzip,
+`samply import`, then `tools/profile_top.py`.

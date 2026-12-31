@@ -511,6 +511,7 @@ dependencies = [
  "serde",
  "sha1",
  "tia",
+ "write-log",
 ]
 
 [[package]]
@@ -527,6 +528,7 @@ dependencies = [
  "serde",
  "sha1",
  "tia",
+ "write-log",
 ]
 
 [[package]]
@@ -587,6 +589,7 @@ dependencies = [
  "serde",
  "sha1",
  "suzy",
+ "write-log",
 ]
 
 [[package]]
@@ -2246,6 +2249,7 @@ dependencies = [
  "rc-d64",
  "rc-d71",
  "rc-d81",
+ "rc-dsk",
  "rc-machine",
  "rc-mos6502",
  "rc-z80",
@@ -2268,7 +2272,6 @@ dependencies = [
  "rc-d64",
  "rc-d71",
  "rc-d81",
- "rc-g64",
  "rc-machine",
  "rc-mos6502",
  "rc-z80",
@@ -2285,6 +2288,7 @@ dependencies = [
  "rc-d64",
  "rc-d71",
  "rc-d81",
+ "rc-dsk",
  "rc-machine",
  "rc-mos6502",
  "serde",
@@ -2301,6 +2305,8 @@ dependencies = [
  "c1541",
  "cia6526",
  "cs8900a",
+ "drive-link",
+ "flash-040",
  "rc-c64-cartridge",
  "rc-c64-tape",
  "rc-cbm-dos",
@@ -2309,9 +2315,12 @@ dependencies = [
  "rc-d81",
  "rc-machine",
  "rc-mos6502",
+ "rs232-line",
  "serde",
  "sid",
+ "tape-recorder",
  "vic-ii",
+ "virtual-drive",
  "write-log",
 ]
 
@@ -2332,6 +2341,7 @@ dependencies = [
  "rc-g64",
  "rc-machine",
  "rc-mos6502",
+ "rs232-line",
  "serde",
  "toml 0.8.23",
 ]
@@ -2371,6 +2381,7 @@ dependencies = [
  "rc-machine",
  "rc-z80",
  "serde",
+ "write-log",
 ]
 
 [[package]]
@@ -2388,6 +2399,7 @@ dependencies = [
  "rc-machine",
  "rc-z80",
  "serde",
+ "write-log",
  "ym2151",
 ]
 
@@ -2406,7 +2418,12 @@ dependencies = [
  "rc-machine",
  "rc-z80",
  "serde",
+ "write-log",
 ]
+
+[[package]]
+name = "cbm-printer"
+version = "0.1.0"
 
 [[package]]
 name = "cc"
@@ -3055,9 +3072,11 @@ dependencies = [
  "bincode",
  "c1541",
  "c64",
+ "cbm-printer",
  "rc-d64",
  "rc-d71",
  "rc-d81",
+ "rc-dsk",
  "rc-machine",
  "serde",
 ]
@@ -3205,6 +3224,13 @@ name = "fixedbitset"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5905ec755cc8386d7928353e4d356d2be3e89e81e5ca01fe630a1ca4d08dc175"
+
+[[package]]
+name = "flash-040"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "flate2"
@@ -4091,6 +4117,7 @@ dependencies = [
  "rc-z80",
  "serde",
  "upd71059",
+ "write-log",
  "ym2151",
 ]
 
@@ -6414,6 +6441,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rs232-line"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "rustc-hash"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6900,6 +6934,7 @@ dependencies = [
  "sms-vdp",
  "sn76489",
  "write-log",
+ "ym2413",
 ]
 
 [[package]]
@@ -7165,6 +7200,10 @@ dependencies = [
  "serde",
  "slotmap",
 ]
+
+[[package]]
+name = "tape-recorder"
+version = "0.1.0"
 
 [[package]]
 name = "tempfile"
@@ -7844,13 +7883,17 @@ version = "0.1.0"
 dependencies = [
  "bincode",
  "c1541",
+ "cbm-printer",
  "drive-link",
+ "flash-040",
  "rc-c64-tape",
  "rc-d64",
  "rc-machine",
  "rc-mos6502",
+ "rs232-line",
  "serde",
  "sha1",
+ "tape-recorder",
  "via6522",
  "vic-i",
  "vic20-cartridge",
@@ -7866,6 +7909,7 @@ dependencies = [
  "build-info",
  "rc-machine",
  "rc-mos6502",
+ "rs232-line",
  "serde",
  "vic-i",
  "vic20",
@@ -7874,6 +7918,19 @@ dependencies = [
 [[package]]
 name = "vic20-cartridge"
 version = "0.1.0"
+dependencies = [
+ "rc-c64-cartridge",
+]
+
+[[package]]
+name = "virtual-drive"
+version = "0.1.0"
+dependencies = [
+ "rc-cbm-dos",
+ "rc-d64",
+ "rc-d81",
+ "serde",
+]
 
 [[package]]
 name = "virtue"
@@ -8877,6 +8934,13 @@ checksum = "ac366ea532fa8ee6a992cec9dea525b1dc284e69702f36c2ab5fbebadc81ec86"
 
 [[package]]
 name = "ym2151"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "ym2413"
 version = "0.1.0"
 dependencies = [
  "serde",

@@ -55,6 +55,13 @@ pub struct Roms {
 }
 
 impl Roms {
+    /// A national KERNAL: it has a second set of key tables, for the ASCII/DIN key, `$2A9` bytes after the first.
+    pub(crate) fn national(&self) -> bool {
+        let table = |at: usize| self.kernal.get(at..at + 8);
+        table(0x3A80) == Some(&[0x14, 0x0D, 0x1D, 0x88, 0x85, 0x86, 0x87, 0x11])
+            && table(0x3D29) == table(0x3A80)
+    }
+
     pub fn check(&self) -> Result<(), String> {
         for (name, rom, want) in [
             ("BASIC (low + high)", &self.basic, BASIC_ROM_SIZE),
@@ -88,6 +95,10 @@ enum C64Region {
 fn z80_port_high(port: u16) -> u8 {
     (port >> 8) as u8
 }
+
+/// What the video hardware puts the picture together from, each part of which a debugger can hide.
+#[cfg(feature = "debug")]
+pub const LAYERS: [&str; 3] = ["graphics", "sprites", "border"];
 
 /// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
 pub const LOG_CHIPS: [&str; 7] = ["vic", "sid", "cia1", "cia2", "color", "vdc", "mmu"];
@@ -142,12 +153,16 @@ pub struct C128Bus {
     /// low. The debugger's and the loader's own `read`/`write` calls never
     /// tick the clock.
     pub(crate) in_cpu: bool,
+    /// The address of the CPU's bus access (cycle mode).
+    cpu_address: u16,
     /// What the interrupt inputs were at the start of the last CPU cycles, the latest in bit 0 (cycle mode). The 8502 polls
     /// them in the second to last cycle of an instruction, so a request that comes in the last one waits for the next.
     pub(crate) irq_seen: u8,
     pub(crate) nmi_seen: u8,
     /// An NMI edge the CPU has not taken yet.
     pub(crate) pending_nmi: bool,
+    /// See `Roms::national`.
+    pub(crate) national: bool,
     /// Clock cycles run since the current `C128::step` began (the CPU's plus
     /// the ones it spent stalled by BA).
     pub(crate) step_cycles: u32,
@@ -179,6 +194,7 @@ impl C128Bus {
     }
 
     pub fn new(roms: Roms) -> Self {
+        let national = roms.national();
         let mut bus = Self {
             #[cfg(feature = "debug")]
             write_log: write_log::WriteLog::default(),
@@ -203,9 +219,11 @@ impl C128Bus {
             cia2_nmi_active: false,
             vdc: vdc8563::Vdc::new(true),
             in_cpu: false,
+            cpu_address: 0,
             irq_seen: 0,
             nmi_seen: 0,
             pending_nmi: false,
+            national,
             step_cycles: 0,
             stalled_cycles: 0,
         };
@@ -246,13 +264,18 @@ impl C128Bus {
     }
 
     /// The 4K of character ROM the VIC and the CPU see: the upper half in
-    /// C128 mode, the lower half (the C64 set) in C64 mode.
+    /// C128 mode, the lower half (the C64 set) in C64 mode. On a national machine the ASCII/DIN key (the CAPS LOCK line)
+    /// chooses in C128 mode: up is the lower half, the ASCII set.
     pub(crate) fn chargen_4k(&self) -> &[u8] {
-        if self.mmu.c64_mode() {
+        if self.lower_chargen() {
             &self.roms.chargen[..0x1000]
         } else {
             &self.roms.chargen[0x1000..]
         }
+    }
+
+    fn lower_chargen(&self) -> bool {
+        self.mmu.c64_mode() || self.national && !self.keyboard.caps_lock
     }
 
     // -- the VIC's view ---------------------------------------------------
@@ -309,28 +332,20 @@ impl C128Bus {
         let base = self.vic_bank_base();
         let color_bank = self.vic_color_bank();
         let shadow = self.vic_chargen_shadow();
-        let chargen: &[u8] = if self.mmu.c64_mode() {
+        let chargen: &[u8] = if self.lower_chargen() {
             &self.roms.chargen[..0x1000]
         } else {
             &self.roms.chargen[0x1000..]
         };
-        let result = {
+        {
             let view = VicView {
                 ram: &self.ram[base..base + 0x4000],
                 chargen,
                 color_ram: &self.color_ram[color_bank..color_bank + 0x400],
                 shadow,
+                cpu_data: self.ram[usize::from(self.cpu_address)],
             };
-            self.vic.cycle(&view)
-        };
-        // Sprite collisions stay a per-line scan, as on the C64.
-        if let Some(line) = result.entered_line {
-            self.vic.scan_sprite_collisions(
-                line,
-                &self.ram[base..base + 0x4000],
-                chargen,
-                &self.color_ram[color_bank..color_bank + 0x400],
-            );
+            self.vic.cycle(&view);
         }
         self.cia1.tick(1);
         let cia2_level = self.cia2.tick(1);
@@ -760,6 +775,7 @@ struct VicView<'a> {
     chargen: &'a [u8],
     color_ram: &'a [u8],
     shadow: bool,
+    cpu_data: u8,
 }
 
 impl vic_ii::VicMemory for VicView<'_> {
@@ -775,6 +791,10 @@ impl vic_ii::VicMemory for VicView<'_> {
     fn color_ram(&self, index: u16) -> u8 {
         self.color_ram[usize::from(index) % self.color_ram.len()]
     }
+
+    fn cpu_data(&self) -> u8 {
+        self.cpu_data
+    }
 }
 
 impl Bus for C128Bus {
@@ -786,12 +806,21 @@ impl Bus for C128Bus {
         if write {
             self.write(addr, value);
         } else if self.in_cpu {
-            self.cpu_cycle(false);
+            // A read whose value nobody wants still clears a CIA's interrupt flags.
+            if addr >= 0xD000 {
+                self.read(addr);
+            } else {
+                self.cpu_address = addr;
+                self.cpu_cycle(false);
+            }
         }
     }
 
     fn read(&mut self, addr: u16) -> u8 {
+        #[cfg(feature = "debug")]
+        write_log::reads::note(addr.into(), 1, 0xFFFF);
         if self.in_cpu {
+            self.cpu_address = addr;
             self.cpu_cycle(false);
         }
         if self.mmu.cpu_is_8502() {
@@ -807,6 +836,7 @@ impl Bus for C128Bus {
 
     fn write(&mut self, addr: u16, val: u8) {
         if self.in_cpu {
+            self.cpu_address = addr;
             self.cpu_cycle(true);
         }
         if self.mmu.cpu_is_8502() {

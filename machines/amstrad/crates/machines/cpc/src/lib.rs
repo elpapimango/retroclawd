@@ -1,10 +1,15 @@
 mod amx_mouse;
 mod asic;
 mod bus;
+#[cfg(feature = "debug")]
+pub use bus::LAYERS;
 pub use bus::LOG_CHIPS;
 mod crtc;
 mod gate_array;
 mod keyboard;
+mod net4cpc;
+mod peripherals;
+pub use peripherals::{MULTIFACE_ROM_SIZE, Pointer};
 mod plus_video;
 mod raster;
 mod save_state;

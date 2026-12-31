@@ -86,6 +86,9 @@ pub struct Acia {
     carrier: bool,
     tx_out: Vec<u8>,
     rx_in: VecDeque<u8>,
+    /// The peer waits while RTS is off (the transmitter control bits of the command register are 0).
+    #[serde(skip)]
+    rts_flow: bool,
 }
 
 impl Acia {
@@ -108,6 +111,7 @@ impl Acia {
             carrier: false,
             tx_out: Vec::new(),
             rx_in: VecDeque::new(),
+            rts_flow: false,
         };
         a.reset();
         a
@@ -140,6 +144,15 @@ impl Acia {
     /// The modem carrier line (DCD/DSR): `true` while a peer is connected.
     pub fn set_carrier(&mut self, present: bool) {
         self.carrier = present;
+    }
+
+    /// Whether the peer obeys RTS. Not part of a state: it is the peer's doing.
+    pub fn set_rts_flow(&mut self, on: bool) {
+        self.rts_flow = on;
+    }
+
+    pub fn rts_flow(&self) -> bool {
+        self.rts_flow
     }
 
     /// Bytes the program has transmitted since the last call.
@@ -295,6 +308,8 @@ impl Acia {
                 if self.tx_pending {
                     self.tx_pending = false;
                     self.tx_out.push(self.txdata & self.datamask);
+                    // The shift register is busy with it: the next one waits.
+                    self.tx_countdown = self.char_cycles;
                     self.status |= SR_TRANSMIT_EMPTY;
                     if self.cmd & CMD_TX_MASK == CMD_TX_WITH_IRQ {
                         fired |= !self.irq;
@@ -317,6 +332,9 @@ impl Acia {
                 }
                 left -= self.rx_countdown;
                 self.rx_countdown = self.char_cycles;
+                if self.rts_flow && self.cmd & CMD_TX_MASK == 0 {
+                    continue;
+                }
                 if let Some(byte) = self.rx_in.front().copied() {
                     if self.status & SR_RECEIVE_FULL != 0 {
                         // The program has not read the last byte yet.

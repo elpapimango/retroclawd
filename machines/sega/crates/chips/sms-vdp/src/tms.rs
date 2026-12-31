@@ -32,7 +32,9 @@ impl Vdp {
         let mut px = [backdrop; MAX_WIDTH];
         if r[1] & 0x40 != 0 {
             let text = r[1] & 0x10 != 0;
-            if text {
+            if self.hides(0) {
+                // the backdrop is there already
+            } else if text {
                 self.tms_text(y, &mut px);
             } else if r[0] & 2 != 0 {
                 self.tms_graphics2(y, &mut px);
@@ -42,7 +44,11 @@ impl Vdp {
                 self.tms_graphics1(y, &mut px);
             }
             if !text {
+                let without = px;
                 self.tms_sprites(y, &mut px);
+                if self.hides(1) {
+                    px = without;
+                }
             }
         }
         let base = y * MAX_WIDTH * 3;

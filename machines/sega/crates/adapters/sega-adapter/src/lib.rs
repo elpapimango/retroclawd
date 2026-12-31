@@ -259,7 +259,13 @@ fn machine_profile() -> MachineProfile {
                 "cheats",
                 MachineOptionKind::Text,
                 None,
-                "Cheat codes separated by commas: Game Genie codes (XXXX-YYYY, patching a word of the ROM), AAAAAA:DDDD (a ROM word patch below $400000) and FFxxxx:DD or FFxxxx:DDDD (work RAM written once a frame, as an Action Replay does). The Game Genie's own menus are not emulated",
+                "Cheat codes separated by commas: Game Genie codes (XXXX-YYYY, patching a word of the ROM), AAAAAA:DDDD (a ROM word patch below $400000) and FFxxxx:DD or FFxxxx:DDDD (work RAM written once a frame, as an Action Replay does). The cartridges themselves: option cheat_cart",
+            ),
+            option(
+                "cheat_cart",
+                MachineOptionKind::File,
+                None,
+                "The program of a Game Genie or an Action Replay (32 KB, ggenie.bin or areplay.bin): the cartridge sits in that device, whose menu comes first. The freeze hotkey flips the Action Replay's switch",
             ),
             option(
                 "lock_on_chip",
@@ -393,7 +399,7 @@ fn s32x_profile() -> MachineProfile {
     profile.options.retain(|o| {
         !matches!(
             o.key.as_str(),
-            "lock_on" | "lock_on_chip" | "rom_tmss" | "tmss" | "interlace_output"
+            "lock_on" | "lock_on_chip" | "cheat_cart" | "rom_tmss" | "tmss" | "interlace_output"
         )
     });
     for o in &mut profile.options {
@@ -631,6 +637,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         == adapter_api::ExecutionMode::Accurate;
     config.cheats = cheats;
     config.interlace_weave = weave;
+    config.cheat_cart = blob(&req.roms, "cheat_cart").map(<[u8]>::to_vec);
     config.pads = pads;
     if let Some(bytes) = blob(&req.roms, "lock_on") {
         config.lock_on = Some(
@@ -1026,6 +1033,22 @@ fn handle_debug_command(
                 .collect(),
         )),
         #[cfg(feature = "debug")]
+        DebugCommand::Layers => Ok(DebugResponse::Names(
+            record
+                .machine
+                .layers()
+                .iter()
+                .map(ToString::to_string)
+                .collect(),
+        )),
+        #[cfg(feature = "debug")]
+        DebugCommand::HideLayers { hidden } => {
+            record
+                .machine
+                .hide_layers(adapter_api::layer_bits(record.machine.layers(), &hidden)?);
+            Ok(DebugResponse::Ack)
+        }
+        #[cfg(feature = "debug")]
         DebugCommand::SetWriteLog { chips } => {
             record
                 .machine
@@ -1178,6 +1201,10 @@ fn handle_machine_command(
             record.machine.set_pc(address);
             Ok(MachineResponse::Ack)
         }
+        MachineCommand::Freeze => match record.machine.flip_cheat_switch() {
+            Some(_) => Ok(MachineResponse::Ack),
+            None => Err("no Action Replay is plugged in (option cheat_cart)".to_string()),
+        },
         MachineCommand::MouseMotion { dx, dy } => {
             record
                 .machine

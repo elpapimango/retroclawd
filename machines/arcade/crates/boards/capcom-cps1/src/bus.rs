@@ -484,7 +484,14 @@ impl Bus {
 }
 
 impl m68k::Bus for Bus {
+    #[cfg(feature = "debug")]
+    write_log::note_program_operands!();
+
     fn read(&mut self, addr: u32, size: Size, _fc: FunctionCode) -> Result<u32, BusFault> {
+        #[cfg(feature = "debug")]
+        if _fc.0 & 3 != 2 {
+            write_log::reads::note(addr, size.bytes(), 0xFF_FFFF);
+        }
         self.cycles.access();
         let word = self.word(addr);
         Ok(u32::from(match size {

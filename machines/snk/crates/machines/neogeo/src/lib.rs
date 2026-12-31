@@ -1,6 +1,5 @@
-//! The Neo Geo's 68000 bus: system ROM, cartridge program ROM, work RAM, palette RAM and backup RAM, with the first
-//! fetches of the BIOS as the goal. An address no fact in `docs/hardware-facts.md` covers stops the machine with a report
-//! instead of returning an invented value (the project rule).
+//! The Neo Geo's 68000 bus: system ROM, cartridge program ROM, work RAM, palette RAM, backup RAM and the registers. Where no
+//! chip answers, a read sees the last word on the bus and a write is lost (fact N55).
 #![forbid(unsafe_code)]
 
 pub mod protection;
@@ -11,6 +10,8 @@ pub mod system;
 pub mod video;
 
 pub use sound::Sound;
+
+use neo_set::carts::{self, Board};
 
 use m68k::{Bus as M68kBus, BusFault, FunctionCode, IackResponse, Size};
 
@@ -58,6 +59,10 @@ fn swap_words(data: &mut [u8]) {
     }
 }
 
+/// What the video hardware puts the picture together from, each part of which a debugger can hide.
+#[cfg(feature = "debug")]
+pub const LAYERS: [&str; 2] = ["sprites", "fix"];
+
 /// What the 68000 sees. The cartridge's P ROM is `p`. A save state holds all of it except the BIOS, the board kind and the
 /// debugging logs (the program ROM is kept: Metal Slug 4 writes into it).
 /// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
@@ -69,6 +74,10 @@ const LOG_YM2610: u8 = 1;
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Bus {
+    /// The layers a debugger keeps out of the picture, a bit each in the order of the machine's `LAYERS`. The program does not notice.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub hidden_layers: u32,
     #[cfg(feature = "debug")]
     #[serde(skip)]
     pub write_log: write_log::WriteLog,
@@ -93,6 +102,8 @@ pub struct Bus {
     pub dips: u8,
     /// REG_P1CNT and REG_P2CNT as read: up, down, left, right, A, B, C, D in bits 0-7, active low (fact N28).
     pub pads: [u8; 2],
+    /// The Irritating Maze's trackball: its x and y counters (fact N63).
+    pub ball: Option<[u8; 2]>,
     /// Bits held down (1 = pressed) of REG_STATUS_A (coin 1, coin 2, service) and REG_STATUS_B (start and select of both players) (fact N33).
     pub pressed_a: u8,
     pub pressed_b: u8,
@@ -127,15 +138,15 @@ pub struct Bus {
     pub p_bank: usize,
     /// Where the window at `$200000` starts in the program when a chip picked it (SMA, PVC), else the 1 MiB banks of `p_bank` (fact N53).
     pub p_window: Option<usize>,
-    /// The protection board and the PVC chip's 8 KiB of RAM (fact N53).
+    /// The protection board (fact N53).
     #[serde(skip)]
-    pub board: neo_set::carts::Board,
-    pub pvc_ram: Vec<u16>,
-    /// The cartridge's challenge and response chip, as far as seen (fact N45).
+    pub board: Board,
+    /// The PVC chip's RAM, or the cartridge's own on V-Liner and Jockey Grand Prix (facts N53, N61).
+    pub cart_ram: Vec<u16>,
+    /// The other protection chips' registers (facts N45, N53, N61).
     pub protection: protection::Protection,
-    /// A debugging aid: when set, an access no fact covers is logged in `access_log` (with the 68000's pc) and answered with `$FF` or
-    /// ignored, instead of stopping the machine.
-    pub lenient: bool,
+    /// A debugging aid: when set, an access no chip answers is logged in `access_log` (with the 68000's pc).
+    pub log_accesses: bool,
     #[serde(skip)]
     pub access_log: Vec<(u32, bool, u32, u32)>,
     pub current_pc: u32,
@@ -147,8 +158,6 @@ pub struct Bus {
     pub watchdog_last: Option<u64>,
     /// How many times the watchdog reset the machine.
     pub watchdog_resets: u64,
-    /// The first report of an access no fact covers; the machine is stopped once it is set.
-    pub stop: Option<String>,
     /// The last word a read put on the 68000's data bus: what a read of an address no chip decodes sees (fact N55).
     pub open_bus: u16,
     /// The memory card in the slot: an 8-bit card's bytes, `None` for an empty slot (fact N56).
@@ -177,6 +186,8 @@ impl Bus {
         swap_words(&mut p);
         Bus {
             #[cfg(feature = "debug")]
+            hidden_layers: 0,
+            #[cfg(feature = "debug")]
             write_log: write_log::WriteLog::default(),
             bios: bios.into(),
             console: false,
@@ -188,6 +199,7 @@ impl Bus {
             coin: [false; 4],
             dips: 0xFF,
             pads: [0xFF; 2],
+            ball: None,
             pressed_a: 0,
             pressed_b: 0,
             clock: 0,
@@ -206,11 +218,11 @@ impl Bus {
             rtc_log: Vec::new(),
             p_bank: 0,
             p_window: None,
-            board: neo_set::carts::Board::Plain,
-            pvc_ram: vec![0; 0x1000],
+            board: Board::Plain,
+            cart_ram: vec![0; 0x1000],
             irq_counts: [0; 5],
             protection: protection::Protection::default(),
-            lenient: false,
+            log_accesses: false,
             access_log: Vec::new(),
             current_pc: 0,
             lspc: Lspc::default(),
@@ -218,7 +230,6 @@ impl Bus {
             watchdog_kicks: 0,
             watchdog_last: None,
             watchdog_resets: 0,
-            stop: None,
             open_bus: 0,
             card: None,
             card_protect: false,
@@ -247,22 +258,10 @@ impl Bus {
         self.sound.reset_requested = true;
     }
 
-    fn report(&mut self, what: &str, addr: u32, size: Size, value: Option<u32>) {
-        if self.lenient {
-            if self.access_log.len() < 4000 {
-                self.access_log
-                    .push((addr, value.is_some(), value.unwrap_or(0), self.current_pc));
-            }
-            return;
-        }
-        if self.stop.is_none() {
-            let w = if size == Size::Byte { "byte" } else { "word" };
-            self.stop = Some(match value {
-                Some(v) => {
-                    format!("stop: {what} {w} ${addr:06X} = ${v:X}: no fact covers this address")
-                }
-                None => format!("stop: {what} {w} ${addr:06X}: no fact covers this address"),
-            });
+    fn log_access(&mut self, addr: u32, value: Option<u32>) {
+        if self.log_accesses && self.access_log.len() < 4000 {
+            self.access_log
+                .push((addr, value.is_some(), value.unwrap_or(0), self.current_pc));
         }
     }
 
@@ -360,43 +359,54 @@ impl Bus {
         match a {
             // the vector table: the system ROM's until the program asks for the cartridge's (fact N14)
             0x00_0000..=0x00_007F if self.latch & 2 == 0 => self.bios.get(a).copied(),
-            // the first bank of the cartridge's program; with a 2 MiB program the halves are swapped (fact N5)
+            // the first MiB of the cartridge's program; a shorter one repeats (fact N62)
             0x00_0000..=0x0F_FFFF => {
-                let at = if self.p.len() == 0x20_0000 {
-                    a + 0x10_0000
-                } else {
-                    a
+                let at = match self.p.len() {
+                    len @ 1..=0xF_FFFF => a % len,
+                    _ => a,
                 };
-                self.p.get(at).copied()
+                self.protection
+                    .overlay_byte(self.board, a)
+                    .or_else(|| self.p.get(at).copied())
             }
-            0x20_0000..=0x2F_FFFF if self.p.len() == 0x20_0000 => self.p.get(a & 0xF_FFFF).copied(),
+            // the RAM and the extra inputs of V-Liner's and Jockey Grand Prix's boards (fact N61)
+            0x20_0000..=0x20_1FFF if matches!(self.board, Board::Ram | Board::VLiner) => {
+                Some(self.cart_ram[(a & 0x1FFF) / 2].to_be_bytes()[a & 1])
+            }
+            0x28_0000 | 0x2C_0000 if self.board == Board::VLiner => {
+                Some(if a == 0x28_0000 { 0xFF } else { 0 })
+            }
+            0x28_0001 if self.board == Board::VLiner => {
+                // coins 1 and 2, and the operator's menu on the service switch
+                Some(!(self.pressed_a & 3 | (self.pressed_a & 4) << 2))
+            }
+            0x2C_0001 if self.board == Board::VLiner => Some(0x03),
             // a program with a banked part: the first MiB below, the rest in banks of 1 MiB at `$200000` (fact N47)
-            // the PVC chip's RAM and the SMA chip's constant (fact N53)
-            0x2F_E000..=0x2F_FFFF if self.board == neo_set::carts::Board::PvcMslug5 => {
-                let w = self.pvc_ram[(a - 0x2F_E000) / 2];
-                Some(if a & 1 == 0 { (w >> 8) as u8 } else { w as u8 })
+            // the PVC chip's RAM (fact N53)
+            0x2F_E000..=0x2F_FFFF if self.board == Board::Pvc => {
+                Some(self.cart_ram[(a & 0x1FFF) / 2].to_be_bytes()[a & 1])
             }
-            0x2F_E446 | 0x2F_E447 if self.board == neo_set::carts::Board::SmaMslug3 => {
-                Some(if a & 1 == 0 { 0x9A } else { 0x37 })
-            }
-            0x20_0000..=0x2F_FFFF if self.p.len() > 0x20_0000 => {
-                let banks = (self.p.len() - 0x10_0000) / 0x10_0000;
+            0x20_0000..=0x2F_FFFF if self.p.len() > 0x10_0000 => {
+                let banks = (self.p.len() - 0x10_0000).div_ceil(0x10_0000);
                 let base = self
                     .p_window
                     .unwrap_or(0x10_0000 + (self.p_bank % banks) * 0x10_0000);
                 self.p.get(base + (a & 0xF_FFFF)).copied()
             }
+            // a program without a banked part shows again in the window (fact N62)
+            0x20_0000..=0x2F_FFFF => self.p.get((a & 0xF_FFFF) % self.p.len().max(1)).copied(),
             0x10_0000..=0x1F_FFFF => Some(self.work[a & (WORK_RAM - 1)]),
             0xC0_0000..=0xCF_FFFF => self.bios.get(a & (BIOS_SIZE - 1)).copied(),
             0x40_0000..=0x7F_FFFF => Some(self.palette[self.palette_at(a)]),
-            0xD0_0000..=0xD0_FFFF if self.console => Some(0),
-            0xD0_0000..=0xD0_FFFF => Some(self.backup[a & (BACKUP_RAM - 1)]),
+            0xD0_0000..=0xDF_FFFF if self.console => Some(0),
+            0xD0_0000..=0xDF_FFFF => Some(self.backup[a & (BACKUP_RAM - 1)]),
             _ if a & 0xFE_0081 == 0x30_0001 => Some(self.dips),
             // REG_SYSTYPE / the test switch: bit 7 is the test button (active low), bit 0 the slot count (fact N23)
             _ if a & 0xFE_0081 == 0x30_0081 => Some(0xFF),
             // REG_STATUS_A: coin 1, coin 2 and service are active low and not pressed; bit 6 is the clock's time pulse (facts N18, N19)
             // REG_STATUS_B: start and select buttons, memory card status (active low), bit 7 set on an MVS (fact N22)
-            0x38_0000..=0x38_FFFF if a & 1 == 0 && a & 0xFE_00F1 == 0x38_0000 => {
+            // reads decode the area only, so it answers at every even address of `$380000-$39FFFF`
+            _ if a & 0xFE_0001 == 0x38_0000 => {
                 // bits 4-5: the card detect lines, 0 when a card is in; bit 6: the card's write protect (fact N56)
                 let card = match &self.card {
                     Some(_) => u8::from(self.card_protect) << 6,
@@ -412,8 +422,15 @@ impl Bus {
                 None => (self.open_bus >> if a & 1 == 0 { 8 } else { 0 }) as u8,
             }),
             // the joypad ports (fact N28)
-            _ if a & 0xFE_0001 == 0x30_0000 => Some(self.pads[0]),
-            _ if a & 0xFE_0001 == 0x34_0000 => Some(self.pads[1]),
+            _ if a & 0xFE_0001 == 0x30_0000 => Some(match self.ball {
+                // the trackball: the counter the output port's bit 0 picks (fact N63)
+                Some(ball) => ball[usize::from(self.ctrl[0] & 1)],
+                None => self.pads[0],
+            }),
+            _ if a & 0xFE_0001 == 0x34_0000 => Some(match self.ball {
+                Some(_) => self.pads[1] & (self.pads[0] | 0x0F),
+                None => self.pads[1],
+            }),
             // the write-only registers read as an open bus: a `clr` reads before it writes (fact N35)
             _ if a & 0xFE_0001 == 0x3A_0001 => Some(0xFF),
             _ if matches!(
@@ -480,8 +497,10 @@ impl Bus {
                 let at = self.palette_at(a);
                 self.palette[at] = v;
             }
-            0xD0_0000..=0xD0_FFFF if self.console => {}
-            0xD0_0000..=0xD0_FFFF => {
+            0xD0_0000..=0xDF_FFFF if self.console => {}
+            // locked (REG_SRAMLOCK, and at reset): the write is lost (fact N62)
+            0xD0_0000..=0xDF_FFFF if self.latch & 0x40 == 0 => {}
+            0xD0_0000..=0xDF_FFFF => {
                 if (0xD0_0100..0xD0_0102).contains(&a) && self.rtc_log.len() < 6000 {
                     self.rtc_log.push(('B', v, self.current_pc));
                 }
@@ -546,6 +565,21 @@ impl Bus {
 }
 
 impl Bus {
+    /// A write to the cartridge's RAM; returns which word it was.
+    fn write_cart_ram(&mut self, addr: u32, size: Size, value: u32) -> usize {
+        let offset = (addr as usize & 0x1FFF) / 2;
+        let word = &mut self.cart_ram[offset];
+        match size {
+            Size::Byte => {
+                let mut bytes = word.to_be_bytes();
+                bytes[addr as usize & 1] = value as u8;
+                *word = u16::from_be_bytes(bytes);
+            }
+            _ => *word = value as u16,
+        }
+        offset
+    }
+
     /// Half a period of the clock chip's time pulse in master clocks: one second at power-on and after command 8 (fact N19),
     /// else the rate a command picked (fact N59).
     /// Where the time pulse's period counts from: the last command 8 for the one-second pulse, power-on for the rates (fact N19).
@@ -560,23 +594,22 @@ impl Bus {
         }
     }
 
-    /// A word access to the video processor's registers `$3C0000-$3C000F`; `None` for a register no fact covers.
-    fn lspc_read(&mut self, reg: u32) -> Option<u16> {
+    /// A read of the video processor's registers `$3C0000-$3C000F`.
+    fn lspc_read(&mut self, reg: u32) -> u16 {
         // the registers at `$3C0008-$3C000E` read like the ones four below them (fact N42)
         let reg = reg & 7;
         match reg {
-            0x0 | 0x2 => Some(self.vram[vram_index(self.lspc.vram_addr)]),
-            0x4 => Some(self.lspc.vram_mod),
+            0x0 | 0x2 => self.vram[vram_index(self.lspc.vram_addr)],
+            0x4 => self.lspc.vram_mod,
             // REG_LSPCMODE read: the raster line counter in the upper nine bits, the auto-animation counter in the low three (fact N34)
-            0x6 => {
+            _ => {
                 let line = (self.clock / LINE_CLOCKS) % FRAME_LINES;
-                Some((((0xF8 + line) & 0x1FF) as u16) << 7 | u16::from(self.anim))
+                (((0xF8 + line) & 0x1FF) as u16) << 7 | u16::from(self.anim)
             }
-            _ => None,
         }
     }
 
-    fn lspc_write(&mut self, reg: u32, v: u16) -> bool {
+    fn lspc_write(&mut self, reg: u32, v: u16) {
         #[cfg(feature = "debug")]
         self.log_write(LOG_LSPC, 0x3C_0000 + reg, v.into());
         if reg == 0xC {
@@ -593,7 +626,8 @@ impl Bus {
                     self.vram_oob += 1;
                 }
                 self.vram[vram_index(l.vram_addr)] = v;
-                l.vram_addr = l.vram_addr.wrapping_add(l.vram_mod);
+                // the increment never carries into bit 15 (fact N64)
+                l.vram_addr = l.vram_addr & 0x8000 | l.vram_addr.wrapping_add(l.vram_mod) & 0x7FFF;
             }
             0x4 => l.vram_mod = v,
             0x6 => l.mode = v,
@@ -606,45 +640,44 @@ impl Bus {
                 }
             }
             0xC => l.irq_ack = v,
-            0xE => l.timer_stop = v,
-            _ => return false,
+            _ => l.timer_stop = v,
         }
-        true
     }
 }
 
 impl M68kBus for Bus {
+    #[cfg(feature = "debug")]
+    write_log::note_program_operands!();
+
     fn read(&mut self, addr: u32, size: Size, _fc: FunctionCode) -> Result<u32, BusFault> {
+        #[cfg(feature = "debug")]
+        if _fc.0 & 3 != 2 {
+            write_log::reads::note(addr, size.bytes(), 0xFF_FFFF);
+        }
         if size == Size::Byte && (addr & 0xFE_0001) == 0x32_0001 && self.rtc_log.len() < 6000 {
             let v = self.byte(addr).unwrap_or(0);
             if self.rtc_log.iter().rev().find(|e| e.0 == 'R').map(|e| e.1) != Some(v) {
                 self.rtc_log.push(('R', v, self.current_pc));
             }
         }
-        if size == Size::Byte
-            && (0x20_0000..0x30_0000).contains(&addr)
-            && let Some(v) = self.protection.read_byte(addr)
-        {
-            return Ok(u32::from(v));
+        if self.board != Board::Plain && (0x20_0000..0x30_0000).contains(&addr) {
+            let select = u16::from_be_bytes([self.work[0xF00A], self.work[0xF00B]]);
+            if let Some(v) = self
+                .protection
+                .read_word(self.board, addr & !1, &self.p, select)
+            {
+                return Ok(match size {
+                    Size::Word => v.into(),
+                    _ => v.to_be_bytes()[addr as usize & 1].into(),
+                });
+            }
         }
-        // no chip decodes `$360000-$37FFFF`: the bus keeps the last word read (fact N55)
-        if (0x36_0000..0x38_0000).contains(&addr) {
-            let w = self.open_bus;
+        if (addr & 0xFE_0000) == 0x3C_0000 {
+            let v = self.lspc_read(addr & 0xE);
             return Ok(match size {
-                Size::Word => u32::from(w),
-                Size::Byte if addr & 1 == 0 => u32::from(w >> 8),
-                Size::Byte => u32::from(w & 0xFF),
-                Size::Long => unreachable!("the 68000 has a 16-bit bus"),
+                Size::Byte => v.to_be_bytes()[addr as usize & 1].into(),
+                _ => v.into(),
             });
-        }
-        if size == Size::Word && (addr & 0xFF_FFF0) == 0x3C_0000 {
-            return match self.lspc_read(addr & 0xF) {
-                Some(v) => Ok(u32::from(v)),
-                None => {
-                    self.report("read", addr, size, None);
-                    Ok(0)
-                }
-            };
         }
         let value = match size {
             Size::Byte => self.byte(addr).map(u32::from),
@@ -661,9 +694,13 @@ impl M68kBus for Bus {
                 }
                 Ok(v)
             }
+            // no chip answers: the bus keeps the last word read (fact N55)
             None => {
-                self.report("read", addr, size, None);
-                Ok(if self.lenient { 0xFFFF } else { 0 })
+                self.log_access(addr, None);
+                Ok(match size {
+                    Size::Byte => self.open_bus.to_be_bytes()[addr as usize & 1].into(),
+                    _ => self.open_bus.into(),
+                })
             }
         }
     }
@@ -677,26 +714,23 @@ impl M68kBus for Bus {
     ) -> Result<(), BusFault> {
         match self.board {
             // the PVC chip: its RAM at `$2FE000`, with the colour packing and the bank register inside it (fact N53)
-            neo_set::carts::Board::PvcMslug5 if (0x2F_E000..0x30_0000).contains(&addr) => {
-                let offset = (addr as usize - 0x2F_E000) / 2;
-                let old = self.pvc_ram[offset];
-                self.pvc_ram[offset] = match size {
-                    Size::Word => value as u16,
-                    Size::Byte if addr & 1 == 0 => (old & 0x00FF) | (value as u16 & 0xFF) << 8,
-                    Size::Byte => (old & 0xFF00) | (value as u16 & 0xFF),
-                    Size::Long => unreachable!("the 68000 has a 16-bit bus"),
-                };
-                neo_set::carts::pvc_after_write(&mut self.pvc_ram, offset);
+            Board::Pvc if (0x2F_E000..0x30_0000).contains(&addr) => {
+                let offset = self.write_cart_ram(addr, size, value);
+                carts::pvc_after_write(&mut self.cart_ram, offset);
                 if offset >= 0xff8 {
-                    self.p_window = Some(neo_set::carts::pvc_bank_base(&mut self.pvc_ram));
+                    self.p_window = Some(carts::pvc_bank_base(&mut self.cart_ram));
                 }
                 return Ok(());
             }
-            // the SMA chip: the bank register at `$2FFFE4` holds a scrambled number (fact N53)
-            neo_set::carts::Board::SmaMslug3 if (0x2F_FFE0..0x30_0000).contains(&addr) => {
-                if addr & !1 == 0x2F_FFE4 && size == Size::Word {
-                    self.p_window = Some(neo_set::carts::mslug3_bank_base(value as u16));
+            // the SMA chip: its bank register holds a scrambled number (fact N53)
+            Board::Sma(sma) if (0x2F_FFC0..0x30_0000).contains(&addr) => {
+                if addr & !1 == sma.bank_register && size == Size::Word {
+                    self.p_window = Some(sma.bank_base(value as u16));
                 }
+                return Ok(());
+            }
+            Board::Ram | Board::VLiner if (0x20_0000..0x20_2000).contains(&addr) => {
+                self.write_cart_ram(addr, size, value);
                 return Ok(());
             }
             _ => {}
@@ -710,33 +744,40 @@ impl M68kBus for Bus {
             return Ok(());
         }
         if (0x20_0000..0x30_0000).contains(&addr) {
-            let taken = match size {
-                Size::Word => self.protection.write_word(addr, value as u16),
-                Size::Byte => self.protection.write_byte(addr),
-                Size::Long => unreachable!("the 68000 has a 16-bit bus"),
+            // a byte the 68000 writes is on both halves of the data bus
+            let word = match size {
+                Size::Word => value as u16,
+                _ => (value as u16 & 0xFF) * 0x101,
             };
             // a write no cartridge chip answers lands on program ROM and changes nothing (fact N52)
-            if taken || self.p.len() > 0x10_0000 {
-                return Ok(());
-            }
+            self.protection.write_word(self.board, addr & !1, word);
+            return Ok(());
         }
         // the cartridge's fixed program is ROM: a write there changes nothing (fact N52)
         if addr < 0x10_0000 {
             return Ok(());
         }
-        if size == Size::Word && (addr & 0xFF_FFF0) == 0x3C_0000 {
-            if !self.lspc_write(addr & 0xF, value as u16) {
-                self.report("write", addr, size, Some(value));
+        if (addr & 0xFE_0000) == 0x3C_0000 {
+            // the LSPC takes a write to the upper byte, which the 68000 puts on both halves of the bus, and none to the lower
+            // one alone (fact N62)
+            match size {
+                Size::Byte if addr & 1 == 1 => {}
+                Size::Byte => self.lspc_write(addr & 0xE, (value as u16 & 0xFF) * 0x101),
+                _ => self.lspc_write(addr & 0xE, value as u16),
             }
             return Ok(());
         }
         let ok = match size {
+            // the palette RAM has one write line for the whole word, and the 68000 drives a byte on both halves (fact N64)
+            Size::Byte if (0x40_0000..0x80_0000).contains(&addr) => {
+                self.put(addr & !1, value as u8) | self.put(addr | 1, value as u8)
+            }
             Size::Byte => self.put(addr, value as u8),
-            Size::Word => self.put(addr, (value >> 8) as u8) && self.put(addr | 1, value as u8),
+            Size::Word => self.put(addr, (value >> 8) as u8) | self.put(addr | 1, value as u8),
             Size::Long => unreachable!("the 68000 has a 16-bit bus"),
         };
         if !ok {
-            self.report("write", addr, size, Some(value));
+            self.log_access(addr, Some(value));
         }
         Ok(())
     }
@@ -782,7 +823,7 @@ mod tests {
 
     const FC: FunctionCode = FunctionCode::SUPERVISOR_DATA;
 
-    /// Nothing decodes `$360000-$37FFFF`: a read there sees the last word on the bus (fact N55), and does not stop the machine.
+    /// Nothing decodes `$360000-$37FFFF`: a read there sees the last word on the bus (fact N55).
     #[test]
     fn the_undecoded_range_reads_the_last_word_on_the_bus() {
         let mut b = bus();
@@ -792,7 +833,6 @@ mod tests {
         assert_eq!(b.read(0x36_89C2, Size::Word, FC).unwrap(), 0xABCD);
         assert_eq!(b.read(0x37_FFFF, Size::Byte, FC).unwrap(), 0xCD);
         assert_eq!(b.read(0x36_0000, Size::Byte, FC).unwrap(), 0xAB);
-        assert!(b.stop.is_none());
     }
 
     /// The memory card: detect and protect bits, odd-byte data, writes only while both unlock latches hold (fact N56).
@@ -825,7 +865,6 @@ mod tests {
         // REG_CRDBANK is kept, and nothing stopped
         b.write(0x38_0011, Size::Byte, 3, FC).unwrap();
         assert_eq!(b.card_bank, 3);
-        assert!(b.stop.is_none());
     }
 
     /// Command 8 (the one-second interval pulse) starts the pulse again: low at the command, rising half a second later and
@@ -923,7 +962,6 @@ mod tests {
         assert_eq!(b.read(0x20_0000, Size::Word, FC), Ok(3));
         b.write(0x2F_FFF0, Size::Word, 2, FC).unwrap();
         assert_eq!(b.read(0x20_0000, Size::Word, FC), Ok(4));
-        assert!(b.stop.is_none());
     }
 
     #[test]
@@ -1011,9 +1049,38 @@ mod tests {
     }
 
     #[test]
-    fn an_address_no_fact_covers_stops_the_machine_with_a_report() {
+    fn a_byte_write_to_the_lspc_goes_to_both_halves_from_the_upper_one_only() {
         let mut b = bus();
-        b.write(0xE0_0000, Size::Byte, 0, FC).unwrap();
-        assert!(b.stop.as_deref().unwrap().contains("$E00000"));
+        b.write(0x3C_0000, Size::Word, 0x100, FC).unwrap();
+        b.write(0x3C_0002, Size::Byte, 0x12, FC).unwrap();
+        assert_eq!(b.vram[0x100], 0x1212);
+        b.write(0x3C_0003, Size::Byte, 0x34, FC).unwrap();
+        assert_eq!(b.vram[0x100], 0x1212);
+        // the registers repeat up to $3DFFFF
+        b.write(0x3D_FFF0, Size::Word, 0x100, FC).unwrap();
+        assert_eq!(b.read(0x3C_0001, Size::Byte, FC), Ok(0x12));
+    }
+
+    #[test]
+    fn the_backup_ram_takes_writes_while_unlocked_only() {
+        let mut b = bus();
+        b.write(0xD0_0100, Size::Word, 0x1234, FC).unwrap();
+        assert_eq!(b.read(0xD0_0100, Size::Word, FC), Ok(0));
+        b.write(0x3A_001D, Size::Byte, 0, FC).unwrap();
+        b.write(0xD0_0100, Size::Word, 0x1234, FC).unwrap();
+        b.write(0x3A_000D, Size::Byte, 0, FC).unwrap();
+        b.write(0xD0_0100, Size::Word, 0x5678, FC).unwrap();
+        assert_eq!(b.read(0xD1_0100, Size::Word, FC), Ok(0x1234));
+    }
+
+    #[test]
+    fn a_program_without_banks_shows_again_in_the_window() {
+        let mut p = vec![0u8; 0x8_0000];
+        p[0x10..0x12].copy_from_slice(&[0x34, 0x12]);
+        let mut b = Bus::new(vec![0; BIOS_SIZE], p, vec![0; 0x2_0000], vec![0; 0x2_0000]);
+        b.latch |= 2;
+        for at in [0x10, 0x8_0010, 0x20_0010, 0x28_0010] {
+            assert_eq!(b.read(at, Size::Word, FC), Ok(0x1234), "${at:06X}");
+        }
     }
 }

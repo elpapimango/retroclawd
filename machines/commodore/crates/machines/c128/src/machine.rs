@@ -61,6 +61,12 @@ pub struct C128 {
 pub type ChipDump = (&'static str, Vec<(&'static str, u64)>, Vec<u8>);
 
 impl C128 {
+    /// Keeps these layers out of the picture, a bit each in the order of `LAYERS`; the program does not notice.
+    #[cfg(feature = "debug")]
+    pub fn hide_layers(&mut self, hidden: u32) {
+        self.bus.vic.hidden_layers = hidden;
+    }
+
     #[cfg(feature = "debug")]
     pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
         &mut self.bus.write_log
@@ -221,6 +227,21 @@ impl C128 {
         self.bus.release_key(key);
     }
 
+    /// A machine with a national KERNAL, which has the ASCII/DIN key where the others have CAPS LOCK.
+    pub fn is_national(&self) -> bool {
+        self.bus.national
+    }
+
+    /// The ASCII/DIN (CAPS LOCK) key is down.
+    pub fn din(&self) -> bool {
+        self.bus.keyboard.caps_lock
+    }
+
+    /// The character ROM in use, 4K (a printer without its own ROM draws with it).
+    pub fn char_rom(&self) -> &[u8] {
+        self.bus.chargen_4k()
+    }
+
     /// What the computer asserts onto the serial bus: `(ATN, CLOCK, DATA)`.
     pub fn iec_output(&self) -> (bool, bool, bool) {
         self.bus.iec_output()
@@ -230,6 +251,18 @@ impl C128 {
     pub fn set_iec_input(&mut self, clock: bool, data: bool) {
         self.bus.iec_clock_in = clock;
         self.bus.iec_data_in = data;
+    }
+
+    /// A byte CIA1 has shifted onto the fast serial bus, whose direction is bit 3 of the MMU's mode register.
+    pub fn take_fast_byte(&mut self) -> Option<u8> {
+        let output = self.bus.mmu.mcr() & 8 != 0;
+        self.bus.cia1.take_sent().filter(|_| output)
+    }
+
+    pub fn receive_fast_byte(&mut self, byte: u8) {
+        if self.bus.mmu.mcr() & 8 == 0 {
+            self.bus.cia1.receive(byte);
+        }
     }
 
     /// The 80-column chip's video RAM (for debugging and tests).

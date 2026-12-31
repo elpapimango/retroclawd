@@ -239,7 +239,7 @@ def main():
 
 
 def follow(sides, starts, step=8, windows=20, length=0.12, reach=1.5):
-    """The two run at slightly different speeds (the video's bus cycles are not taken from the CPU here), so every window of the
+    """The two run at slightly different speeds (within 1 %: what the video takes from the CPU is a fit), so every window of the
     reference is looked for near its place in ours, by the correlation of the waves."""
     rate = sides[0][1] // step
     ours, theirs = ([sum(data[i:i + step]) / step for i in range(start, len(data) - step, step)]

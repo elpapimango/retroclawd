@@ -1,8 +1,19 @@
 # National keyboards: which versions existed (issue #340)
 
-Research of 2026-12-28. Nothing is implemented; the shipped `assets/keymaps` still assume a US or UK machine.
-ROM names and hashes come from `mame.exe -listroms` / `-listxml` of the local MAME 0.289 (run as a black box) where MAME
-has the variant.
+What works (2026-12-31), and the research of 2026-12-28 it started from.
+
+| Machine | How | Checked |
+|---|---|---|
+| Atari ST, Mega ST, STE | `--country` (19 of them) or the keymap's own country picks the EmuTOS image; its key tables say what types what | EmuTOS |
+| C128 | `--country de ch se fi no fr it`, or the keymap's; the KERNAL's DIN tables (`$FD29`, `$FD82`, `$FDDB`) say which key types what. CAPS LOCK is the ASCII/DIN key and starts down; up, it brings back the American keys and characters | typed national text on all six pairs of ROMs; VICE 3.10 shows the same character set with the key up |
+| Amiga 500, 500 Plus, 1200 | `--system-keymap s d dk n f e i is ch1 ch2 cdn gb`: the one the Workbench disk loads with `SetMap` (Kickstart only has the American one). Dead keys included | Kickstart 1.3 CLI after `SetMap s`, `d` and `f` |
+| ZX Spectrum 128 | `--country es` picks the Spanish ROM pair (its keys are the British ones) | boots |
+
+The C128's national ROMs are not on every RomM server: a keymap that names a country falls back to the usual ROMs with a line
+saying so, an explicit `--country` does not. Not done, for want of the ROMs: C64 and VIC-20 (Sweden, Denmark, Japan), CPC (France, Spain,
+Sweden, Denmark), Spectrum 48K, +2, +2A and +3 (Spain, France).
+
+## Research
 
 ## Per machine
 

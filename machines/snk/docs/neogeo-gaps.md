@@ -1,5 +1,23 @@
 # Known gaps of the Neo Geo machine (2026-10-31)
 
+## The whole library (2026-12-31, issue 149)
+
+The owner's library, 138 games, was run against FinalBurn Neo (`scenarios/sweep.py`, frames 900 and 2200). 137 sets run and none
+stops; Pochi and Nyaa's file has no program in it. Of the 270 pictures with a reference about 105 are the same (mean difference under 2)
+and 143 near (under 10); the other 21 or so were looked at: moving scenes a few frames apart, demo fights with other random fighters.
+FinalBurn Neo refuses the sets of Fight Fever and V-Liner, so those two were judged by eye (V-Liner opens its operator menu on a new RAM).
+
+Found and fixed by it: the backup RAM's lock (N62), the sprite chips' places (N46), a program in two 1 MiB chips (N5), the picture drawn at the
+wrong moment (N66), the dark bit (N65), the shrink table's lower half (N67), the VRAM increment (N64), the open bus (N55).
+Every protection chip of an official cartridge is in (N45, N53, N54, N61). Bootlegs and hacks are not.
+
+Open:
+- The Irritating Maze's trackball follows the host's mouse; it was checked for running its demo, not by playing.
+- The sound of the encrypted games was not compared.
+- Jockey Grand Prix is not in the library: its board is untested.
+
+## History
+
 - **The home console: in (2026-12-29, fact N60).** `snk-neo-geo` is an AES: its own BIOS (`neo-epo.bin` or `neo-po.bin`, else the Universe
   BIOS), no coins, calendar or backup RAM. `neogeo-aes.manifest.toml` compares it with FinalBurn Neo, with `neo-epo.bin`
   and with the Universe BIOS: the same frames. `neo-po.bin` (Japan) is not compared.

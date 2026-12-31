@@ -348,7 +348,7 @@ used by a hotkey is not also sent to the emulated machine.
 | `load_state` / `save_state` | unbound | file dialog: any `.state` file (quick-save slots stay on `quick_save`/`quick_load`) |
 | `save_tape` / `save_disk` | unbound | save the cassette recording (`.cdt/.tzx/.voc`, CPC) / a copy of the disk image |
 | `freeze` | `ctrl+KC_PAUS` | press the freeze button of a C64 cartridge that has one |
-| `next_disk` / `prev_disk` | unbound | swap the disk of an `.m3u` playlist |
+| `next_disk` / `prev_disk` | unbound | swap the disk of an `.m3u` playlist (or the CD, where `--disc` names one) |
 
 The defaults stay on F9-F12, Pause, Print Screen and Scroll Lock because no
 emulated machine uses them (the C64's F1/F3/F5/F7 stay the machine's). For a
@@ -593,7 +593,8 @@ Buttons are named by position: bottom, right, left and top face button, shoulder
 | Amiga | right = the second fire button, every other one the first |
 | Amiga CD32 | the pad's own diamond (bottom red, right blue, left green, top yellow), shoulders and triggers = reverse and forward, Start and Select = Play |
 | X68000, X68030 | bottom and top = Fire1, right and left = Fire2 |
-| Atari 8-bit | every face button, shoulder and trigger is fire; Start and Select are the console keys, a stick press is Option |
+| Atari 8-bit | every face button, shoulder and trigger is fire; Start and Select are the console keys, a stick press is Option; with `paddles` the pad is a paddle |
+| VIC-20 | a face button is fire; L1/R1 turn paddle A and Select is its button, L2/R2 and Start the same for paddle B |
 | Atari 2600 | bottom = fire, Start = Game Reset, Select = Game Select, top = colour / black and white, shoulders = the difficulty switches |
 | Atari Lynx | bottom and top = A, right and left = B, Start = Pause, shoulders = Option 1 and 2, Select = Option 1 |
 | Atari 7800 | bottom and left = button 1, right and top = button 2, Start = Pause, Select = Game Select, left stick press = Game Reset, shoulders = the difficulty switches |
@@ -749,7 +750,7 @@ recording, and saving a snapshot as `.rzx` ends it. By default F1 is `InterfaceB
   supported, as is crystalct's Unified Diagnostic Cartridge (our own `.crt` type 0xC640: the standard diagnostic as the 8K chip at `$8000`, the dead test as the one at `$E000`, switched from Ultimax to standard mode by a write to `$DE00`); `--georam 512|1024|2048|4096` fits a GeoRAM; `--serial swiftlink|turbo232` (+ `--serial-net connect:host:port` or `listen:port`) fits a TCP-backed serial cartridge, `--rrnet loopback` an RR-Net ethernet card with no real network, `--printer --printer-out out.txt` a serial-bus text printer; `--true-drive --rom-1541 dos1541.rom` runs a real 1541 (its own 6502 and your DOS ROM) on the IEC bus instead of the instant LOAD traps; any other `.crt` hardware type is a clear error naming the types that
   work. `--program game.p00` loads PC64 `.p00` programs like `.prg`.
 - BASIC `SAVE"name",8` to an attached `.d64` works (`@0:name` replaces); persist it with
-  `--disk-save <path>` or `--disk-writeback`. `.d71`/`.d81` are writable too (shared CBM DOS allocator). C64 `--disk` also takes `.g64` (decoded to sectors; not written back), `.x64`, a single-file `.zip`, and an `.m3u` playlist (first disk attached; bind the `next_disk`/`prev_disk` hotkeys to swap). `.nib` is refused with a clear error.
+  `--disk-save <path>` or `--disk-writeback`. `.d71`/`.d81` are writable too (shared CBM DOS allocator). C64 `--disk` also takes `.g64` and `.nib` (decoded to sectors; with `--true-drive` the raw tracks are kept, copy protection included, and saved as `.g64`), `.x64`, a single-file `.zip`, and an `.m3u` playlist (first disk attached; bind the `next_disk`/`prev_disk` hotkeys to swap).
 - `.tap` cassettes load instantly through the KERNAL (`--run` types `LOAD` and `RUN`); BASIC `SAVE"x",1` records to
   `--tape-save out.tap`. `--fast-tape-load false` (config) plays every pulse in real time instead.
 - ZX81: `--tape game.p` (also `.81`, `.p81`) plays the file as the cassette signal for `LOAD ""` (real speed, about 307 bit/s: a
@@ -825,8 +826,8 @@ recording, and saving a snapshot as `.rzx` ends it. By default F1 is `InterfaceB
   `engine_level=debug` to see them. Like every debugger it attaches to
   the GUI's emulation thread -- with `--headless` it is ignored (with a
   warning).
-- `--debugger debug-gdb[:port=<N>]` -- GDB remote serial protocol stub: registers, memory, step, continue, breakpoints, write
-  watchpoints (`watch`), and each CPU of the machine as a thread
+- `--debugger debug-gdb[:port=<N>]` -- GDB remote serial protocol stub: registers, memory, step, continue, breakpoints,
+  watchpoints (`watch`, `rwatch`, `awatch`), and each CPU of the machine as a thread
 - `--debugger debug-pipe[:name=<NAME>]` -- commands over a named pipe (a Unix socket elsewhere), one at a time with
   `rcdd ctl`; also works with `--headless` (`docs/debugging-dumps.md`)
 - You can load several at once, e.g.:

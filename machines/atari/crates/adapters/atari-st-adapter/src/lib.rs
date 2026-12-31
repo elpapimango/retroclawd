@@ -973,6 +973,10 @@ fn handle_debug_command(
     command: DebugCommand,
 ) -> Result<DebugResponse, String> {
     match command {
+        DebugCommand::Layers => Ok(DebugResponse::Names(Vec::new())),
+        DebugCommand::HideLayers { hidden } => {
+            adapter_api::layer_bits(&[], &hidden).map(|_| DebugResponse::Ack)
+        }
         #[cfg(feature = "debug")]
         DebugCommand::SetWriteLog { chips } => {
             record
@@ -1284,6 +1288,9 @@ fn handle_machine_command(
                 keyboard.key(&key, pressed, &mut |name, down| machine.key_event(name, down))?;
             }
             Ok(MachineResponse::Ack)
+        }
+        MachineCommand::StepDisc { .. } => {
+            Err("this machine has no list of discs to change".to_string())
         }
         MachineCommand::GetKeyNames => record
             .typed_keys

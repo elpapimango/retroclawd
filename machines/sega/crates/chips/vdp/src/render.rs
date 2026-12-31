@@ -406,7 +406,19 @@ impl Vdp {
         let blank_left = self.regs[0] & 0x20 != 0;
         let (line_a, line_b) = self.planes(line, width);
         for x in 0..width {
-            let (a, b, s) = (line_a[x], line_b[x], sprites[x]);
+            let (mut a, mut b, mut s) = (line_a[x], line_b[x], sprites[x]);
+            // a hidden layer still counts for the shadow, by its priority bit
+            if self.hides(0) && !self.in_window(x >> 3, line >> 3)
+                || self.hides(1) && self.in_window(x >> 3, line >> 3)
+            {
+                a.opaque = false;
+            }
+            if self.hides(2) {
+                b.opaque = false;
+            }
+            if self.hides(3) {
+                s = SpritePx::default();
+            }
             let color = if blank_left && x < 8 {
                 backdrop
             } else if s.px.opaque && s.px.priority {

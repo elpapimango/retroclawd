@@ -761,3 +761,40 @@ fn a_vdp_write_is_logged_with_its_line() {
             .all(|e| e.chip == 0 && e.line == Some(159) && e.cycle.is_some())
     );
 }
+
+#[test]
+fn the_fm_unit_is_found_plays_and_is_in_the_state() {
+    // turn the I/O chip off, write 3 to $F2, read it back to $C000, then a note with the organ
+    let mut code = vec![
+        0x3E, 0xAC, 0xD3, 0x3E, 0x3E, 0x03, 0xD3, 0xF2, 0xDB, 0xF2, 0x32, 0x00, 0xC0,
+    ];
+    for (register, value) in [(0x30, 0x80), (0x10, 0x20), (0x20, 0x19)] {
+        code.extend([0x3E, register, 0xD3, 0xF0, 0x3E, value, 0xD3, 0xF1]);
+    }
+    code.extend([0x18, 0xFE]);
+    let program = rom(&[(0, &code)]);
+    let mut m = machine(program.clone());
+    m.run_frame();
+    assert_ne!(m.sys.ram[0], 3, "without the unit");
+
+    let mut m = machine(program.clone());
+    m.sys.fm = Some(Default::default());
+    for _ in 0..3 {
+        m.run_frame();
+    }
+    assert_eq!(m.sys.ram[0], 3);
+    let peak = |m: &mut Sms| {
+        m.sys.sound.take();
+        m.run_frame();
+        m.sys.sound.take().into_iter().fold(0f32, f32::max)
+    };
+    let saved = state::save(&m);
+    let loud = peak(&mut m);
+    assert!(loud > 0.05, "{loud}");
+
+    let mut other = machine(program);
+    assert!(state::load(&mut other, &saved).is_err());
+    other.sys.fm = Some(Default::default());
+    state::load(&mut other, &saved).unwrap();
+    assert_eq!(peak(&mut other), loud);
+}

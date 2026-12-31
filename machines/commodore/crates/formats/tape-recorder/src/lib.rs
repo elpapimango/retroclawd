@@ -11,11 +11,12 @@
 //! values such as short+medium averages that no tape tool produces.) A
 //! motor stop ends the current run of edges.
 
-/// Pulse widths the KERNAL writes (short, medium, long), in cycles.
+/// Pulse widths the C64's KERNAL writes (short, medium, long), in cycles.
 const KERNAL_PULSES: [u32; 3] = [362, 510, 680];
 
 #[derive(Debug, Clone, Default)]
 pub struct TapeRecorder {
+    widths: [u32; 3],
     level: bool,
     edges: Vec<u64>,
     pulses: Vec<u32>,
@@ -25,7 +26,16 @@ impl TapeRecorder {
     pub fn new() -> Self {
         Self {
             level: true,
+            widths: KERNAL_PULSES,
             ..Self::default()
+        }
+    }
+
+    /// For a KERNAL that writes other pulse widths (short, medium, long, in cycles).
+    pub fn with_pulses(widths: [u32; 3]) -> Self {
+        Self {
+            widths,
+            ..Self::new()
         }
     }
 
@@ -63,7 +73,7 @@ impl TapeRecorder {
             pulses
                 .iter()
                 .map(|&p| {
-                    KERNAL_PULSES
+                    self.widths
                         .iter()
                         .map(|&c| u64::from(p.abs_diff(c)))
                         .min()

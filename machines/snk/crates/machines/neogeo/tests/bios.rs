@@ -51,13 +51,17 @@ fn first_fetches() {
         lo: lo.clone().into(),
         s: set.s.clone().into(),
         c: set.c.clone().into(),
+        fix_banks: set.fix_banks,
     };
+    let set_fix_banks = set.fix_banks;
+    let set_board = set.board;
     let spr_from: Option<u64> = std::env::var("RC_SPRTRACE")
         .ok()
         .and_then(|v| v.parse().ok());
     let mut spr_last_frame = u64::MAX;
     let mut spr_last = [(0u16, 0u16, 0u16); 2];
     let mut machine = NeoGeo::new(Bus::new(bios, set.p, sm1, set.m), graphics);
+    machine.bus.board = set_board;
     // the console and not the board (fact N60); RC_BIOS_NAME=uni-bios_4_0.rom goes with it
     machine.bus.console = std::env::var("RC_AES").is_ok();
     machine.trace_nth_nmi = std::env::var("RC_NMI").ok().and_then(|v| v.parse().ok());
@@ -70,7 +74,7 @@ fn first_fetches() {
         let f: Vec<u32> = v.split(',').map(|x| x.parse().unwrap()).collect();
         machine.bus.rtc_start = ((f[0], f[1], f[2], 0, 0, 0), f[3]);
     }
-    machine.bus.lenient = std::env::var("RC_LENIENT").is_ok();
+    machine.bus.log_accesses = std::env::var("RC_LOG_ACCESSES").is_ok();
     if let Ok(v) = std::env::var("RC_DIPS") {
         machine.bus.dips = u8::from_str_radix(&v, 16).unwrap();
     }
@@ -85,8 +89,7 @@ fn first_fetches() {
     let mut hist: std::collections::HashMap<u32, u64> = std::collections::HashMap::new();
     let frames_wanted: Option<u64> = std::env::var("RC_FRAMES").ok().and_then(|v| v.parse().ok());
     let mut dump_last = u64::MAX;
-    while machine.bus.stop.is_none()
-        && steps < limit
+    while steps < limit
         && frames_wanted
             .is_none_or(|f| machine.bus.clock < f * neogeo::LINE_CLOCKS * neogeo::FRAME_LINES)
     {
@@ -295,7 +298,7 @@ fn first_fetches() {
         );
     }
     let (cpu, bus) = (&machine.cpu, &machine.bus);
-    println!("{steps} instructions, pc {:#08X}: {:?}", cpu.pc, bus.stop);
+    println!("{steps} instructions, pc {:#08X}", cpu.pc);
     let frames = bus.clock / (neogeo::LINE_CLOCKS * neogeo::FRAME_LINES);
     let nz = |r: std::ops::Range<usize>| bus.vram[r].iter().filter(|w| **w != 0).count();
     println!(
@@ -327,6 +330,11 @@ fn first_fetches() {
         }
         println!("latch {:02X}", bus.latch);
     }
+    // RC_FIX=COLUMN: the fix map's words in that column
+    if let Ok(col) = std::env::var("RC_FIX") {
+        let at = 0x7000 + col.parse::<usize>().unwrap() * 32;
+        println!("fix column {col}: {:04X?}", &bus.vram[at..at + 32]);
+    }
     if let Ok(range) = std::env::var("RC_RAW") {
         let (a, b) = range.split_once('-').unwrap();
         for n in a.parse::<usize>().unwrap()..=b.parse::<usize>().unwrap() {
@@ -335,7 +343,7 @@ fn first_fetches() {
                 bus.vram[0x8000 + n],
                 bus.vram[0x8200 + n],
                 bus.vram[0x8400 + n],
-                &bus.vram[n * 64..n * 64 + 8]
+                &bus.vram[n * 64..n * 64 + 64]
             );
         }
     }
@@ -453,6 +461,8 @@ fn first_fetches() {
             }
         }
         let src = neogeo::video::Sources {
+            #[cfg(feature = "debug")]
+            hidden_layers: 0,
             vram: &vram,
             palette: &bus.palette[if bus.latch & 0x80 == 0 {
                 neogeo::PALETTE_RAM
@@ -466,10 +476,12 @@ fn first_fetches() {
             } else {
                 &sfix
             },
+            fix_banks: set_fix_banks,
             sprites: &set_c,
             layout: neogeo::video::SpriteLayout::default(),
             lo: &lo,
             anim: bus.anim,
+            shadow: bus.latch & 1 != 0,
         };
         if let Ok(reference) = std::env::var("RC_REFLUMA") {
             // try every block and plane order against a 304-wide reference picture (8 columns cut at each side)
@@ -489,13 +501,17 @@ fn first_fetches() {
             let mut scored: Vec<(u64, [u8; 4], [u8; 4], bool)> = Vec::new();
             let score = |layout: neogeo::video::SpriteLayout, dx: i32, dy: i32| -> u64 {
                 let trial = neogeo::video::Sources {
+                    #[cfg(feature = "debug")]
+                    hidden_layers: 0,
                     vram: src.vram,
                     palette: src.palette,
                     fix: src.fix,
+                    fix_banks: src.fix_banks,
                     sprites: src.sprites,
                     layout,
                     lo: src.lo,
                     anim: src.anim,
+                    shadow: false,
                 };
                 let mut out = vec![0u32; neogeo::video::WIDTH * neogeo::video::HEIGHT];
                 neogeo::video::render(&trial, &mut out);
@@ -599,7 +615,7 @@ fn first_fetches() {
         );
     }
     println!("vram writes past $87FF: {}", bus.vram_oob);
-    if bus.lenient {
+    if bus.log_accesses {
         println!("unmapped accesses: {}", bus.access_log.len());
         for (addr, write, value, pc) in bus.access_log.iter().take(80) {
             println!(

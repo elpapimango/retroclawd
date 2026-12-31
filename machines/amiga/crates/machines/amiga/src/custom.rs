@@ -9,6 +9,24 @@ use m68k::Size;
 pub const RASTER_W: usize = 227 * 4;
 pub const RASTER_H: usize = 313;
 
+/// The programmable beam the registers ask for, when VARBEAMEN (BEAMCON0 bit 7) is set (facts V25, V26).
+pub(crate) fn programmed(shadow: &[u16]) -> Option<agnus::Programmed> {
+    let con = shadow[0x1DC / 2];
+    (con & 0x80 != 0).then(|| agnus::Programmed {
+        htotal: shadow[0x1C0 / 2] as u8,
+        vtotal: shadow[0x1C8 / 2] & 0x7FF,
+        long_lines: con & 0x0820 == 0,
+    })
+}
+
+/// The colour clocks and lines the rasters hold with these registers: the PAL ones, or a programmable mode's largest line and its frame.
+pub(crate) fn raster_size(model: Model, shadow: &[u16]) -> (usize, usize) {
+    match programmed(shadow) {
+        Some(p) if model != Model::A500 => (257, RASTER_H.max(usize::from(p.vtotal) + 2)),
+        _ => (RASTER_W / 4, RASTER_H),
+    }
+}
+
 struct ChipView<'a>(&'a [u8], &'a mut bool);
 
 impl ChipBus for ChipView<'_> {
@@ -31,7 +49,7 @@ impl Bus {
         let w = match o {
             0x02 => self.dmacon.read(self.blit_end.is_some(), self.blitter.zero),
             // The AGA Alice: chip identification $23 (PAL) in bits 14-8, fact X14 [O] p24.
-            0x04 if self.model.is_aga() => (self.beam.vposr() & 0x8001) | 0x2300,
+            0x04 if self.model.is_aga() => self.beam.vposr_ecs() | 0x2300,
             // The ECS Agnus (8372A): identification $20 (PAL) or $30 (NTSC) in bits 14-8, fact V11 [O] p45.
             0x04 if self.model == Model::A500Plus => {
                 let id = if self.beam.region() == crate::Region::Pal {
@@ -39,7 +57,7 @@ impl Bus {
                 } else {
                     0x30
                 };
-                (self.beam.vposr() & 0x80FF) | id << 8
+                self.beam.vposr_ecs() | id << 8
             }
             0x04 => self.beam.vposr(),
             // DENISEID: the ECS Denise reads $FC (fact V11 [O] p45).
@@ -251,11 +269,15 @@ impl Bus {
                 self.sprite_dma.write_fmode(w);
                 self.denise.write_fmode(w);
             }
-            // BEAMCON0 on the ECS and AGA chips: only the PAL bit acts (fact V20); bit 15, unused by the chip, marks the register as written
-            // for a restored state. The programmable beam registers are stored (issue 238).
+            // BEAMCON0 on the ECS and AGA chips: the PAL bit (fact V20) and the programmable beam (V25, V26); bit 15, unused by the chip,
+            // marks the register as written for a restored state.
             0x1DC if self.model != Model::A500 => {
                 self.shadow[(o / 2) as usize] = w | 0x8000;
-                self.beam.set_pal_timing(w & 0x20 != 0);
+                self.beam_registers();
+            }
+            0x1C0 | 0x1C8 if self.model != Model::A500 => {
+                self.shadow[(o / 2) as usize] = w;
+                self.beam_registers();
             }
             0x1C0..=0x1EE if self.model != Model::A500 => {
                 self.shadow[(o / 2) as usize] = w;
@@ -357,6 +379,30 @@ impl Bus {
         self.blit_end = Some(self.cc_total + busy);
     }
 
+    /// Takes the line and frame lengths from BEAMCON0, HTOTAL and VTOTAL (facts V20-V26).
+    pub(crate) fn beam_registers(&mut self) {
+        let con = self.shadow[0x1DC / 2];
+        if self.model == Model::A500 || con & 0x8000 == 0 {
+            return;
+        }
+        self.beam.set_pal_timing(con & 0x20 != 0);
+        self.beam.set_programmed(programmed(&self.shadow));
+        let (clocks, lines) = raster_size(self.model, &self.shadow);
+        if (clocks, lines) != (self.raster_clocks, self.shres_lines.len()) {
+            self.raster_clocks = clocks;
+            for r in [&mut self.raster, &mut self.raster_prev] {
+                r.clear();
+                r.resize(clocks * 4 * lines, 0);
+            }
+            for l in [&mut self.shres_lines, &mut self.shres_lines_prev] {
+                l.clear();
+                l.resize(lines, false);
+            }
+            self.raster_shres.clear();
+            self.raster_shres_prev.clear();
+        }
+    }
+
     /// The pixels of a super-hires colour clock: eight into the double-width raster, and their means into the ordinary one.
     fn shres_pixels(&mut self, vpos: u16, hpos: u16, v_ok: bool, hs: u16, he: u16) {
         let mut disp = [false; 8];
@@ -366,12 +412,12 @@ impl Bus {
         }
         self.denise.set_vertical_window(v_ok);
         let px = self.denise.colour_clock_shres(disp);
-        if (vpos as usize) < RASTER_H && (hpos as usize) < 227 {
+        if (vpos as usize) < self.shres_lines.len() && (hpos as usize) < self.raster_clocks {
             if self.raster_shres.is_empty() {
-                self.raster_shres = vec![0; 2 * RASTER_W * RASTER_H];
+                self.raster_shres = vec![0; 2 * self.raster.len()];
             }
             self.shres_lines[usize::from(vpos)] = true;
-            let base = vpos as usize * RASTER_W + hpos as usize * 4;
+            let base = (vpos as usize * self.raster_clocks + hpos as usize) * 4;
             let rgb = |c: [u8; 3]| u32::from(c[0]) << 16 | u32::from(c[1]) << 8 | u32::from(c[2]);
             for i in 0..4 {
                 let (a, b) = (px[2 * i], px[2 * i + 1]);
@@ -564,7 +610,10 @@ impl Bus {
         self.cc_taken = taken;
         if taken {
             let h = usize::from(hpos);
-            self.slots[usize::from(self.slot_line)][h / 64] |= 1 << (h % 64);
+            // the longest programmable line has a 257th clock, which `dma_wait` does not look at
+            if let Some(word) = self.slots[usize::from(self.slot_line)].get_mut(h / 64) {
+                *word |= 1 << (h % 64);
+            }
         }
         // Pixels: the display window in lores pixels (fact D4).
         let (hs, he) = self.bitplane.h_window();
@@ -578,8 +627,8 @@ impl Bus {
         let disp = [a, a, b, b];
         self.denise.set_vertical_window(v_ok);
         let px = self.denise.colour_clock_packed(disp);
-        if (vpos as usize) < RASTER_H && (hpos as usize) < 227 {
-            let base = vpos as usize * RASTER_W + hpos as usize * 4;
+        if (vpos as usize) < self.shres_lines.len() && (hpos as usize) < self.raster_clocks {
+            let base = (vpos as usize * self.raster_clocks + hpos as usize) * 4;
             self.raster[base..base + 4].copy_from_slice(&px);
         }
     }

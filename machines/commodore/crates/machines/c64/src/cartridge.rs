@@ -12,15 +12,16 @@
 
 use c64_cartridge::{ChipKind, Crt};
 
-use crate::flash::{FLASH_SIZE, Flash040};
+use flash_040::{FLASH_SIZE, Flash040};
 
 const BANK: usize = 0x2000;
 
 /// The hardware types this emulates. Anything else is a clear error rather
 /// than a cartridge that silently does not work.
 const SUPPORTED: &str = "0 Normal, 1 Action Replay, 2 KCS Power, 3 Final Cartridge III, \
-4 Simons' BASIC, 5 Ocean, 7 Fun Play, 8 Super Games, 10 Epyx Fastload, 15 System 3, 17 Dinamic, \
-18 Zaxxon, 19 Magic Desk, 32 EasyFlash, 36 Retro Replay, 62 Expert, 0xC640 Unified Diagnostic Cartridge";
+4 Simons' BASIC, 5 Ocean, 6 Expert, 7 Fun Play, 8 Super Games, 9 Atomic Power, 10 Epyx Fastload, 15 System 3, \
+17 Dinamic, 18 Zaxxon, 19 Magic Desk, 20 Super Snapshot 5, 30 Action Replay 4, 32 EasyFlash, 35 Action Replay 3, \
+36 Retro Replay and Nordic Replay, 42 Game Killer, 45 Freeze Frame, 0xC640 Unified Diagnostic Cartridge";
 
 /// The hardware type of crystalct's C64 Unified Diagnostic Cartridge
 /// (<https://github.com/crystalct/C64UnifDiagCart>): a number of this project's own, since the `.crt` format has no entry for
@@ -32,6 +33,12 @@ pub const UNIFIED_DIAG_HARDWARE: u16 = 0xC640;
 /// Cycles the Epyx Fastload capacitor needs to recharge and drop the ROM
 /// out of the memory map (`EPYX_ROM_CYCLES` in VICE).
 const EPYX_ROM_CYCLES: u32 = 512;
+
+/// The Retro Replay's 29F010: 128K.
+const RR_FLASH_SIZE: usize = 16 * BANK;
+
+/// Where a `.crt` header (version 1.1) says which revision of the board it is: 1 on a type 36 is the Nordic Replay.
+const CRT_REVISION: usize = 0x1A;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Mapper {
@@ -51,6 +58,13 @@ enum Mapper {
     FinalIII,
     RetroReplay,
     Expert,
+    /// Also sold as Nordic Power: an Action Replay that can put its RAM at `$A000`.
+    AtomicPower,
+    SuperSnapshot5,
+    ActionReplay4,
+    ActionReplay3,
+    GameKiller,
+    FreezeFrame,
     /// crystalct's Unified Diagnostic Cartridge: a flip-flop on the expansion port that a write to the I/O1 window switches
     /// between Ultimax (the dead test in ROMH) and an ordinary 8K cartridge (the standard diagnostic in ROML).
     UnifiedDiag,
@@ -119,6 +133,11 @@ pub struct Cartridge {
     state: CartState,
     /// An NMI the cartridge wants raised (freeze button, FC3 register).
     nmi: bool,
+    /// A Retro Replay board of the later revision, the Nordic Replay.
+    nordic: bool,
+    /// The Retro Replay's jumpers.
+    flash_jumper: bool,
+    bank_jumper: bool,
     /// EasyFlash banks were programmed or erased since attach.
     flash_dirty: bool,
 }
@@ -160,7 +179,13 @@ impl Cartridge {
             2 => Mapper::Kcs,
             3 => Mapper::FinalIII,
             36 => Mapper::RetroReplay,
-            62 => Mapper::Expert,
+            6 => Mapper::Expert,
+            9 => Mapper::AtomicPower,
+            20 => Mapper::SuperSnapshot5,
+            30 => Mapper::ActionReplay4,
+            35 => Mapper::ActionReplay3,
+            42 => Mapper::GameKiller,
+            45 => Mapper::FreezeFrame,
             UNIFIED_DIAG_HARDWARE => Mapper::UnifiedDiag,
             other => {
                 return Err(format!(
@@ -178,6 +203,9 @@ impl Cartridge {
             state: CartState::default(),
             nmi: false,
             flash_dirty: false,
+            nordic: false,
+            flash_jumper: false,
+            bank_jumper: false,
         };
         if mapper == Mapper::Expert {
             cart.state.expert_mode = 1; // PRG, VICE's default switch position
@@ -255,11 +283,36 @@ impl Cartridge {
                     }
                     put(&mut self.roml, 0, &chip.data);
                 }
-                Mapper::ActionReplay => {
+                Mapper::ActionReplay | Mapper::AtomicPower | Mapper::ActionReplay4 => {
                     if size != BANK || bank >= 4 {
-                        return Err(bad("Action Replay is four 8K banks"));
+                        return Err(bad("this cartridge is four 8K banks"));
                     }
                     put(&mut self.roml, bank, &chip.data);
+                }
+                Mapper::ActionReplay3 => {
+                    if size != BANK || bank >= 2 {
+                        return Err(bad("Action Replay 3 is two 8K banks"));
+                    }
+                    put(&mut self.roml, bank, &chip.data);
+                }
+                Mapper::FreezeFrame => {
+                    if size != BANK || bank != 0 {
+                        return Err(bad("Freeze Frame is one 8K chip"));
+                    }
+                    put(&mut self.roml, 0, &chip.data);
+                }
+                Mapper::GameKiller => {
+                    if size != BANK || bank != 0 {
+                        return Err(bad("Game Killer is one 8K chip"));
+                    }
+                    put(&mut self.romh, 0, &chip.data);
+                }
+                Mapper::SuperSnapshot5 => {
+                    if size != 0x4000 || bank >= 8 {
+                        return Err(bad("Super Snapshot 5 is 16K chips, banks 0-7"));
+                    }
+                    put(&mut self.roml, bank, &chip.data[..BANK]);
+                    put(&mut self.romh, bank, &chip.data[BANK..]);
                 }
                 Mapper::RetroReplay => {
                     if size != BANK || bank >= 16 {
@@ -320,7 +373,15 @@ impl Cartridge {
         if self.roml.is_empty() && self.romh.is_empty() {
             return Err(format!("{}: no usable ROM chips", self.name));
         }
-        if matches!(self.mapper, Mapper::ActionReplay | Mapper::RetroReplay) {
+        if matches!(
+            self.mapper,
+            Mapper::ActionReplay
+                | Mapper::RetroReplay
+                | Mapper::AtomicPower
+                | Mapper::ActionReplay4
+                | Mapper::ActionReplay3
+                | Mapper::FreezeFrame
+        ) {
             // These boards show the same 8K bank in the ROML and ROMH windows.
             self.roml.resize(self.roml.len().max(BANK), 0xFF);
             self.romh = self.roml.clone();
@@ -337,6 +398,29 @@ impl Cartridge {
             self.romh = vec![0xFF; BANK];
         }
         Ok(())
+    }
+
+    fn ram_size(&self) -> usize {
+        match self.mapper {
+            Mapper::EasyFlash => 256,
+            Mapper::ActionReplay
+            | Mapper::Expert
+            | Mapper::AtomicPower
+            | Mapper::SuperSnapshot5 => BANK,
+            Mapper::Kcs => 128,
+            Mapper::RetroReplay => 0x8000,
+            _ => 0,
+        }
+    }
+
+    /// From the bytes of a `.crt` file.
+    pub fn parse(bytes: &[u8]) -> Result<Self, String> {
+        let crt = c64_cartridge::parse(bytes).map_err(|e| format!("invalid .crt: {e}"))?;
+        let mut cart = Self::from_crt(&crt)?;
+        cart.nordic = cart.mapper == Mapper::RetroReplay
+            && crt.version >= 0x0101
+            && bytes.get(CRT_REVISION).is_some_and(|&r| r > 0);
+        Ok(cart)
     }
 
     pub fn name(&self) -> &str {
@@ -368,13 +452,7 @@ impl Cartridge {
             ..CartState::default()
         };
         self.nmi = false;
-        let ram_size = match self.mapper {
-            Mapper::EasyFlash => 256,
-            Mapper::ActionReplay | Mapper::Expert => BANK,
-            Mapper::Kcs => 128,
-            Mapper::RetroReplay => 0x8000,
-            _ => 0,
-        };
+        let ram_size = self.ram_size();
         if ram_size > 0 {
             self.state.ram = if ram.len() == ram_size {
                 ram
@@ -384,7 +462,22 @@ impl Cartridge {
         }
         match self.mapper {
             Mapper::Epyx => self.discharge(),
-            Mapper::Kcs | Mapper::FinalIII => self.state.mode = 1,
+            Mapper::Kcs => self.state.mode = 1,
+            Mapper::FinalIII => {
+                self.state.mode = 1;
+                self.state.register = 0x40; // the NMI line is released
+            }
+            // The register powers up as zero: Ultimax with the RAM at ROML.
+            Mapper::SuperSnapshot5 => {
+                self.state.mode = 3;
+                self.state.export_ram = true;
+            }
+            Mapper::ActionReplay4 | Mapper::ActionReplay3 => self.state.bank = 1,
+            Mapper::GameKiller => self.state.mode = 3,
+            Mapper::RetroReplay if self.flash_jumper => {
+                self.state.mode = 2;
+                self.state.flash = Some([Flash040::new_010(), Flash040::new_010()]);
+            }
             // Back to the mode the jumpers choose, the CRT header's lines.
             Mapper::UnifiedDiag => {
                 self.state.mode = match self.header_lines {
@@ -445,7 +538,8 @@ impl Cartridge {
     /// Restores saved register state; the ROM stays as attached (except
     /// EasyFlash arrays that were programmed before the state was taken).
     pub fn restore_state(&mut self, mut state: CartState) {
-        if let Some(data) = state.flash_data.take()
+        let flash_data = state.flash_data.take();
+        if let Some(data) = &flash_data
             && self.mapper == Mapper::EasyFlash
             && data.len() == 2 * FLASH_SIZE
         {
@@ -453,14 +547,33 @@ impl Cartridge {
             self.romh = data[FLASH_SIZE..].to_vec();
             self.flash_dirty = true;
         }
+        if let Some(data) = flash_data
+            && self.mapper == Mapper::RetroReplay
+            && data.len() == 2 * RR_FLASH_SIZE
+        {
+            self.roml = data[..RR_FLASH_SIZE].to_vec();
+            self.romh = self.roml.clone();
+            self.flash_dirty = true;
+        }
         self.state = state;
-        if self.mapper == Mapper::EasyFlash {
-            if self.state.ram.len() != 256 {
-                self.state.ram.resize(256, 0xFF);
-            }
-            if self.state.flash.is_none() {
-                self.state.flash = Some([Flash040::new(), Flash040::new()]);
-            }
+        self.state.ram.resize(self.ram_size(), 0xFF);
+        if self.state.ram.is_empty() {
+            // Nothing to show: a state that says otherwise is not one of ours.
+            self.state.export_ram = false;
+            self.state.flags &= !16;
+        }
+        if self.mapper == Mapper::RetroReplay {
+            // The jumper decides whether there is a flash to program (and an image long enough for it).
+            self.state.flash = self.flash_jumper.then(|| {
+                let mut chips = (self.state.flash.take())
+                    .unwrap_or_else(|| [Flash040::new_010(), Flash040::new_010()]);
+                chips.iter_mut().for_each(Flash040::restored_as_010);
+                chips
+            });
+        }
+        self.state.bank %= self.roml_banks().max(16) as u16;
+        if self.mapper == Mapper::EasyFlash && self.state.flash.is_none() {
+            self.state.flash = Some([Flash040::new(), Flash040::new()]);
         }
     }
 
@@ -506,6 +619,12 @@ impl Cartridge {
             | Mapper::Kcs
             | Mapper::FinalIII
             | Mapper::RetroReplay
+            | Mapper::AtomicPower
+            | Mapper::SuperSnapshot5
+            | Mapper::ActionReplay4
+            | Mapper::ActionReplay3
+            | Mapper::GameKiller
+            | Mapper::FreezeFrame
             | Mapper::UnifiedDiag => Self::mode_lines(self.state.mode),
             // Prg: 8K game with the RAM at ROML. On/Off leave the map alone;
             // the RAM is overlaid by `overlay_read`/`write_hook`.
@@ -540,6 +659,36 @@ impl Cartridge {
         }
     }
 
+    /// The Retro Replay's flash is two halves of 64K. The upper one holds the CRT's banks 0-7, and the bank jumper brings
+    /// in the lower one (banks 8-15); with the flash jumper too, `$DE01` bit 5 picks.
+    fn rr_bank(&self, bank: u16) -> usize {
+        let low = usize::from(bank & 7);
+        if self.bank_jumper && (!self.flash_jumper || bank & 8 != 0) {
+            low + 8
+        } else {
+            low
+        }
+    }
+
+    /// Fits or removes the Retro Replay's two jumpers and resets the cartridge.
+    pub fn set_rr_jumpers(&mut self, flash: bool, bank: bool) {
+        if self.mapper != Mapper::RetroReplay {
+            return;
+        }
+        self.flash_jumper = flash;
+        self.bank_jumper = bank;
+        if flash || bank {
+            self.roml.resize(RR_FLASH_SIZE, 0xFF);
+            self.romh = self.roml.clone();
+        }
+        self.reset();
+    }
+
+    /// Whether this is a Retro Replay (which has a clockport), and whether the port is switched on.
+    pub fn clockport(&self) -> Option<bool> {
+        (self.mapper == Mapper::RetroReplay).then_some(self.state.flags & 32 != 0)
+    }
+
     fn ram_offset_for_rr(&self) -> usize {
         // Retro Replay shows one of four 8K RAM banks when banking is allowed.
         if self.state.flags & 1 != 0 {
@@ -565,6 +714,12 @@ impl Cartridge {
                 self.state.flash = Some(flash);
                 return v;
             }
+            Mapper::RetroReplay if self.flash_jumper && !self.state.export_ram => {
+                let at = self.rr_bank(self.state.bank) * BANK + (addr & 0x1FFF) as usize;
+                if let Some(flash) = &mut self.state.flash {
+                    return flash[0].read(&self.roml, at);
+                }
+            }
             _ => {}
         }
         self.peek_roml(addr)
@@ -573,9 +728,16 @@ impl Cartridge {
     pub fn peek_roml(&self, addr: u16) -> u8 {
         let offset = (addr & 0x1FFF) as usize;
         match self.mapper {
-            Mapper::ActionReplay if self.state.export_ram => return self.state.ram[offset],
+            Mapper::ActionReplay | Mapper::AtomicPower | Mapper::SuperSnapshot5
+                if self.state.export_ram =>
+            {
+                return self.state.ram[offset];
+            }
             Mapper::RetroReplay => {
-                if self.state.frozen || (self.state.mode == 1 && !self.state.export_ram) {
+                let rom_below_ram = self.nordic && self.state.flags & 16 != 0;
+                if self.state.frozen
+                    || (self.state.mode == 1 && !self.state.export_ram && !rom_below_ram)
+                {
                     return 0xFF;
                 }
                 if self.state.export_ram {
@@ -584,6 +746,10 @@ impl Cartridge {
             }
             Mapper::Expert => return self.state.ram[offset],
             _ => {}
+        }
+        if self.mapper == Mapper::RetroReplay {
+            return bank_slice(&self.roml, self.rr_bank(self.state.bank), self.roml_banks())
+                [offset];
         }
         bank_slice(&self.roml, self.bank_index(), self.roml_banks())[offset]
     }
@@ -604,8 +770,18 @@ impl Cartridge {
             Mapper::Zaxxon => {
                 bank_slice(&self.romh, self.state.romh_bank as usize, self.romh_banks())[offset]
             }
-            Mapper::EasyFlash | Mapper::ActionReplay | Mapper::FinalIII => {
+            Mapper::AtomicPower if self.ram_at_a000(addr) => self.state.ram[offset],
+            Mapper::EasyFlash
+            | Mapper::ActionReplay
+            | Mapper::AtomicPower
+            | Mapper::SuperSnapshot5
+            | Mapper::ActionReplay4
+            | Mapper::ActionReplay3
+            | Mapper::FinalIII => {
                 bank_slice(&self.romh, self.state.bank as usize, self.romh_banks())[offset]
+            }
+            Mapper::RetroReplay if self.ram_at_a000(addr) => {
+                self.state.ram[offset + self.ram_offset_for_rr()]
             }
             Mapper::RetroReplay => {
                 // With RAM selected and banking not allowed, the low two bank
@@ -615,10 +791,18 @@ impl Cartridge {
                 } else {
                     self.state.bank & !3
                 };
-                bank_slice(&self.romh, bank as usize, self.romh_banks())[offset]
+                bank_slice(&self.romh, self.rr_bank(bank), self.romh_banks())[offset]
             }
             _ => bank_slice(&self.romh, 0, self.romh_banks())[offset],
         }
+    }
+
+    /// "Mode $22" of the Atomic Power and the Nordic Replay: a 16K cartridge with the ROM below and the RAM at `$A000`.
+    fn ram_at_a000(&self, addr: u16) -> bool {
+        self.state.flags & 16 != 0
+            && self.state.mode == 1
+            && addr < 0xC000
+            && (self.nordic || self.mapper == Mapper::AtomicPower)
     }
 
     /// A CPU read of the ROMH window on EasyFlash goes through the flash chip
@@ -669,7 +853,32 @@ impl Cartridge {
                 self.flash_dirty |= changed;
                 roml || addr >= 0xE000
             }
-            Mapper::ActionReplay if roml && rom_visible && self.state.export_ram => {
+            Mapper::AtomicPower | Mapper::RetroReplay
+                if !roml && rom_visible && self.ram_at_a000(addr) =>
+            {
+                let bank = if self.mapper == Mapper::RetroReplay {
+                    self.ram_offset_for_rr()
+                } else {
+                    0
+                };
+                self.state.ram[(addr & 0x1FFF) as usize + bank] = value;
+                false
+            }
+            Mapper::RetroReplay
+                if roml && rom_visible && self.flash_jumper && !self.state.export_ram =>
+            {
+                let at = self.rr_bank(self.state.bank) * BANK + (addr & 0x1FFF) as usize;
+                if let Some(flash) = &mut self.state.flash
+                    && flash[0].store(&mut self.roml, at, value)
+                {
+                    self.romh[at] = self.roml[at];
+                    self.flash_dirty = true;
+                }
+                ultimax
+            }
+            Mapper::ActionReplay | Mapper::AtomicPower | Mapper::SuperSnapshot5
+                if roml && rom_visible && self.state.export_ram =>
+            {
                 self.state.ram[(addr & 0x1FFF) as usize] = value;
                 ultimax
             }
@@ -697,18 +906,30 @@ impl Cartridge {
     /// The freeze button. Returns `true` when an NMI should be raised.
     pub fn freeze(&mut self) -> bool {
         match self.mapper {
-            Mapper::ActionReplay => {
+            Mapper::ActionReplay | Mapper::AtomicPower | Mapper::SuperSnapshot5 => {
                 self.state.active = true;
                 self.state.mode = 3;
                 self.state.bank = 0;
                 self.state.export_ram = true;
                 self.state.frozen = true;
+                self.state.flags &= !16;
                 true
+            }
+            Mapper::ActionReplay4 | Mapper::ActionReplay3 => {
+                self.state.active = true;
+                self.state.mode = 3;
+                self.state.bank = 0;
+                self.pulse_nmi()
+            }
+            Mapper::GameKiller | Mapper::FreezeFrame => {
+                self.state.mode = 3;
+                self.state.register = 0;
+                self.pulse_nmi()
             }
             Mapper::Kcs => {
                 self.state.mode = 3;
                 self.state.frozen = true;
-                true
+                self.pulse_nmi()
             }
             Mapper::FinalIII => {
                 self.state.reg_enabled = true;
@@ -718,7 +939,7 @@ impl Cartridge {
                 true
             }
             Mapper::RetroReplay => {
-                if self.state.flags & 2 != 0 {
+                if self.state.flags & 2 != 0 || self.flash_jumper {
                     return false; // NoFreeze
                 }
                 self.state.active = true;
@@ -729,18 +950,43 @@ impl Cartridge {
                 true
             }
             Mapper::Expert if self.state.expert_mode == 2 => {
-                self.state.reg_enabled = true;
-                self.state.ram_writable = true;
-                self.state.ramh = true;
                 self.state.frozen = true;
-                true
+                self.nmi_taken();
+                self.pulse_nmi()
             }
             _ => false,
         }
     }
 
-    /// An NMI the cartridge asked for through a register write (Final
-    /// Cartridge III bit 6 low); consumed by the call.
+    fn pulse_nmi(&mut self) -> bool {
+        self.nmi = true;
+        true
+    }
+
+    /// The CPU takes an NMI, whoever asked for it. An Expert that is switched on answers with its RAM, so the RESTORE key
+    /// starts it too.
+    pub fn nmi_taken(&mut self) {
+        if self.mapper == Mapper::Expert && self.state.expert_mode == 2 {
+            self.state.reg_enabled = true;
+            self.state.ram_writable = true;
+            self.state.ramh = true;
+        }
+    }
+
+    /// The NMI line is held low: from the freeze button until the freezer's program lets go of it, and on a Final Cartridge
+    /// III while bit 6 of its register is clear. Nothing else can raise an NMI meanwhile.
+    pub fn nmi_held(&self) -> bool {
+        match self.mapper {
+            Mapper::ActionReplay
+            | Mapper::AtomicPower
+            | Mapper::SuperSnapshot5
+            | Mapper::RetroReplay => self.state.frozen,
+            Mapper::FinalIII => self.state.frozen || self.state.register & 0x40 == 0,
+            _ => false,
+        }
+    }
+
+    /// A short pulse on the NMI line (freeze buttons that do not hold it); consumed by the call.
     pub fn take_nmi(&mut self) -> bool {
         std::mem::take(&mut self.nmi)
     }
@@ -754,6 +1000,12 @@ impl Cartridge {
                 | Mapper::FinalIII
                 | Mapper::RetroReplay
                 | Mapper::Expert
+                | Mapper::AtomicPower
+                | Mapper::SuperSnapshot5
+                | Mapper::ActionReplay4
+                | Mapper::ActionReplay3
+                | Mapper::GameKiller
+                | Mapper::FreezeFrame
         )
     }
 
@@ -762,9 +1014,38 @@ impl Cartridge {
         self.flash_dirty
     }
 
-    /// The EasyFlash contents as a `.crt` file (banks that are entirely
-    /// erased are left out, as VICE does); `None` for any other cartridge.
+    /// The Retro Replay's flash as a `.crt` file: 8 banks, or 16 when the lower half holds anything.
+    fn rr_crt(&self) -> Vec<u8> {
+        let banks = self.roml.chunks(BANK).enumerate();
+        let lower_used = self.roml.iter().skip(8 * BANK).any(|&b| b != 0xFF);
+        let chips = banks
+            .filter(|(n, _)| *n < 8 || lower_used)
+            .map(|(n, data)| c64_cartridge::Chip {
+                kind: ChipKind::Flash,
+                bank: n as u16,
+                load_address: 0x8000,
+                data: data.to_vec(),
+            })
+            .collect();
+        let mut out = c64_cartridge::write(&Crt {
+            version: 0x0101,
+            hardware_type: 36,
+            exrom_level: !self.header_lines.0,
+            game_level: !self.header_lines.1,
+            name: self.name.clone(),
+            chips,
+        });
+        out[0x14..0x16].copy_from_slice(&[1, 1]);
+        out[CRT_REVISION] = u8::from(self.nordic);
+        out
+    }
+
+    /// The contents of an EasyFlash (banks that are entirely erased are left out, as VICE does) or a Retro Replay as a `.crt`
+    /// file; `None` for any other cartridge.
     pub fn to_crt(&self) -> Option<Vec<u8>> {
+        if self.mapper == Mapper::RetroReplay {
+            return Some(self.rr_crt());
+        }
         if self.mapper != Mapper::EasyFlash {
             return None;
         }
@@ -837,11 +1118,19 @@ impl Cartridge {
                 }
                 None
             }
+            Mapper::FreezeFrame => {
+                if offset == 0 {
+                    self.state.mode = 0;
+                }
+                None
+            }
+            Mapper::SuperSnapshot5 if self.state.active => Some(self.roml_page(0x1E00, offset)),
             Mapper::RetroReplay if self.state.active => match offset {
                 0 | 1 => {
                     let bank = self.state.bank;
                     Some(
-                        (((bank & 3) << 3) | ((bank & 4) << 5) | ((bank & 8) << 2)) as u8
+                        u8::from(self.flash_jumper)
+                            | (((bank & 3) << 3) | ((bank & 4) << 5) | ((bank & 8) << 2)) as u8
                             | if self.state.flags & 1 != 0 { 2 } else { 0 }
                             | if self.state.flags & 4 != 0 { 0x40 } else { 0 },
                     )
@@ -853,10 +1142,7 @@ impl Cartridge {
                             return Some(self.state.ram[at]);
                         }
                         if self.state.mode != 3 && self.state.mode != 1 {
-                            return Some(
-                                self.roml
-                                    [self.state.bank as usize * BANK + 0x1E00 + offset as usize],
-                            );
+                            return Some(self.roml_page(0x1E00, offset));
                         }
                     }
                     None
@@ -901,8 +1187,40 @@ impl Cartridge {
                     self.state.register = value & 0x87;
                 }
             }
-            Mapper::ActionReplay if self.state.active => {
+            Mapper::SuperSnapshot5 if self.state.active => {
                 self.state.register = value;
+                self.state.bank = u16::from(value >> 2 & 1 | value >> 3 & 2 | value >> 3 & 4);
+                self.state.export_ram = value & 2 == 0;
+                self.state.mode = u8::from(value & 1 == 0) | u8::from(value & 2 == 0) << 1;
+                if value & 1 != 0 {
+                    self.state.frozen = false;
+                }
+                if value & 8 != 0 {
+                    self.state.active = false;
+                    self.state.mode = 2;
+                }
+            }
+            Mapper::ActionReplay4 if self.state.active => {
+                self.state.bank = u16::from(value & 1 | value >> 3 & 2);
+                self.state.mode = u8::from(value & 2 == 0) | u8::from(value & 8 == 0) << 1;
+                self.state.active = value & 4 == 0;
+            }
+            Mapper::ActionReplay3 if self.state.active => {
+                self.state.bank = u16::from(value & 1);
+                self.state.mode = u8::from(value & 8 == 0) << 1;
+                self.state.active = value & 4 == 0;
+            }
+            Mapper::GameKiller => self.game_killer_write(),
+            Mapper::AtomicPower if self.state.active && value & 0xE7 == 0x22 => {
+                self.state.register = value;
+                self.state.flags |= 16;
+                self.state.export_ram = false;
+                self.state.bank = ((value >> 3) & 3) as u16;
+                self.state.mode = 1;
+            }
+            Mapper::ActionReplay | Mapper::AtomicPower if self.state.active => {
+                self.state.register = value;
+                self.state.flags &= !16;
                 self.state.export_ram = value & 0x20 != 0;
                 self.state.bank = ((value >> 3) & 3) as u16;
                 // Mode $22 is broken in the original Action Replay (VICE
@@ -929,10 +1247,14 @@ impl Cartridge {
                     let mut mode = value & 3;
                     self.state.bank = (((value >> 3) & 3) | ((value >> 5) & 4)) as u16;
                     self.state.export_ram = value & 0x20 != 0;
-                    if value & 0x67 == 0x22 {
-                        // The Retro Replay "mode $22" quirk: RAM at $A000.
+                    if self.flash_jumper {
+                        // The flash is written through ROML, so the map is an 8K cartridge or nothing.
+                        mode = if mode == 2 { 2 } else { 0 };
+                    } else if value & 0x67 == 0x22 {
+                        // RAM at $A000 on a Nordic Replay; the Retro Replay only gets half of it done.
                         self.state.flags |= 16;
-                        mode = 2;
+                        mode = if self.nordic { 1 } else { 2 };
+                        self.state.export_ram = !self.nordic;
                     } else {
                         self.state.flags &= !16;
                         if value & 0x40 != 0 {
@@ -947,7 +1269,12 @@ impl Cartridge {
                         self.state.active = false;
                     }
                 }
+                1 if self.flash_jumper => {
+                    self.state.flags &= !4;
+                    self.state.bank = u16::from(value >> 3 & 3 | value >> 5 & 4 | value >> 2 & 8);
+                }
                 1 => {
+                    self.state.flags = self.state.flags & !32 | (value & 1) << 5;
                     if self.state.flags & 8 == 0 {
                         // AllowBank, NoFreeze and the REU mapping are write-once.
                         self.state.flags &= !(1 | 2 | 4);
@@ -972,26 +1299,50 @@ impl Cartridge {
         }
     }
 
+    /// A byte of the page of the selected ROM bank that an I/O window shows.
+    fn roml_page(&self, page: usize, offset: u16) -> u8 {
+        let bank = if self.mapper == Mapper::RetroReplay {
+            self.rr_bank(self.state.bank)
+        } else {
+            self.bank_index()
+        };
+        bank_slice(&self.roml, bank, self.roml_banks())[page + usize::from(offset)]
+    }
+
+    /// The Game Killer counts the writes to its I/O pages: the second one switches it off.
+    fn game_killer_write(&mut self) {
+        self.state.register = (self.state.register + 1).min(2);
+        if self.state.register == 2 {
+            self.state.mode = 2;
+        }
+    }
+
     /// `$DF00-$DFFF`.
     pub fn io2_read(&mut self, addr: u16) -> Option<u8> {
+        if self.mapper == Mapper::FreezeFrame && addr & 0xFF == 0 {
+            self.state.mode = 2;
+        }
         self.io2_peek(addr)
     }
 
-    /// Same value without any side effect (no cartridge reacts to an IO2 read).
+    /// Same value without any side effect.
     pub fn io2_peek(&self, addr: u16) -> Option<u8> {
         let offset = (addr & 0xFF) as usize;
         match self.mapper {
             // The last 256 bytes of the ROM are always visible here.
             Mapper::Epyx => Some(self.roml[0x1F00 + offset]),
             Mapper::EasyFlash => Some(self.state.ram[offset]),
-            Mapper::ActionReplay => {
+            Mapper::ActionReplay
+            | Mapper::AtomicPower
+            | Mapper::ActionReplay4
+            | Mapper::ActionReplay3 => {
                 if !self.state.active {
                     return None;
                 }
-                if self.state.export_ram {
+                if self.state.export_ram || self.state.flags & 16 != 0 {
                     return Some(self.state.ram[0x1F00 + offset]);
                 }
-                Some(self.roml[self.state.bank as usize * BANK + 0x1F00 + offset])
+                Some(self.roml_page(0x1F00, offset as u16))
             }
             Mapper::Kcs => {
                 if offset & 0x80 != 0 {
@@ -1011,7 +1362,7 @@ impl Cartridge {
                         return Some(self.state.ram[0x1F00 + offset + self.ram_offset_for_rr()]);
                     }
                     if self.state.mode != 3 && self.state.mode != 1 {
-                        return Some(self.roml[self.state.bank as usize * BANK + 0x1F00 + offset]);
+                        return Some(self.roml_page(0x1F00, offset as u16));
                     }
                 }
                 None
@@ -1030,7 +1381,10 @@ impl Cartridge {
                 self.state.register = value;
             }
             Mapper::EasyFlash => self.state.ram[offset] = value,
-            Mapper::ActionReplay if self.state.active && self.state.export_ram => {
+            Mapper::GameKiller => self.game_killer_write(),
+            Mapper::ActionReplay | Mapper::AtomicPower
+                if self.state.active && (self.state.export_ram || self.state.flags & 16 != 0) =>
+            {
                 self.state.ram[0x1F00 + offset] = value;
             }
             Mapper::Kcs if offset & 0x80 == 0 => self.state.ram[offset & 0x7F] = value,
@@ -1042,9 +1396,6 @@ impl Cartridge {
                 self.state.register = value;
                 self.state.phi1_ram = false;
                 self.state.frozen = false;
-                if value & 0x40 == 0 {
-                    self.nmi = true;
-                }
             }
             Mapper::RetroReplay
                 if self.state.active
@@ -1077,6 +1428,14 @@ impl Cartridge {
                     let a = flash[0].tick(&mut self.roml, cycles);
                     let b = flash[1].tick(&mut self.romh, cycles);
                     self.flash_dirty |= a || b;
+                }
+            }
+            Mapper::RetroReplay => {
+                if let Some(flash) = &mut self.state.flash
+                    && flash[0].tick(&mut self.roml, cycles)
+                {
+                    self.romh.copy_from_slice(&self.roml);
+                    self.flash_dirty = true;
                 }
             }
             _ => {}
@@ -1112,6 +1471,210 @@ mod tests {
             name: "TEST".to_string(),
             chips,
         }
+    }
+
+    /// Banks filled with `base + bank`, as in `banks_8k`.
+    #[test]
+    fn a_state_that_does_not_fit_the_cartridge_is_harmless() {
+        for (kind, banks) in [(30, 4), (35, 2), (36, 8)] {
+            let mut cart = banks_8k(kind, false, true, banks, 0x10);
+            let state = CartState {
+                active: true,
+                export_ram: true,
+                flags: 16,
+                bank: 0xFFFF,
+                flash: Some([Flash040::new(), Flash040::new()]),
+                ..cart.state()
+            };
+            cart.restore_state(state);
+            for offset in 0..=255 {
+                cart.io2_peek(0xDF00 + offset);
+                cart.read_roml(0x8000 + offset);
+                cart.write_hook(0x8000 + offset, 1, true, false);
+            }
+            cart.tick(10_000_000);
+        }
+    }
+
+    #[test]
+    fn the_other_freezers_follow_their_registers() {
+        // Atomic Power: an Action Replay with RAM at $A000 in mode $22.
+        let mut cart = banks_8k(9, false, true, 4, 0x10);
+        cart.io1_write(0xDE00, 0x22 | 0x08);
+        assert_eq!(cart.lines(), (true, true));
+        cart.write_hook(0xA123, 0x5A, true, false);
+        assert_eq!(
+            (cart.read_roml(0x8123), cart.read_romh(0xA123)),
+            (0x11, 0x5A)
+        );
+        assert!(cart.freeze() && cart.nmi_held());
+        assert_eq!(
+            (cart.lines(), cart.read_romh(0xE000)),
+            ((false, true), 0x10)
+        );
+        cart.io1_write(0xDE00, 0x40);
+        assert!(!cart.nmi_held());
+
+        // Super Snapshot 5: 16K banks, Ultimax with its RAM at ROML after a reset.
+        let chips = (0..4)
+            .map(|b| {
+                let mut c = chip(b, 0x8000, 0x20 + b as u8, 0x4000);
+                c.data[0x2000..].fill(0x30 + b as u8);
+                c
+            })
+            .collect();
+        let mut cart = Cartridge::from_crt(&crt(20, false, false, chips)).unwrap();
+        assert_eq!(
+            (cart.lines(), cart.read_romh(0xE000)),
+            ((false, true), 0x30)
+        );
+        cart.write_hook(0x8001, 0x77, true, true);
+        assert_eq!(cart.read_roml(0x8001), 0x77);
+        cart.io1_write(0xDE00, 0b1_0010); // bank 2, 16K
+        assert_eq!(cart.lines(), (true, true));
+        assert_eq!(
+            (cart.read_roml(0x8001), cart.read_romh(0xA000)),
+            (0x22, 0x32)
+        );
+        assert_eq!(cart.io1_read(0xDE40), Some(0x22));
+        cart.io1_write(0xDE00, 0x0B);
+        assert_eq!(
+            (cart.lines(), cart.io1_read(0xDE40)),
+            ((false, false), None)
+        );
+        assert!(cart.freeze() && cart.nmi_held());
+
+        // Action Replay 4 and 3 start in bank 1 and have no RAM.
+        let mut cart = banks_8k(30, false, true, 4, 0x40);
+        assert_eq!(
+            (cart.lines(), cart.read_roml(0x8000)),
+            ((true, false), 0x41)
+        );
+        cart.io1_write(0xDE00, 0x1A);
+        assert_eq!(
+            (cart.lines(), cart.read_roml(0x8000)),
+            ((true, false), 0x42)
+        );
+        cart.io1_write(0xDE00, 0x0E); // off, and the register goes away
+        assert_eq!(cart.io2_read(0xDF00), None);
+        assert!(cart.freeze() && cart.take_nmi() && !cart.nmi_held());
+        assert_eq!(
+            (cart.lines(), cart.read_romh(0xE000)),
+            ((false, true), 0x40)
+        );
+        let mut cart = banks_8k(35, false, true, 2, 0x50);
+        assert_eq!(
+            (cart.lines(), cart.read_roml(0x8000)),
+            ((true, false), 0x51)
+        );
+        cart.io1_write(0xDE00, 0x00);
+        assert_eq!(cart.lines(), (false, false));
+
+        // Game Killer: two writes to its I/O pages switch it off.
+        let mut cart = banks_8k(42, true, false, 1, 0x60);
+        assert_eq!(
+            (cart.lines(), cart.read_romh(0xE000)),
+            ((false, true), 0x60)
+        );
+        cart.io1_write(0xDE00, 0);
+        assert_eq!(cart.lines(), (false, true));
+        cart.io2_write(0xDF55, 0);
+        assert_eq!(cart.lines(), (false, false));
+        assert!(cart.freeze());
+        assert_eq!(cart.lines(), (false, true));
+
+        // Freeze Frame: reads of $DE00 and $DF00 switch it.
+        let mut cart = banks_8k(45, false, true, 1, 0x70);
+        assert_eq!(cart.lines(), (true, false));
+        cart.io2_read(0xDF01);
+        assert_eq!(cart.lines(), (true, false));
+        cart.io2_read(0xDF00);
+        assert_eq!(cart.lines(), (false, false));
+        assert!(cart.freeze());
+        assert_eq!(
+            (cart.lines(), cart.read_romh(0xE000)),
+            ((false, true), 0x70)
+        );
+        cart.io1_read(0xDE00);
+        assert_eq!(cart.lines(), (true, false));
+    }
+
+    #[test]
+    fn a_retro_replay_is_flashed_with_its_jumper_and_saved_as_a_crt() {
+        let mut cart = banks_8k(36, false, true, 8, 0x10);
+        cart.io1_write(0xDE00, 0);
+        cart.write_hook(0x8000, 0, true, false);
+        assert_eq!(cart.read_roml(0x8000), 0x10, "read-only without the jumper");
+        cart.set_rr_jumpers(true, true);
+        assert_eq!(cart.lines(), (false, false), "off after a reset");
+        assert!(!cart.freeze());
+        let bank = |cart: &mut Cartridge, n: u8| {
+            cart.io1_write(0xDE01, (n & 8) << 2);
+            cart.io1_write(0xDE00, (n & 3) << 3 | (n & 4) << 5);
+        };
+        // $DE00 sets the lower three bank bits, $DE01 all four.
+        let select = |cart: &mut Cartridge, n: u8| {
+            bank(cart, n);
+            cart.io1_write(0xDE01, (n & 3) << 3 | (n & 4) << 5 | (n & 8) << 2);
+        };
+        // The 29F010's unlock addresses are 15 bits wide: $5555 is in bank 2, $2AAA in bank 1.
+        let write = |cart: &mut Cartridge, addr: u16, value: u8| {
+            select(cart, 8 | (addr >> 13) as u8);
+            cart.write_hook(0x8000 | addr & 0x1FFF, value, true, false);
+        };
+        select(&mut cart, 9);
+        assert_eq!(
+            (cart.lines(), cart.read_roml(0x8005)),
+            ((true, false), 0xFF)
+        );
+        for (addr, value) in [
+            (0x5555, 0xAA),
+            (0x2AAA, 0x55),
+            (0x5555, 0xA0),
+            (0x2005, 0x3C),
+        ] {
+            write(&mut cart, addr, value);
+        }
+        assert_eq!(cart.read_roml(0x8005), 0x3C);
+        assert!(cart.is_modified());
+        // A sector erase, which is not instant.
+        let sector = [
+            (0x5555, 0xAA),
+            (0x2AAA, 0x55),
+            (0x5555, 0x80),
+            (0x5555, 0xAA),
+            (0x2AAA, 0x55),
+            (0x2005, 0x30),
+        ];
+        let image = cart.to_crt().unwrap();
+        for (addr, value) in sector {
+            write(&mut cart, addr, value);
+        }
+        cart.tick(60);
+        cart.tick(2_000_000);
+        assert_eq!(cart.read_roml(0x8005), 0xFF, "the sector is erased");
+
+        let mut again = Cartridge::parse(&image).unwrap();
+        again.set_rr_jumpers(false, true);
+        again.io1_write(0xDE00, 0x08);
+        assert_eq!(again.read_roml(0x8005), 0x3C, "bank 1 of the lower half");
+        again.set_rr_jumpers(false, false);
+        again.io1_write(0xDE00, 0x08);
+        assert_eq!(again.read_roml(0x8005), 0x11);
+    }
+
+    #[test]
+    fn a_nordic_replay_is_told_by_the_crt_revision_and_puts_its_ram_at_a000() {
+        let mut image = banks_8k(36, false, true, 8, 0x10).to_crt().unwrap();
+        image[CRT_REVISION] = 1;
+        let mut cart = Cartridge::parse(&image).unwrap();
+        cart.io1_write(0xDE00, 0x22);
+        assert_eq!(cart.lines(), (true, true));
+        cart.write_hook(0xA010, 0x99, true, false);
+        assert_eq!(
+            (cart.read_roml(0x8010), cart.read_romh(0xA010)),
+            (0x10, 0x99)
+        );
     }
 
     fn a_normal_8k_cartridge_uses_the_header_lines_and_only_roml() {
@@ -1538,10 +2101,10 @@ mod tests {
         cart.io2_write(0xDFFF, 0x40 | 0x20 | 2);
         assert_eq!(cart.lines(), (true, false), "GAME inactive -> 8K game");
         assert_eq!(cart.peek_roml(0x8000), 0x42);
-        assert!(!cart.take_nmi());
+        assert!(!cart.nmi_held());
         // NMI bit low raises an NMI; bit 7 hides the register afterwards.
         cart.io2_write(0xDFFF, 0x80 | 0x10 | 0x20 | 3);
-        assert!(cart.take_nmi());
+        assert!(cart.nmi_held());
         assert_eq!(cart.peek_roml(0x8000), 0x43);
         cart.io2_write(0xDFFF, 0x00);
         assert_eq!(cart.peek_roml(0x8000), 0x43, "register is hidden");
@@ -1595,7 +2158,7 @@ mod tests {
             load_address: 0x8000,
             data: vec![0x77; 0x2000],
         };
-        let mut cart = Cartridge::from_crt(&crt(62, false, true, vec![ram])).unwrap();
+        let mut cart = Cartridge::from_crt(&crt(6, false, true, vec![ram])).unwrap();
         assert_eq!(cart.lines(), (true, false), "PRG: 8K game");
         assert_eq!(
             cart.peek_roml(0x8123),

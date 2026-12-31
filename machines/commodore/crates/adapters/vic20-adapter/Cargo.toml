@@ -8,6 +8,7 @@ license = "GPL-3.0-or-later"
 name = "vic20_adapter_impl"
 
 [dependencies]
+rs232-line = { path = "../../chips/rs232-line" }
 build-info = { path = "../../../../../shared/crates/build-info" }
 machine = { package = "rc-machine", version = "0.1" }
 adapter-api = { path = "../../../../../shared/crates/adapter-api" }

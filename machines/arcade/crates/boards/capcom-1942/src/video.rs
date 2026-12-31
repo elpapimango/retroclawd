@@ -13,6 +13,9 @@ pub(crate) const BLANK: usize = TOP + HEIGHT;
 
 #[derive(Clone, Default)]
 pub(crate) struct Video {
+    /// The layers a debugger keeps out of the picture, a bit each in the order of the machine's `LAYERS`. The program does not notice.
+    #[cfg(feature = "debug")]
+    pub hidden_layers: u32,
     chars: Arc<Vec<u8>>,
     tiles: Arc<Vec<u8>>,
     sprites: Arc<Vec<u8>>,
@@ -36,6 +39,18 @@ fn level(nibble: u8) -> u8 {
 }
 
 impl Video {
+    /// Whether a debugger keeps this layer out of the picture.
+    #[inline]
+    fn hides(&self, layer: u32) -> bool {
+        #[cfg(feature = "debug")]
+        return self.hidden_layers >> layer & 1 != 0;
+        #[cfg(not(feature = "debug"))]
+        {
+            let _ = layer;
+            false
+        }
+    }
+
     /// `proms` are red, green and blue in one piece, then the three lookup tables.
     pub(crate) fn new(
         chars: Arc<Vec<u8>>,
@@ -50,6 +65,8 @@ impl Video {
             .map(|i| [0, 1, 2].map(|gun| level(palette[gun * 256 + i])))
             .collect();
         Video {
+            #[cfg(feature = "debug")]
+            hidden_layers: 0,
             chars,
             tiles,
             sprites,
@@ -66,9 +83,15 @@ impl Video {
     pub(crate) fn draw(&mut self, bus: &Bus) {
         for y in TOP..BLANK {
             let mut line = [0u8; WIDTH];
-            self.background(y, bus, &mut line);
-            self.sprites(y, bus, &mut line);
-            self.text(y, bus, &mut line);
+            if !self.hides(0) {
+                self.background(y, bus, &mut line);
+            }
+            if !self.hides(1) {
+                self.sprites(y, bus, &mut line);
+            }
+            if !self.hides(2) {
+                self.text(y, bus, &mut line);
+            }
             self.pixels[(y - TOP) * WIDTH..(y - TOP + 1) * WIDTH].copy_from_slice(&line);
         }
         self.flip = bus.control & 0x80 != 0;

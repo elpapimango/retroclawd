@@ -33,8 +33,10 @@ Open:
 - Timing: the reference has no seek time (D16), so neither has this machine; a read's first record comes after a fixed 1 047 324 master
   clocks and each further one at the first 16.25 ms step after the last was taken, as measured there, not the drive's 75 a second. The CD test tone starts 72 ms
   later and plays 2.4 sectors shorter than in the reference.
-- Not modelled: `$1805/$1806` (the CD audio sample readout reads 0), `$1803` bit 1 at the status phase (it varies in the reference with no
-  pattern found), the ADPCM transfer's own rate (DMA takes each byte as it comes), the Arcade Card, Games Express, disc swapping.
+- Closed 2026-12-31 (#146): `$1805/$1806` and `$1803` bit 1 (fact D26), the Arcade Card (option `arcade_card`, facts A1-A4: 3800 random
+  register and bank reads equal Beetle PCE Fast's, `scenarios/arcade_probe.py`; no Arcade Card game was at hand), disc swapping (`--disc list.m3u`,
+  the `next_disk`/`prev_disk` keys, `--at N:next_disc`; fact D25).
+- Not modelled: the ADPCM transfer's own rate (DMA takes each byte as it comes), Games Express, the subcode bytes at `$1807`.
 - The Super System Card's 192 KB and ID marks are given to card 3 only (Archaic Pixels' map); the reference has them with every card.
 - The CD level follows Beetle PCE Fast (half scale); Beetle PCE mixes it at 0.6.
 
@@ -82,7 +84,7 @@ probe `VRAMOUT`, `libretro_run.py --vram-at`, the `timerpoll`, `hpos`, `vdcwait`
 - **Populous** (a 256 KB card with 32 KB of battery RAM at banks `$40-$43`) and other cards with save RAM have no RAM bank.
 - **Sprite collision: closed 2026-12-01.** Only sprite 0 over another sprite raises the flag, as both references show with the `sprcoll`
   card (fact V10, manifest `V10-sprcoll`); the card found that the flag was never raised here (sprite 0 is drawn last), now fixed.
-- **Populous** and the **Arcade Card**: on hold, no such game on RomM to compare with.
+- **Populous**: on hold, no such game on RomM to compare with.
 - **VRAM DMA and the sprite DMA** finish at once (their real duration is a few hundred cycles); a game that polls the busy bit sees it clear.
   Measured 2026-12-01 with the `dmatime` card (status polls of about 27 CPU cycles until the end flag): a VRAM-to-VRAM DMA of `$100` words
   takes 26 polls in Beetle PCE Fast and 48 in Beetle PCE, one of `$800` words 157 in Beetle PCE Fast and does not end within 65535 polls

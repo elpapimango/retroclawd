@@ -22,6 +22,7 @@ use machine::{AUDIO_SAMPLE_RATE, Machine, Region};
 const ADAPTER_ID: &str = "retroclawd.c128.machine";
 const ADAPTER_VERSION: &str = build_info::version_tag!();
 
+mod national;
 use drive_link as drive;
 
 /// The C128's end of the IEC bus for `drive::DriveLink`.
@@ -33,6 +34,12 @@ impl drive::IecHost for IecHost<'_> {
     }
     fn set_iec_input(&mut self, clock: bool, data: bool) {
         self.0.set_iec_input(clock, data);
+    }
+    fn take_fast_byte(&mut self) -> Option<u8> {
+        self.0.take_fast_byte()
+    }
+    fn receive_fast_byte(&mut self, byte: u8) {
+        self.0.receive_fast_byte(byte);
     }
     fn clock_hz(&self) -> u64 {
         Machine::clock_hz(self.0)
@@ -99,8 +106,12 @@ struct InstanceRecord {
     breakpoints: Vec<u64>,
     /// The opt-in true drive (`true_drive` + `rom_1541`).
     drive: Option<drive::DriveLink>,
+    printer: Option<drive::SerialPrinter>,
+    printer_picture: bool,
     /// Booted into C64 mode (`mode = c64`): picks the idle loop to wait for.
     c64_mode: bool,
+    /// The typed characters of a national machine.
+    national: Option<adapter_api::typed_keys::TypedKeys<C128Key>>,
     /// A BASIC program waiting for the machine to finish booting: the
     /// BASIC cold start rewrites the start of program memory, so a program
     /// poked before then would be wiped (see `inject_pending_program`).
@@ -144,8 +155,13 @@ impl InstanceRecord {
     fn step(&mut self) -> u32 {
         let cycles = self.machine.step();
         self.inject_pending_program();
-        if let Some(drive) = &mut self.drive {
-            drive.after_host_step(&mut IecHost(&mut self.machine), cycles);
+        if self.drive.is_some() || self.printer.is_some() {
+            drive::after_host_step(
+                &mut IecHost(&mut self.machine),
+                cycles,
+                self.drive.as_mut(),
+                self.printer.as_mut(),
+            );
         }
         cycles
     }
@@ -236,6 +252,19 @@ fn machine_profile() -> MachineProfile {
                 "C64-mode KERNAL ROM image (8K)",
                 true,
             ),
+            MachineOptionInfo {
+                key: "country".to_string(),
+                flag: "country".to_string(),
+                short: None,
+                kind: MachineOptionKind::Enum {
+                    choices: ["de", "ch", "se", "fi", "no", "fr", "it"].map(String::from).to_vec(),
+                },
+                default: None,
+                required: false,
+                description: "Which country's KERNAL and character ROM `--firmware auto` fetches, and so which keyboard the \
+                    machine has (a keymap may name it); CAPS LOCK is then the ASCII/DIN key, which starts down (DIN)"
+                    .to_string(),
+            },
             MachineOptionInfo {
                 key: "display".to_string(),
                 flag: "display".to_string(),
@@ -330,8 +359,32 @@ fn machine_profile() -> MachineProfile {
                 default: Some(DebugValue::Text("1571".to_string())),
                 required: false,
                 description: "Which drive --true-drive runs: 1541, 1570, 1571 (the C128's own \
-                    drive; double-sided .d71) or 1581 (3.5\" .d81). The C128 uses the drive in \
+                    drive; double-sided .d71, MFM .dsk) or 1581 (3.5\" .d81). The C128 uses the drive in \
                     its ordinary serial mode (burst mode is not modelled)"
+                    .to_string(),
+            },
+            MachineOptionInfo {
+                key: "printer".to_string(),
+                flag: "printer".to_string(),
+                short: None,
+                kind: MachineOptionKind::Bool,
+                default: Some(DebugValue::Bool(false)),
+                required: false,
+                description: "Connect a printer of the MPS-803 kind to the serial bus (devices 4 and 5); what it prints is \
+                    written by --printer-out"
+                    .to_string(),
+            },
+            MachineOptionInfo {
+                key: "printer_output".to_string(),
+                flag: "printer-output".to_string(),
+                short: None,
+                kind: MachineOptionKind::Enum {
+                    choices: ["text", "picture"].map(String::from).to_vec(),
+                },
+                default: Some(DebugValue::Text("text".to_string())),
+                required: false,
+                description: "What --printer-out writes: the text, or a picture of the paper (PBM) with the bit \
+                    images, wide and reversed letters"
                     .to_string(),
             },
             MachineOptionInfo {
@@ -490,7 +543,13 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         c64_basic: required_blob(&req.roms, "c64_basic", "rom-c64-basic")?,
         c64_kernal: required_blob(&req.roms, "c64_kernal", "rom-c64-kernal")?,
     };
+    // the countries only choose the ROMs; the keyboard follows those
+    let national = national::keyboard(&roms.kernal, &roms.chargen, c128_key_table());
     let mut machine = C128::new(roms)?;
+    if machine.is_national() {
+        // the ASCII/DIN key starts down, so that the national keycaps count
+        machine.press_key(C128Key::CapsLock);
+    }
     machine.set_region(region);
     let legacy_mode = option_text(&req.options, "vic_accuracy")?
         .map(|accuracy| match accuracy.as_str() {
@@ -577,7 +636,12 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
             paused: false,
             breakpoints: Vec::new(),
             drive,
+            printer: (option_bool(&req.options, "printer")? == Some(true))
+                .then(drive::SerialPrinter::default),
+            printer_picture: option_text(&req.options, "printer_output")?.as_deref()
+                == Some("picture"),
             c64_mode,
+            national,
             pending_program: None,
         },
     );
@@ -1021,30 +1085,7 @@ fn handle_machine_command(
                 };
                 let extension =
                     media_extension(name.as_deref()).unwrap_or_else(|| "d64".to_string());
-                let disk = match extension.as_str() {
-                    "d64" => drive::Disk::Gcr(c1541::Medium::D64(
-                        d64::D64::parse(&bytes).map_err(|e| e.to_string())?,
-                    )),
-                    "x64" => drive::Disk::Gcr(c1541::Medium::D64(
-                        d64::D64::parse_x64(&bytes).map_err(|e| e.to_string())?,
-                    )),
-                    "g64" => drive::Disk::Gcr(c1541::Medium::D64(
-                        g64::parse(&bytes)
-                            .map_err(|e| e.to_string())?
-                            .to_d64()
-                            .map_err(|e| e.to_string())?
-                            .disk,
-                    )),
-                    "d71" => drive::Disk::Gcr(c1541::Medium::D71(
-                        d71::D71::parse(&bytes).map_err(|e| e.to_string())?,
-                    )),
-                    "d81" => drive::Disk::D81(d81::D81::parse(&bytes).map_err(|e| e.to_string())?),
-                    other => {
-                        return Err(format!(
-                            "a true drive reads .d64, .x64, .g64, .d71 and .d81, not .{other}"
-                        ));
-                    }
-                };
+                let disk = drive::Disk::parse(&extension, &bytes)?;
                 drive.attach_disk(disk)?;
                 Ok(MachineResponse::Ack)
             }
@@ -1089,11 +1130,16 @@ fn handle_machine_command(
         MachineCommand::ExportTape { .. } => {
             Err("unsupported: the c128 adapter has no cassette".to_string())
         }
-        MachineCommand::Freeze
-        | MachineCommand::ExportCartridge
-        | MachineCommand::ExportPrinter => {
-            Err("unsupported: the c128 adapter has no freezer, cartridge or printer".to_string())
+        MachineCommand::Freeze | MachineCommand::ExportCartridge => {
+            Err("unsupported: the c128 adapter has no freezer or cartridge".to_string())
         }
+        MachineCommand::ExportPrinter => Ok(MachineResponse::PrinterText(
+            record.printer.as_ref().and_then(|printer| {
+                printer
+                    .paper
+                    .export(record.printer_picture, record.machine.char_rom())
+            }),
+        )),
         MachineCommand::GetMediaSnapshot => Ok(MachineResponse::MediaSnapshot(MediaSnapshot {
             tape: None,
             disks: Vec::new(),
@@ -1111,6 +1157,27 @@ fn handle_machine_command(
             }
             if key == RESTORE {
                 record.machine.restore_key(pressed);
+                return Ok(MachineResponse::Ack);
+            }
+            if key == "CapsLock" && record.machine.is_national() {
+                // it latches
+                if pressed && record.machine.din() {
+                    record.machine.release_key(C128Key::CapsLock);
+                } else if pressed {
+                    record.machine.press_key(C128Key::CapsLock);
+                }
+                return Ok(MachineResponse::Ack);
+            }
+            let machine = &mut record.machine;
+            if let Some(national) = &mut record.national
+                && national.key(&key, pressed, &mut |key, down| {
+                    if down {
+                        machine.press_key(key);
+                    } else {
+                        machine.release_key(key);
+                    }
+                })
+            {
                 return Ok(MachineResponse::Ack);
             }
             let keys = c128_combo_from_name(&key)
@@ -1142,7 +1209,14 @@ fn handle_machine_command(
             Err("the c128's 8502 has no I/O-port space (the Z80 only runs during boot)".to_string())
         }
         // the frame length is the metadata's, fixed
-        MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
+        MachineCommand::GetKeyNames => record
+            .national
+            .as_ref()
+            .map(|n| MachineResponse::KeyNames(n.key_names()))
+            .ok_or_else(|| "this ROM has no national key tables".to_string()),
+        MachineCommand::StepDisc { .. } => {
+            Err("this machine has no list of discs to change".to_string())
+        }
         MachineCommand::GetFrameRate => Err("unsupported: GetFrameRate".to_string()),
         MachineCommand::TakePortHit => Ok(MachineResponse::PortHit(None)),
         MachineCommand::RenderFrame => {
@@ -1173,6 +1247,17 @@ fn handle_debug_command(
 ) -> Result<DebugResponse, String> {
     match command {
         #[cfg(feature = "debug")]
+        DebugCommand::Layers => Ok(DebugResponse::Names(
+            c128::LAYERS.iter().map(ToString::to_string).collect(),
+        )),
+        #[cfg(feature = "debug")]
+        DebugCommand::HideLayers { hidden } => {
+            record
+                .machine
+                .hide_layers(adapter_api::layer_bits(&c128::LAYERS, &hidden)?);
+            Ok(DebugResponse::Ack)
+        }
+        #[cfg(feature = "debug")]
         DebugCommand::SetWriteLog { chips } => {
             record
                 .machine
@@ -1191,7 +1276,9 @@ fn handle_debug_command(
         #[cfg(not(feature = "debug"))]
         DebugCommand::SetWriteLog { .. }
         | DebugCommand::TakeWriteLog
-        | DebugCommand::WriteLogChips => Err("no write log in this build".to_string()),
+        | DebugCommand::Layers
+        | DebugCommand::HideLayers { .. }
+        | DebugCommand::WriteLogChips => Err("no write log or layers in this build".to_string()),
         DebugCommand::Pause => {
             record.paused = true;
             Ok(DebugResponse::Ack)

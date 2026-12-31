@@ -54,6 +54,10 @@ impl DmaChannel {
     }
 }
 
+/// What the video hardware puts the picture together from, each part of which a debugger can hide.
+#[cfg(feature = "debug")]
+pub const LAYERS: [&str; 5] = ["bg1", "bg2", "bg3", "bg4", "sprites"];
+
 /// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
 pub const LOG_CHIPS: [&str; 3] = ["ppu", "apu", "cpu"];
 #[cfg(feature = "debug")]
@@ -587,6 +591,8 @@ impl System {
 
 impl w65c816::Bus for System {
     fn read(&mut self, a: u32) -> u8 {
+        #[cfg(feature = "debug")]
+        write_log::reads::note(a, 1, 0xFF_FFFF);
         self.spend(rom_speed_clocks((a >> 16) as u8, a as u16, self.memsel));
         let v = self.read_raw(a);
         self.open_bus = v;
@@ -739,6 +745,12 @@ pub struct Snes {
 }
 
 impl Snes {
+    /// Keeps these layers out of the picture, a bit each in the order of `LAYERS`; the program does not notice.
+    #[cfg(feature = "debug")]
+    pub fn hide_layers(&mut self, hidden: u32) {
+        self.sys.ppu.hidden_layers = hidden;
+    }
+
     #[cfg(feature = "debug")]
     pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
         &mut self.sys.write_log

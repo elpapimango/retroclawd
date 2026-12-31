@@ -54,6 +54,12 @@ trait Console: Send {
     fn metadata(&self) -> MachineMetadata;
     fn set_register(&mut self, name: &str, value: u64) -> Result<(), String>;
     fn stack(&self) -> u8;
+    /// The layers of the picture a debugger can hide; the 7800's display lists and the Lynx's sprites are not layers.
+    fn layers(&self) -> &'static [&'static str] {
+        &[]
+    }
+    /// Hides these, a bit each.
+    fn hide_layers(&mut self, _hidden: u32) {}
     /// Instruction text and length.
     fn disassemble(&self, bytes: &[u8], address: u16) -> (String, usize) {
         mos6502::disassemble::disassemble(bytes, address)
@@ -376,6 +382,18 @@ impl Instance {
                     .collect(),
             ),
             DebugCommand::GetMediaSnapshot => DebugResponse::MediaSnapshot(self.media()),
+            DebugCommand::Layers => DebugResponse::Names(
+                self.console
+                    .layers()
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect(),
+            ),
+            DebugCommand::HideLayers { hidden } => {
+                let bits = adapter_api::layer_bits(self.console.layers(), &hidden)?;
+                self.console.hide_layers(bits);
+                DebugResponse::Ack
+            }
             DebugCommand::WriteLogChips => DebugResponse::Names(Vec::new()),
             DebugCommand::SetWriteLog { .. } | DebugCommand::TakeWriteLog => {
                 return Err("this machine has no register write log".to_string());

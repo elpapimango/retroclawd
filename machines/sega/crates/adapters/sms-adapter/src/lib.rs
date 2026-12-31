@@ -176,6 +176,12 @@ fn machine_profile(id: &str) -> MachineProfile {
                 "auto",
                 "The TV system: NTSC is 262 lines at 59.92 Hz, PAL 313 lines at 49.70 Hz; auto takes PAL for the cartridges known to need it, NTSC otherwise",
             ),
+            enum_option(
+                "fm",
+                &["auto", "off", "on"],
+                "auto",
+                "The FM sound of the Japanese console (YM2413): auto has it when the region is Japan. Games that know it use it by themselves",
+            ),
             MachineOptionInfo {
                 key: "sram".to_string(),
                 flag: "sram".to_string(),
@@ -470,6 +476,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     let mut phaser = None;
     let mut paddle = None;
     let mut mapper = None;
+    let mut fm = None;
     for option in &req.options {
         match (option.key.as_str(), &option.value) {
             ("sram", DebugValue::Text(v)) => sram_option = Some(v.clone()),
@@ -503,6 +510,9 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
                 }
             }
             ("mapper", DebugValue::Text(v)) if v == "auto" => {}
+            ("fm", DebugValue::Text(v)) if v == "auto" => {}
+            ("fm", DebugValue::Text(v)) if v == "on" => fm = Some(true),
+            ("fm", DebugValue::Text(v)) if v == "off" => fm = Some(false),
             ("mapper", DebugValue::Text(v)) if sms::cart::Mapper::named(v).is_some() => {
                 mapper = sms::cart::Mapper::named(v);
             }
@@ -577,6 +587,9 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     .map_err(|e| format!("option \"rom\": {e}"))?;
     machine.sys.gg_in_sms_mode = sms_mode;
     machine.sys.gg_lcd = gg_lcd;
+    if fm.unwrap_or(id == MASTER_SYSTEM && machine.sys.region == Region::Japan) {
+        machine.sys.fm = Some(Default::default());
+    }
     if let Some(mapper) = mapper {
         machine.sys.cart.set_mapper(mapper);
     }
@@ -701,6 +714,15 @@ fn handle_debug_command(
             Ok(DebugResponse::Registers(register_snapshot(&record.machine)))
         }
         #[cfg(feature = "debug")]
+        DebugCommand::Layers => Ok(DebugResponse::Names(
+            sms::LAYERS.iter().map(ToString::to_string).collect(),
+        )),
+        #[cfg(feature = "debug")]
+        DebugCommand::HideLayers { hidden } => {
+            record.machine.sys.vdp.hidden_layers = adapter_api::layer_bits(&sms::LAYERS, &hidden)?;
+            Ok(DebugResponse::Ack)
+        }
+        #[cfg(feature = "debug")]
         DebugCommand::SetWriteLog { chips } => {
             record
                 .machine
@@ -800,6 +822,9 @@ fn handle_machine_command(
             },
         )),
         MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
+        MachineCommand::StepDisc { .. } => {
+            Err("this machine has no list of discs to change".to_string())
+        }
         MachineCommand::GetFrameRate => Ok(MachineResponse::FrameRate(
             record.machine.sys.tv.clock_hz() as u32,
             record.machine.frame_cycles(),

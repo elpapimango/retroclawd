@@ -388,8 +388,34 @@ r1 = "Option2"
 select = "Option1"
 
 # Atari 8-bit: one fire button, and the console keys a game is started with on the centre buttons (Option: press a stick).
+# With the option `paddles` the same pad is a paddle: pad 1 the first, pad 2 the second.
 [[layout]]
 machines = ["atari-800", "atari-800xl", "atari-65xe", "atari-130xe"]
+[layout.buttons]
+up = "Joy{n}Up"
+down = "Joy{n}Down"
+left = ["Joy{n}Left", "Paddle{n}Left"]
+right = ["Joy{n}Right", "Paddle{n}Right"]
+stick_up = "Joy{n}Up"
+stick_down = "Joy{n}Down"
+stick_left = ["Joy{n}Left", "Paddle{n}Left"]
+stick_right = ["Joy{n}Right", "Paddle{n}Right"]
+south = ["Joy{n}Fire1", "Paddle{n}Fire"]
+east = ["Joy{n}Fire1", "Paddle{n}Fire"]
+west = ["Joy{n}Fire1", "Paddle{n}Fire"]
+north = ["Joy{n}Fire1", "Paddle{n}Fire"]
+l1 = ["Joy{n}Fire1", "Paddle{n}Fire"]
+r1 = ["Joy{n}Fire1", "Paddle{n}Fire"]
+l2 = ["Joy{n}Fire1", "Paddle{n}Fire"]
+r2 = ["Joy{n}Fire1", "Paddle{n}Fire"]
+start = "Start"
+select = "Select"
+l3 = "Option"
+r3 = "Option"
+
+# VIC-20: the joystick, and its two paddles on the shoulder buttons (A) and the triggers (B), their buttons in the centre.
+[[layout]]
+machines = ["commodore-vic20"]
 [layout.buttons]
 up = "Joy{n}Up"
 down = "Joy{n}Down"
@@ -403,14 +429,12 @@ south = "Joy{n}Fire1"
 east = "Joy{n}Fire1"
 west = "Joy{n}Fire1"
 north = "Joy{n}Fire1"
-l1 = "Joy{n}Fire1"
-r1 = "Joy{n}Fire1"
-l2 = "Joy{n}Fire1"
-r2 = "Joy{n}Fire1"
-start = "Start"
-select = "Select"
-l3 = "Option"
-r3 = "Option"
+l1 = "PaddleADec"
+r1 = "PaddleAInc"
+select = "PaddleAFire"
+l2 = "PaddleBDec"
+r2 = "PaddleBInc"
+start = "PaddleBFire"
 
 # Every other machine: a joystick with one fire button, which any face or shoulder button presses.
 [[layout]]

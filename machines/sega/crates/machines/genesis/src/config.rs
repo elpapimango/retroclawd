@@ -116,6 +116,8 @@ pub struct Config {
     pub lock_on_chip: Option<Vec<u8>>,
     /// Cheat codes (Game Genie and raw patches).
     pub cheats: Vec<crate::cheats::Cheat>,
+    /// The program of a Game Genie or an Action Replay the cartridge sits in.
+    pub cheat_cart: Option<Vec<u8>>,
     /// Interlace mode 2 shows both fields woven into a 448-line picture instead of one field.
     pub interlace_weave: bool,
     /// The bus timing a 68000 bus has beyond its instructions: the refresh delay, the cost of the Z80's accesses to its bus
@@ -134,6 +136,7 @@ impl Config {
             lock_on: None,
             lock_on_chip: None,
             cheats: Vec::new(),
+            cheat_cart: None,
             interlace_weave: false,
             exact_timing: true,
         }

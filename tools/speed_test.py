@@ -54,7 +54,8 @@ NO_FIRMWARE = {"amiga-500plus", "amstrad-gx4000", "nec-pc-engine", "sega-master-
 
 
 def machine_ids(list_text):
-    """The machine ids of `rcd --list-machine`: the `- id` lines."""
+    """The machine ids of `rcd --list-machine`: the `- id` lines, without the arcade games (`docs/bench/arcade.md` has them)."""
+    list_text = re.sub(r"(?ms)^arcade:$.*?(?=^[a-z]|\Z)", "", list_text)
     return sorted(set(re.findall(r"^- ([a-z0-9][a-z0-9-]*)(?: .*)?$", list_text, re.M)))
 
 

@@ -20,6 +20,17 @@ pub struct BeamEvent {
     pub frame_start: u32,
 }
 
+/// The beam registers of the ECS and AGA chips while BEAMCON0 has VARBEAMEN (bit 7) set (facts V25, V26).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Programmed {
+    /// HTOTAL: the last colour clock of a line.
+    pub htotal: u8,
+    /// VTOTAL: the last line of a short frame (11 bits).
+    pub vtotal: u16,
+    /// Every second line is a colour clock longer: neither LOLDIS (BEAMCON0 bit 11) nor PAL (bit 5) is set.
+    pub long_lines: bool,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Beam {
     region: Region,
@@ -31,6 +42,9 @@ pub struct Beam {
     /// from the register.
     #[serde(skip)]
     timing: Option<Region>,
+    /// The line and frame lengths the program chose. Not saved, as `timing`.
+    #[serde(skip)]
+    programmed: Option<Programmed>,
 }
 
 impl Beam {
@@ -43,12 +57,23 @@ impl Beam {
             vpos: 0,
             lof: true,
             timing: None,
+            programmed: None,
         }
     }
 
     /// BEAMCON0 bit 5: PAL (313 lines of 227 clocks) or NTSC timing, whatever the chip's own standard.
     pub fn set_pal_timing(&mut self, pal: bool) {
         self.timing = Some(if pal { Region::Pal } else { Region::Ntsc });
+    }
+
+    /// The lengths of a programmable screen mode, or `None` for the standard ones.
+    pub fn set_programmed(&mut self, p: Option<Programmed>) {
+        self.programmed = p;
+    }
+
+    #[must_use]
+    pub fn programmed(&self) -> Option<Programmed> {
+        self.programmed
     }
 
     /// The standard the line and frame lengths follow.
@@ -80,6 +105,9 @@ impl Beam {
     /// The number of colour clocks of the line the beam is on.
     #[must_use]
     pub fn line_length(&self) -> u16 {
+        if let Some(p) = self.programmed {
+            return u16::from(p.htotal) + 1 + u16::from(p.long_lines && self.vpos & 1 != 0);
+        }
         match self.timing() {
             Region::Pal => 227,
             // 227.5 on average: the odd lines are the long ones (fact B2, [H?]).
@@ -90,6 +118,9 @@ impl Beam {
     /// The number of lines in the current frame.
     #[must_use]
     pub fn frame_lines(&self) -> u16 {
+        if let Some(p) = self.programmed {
+            return p.vtotal + 1 + u16::from(self.lof);
+        }
         let long = match self.timing() {
             Region::Pal => 313,
             Region::Ntsc => 263,
@@ -105,6 +136,13 @@ impl Beam {
             Region::Ntsc => 0x10,
         };
         u16::from(self.lof) << 15 | id << 8 | (self.vpos >> 8) & 1
+    }
+
+    /// The bits of `VPOSR` the ECS and AGA chips add: V10-V8 in bits 2-0 and the long line flag in bit 7 (fact V26).
+    #[must_use]
+    pub fn vposr_ecs(&self) -> u16 {
+        let long = self.programmed.is_some_and(|p| p.long_lines) && self.vpos & 1 != 0;
+        self.vposr() & 0x8000 | u16::from(long) << 7 | (self.vpos >> 8) & 7
     }
 
     /// `VHPOSR`: V7-V0 in the high byte, the horizontal count (colour clocks) in the low byte (fact B4).
@@ -135,7 +173,8 @@ impl Beam {
         let mut ev = BeamEvent::default();
         let mut left = colour_clocks;
         while left > 0 {
-            let room = u32::from(self.line_length() - self.hpos);
+            // a line made shorter than where the beam is, or a VHPOSW past its end, ends at the next clock
+            let room = u32::from(self.line_length().saturating_sub(self.hpos).max(1));
             if left < room {
                 self.hpos += left as u16;
                 break;
@@ -176,6 +215,32 @@ mod tests {
         assert_eq!(b.region(), Region::Pal, "the chip stays what it is");
         b.set_pal_timing(true);
         assert_eq!(b.frame_lines(), 313);
+    }
+
+    #[test]
+    fn a_programmed_frame_has_the_lengths_the_registers_say() {
+        // the reference's Productivity-like mode: 114 clocks, lines 0-524 and one more with LOF set (p90)
+        let mut b = Beam::new(Region::Pal);
+        b.set_programmed(Some(Programmed {
+            htotal: 0x71,
+            vtotal: 0x20C,
+            long_lines: false,
+        }));
+        assert_eq!((b.line_length(), b.frame_lines()), (114, 526));
+        b.advance(114 * 525);
+        assert_eq!(b.vposr_ecs(), 0x8002);
+        assert_eq!(b.advance(114).frame_start, 1);
+        b.set_lof(false);
+        assert_eq!(b.frame_lines(), 525);
+        // a line cut short under the beam ends at once
+        b.advance(100);
+        b.set_programmed(Some(Programmed {
+            htotal: 9,
+            vtotal: 0x20C,
+            long_lines: false,
+        }));
+        assert_eq!(b.advance(1).new_line, 1);
+        assert_eq!((b.hpos(), b.vpos()), (0, 1));
     }
 
     #[test]

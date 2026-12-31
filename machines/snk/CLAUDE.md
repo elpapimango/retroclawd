@@ -21,8 +21,9 @@ length). Goldens are FinalBurn Neo's, made by `scenarios/capture_neogeo_goldens.
 
 Measuring programs: `scenarios/probes/run_probe.py X.asm` puts a 68000 program (`lspc.asm`: interrupt lines, timer modes, loop timing) into a patched Cyber-Lip and runs it here and in FinalBurn Neo (its `fbneo-allow-patched-romsets`, from a private system folder), printing the work RAM it leaves side by side.
 Probe: `crates/machines/neogeo/tests/bios.rs` (ignored; env `RC_NEOGEO_ZIP`, `RC_GAME`, `RC_FRAMES`, `RC_OUT` (a PPM), `RC_LIST`, `RC_AT`, `RC_STACK_AT`, `RC_DUMP_WORK`).
-The LSPC timer interrupt is in (fact N41). Next: the Art of Fighting defect, Fatal Fury 2's protection chip, the real envelope and FM details
-(detune, LFO, SSG-EG), the level laws, more games; see `docs/neogeo-gaps.md`. Save states, the backup RAM file (`backup_ram`, default
+The LSPC timer interrupt is in (fact N41). Every official cartridge board is in since 2026-12-31 (`neo-set/src/carts.rs`: one table by game
+number; `neogeo/src/protection.rs`), the picture is drawn line by line (N66), and no address stops the machine any more (N55; `RC_LOG_ACCESSES`
+lists the ones nothing answers). `scenarios/sweep.py SET.zip...` compares sets with FinalBurn Neo; the whole library was, see `docs/neogeo-gaps.md`. Save states, the backup RAM file (`backup_ram`, default
 `saves/neogeo-backup.bin`, `none` for no file) and the memory card (`memory_card FILE`, `memory_card_protect`) are in since 2026-11-27.
 
 `snk-neo-geo` is the home console (AES) and `snk-neo-geo-mvs` the arcade board since 2026-12-29 (fact N60): `Bus::console`; manifests

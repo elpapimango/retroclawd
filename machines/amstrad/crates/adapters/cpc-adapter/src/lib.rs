@@ -268,6 +268,15 @@ fn machine_profile(kind: CpcKind) -> MachineProfile {
     }
 }
 
+/// The values of the option `mouse`.
+const POINTERS: [(&str, Option<cpc::Pointer>); 5] = [
+    ("off", None),
+    ("magnum", Some(cpc::Pointer::MagnumPhaser)),
+    ("trojan", Some(cpc::Pointer::TrojanPhazer)),
+    ("lightpen", Some(cpc::Pointer::LightPen)),
+    ("symbiface", Some(cpc::Pointer::Symbiface)),
+];
+
 fn cpc_options(kind: CpcKind) -> Vec<MachineOptionInfo> {
     let mut options = vec![MachineOptionInfo {
         key: "rom".to_string(),
@@ -319,6 +328,51 @@ fn cpc_options(kind: CpcKind) -> Vec<MachineOptionInfo> {
             joystick 1)"
             .to_string(),
     });
+
+    let mut plug = |key: &str, kind, default, description: &str| {
+        options.push(MachineOptionInfo {
+            key: key.to_string(),
+            flag: key.replace('_', "-"),
+            short: None,
+            kind,
+            default,
+            required: false,
+            description: description.to_string(),
+        });
+    };
+    let console = kind.model() == Model::Gx4000;
+    if !console {
+        plug(
+            "mouse",
+            MachineOptionKind::Enum {
+                choices: POINTERS.iter().map(|(name, _)| name.to_string()).collect(),
+            },
+            Some(DebugValue::Text("off".to_string())),
+            "What the host mouse drives: a light gun (magnum: Amstrad Magnum Phaser, trojan: Trojan Light Phazer, whose                 trigger is joystick 1's fire), a lightpen, or the mouse of a SYMBiFACE II (symbiface)",
+        );
+        plug(
+            "printer",
+            MachineOptionKind::Bool,
+            Some(DebugValue::Bool(false)),
+            "Connect a printer; the bytes it is sent (7 bits each) are written by --printer-out",
+        );
+        plug(
+            "net4cpc",
+            MachineOptionKind::Enum {
+                choices: ["off", "internet", "lan"].map(String::from).to_vec(),
+            },
+            Some(DebugValue::Text("off".to_string())),
+            "Plug in a Net4CPC (W5100S at &FD20): programs in the CPC can then open network connections from this computer,                 to public internet addresses, or with lan also to the local network and this computer itself",
+        );
+    }
+    if !kind.model().has_asic() {
+        plug(
+            "rom_multiface",
+            MachineOptionKind::File,
+            None,
+            "Plug in a Multiface Two with this 8K ROM; the freeze hotkey is its red button",
+        );
+    }
 
     if kind.has_cassette() {
         options.push(MachineOptionInfo {
@@ -598,6 +652,38 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     }
     if let Some(enabled) = option_bool(&req.options, "amx_mouse")? {
         machine.set_amx_mouse(enabled);
+    }
+    match option_value(&req.options, "mouse") {
+        None => {}
+        Some(DebugValue::Text(name)) => {
+            let (_, pointer) = POINTERS
+                .iter()
+                .find(|(known, _)| known == name)
+                .ok_or_else(|| format!("unknown mouse {name:?}"))?;
+            if pointer.is_some() && machine.amx_mouse_enabled() {
+                return Err(
+                    "the host mouse can drive the AMX mouse or --mouse, not both".to_string(),
+                );
+            }
+            machine.set_pointer(*pointer);
+        }
+        Some(_) => return Err("option mouse must be text".to_string()),
+    }
+    if option_bool(&req.options, "printer")? == Some(true) {
+        machine.attach_printer();
+    }
+    match option_value(&req.options, "net4cpc") {
+        None => {}
+        Some(DebugValue::Text(reach)) => match reach.as_str() {
+            "off" => {}
+            "internet" => machine.attach_net4cpc(false),
+            "lan" => machine.attach_net4cpc(true),
+            other => return Err(format!("unknown net4cpc {other:?}")),
+        },
+        Some(_) => return Err("option net4cpc must be text".to_string()),
+    }
+    if let Some(rom) = blob(&req.roms, "rom_multiface") {
+        machine.attach_multiface(rom.to_vec())?;
     }
     if let Some(banks) = option_u32(&req.options, "ram_banks")? {
         let banks = u8::try_from(banks)
@@ -1378,10 +1464,22 @@ fn handle_machine_command(
             record.machine.mark_disk_saved_in(disk_drive(drive)?);
             Ok(MachineResponse::Ack)
         }
-        MachineCommand::Freeze
-        | MachineCommand::ExportCartridge
-        | MachineCommand::ExportPrinter => {
-            Err("unsupported: the cpc has no freezer or writable cartridge".to_string())
+        MachineCommand::Freeze => {
+            if record.machine.press_multiface() {
+                Ok(MachineResponse::Ack)
+            } else {
+                Err("no Multiface is plugged in (--rom-multiface FILE)".to_string())
+            }
+        }
+        MachineCommand::ExportPrinter => Ok(MachineResponse::PrinterText(
+            record
+                .machine
+                .printed()
+                .filter(|printed| !printed.is_empty())
+                .map(<[u8]>::to_vec),
+        )),
+        MachineCommand::ExportCartridge => {
+            Err("unsupported: the cpc has no writable cartridge".to_string())
         }
         MachineCommand::ExportTape { format } => {
             let Some(tape) = record.machine.recorded_tape() else {
@@ -1500,6 +1598,9 @@ fn handle_machine_command(
         }
         // the frame length is the metadata's, fixed
         MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
+        MachineCommand::StepDisc { .. } => {
+            Err("this machine has no list of discs to change".to_string())
+        }
         MachineCommand::GetFrameRate => Err("unsupported: GetFrameRate".to_string()),
         MachineCommand::TakePortHit => Ok(MachineResponse::PortHit(
             record
@@ -1538,6 +1639,22 @@ fn handle_debug_command(
 ) -> Result<DebugResponse, String> {
     match command {
         #[cfg(feature = "debug")]
+        DebugCommand::Layers => Ok(DebugResponse::Names(
+            record
+                .machine
+                .layers()
+                .iter()
+                .map(ToString::to_string)
+                .collect(),
+        )),
+        #[cfg(feature = "debug")]
+        DebugCommand::HideLayers { hidden } => {
+            record
+                .machine
+                .hide_layers(adapter_api::layer_bits(record.machine.layers(), &hidden)?);
+            Ok(DebugResponse::Ack)
+        }
+        #[cfg(feature = "debug")]
         DebugCommand::SetWriteLog { chips } => {
             record
                 .machine
@@ -1556,7 +1673,9 @@ fn handle_debug_command(
         #[cfg(not(feature = "debug"))]
         DebugCommand::SetWriteLog { .. }
         | DebugCommand::TakeWriteLog
-        | DebugCommand::WriteLogChips => Err("no write log in this build".to_string()),
+        | DebugCommand::Layers
+        | DebugCommand::HideLayers { .. }
+        | DebugCommand::WriteLogChips => Err("no write log or layers in this build".to_string()),
         DebugCommand::Pause => {
             record.paused = true;
             Ok(DebugResponse::Ack)

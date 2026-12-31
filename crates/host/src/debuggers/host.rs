@@ -324,13 +324,19 @@ fn execute_host_command(
             )?;
             port_breakpoint_reply(&rx)
         }
-        DebuggerHostCommand::SetMemoryWatch { address, len, on } => {
+        DebuggerHostCommand::SetMemoryWatch {
+            address,
+            len,
+            kind,
+            on,
+        } => {
             let (reply, rx) = std::sync::mpsc::channel();
             send_command(
                 &ctx.commands,
                 DebuggerCommand::SetMemoryWatch {
                     addr: address,
                     len,
+                    kind,
                     on,
                     reply,
                 },
@@ -374,6 +380,14 @@ fn execute_host_command(
         DebuggerHostCommand::Do { action } => {
             let (reply, rx) = std::sync::mpsc::channel();
             send_command(&ctx.commands, DebuggerCommand::Do { action, reply })?;
+            match rx.recv().map_err(|_| HostError::Internal)? {
+                Ok(text) => Ok(DebuggerHostResponse::Text(text)),
+                Err(e) => Ok(DebuggerHostResponse::Failed(e)),
+            }
+        }
+        DebuggerHostCommand::Layers { change } => {
+            let (reply, rx) = std::sync::mpsc::channel();
+            send_command(&ctx.commands, DebuggerCommand::Layers { change, reply })?;
             match rx.recv().map_err(|_| HostError::Internal)? {
                 Ok(text) => Ok(DebuggerHostResponse::Text(text)),
                 Err(e) => Ok(DebuggerHostResponse::Failed(e)),

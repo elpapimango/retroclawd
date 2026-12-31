@@ -1,5 +1,5 @@
-//! The AMD AM29F040B flash command state machine EasyFlash uses (one chip
-//! for ROML, one for ROMH, 512 KB each). Follows the command set in the
+//! The command state machine of AMD's flash chips on Commodore cartridges: the 29F040B (EasyFlash, Final Expansion),
+//! 29F010 (Retro Replay), 29F032B (Vic Flash Plugin) and S29GL064 (UltiMem). Follows the command set in the
 //! datasheet as VICE's `flash040core.c` models it (read as a reference, see
 //! `CREDITS.md`): unlock cycles `$AA`/`$55` at `$555`/`$2AA`, autoselect,
 //! byte program (bits only go 1 -> 0), sector and chip erase with their
@@ -11,15 +11,80 @@
 use serde::{Deserialize, Serialize};
 
 pub const FLASH_SIZE: usize = 0x80000;
-const SECTOR_SIZE: usize = 0x10000;
-const MAGIC_1: usize = 0x555;
-const MAGIC_2: usize = 0x2AA;
-const MAGIC_MASK: usize = 0x7FF;
-const TOGGLE_BITS: u8 = 0x40;
 /// Cycles the erase command waits for another sector before it starts.
 const ERASE_TIMEOUT_CYCLES: u32 = 50;
-const ERASE_SECTOR_CYCLES: u32 = 1_000_000;
-const ERASE_CHIP_CYCLES: u32 = 8_000_000;
+
+/// Which chip it is.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Model {
+    #[default]
+    Am29F040B,
+    Am29F010,
+    /// With the address lines A0 and A1 swapped, as on the Vic Flash Plugin.
+    Am29F032BSwapped,
+    S29GL064N,
+}
+
+struct Facts {
+    size: usize,
+    sector: usize,
+    /// The unlock addresses and the lines that are compared.
+    unlock: [usize; 2],
+    lines: usize,
+    device: u8,
+    /// The address the device code is read at.
+    device_at: usize,
+    toggle: u8,
+    erase_sector: u32,
+    erase_chip: u32,
+}
+
+impl Model {
+    const fn facts(self) -> Facts {
+        const F040: Facts = Facts {
+            size: FLASH_SIZE,
+            sector: 0x10000,
+            unlock: [0x555, 0x2AA],
+            lines: 0x7FF,
+            device: 0xA4,
+            device_at: 1,
+            toggle: 0x40,
+            erase_sector: 1_000_000,
+            erase_chip: 8_000_000,
+        };
+        match self {
+            Model::Am29F040B => F040,
+            Model::Am29F010 => Facts {
+                size: 0x20000,
+                sector: 0x4000,
+                unlock: [0x5555, 0x2AAA],
+                lines: 0x7FFF,
+                device: 0x20,
+                erase_chip: 1_000_000,
+                ..F040
+            },
+            Model::Am29F032BSwapped => Facts {
+                size: 0x40_0000,
+                unlock: [0x556, 0x2A9],
+                device: 0x41,
+                device_at: 2,
+                toggle: 0x44,
+                erase_chip: 64_000_000,
+                ..F040
+            },
+            Model::S29GL064N => Facts {
+                size: 0x80_0000,
+                unlock: [0xAAA, 0x555],
+                lines: 0xFFF,
+                device: 0x7E,
+                device_at: 2,
+                erase_sector: 500_000,
+                erase_chip: 64_000_000,
+                ..F040
+            },
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 enum State {
@@ -44,12 +109,14 @@ pub struct Flash040 {
     base_state: State,
     program_byte: u8,
     last_read: u8,
-    /// One bit per 64 KB sector queued for erase.
-    erase_mask: u8,
+    /// One bit per sector queued for erase.
+    erase_mask: u128,
     /// Cycles until the pending erase step happens.
     countdown: Option<u32>,
     /// Flips on every status read (DQ6 while programming).
     toggle: bool,
+    #[serde(skip)]
+    model: Model,
 }
 
 impl Default for Flash040 {
@@ -68,12 +135,49 @@ impl Flash040 {
             erase_mask: 0,
             countdown: None,
             toggle: false,
+            model: Model::Am29F040B,
         }
+    }
+
+    /// The 29F010 of a Retro Replay.
+    pub fn new_010() -> Self {
+        Self::of(Model::Am29F010)
+    }
+
+    pub fn of(model: Model) -> Self {
+        Self {
+            model,
+            ..Self::new()
+        }
+    }
+
+    /// The state does not say which chip it is of.
+    pub fn restored_as_010(&mut self) {
+        self.restored_as(Model::Am29F010);
+    }
+
+    pub fn restored_as(&mut self, model: Model) {
+        self.model = model;
+    }
+
+    pub fn model(&self) -> Model {
+        self.model
+    }
+
+    pub fn size(&self) -> usize {
+        self.model.facts().size
+    }
+
+    fn sector_size(&self) -> usize {
+        self.model.facts().sector
     }
 
     /// The reset line / `$F0` command: back to array-read mode.
     pub fn reset(&mut self) {
-        *self = Self::new();
+        *self = Self {
+            model: self.model,
+            ..Self::new()
+        };
     }
 
     /// True while a command sequence or erase is in progress.
@@ -81,22 +185,24 @@ impl Flash040 {
         self.state != State::Read && self.state != State::Autoselect
     }
 
-    fn magic_1(addr: usize) -> bool {
-        addr & MAGIC_MASK == MAGIC_1
+    fn magic_1(&self, addr: usize) -> bool {
+        let facts = self.model.facts();
+        addr & facts.lines == facts.unlock[0]
     }
 
-    fn magic_2(addr: usize) -> bool {
-        addr & MAGIC_MASK == MAGIC_2
+    fn magic_2(&self, addr: usize) -> bool {
+        let facts = self.model.facts();
+        addr & facts.lines == facts.unlock[1]
     }
 
     /// A bus read. Reads during a command show chip status instead of data.
     pub fn read(&mut self, data: &[u8], addr: usize) -> u8 {
-        let addr = addr % FLASH_SIZE;
+        let addr = addr % self.size();
         let value = match self.state {
             State::Autoselect => match addr & 0xFF {
                 0 => 0x01, // manufacturer: AMD
-                1 => 0xA4, // device: AM29F040
-                2 => 0,    // sector protection
+                at if at == self.model.facts().device_at => self.model.facts().device,
+                1 | 2 if self.model != Model::S29GL064N => 0, // sector protection
                 _ => data[addr],
             },
             State::ByteProgramError => {
@@ -109,7 +215,7 @@ impl Flash040 {
             | State::SectorErase
             | State::SectorEraseTimeout => {
                 let mut v = self.program_byte;
-                self.program_byte ^= TOGGLE_BITS;
+                self.program_byte ^= self.model.facts().toggle;
                 if self.state != State::SectorEraseTimeout {
                     v |= 0x08; // DQ3: the erase timer has expired
                 }
@@ -123,23 +229,23 @@ impl Flash040 {
 
     /// A bus write. Returns `true` when the array changed.
     pub fn store(&mut self, data: &mut [u8], addr: usize, byte: u8) -> bool {
-        let addr = addr % FLASH_SIZE;
+        let addr = addr % self.size();
         let mut changed = false;
         match self.state {
             State::Read => {
-                if Self::magic_1(addr) && byte == 0xAA {
+                if self.magic_1(addr) && byte == 0xAA {
                     self.state = State::Magic1;
                 }
             }
             State::Magic1 => {
-                self.state = if Self::magic_2(addr) && byte == 0x55 {
+                self.state = if self.magic_2(addr) && byte == 0x55 {
                     State::Magic2
                 } else {
                     self.base_state
                 };
             }
             State::Magic2 => {
-                self.state = if Self::magic_1(addr) {
+                self.state = if self.magic_1(addr) {
                     match byte {
                         0x90 => {
                             self.base_state = State::Autoselect;
@@ -170,26 +276,26 @@ impl Flash040 {
                 };
             }
             State::EraseMagic1 => {
-                self.state = if Self::magic_1(addr) && byte == 0xAA {
+                self.state = if self.magic_1(addr) && byte == 0xAA {
                     State::EraseMagic2
                 } else {
                     self.base_state
                 };
             }
             State::EraseMagic2 => {
-                self.state = if Self::magic_2(addr) && byte == 0x55 {
+                self.state = if self.magic_2(addr) && byte == 0x55 {
                     State::EraseSelect
                 } else {
                     self.base_state
                 };
             }
             State::EraseSelect => {
-                if Self::magic_1(addr) && byte == 0x10 {
+                if self.magic_1(addr) && byte == 0x10 {
                     self.state = State::ChipErase;
                     self.program_byte = 0;
-                    self.countdown = Some(ERASE_CHIP_CYCLES);
+                    self.countdown = Some(self.model.facts().erase_chip);
                 } else if byte == 0x30 {
-                    self.erase_mask |= 1 << (addr / SECTOR_SIZE);
+                    self.erase_mask |= 1 << (addr / self.sector_size());
                     self.program_byte = 0;
                     self.state = State::SectorEraseTimeout;
                     self.countdown = Some(ERASE_TIMEOUT_CYCLES);
@@ -199,7 +305,7 @@ impl Flash040 {
             }
             State::SectorEraseTimeout => {
                 if byte == 0x30 {
-                    self.erase_mask |= 1 << (addr / SECTOR_SIZE);
+                    self.erase_mask |= 1 << (addr / self.sector_size());
                 } else {
                     self.state = self.base_state;
                     self.erase_mask = 0;
@@ -215,11 +321,11 @@ impl Flash040 {
             State::SectorEraseSuspend => {
                 if byte == 0x30 {
                     self.state = State::SectorErase;
-                    self.countdown = Some(ERASE_SECTOR_CYCLES);
+                    self.countdown = Some(self.model.facts().erase_sector);
                 }
             }
             State::ByteProgramError | State::Autoselect => {
-                if Self::magic_1(addr) && byte == 0xAA {
+                if self.magic_1(addr) && byte == 0xAA {
                     self.state = State::Magic1;
                 }
                 if byte == 0xF0 {
@@ -245,26 +351,27 @@ impl Flash040 {
         match self.state {
             State::SectorEraseTimeout => {
                 self.state = State::SectorErase;
-                self.countdown = Some(ERASE_SECTOR_CYCLES);
+                self.countdown = Some(self.model.facts().erase_sector);
                 false
             }
             State::SectorErase => {
-                let sector = (0..8).find(|s| self.erase_mask & (1 << s) != 0);
+                let sector =
+                    (0..self.size() / self.sector_size()).find(|s| self.erase_mask & (1 << s) != 0);
                 let mut changed = false;
                 if let Some(s) = sector {
-                    data[s * SECTOR_SIZE..(s + 1) * SECTOR_SIZE].fill(0xFF);
+                    data[s * self.sector_size()..(s + 1) * self.sector_size()].fill(0xFF);
                     self.erase_mask &= !(1 << s);
                     changed = true;
                 }
                 if self.erase_mask != 0 {
-                    self.countdown = Some(ERASE_SECTOR_CYCLES);
+                    self.countdown = Some(self.model.facts().erase_sector);
                 } else {
                     self.state = self.base_state;
                 }
                 changed
             }
             State::ChipErase => {
-                data[..FLASH_SIZE].fill(0xFF);
+                data[..self.size()].fill(0xFF);
                 self.state = self.base_state;
                 true
             }
@@ -346,7 +453,7 @@ mod tests {
         assert_eq!(f.read(&d, 0x10000) & 0x08, 0);
         assert!(!f.tick(&mut d, ERASE_TIMEOUT_CYCLES));
         assert_eq!(f.read(&d, 0x10000) & 0x08, 0x08);
-        assert!(f.tick(&mut d, ERASE_SECTOR_CYCLES));
+        assert!(f.tick(&mut d, 1_000_000));
         assert_eq!(d[0x10005], 0xFF);
         assert_eq!(d[0x0005], 0x00, "other sectors are untouched");
         assert!(!f.busy());
@@ -360,7 +467,40 @@ mod tests {
         f.store(&mut d, 0x555, 0x80);
         unlock(&mut f, &mut d);
         f.store(&mut d, 0x555, 0x10);
-        assert!(f.tick(&mut d, ERASE_CHIP_CYCLES));
+        assert!(f.tick(&mut d, 8_000_000));
         assert_eq!(d[0x7FFFF], 0xFF);
+    }
+
+    #[test]
+    fn the_larger_chips_have_their_own_unlock_addresses_codes_and_sectors() {
+        for (model, unlock, id) in [
+            (Model::Am29F032BSwapped, [0x556, 0x2A9], 0x41),
+            (Model::S29GL064N, [0xAAA, 0x555], 0x7E),
+        ] {
+            let mut f = Flash040::of(model);
+            let mut d = vec![0; f.size()];
+            let command = |f: &mut Flash040, d: &mut [u8], byte| {
+                f.store(d, unlock[0], 0xAA);
+                f.store(d, unlock[1], 0x55);
+                f.store(d, unlock[0], byte);
+            };
+            command(&mut f, &mut d, 0x90);
+            assert_eq!((f.read(&d, 0), f.read(&d, 2)), (1, id));
+            f.store(&mut d, 0, 0xF0);
+            command(&mut f, &mut d, 0x80);
+            f.store(&mut d, unlock[0], 0xAA);
+            f.store(&mut d, unlock[1], 0x55);
+            let last = d.len() - 1;
+            f.store(&mut d, last, 0x30);
+            f.tick(&mut d, ERASE_TIMEOUT_CYCLES);
+            f.tick(&mut d, 1_000_000);
+            assert_eq!(
+                (d[last], d[last - 0xFFFF], d[last - 0x10000]),
+                (0xFF, 0xFF, 0)
+            );
+            command(&mut f, &mut d, 0xA0);
+            f.store(&mut d, last, 0x42);
+            assert_eq!(f.read(&d, last), 0x42);
+        }
     }
 }

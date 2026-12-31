@@ -370,6 +370,26 @@ impl Pokey {
             self.timing.noise[index] = (self.timing.noise[index] << 1 | bit as u8) & 15;
         }
     }
+    /// Most clocks of most programs: no prescaler pulse, no timer in its underflow, so none fires. The timers on the CPU's
+    /// clock count down, those an idle receiver holds stay at their start.
+    fn timers_between_events(&mut self) -> bool {
+        if self.timing.borrow != [0; 4] || self.timing.legacy != [false; 4] {
+            return false;
+        }
+        if self.registers[8] & 0x40 != 0 {
+            self.decrement(0);
+        }
+        if self.receiver_holds_timers() {
+            self.reload(2);
+            self.reload(3);
+        } else if self.registers[8] & 0x20 != 0 {
+            self.decrement(2);
+        }
+        true
+    }
+    fn receiver_holds_timers(&self) -> bool {
+        self.registers[15] & 0x10 != 0 && self.serial.receive_bits == 0
+    }
     fn timer_clock(&mut self, running: bool) -> [bool; 4] {
         // AHR §5.3 "Reload timing"/"STIMER preemption": reload at T+3;
         // fast 8-bit IRQST at T+N+8. Borrow propagates for three clocks,
@@ -406,10 +426,16 @@ impl Pokey {
             self.highpass = [true; 2];
             return [false; 4];
         }
+        if !resync && !slow && self.timers_between_events() {
+            return [false; 4];
+        }
+        self.timers_general(resync, slow, running)
+    }
+    fn timers_general(&mut self, resync: bool, slow: bool, running: bool) -> [bool; 4] {
         let mut fired = [false; 4];
         let mut legacy_fired = [false; 4];
         for pair in [0, 2] {
-            if pair == 2 && self.registers[15] & 0x10 != 0 && self.serial.receive_bits == 0 {
+            if pair == 2 && self.receiver_holds_timers() {
                 self.reload(pair);
                 self.reload(pair + 1);
                 self.timing.borrow[pair..=pair + 1].fill(0);
@@ -696,19 +722,22 @@ impl Pokey {
         self.timing.irq_line[1] = self.timing.irq_line[0];
         self.timing.irq_line[0] = !self.irq_status & self.registers[14] != 0;
     }
+    /// The four channels together. The output saturates (Altirra Hardware Reference 5.4): it is nearly linear up to a sum of 15,
+    /// 30 is about 1.5 times that and 60 about twice. This curve gives 1.53 and 1.88; one quiet channel is `volume / 60`.
     pub fn output(&self) -> f32 {
-        (0..4)
+        let sum: f32 = (0..4)
             .map(|channel| {
                 let control = self.registers[channel * 2 + 1];
                 let enabled = control & 0x10 != 0
                     || (self.outputs[channel] ^ (channel < 2 && self.highpass[channel]));
                 if enabled {
-                    f32::from(control & 15) / 60.0
+                    f32::from(control & 15)
                 } else {
                     0.0
                 }
             })
-            .sum()
+            .sum();
+        sum / 60.0 / (1.0 + (sum / 27.0).powi(2)).sqrt()
     }
     pub fn validate(&self) -> Result<(), String> {
         Self::validate_timing(&self.timing)?;
@@ -754,6 +783,41 @@ mod tests {
         p.write(9, 0);
         p
     }
+    #[test]
+    fn a_clock_between_events_does_what_the_general_loop_does() {
+        let mut seed = 0x2545_F491u32;
+        let mut next = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            seed as u8
+        };
+        let mut p = Pokey::new();
+        let mut quick_clocks = 0;
+        for clock in 0..400_000 {
+            if clock % 97 == 0 {
+                // the frequencies, controls, AUDCTL and SKCTL (a running clock, now and then two-tone or a waiting receiver)
+                let register = next() % 10;
+                let value = next();
+                p.write(register, value);
+                p.write(15, 3 | (next() & 0x18));
+            }
+            let (mut quick, mut general) = (p.clone(), p.clone());
+            if quick.timers_between_events() {
+                quick_clocks += 1;
+                assert_eq!(general.timers_general(false, false, true), [false; 4]);
+                assert_eq!(quick.timing.counters, general.timing.counters);
+                assert_eq!(quick.timers, general.timers);
+                assert_eq!(quick.outputs, general.outputs);
+                assert_eq!(quick.timing.borrow, general.timing.borrow);
+                assert_eq!(quick.timing.irq_pending, general.timing.irq_pending);
+                assert_eq!(quick.timing.resync, general.timing.resync);
+            }
+            p.tick();
+        }
+        assert!(quick_clocks > 100_000, "{quick_clocks}");
+    }
+
     #[test]
     fn short_random_uses_the_documented_polynomial() {
         let mut p = Pokey::new();
@@ -1283,5 +1347,20 @@ mod tests {
         p.tick();
         assert!(p.irq());
         assert!(p.validate().is_ok());
+    }
+    #[test]
+    fn the_mix_saturates_as_the_manual_says() {
+        let level = |volumes: [u8; 4]| {
+            let mut p = Pokey::new();
+            for (channel, volume) in volumes.into_iter().enumerate() {
+                p.write(channel as u8 * 2 + 1, 0x10 | volume);
+            }
+            p.output()
+        };
+        let one = level([15, 0, 0, 0]);
+        assert_eq!(level([4, 4, 4, 3]), one);
+        assert!((1.45..1.6).contains(&(level([15, 15, 0, 0]) / one)));
+        assert!((1.8..2.0).contains(&(level([15; 4]) / one)));
+        assert!((0.5..0.58).contains(&(level([7, 0, 0, 0]) / one * 7.5 / 7.0)));
     }
 }

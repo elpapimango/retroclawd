@@ -67,6 +67,10 @@ pub enum Console {
     TurboGrafx16,
 }
 
+/// What the video hardware puts the picture together from, each part of which a debugger can hide.
+#[cfg(feature = "debug")]
+pub const LAYERS: [&str; 4] = ["background", "sprites", "background2", "sprites2"];
+
 /// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
 pub const LOG_CHIPS: [&str; 4] = ["vdc", "vce", "psg", "timer"];
 #[cfg(feature = "debug")]
@@ -450,12 +454,28 @@ impl Hw {
     }
 }
 
+#[cfg(feature = "debug")]
+thread_local! {
+    /// The mapping registers as the instruction found them, to turn a bus address back into the program's.
+    static PAGES: std::cell::Cell<[u8; 8]> = const { std::cell::Cell::new([0; 8]) };
+}
+
 impl Bus for SysBus<'_> {
     fn read(&mut self, addr: u32) -> u8 {
+        #[cfg(feature = "debug")]
+        for (page, bank) in PAGES.get().into_iter().enumerate() {
+            // the debugger's addresses are the CPU's, before the mapping
+            if u32::from(bank) == addr >> 13 {
+                write_log::reads::note((page as u32) << 13 | addr & 0x1FFF, 1, 0xFFFF);
+            }
+        }
         let bank = (addr >> 13) as u8;
         let off = (addr & 0x1FFF) as u16;
         if let Some(ram) = self.hw.cd.as_mut().and_then(|c| c.ram(bank)) {
             return ram[usize::from(off)];
+        }
+        if let Some((card, port)) = self.hw.cd.as_mut().and_then(|c| c.arcade_port(bank)) {
+            return card.read_data(port);
         }
         match bank {
             0x00..=0x7F => self.card.read(bank, off),
@@ -472,6 +492,9 @@ impl Bus for SysBus<'_> {
         if let Some(ram) = self.hw.cd.as_mut().and_then(|c| c.ram(bank)) {
             ram[usize::from(off)] = v;
             return;
+        }
+        if let Some((card, port)) = self.hw.cd.as_mut().and_then(|c| c.arcade_port(bank)) {
+            return card.write_data(port, v);
         }
         match bank {
             0x00..=0x7F => self.card.write(bank, off, v),
@@ -505,7 +528,9 @@ impl Bus for SysBus<'_> {
 }
 
 /// The save state's magic and format: 2 since the backup unit.
-const STATE_MAGIC: &[u8] = b"RCPC\x04";
+const STATE_MAGIC: &[u8] = b"RCPC\x05";
+/// Format 4: without the Arcade Card and the rest of `cd::CdExtra`.
+const STATE_MAGIC_V4: &[u8] = b"RCPC\x04";
 /// Format 3: the same state without the video controllers' own frames (fact V19), rebuilt from the registers on load.
 const STATE_MAGIC_V3: &[u8] = b"RCPC\x03";
 const STATE_MAGIC_V2: &[u8] = b"RCPC\x02";
@@ -558,6 +583,21 @@ pub struct PcEngine {
 }
 
 impl PcEngine {
+    /// The parts of `LAYERS` this machine has.
+    #[cfg(feature = "debug")]
+    pub fn layers(&self) -> &'static [&'static str] {
+        &LAYERS[..if self.hw.sgx.is_some() { 4 } else { 2 }]
+    }
+
+    /// Keeps these layers out of the picture, a bit each in the order of `LAYERS`; the program does not notice.
+    #[cfg(feature = "debug")]
+    pub fn hide_layers(&mut self, hidden: u32) {
+        self.hw.vdc.hidden_layers = hidden & 3;
+        if let Some(sgx) = &mut self.hw.sgx {
+            sgx.vdc2.hidden_layers = hidden >> 2;
+        }
+    }
+
     #[cfg(feature = "debug")]
     pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
         &mut self.hw.write_log
@@ -751,6 +791,8 @@ impl PcEngine {
             card: &mut self.card,
             hw: &mut self.hw,
         };
+        #[cfg(feature = "debug")]
+        PAGES.set(self.cpu.mpr);
         let cycles = self.cpu.step(&mut bus) + std::mem::take(&mut self.hw.video_waits);
         let master = cycles * if self.cpu.fast { 3 } else { 12 };
         self.advance(master);
@@ -1073,6 +1115,14 @@ impl PcEngine {
             bincode::serde::encode_to_vec(timing, bincode::config::standard())
                 .expect("timing encodes"),
         );
+        // format 5: what the CD unit gained since
+        out.extend(
+            bincode::serde::encode_to_vec(
+                self.hw.cd.as_ref().map(|c| c.extra()),
+                bincode::config::standard(),
+            )
+            .expect("the CD unit's extras encode"),
+        );
         out
     }
 
@@ -1085,6 +1135,7 @@ impl PcEngine {
         }
         let config = bincode::config::standard();
         // format 4 carries the video controllers' own frames after the state; older formats rebuild them (fact V19)
+        let mut extra: Option<cd::CdExtra> = None;
         let mut timing: Option<(huc6270::VdcTiming, Option<huc6270::VdcTiming>)> = None;
         let state = if let Some(body) = bytes.strip_prefix(STATE_MAGIC_V2) {
             let (v2, _): (SaveStateV2, usize) = bincode::serde::decode_from_slice(body, config)
@@ -1105,16 +1156,20 @@ impl PcEngine {
                 .map_err(|e| format!("corrupt save state: {e}"))?
                 .0
         } else {
-            let body = bytes
-                .strip_prefix(STATE_MAGIC)
+            let v4 = bytes.strip_prefix(STATE_MAGIC_V4);
+            let body = v4
+                .or_else(|| bytes.strip_prefix(STATE_MAGIC))
                 .ok_or_else(|| "not a PC Engine save state".to_string())?;
             let (state, used) = bincode::serde::decode_from_slice::<SaveState, _>(body, config)
                 .map_err(|e| format!("corrupt save state: {e}"))?;
-            timing = Some(
-                bincode::serde::decode_from_slice(&body[used..], config)
+            let (t, more) = bincode::serde::decode_from_slice(&body[used..], config)
+                .map_err(|e| format!("corrupt save state: {e}"))?;
+            timing = Some(t);
+            if v4.is_none() {
+                extra = bincode::serde::decode_from_slice(&body[used + more..], config)
                     .map_err(|e| format!("corrupt save state: {e}"))?
-                    .0,
-            );
+                    .0;
+            }
             state
         };
         if let Some((a, b)) = &timing {
@@ -1147,6 +1202,18 @@ impl PcEngine {
             }
             cd.validate()?;
         }
+        let arcade = self.hw.cd.as_ref().is_some_and(|c| c.has_arcade_card());
+        if let Some(extra) = &extra {
+            if extra.arcade.is_some() != arcade {
+                return Err(
+                    "the save state is for a machine with or without the Arcade Card (arcade_card)"
+                        .to_string(),
+                );
+            }
+            if let Some(card) = &extra.arcade {
+                card.validate()?;
+            }
+        }
         let disc = self.hw.cd.as_mut().and_then(|c| c.take_disc());
         self.cpu = state.cpu;
         #[cfg(feature = "debug")]
@@ -1159,6 +1226,10 @@ impl PcEngine {
         self.hw.cd = state.cd.map(Box::new);
         if let (Some(cd), Some(disc)) = (&mut self.hw.cd, disc) {
             cd.put_disc(disc);
+            match extra {
+                Some(extra) => cd.set_extra(extra),
+                None => cd.set_arcade_card(arcade),
+            }
         }
         self.line = state.line;
         self.line_clock = state.line_clock;
@@ -1204,6 +1275,42 @@ mod tests {
         // bits 4-5 set, bit 7 clear with the CD unit (fact D8)
         assert_eq!(with_cd.hw.io_read() & 0xB0, 0x30);
         assert_eq!(without.hw.io_read() & 0x80, 0x80);
+    }
+
+    #[test]
+    fn the_arcade_card_is_in_the_state_and_only_loads_where_there_is_one() {
+        let make = |arcade| {
+            let mut e = PcEngine::from_cd(
+                tiny_card(),
+                cd::test_disc(),
+                Console::PcEngine,
+                SystemCard::Three,
+            )
+            .unwrap();
+            e.cd_mut().unwrap().set_arcade_card(arcade);
+            e
+        };
+        fn bus(e: &mut PcEngine) -> SysBus<'_> {
+            SysBus {
+                card: &mut e.card,
+                hw: &mut e.hw,
+            }
+        }
+        let mut e = make(true);
+        // port 1: base $012345, counting by 1; the bytes go in through bank $41 and come out through $1A10
+        for (r, v) in [(2, 0x45), (3, 0x23), (4, 0x01), (7, 1), (9, 0x11)] {
+            bus(&mut e).write(0x1F_FA10 + r, v);
+        }
+        bus(&mut e).write(0x41 << 13, 0x5A);
+        bus(&mut e).write((0x41 << 13) | 0x1FFF, 0xA5);
+        bus(&mut e).write(0x1F_FA12, 0x45);
+        let state = e.save_state();
+        let mut other = make(true);
+        other.load_state(&state).unwrap();
+        assert_eq!(bus(&mut other).read(0x1F_FA10), 0x5A);
+        assert_eq!(bus(&mut other).read(0x1F_FA10), 0xA5);
+        assert_eq!(bus(&mut other).read(0x1F_FAFF), 0x51);
+        assert!(make(false).load_state(&state).is_err());
     }
 
     #[test]

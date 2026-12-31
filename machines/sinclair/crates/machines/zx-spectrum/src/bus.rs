@@ -1806,6 +1806,8 @@ impl Bus for ZxSpectrumBus {
     }
 
     fn read(&mut self, addr: u16) -> u8 {
+        #[cfg(feature = "debug")]
+        write_log::reads::note(addr.into(), 1, 0xFFFF);
         if !self.expansions.is_empty() {
             // The Z80 core reads the opcode again to decode its register field. The real CPU does not, and by now the
             // fetch may have switched ROMs.

@@ -410,6 +410,7 @@ fn handle_machine_command(
         }
         MachineCommand::ExportTape { .. } => Ok(MachineResponse::TapeImage(None)),
         MachineCommand::Freeze
+        | MachineCommand::StepDisc { .. }
         | MachineCommand::ExportCartridge
         | MachineCommand::ExportPrinter => {
             Err("unsupported: the stub machine has no freezer, cartridge or printer".to_string())
@@ -448,6 +449,10 @@ fn handle_debug_command(
 ) -> Result<DebugResponse, String> {
     let m = &mut record.machine;
     match command {
+        DebugCommand::Layers => Ok(DebugResponse::Names(Vec::new())),
+        DebugCommand::HideLayers { hidden } => {
+            adapter_api::layer_bits(&[], &hidden).map(|_| DebugResponse::Ack)
+        }
         DebugCommand::SetWriteLog { .. }
         | DebugCommand::TakeWriteLog
         | DebugCommand::WriteLogChips => Err("the test machine logs nothing".to_string()),

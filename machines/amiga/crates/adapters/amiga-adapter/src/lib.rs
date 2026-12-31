@@ -4,6 +4,7 @@
 //! Four machines: the Amiga 500, 500 Plus and 1200 with floppies, keyboard and joysticks, and the CD32 console (`cd32.rs`).
 
 mod cd32;
+mod system_keymaps;
 
 use std::sync::{Mutex, OnceLock};
 
@@ -84,6 +85,8 @@ struct InstanceRecord {
     joy: [u8; 2],
     /// The file the serial port's output goes to (option `serial_out`).
     serial_out: Option<std::path::PathBuf>,
+    /// The characters the system's keymap types (option `system_keymap`; the CD32 has no keyboard).
+    typed: Option<adapter_api::typed_keys::TypedKeys<u8>>,
     /// The CD32's save memory file, written when the machine goes.
     backup: Option<cd32::Backup>,
     paused: bool,
@@ -225,6 +228,18 @@ fn profile_for(kind: Kind) -> MachineProfile {
                 None,
                 false,
                 "A file the serial port's output is appended to (nothing is connected otherwise)",
+            ),
+            option(
+                "system_keymap",
+                MachineOptionKind::Enum {
+                    choices: std::iter::once("usa")
+                        .chain(system_keymaps::NATIONAL.map(|(name, _)| name))
+                        .map(String::from)
+                        .collect(),
+                },
+                Some(DebugValue::Text("usa".to_string())),
+                false,
+                "The keymap the system uses, by the name of its file in devs:keymaps, so that typed characters press the keys that make them. Kickstart starts with usa; name the one your Workbench disk loads with SetMap (s Sweden and Finland, d Germany, dk Denmark, n Norway, f France, e Spain, i Italy, is Iceland, ch1 and ch2 Switzerland, cdn Canada, gb Britain)",
             ),
         ],
         key_names: key_names(),
@@ -408,6 +423,15 @@ fn create_machine(
     let serial_out = serial_out_path(&req.options);
     let region = cfg.region;
     let kind = Kind::from_id(&req.machine_id).unwrap_or(Kind::A500);
+    let typed = if kind == Kind::Cd32 {
+        None
+    } else {
+        let name = req.options.iter().find_map(|o| match &o.value {
+            DebugValue::Text(t) if o.key == "system_keymap" => Some(t.as_str()),
+            _ => None,
+        });
+        Some(system_keymaps::keyboard(name.unwrap_or("usa"))?)
+    };
     let mut machine = if hashed {
         Amiga::new(cfg)?
     } else {
@@ -429,6 +453,7 @@ fn create_machine(
             machine,
             joy: [0; 2],
             serial_out,
+            typed,
             backup,
             paused: false,
             breakpoints: Vec::new(),
@@ -444,7 +469,11 @@ fn create_machine(
 /// super-hires or an interlaced frame is doubled in the other direction too and keeps that shape.
 fn shown_frame(m: &Amiga) -> (u32, u32, Vec<u8>) {
     let (w, h) = m.frame_size();
-    let (sx, sy) = shape_scale(w, h);
+    let (sx, sy) = if m.programmable_mode() {
+        programmed_scale(w, h)
+    } else {
+        shape_scale(w, h)
+    };
     let frame = m.frame();
     let mut rgb = Vec::with_capacity(w * sx * h * sy * 3);
     for line in frame.chunks(w) {
@@ -459,6 +488,18 @@ fn shown_frame(m: &Amiga) -> (u32, u32, Vec<u8>) {
         }
     }
     ((w * sx) as u32, (h * sy) as u32, rgb)
+}
+
+/// How often the columns and lines of a programmable screen mode are repeated to come nearest the shape of the plain canvas: a monitor
+/// shows every mode on the same screen, whatever its number of lines.
+fn programmed_scale(w: usize, h: usize) -> (usize, usize) {
+    let want = (CANVAS_W as f64 / CANVAS_H as f64).ln();
+    let off =
+        |(sx, sy): (usize, usize)| (((w * sx) as f64 / (h * sy).max(1) as f64).ln() - want).abs();
+    [(1, 1), (2, 1), (1, 2), (3, 1), (4, 1)]
+        .into_iter()
+        .min_by(|a, b| off(*a).total_cmp(&off(*b)))
+        .unwrap_or((1, 1))
 }
 
 /// How often a `w` x `h` frame's columns and lines are repeated (`CANVAS_W` x `CANVAS_H` is the plain canvas; NTSC's is shorter).
@@ -564,7 +605,14 @@ fn handle_machine_command(
                 60
             },
         )),
-        MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
+        MachineCommand::GetKeyNames => record
+            .typed
+            .as_ref()
+            .map(|t| MachineResponse::KeyNames(t.key_names()))
+            .ok_or_else(|| "the CD32 has no keyboard".to_string()),
+        MachineCommand::StepDisc { .. } => {
+            Err("this machine has no list of discs to change".to_string())
+        }
         MachineCommand::GetFrameRate => {
             let (hz, clocks) = m.clock_and_frame();
             Ok(MachineResponse::FrameRate(hz, clocks))
@@ -639,6 +687,10 @@ fn handle_machine_command(
                     record.joy[p] & !bit
                 };
                 m.joystick(port, amiga::JoyBits(record.joy[p]));
+                Ok(MachineResponse::Ack)
+            } else if let Some(typed) = &mut record.typed
+                && typed.key(&key, pressed, &mut |code, down| m.key_event(code, down))
+            {
                 Ok(MachineResponse::Ack)
             } else if let Some(code) = amiga::keycodes::code(&key) {
                 m.key_event(code, pressed);
@@ -751,6 +803,17 @@ fn handle_debug_command(
 ) -> Result<DebugResponse, String> {
     match command {
         #[cfg(feature = "debug")]
+        DebugCommand::Layers => Ok(DebugResponse::Names(
+            amiga::LAYERS.iter().map(ToString::to_string).collect(),
+        )),
+        #[cfg(feature = "debug")]
+        DebugCommand::HideLayers { hidden } => {
+            record
+                .machine
+                .hide_layers(adapter_api::layer_bits(&amiga::LAYERS, &hidden)?);
+            Ok(DebugResponse::Ack)
+        }
+        #[cfg(feature = "debug")]
         DebugCommand::SetWriteLog { chips } => {
             record
                 .machine
@@ -769,7 +832,9 @@ fn handle_debug_command(
         #[cfg(not(feature = "debug"))]
         DebugCommand::SetWriteLog { .. }
         | DebugCommand::TakeWriteLog
-        | DebugCommand::WriteLogChips => Err("no write log in this build".to_string()),
+        | DebugCommand::Layers
+        | DebugCommand::HideLayers { .. }
+        | DebugCommand::WriteLogChips => Err("no write log or layers in this build".to_string()),
         DebugCommand::Pause => {
             record.paused = true;
             Ok(DebugResponse::Ack)
@@ -962,6 +1027,7 @@ fn adapter_clone_instance(
         machine: record.machine.clone(),
         joy: record.joy,
         serial_out: None,
+        typed: None,
         backup: None,
         paused: record.paused,
         breakpoints: record.breakpoints.clone(),
@@ -1277,6 +1343,9 @@ mod tests {
 
     #[test]
     fn a_super_hires_or_interlaced_frame_keeps_the_canvas_shape() {
+        assert_eq!(programmed_scale(736, 496), (2, 1), "640x480 super-hires");
+        assert_eq!(programmed_scale(368, 496), (3, 1), "the same in hires");
+        assert_eq!(programmed_scale(928, 315), (1, 1), "800x300");
         assert_eq!(shape_scale(720, 287), (1, 1));
         assert_eq!(shape_scale(1440, 287), (1, 2));
         assert_eq!(shape_scale(720, 574), (2, 1));

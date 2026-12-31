@@ -232,6 +232,9 @@ class Frontend:
                 var = ctypes.cast(data, ctypes.POINTER(Variable))[0]
                 value = self.options.get(var.key.decode())
                 if value is None:
+                    # a core may reuse the structure: the last option's text must not stay for this one
+                    var.value = None
+                    ctypes.cast(data, ctypes.POINTER(Variable))[0] = var
                     return False
                 self.keep.append(value)
                 var.value = value

@@ -5,6 +5,23 @@
 
 use serde::{Deserialize, Serialize};
 
+/// Every 9-bit colour as 8-bit RGB, and as the grey of the black and white output (bit 7 of the control register).
+static COLOURS: [[[u8; 3]; 512]; 2] = {
+    let mut table = [[[0; 3]; 512]; 2];
+    let mut c = 0;
+    while c < 512 {
+        let (g, r, b) = (c >> 6, c >> 3 & 7, c & 7);
+        table[0][c] = [
+            (r * 255 / 7) as u8,
+            (g * 255 / 7) as u8,
+            (b * 255 / 7) as u8,
+        ];
+        table[1][c] = [((r * 299 + g * 587 + b * 114) * 255 / (7 * 1000)) as u8; 3];
+        c += 1;
+    }
+    table
+};
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Vce {
     palette: Vec<u16>,
@@ -82,19 +99,9 @@ impl Vce {
     /// The colour of palette entry `index` as 8-bit RGB.
     #[must_use]
     pub fn rgb(&self, index: u16) -> [u8; 3] {
-        let c = self.palette[usize::from(index & 0x1FF)];
-        let scale = |v: u16| (u32::from(v & 7) * 255 / 7) as u8;
-        if self.control & 0x80 != 0 {
-            // black and white output: the luminance of the colour
-            let (g, r, b) = (
-                u32::from((c >> 6) & 7),
-                u32::from((c >> 3) & 7),
-                u32::from(c & 7),
-            );
-            let y = ((r * 299 + g * 587 + b * 114) * 255 / (7 * 1000)) as u8;
-            return [y, y, y];
-        }
-        [scale(c >> 3), scale(c >> 6), scale(c)]
+        let c = self.palette[usize::from(index & 0x1FF)] & 0x1FF;
+        let row = &COLOURS[usize::from(self.control >> 7)];
+        row[usize::from(c)]
     }
 
     /// The raw 9-bit colour of an entry.
@@ -121,6 +128,18 @@ mod tests {
         assert_eq!(v.entry(0x11), 0x007);
         assert_eq!(v.rgb(0x10), [255, 145, 0]);
         assert_eq!(v.rgb(0x11), [0, 0, 255]);
+    }
+
+    #[test]
+    fn the_black_and_white_output_is_the_luminance() {
+        let mut v = Vce::new();
+        for (low, high) in [(0x38, 0), (0xC0, 1), (0x07, 0), (0xFF, 1)] {
+            v.write(4, low);
+            v.write(5, high);
+        }
+        v.write(0, 0x80);
+        assert_eq!([0, 1, 2, 3, 4].map(|i| v.rgb(i)[0]), [76, 149, 29, 255, 0]);
+        assert_eq!(v.rgb(1), [149; 3]);
     }
 
     #[test]

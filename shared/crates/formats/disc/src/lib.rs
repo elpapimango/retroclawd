@@ -11,6 +11,38 @@ mod disc;
 pub use disc::{Disc, RAW_SECTOR, SECTORS_PER_SECOND, Track, USER_SECTOR};
 
 use std::fmt;
+use std::path::{Path, PathBuf};
+
+/// The discs a `disc` option names: the file itself, or the lines of an `.m3u` playlist (`#` lines are comments, a relative
+/// path starts at the playlist's own folder). A line that names a network share or a device is refused: opening one would send the
+/// user's Windows credentials to a server that a downloaded playlist chose.
+pub fn discs_of(path: &Path) -> Result<Vec<PathBuf>, String> {
+    if !path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("m3u"))
+    {
+        return Ok(vec![path.to_path_buf()]);
+    }
+    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    let folder = path.parent().unwrap_or_else(|| Path::new("."));
+    let discs: Vec<PathBuf> = String::from_utf8_lossy(&bytes)
+        .trim_start_matches('\u{feff}')
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| {
+            let l = l.replace('\\', "/");
+            if l.starts_with("//") {
+                return Err(format!("the playlist names a network path: {l}"));
+            }
+            Ok(folder.join(l))
+        })
+        .collect::<Result<_, _>>()?;
+    if discs.is_empty() {
+        return Err("the playlist lists no discs".to_string());
+    }
+    Ok(discs)
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DiscError {
@@ -46,3 +78,35 @@ impl fmt::Display for DiscError {
 }
 
 impl std::error::Error for DiscError {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_playlist_gives_its_discs_and_refuses_network_paths() {
+        let dir = std::env::temp_dir().join(format!("rc-discs-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let list = dir.join("game.M3U");
+        std::fs::write(&list, "#EXTM3U\r\none.cue\r\n\r\nsub/two.chd\r\n").unwrap();
+        assert_eq!(
+            discs_of(&list).unwrap(),
+            [dir.join("one.cue"), dir.join("sub/two.chd")]
+        );
+        for bad in [
+            "\\\\server\\share\\a.cue",
+            "//server/share/a.cue",
+            "\\/server/a.cue",
+            "\\\\?\\UNC\\server\\a",
+            "# nothing",
+        ] {
+            std::fs::write(&list, bad).unwrap();
+            assert!(discs_of(&list).is_err(), "{bad}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(
+            discs_of(Path::new("a.cue")).unwrap(),
+            [PathBuf::from("a.cue")]
+        );
+    }
+}

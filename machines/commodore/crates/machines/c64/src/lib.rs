@@ -1,18 +1,18 @@
 mod bus;
+#[cfg(feature = "debug")]
+pub use bus::LAYERS;
 pub use bus::LOG_CHIPS;
 mod cartridge;
 pub(crate) use cia6526 as cia;
 mod controllers;
 #[cfg(test)]
 mod cycle_tests;
-mod flash;
 mod georam;
 mod keyboard;
-mod printer;
 mod reu;
 mod rrnet;
 mod save_state;
-mod tape_recorder;
+mod tape_position;
 
 pub use bus::{C64, JoystickButton, VicAccuracy};
 pub use cartridge::{Cartridge, UNIFIED_DIAG_HARDWARE};

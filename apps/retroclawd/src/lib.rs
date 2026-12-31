@@ -649,7 +649,7 @@ struct CommonArgs {
     ///
     /// With `--frames`: run a hotkey / file-dialog action at the start of a frame, `FRAME:ACTION[=FILE]` (repeatable): `reset`,
     /// `freeze`, `screenshot[=FILE]`, `quick_save`, `quick_load`, `state_slot_next|prev`, `load_tape|load_disk|load_snapshot|
-    /// load_state=FILE`, `eject_tape|eject_disk`, `save_snapshot|save_state|save_tape|save_disk=FILE`. The same code as the
+    /// load_state=FILE`, `eject_tape|eject_disk`, `next_disc|prev_disc`, `layers=all|next|only:NAME|NAME` (rcdd), `save_snapshot|save_state|save_tape|save_disk=FILE`. The same code as the
     /// window's hotkeys and dialogs, with the file named here instead of asked for; an action that fails makes the run exit 1.
     #[arg(long = "at", value_name = "FRAME:ACTION", requires = "frames", value_parser = scripted::parse)]
     at: Vec<scripted::Scripted>,
@@ -814,9 +814,9 @@ struct CommonArgs {
     #[arg(long, value_name = "FILE", requires = "cartridge")]
     cartridge_save: Option<String>,
 
-    /// Write the C64's printer output to this text file at exit.
+    /// Write the printer's output to this file at exit.
     ///
-    /// Write what the C64 prints to its serial-bus printer (device 4/5, needs
+    /// Write what a Commodore prints to its serial-bus printer (device 4/5, needs
     /// `--printer`) to this text file when the session ends, PETSCII converted
     /// to ASCII.
     #[arg(long, value_name = "FILE")]
@@ -1385,10 +1385,12 @@ fn resolve_auto_run_profile(
         let c64_mode = matches!(resolved_options.get("mode"),
             Some(DebugValue::Text(mode)) if mode == "c64");
         return match extension.as_str() {
-            "d64" | "d71" | "d81" | "g64" | "x64" if c64_mode => {
+            "d64" | "d71" | "d81" | "g64" | "nib" | "x64" if c64_mode => {
                 Ok(Some(gui::AutoRunProfile::C128C64Disk))
             }
-            "d64" | "d71" | "d81" | "g64" | "x64" => Ok(Some(gui::AutoRunProfile::C128Disk)),
+            "d64" | "d71" | "d81" | "g64" | "nib" | "x64" => {
+                Ok(Some(gui::AutoRunProfile::C128Disk))
+            }
             "prg" if c64_mode => Ok(Some(gui::AutoRunProfile::C64Run)),
             "prg" => Ok(Some(gui::AutoRunProfile::C128Run)),
             ext if is_p00_extension(ext) && c64_mode => Ok(Some(gui::AutoRunProfile::C64Run)),
@@ -1407,7 +1409,7 @@ fn resolve_auto_run_profile(
         // trap's own `AttachedDisk` abstraction already made the format
         // irrelevant past "a disk is attached", see `c64::bus`'s own
         // doc comment.
-        "d64" | "d71" | "d81" | "g64" | "x64" => Ok(Some(gui::AutoRunProfile::C64Load)),
+        "d64" | "d71" | "d81" | "g64" | "nib" | "x64" => Ok(Some(gui::AutoRunProfile::C64Load)),
         "prg" | "t64" => Ok(Some(gui::AutoRunProfile::C64Run)),
         ext if is_p00_extension(ext) => Ok(Some(gui::AutoRunProfile::C64Run)),
         // Instant when the fast tape trap is on (the default): a bare LOAD takes
@@ -1611,8 +1613,14 @@ fn hide_options_of_other_machines(mut cmd: Command, machine_id: &str) -> Command
         || machine_id.starts_with("commodore-vic20");
     let atari_st = matches!(machine_id, "atari-st" | "atari-ste" | "atari-mega-st");
     for (id, applies) in [
-        ("printer_out", commodore),
-        ("cartridge_save", machine_id.starts_with("commodore-c64")),
+        (
+            "printer_out",
+            commodore || machine_id.starts_with("amstrad-cpc") && has_arg(&cmd, "printer"),
+        ),
+        (
+            "cartridge_save",
+            machine_id.starts_with("commodore-c64") || machine_id.starts_with("commodore-vic20"),
+        ),
         ("acsi_save", atari_st),
     ] {
         if !applies && has_arg(&cmd, id) {
@@ -2103,6 +2111,7 @@ fn uses_mouse(machine_id: &str, options: &HashMap<String, DebugValue>) -> bool {
         .any(|prefix| machine_id.starts_with(prefix));
     built_in
         || matches!(options.get("amx_mouse"), Some(DebugValue::Bool(true)))
+        || matches!(options.get("mouse"), Some(DebugValue::Text(v)) if matches!(v.as_str(), "magnum" | "trojan" | "symbiface"))
         || ["mouse", "port1", "port2"].iter().any(|key| {
             matches!(options.get(*key), Some(DebugValue::Text(v))
                 if v == "mouse" || v == "lightpen" || v.starts_with("1351") || v.starts_with("paddle"))
@@ -2266,26 +2275,34 @@ fn load_keymaps(
 }
 
 /// Gives a machine that declares a `country` option the country of the last keymap that names one, unless the option
-/// was given. Not under NTSC: the national system ROMs are PAL builds.
+/// was given; whether it did. Not under NTSC: the national system ROMs are PAL builds.
 fn apply_keymap_country(
     declared: &[MachineOptionInfo],
     keymaps: &[gui::keys::LoadedKeymap],
     region: RegionArg,
     values: &mut HashMap<String, DebugValue>,
-) {
-    if values.contains_key("country") || !declared.iter().any(|o| o.key == "country") {
-        return;
+) -> bool {
+    let Some(option) = declared.iter().find(|o| o.key == "country") else {
+        return false;
+    };
+    if values.contains_key("country") {
+        return false;
     }
     let Some(country) = keymaps.iter().rev().find_map(|k| k.file.country.clone()) else {
-        return;
+        return false;
     };
+    // a country this machine was not made for keeps the usual one
+    if matches!(&option.kind, MachineOptionKind::Enum { choices } if !choices.contains(&country)) {
+        return false;
+    }
     if matches!(region, RegionArg::Ntsc) {
         eprintln!(
             "keymap country \"{country}\" is not used with --region ntsc (give --country to use it)"
         );
-        return;
+        return false;
     }
     values.insert("country".to_string(), DebugValue::Text(country));
+    true
 }
 
 /// `--layout`, else the machine's `[machines.<id>.input] layout`, else
@@ -3119,7 +3136,7 @@ pub fn run() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    apply_keymap_country(
+    let country_from_keymap = apply_keymap_country(
         &declared_options,
         &keymaps,
         resolved.region,
@@ -3133,13 +3150,27 @@ pub fn run() -> ExitCode {
             .iter()
             .map(|(key, _)| key.clone())
             .collect();
-        match firmware::auto_fill(
-            &resolved.machine_id,
-            region_name(resolved.region.into()),
-            &declared_options,
-            &resolved_options.values,
-            &have,
-        ) {
+        let fill = |values: &HashMap<String, DebugValue>| {
+            firmware::auto_fill(
+                &resolved.machine_id,
+                region_name(resolved.region.into()),
+                &declared_options,
+                values,
+                &have,
+            )
+        };
+        let mut filled = fill(&resolved_options.values);
+        if filled.is_err() && country_from_keymap {
+            // nobody asked for the national machine by name: the usual one will do
+            let country = resolved_options.values.remove("country");
+            filled = fill(&resolved_options.values);
+            if let (Ok(_), Some(DebugValue::Text(country))) = (&filled, country) {
+                eprintln!(
+                    "firmware: no ROMs for the keymap's country ({country}), using the usual ones"
+                );
+            }
+        }
+        match filled {
             Ok(blobs) => firmware_blobs = blobs,
             Err(e) => {
                 eprintln!("{e}");
@@ -3362,13 +3393,6 @@ pub fn run() -> ExitCode {
             eprintln!(
                 "--disk-writeback cannot rewrite {path}: it is a URL or a zip, not a plain file; \
                  use --disk-save <file> to write the modified image elsewhere"
-            );
-            return ExitCode::FAILURE;
-        }
-        if args.disk_writeback && extension == "g64" {
-            eprintln!(
-                "--disk-writeback cannot rewrite {path}: a .g64 is decoded to sectors when attached \
-                 and is not written back as raw tracks; use --disk-save <file.d64> instead"
             );
             return ExitCode::FAILURE;
         }
@@ -4491,7 +4515,7 @@ mod tests {
         assert!(text("commodore-c64").contains("--printer-out"));
         assert!(text("commodore-c64").contains("--cartridge-save"));
         assert!(!text("nintendo-nes").contains("--printer-out"));
-        assert!(!text("commodore-vic20").contains("--cartridge-save"));
+        assert!(!text("commodore-c128").contains("--cartridge-save"));
         assert!(text("atari-st").contains("--acsi-save"));
         assert!(!text("amiga-500").contains("--acsi-save"));
     }
@@ -4878,6 +4902,18 @@ mod tests {
             &mut values,
         );
         assert!(values.is_empty());
+    }
+
+    #[test]
+    fn a_country_the_machine_was_not_made_for_is_not_used() {
+        let mut values = HashMap::new();
+        let set = apply_keymap_country(
+            &country_option(),
+            &keymaps_named(&["es"]),
+            RegionArg::Pal,
+            &mut values,
+        );
+        assert!(!set && values.is_empty());
     }
 
     #[test]

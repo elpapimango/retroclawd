@@ -479,6 +479,17 @@ fn handle_debug_command(
                 .collect(),
         )),
         #[cfg(feature = "debug")]
+        DebugCommand::Layers => Ok(DebugResponse::Names(
+            snes::LAYERS.iter().map(ToString::to_string).collect(),
+        )),
+        #[cfg(feature = "debug")]
+        DebugCommand::HideLayers { hidden } => {
+            record
+                .machine
+                .hide_layers(adapter_api::layer_bits(&snes::LAYERS, &hidden)?);
+            Ok(DebugResponse::Ack)
+        }
+        #[cfg(feature = "debug")]
         DebugCommand::SetWriteLog { chips } => {
             record
                 .machine
@@ -552,6 +563,9 @@ fn handle_machine_command(
         MachineCommand::GetClockHz => Ok(MachineResponse::ClockHz(MASTER_HZ as u64)),
         MachineCommand::GetFrameHz => Ok(MachineResponse::FrameHz(60)),
         MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
+        MachineCommand::StepDisc { .. } => {
+            Err("this machine has no list of discs to change".to_string())
+        }
         MachineCommand::GetFrameRate => Ok(MachineResponse::FrameRate(MASTER_HZ as u32, 357_368)),
         MachineCommand::RequestInterrupt => Ok(MachineResponse::Ack),
         MachineCommand::Reset => {

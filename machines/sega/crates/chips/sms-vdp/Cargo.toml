@@ -7,3 +7,7 @@ description = "The Sega Master System / Game Gear video display processor (315-5
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
+
+[features]
+# the layers a debugger can hide
+debug = []

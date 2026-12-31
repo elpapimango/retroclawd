@@ -512,6 +512,9 @@ fn handle_machine_command(
             )))
         }
         MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
+        MachineCommand::StepDisc { .. } => {
+            Err("this machine has no list of discs to change".to_string())
+        }
         MachineCommand::GetFrameRate => {
             Ok(MachineResponse::FrameRate(m.clock_hz(), m.frame_clocks()))
         }
@@ -674,6 +677,16 @@ fn handle_debug_command(
 ) -> Result<DebugResponse, String> {
     let m = &mut record.machine;
     match command {
+        DebugCommand::Layers => Ok(DebugResponse::Names(
+            x68000::machine::LAYERS
+                .iter()
+                .map(ToString::to_string)
+                .collect(),
+        )),
+        DebugCommand::HideLayers { hidden } => {
+            m.hide_layers(adapter_api::layer_bits(&x68000::machine::LAYERS, &hidden)?);
+            Ok(DebugResponse::Ack)
+        }
         DebugCommand::SetWriteLog { chips } => {
             m.write_log_mut()
                 .enable(x68000::machine::LOG_CHIPS, &chips)?;

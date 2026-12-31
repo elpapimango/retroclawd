@@ -297,6 +297,10 @@ pub enum VicAccuracy {
 // fixed-size array for every purpose this chip actually has.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Vic {
+    /// The layers a debugger keeps out of the picture, a bit each in the order of the machine's `LAYERS`. The program does not notice.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub hidden_layers: u32,
     registers: Vec<u8>,
 
     /// Cycles elapsed within the current frame, wrapping at
@@ -431,6 +435,8 @@ impl Default for Vic {
     fn default() -> Self {
         Self {
             registers: vec![0; REG_COUNT],
+            #[cfg(feature = "debug")]
+            hidden_layers: 0,
             frame_cycle: 0,
             irq_status: 0,
             light_pen_latched: false,
@@ -504,6 +510,18 @@ pub enum VideoMode {
 }
 
 impl Vic {
+    /// Whether a debugger keeps this layer out of the picture.
+    #[inline]
+    fn hides(&self, layer: u32) -> bool {
+        #[cfg(feature = "debug")]
+        return self.hidden_layers >> layer & 1 != 0;
+        #[cfg(not(feature = "debug"))]
+        {
+            let _ = layer;
+            false
+        }
+    }
+
     pub fn new() -> Self {
         Self::default()
     }
@@ -1178,6 +1196,8 @@ impl Vic {
     /// history stay behind.
     fn with_registers(&self, registers: Vec<u8>, pointers: Option<[u8; SPRITE_COUNT]>) -> Vic {
         Vic {
+            #[cfg(feature = "debug")]
+            hidden_layers: self.hidden_layers,
             registers,
             frame_cycle: self.frame_cycle,
             irq_status: self.irq_status,
@@ -1225,7 +1245,15 @@ impl Vic {
             VideoMode::Invalid => self.render_invalid_mode(),
         };
 
-        self.render_sprites(&mut rgb, ram, char_rom, color_ram);
+        if self.hides(0) {
+            let (r, g, b) = PALETTE[usize::from(self.registers[REG_BACKGROUND_COLOR0] & 0x0F)];
+            for pixel in rgb.as_chunks_mut::<3>().0 {
+                *pixel = [r, g, b];
+            }
+        }
+        if !self.hides(1) {
+            self.render_sprites(&mut rgb, ram, char_rom, color_ram);
+        }
         (width, height, rgb)
     }
 

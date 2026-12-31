@@ -24,6 +24,10 @@ fn pack(c: [u8; 3]) -> u32 {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Denise {
+    /// The layers a debugger keeps out of the picture, a bit each in the order of the machine's `LAYERS`. The program does not notice.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub hidden_layers: u32,
     /// The palette as 8-bit RGB packed `0xRRGGBB`: 32 entries used on the OCS/ECS chips, 256 on the AGA Lisa (fact A1).
     colors: Vec<u32>,
     /// The AGA Lisa: BPLCON3 banks and LOCT, 24-bit colours, eight planes, HAM8, BPLCON4 (facts A1-A7).
@@ -121,6 +125,8 @@ impl Denise {
     #[must_use]
     pub fn new() -> Self {
         Self {
+            #[cfg(feature = "debug")]
+            hidden_layers: 0,
             colors: vec![0; 256],
             aga: false,
             bplcon3: 0x0C00,
@@ -698,6 +704,22 @@ impl Denise {
         }
     }
 
+    /// The plane bits (a byte a pixel) and the sprites of a colour clock without the layers a debugger hides: bits 0-7 are the planes, 8 the
+    /// sprites. The last value says whether there are sprites to draw.
+    #[cfg(feature = "debug")]
+    fn without_hidden<const N: usize>(
+        &self,
+        idx: u64,
+        sp: [SpriteSample; N],
+        sprites: bool,
+    ) -> (u64, [SpriteSample; N], bool) {
+        let planes = u64::from(!self.hidden_layers as u8) * 0x0101_0101_0101_0101;
+        if self.hidden_layers & 0x100 != 0 {
+            return (idx & planes, [SpriteSample::default(); N], false);
+        }
+        (idx & planes, sp, sprites)
+    }
+
     /// The colours of the four hires pixels of one colour clock as red, green, blue (`colour_clock_packed`).
     pub fn colour_clock(&mut self, display: [bool; 4]) -> [[u8; 3]; 4] {
         self.colour_clock_packed(display).map(unpack)
@@ -722,6 +744,10 @@ impl Denise {
         if sprites || self.dual() {
             self.collide((&sp, shift), u64::from(idx), &display);
         }
+        #[cfg(feature = "debug")]
+        let (idx, sp, sprites) = self.without_hidden(u64::from(idx), sp, sprites);
+        #[cfg(feature = "debug")]
+        let idx = idx as u32;
         let at = |i: usize| (idx >> (8 * i) & 255) as usize;
         let border = self.colors[0] & 0xFF_FFFF;
         if !sprites && display == [false; 4] {
@@ -789,6 +815,8 @@ impl Denise {
         }
         let (sp, shift) = self.sprite_pixels(p0, &display);
         self.collide((&sp, shift), all, &display);
+        #[cfg(feature = "debug")]
+        let (all, sp, _) = self.without_hidden(all, sp, true);
         let idx = all.to_le_bytes().map(usize::from);
         let mut out = [[0u8; 3]; 8];
         if self.aga {

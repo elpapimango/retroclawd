@@ -8,9 +8,10 @@
 
 /// The C64 side of a transfer: reads and writes exactly as the CPU sees the
 /// memory map (so a transfer into `$D800` reaches colour RAM).
+/// `swap`: the access belongs to a swap, which reads and writes each byte.
 pub trait DmaBus {
-    fn dma_read(&mut self, addr: u16) -> u8;
-    fn dma_write(&mut self, addr: u16, value: u8);
+    fn dma_read(&mut self, addr: u16, swap: bool) -> u8;
+    fn dma_write(&mut self, addr: u16, value: u8, swap: bool);
 }
 
 const CMD_EXECUTE: u8 = 0x80;
@@ -266,24 +267,24 @@ impl Reu {
             let remaining_after = total - done - 1;
             match kind {
                 0 => {
-                    let value = bus.dma_read(host);
+                    let value = bus.dma_read(host, false);
                     self.write_reu(reu, value);
                     cycles += 1;
                 }
                 1 => {
                     let value = self.read_reu(reu);
-                    bus.dma_write(host, value);
+                    bus.dma_write(host, value, false);
                     cycles += 1;
                 }
                 2 => {
-                    let from_c64 = bus.dma_read(host);
+                    let from_c64 = bus.dma_read(host, true);
                     let from_reu = self.read_reu(reu);
-                    bus.dma_write(host, from_reu);
+                    bus.dma_write(host, from_reu, true);
                     self.write_reu(reu, from_c64);
                     cycles += 2;
                 }
                 _ => {
-                    let a = bus.dma_read(host);
+                    let a = bus.dma_read(host, false);
                     let b = self.read_reu(reu);
                     cycles += 1;
                     if a != b {
@@ -338,10 +339,10 @@ mod tests {
 
     struct Ram(Vec<u8>);
     impl DmaBus for Ram {
-        fn dma_read(&mut self, addr: u16) -> u8 {
+        fn dma_read(&mut self, addr: u16, _swap: bool) -> u8 {
             self.0[addr as usize]
         }
-        fn dma_write(&mut self, addr: u16, value: u8) {
+        fn dma_write(&mut self, addr: u16, value: u8, _swap: bool) {
             self.0[addr as usize] = value;
         }
     }

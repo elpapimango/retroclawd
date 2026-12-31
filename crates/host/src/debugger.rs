@@ -191,12 +191,13 @@ pub enum DebuggerCommand {
     ClearPortBreakpoints {
         reply: Sender<Result<(), String>>,
     },
-    /// Stop after the instruction that changes a byte of `addr..addr + len` in the primary CPU's memory (`on`), or no longer.
-    /// Seen by comparing the bytes after every instruction, so it works on every machine: a write of the value that is
-    /// already there does not stop, and neither does a read.
+    /// Stop after the instruction that changes or reads a byte of `addr..addr + len` in the primary CPU's memory (`on`), or
+    /// no longer. A change is seen by comparing the bytes after every instruction: a write of the value that is already
+    /// there does not stop. A read is what the CPU's bus reports (`adapter_api::reads`), without the instruction's own bytes.
     SetMemoryWatch {
         addr: Addr,
         len: u32,
+        kind: WatchKind,
         on: bool,
         reply: Sender<Result<(), String>>,
     },
@@ -220,6 +221,11 @@ pub enum DebuggerCommand {
         action: crate::scripted::Action,
         reply: Sender<Result<String, String>>,
     },
+    /// Hide or show layers of the picture (`HostedMachine::change_layers`), if a change is given; answers with a line for each layer.
+    Layers {
+        change: Option<String>,
+        reply: Sender<Result<String, String>>,
+    },
     /// Write the machine's register writes to `path` (`--log-writes`); `None` stops.
     LogWrites {
         chips: Vec<String>,
@@ -230,7 +236,7 @@ pub enum DebuggerCommand {
     Quit,
 }
 
-pub use crate::debuggers::api::MemoryHit;
+pub use crate::debuggers::api::{MemoryHit, WatchKind};
 
 /// The most bytes all memory watches cover: every one is read after every instruction.
 const MAX_WATCHED_BYTES: usize = 256;
@@ -417,7 +423,9 @@ pub struct DebuggerLink {
     /// The hit that is currently the reason for being stopped (published).
     last_port_hit: Option<PortHitInfo>,
     /// Watched memory: where, and the bytes as they were after the last instruction.
-    memory_watches: Vec<(Addr, Vec<u8>)>,
+    memory_watches: Vec<MemoryWatch>,
+    /// Where the instruction being run started, noted while reads are watched.
+    read_from: Option<Addr>,
     memory_hit: Option<MemoryHit>,
     last_memory_hit: Option<MemoryHit>,
     last_break: Option<Addr>,
@@ -462,6 +470,7 @@ impl DebuggerLink {
             port_hit: None,
             last_port_hit: None,
             memory_watches: Vec::new(),
+            read_from: None,
             memory_hit: None,
             last_memory_hit: None,
             last_break: None,
@@ -580,6 +589,20 @@ impl DebuggerLink {
         });
     }
 
+    /// `name<TAB>on|off` for each layer of the picture, after `change`.
+    fn layers(machine: &mut HostedMachine, change: Option<&str>) -> Result<String, String> {
+        if let Some(change) = change {
+            machine.change_layers(change)?;
+        }
+        let state = |shown| if shown { "on" } else { "off" };
+        Ok(machine
+            .layers()?
+            .iter()
+            .map(|(name, shown)| format!("{name}\t{}", state(*shown)))
+            .collect::<Vec<_>>()
+            .join("\n"))
+    }
+
     fn log_writes(
         machine: &mut HostedMachine,
         chips: &[String],
@@ -648,28 +671,75 @@ impl DebuggerLink {
     }
 
     fn rebase_memory_watches(&mut self, machine: &HostedMachine) {
-        for (addr, bytes) in &mut self.memory_watches {
+        for MemoryWatch { addr, bytes, .. } in &mut self.memory_watches {
             for (i, byte) in bytes.iter_mut().enumerate() {
                 *byte = machine.read_memory(addr.wrapping_add(i as u64));
             }
         }
     }
 
-    /// Compares the watched memory with what it was after the last instruction.
+    fn watches_reads(&self) -> bool {
+        self.memory_watches
+            .iter()
+            .any(|w| w.kind != WatchKind::Write)
+    }
+
+    /// Before an instruction: from here on the reads are the program's.
+    fn before_watched_step(&mut self, machine: &HostedMachine) {
+        self.read_from = self.watches_reads().then(|| machine.pc());
+        adapter_api::reads::take();
+    }
+
+    /// Compares the watched memory with what it was after the last instruction, and asks what the instruction read.
     fn check_memory_watches(&mut self, machine: &HostedMachine) {
-        for (addr, bytes) in &mut self.memory_watches {
-            for (i, old) in bytes.iter_mut().enumerate() {
-                let address = addr.wrapping_add(i as u64);
+        for watch in &mut self.memory_watches {
+            let kind = watch.kind;
+            if kind == WatchKind::Read {
+                continue;
+            }
+            for (i, old) in watch.bytes.iter_mut().enumerate() {
+                let address = watch.addr.wrapping_add(i as u64);
                 let new = machine.read_memory(address);
                 if new != *old {
                     self.memory_hit.get_or_insert(MemoryHit {
                         address,
                         old: *old,
                         new,
+                        kind,
+                        read: false,
                     });
                     *old = new;
                 }
             }
+        }
+        let Some(from) = self.read_from.take() else {
+            return;
+        };
+        let reads = adapter_api::reads::take();
+        if reads.is_empty() || self.memory_hit.is_some() {
+            return;
+        }
+        // an 8-bit CPU fetches its instructions like data, some with the byte behind a short one
+        let own = disassemble_one(machine, from).1.max(1) as u64 + 1;
+        let hit = reads
+            .into_iter()
+            .filter(|a| a.wrapping_sub(from) >= own)
+            .find_map(|address| {
+                let watch = self.memory_watches.iter().find(|w| {
+                    w.kind != WatchKind::Write
+                        && address.wrapping_sub(w.addr) < w.bytes.len() as u64
+                })?;
+                Some((address, watch.kind))
+            });
+        if let Some((address, kind)) = hit {
+            let value = machine.read_memory(address);
+            self.memory_hit = Some(MemoryHit {
+                address,
+                old: value,
+                new: value,
+                kind,
+                read: true,
+            });
         }
     }
 
@@ -678,25 +748,32 @@ impl DebuggerLink {
         machine: &HostedMachine,
         addr: Addr,
         len: u32,
+        kind: WatchKind,
         on: bool,
     ) -> Result<(), String> {
         let len = len as usize;
-        let same = |(a, b): &(Addr, Vec<u8>)| *a == addr && b.len() == len;
+        let same = |w: &MemoryWatch| w.addr == addr && w.bytes.len() == len && w.kind == kind;
         if !on {
             self.memory_watches.retain(|w| !same(w));
-            return Ok(());
+        } else if !self.memory_watches.iter().any(same) {
+            let watched: usize = self.memory_watches.iter().map(|w| w.bytes.len()).sum();
+            if len == 0 || watched.saturating_add(len) > MAX_WATCHED_BYTES {
+                return Err(format!(
+                    "at most {MAX_WATCHED_BYTES} bytes of memory can be watched"
+                ));
+            }
+            self.memory_watches.push(MemoryWatch {
+                addr,
+                kind,
+                bytes: vec![0; len],
+            });
+            self.rebase_memory_watches(machine);
         }
-        if self.memory_watches.iter().any(same) {
-            return Ok(());
-        }
-        let watched: usize = self.memory_watches.iter().map(|(_, b)| b.len()).sum();
-        if len == 0 || watched.saturating_add(len) > MAX_WATCHED_BYTES {
-            return Err(format!(
-                "at most {MAX_WATCHED_BYTES} bytes of memory can be watched"
-            ));
-        }
-        self.memory_watches.push((addr, vec![0; len]));
-        self.rebase_memory_watches(machine);
+        let reads = self
+            .memory_watches
+            .iter()
+            .filter(|w| w.kind != WatchKind::Write);
+        adapter_api::reads::watch(reads.map(|w| (w.addr, w.bytes.len() as u32)).collect());
         Ok(())
     }
 
@@ -710,10 +787,11 @@ impl DebuggerLink {
                 DebuggerCommand::SetMemoryWatch {
                     addr,
                     len,
+                    kind,
                     on,
                     reply,
                 } => {
-                    let _ = reply.send(self.set_memory_watch(machine, addr, len, on));
+                    let _ = reply.send(self.set_memory_watch(machine, addr, len, kind, on));
                 }
                 DebuggerCommand::ListCpus(reply) => {
                     let _ = reply.send(machine.cpus());
@@ -739,6 +817,9 @@ impl DebuggerLink {
                     reply,
                 } => self.waiters.push((until_stopped, reply)),
                 DebuggerCommand::Do { action, reply } => self.actions.push_back((action, reply)),
+                DebuggerCommand::Layers { change, reply } => {
+                    let _ = reply.send(Self::layers(machine, change.as_deref()));
+                }
                 DebuggerCommand::LogWrites { chips, path, reply } => {
                     let _ = reply.send(Self::log_writes(machine, &chips, path));
                 }
@@ -1237,6 +1318,7 @@ impl DebuggerLink {
     /// Called before every instruction the debugger lets the machine run while it is running free.
     pub fn before_running_step(&mut self, machine: &HostedMachine) {
         self.timeline.before_step(machine);
+        self.before_watched_step(machine);
     }
 
     /// A key event the window delivered to the machine, logged for replay.
@@ -1385,6 +1467,7 @@ impl DebuggerLink {
         self.timeline.before_step(machine);
         let before_pc = machine.pc();
         let (text, consumed) = disassemble_one(machine, before_pc);
+        self.before_watched_step(machine);
         let cycles = machine.step() as u64;
         self.record_cycles(cycles);
         if !self.port_breakpoints.is_empty() {
@@ -1447,8 +1530,21 @@ pub fn format_port_hit(hit: &PortHitInfo) -> String {
     }
 }
 
-/// `memory watch: 0x6000 0x00 -> 0x2A`.
+/// One watched range and, for the kinds that look at changes, what it held after the last instruction.
+struct MemoryWatch {
+    addr: Addr,
+    kind: WatchKind,
+    bytes: Vec<u8>,
+}
+
+/// `memory watch: 0x6000 0x00 -> 0x2A`, `memory watch: 0x6000 read (0x2A)`.
 pub fn format_memory_hit(hit: &MemoryHit) -> String {
+    if hit.read {
+        return format!(
+            "memory watch: 0x{:04X} read (0x{:02X})",
+            hit.address, hit.new
+        );
+    }
     format!(
         "memory watch: 0x{:04X} 0x{:02X} -> 0x{:02X}",
         hit.address, hit.old, hit.new
@@ -1859,6 +1955,7 @@ mod tests {
             tx.send(super::DebuggerCommand::SetMemoryWatch {
                 addr,
                 len,
+                kind: super::WatchKind::Write,
                 on,
                 reply,
             })
@@ -1885,6 +1982,47 @@ mod tests {
         machine.load(0x4001, &[1]);
         dbg.check_memory_watches(&machine);
         assert!(!dbg.report_watch_hit());
+    }
+
+    #[test]
+    fn a_read_watch_ignores_the_instruction_s_own_bytes() {
+        use super::WatchKind::{Access, Read, Write};
+        let mut machine = stub_machine();
+        let (_tx, rx) = std::sync::mpsc::channel();
+        let mut dbg = super::DebuggerLink::new(rx, super::DebuggerLink::new_handle());
+        let pc = machine.pc();
+        let step = |dbg: &mut super::DebuggerLink, machine: &_, reads: &[u64]| {
+            // read before the instruction, by nobody the watch is about
+            adapter_api::reads::note(0x4000, 1, 0xFFFF);
+            dbg.before_watched_step(machine);
+            for &a in reads {
+                adapter_api::reads::note(a as u32, 1, 0xFFFF);
+            }
+            dbg.check_memory_watches(machine);
+            dbg.report_watch_hit().then(|| dbg.last_memory_hit.unwrap())
+        };
+        dbg.set_memory_watch(&machine, 0x4000, 2, Read, true)
+            .unwrap();
+        dbg.set_memory_watch(&machine, pc, 1, Read, true).unwrap();
+        assert!(step(&mut dbg, &machine, &[pc, 0x3FFF, 0x4002]).is_none());
+        let hit = step(&mut dbg, &machine, &[pc, 0x4001]).unwrap();
+        assert_eq!((hit.address, hit.kind, hit.read), (0x4001, Read, true));
+        // a read watch does not see a change, an access watch does
+        machine.load(0x4001, &[9]);
+        assert!(step(&mut dbg, &machine, &[]).is_none());
+        dbg.set_memory_watch(&machine, 0x4000, 2, Read, false)
+            .unwrap();
+        dbg.set_memory_watch(&machine, 0x4000, 2, Access, true)
+            .unwrap();
+        machine.load(0x4001, &[8]);
+        let hit = step(&mut dbg, &machine, &[]).unwrap();
+        assert_eq!((hit.new, hit.kind, hit.read), (8, Access, false));
+        assert!(step(&mut dbg, &machine, &[0x4000]).unwrap().read);
+        dbg.set_memory_watch(&machine, 0x4000, 2, Access, false)
+            .unwrap();
+        dbg.set_memory_watch(&machine, 0x4000, 2, Write, true)
+            .unwrap();
+        assert!(step(&mut dbg, &machine, &[0x4000]).is_none());
     }
 
     /// Reverse-continue goes back to where a breakpoint would have stopped the machine, and says so when there is none.

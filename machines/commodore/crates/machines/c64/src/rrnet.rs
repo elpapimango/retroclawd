@@ -2,12 +2,17 @@
 //! `$DE00`/`$DF00` I/O window. In RR-Net mode ports 0-1 are not decoded and the
 //! rest are wired with address bit 3 inverted (VICE's `ethernetcart.c`).
 //!
-//! There is no real network behind it. With `loopback` on, every frame the
-//! program transmits is received back, which is enough to run software that
-//! detects the card and exercises its driver; without it frames are dropped.
+//! With `loopback` on, every frame the program transmits is received back, which is enough to run software that detects the
+//! card and exercises its driver. Without it the host takes the frames to a network, if it has one.
 
 use cs8900a::Cs8900a;
 use serde::{Deserialize, Serialize};
+use std::collections::VecDeque;
+
+/// Frames kept for a host that does not take them.
+const OUTGOING: usize = 64;
+/// The shortest Ethernet frame, without its checksum; a network card fills shorter ones up.
+const SHORTEST_FRAME: usize = 60;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RrNet {
@@ -17,6 +22,9 @@ pub struct RrNet {
     pub page: u8,
     /// Frames the program transmitted (kept for the host/tests to inspect).
     pub sent: u64,
+    /// Frames for the host's network.
+    #[serde(skip)]
+    pub outgoing: VecDeque<Vec<u8>>,
 }
 
 impl RrNet {
@@ -26,6 +34,7 @@ impl RrNet {
             loopback,
             page,
             sent: 0,
+            outgoing: VecDeque::new(),
         }
     }
 
@@ -53,7 +62,18 @@ impl RrNet {
             self.sent += 1;
             if self.loopback {
                 self.chip.push_rx_frame(frame);
+            } else {
+                if self.outgoing.len() == OUTGOING {
+                    self.outgoing.pop_front();
+                }
+                self.outgoing.push_back(frame);
             }
         }
+    }
+
+    /// A frame from the network.
+    pub fn receive(&mut self, mut frame: Vec<u8>) {
+        frame.resize(frame.len().max(SHORTEST_FRAME), 0);
+        self.chip.push_rx_frame(frame);
     }
 }

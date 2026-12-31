@@ -4,6 +4,7 @@
 
 mod bus;
 mod cart;
+mod cheat_cart;
 mod cheats;
 mod config;
 mod eeprom;
@@ -11,6 +12,8 @@ mod expansion;
 mod io;
 mod machine;
 mod sound;
+#[cfg(feature = "debug")]
+pub use sound::LAYERS;
 pub use sound::LOG_CHIPS;
 mod state;
 mod tmss;
@@ -19,6 +22,7 @@ mod z80sys;
 
 pub use bus::{Bus, Stop};
 pub use cart::Cart;
+pub use cheat_cart::CheatCart;
 pub use cheats::{Cheat, parse as parse_cheats};
 pub use config::{Config, LINE_CLOCKS, M68K_DIVIDER, Region, Tmss, Z80_DIVIDER, frame_clocks};
 pub use expansion::Expansion;

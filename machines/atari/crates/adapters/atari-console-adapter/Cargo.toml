@@ -23,4 +23,4 @@ bincode = { version = "2", features = ["serde"] }
 build-info = { path = "../../../../../shared/crates/build-info" }
 
 [features]
-debug = ["adapter-api/debug"]
+debug = ["adapter-api/debug", "atari-2600/debug", "atari-7800/debug", "atari-lynx/debug"]

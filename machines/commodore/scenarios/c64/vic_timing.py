@@ -23,6 +23,44 @@ def slide(n):
     return ' .byte '+','.join(['$c9']*(n-2)+['$24','$ea'])
 
 
+def sync(line):
+    """`sync` returns at the same cycle of raster line 90, with CIA 1's timer A just started; `frame` waits for line 0."""
+    return f"""frame: lda $d011
+ bpl frame
+f2: lda $d011
+ bmi f2
+ rts
+sync: jsr frame
+ lda $d012
+ sta prev
+s1: lda $d012
+ tay
+ sec
+ sbc prev
+ sty prev
+ cmp #2
+ beq s2
+{pad(line + 1 - 23)}
+ jmp s1
+s2: 
+s3: lda $d012
+ cmp #90
+ beq s4
+{pad(line-11)}
+ jmp s3
+s4: lda $dc04
+ sta tlo
+ lda $dc05
+ sta thi
+ lda #$ff
+ sta $dc04
+ sta $dc05
+ lda #$11
+ sta $dc0e
+ rts
+"""
+
+
 def source(line):
     return f""".org $0801
  .byte $0b,$08,$0a,$00,$9e,$32,$30,$36,$31,$00,$00,$00
@@ -136,40 +174,7 @@ w3: dex
 done: lda #7
  sta $d020
 end: jmp end
-frame: lda $d011
- bpl frame
-f2: lda $d011
- bmi f2
- rts
-sync: jsr frame
- lda $d012
- sta prev
-s1: lda $d012
- tay
- sec
- sbc prev
- sty prev
- cmp #2
- beq s2
-{pad(line + 1 - 23)}
- jmp s1
-s2: 
-s3: lda $d012
- cmp #90
- beq s4
-{pad(line-11)}
- jmp s3
-s4: lda $dc04
- sta tlo
- lda $dc05
- sta thi
- lda #$ff
- sta $dc04
- sta $dc05
- lda #$11
- sta $dc0e
- rts
-masks: .byte 1,2,4,8,16,32,64,128,255
+{sync(line)}masks: .byte 1,2,4,8,16,32,64,128,255
 spr: .byte 0
 delay: .byte 0
 prev: .byte 0
@@ -178,25 +183,30 @@ thi: .byte 0
 """
 
 
-ap = argparse.ArgumentParser()
-ap.add_argument("dir", type=pathlib.Path)
-ap.add_argument("--rcasm", default="rcasm")
-ap.add_argument("--x64sc", default="x64sc")
-args = ap.parse_args()
-args.dir.mkdir(parents=True, exist_ok=True)
-runs = []
-for line, chip in CHIPS.items():
-    (args.dir / f"p{line}.asm").write_text(source(line))
-    subprocess.run([args.rcasm, f"p{line}.asm", "--cpu", "6502", "-f", "prg", "-o", f"p{line}.prg", "--symbols", f"p{line}.sym", "--force"],
-                   cwd=args.dir, check=True)
-    end = re.search(r"^end = \$(\w+)", (args.dir / f"p{line}.sym").read_text(), re.M)[1]
-    (args.dir / f"p{line}.mon").write_text(f'bsave "ref{line}.bin" 0 4000 53ff\nquit\n')
-    (args.dir / f"ref{line}.bin").unlink(missing_ok=True)
-    runs.append(subprocess.Popen(
-        [args.x64sc, "-default", "-VICIImodel", chip, "-warp", "-sounddev", "dummy", "-initbreak", f"0x{end}", "-moncommands",
-         f"p{line}.mon", "-limitcycles", "60000000", "-autostartprgmode", "1", "-autostart", f"p{line}.prg"],
-        cwd=args.dir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
-for run in runs:
-    run.wait(timeout=100)
-for line in CHIPS:
-    assert (args.dir / f"ref{line}.bin").stat().st_size == 0x1400, f"no dump for {CHIPS[line]}"
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("dir", type=pathlib.Path)
+    ap.add_argument("--rcasm", default="rcasm")
+    ap.add_argument("--x64sc", default="x64sc")
+    args = ap.parse_args()
+    args.dir.mkdir(parents=True, exist_ok=True)
+    runs = []
+    for line, chip in CHIPS.items():
+        (args.dir / f"p{line}.asm").write_text(source(line))
+        subprocess.run([args.rcasm, f"p{line}.asm", "--cpu", "6502", "-f", "prg", "-o", f"p{line}.prg", "--symbols", f"p{line}.sym", "--force"],
+                       cwd=args.dir, check=True)
+        end = re.search(r"^end = \$(\w+)", (args.dir / f"p{line}.sym").read_text(), re.M)[1]
+        (args.dir / f"p{line}.mon").write_text(f'bsave "ref{line}.bin" 0 4000 53ff\nquit\n')
+        (args.dir / f"ref{line}.bin").unlink(missing_ok=True)
+        runs.append(subprocess.Popen(
+            [args.x64sc, "-default", "-VICIImodel", chip, "-warp", "-sounddev", "dummy", "-initbreak", f"0x{end}", "-moncommands",
+             f"p{line}.mon", "-limitcycles", "60000000", "-autostartprgmode", "1", "-autostart", f"p{line}.prg"],
+            cwd=args.dir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+    for run in runs:
+        run.wait(timeout=100)
+    for line in CHIPS:
+        assert (args.dir / f"ref{line}.bin").stat().st_size == 0x1400, f"no dump for {CHIPS[line]}"
+
+
+if __name__ == "__main__":
+    main()

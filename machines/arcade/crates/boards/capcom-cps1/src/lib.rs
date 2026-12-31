@@ -87,6 +87,10 @@ fn decrypt_pang3(rom: &mut [u8]) {
 
 pub type M68000 = m68k::m68000::Cpu;
 
+/// What the video hardware puts the picture together from, each part of which a debugger can hide.
+#[cfg(feature = "debug")]
+pub const LAYERS: [&str; 5] = ["sprites", "scroll1", "scroll2", "scroll3", "stars"];
+
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Cps1 {
     pub cpu: M68000,
@@ -115,6 +119,14 @@ pub struct Cps1 {
 }
 
 impl Cps1 {
+    /// Keeps these layers out of the picture, a bit each in the order of `LAYERS`; the program does not notice.
+    #[cfg(feature = "debug")]
+    pub fn hide_layers(&mut self, hidden: u32) {
+        if let Some(video) = &mut self.video {
+            video.hidden_layers = hidden;
+        }
+    }
+
     /// The board of the game `name` with its ROM regions; an unknown game or a region that is missing or too short is
     /// an error.
     pub fn new(name: &str, regions: &BTreeMap<String, Vec<u8>>) -> Result<Self, String> {

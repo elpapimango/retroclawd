@@ -8,6 +8,7 @@
 //!   is on the even bytes, the odd bytes or both. Register `$A130F1` bit 0 maps it over the ROM, bit 1 write-protects it;
 //!   when the ROM ends below the RAM's start the RAM is there whatever the register says (Plutiedev "Saving progress with SRAM").
 
+use crate::cheat_cart::CheatCart;
 use crate::eeprom::{self, Eeprom};
 use md_cart::SramInfo;
 use serde::{Deserialize, Serialize};
@@ -139,6 +140,9 @@ pub struct Cart {
     sram_off_at_power_on: bool,
     /// A serial EEPROM board (the games that save to one have no battery RAM).
     pub eeprom: Option<Eeprom>,
+    /// A Game Genie or an Action Replay between the console and this cartridge (saved apart from the rest).
+    #[serde(skip)]
+    pub cheat_cart: Option<CheatCart>,
 }
 
 impl Cart {
@@ -168,6 +172,7 @@ impl Cart {
             patches: Default::default(),
             jcart: codemasters.is_some_and(|(j, _)| j),
             sram_off_at_power_on: is_sonic_3(header),
+            cheat_cart: None,
             rom,
         }
     }
@@ -205,6 +210,7 @@ impl Cart {
             patches: Default::default(),
             jcart: false,
             sram_off_at_power_on: false,
+            cheat_cart: None,
             rom,
         }
     }
@@ -224,6 +230,11 @@ impl Cart {
             std::mem::swap(&mut new.chip, &mut old.chip);
         }
         state.patches = std::mem::take(&mut self.patches);
+        let saved = state.cheat_cart.take();
+        state.cheat_cart = self.cheat_cart.take();
+        if let (Some(device), Some(saved)) = (&mut state.cheat_cart, saved) {
+            device.adopt(saved);
+        }
         if let (Some(new), Some(old)) = (&mut state.lock, &mut self.lock) {
             std::mem::swap(&mut new.rom, &mut old.rom);
             new.mask = old.mask;
@@ -287,6 +298,11 @@ impl Cart {
 
     /// A byte of the cartridge area (`addr` below `$400000`).
     pub fn read(&self, addr: u32) -> u8 {
+        if let Some(d) = &self.cheat_cart
+            && let Some(v) = d.read(addr)
+        {
+            return v;
+        }
         if let Some(e) = &self.eeprom
             && e.visible
             && (self.eeprom_covers(addr)
@@ -308,6 +324,11 @@ impl Cart {
 
     /// A write into the cartridge area: it reaches battery RAM when that is mapped and writable, else nothing.
     pub fn write(&mut self, addr: u32, value: u8) {
+        if let Some(d) = &mut self.cheat_cart
+            && d.write(addr, u16::from(value), false)
+        {
+            return;
+        }
         if self.eeprom_covers(addr) || self.codemasters_upper(addr) {
             if let Some(e) = &mut self.eeprom {
                 e.write_byte(addr, value);
@@ -341,6 +362,11 @@ impl Cart {
     /// A word written into the cartridge area that a board decodes as one write (both byte strobes at once). `false` when no
     /// such board answers there and the word goes as two bytes.
     pub fn write_word(&mut self, addr: u32, value: u16) -> bool {
+        if let Some(d) = &mut self.cheat_cart
+            && d.write(addr, value, true)
+        {
+            return true;
+        }
         if (self.eeprom_covers(addr) || self.codemasters_upper(addr))
             && let Some(e) = &mut self.eeprom
         {
@@ -352,6 +378,9 @@ impl Cart {
 
     /// The reset line: boards that remap the cartridge area go back to their power-on mapping.
     pub fn reset(&mut self) {
+        if let Some(d) = &mut self.cheat_cart {
+            d.reset();
+        }
         if let Some(l) = &mut self.lock {
             l.chip_on = false;
         }

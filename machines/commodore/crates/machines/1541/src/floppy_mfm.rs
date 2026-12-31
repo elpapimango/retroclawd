@@ -1,7 +1,8 @@
-//! The 1581's 3.5" drive: an 80-cylinder, double-sided MFM floppy turning at
-//! 300 RPM under a head, modelled as the raw byte stream of the current
-//! track (6250 bytes, one per 32 us) that [`wd1770::Wd1770`] reads and
-//! writes.
+//! An MFM floppy turning at 300 RPM under a head, modelled as the raw byte
+//! stream of the current track (6250 bytes, one per 32 us) that
+//! [`wd1770::Wd1770`] reads and writes: the 1581's 3.5" drive with a `.d81`,
+//! and the 1570/1571's 5.25" drive with a CPCEMU `.dsk`, whose tracks hold
+//! sectors of any size with their own IDs.
 //!
 //! A `.d81` image is a list of 256-byte DOS sectors; the drive stores 512-byte
 //! MFM sectors, 10 per side per cylinder. Following VICE's `fdd.c` (reference
@@ -18,10 +19,10 @@
 //! and decoded back into the image when the head leaves it after the
 //! controller wrote to it.
 
-use wd1770::{CRC_AFTER_DAM, CRC_AFTER_IDAM, Floppy, crc_byte};
+use wd1770::Floppy;
 
-/// Bytes in one revolution: 250 kbit/s at 300 RPM.
-pub(crate) const TRACK_BYTES: usize = 6250;
+use crate::mfm::{Sector, TRACK_BYTES, Track};
+
 const SECTORS_PER_SIDE: u8 = 10;
 const SECTOR_CODE: u8 = 2; // 512 bytes
 const CYLINDERS: u8 = d81::TRACK_COUNT;
@@ -30,14 +31,112 @@ const INDEX_LEN: usize = 16;
 const MAX_CYLINDER: u8 = 85;
 
 #[derive(Clone)]
-pub(crate) struct Floppy81 {
-    disk: Option<d81::D81>,
+#[allow(clippy::large_enum_variant)]
+pub(crate) enum Image {
+    D81(d81::D81),
+    Dsk(dsk::Disk),
+}
+
+impl Image {
+    pub(crate) fn to_bytes(&self) -> Vec<u8> {
+        match self {
+            Self::D81(disk) => disk.to_bytes(),
+            Self::Dsk(disk) => disk.to_bytes(),
+        }
+    }
+
+    /// What passes under the head there.
+    fn sectors(&self, cylinder: u8, head: u8) -> Vec<Sector> {
+        match self {
+            Self::D81(_) if cylinder >= CYLINDERS => Vec::new(),
+            Self::D81(disk) => (0..SECTORS_PER_SIDE)
+                .map(|s| {
+                    let data = |half| {
+                        let (track, sector) = dos_sector(cylinder, head, s, half);
+                        disk.read_sector(track, sector).unwrap_or(&[0; 256])
+                    };
+                    Sector {
+                        id: [cylinder, head ^ 1, s + 1, SECTOR_CODE],
+                        data: [data(0), data(1)].concat(),
+                        deleted: false,
+                    }
+                })
+                .collect(),
+            Self::Dsk(disk) => (0..disk.sector_count(cylinder, head))
+                .filter_map(|index| disk.sector_at(cylinder, head, index))
+                .map(|s| {
+                    let mut data = s.data.clone();
+                    data.resize(128 << (s.size_code & 3), 0);
+                    Sector {
+                        id: [s.cylinder, s.head, s.sector, s.size_code & 3],
+                        data,
+                        deleted: s.st2 & 0x40 != 0,
+                    }
+                })
+                .collect(),
+        }
+    }
+
+    /// Takes over what the controller wrote; whether that changed anything.
+    fn store(&mut self, cylinder: u8, head: u8, sectors: &[Sector]) -> bool {
+        let old = self.sectors(cylinder, head);
+        if old == sectors {
+            return false;
+        }
+        match self {
+            Self::D81(disk) => {
+                let mut changed = false;
+                for sector in sectors {
+                    let [c, h, r, size] = sector.id;
+                    if cylinder >= CYLINDERS
+                        || (c, h, size) != (cylinder, head ^ 1, SECTOR_CODE)
+                        || !(1..=SECTORS_PER_SIDE).contains(&r)
+                    {
+                        continue;
+                    }
+                    for (half, chunk) in sector.data.as_chunks::<256>().0.iter().enumerate() {
+                        let (track, number) = dos_sector(cylinder, head, r - 1, half);
+                        let same = disk
+                            .read_sector(track, number)
+                            .is_ok_and(|old| old == chunk);
+                        changed |= !same && disk.write_sector(track, number, chunk).is_ok();
+                    }
+                }
+                changed
+            }
+            Self::Dsk(disk) => {
+                let ids: Vec<[u8; 4]> = sectors.iter().map(|s| s.id).collect();
+                if !old.iter().map(|s| s.id).eq(ids.iter().copied())
+                    && !disk.format_track(cylinder, head, &ids, 0x4E, 0xE5)
+                {
+                    return false;
+                }
+                for (index, s) in sectors.iter().enumerate() {
+                    if old.get(index) != Some(s) {
+                        disk.write_sector_at(cylinder, head, index, &s.data, s.deleted);
+                    }
+                }
+                true
+            }
+        }
+    }
+}
+
+/// The DOS track and sector of one half of a physical sector of a 1581 disk.
+fn dos_sector(cylinder: u8, head: u8, sector: u8, half: usize) -> (u8, u8) {
+    let side = usize::from(cylinder) * 2 + usize::from(head ^ 1);
+    let linear = (side * usize::from(SECTORS_PER_SIDE) + usize::from(sector)) * 2 + half;
+    ((linear / 40 + 1) as u8, (linear % 40) as u8)
+}
+
+#[derive(Clone)]
+pub(crate) struct MfmFloppy {
+    disk: Option<Image>,
     motor: bool,
     cylinder: u8,
     /// The head line as the WD1770 sees it (inverse of CIA Port A bit 0).
     head: u8,
-    raw: Vec<u8>,
-    sync: Vec<bool>,
+    track: Track,
     pos: usize,
     index_count: u32,
     /// `(cylinder, head)` the raw buffer holds.
@@ -46,11 +145,13 @@ pub(crate) struct Floppy81 {
     /// The disk-change line: set on insert/eject, cleared by the first step.
     disk_change: bool,
     modified: bool,
+    /// The controller's step line moves the head (not on a 1571, whose VIA has the stepper).
+    steps: bool,
 }
 
 /// What survives a save state (the media stays external).
 #[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
-pub(crate) struct Floppy81State {
+pub(crate) struct MfmFloppyState {
     motor: bool,
     cylinder: u8,
     head: u8,
@@ -59,27 +160,34 @@ pub(crate) struct Floppy81State {
     disk_change: bool,
 }
 
-impl Default for Floppy81 {
+impl Default for MfmFloppy {
     fn default() -> Self {
         Self {
             disk: None,
             motor: false,
             cylinder: 0,
             head: 0,
-            raw: vec![0x4E; TRACK_BYTES],
-            sync: vec![false; TRACK_BYTES],
+            track: Track::blank(),
             pos: 0,
             index_count: 0,
             built_for: None,
             dirty: false,
             disk_change: true,
             modified: false,
+            steps: true,
         }
     }
 }
 
-impl Floppy81 {
-    pub(crate) fn attach(&mut self, disk: d81::D81) {
+impl MfmFloppy {
+    pub(crate) fn without_stepper() -> Self {
+        Self {
+            steps: false,
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn attach(&mut self, disk: Image) {
         self.flush();
         self.disk = Some(disk);
         self.built_for = None;
@@ -110,12 +218,17 @@ impl Floppy81 {
         self.head = head & 1;
     }
 
+    /// Where another part of the drive has put the head.
+    pub(crate) fn set_cylinder(&mut self, cylinder: u8) {
+        self.cylinder = cylinder;
+    }
+
     pub(crate) fn cylinder(&self) -> u8 {
         self.cylinder
     }
 
     pub(crate) fn disk_bytes(&self) -> Option<Vec<u8>> {
-        self.disk.as_ref().map(d81::D81::to_bytes)
+        self.disk.as_ref().map(Image::to_bytes)
     }
 
     pub(crate) fn modified(&self) -> bool {
@@ -132,8 +245,8 @@ impl Floppy81 {
         self.modified = false;
     }
 
-    pub(crate) fn dump_state(&self) -> Floppy81State {
-        Floppy81State {
+    pub(crate) fn dump_state(&self) -> MfmFloppyState {
+        MfmFloppyState {
             motor: self.motor,
             cylinder: self.cylinder,
             head: self.head,
@@ -143,7 +256,7 @@ impl Floppy81 {
         }
     }
 
-    pub(crate) fn restore_state(&mut self, state: Floppy81State) {
+    pub(crate) fn restore_state(&mut self, state: MfmFloppyState) {
         self.flush();
         self.motor = state.motor;
         self.cylinder = state.cylinder;
@@ -154,92 +267,15 @@ impl Floppy81 {
         self.built_for = None;
     }
 
-    /// First DOS (256-byte) sector of the cylinder half the data of this
-    /// head comes from, as a linear index.
-    fn first_linear_sector(cylinder: u8, head: u8) -> usize {
-        (usize::from(cylinder) * 2 + usize::from(head ^ 1)) * usize::from(SECTORS_PER_SIDE) * 2
-    }
-
-    fn put(raw: &mut [u8], sync: &mut [bool], p: &mut usize, byte: u8, is_sync: bool) {
-        raw[*p] = byte;
-        sync[*p] = is_sync;
-        *p = (*p + 1) % raw.len();
-    }
-
-    /// Builds the raw track for `(cylinder, head)` from the image.
-    fn build(&mut self) {
-        let (cylinder, head) = (self.cylinder, self.head);
-        self.built_for = Some((cylinder, head));
-        self.raw.fill(0x4E);
-        self.sync.fill(false);
-        let Some(disk) = &self.disk else {
-            return;
-        };
-        if cylinder >= CYLINDERS {
-            return;
-        }
-        let mut p = 32usize;
-        let base = Self::first_linear_sector(cylinder, head);
-        for s in 0..SECTORS_PER_SIDE {
-            for _ in 0..12 {
-                Self::put(&mut self.raw, &mut self.sync, &mut p, 0x00, false);
-            }
-            for _ in 0..3 {
-                Self::put(&mut self.raw, &mut self.sync, &mut p, 0xA1, true);
-            }
-            Self::put(&mut self.raw, &mut self.sync, &mut p, 0xFE, false);
-            let id = [cylinder, head ^ 1, s + 1, SECTOR_CODE];
-            let mut crc = CRC_AFTER_IDAM;
-            for byte in id {
-                Self::put(&mut self.raw, &mut self.sync, &mut p, byte, false);
-                crc = crc_byte(crc, byte);
-            }
-            Self::put(
-                &mut self.raw,
-                &mut self.sync,
-                &mut p,
-                (crc >> 8) as u8,
-                false,
-            );
-            Self::put(&mut self.raw, &mut self.sync, &mut p, crc as u8, false);
-            for _ in 0..22 {
-                Self::put(&mut self.raw, &mut self.sync, &mut p, 0x4E, false);
-            }
-            for _ in 0..12 {
-                Self::put(&mut self.raw, &mut self.sync, &mut p, 0x00, false);
-            }
-            for _ in 0..3 {
-                Self::put(&mut self.raw, &mut self.sync, &mut p, 0xA1, true);
-            }
-            Self::put(&mut self.raw, &mut self.sync, &mut p, 0xFB, false);
-            let mut crc = CRC_AFTER_DAM;
-            for half in 0..2usize {
-                let linear = base + 2 * usize::from(s) + half;
-                let (track, sector) = ((linear / 40 + 1) as u8, (linear % 40) as u8);
-                let data = disk.read_sector(track, sector).unwrap_or(&[0u8; 256]);
-                for &byte in data {
-                    Self::put(&mut self.raw, &mut self.sync, &mut p, byte, false);
-                    crc = crc_byte(crc, byte);
-                }
-            }
-            Self::put(
-                &mut self.raw,
-                &mut self.sync,
-                &mut p,
-                (crc >> 8) as u8,
-                false,
-            );
-            Self::put(&mut self.raw, &mut self.sync, &mut p, crc as u8, false);
-            for _ in 0..35 {
-                Self::put(&mut self.raw, &mut self.sync, &mut p, 0x4E, false);
-            }
-        }
-    }
-
     fn update(&mut self) {
         if self.built_for != Some((self.cylinder, self.head)) {
             self.flush();
-            self.build();
+            let sectors = self
+                .disk
+                .as_ref()
+                .map(|disk| disk.sectors(self.cylinder, self.head));
+            self.track = Track::build(&sectors.unwrap_or_default());
+            self.built_for = Some((self.cylinder, self.head));
         }
     }
 
@@ -249,101 +285,13 @@ impl Floppy81 {
             return;
         }
         self.dirty = false;
-        let Some((cylinder, head)) = self.built_for else {
-            return;
-        };
-        if cylinder >= CYLINDERS || self.disk.is_none() {
-            return;
-        }
-        let n = self.raw.len();
-        let at = |i: usize| (self.raw[i % n], self.sync[i % n]);
-        let mut found: Vec<(u8, Vec<u8>)> = Vec::new();
-        let mut i = 0;
-        while i < n {
-            // Three sync bytes then an ID mark.
-            if !(at(i).1 && at(i).0 == 0xA1) {
-                i += 1;
-                continue;
-            }
-            let mut j = i;
-            while at(j).1 && at(j).0 == 0xA1 {
-                j += 1;
-            }
-            if j - i < 2 || at(j).0 != 0xFE {
-                i = j.max(i + 1);
-                continue;
-            }
-            let id: Vec<u8> = (1..=6).map(|k| at(j + k).0).collect();
-            let mut crc = CRC_AFTER_IDAM;
-            for &byte in &id {
-                crc = crc_byte(crc, byte);
-            }
-            let (c, h, r, size) = (id[0], id[1], id[2], id[3]);
-            i = j + 7;
-            if crc != 0
-                || c != cylinder
-                || h != (head ^ 1)
-                || size != SECTOR_CODE
-                || !(1..=SECTORS_PER_SIDE).contains(&r)
-            {
-                continue;
-            }
-            // The data field follows within the next few dozen bytes.
-            let mut k = i;
-            let limit = i + 60;
-            let mut data_at = None;
-            while k < limit {
-                if at(k).1 && at(k).0 == 0xA1 {
-                    let mut m = k;
-                    while at(m).1 && at(m).0 == 0xA1 {
-                        m += 1;
-                    }
-                    if m - k >= 2 && matches!(at(m).0, 0xFB | 0xF8) {
-                        data_at = Some(m + 1);
-                    }
-                    break;
-                }
-                k += 1;
-            }
-            let Some(start) = data_at else {
-                continue;
-            };
-            let data: Vec<u8> = (0..512).map(|k| at(start + k).0).collect();
-            let mut crc = CRC_AFTER_DAM;
-            for &byte in &data {
-                crc = crc_byte(crc, byte);
-            }
-            let stored = (u16::from(at(start + 512).0) << 8) | u16::from(at(start + 513).0);
-            if crc != stored {
-                continue;
-            }
-            found.push((r, data));
-            i = start + 514;
-        }
-        let base = Self::first_linear_sector(cylinder, head);
-        let Some(disk) = &mut self.disk else {
-            return;
-        };
-        for (r, data) in found {
-            for half in 0..2usize {
-                let linear = base + 2 * usize::from(r - 1) + half;
-                let (track, sector) = ((linear / 40 + 1) as u8, (linear % 40) as u8);
-                let chunk: [u8; 256] = data[half * 256..half * 256 + 256]
-                    .try_into()
-                    .expect("256-byte slice");
-                if disk
-                    .read_sector(track, sector)
-                    .is_ok_and(|old| old != chunk)
-                    && disk.write_sector(track, sector, &chunk).is_ok()
-                {
-                    self.modified = true;
-                }
-            }
+        if let (Some((cylinder, head)), Some(disk)) = (self.built_for, &mut self.disk) {
+            self.modified |= disk.store(cylinder, head, &self.track.sectors());
         }
     }
 }
 
-impl Floppy for Floppy81 {
+impl Floppy for MfmFloppy {
     fn index(&self) -> bool {
         self.pos < INDEX_LEN
     }
@@ -377,7 +325,7 @@ impl Floppy for Floppy81 {
 
     fn seek_pulse(&mut self, inward: bool) {
         self.flush();
-        if self.motor {
+        if self.motor && self.steps {
             self.cylinder = if inward {
                 (self.cylinder + 1).min(MAX_CYLINDER)
             } else {
@@ -394,7 +342,8 @@ impl Floppy for Floppy81 {
             return 0;
         }
         self.update();
-        let value = u16::from(self.raw[self.pos]) | if self.sync[self.pos] { 0x100 } else { 0 };
+        let value =
+            u16::from(self.track.raw[self.pos]) | if self.track.sync[self.pos] { 0x100 } else { 0 };
         self.pos += 1;
         if self.pos >= TRACK_BYTES {
             self.pos = 0;
@@ -408,8 +357,8 @@ impl Floppy for Floppy81 {
             return;
         }
         self.update();
-        self.raw[self.pos] = byte as u8;
-        self.sync[self.pos] = byte & 0x100 != 0;
+        self.track.raw[self.pos] = byte as u8;
+        self.track.sync[self.pos] = byte & 0x100 != 0;
         self.dirty = true;
         self.pos += 1;
         if self.pos >= TRACK_BYTES {
@@ -422,6 +371,7 @@ impl Floppy for Floppy81 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use wd1770::{CRC_AFTER_DAM, CRC_AFTER_IDAM, crc_byte};
 
     fn disk() -> d81::D81 {
         let mut d = d81::D81::parse(&vec![0u8; 819_200]).unwrap();
@@ -434,15 +384,15 @@ mod tests {
         d
     }
 
-    fn spinning() -> Floppy81 {
-        let mut f = Floppy81::default();
-        f.attach(disk());
+    fn spinning() -> MfmFloppy {
+        let mut f = MfmFloppy::default();
+        f.attach(Image::D81(disk()));
         f.set_motor(true);
         f
     }
 
     /// Reads bytes until the three-sync + `mark` pattern passes.
-    fn find_mark(f: &mut Floppy81, mark: u8) {
+    fn find_mark(f: &mut MfmFloppy, mark: u8) {
         let mut run = 0;
         for _ in 0..TRACK_BYTES * 2 {
             let w = f.read();
@@ -512,16 +462,18 @@ mod tests {
         f.write(u16::from(crc as u8));
         assert!(f.pos > start);
         f.seek_pulse(true); // leaves the track: the write is flushed
-        let disk = f.disk.as_ref().unwrap();
+        let Some(Image::D81(disk)) = &f.disk else {
+            panic!("no disk");
+        };
         assert_eq!(disk.read_sector(1, 0).unwrap(), &payload[..256]);
         assert_eq!(disk.read_sector(1, 1).unwrap(), &payload[256..]);
         assert!(f.modified());
     }
 
     fn the_disk_change_line_clears_on_the_first_step_and_returns_on_eject() {
-        let mut f = Floppy81::default();
+        let mut f = MfmFloppy::default();
         assert!(f.disk_change());
-        f.attach(disk());
+        f.attach(Image::D81(disk()));
         f.set_motor(true);
         assert!(f.disk_change());
         f.seek_pulse(true);
@@ -531,8 +483,8 @@ mod tests {
     }
 
     fn a_stopped_motor_reads_nothing_and_does_not_turn() {
-        let mut f = Floppy81::default();
-        f.attach(disk());
+        let mut f = MfmFloppy::default();
+        f.attach(Image::D81(disk()));
         f.rotate(100);
         assert_eq!(f.pos, 0);
         assert_eq!(f.read(), 0);
@@ -550,7 +502,7 @@ mod controller_tests {
     use super::*;
     use wd1770::Wd1770;
 
-    fn controller() -> Wd1770<Floppy81> {
+    fn controller() -> Wd1770<MfmFloppy> {
         let mut disk = d81::D81::parse(&vec![0u8; 819_200]).unwrap();
         for t in 1..=80u8 {
             for s in 0..40u8 {
@@ -558,8 +510,8 @@ mod controller_tests {
                     .unwrap();
             }
         }
-        let mut wd = Wd1770::new(Floppy81::default(), 2, false);
-        wd.floppy.attach(disk);
+        let mut wd = Wd1770::new(MfmFloppy::default(), 2, false);
+        wd.floppy.attach(Image::D81(disk));
         wd.floppy.set_motor(true);
         wd.floppy.set_head(1);
         wd
@@ -567,7 +519,7 @@ mod controller_tests {
 
     /// Ticks until BUSY drops (or `limit` cycles pass), collecting every byte
     /// the CPU would have taken from the data register on DRQ.
-    fn run(wd: &mut Wd1770<Floppy81>, limit: u32) -> Vec<u8> {
+    fn run(wd: &mut Wd1770<MfmFloppy>, limit: u32) -> Vec<u8> {
         let mut bytes = Vec::new();
         for _ in 0..limit {
             wd.tick(2);

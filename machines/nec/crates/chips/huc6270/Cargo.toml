@@ -7,3 +7,7 @@ description = "Hudson HuC6270 video display controller (PC Engine): VRAM, backgr
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
+
+[features]
+# the layers a debugger can hide
+debug = []

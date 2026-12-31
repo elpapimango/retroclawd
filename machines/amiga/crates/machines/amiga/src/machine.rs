@@ -65,7 +65,19 @@ pub struct Amiga {
 
 /// The reference canvas (fact D1): 720 x 287 raster pixels starting at raster pixel 218 of line 26.
 pub const CANVAS_W: usize = 720;
+/// The canvas height.
 pub const CANVAS_H: usize = 287;
+/// The shortest frame the host is told of, in 68000 clocks (some 200 frames a second).
+const MIN_FRAME: u32 = 35_000;
+
+/// The visible part of a programmable mode's raster: colour clocks of a line, the first one shown and how many, the first line and how many.
+struct View {
+    line: usize,
+    x0: usize,
+    clocks: usize,
+    y0: usize,
+    lines: usize,
+}
 pub const CANVAS_X0: usize = 218;
 pub const CANVAS_Y0: usize = 26;
 /// The NTSC canvas (fact I18, [O] probe p38): 720 x 242 from raster line 21.
@@ -73,6 +85,12 @@ pub const CANVAS_H_NTSC: usize = 242;
 pub const CANVAS_Y0_NTSC: usize = 21;
 
 impl Amiga {
+    /// Keeps these layers out of the picture, a bit each in the order of `LAYERS`; the program does not notice.
+    #[cfg(feature = "debug")]
+    pub fn hide_layers(&mut self, hidden: u32) {
+        self.bus.denise.hidden_layers = hidden;
+    }
+
     #[cfg(feature = "debug")]
     pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
         &mut self.bus.write_log
@@ -556,6 +574,11 @@ impl Amiga {
     /// The canvas size: 720 x 287 (PAL) or 720 x 242 (NTSC).
     #[must_use]
     pub fn frame_size(&self) -> (usize, usize) {
+        if let Some(v) = self.programmed_view() {
+            let scale = if self.shres_shown() { 2 } else { 1 };
+            let fields = if self.bus.interlaced { 2 } else { 1 };
+            return (scale * 4 * v.clocks, fields * v.lines);
+        }
         let (w, h) = match self.bus.beam.region() {
             crate::Region::Pal => (CANVAS_W, CANVAS_H),
             crate::Region::Ntsc => (CANVAS_W, CANVAS_H_NTSC),
@@ -563,6 +586,76 @@ impl Amiga {
         // An interlaced picture is woven from the two fields: twice the lines (fact V9).
         let w = if self.shres_shown() { 2 * w } else { w };
         (w, if self.bus.interlaced { 2 * h } else { h })
+    }
+
+    /// Whether the program set up a screen mode of its own (BEAMCON0 VARBEAMEN, fact V25).
+    #[must_use]
+    pub fn programmable_mode(&self) -> bool {
+        self.bus.beam.programmed().is_some()
+    }
+
+    /// The part of a programmable mode's raster outside the blanking the program set (fact V27); `None` in the standard modes.
+    fn programmed_view(&self) -> Option<View> {
+        let p = self.bus.beam.programmed()?;
+        let reg = |o: usize| usize::from(self.bus.shadow[o / 2]);
+        let line = usize::from(p.htotal) + 1;
+        // HBSTOP to HBSTRT, which may be on the next line; the standard modes' left edge when they make no sense
+        let (start, stop) = (reg(0x1C6) & 0xFF, reg(0x1C4) & 0xFF);
+        let clocks = (stop + line).saturating_sub(start) % line;
+        let (x0, clocks) = if start < line && clocks >= (line / 2).max(1) {
+            (start, clocks)
+        } else {
+            let x0 = 0x1E.min(line / 4);
+            (x0, line - x0)
+        };
+        // VBSTOP to VBSTRT, likewise, when BEAMCON0's VARVBEN (bit 12) says so
+        let frame = usize::from(p.vtotal) + 1;
+        let (start, stop) = (reg(0x1CE) & 0x7FF, reg(0x1CC) & 0x7FF);
+        let stop = if stop > start { stop.min(frame) } else { frame };
+        let own = self.bus.shadow[0x1DC / 2] & 0x1000 != 0;
+        let (y0, lines) = if own && start < stop && stop - start >= frame / 2 {
+            (start, stop - start)
+        } else {
+            let y0 = CANVAS_Y0.min(frame / 8);
+            (y0, frame - y0)
+        };
+        Some(View {
+            line,
+            x0,
+            clocks,
+            y0,
+            lines,
+        })
+    }
+
+    /// The picture of a programmable mode: the raster inside `v`, the fields of an interlaced one woven.
+    fn programmed_frame(&self, v: &View) -> Vec<u32> {
+        let b = &self.bus;
+        let scale = if self.shres_shown() { 2 } else { 1 };
+        let fields = if b.interlaced { 2 } else { 1 };
+        let mut out = Vec::with_capacity(scale * 4 * v.clocks * fields * v.lines);
+        for y in 0..fields * v.lines {
+            let latest = fields == 1 || (y % 2 == 0) == b.beam.lof();
+            let (r, wide, wide_lines) = if latest {
+                (&b.raster, &b.raster_shres, &b.shres_lines)
+            } else {
+                (&b.raster_prev, &b.raster_shres_prev, &b.shres_lines_prev)
+            };
+            let row = v.y0 + y / fields;
+            for c in v.x0..v.x0 + v.clocks {
+                // past the end of the line the picture goes on on the next one (fact D4)
+                let (row, c) = (row + c / v.line, c % v.line);
+                let at = (row * b.raster_clocks + c) * 4;
+                for sx in 0..4 * scale {
+                    out.push(if scale == 2 && wide_lines.get(row) == Some(&true) {
+                        wide.get(2 * at + sx).copied().unwrap_or(0)
+                    } else {
+                        r.get(at + sx / scale).copied().unwrap_or(0)
+                    });
+                }
+            }
+        }
+        out
     }
 
     /// Whether the picture has super-hires lines, and so is twice as wide.
@@ -579,9 +672,15 @@ impl Amiga {
             crate::Region::Pal => 7_093_790,
             crate::Region::Ntsc => 7_159_090,
         };
-        let frame = match self.bus.beam.timing() {
-            crate::Region::Pal => 142_102,
-            crate::Region::Ntsc => 119_664,
+        let frame = match (self.bus.beam.programmed(), self.bus.beam.timing()) {
+            // two 68000 clocks a colour clock; the bound keeps a senseless setting from asking the host for thousands of frames a second
+            (Some(p), _) => {
+                let halves = 4 * (u32::from(p.htotal) + 1) + 2 * u32::from(p.long_lines);
+                (halves / 2 * (u32::from(p.vtotal) + 1 + u32::from(self.bus.beam.lof())))
+                    .max(MIN_FRAME)
+            }
+            (None, crate::Region::Pal) => 142_102,
+            (None, crate::Region::Ntsc) => 119_664,
         };
         (clock, frame)
     }
@@ -591,6 +690,9 @@ impl Amiga {
     #[must_use]
     pub fn frame(&self) -> Vec<u32> {
         use crate::custom::{RASTER_H, RASTER_W};
+        if let Some(v) = self.programmed_view() {
+            return self.programmed_frame(&v);
+        }
         let (_, h) = self.frame_size();
         let y0 = match self.bus.beam.region() {
             crate::Region::Pal => CANVAS_Y0,

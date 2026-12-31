@@ -5,6 +5,7 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 
 [dependencies]
+write-log = { path = "../../../../../shared/crates/write-log", optional = true }
 atari-2600 = { path = "../atari-2600" }
 maria = { path = "../../chips/maria" }
 pokey = { path = "../../chips/pokey" }
@@ -19,3 +20,7 @@ sha1 = "0.10"
 [[example]]
 name = "a7800-probe"
 path = "examples/probe.rs"
+
+[features]
+# the reads a debugger watches
+debug = ["dep:write-log"]

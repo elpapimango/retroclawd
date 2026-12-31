@@ -12,7 +12,7 @@ A500 exit table (2026-12-06, branch `amiga-a500-usable`): sprites and collisions
 Picture probes are generated: `scenarios/gen_picture_probe.py NAME --bplcon0 HEX ...` writes `probes/NAME.s`; `run_probe.py PROBE.s --compare-frame --ours` leaves `target/amiga/NAME.puae.ppm`
 and `.payload.bin`, which `tests/picture_vs_puae.rs` replays (needs `KS` = Kickstart 1.3, `KS204` for the 2.04 screen). `run_probe.py --model A500PLUS --ks kick37175.A500 --chip 2` runs the ECS probes.
 Disk sweep: `scenarios/sweep.py` (RomM platform `amiga`; results in `docs/sweep-a500.md`). Fuzz: `cd crates/machines/amiga/fuzz && cargo +nightly fuzz run state_load|adf_from_bytes|custom_write_sequence`
-(Windows needs the MSVC ASan runtime directory on PATH, e.g. `.../VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64`); 60 s each, no finding. Known gaps: V13/V14 (BEAMCON0, SHRES stored only), 1.5x real time (`docs/benchmarks.md`).
+(Windows needs the MSVC ASan runtime directory on PATH, e.g. `.../VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64`); 60 s each, no finding. Known gaps: V28, 1.5x real time (`docs/benchmarks.md`).
 Edit CRLF files with a script that reads `newline=''`; `cargo fmt --all` before committing.
 
 Interrupt timing (2026-12-13, facts P7-P9; A500 and A500 Plus only): `Bus` keeps the clocks the running instruction has taken (`sync` plus 4 a bus cycle) and has already advanced (`instr_done`); a read of INTREQR/DMACONR first advances the chip side to its cycle (`catch_up_to_access`), `Amiga::advance` finishes the instruction and gives the CPU the level from one colour clock before its end (`ipl_seen`), and a request the instruction raised itself is held back one instruction (`ipl_hold`). Probes p63 (exact against PUAE), p62, p64-p66; `tests/interrupt_timing.rs`. Obliterator (Squadream) needs it. Since 2026-12-13 the blitter starts at its write cycle and its busy time follows the channel mix (fact T11, p66); line blits' busy time and a CPU sharing the bus with a blit are open (TODO.md).
@@ -32,7 +32,8 @@ A500 chip bus contention (2026-12-23, #126, facts CW1-CW7): the processor waits 
 its bus cycles one by one (`blitter_cycle`); check with `scenarios/slot_check.py`. The A1200 keeps its own model above.
 
 Super-hires and the BEAMCON0 PAL bit (2026-12-23, #128; facts V14, V20): picture probes `p81`-`p83` with `run_probe.py --model A500PLUS --ks kick37175.A500
---chip 2` (or `--model A1200`), replayed by `picture_vs_puae.rs` with `KS204`. The programmable screen modes are issue 238.
+--chip 2` (or `--model A1200`), replayed by `picture_vs_puae.rs` with `KS204`. The programmable screen modes (VARBEAMEN: Productivity,
+DblPAL, Super72; 2026-12-31, #238, facts V25-V28): `Beam::programmed`, `Bus::beam_registers` (resizes the rasters), `Amiga::programmed_view`; probes `p90`-`p94` (`--model A1200`), replayed with `KS1200`.
 
 Scan doubling (FMODE bits 15-14, facts A11, A12; `p84`, `p85`) and the A1200's clocks inside an instruction (fact CT7), 2026-12-23, #130.
 
@@ -44,3 +45,9 @@ Compare with PUAE: `scenarios/cd32_trace.py` (needs `RC_CD32_ROMS`, a folder wit
 must stay at 0 differing; both need `RC_CD32_DISC` and `RCASM`. Manifest `amiga-cd32.manifest.toml`; `scenarios/build.sh` makes its audio disc. Tests: `tests/cd32.rs`.
 Pitfalls: check that a compared frame is not blank (three "equal" games were black there); the reference takes 2-34 frames to seek and ours none, so a game may be hundreds of frames ahead.
 The tests that compare with PUAE skip silently without `target/amiga/*.puae.*`: run them with `-- --nocapture` and look for "skipped". An adapter must set `audio_channels` in its metadata.
+
+## National keyboards (2026-12-31, issue 340)
+
+The keyboard has no nation: the ROM's keymap is the American one and the Workbench disk loads another with `SetMap`. The option `system_keymap` says which one that is, so
+that typed characters and paste reach the right keys, dead keys included (`amiga-adapter/src/system_keymaps.rs`, generated from the `devs:keymaps` files of the owner's
+Workbench disks). It changes nothing in the machine. Checked in a Kickstart 1.3 CLI after `SetMap s`, `d` and `f`.

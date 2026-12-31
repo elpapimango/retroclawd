@@ -114,6 +114,12 @@ struct InstanceRecord {
     serial_net: Option<net::SerialNet>,
     /// The opt-in true 1541 (`true_drive` + `rom_1541`).
     drive: Option<drive::DriveLink>,
+    /// The network behind the RR-Net.
+    frame_net: Option<net::FrameNet>,
+    printer: Option<drive::SerialPrinter>,
+    printer_picture: bool,
+    /// The Retro Replay's flash and bank jumpers.
+    rr_jumpers: (bool, bool),
 }
 
 /// The KERNAL's "wait for a key" loop (`$E5CD-$E5D4`): the machine is idle at
@@ -148,8 +154,16 @@ impl InstanceRecord {
     fn step(&mut self) -> u32 {
         let cycles = self.machine.step();
         self.inject_pending_program();
-        if let Some(drive) = &mut self.drive {
-            drive.after_host_step(&mut IecHost(&mut self.machine), cycles);
+        if self.drive.is_some() || self.printer.is_some() {
+            drive::after_host_step(
+                &mut IecHost(&mut self.machine),
+                cycles,
+                self.drive.as_mut(),
+                self.printer.as_mut(),
+            );
+        }
+        if let Some(net) = &mut self.frame_net {
+            net.tick(&mut self.machine);
         }
         if let Some(net) = &mut self.serial_net {
             net.tick(&mut self.machine);
@@ -274,7 +288,7 @@ fn machine_profile() -> MachineProfile {
                 description: "Run a real 1541 (its own 6502 and firmware, --rom-1541) on the IEC \
                     bus instead of the instant KERNAL LOAD/SAVE traps; a real DOS SAVE goes \
                     through the write head into the image (--disk-save/--disk-writeback \
-                    apply); .d64/.g64/.x64 images work, .d71 on a 1570/1571, .d81 on a 1581"
+                    apply); .d64/.g64/.nib/.x64 images work, .d71 and MFM .dsk on a 1570/1571, .d81 on a 1581"
                     .to_string(),
             },
             MachineOptionInfo {
@@ -352,12 +366,36 @@ fn machine_profile() -> MachineProfile {
                         "off".to_string(),
                         "swiftlink".to_string(),
                         "turbo232".to_string(),
+                        "userport".to_string(),
                     ],
                 },
                 default: Some(DebugValue::Text("off".to_string())),
                 required: false,
-                description: "Fit a SwiftLink or Turbo232 serial cartridge (6551 ACIA, NMI); \
-                    shares the expansion port with --reu, --georam, --rrnet and --cartridge"
+                description: "Fit a SwiftLink or Turbo232 serial cartridge (6551 ACIA, NMI; \
+                    shares the expansion port with --reu, --georam, --rrnet and --cartridge), or an \
+                    RS-232 interface on the user port, which the KERNAL drives as device 2"
+                    .to_string(),
+            },
+            MachineOptionInfo {
+                key: "serial_baud".to_string(),
+                flag: "serial-baud".to_string(),
+                short: None,
+                kind: MachineOptionKind::Enum {
+                    choices: ["300", "600", "1200", "2400", "4800", "9600"].map(String::from).to_vec(),
+                },
+                default: Some(DebugValue::Text("1200".to_string())),
+                required: false,
+                description: "Speed of the line at the user port interface; the program has to use the same"
+                    .to_string(),
+            },
+            MachineOptionInfo {
+                key: "serial_rts".to_string(),
+                flag: "serial-rts".to_string(),
+                short: None,
+                kind: MachineOptionKind::Bool,
+                default: Some(DebugValue::Bool(false)),
+                required: false,
+                description: "The serial peer waits while the program has its RTS line off (hardware handshake)"
                     .to_string(),
             },
             MachineOptionInfo {
@@ -367,7 +405,7 @@ fn machine_profile() -> MachineProfile {
                 kind: MachineOptionKind::Text,
                 default: Some(DebugValue::Text(String::new())),
                 required: false,
-                description: "Connect the serial cartridge to a TCP peer: connect:host:port \
+                description: "Connect the serial interface to a TCP peer: connect:host:port \
                     (retried while down) or listen:port (127.0.0.1 only). Without it the \
                     line is not connected and the carrier stays down"
                     .to_string(),
@@ -381,12 +419,25 @@ fn machine_profile() -> MachineProfile {
                         "off".to_string(),
                         "loopback".to_string(),
                         "isolated".to_string(),
+                        "network".to_string(),
                     ],
                 },
                 default: Some(DebugValue::Text("off".to_string())),
                 required: false,
-                description: "Fit an RR-Net ethernet cartridge (CS8900A). There is no real \
-                    network: loopback receives every frame the program sends, isolated drops them"
+                description: "Fit an RR-Net ethernet cartridge (CS8900A): loopback receives every \
+                    frame the program sends, isolated drops them, network exchanges them with \
+                    --rrnet-net. It fits on a Retro Replay's clock port too"
+                    .to_string(),
+            },
+            MachineOptionInfo {
+                key: "rrnet_net".to_string(),
+                flag: "rrnet-net".to_string(),
+                short: None,
+                kind: MachineOptionKind::Text,
+                default: Some(DebugValue::Text(String::new())),
+                required: false,
+                description: "The other end of --rrnet network, as udp:LOCALPORT:HOST:PORT: one Ethernet frame in \
+                    each UDP datagram, as QEMU's socket network and VDE plugs send them"
                     .to_string(),
             },
             MachineOptionInfo {
@@ -407,8 +458,21 @@ fn machine_profile() -> MachineProfile {
                 kind: MachineOptionKind::Bool,
                 default: Some(DebugValue::Bool(false)),
                 required: false,
-                description: "Answer for a text printer on the serial bus (device 4/5) so OPEN/\
-                    PRINT#/CLOSE to it work; the output is written by --printer-out"
+                description: "Connect a printer of the MPS-803 kind to the serial bus (devices 4 and 5); what it prints is \
+                    written by --printer-out"
+                    .to_string(),
+            },
+            MachineOptionInfo {
+                key: "printer_output".to_string(),
+                flag: "printer-output".to_string(),
+                short: None,
+                kind: MachineOptionKind::Enum {
+                    choices: ["text", "picture"].map(String::from).to_vec(),
+                },
+                default: Some(DebugValue::Text("text".to_string())),
+                required: false,
+                description: "What --printer-out writes: the text, or a picture of the paper (PBM) with the bit \
+                    images, wide and reversed letters"
                     .to_string(),
             },
             MachineOptionInfo {
@@ -420,6 +484,27 @@ fn machine_profile() -> MachineProfile {
                 required: false,
                 description: "Serve KERNAL LOAD/SAVE on the cassette (device 1) instantly for \
                     tapes in the standard format; false plays every pulse in real time"
+                    .to_string(),
+            },
+            MachineOptionInfo {
+                key: "rr_flash_jumper".to_string(),
+                flag: "rr-flash-jumper".to_string(),
+                short: None,
+                kind: MachineOptionKind::Bool,
+                default: Some(DebugValue::Bool(false)),
+                required: false,
+                description: "The Retro Replay's flash jumper: the program may write its flash (keep it with \
+                    --cartridge-save)"
+                    .to_string(),
+            },
+            MachineOptionInfo {
+                key: "rr_bank_jumper".to_string(),
+                flag: "rr-bank-jumper".to_string(),
+                short: None,
+                kind: MachineOptionKind::Bool,
+                default: Some(DebugValue::Bool(false)),
+                required: false,
+                description: "The Retro Replay's bank jumper: start from the upper 64K of its flash"
                     .to_string(),
             },
             MachineOptionInfo {
@@ -747,8 +832,17 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     let mut serial_net = None;
     match option_text(&req.options, "serial")?.as_deref() {
         None | Some("off") => {}
-        Some(kind @ ("swiftlink" | "turbo232")) => {
-            machine.attach_serial(kind == "turbo232", io_page)?;
+        Some(kind @ ("swiftlink" | "turbo232" | "userport")) => {
+            let rts_flow = option_bool(&req.options, "serial_rts")? == Some(true);
+            if kind == "userport" {
+                let baud = option_text(&req.options, "serial_baud")?
+                    .map_or(Ok(1200), |baud| baud.parse())
+                    .map_err(|_| "option \"serial_baud\" must be a number".to_string())?;
+                machine.attach_user_port_serial(baud, rts_flow);
+            } else {
+                machine.attach_serial(kind == "turbo232", io_page)?;
+                machine.set_serial_rts_flow(rts_flow);
+            }
             if let Some(spec) = option_text(&req.options, "serial_net")?
                 .map(|t| net::Spec::parse(&t))
                 .transpose()?
@@ -759,24 +853,34 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         }
         Some(other) => {
             return Err(format!(
-                "option \"serial\" must be off, swiftlink or turbo232, not \"{other}\""
+                "option \"serial\" must be off, swiftlink, turbo232 or userport, not \"{other}\""
             ));
         }
     }
+    let mut frame_net = None;
     match option_text(&req.options, "rrnet")?.as_deref() {
         None | Some("off") => {}
-        Some(mode @ ("loopback" | "isolated")) => {
-            machine.attach_rrnet(io_page, mode == "loopback")?
+        Some(mode @ ("loopback" | "isolated" | "network")) => {
+            machine.attach_rrnet(io_page, mode == "loopback")?;
+            if mode == "network" {
+                let peer = option_text(&req.options, "rrnet_net")?.unwrap_or_default();
+                frame_net = Some(net::FrameNet::start(&peer)?);
+            }
         }
         Some(other) => {
             return Err(format!(
-                "option \"rrnet\" must be off, loopback or isolated, not \"{other}\""
+                "option \"rrnet\" must be off, loopback, isolated or network, not \"{other}\""
             ));
         }
     }
-    if option_bool(&req.options, "printer")? == Some(true) {
-        machine.set_printer(true);
-    }
+    let printer =
+        (option_bool(&req.options, "printer")? == Some(true)).then(drive::SerialPrinter::default);
+    let printer_picture =
+        option_text(&req.options, "printer_output")?.as_deref() == Some("picture");
+    let rr_jumpers = (
+        option_bool(&req.options, "rr_flash_jumper")? == Some(true),
+        option_bool(&req.options, "rr_bank_jumper")? == Some(true),
+    );
     if let Some(geo) = option_text(&req.options, "georam")?.filter(|g| g != "off") {
         let kilobytes: usize = geo.parse().map_err(|_| {
             format!("option \"georam\" must be off, 512, 1024, 2048 or 4096, not \"{geo}\"")
@@ -862,7 +966,11 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
             pending_program: None,
             expert_switch,
             serial_net,
+            frame_net,
             drive,
+            printer,
+            printer_picture,
+            rr_jumpers,
         },
     );
 
@@ -1291,6 +1399,10 @@ fn handle_machine_command(
                 // `C64::load_cartridge`), so the KERNAL finds its CBM80
                 // signature or an Ultimax cartridge supplies the vectors.
                 record.machine.load_cartridge_crt(&bytes)?;
+                if record.rr_jumpers != (false, false) {
+                    let (flash, bank) = record.rr_jumpers;
+                    record.machine.set_rr_jumpers(flash, bank);
+                }
                 if record.expert_switch != 1 {
                     record.machine.set_expert_switch(record.expert_switch);
                 }
@@ -1341,30 +1453,7 @@ fn handle_machine_command(
                 if let Some(drive) = &mut record.drive {
                     // True drive: the disk goes into the drive (GCR mechanism with
                     // a write head), not the C64's fast loader.
-                    let disk = match extension.as_str() {
-                        "d64" => drive::Disk::Gcr(c1541::Medium::D64(
-                            d64::D64::parse(&bytes).map_err(|e| e.to_string())?,
-                        )),
-                        "x64" => drive::Disk::Gcr(c1541::Medium::D64(
-                            d64::D64::parse_x64(&bytes).map_err(|e| e.to_string())?,
-                        )),
-                        "g64" => drive::Disk::Gcr(c1541::Medium::D64(
-                            g64::parse(&bytes)
-                                .map_err(|e| e.to_string())?
-                                .to_d64()
-                                .map_err(|e| e.to_string())?
-                                .disk,
-                        )),
-                        "d71" => drive::Disk::Gcr(c1541::Medium::D71(
-                            d71::D71::parse(&bytes).map_err(|e| e.to_string())?,
-                        )),
-                        "d81" => drive::Disk::D81(d81::D81::parse(&bytes).map_err(|e| e.to_string())?),
-                        other => {
-                            return Err(format!(
-                                "a true drive reads .d64, .x64, .g64, .d71 and .d81, not .{other}"
-                            ));
-                        }
-                    };
+                    let disk = drive::Disk::parse(&extension, &bytes)?;
                     drive.attach_disk(disk)?;
                     return Ok(MachineResponse::Ack);
                 }
@@ -1388,10 +1477,13 @@ fn handle_machine_command(
                         record.machine.load_disk(decoded.disk);
                     }
                     "nib" => {
-                        return Err(
-                            ".nib disk images are not supported (convert to .g64 or .d64)"
-                                .to_string(),
-                        );
+                        // The same, after finding one turn of every raw track.
+                        let disk = c1541::G64Disk::parse_nib(&bytes)?;
+                        let decoded = g64::parse(&disk.to_bytes())
+                            .map_err(|e| e.to_string())?
+                            .to_d64()
+                            .map_err(|e| e.to_string())?;
+                        record.machine.load_disk(decoded.disk);
                     }
                     "d71" => {
                         let disk = d71::D71::parse(&bytes).map_err(|e| e.to_string())?;
@@ -1403,7 +1495,7 @@ fn handle_machine_command(
                     }
                     other => {
                         return Err(format!(
-                            "unsupported disk extension for c64 adapter: .{other} (expected .d64, .x64, .g64, .d71, or .d81)"
+                            "unsupported disk extension for c64 adapter: .{other} (expected .d64, .x64, .g64, .nib, .d71, or .d81)"
                         ));
                     }
                 }
@@ -1471,7 +1563,11 @@ fn handle_machine_command(
             }
         }
         MachineCommand::ExportPrinter => Ok(MachineResponse::PrinterText(
-            record.machine.printer_text().map(String::into_bytes),
+            record.printer.as_ref().and_then(|printer| {
+                printer
+                    .paper
+                    .export(record.printer_picture, record.machine.char_rom())
+            }),
         )),
         MachineCommand::ExportCartridge => {
             let image = record
@@ -1567,6 +1663,7 @@ fn handle_machine_command(
         }
         // the frame length is the metadata's, fixed
         MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
+        MachineCommand::StepDisc { .. } => Err("this machine has no list of discs to change".to_string()),
         MachineCommand::GetFrameRate => Err("unsupported: GetFrameRate".to_string()),
         MachineCommand::TakePortHit => Ok(MachineResponse::PortHit(None)),
         MachineCommand::RenderFrame => {
@@ -1599,6 +1696,17 @@ fn handle_debug_command(
 ) -> Result<DebugResponse, String> {
     match command {
         #[cfg(feature = "debug")]
+        DebugCommand::Layers => Ok(DebugResponse::Names(
+            c64::LAYERS.iter().map(ToString::to_string).collect(),
+        )),
+        #[cfg(feature = "debug")]
+        DebugCommand::HideLayers { hidden } => {
+            record
+                .machine
+                .hide_layers(adapter_api::layer_bits(&c64::LAYERS, &hidden)?);
+            Ok(DebugResponse::Ack)
+        }
+        #[cfg(feature = "debug")]
         DebugCommand::SetWriteLog { chips } => {
             record
                 .machine
@@ -1617,7 +1725,9 @@ fn handle_debug_command(
         #[cfg(not(feature = "debug"))]
         DebugCommand::SetWriteLog { .. }
         | DebugCommand::TakeWriteLog
-        | DebugCommand::WriteLogChips => Err("no write log in this build".to_string()),
+        | DebugCommand::Layers
+        | DebugCommand::HideLayers { .. }
+        | DebugCommand::WriteLogChips => Err("no write log or layers in this build".to_string()),
         DebugCommand::Pause => {
             record.paused = true;
             Ok(DebugResponse::Ack)

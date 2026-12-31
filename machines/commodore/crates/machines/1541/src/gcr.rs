@@ -342,6 +342,17 @@ pub fn build_track_gcr(disk: &impl SectorSource, track: u8) -> Vec<u8> {
         };
         out.extend(encode_sector(track, sector, id1, id2, &data));
     }
+    // The rest of the turn is gap. Without it the DOS finds the track too short to format.
+    let sectors = disk.sectors_on_track(track);
+    if !out.is_empty() {
+        let turn = match sectors {
+            21.. => 7692,
+            19..=20 => 7142,
+            18 => 6666,
+            _ => 6250,
+        };
+        out.resize(out.len().max(turn), 0x55);
+    }
     out
 }
 
@@ -515,7 +526,8 @@ mod tests {
                 + DATA_GCR_BYTES
                 + SECTOR_GAP_BYTES;
         }
-        assert_eq!(pos, track_gcr.len());
+        assert!(track_gcr[pos..].iter().all(|&gap| gap == 0x55));
+        assert_eq!(track_gcr.len(), 7142);
     }
 
     fn decode_track_reads_back_every_encoded_sector() {
