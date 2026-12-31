@@ -400,6 +400,8 @@ impl AtariBus {
 
 impl Bus for AtariBus {
     fn read(&mut self, address: u16) -> u8 {
+        #[cfg(feature = "debug")]
+        write_log::reads::note(address.into(), 1, 0xFFFF);
         self.access(false);
         if self.chip_page(address) == 0xd000 {
             // GTIA collision latches include this clock's video before the

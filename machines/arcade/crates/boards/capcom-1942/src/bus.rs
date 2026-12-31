@@ -139,6 +139,8 @@ impl Bus {
 
 impl machine::Bus for Bus {
     fn read(&mut self, addr: u16) -> u8 {
+        #[cfg(feature = "debug")]
+        write_log::reads::note(addr.into(), 1, 0xFFFF);
         self.peek(addr)
     }
 

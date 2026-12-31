@@ -324,13 +324,19 @@ fn execute_host_command(
             )?;
             port_breakpoint_reply(&rx)
         }
-        DebuggerHostCommand::SetMemoryWatch { address, len, on } => {
+        DebuggerHostCommand::SetMemoryWatch {
+            address,
+            len,
+            kind,
+            on,
+        } => {
             let (reply, rx) = std::sync::mpsc::channel();
             send_command(
                 &ctx.commands,
                 DebuggerCommand::SetMemoryWatch {
                     addr: address,
                     len,
+                    kind,
                     on,
                     reply,
                 },

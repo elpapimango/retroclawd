@@ -718,6 +718,9 @@ impl pmmu::HasPmmu for Bus {
 }
 
 impl m68k::Bus for Bus {
+    #[cfg(feature = "debug")]
+    write_log::note_program_operands!();
+
     /// The 68EC030 runs the memory management instructions but has no translation to control: a root pointer or a translation
     /// control register does not keep what is written (fact C2). There is no coprocessor.
     fn coprocessor(&mut self, cpu: &mut m68k::Cpu, id: u8, opcode: u16) -> m68k::CoprocessorResult {
@@ -730,6 +733,10 @@ impl m68k::Bus for Bus {
     }
 
     fn read(&mut self, a: u32, size: Size, fc: FunctionCode) -> Result<u32, BusFault> {
+        #[cfg(feature = "debug")]
+        if fc.0 & 3 != 2 {
+            write_log::reads::note(a, size.bytes(), 0xFF_FFFF);
+        }
         let a = a & 0xFF_FFFF;
         if !self.x68030 {
             self.now += u64::from(4 + self.wait(a));

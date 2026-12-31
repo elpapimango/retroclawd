@@ -5,6 +5,7 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 
 [dependencies]
+write-log = { path = "../../../../../shared/crates/write-log", optional = true }
 machine = { package = "rc-machine", version = "0.1" }
 mos6502 = { package = "rc-mos6502", version = "0.1" }
 tia = { path = "../../chips/tia" }
@@ -18,5 +19,5 @@ name = "a2600-probe"
 path = "examples/probe.rs"
 
 [features]
-# the layers a debugger can hide
-debug = ["tia/debug"]
+# the layers a debugger can hide, and the reads it watches
+debug = ["dep:write-log", "tia/debug"]

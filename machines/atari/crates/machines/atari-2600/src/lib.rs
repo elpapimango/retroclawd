@@ -172,6 +172,8 @@ impl Core {
 
 impl Bus for Core {
     fn read(&mut self, address: u16) -> u8 {
+        #[cfg(feature = "debug")]
+        write_log::reads::note(address.into(), 1, 0x1FFF);
         self.read_bus(address)
     }
     fn write(&mut self, address: u16, value: u8) {

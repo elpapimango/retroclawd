@@ -6,6 +6,7 @@ license = "GPL-3.0-or-later"
 description = "Irem's M72 arcade board and its relatives M81, M82, M84 and M85: the same hardware (a V30 or V35, a Z80, a YM2151, two tile layers and sprites) built up differently"
 
 [dependencies]
+write-log = { path = "../../../../../shared/crates/write-log", optional = true }
 machine = { package = "rc-machine", version = "0.1" }
 z80 = { package = "rc-z80", version = "0.1.2" }
 v30 = { package = "rc-v30", version = "0.1" }
@@ -16,5 +17,5 @@ serde = { version = "1", features = ["derive"] }
 bincode = { version = "2", features = ["serde"] }
 
 [features]
-# the layers a debugger can hide
-debug = []
+# the layers a debugger can hide, and the reads it watches
+debug = ["dep:write-log"]

@@ -1784,6 +1784,8 @@ impl Bus for CpcBus {
         self.advance_tstates(n);
     }
     fn read(&mut self, addr: u16) -> u8 {
+        #[cfg(feature = "debug")]
+        write_log::reads::note(addr.into(), 1, 0xFFFF);
         self.record_memory_read(addr);
         let value = self.peek(addr);
         self.last_bus_byte = value;

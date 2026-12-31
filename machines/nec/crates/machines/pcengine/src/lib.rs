@@ -454,8 +454,21 @@ impl Hw {
     }
 }
 
+#[cfg(feature = "debug")]
+thread_local! {
+    /// The mapping registers as the instruction found them, to turn a bus address back into the program's.
+    static PAGES: std::cell::Cell<[u8; 8]> = const { std::cell::Cell::new([0; 8]) };
+}
+
 impl Bus for SysBus<'_> {
     fn read(&mut self, addr: u32) -> u8 {
+        #[cfg(feature = "debug")]
+        for (page, bank) in PAGES.get().into_iter().enumerate() {
+            // the debugger's addresses are the CPU's, before the mapping
+            if u32::from(bank) == addr >> 13 {
+                write_log::reads::note((page as u32) << 13 | addr & 0x1FFF, 1, 0xFFFF);
+            }
+        }
         let bank = (addr >> 13) as u8;
         let off = (addr & 0x1FFF) as u16;
         if let Some(ram) = self.hw.cd.as_mut().and_then(|c| c.ram(bank)) {
@@ -778,6 +791,8 @@ impl PcEngine {
             card: &mut self.card,
             hw: &mut self.hw,
         };
+        #[cfg(feature = "debug")]
+        PAGES.set(self.cpu.mpr);
         let cycles = self.cpu.step(&mut bus) + std::mem::take(&mut self.hw.video_waits);
         let master = cycles * if self.cpu.fast { 3 } else { 12 };
         self.advance(master);

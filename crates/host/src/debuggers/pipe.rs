@@ -11,7 +11,7 @@ use adapter_api::NamedValue;
 
 use super::api::{
     DebuggerHostCommand as Cmd, DebuggerHostRequest, DebuggerHostResponse, DebuggerInfo,
-    DebuggerOptionInfo, DebuggerRunMode, DebuggerStateSnapshot,
+    DebuggerOptionInfo, DebuggerRunMode, DebuggerStateSnapshot, WatchKind,
 };
 use super::{HostBridge, Running, pipe_io};
 
@@ -21,6 +21,7 @@ const HELP: &str = "PING, HELP, STATUS, QUIT
 PAUSE, RESUME, RUN frames, RUN_TO addr, RESET
 STEP [n], STEP_OVER, STEP_OUT, STEP_LINE, NEXT_LINE, BACKSTEP, REVERSE_CONTINUE (stopped machine only)
 BREAK addr|file:line [condition], UNBREAK addr|ALL, BREAKS, PORT_BREAK port [mask] [r|w|rw], PORT_UNBREAK
+WATCH addr [len] [r|w|rw], UNWATCH (the same; stops after an instruction that reads the memory or changes it)
 REGS, DISASM [addr] [n], READ [space@]start len, DUMP what, SCREENSHOT [file], HISTORY [n]
 POKE addr byte..., SET_REG name value, SET_PC addr, OUT port value
 DO action (as --at: key_down=NAME, mouse_move=X,Y, load_disk=FILE, save_state=FILE, ...)
@@ -307,6 +308,28 @@ impl Session<'_> {
                 })
                 .collect::<Vec<_>>()
                 .join("\n")),
+            "WATCH" | "UNWATCH" => {
+                let address = number(arg(0)?)?;
+                let how = args.last().copied().unwrap_or("").to_ascii_lowercase();
+                let (kind, given) = match how.as_str() {
+                    "r" => (WatchKind::Read, true),
+                    "rw" => (WatchKind::Access, true),
+                    "w" => (WatchKind::Write, true),
+                    _ => (WatchKind::Write, false),
+                };
+                let len = if args.len() > 1 + usize::from(given) {
+                    u32::try_from(number(arg(1)?)?).map_err(|_| "too many bytes")?
+                } else {
+                    1
+                };
+                self.command(Cmd::SetMemoryWatch {
+                    address,
+                    len,
+                    kind,
+                    on: name == "WATCH",
+                })?;
+                Ok(String::new())
+            }
             "PORT_BREAK" => {
                 let port = u16::try_from(number(arg(0)?)?).map_err(|_| "no such port")?;
                 let how = args.last().copied().unwrap_or("rw").to_ascii_lowercase();

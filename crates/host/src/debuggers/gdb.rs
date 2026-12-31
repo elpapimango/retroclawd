@@ -2,8 +2,8 @@
 //! `HostBridge` the other debuggers use, so it works for every machine: the register layout GDB sees is whatever the adapter
 //! reports (sent as a target description), memory is the machine's primary address space, and `s`, `c`, breakpoints (`Z0`/`Z1`),
 //! `g`/`G`/`p`/`P`, `m`/`M` and the break byte (0x03) are supported. A write watchpoint (`Z2`, GDB's `watch`) stops after the
-//! instruction that changes the memory; read and access watchpoints (`rwatch`, `awatch`) are refused, as no machine reports
-//! its reads.
+//! instruction that changes the memory, a read or access watchpoint (`Z3`, `Z4`: `rwatch`, `awatch`) after the one that
+//! reads it as data.
 //!
 //! Each CPU of the machine is a GDB process with one thread, the primary CPU process 1, as QEMU shows unlike CPUs: a process
 //! has its own registers and memory. `add-inferior`, `inferior 2`, `attach 2` adds the second. Running and stepping always
@@ -23,7 +23,7 @@ use adapter_api::{CpuInfo, DebugCommand, DebugResponse, DebugValue, NamedValue, 
 
 use super::api::{
     DebuggerHostCommand, DebuggerHostRequest, DebuggerHostResponse, DebuggerInfo,
-    DebuggerOptionInfo, DebuggerRunMode, DebuggerStateSnapshot,
+    DebuggerOptionInfo, DebuggerRunMode, DebuggerStateSnapshot, WatchKind,
 };
 use super::{HostBridge, Running};
 
@@ -306,7 +306,14 @@ impl Link<'_> {
     fn stop_reply(&self, s: Option<&DebuggerStateSnapshot>) -> String {
         let watch = s
             .and_then(|s| s.last_memory_hit)
-            .map(|hit| format!("watch:{:x};", hit.address))
+            .map(|hit| {
+                let kind = match hit.kind {
+                    WatchKind::Write => "watch",
+                    WatchKind::Read => "rwatch",
+                    WatchKind::Access => "awatch",
+                };
+                format!("{kind}:{:x};", hit.address)
+            })
             .unwrap_or_default();
         format!("T05{watch}thread:{};", self.thread_id(1))
     }
@@ -588,17 +595,24 @@ fn handle(link: &mut Link<'_>, packet: &str) -> Reply {
                 // conditions may follow the kind after a `;`
                 u32::from_str_radix(l.split(';').next().unwrap_or(l), 16).ok()
             });
-            let command = if kind == "2" {
+            let watch = match kind {
+                "2" => Some(WatchKind::Write),
+                "3" => Some(WatchKind::Read),
+                "4" => Some(WatchKind::Access),
+                _ => None,
+            };
+            let command = if let Some(kind) = watch {
                 let Some(len) = len else {
                     return err();
                 };
                 DebuggerHostCommand::SetMemoryWatch {
                     address,
                     len,
+                    kind,
                     on: head == "Z",
                 }
             } else if kind != "0" && kind != "1" {
-                return empty(); // read and access watchpoints: not supported
+                return empty();
             } else if head == "Z" {
                 DebuggerHostCommand::SetBreakpoint {
                     address,

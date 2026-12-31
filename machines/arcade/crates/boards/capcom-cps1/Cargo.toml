@@ -6,6 +6,7 @@ license = "GPL-3.0-or-later"
 description = "Capcom's CPS1 arcade board: a 68000, a Z80, the CPS-A/CPS-B video chips and an FM or a QSound sound side"
 
 [dependencies]
+write-log = { path = "../../../../../shared/crates/write-log", optional = true }
 machine = { package = "rc-machine", version = "0.1" }
 z80 = { package = "rc-z80", version = "0.1.2" }
 m68k = { package = "rc-m68k", version = "0.4" }
@@ -20,5 +21,5 @@ serde = { version = "1", features = ["derive"] }
 bincode = { version = "2", features = ["serde"] }
 
 [features]
-# the layers a debugger can hide
-debug = []
+# the layers a debugger can hide, and the reads it watches
+debug = ["dep:write-log"]

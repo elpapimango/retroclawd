@@ -591,6 +591,8 @@ impl System {
 
 impl w65c816::Bus for System {
     fn read(&mut self, a: u32) -> u8 {
+        #[cfg(feature = "debug")]
+        write_log::reads::note(a, 1, 0xFF_FFFF);
         self.spend(rom_speed_clocks((a >> 16) as u8, a as u16, self.memsel));
         let v = self.read_raw(a);
         self.open_bus = v;

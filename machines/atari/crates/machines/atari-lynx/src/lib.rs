@@ -276,6 +276,8 @@ impl Core {
 
 impl cpu_65sc02::Bus for Core {
     fn read(&mut self, address: u16) -> u8 {
+        #[cfg(feature = "debug")]
+        write_log::reads::note(address.into(), 1, 0xFFFF);
         self.sequential = None;
         self.occupy(self.cost(address, false));
         self.read_hardware(address)

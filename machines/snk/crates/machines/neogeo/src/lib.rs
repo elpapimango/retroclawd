@@ -646,7 +646,14 @@ impl Bus {
 }
 
 impl M68kBus for Bus {
+    #[cfg(feature = "debug")]
+    write_log::note_program_operands!();
+
     fn read(&mut self, addr: u32, size: Size, _fc: FunctionCode) -> Result<u32, BusFault> {
+        #[cfg(feature = "debug")]
+        if _fc.0 & 3 != 2 {
+            write_log::reads::note(addr, size.bytes(), 0xFF_FFFF);
+        }
         if size == Size::Byte && (addr & 0xFE_0001) == 0x32_0001 && self.rtc_log.len() < 6000 {
             let v = self.byte(addr).unwrap_or(0);
             if self.rtc_log.iter().rev().find(|e| e.0 == 'R').map(|e| e.1) != Some(v) {

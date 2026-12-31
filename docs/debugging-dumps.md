@@ -89,6 +89,16 @@ Most machines draw as the beam passes, so while paused a change shows after the 
 
 The other machines draw one picture and have none (Atari ST, 7800, Lynx, VIC-20, Spectrum, ZX81, the other CPCs).
 
+## Watching memory
+
+`rcdd ctl WATCH ADDR [LEN] [r|w|rw]` stops the machine after the instruction of the primary CPU that reads (`r`) or changes
+(`w`, the default) one of the bytes, `UNWATCH` with the same words ends it; GDB has the same as `rwatch`, `watch`, `awatch`.
+
+- At most 256 bytes at a time, at addresses as the program uses them.
+- A change is found by comparing: writing the value that is already there does not stop.
+- Reads are the CPU's own, a read-modify-write's and the hardware's dummy reads included; DMA and a second CPU are not seen,
+  nor is an instruction reading its own bytes.
+
 ## Register write log
 
 ```

@@ -511,6 +511,7 @@ dependencies = [
  "serde",
  "sha1",
  "tia",
+ "write-log",
 ]
 
 [[package]]
@@ -527,6 +528,7 @@ dependencies = [
  "serde",
  "sha1",
  "tia",
+ "write-log",
 ]
 
 [[package]]
@@ -587,6 +589,7 @@ dependencies = [
  "serde",
  "sha1",
  "suzy",
+ "write-log",
 ]
 
 [[package]]
@@ -2378,6 +2381,7 @@ dependencies = [
  "rc-machine",
  "rc-z80",
  "serde",
+ "write-log",
 ]
 
 [[package]]
@@ -2395,6 +2399,7 @@ dependencies = [
  "rc-machine",
  "rc-z80",
  "serde",
+ "write-log",
  "ym2151",
 ]
 
@@ -2413,6 +2418,7 @@ dependencies = [
  "rc-machine",
  "rc-z80",
  "serde",
+ "write-log",
 ]
 
 [[package]]
@@ -4111,6 +4117,7 @@ dependencies = [
  "rc-z80",
  "serde",
  "upd71059",
+ "write-log",
  "ym2151",
 ]
 

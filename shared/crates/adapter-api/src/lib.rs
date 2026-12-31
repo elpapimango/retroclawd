@@ -8,6 +8,10 @@ pub mod testkit;
 #[cfg(feature = "testkit")]
 pub use testkit::{decode_message, encode_message};
 
+/// The reads a debugger watches for, reported by the machines' buses.
+#[cfg(feature = "debug")]
+pub use write_log::reads;
+
 pub use adapter::{FnAdapter, MachineAdapter, MachineInstanceHandle};
 pub use execution_mode::ExecutionMode;
 pub use instance_map::{HandleHash, InstanceMap};

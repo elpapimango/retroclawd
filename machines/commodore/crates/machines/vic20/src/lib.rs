@@ -537,6 +537,8 @@ impl VicBus {
 
 impl Bus for VicBus {
     fn read(&mut self, address: u16) -> u8 {
+        #[cfg(feature = "debug")]
+        write_log::reads::note(address.into(), 1, 0xFFFF);
         self.access_clock();
         self.update_inputs();
         let mut value = self.peek(address);

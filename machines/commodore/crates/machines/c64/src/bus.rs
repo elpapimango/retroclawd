@@ -1231,6 +1231,8 @@ impl Bus for C64Bus {
     }
 
     fn read(&mut self, addr: u16) -> u8 {
+        #[cfg(feature = "debug")]
+        write_log::reads::note(addr.into(), 1, 0xFFFF);
         if self.in_cpu {
             self.cpu_address = addr;
             self.cpu_cycle(false);

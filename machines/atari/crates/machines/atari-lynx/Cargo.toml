@@ -6,6 +6,7 @@ license = "MIT"
 publish = false
 
 [dependencies]
+write-log = { path = "../../../../../shared/crates/write-log", optional = true }
 cpu-65sc02 = { path = "../../chips/cpu-65sc02" }
 mikey = { path = "../../chips/mikey" }
 suzy = { path = "../../chips/suzy" }
@@ -17,3 +18,7 @@ sha1 = "0.10"
 [[example]]
 name = "lynx-probe"
 path = "examples/probe.rs"
+
+[features]
+# the reads a debugger watches
+debug = ["dep:write-log"]

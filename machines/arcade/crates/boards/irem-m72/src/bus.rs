@@ -471,6 +471,8 @@ impl Bus {
 impl v30::Bus for Bus {
     #[inline]
     fn read8(&mut self, addr: u32) -> u8 {
+        #[cfg(feature = "debug")]
+        write_log::reads::note(addr, 1, 0xF_FFFF);
         let page = self.layout.pages[(addr >> PAGE_BITS) as usize % PAGES];
         self.before_read(page, addr);
         self.peek(addr)
@@ -482,6 +484,8 @@ impl v30::Bus for Bus {
 
     #[inline]
     fn read16(&mut self, addr: u32) -> u16 {
+        #[cfg(feature = "debug")]
+        write_log::reads::note(addr, 2, 0xF_FFFF);
         let page = self.layout.pages[(addr >> PAGE_BITS) as usize % PAGES];
         let word =
             |bytes: &[u8], at: usize| bytes[at..].first_chunk().map(|&b| u16::from_le_bytes(b));

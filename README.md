@@ -825,8 +825,8 @@ recording, and saving a snapshot as `.rzx` ends it. By default F1 is `InterfaceB
   `engine_level=debug` to see them. Like every debugger it attaches to
   the GUI's emulation thread -- with `--headless` it is ignored (with a
   warning).
-- `--debugger debug-gdb[:port=<N>]` -- GDB remote serial protocol stub: registers, memory, step, continue, breakpoints, write
-  watchpoints (`watch`), and each CPU of the machine as a thread
+- `--debugger debug-gdb[:port=<N>]` -- GDB remote serial protocol stub: registers, memory, step, continue, breakpoints,
+  watchpoints (`watch`, `rwatch`, `awatch`), and each CPU of the machine as a thread
 - `--debugger debug-pipe[:name=<NAME>]` -- commands over a named pipe (a Unix socket elsewhere), one at a time with
   `rcdd ctl`; also works with `--headless` (`docs/debugging-dumps.md`)
 - You can load several at once, e.g.:
