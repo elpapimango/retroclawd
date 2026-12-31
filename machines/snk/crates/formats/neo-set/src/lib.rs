@@ -44,6 +44,8 @@ impl fmt::Display for SetError {
 
 impl std::error::Error for SetError {}
 
+const MIB: usize = 1024 * 1024;
+
 /// A cartridge's regions.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct NeoSet {
@@ -61,6 +63,11 @@ pub struct NeoSet {
     pub v_b: Vec<u8>,
     /// The protection board, when it is one the machine models beyond the plain bank register (fact N53).
     pub board: carts::Board,
+    /// How more than 128 KiB of fix tiles are picked from (fact N54).
+    pub fix_banks: carts::FixBanks,
+    /// The system program the set brings along (The Irritating Maze's, which knows the trackball); empty when it has none.
+    pub bios: Vec<u8>,
+    pub trackball: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -75,7 +82,11 @@ enum Kind {
 /// Which region a file name belongs to, and its number (`v11` is number 11).
 fn classify(name: &str) -> Option<(Kind, u32)> {
     let ext = name.rsplit('.').next()?.to_ascii_lowercase();
-    // `.sp2` is the second program file (the banked part), named like a fix file (fact N47)
+    // `.sp2` is the second program file (the banked part), named like a fix file (fact N47), and `.ep1` a program in EPROMs, which
+    // come behind the `.p1` (Metal Slug X) and before any other (Samurai Shodown III)
+    if let Some(n) = ext.strip_prefix("ep") {
+        return Some((Kind::P, 1000 + n.parse::<u8>().ok()? as u32));
+    }
     let ext = match ext.strip_prefix("sp") {
         Some(rest) if !rest.is_empty() => format!("p{rest}"),
         _ => ext,
@@ -92,7 +103,30 @@ fn classify(name: &str) -> Option<(Kind, u32)> {
     if digits.is_empty() || digits.len() > 3 || !digits.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    Some((kind, digits.parse().ok()?))
+    let number: u32 = digits.parse().ok()?;
+    Some((
+        kind,
+        if kind == Kind::P {
+            number * 1000
+        } else {
+            number
+        },
+    ))
+}
+
+/// The game's number (NGH): the digits the names of its program files start with, else those of its other files (Pochi and Nyaa's
+/// program has none), else the number in the program's header, a BCD word at `$108` (V-Liner).
+fn game_number(names: &[(Kind, u32)], p: &[u8]) -> Option<u32> {
+    let of = |program: bool| {
+        names
+            .iter()
+            .find(|(k, _)| (*k == Kind::P) == program)
+            .map(|(_, n)| *n)
+    };
+    of(true).or_else(|| of(false)).or_else(|| {
+        let b = p.get(0x108..0x10A)?;
+        Some(u32::from(u16::from_le_bytes([b[0], b[1]])))
+    })
 }
 
 /// Reads a set from the bytes of its zip.
@@ -108,15 +142,15 @@ fn load_with_limit(zip_bytes: &[u8], limit: u64) -> Result<NeoSet, SetError> {
         return Err(SetError::TooManyEntries(zip.len()));
     }
     let mut files: Vec<(Kind, u32, Vec<u8>)> = Vec::new();
-    // the game's number (NGH), the digits that start the name of its program file
-    let mut ngh: Option<u32> = None;
+    let mut numbers: Vec<(Kind, u32)> = Vec::new();
     let mut sma: Vec<u8> = Vec::new();
+    let mut own_bios: Vec<u8> = Vec::new();
     // the bytes really read count against the cap: a header that declares less than the entry expands to is not believed
     let mut read_total = 0u64;
     for i in 0..zip.len() {
         let entry = zip.by_index(i).map_err(|e| SetError::Zip(e.to_string()))?;
-        // Metal Slug 3's SMA chip file: it holds the end of the fixed program (fact N53)
-        if entry.name().rsplit('/').next() == Some("neo-sma") {
+        // the SMA chip's own file (`neo-sma`, `kf.neo-sma`): it holds the end of the fixed program (fact N53)
+        if entry.name().ends_with("neo-sma") {
             let mut data = Vec::new();
             entry
                 .take(1 << 20)
@@ -125,13 +159,22 @@ fn load_with_limit(zip_bytes: &[u8], limit: u64) -> Result<NeoSet, SetError> {
             sma = data;
             continue;
         }
+        // a game with a system program of its own (`236-bios.sp1`)
+        if entry.name().ends_with("-bios.sp1") {
+            entry
+                .take(1 << 20)
+                .read_to_end(&mut own_bios)
+                .map_err(|e| SetError::Zip(e.to_string()))?;
+            continue;
+        }
         let Some((kind, number)) = classify(entry.name()) else {
             continue;
         };
-        if kind == Kind::P && ngh.is_none() {
-            let name = entry.name().rsplit('/').next().unwrap_or("");
-            let digits: String = name.chars().take_while(char::is_ascii_digit).collect();
-            ngh = digits.parse().ok();
+        let name = entry.name().rsplit('/').next().unwrap_or("");
+        if let Some((digits, _)) = name.split_once('-')
+            && let Ok(n) = digits.parse()
+        {
+            numbers.push((kind, n));
         }
         let declared = entry.size();
         if declared > limit - read_total {
@@ -150,47 +193,49 @@ fn load_with_limit(zip_bytes: &[u8], limit: u64) -> Result<NeoSet, SetError> {
     }
     files.sort_by_key(|(_, n, _)| *n);
     let of = |k: Kind| files.iter().filter(move |(kind, _, _)| *kind == k);
-    let mut set = NeoSet::default();
+    let mut set = NeoSet {
+        bios: own_bios,
+        ..NeoSet::default()
+    };
     for (_, _, d) in of(Kind::P) {
         set.p.extend_from_slice(d);
+    }
+    // a program in one chip of 2 MiB has its fixed half behind the other one (fact N5)
+    if set.p.len() == 2 * MIB && of(Kind::P).count() == 1 {
+        set.p.rotate_left(MIB);
     }
     if set.p.is_empty() {
         return Err(SetError::NoProgram);
     }
-    // a board with an SMA or PVC chip: unscramble the program (fact N53)
-    match ngh {
-        Some(256) => {
-            // 1 MiB of fixed program, the last 256 KiB of it the chip's own file, then the 8 MiB of banks
-            let mut image = vec![0u8; 0x10_0000];
-            image.extend_from_slice(&set.p);
-            let n = sma.len().min(0x4_0000);
-            image[0x0c_0000..0x0c_0000 + n].copy_from_slice(&sma[..n]);
-            if carts::mslug3_decrypt_68k(&mut image) {
-                set.p = image;
-                set.board = carts::Board::SmaMslug3;
-            }
-        }
-        Some(268) => {
-            // the two program files alternate by 16-bit words: p1, p2, p1, p2, ... (fact N53)
-            if set.p.len() == 0x80_0000 {
-                let (p1, p2) = set.p.split_at(0x40_0000);
-                let mut woven = Vec::with_capacity(set.p.len());
-                for (a, b) in p1
-                    .as_chunks::<2>()
-                    .0
-                    .iter()
-                    .zip(p2.as_chunks::<2>().0.iter())
-                {
-                    woven.extend_from_slice(a);
-                    woven.extend_from_slice(b);
+    let cart = game_number(&numbers, &set.p).and_then(carts::for_ngh);
+    if let Some(cart) = cart {
+        let known = match cart.program {
+            carts::Program::Plain => true,
+            carts::Program::Kof98 => carts::kof98_decrypt_68k(&mut set.p),
+            carts::Program::Blocks(start, blocks) => carts::order_blocks(&mut set.p, start, blocks),
+            carts::Program::Sma(chip) => {
+                // 1 MiB of fixed program, the last 256 KiB of it the chip's own file, then the 8 MiB of banks
+                let mut image = vec![0u8; 0x10_0000];
+                image.extend_from_slice(&set.p);
+                let n = sma.len().min(0x4_0000);
+                image[0x0c_0000..0x0c_0000 + n].copy_from_slice(&sma[..n]);
+                let done = chip.decrypt(&mut image);
+                if done {
+                    set.p = image;
                 }
-                set.p = woven;
+                done
             }
-            if carts::mslug5_decrypt_68k(&mut set.p) {
-                set.board = carts::Board::PvcMslug5;
+            carts::Program::Pvc(chip) => {
+                if set.p.len() >= 0x80_0000 {
+                    weave(&mut set.p[..0x80_0000]);
+                }
+                chip.decrypt(&mut set.p)
             }
+        };
+        // a program of another size is another release of the game, without the chip
+        if known {
+            set.board = cart.board;
         }
-        _ => {}
     }
     for (_, _, d) in of(Kind::S) {
         set.s.extend_from_slice(d);
@@ -202,56 +247,41 @@ fn load_with_limit(zip_bytes: &[u8], limit: u64) -> Result<NeoSet, SetError> {
     if !sprites.len().is_multiple_of(2) {
         return Err(SetError::UnpairedSprites);
     }
-    // four 2 MiB chips: each pair holds two 2 MiB stretches of the sprite space, the first halves of both pairs below the second
-    // halves (fact N46)
-    let halves = sprites.len() == 4
-        && sprites.iter().all(|d| d.len() == 2 * 1024 * 1024)
-        && set.p.len() <= 1024 * 1024;
-    let mut pairs: Vec<Vec<u8>> = Vec::new();
-    for pair in sprites.chunks(2) {
+    let layout = cart.map_or(carts::Sprites::Row, |c| c.sprites);
+    set.trackball = cart.is_some_and(|c| c.trackball);
+    for (n, pair) in sprites.chunks(2).enumerate() {
         if pair[0].len() != pair[1].len() {
             return Err(SetError::UnpairedSprites);
         }
-        let mut interleaved = Vec::with_capacity(pair[0].len() * 2);
+        let mut interleaved: Vec<u8> = Vec::with_capacity(pair[0].len() * 2);
         for (a, b) in pair[0].iter().zip(pair[1]) {
             interleaved.push(*a);
             interleaved.push(*b);
         }
-        pairs.push(interleaved);
-    }
-    if halves {
-        let h = pairs[0].len() / 2;
-        for part in 0..2 {
-            for pair in &pairs {
-                set.c.extend_from_slice(&pair[part * h..(part + 1) * h]);
+        let mut put = |at: usize, data: &[u8]| {
+            if set.c.len() < at + data.len() {
+                set.c.resize(at + data.len(), 0);
+            }
+            set.c[at..at + data.len()].copy_from_slice(data);
+        };
+        match layout {
+            carts::Sprites::Row => set.c.append(&mut interleaved),
+            carts::Sprites::Slots => put(n * 8 * MIB, &interleaved),
+            carts::Sprites::Halves => {
+                let (low, high) = interleaved.split_at(interleaved.len().min(2 * MIB));
+                put(n * 2 * MIB, low);
+                put((n + 2) * 2 * MIB, high);
             }
         }
-    } else {
-        for pair in &pairs {
-            set.c.extend_from_slice(pair);
-        }
     }
-    // a board with a NEO-CMC chip: unscramble the sprites, then the fix layer is the end of them (fact N49)
-    if let Some(cmc) = ngh.and_then(cmc::for_ngh) {
+    // a board with a NEO-CMC chip: unscramble the sprites, then the fix layer is the end of them (facts N49, N54)
+    if let Some((cart, cmc)) = cart.and_then(|c| Some((c, c.cmc?))) {
         if cmc.chip == cmc::Chip::Cmc50 {
             set.m = cmc::decrypt_m1(&set.m);
         }
         if cmc::decrypt_sprites(&mut set.c, cmc) {
-            let fix_len = if set.s.is_empty() {
-                // Metal Slug 3 and 4: the glyphs are the 128 KiB that starts 384 KiB before the end (observed against FinalBurn Neo:
-                // the last 128 KiB and the 128 KiB before it show other data; fact N54)
-                if matches!(ngh, Some(256 | 263)) {
-                    384 * 1024
-                } else {
-                    128 * 1024
-                }
-            } else {
-                set.s.len()
-            };
-            set.s = cmc::fix_from_sprites(&set.c, fix_len);
-            if matches!(ngh, Some(256 | 263)) {
-                set.s.truncate(128 * 1024);
-            }
+            set.s = cmc::fix_from_sprites(&set.c, cart.fix_len);
+            set.fix_banks = cart.fix_banks;
         }
     }
     let has_b = of(Kind::V).any(|(_, n, _)| (20..30).contains(n) || (200..300).contains(n));
@@ -263,14 +293,29 @@ fn load_with_limit(zip_bytes: &[u8], limit: u64) -> Result<NeoSet, SetError> {
         }
     }
     // the sample ROMs of the boards with a NEO-PCM2 chip (fact N53)
-    match ngh {
-        Some(263) => carts::pcm2_decrypt(&mut set.v_a, 8),
-        Some(268) => {
-            carts::pcm2_swap(&mut set.v_a, 2);
+    match cart.map(|c| c.pcm2) {
+        Some(carts::Pcm2::Halves(n)) => carts::pcm2_decrypt(&mut set.v_a, n),
+        Some(carts::Pcm2::Swap(kind)) => {
+            carts::pcm2_swap(&mut set.v_a, kind);
         }
         _ => {}
     }
     Ok(set)
+}
+
+/// The PVC boards' two program files alternate by 16-bit words: p1, p2, p1, p2, ... (fact N53).
+fn weave(p: &mut [u8]) {
+    let copy = p.to_vec();
+    let (p1, p2) = copy.split_at(p.len() / 2);
+    let pairs = p1
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .zip(p2.as_chunks::<2>().0.iter());
+    for (to, (a, b)) in p.as_chunks_mut::<4>().0.iter_mut().zip(pairs) {
+        to[..2].copy_from_slice(a);
+        to[2..].copy_from_slice(b);
+    }
 }
 
 #[cfg(test)]
@@ -291,15 +336,37 @@ mod tests {
 
     #[test]
     fn the_extension_names_the_region_and_the_number_the_order() {
-        assert_eq!(classify("010-p1.p1"), Some((Kind::P, 1)));
+        assert_eq!(classify("010-p1.p1"), Some((Kind::P, 1000)));
         assert_eq!(classify("010-V12.V12"), Some((Kind::V, 12)));
         assert_eq!(classify("a.c10"), Some((Kind::C, 10)));
         assert_eq!(classify("readme.txt"), None);
         assert_eq!(classify("noext"), None);
-        assert_eq!(classify("241-p2.sp2"), Some((Kind::P, 2)));
+        assert_eq!(classify("241-p2.sp2"), Some((Kind::P, 2000)));
         assert_eq!(classify("x.s1"), Some((Kind::S, 1)));
+        assert_eq!(classify("250-p2.ep1"), Some((Kind::P, 1001)));
+        assert_eq!(classify("x.ep"), None);
         assert_eq!(classify("x.p"), None);
         assert_eq!(classify("x.p1x"), None);
+    }
+
+    #[test]
+    fn the_games_number_comes_from_the_names_or_the_header() {
+        assert_eq!(
+            game_number(&[(Kind::C, 59), (Kind::P, 216)], &[]),
+            Some(216)
+        );
+        assert_eq!(game_number(&[(Kind::C, 267)], &[0; 0x200]), Some(267));
+        let mut p = vec![0u8; 0x200];
+        p[0x108..0x10A].copy_from_slice(&[0xE7, 0x03]);
+        assert_eq!(game_number(&[], &p), Some(0x3E7));
+        assert_eq!(game_number(&[], &[1, 2]), None);
+    }
+
+    #[test]
+    fn the_program_files_of_a_pvc_board_are_woven_by_words() {
+        let mut p = [1, 2, 3, 4, 5, 6, 7, 8];
+        weave(&mut p);
+        assert_eq!(p, [1, 2, 5, 6, 3, 4, 7, 8]);
     }
 
     #[test]
@@ -348,7 +415,7 @@ mod tests {
     }
 
     #[test]
-    fn four_chips_of_two_mib_put_the_first_halves_of_both_pairs_below_the_second_halves() {
+    fn the_sprite_chips_sit_where_the_games_board_has_them() {
         let mib = 1024 * 1024;
         let chip = |n: u8| -> Vec<u8> {
             // the first half of the chip is filled with n, the second with n + 10
@@ -358,11 +425,11 @@ mod tests {
         };
         let (c1, c2, c3, c4) = (chip(1), chip(2), chip(3), chip(4));
         let bytes = zip_of(&[
-            ("a.p1", &[1]),
-            ("a.c1", &c1),
-            ("a.c2", &c2),
-            ("a.c3", &c3),
-            ("a.c4", &c4),
+            ("044-p1.p1", &[1]),
+            ("044-c1.c1", &c1),
+            ("044-c2.c2", &c2),
+            ("044-c3.c3", &c3),
+            ("044-c4.c4", &c4),
         ]);
         let set = load(&bytes).unwrap();
         assert_eq!(set.c.len(), 8 * mib);
@@ -372,10 +439,21 @@ mod tests {
             [at(0), at(1), at(2), at(3)],
             [(1, 2), (3, 4), (11, 12), (13, 14)]
         );
+        // the second pair of World Heroes Perfect at 8 MiB
+        let bytes = zip_of(&[
+            ("090-p1.p1", &[1]),
+            ("090-c1.c1", &c1),
+            ("090-c2.c2", &c2),
+            ("064-c3.c3", &c3),
+            ("064-c4.c4", &c4),
+        ]);
+        let set = load(&bytes).unwrap();
+        assert_eq!(set.c.len(), 12 * mib);
+        assert_eq!((set.c[4 * mib], set.c[8 * mib]), (0, 3));
     }
 
     #[test]
-    fn with_a_two_mib_program_four_two_mib_chips_stay_in_a_row() {
+    fn a_two_mib_program_chip_is_turned_round_and_other_games_sprites_stay_in_a_row() {
         let mib = 1024 * 1024;
         let chip = |n: u8| -> Vec<u8> {
             let mut v = vec![n; mib];
@@ -383,7 +461,8 @@ mod tests {
             v
         };
         let (c1, c2, c3, c4) = (chip(1), chip(2), chip(3), chip(4));
-        let p = vec![0u8; 2 * mib];
+        let mut p = vec![1u8; mib];
+        p.extend(vec![2u8; mib]);
         let bytes = zip_of(&[
             ("a.p1", &p),
             ("a.c1", &c1),
@@ -392,6 +471,9 @@ mod tests {
             ("a.c4", &c4),
         ]);
         let set = load(&bytes).unwrap();
+        assert_eq!((set.p[0], set.p[mib]), (2, 1));
+        let two = load(&zip_of(&[("a.p1", &p[..mib]), ("a.p2", &p[mib..])])).unwrap();
+        assert_eq!((two.p[0], two.p[mib]), (1, 2), "two chips stay in order");
         let at = |k: usize| (set.c[k * mib], set.c[k * mib + 1]);
         assert_eq!(
             [at(0), at(2), at(4), at(6)],

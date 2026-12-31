@@ -9,9 +9,9 @@ use std::sync::{Mutex, OnceLock};
 #[cfg(feature = "debug")]
 use adapter_api::{AddressSpaceInfo, ChipSnapshot, DebugCommand, DebugResponse};
 use adapter_api::{
-    CpuFamily, CpuInfo, DebugValue, FnAdapter, ListProfilesRequest, ListProfilesResponse,
-    MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability, MachineCommand,
-    MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
+    CpuFamily, CpuInfo, DebugValue, FnAdapter, HostMouseButton, ListProfilesRequest,
+    ListProfilesResponse, MACHINE_PROFILE_CONTRACT_VERSION, MachineAdapter, MachineCapability,
+    MachineCommand, MachineCreateRequest, MachineCreateResponse, MachineInstanceCallRequest,
     MachineInstanceCallResponse, MachineInstanceHandle, MachineKeyInfo, MachineMetadata,
     MachineOptionInfo, MachineOptionKind, MachineProfile, MachineResponse, MediaKind,
     REQUIRED_MACHINE_DEBUG_CAPABILITIES,
@@ -47,8 +47,6 @@ struct InstanceRecord {
     /// The BIOS set and the cartridge set the machine was built from, to build it again on a reset.
     sets: std::sync::Arc<(Vec<u8>, Vec<u8>)>,
     breakpoints: Vec<u64>,
-    diag_file: Option<std::path::PathBuf>,
-    reported: bool,
     /// The backup RAM's file and what was read from it (written back at exit when the machine changed it).
     backup: Option<(std::path::PathBuf, Vec<u8>)>,
     /// The memory card's file and what was read from it, the same way.
@@ -89,24 +87,6 @@ impl InstanceRecord {
         }
         if let (Some((path, loaded)), Some(card)) = (&self.card, &self.machine.bus.card) {
             write_back(path, loaded, card, "memory card");
-        }
-    }
-
-    /// Writes the stop report once, to the diagnostic file or stderr.
-    fn after_step(&mut self) {
-        if self.reported {
-            return;
-        }
-        if let Some(report) = &self.machine.bus.stop {
-            self.reported = true;
-            match &self.diag_file {
-                Some(path) => {
-                    if let Err(e) = std::fs::write(path, report) {
-                        eprintln!("neogeo: cannot write {}: {e}", path.display());
-                    }
-                }
-                None => eprintln!("neogeo: {report}"),
-            }
         }
     }
 }
@@ -237,13 +217,6 @@ fn machine_profile(machine_id: &str, display_name: &str) -> MachineProfile {
                 Some(DebugValue::Bool(false)),
                 "The memory card's write-protect switch",
             ),
-            #[cfg(feature = "debug")]
-            option(
-                "diag_file",
-                MachineOptionKind::Text,
-                None,
-                "Write the diagnostic report of a stop at an unemulated device here (default: stderr)",
-            ),
         ],
         key_names: key_names(),
         cpus: vec![
@@ -334,8 +307,6 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
             req.machine_id
         ));
     };
-    #[allow(unused_mut)]
-    let mut diag_file: Option<std::path::PathBuf> = None;
     let mut game = None;
     let mut backup_file = None;
     let mut card_file: Option<std::path::PathBuf> = None;
@@ -343,8 +314,6 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
     let mut rtc_time = None;
     for option in &req.options {
         match (option.key.as_str(), &option.value) {
-            #[cfg(feature = "debug")]
-            ("diag_file", DebugValue::Text(v)) => diag_file = Some(std::path::PathBuf::from(v)),
             ("rom", DebugValue::Text(v)) => game = Some(read_set("rom", v, MAX_GAME)?),
             ("backup_ram", DebugValue::Text(v)) => backup_file = Some(std::path::PathBuf::from(v)),
             ("memory_card", DebugValue::Text(v)) => card_file = Some(std::path::PathBuf::from(v)),
@@ -442,8 +411,6 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
             machine,
             sets: sets.into(),
             breakpoints: Vec::new(),
-            diag_file,
-            reported: false,
             backup,
             card,
         },
@@ -517,7 +484,6 @@ fn handle_debug_command(
         DebugCommand::Pause | DebugCommand::Resume => Ok(DebugResponse::Ack),
         DebugCommand::StepInstruction | DebugCommand::StepOver => {
             record.machine.step();
-            record.after_step();
             Ok(DebugResponse::Ack)
         }
         DebugCommand::SetBreakpoint { address } => {
@@ -651,16 +617,14 @@ fn handle_machine_command(
             fresh.bus.card = record.machine.bus.card.take();
             fresh.bus.card_protect = record.machine.bus.card_protect;
             record.machine = fresh;
-            record.reported = false;
             Ok(MachineResponse::Ack)
         }
         MachineCommand::Step => {
             let cycles = record.machine.step() as u32;
-            record.after_step();
             Ok(MachineResponse::Step(adapter_api::StepResult {
                 cycles,
                 pc: u64::from(record.machine.cpu.pc),
-                halted: record.machine.bus.stop.is_some(),
+                halted: false,
             }))
         }
         MachineCommand::SaveState => Ok(MachineResponse::StateBlob(neogeo::state::save(
@@ -668,16 +632,33 @@ fn handle_machine_command(
         ))),
         MachineCommand::LoadState { bytes } => {
             neogeo::state::load(&mut record.machine, &bytes)?;
-            record.reported = record.machine.bus.stop.is_some();
             Ok(MachineResponse::Ack)
         }
-        MachineCommand::IsHalted => Ok(MachineResponse::Halted(record.machine.bus.stop.is_some())),
+        MachineCommand::IsHalted => Ok(MachineResponse::Halted(false)),
         MachineCommand::GetPc => Ok(MachineResponse::Pc(u64::from(record.machine.cpu.pc))),
         MachineCommand::ReadMemory { address, len, .. } => Ok(MachineResponse::Memory(
             (0..u64::from(len))
                 .map(|i| read_memory(&record.machine, address.wrapping_add(i)))
                 .collect(),
         )),
+        // the trackball of The Irritating Maze; its counters run against the ball (fact N63)
+        MachineCommand::MouseMotion { dx, dy } => {
+            if let Some([x, y]) = &mut record.machine.bus.ball {
+                *x = x.wrapping_sub(dx as u8);
+                *y = y.wrapping_sub(dy as u8);
+            }
+            Ok(MachineResponse::Ack)
+        }
+        MachineCommand::MouseButton { button, pressed } => {
+            if record.machine.bus.ball.is_some() {
+                match button {
+                    HostMouseButton::Left => record.machine.set_key("joy1a", pressed),
+                    HostMouseButton::Right => record.machine.set_key("joy1b", pressed),
+                    _ => false,
+                };
+            }
+            Ok(MachineResponse::Ack)
+        }
         MachineCommand::KeyEvent { key, pressed } => {
             // the host sends a host key's own name ("5", "z", "up") when nothing is bound: turn an alias into the key's name
             let canonical = key_names()
@@ -766,11 +747,7 @@ fn adapter_step_inner(instance: MachineInstanceHandle) -> u32 {
         return 0;
     };
     match state.instances.get_mut(&instance) {
-        Some(record) => {
-            let cycles = record.machine.step() as u32;
-            record.after_step();
-            cycles
-        }
+        Some(record) => record.machine.step() as u32,
         None => 0,
     }
 }
@@ -783,10 +760,7 @@ fn adapter_halted_v1(instance: MachineInstanceHandle) -> u8 {
         let Ok(state) = state().lock() else {
             return 1;
         };
-        state
-            .instances
-            .get(&instance)
-            .map_or(1, |r| u8::from(r.machine.bus.stop.is_some()))
+        state.instances.get(&instance).map_or(1, |_| 0)
     })
 }
 
@@ -819,8 +793,6 @@ fn adapter_clone_instance(
         machine: record.machine.clone(),
         sets: record.sets.clone(),
         breakpoints: record.breakpoints.clone(),
-        diag_file: None,
-        reported: record.reported,
         backup: None,
         card: None,
     };
@@ -921,14 +893,13 @@ mod tests {
             lo: vec![0; 0x1_0000].into(),
             s: vec![0; 0x2_0000].into(),
             c: Default::default(),
+            fix_banks: Default::default(),
         };
         InstanceRecord {
             machine_id: MACHINES[0].0,
             machine: NeoGeo::new(bus, graphics),
             sets: Default::default(),
             breakpoints: Vec::new(),
-            diag_file: None,
-            reported: false,
             backup: Some((std::path::PathBuf::from("unused"), Vec::new())),
             card: None,
         }
