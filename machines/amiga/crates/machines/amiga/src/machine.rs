@@ -596,7 +596,7 @@ impl Amiga {
         // HBSTOP to HBSTRT, which may be on the next line; the standard modes' left edge when they make no sense
         let (start, stop) = (reg(0x1C6) & 0xFF, reg(0x1C4) & 0xFF);
         let clocks = (stop + line).saturating_sub(start) % line;
-        let (x0, clocks) = if start < line && clocks >= line / 2 {
+        let (x0, clocks) = if start < line && clocks >= (line / 2).max(1) {
             (start, clocks)
         } else {
             let x0 = 0x1E.min(line / 4);

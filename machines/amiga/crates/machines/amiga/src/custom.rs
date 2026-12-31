@@ -610,7 +610,10 @@ impl Bus {
         self.cc_taken = taken;
         if taken {
             let h = usize::from(hpos);
-            self.slots[usize::from(self.slot_line)][h / 64] |= 1 << (h % 64);
+            // the longest programmable line has a 257th clock, which `dma_wait` does not look at
+            if let Some(word) = self.slots[usize::from(self.slot_line)].get_mut(h / 64) {
+                *word |= 1 << (h % 64);
+            }
         }
         // Pixels: the display window in lores pixels (fact D4).
         let (hs, he) = self.bitplane.h_window();
