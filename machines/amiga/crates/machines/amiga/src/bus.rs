@@ -65,6 +65,8 @@ pub struct Bus {
     pub(crate) ports: [crate::input::Port; 2],
     /// The raw raster: 4 hires pixels per colour clock, 227 colour clocks, 313 lines (0x00RRGGBB).
     pub(crate) raster: Vec<u32>,
+    /// Colour clocks a line of the rasters holds: 227, more in a programmable screen mode (fact V25).
+    pub(crate) raster_clocks: usize,
     /// The field before the one in `raster`, and whether the picture is interlaced (BPLCON0 LACE when the last field began; fact V9).
     pub(crate) raster_prev: Vec<u32>,
     /// Super-hires lines at twice the width, and which lines of the field (and of the one before) are in them. The rasters are empty
@@ -219,15 +221,13 @@ impl Bus {
         size("chip RAM", s.chip.len(), self.chip.len())?;
         size("slow RAM", s.slow.len(), self.slow.len())?;
         size("fast RAM", s.fast.len(), self.fast.len())?;
-        size("the picture", s.raster.len(), self.raster.len())?;
-        size(
-            "the previous field",
-            s.raster_prev.len(),
-            self.raster_prev.len(),
-        )?;
         if s.shadow.len() != self.shadow.len() {
             return Err("the register file has the wrong size".into());
         }
+        let (clocks, lines) = crate::custom::raster_size(self.model, &s.shadow);
+        let pixels = clocks * 4 * lines;
+        size("the picture", s.raster.len(), pixels)?;
+        size("the previous field", s.raster_prev.len(), pixels)?;
         if s.zorro.size_kib() != self.zorro.size_kib() {
             return Err("the fast RAM board differs".into());
         }
@@ -268,14 +268,14 @@ impl Bus {
         self.raster_prev = s.raster_prev;
         self.interlaced = s.interlaced;
         // what the saved parts do not carry: the chips' generation and the timing BEAMCON0 chose
-        self.shres_lines.fill(false);
-        self.shres_lines_prev.fill(false);
+        self.raster_clocks = clocks;
+        self.shres_lines = vec![false; lines];
+        self.shres_lines_prev = vec![false; lines];
+        self.raster_shres.clear();
+        self.raster_shres_prev.clear();
         let ecs = self.model != Model::A500;
         self.bitplane.set_ecs(ecs);
-        let beamcon0 = self.shadow[0x1DC / 2];
-        if ecs && beamcon0 & 0x8000 != 0 {
-            self.beam.set_pal_timing(beamcon0 & 0x20 != 0);
-        }
+        self.beam_registers();
         if self.model.is_aga() {
             let fmode = self.shadow[0x1FC / 2];
             self.bitplane.write_fmode(fmode);
@@ -402,6 +402,7 @@ impl Bus {
             rtc: crate::rtc::Rtc::new(cfg.rtc_time).with_clock(cc_hz),
             ports: [crate::input::Port::default(); 2],
             raster: vec![0; crate::custom::RASTER_W * crate::custom::RASTER_H],
+            raster_clocks: crate::custom::RASTER_W / 4,
             raster_prev: vec![0; crate::custom::RASTER_W * crate::custom::RASTER_H],
             raster_shres: Vec::new(),
             raster_shres_prev: Vec::new(),
@@ -1088,12 +1089,13 @@ impl Bus {
     fn dma_wait(&self) -> u32 {
         let taken = &self.slots[usize::from(self.slot_line ^ 1)];
         let start = u32::from(self.beam.hpos());
-        let free = (0..227)
+        let line = u32::from(self.beam.line_length()).min(256);
+        let free = (0..line)
             .find(|i| {
-                let h = ((start + i) % 227) as usize;
+                let h = ((start + i) % line) as usize;
                 taken[h / 64] >> (h % 64) & 1 == 0
             })
-            .unwrap_or(227);
+            .unwrap_or(line);
         free * 4
     }
 }

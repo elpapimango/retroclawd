@@ -161,10 +161,12 @@ fn load_with_limit(zip_bytes: &[u8], limit: u64) -> Result<NeoSet, SetError> {
         }
         // a game with a system program of its own (`236-bios.sp1`)
         if entry.name().ends_with("-bios.sp1") {
+            let mut data = Vec::new();
             entry
                 .take(1 << 20)
-                .read_to_end(&mut own_bios)
+                .read_to_end(&mut data)
                 .map_err(|e| SetError::Zip(e.to_string()))?;
+            own_bios = data;
             continue;
         }
         let Some((kind, number)) = classify(entry.name()) else {
@@ -249,6 +251,10 @@ fn load_with_limit(zip_bytes: &[u8], limit: u64) -> Result<NeoSet, SetError> {
     }
     let layout = cart.map_or(carts::Sprites::Row, |c| c.sprites);
     set.trackball = cart.is_some_and(|c| c.trackball);
+    // no board has more than four pairs in these layouts, whose gaps would let a small set ask for much memory
+    if layout != carts::Sprites::Row && sprites.len() > 8 {
+        return Err(SetError::TooManyEntries(sprites.len()));
+    }
     for (n, pair) in sprites.chunks(2).enumerate() {
         if pair[0].len() != pair[1].len() {
             return Err(SetError::UnpairedSprites);

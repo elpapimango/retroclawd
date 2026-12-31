@@ -124,6 +124,72 @@ macro_rules! scan_double_picture {
 
 scan_double_picture!(p84_bscan, p84b_bscan);
 
+/// A programmable screen mode on the A1200 (facts V25-V28). The reference shows a fixed window of it whose place varies, ours the part the
+/// program does not blank: `step` columns of the reference are one of ours, its pixel (0, 0) is ours at `(x0, y0)`. `edge` is how many
+/// pixels at the border of the reference's window it leaves undrawn.
+fn compare_programmed(probe: &str, step: usize, x0: isize, y0: isize, edge: usize) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../../target/amiga");
+    let (Ok(ks), Ok(want), Ok(code)) = (
+        std::env::var("KS1200"),
+        std::fs::read(root.join(format!("{probe}.puae.ppm"))),
+        std::fs::read(root.join(format!("{probe}.payload.bin"))),
+    ) else {
+        eprintln!("skipped: no KS1200, reference picture or program for {probe}");
+        return;
+    };
+    let (w, h, want) = read_ppm(&want);
+    let config = Config::a1200(std::fs::read(ks).unwrap());
+    let mut m = Amiga::new(config.clone()).unwrap();
+    if let Ok(adf) = std::fs::read(root.join(format!("{probe}.adf"))) {
+        m.insert_disk_loaded(0, adf).unwrap();
+    }
+    while m.frames() < 250 {
+        m.run_frame();
+    }
+    m.inject_program(0x30000, &code, 0x7_F000);
+    while m.frames() < 448 && m.stopped().is_none() {
+        m.run_frame();
+    }
+    // the mode survives a save state
+    let state = m.save_state().unwrap();
+    let mut m = Amiga::new(config).unwrap();
+    m.load_state(&state).unwrap();
+    m.run_frame();
+    m.run_frame();
+    assert!(m.stopped().is_none(), "{:?}", m.stopped());
+    let (gw, gh) = m.frame_size();
+    let got = m.frame();
+    let (mut bad, mut compared) = (0, 0);
+    for y in 0..h {
+        for x in (0..w).step_by(step) {
+            let (gx, gy) = (x0 + (x / step) as isize, y0 + y as isize);
+            if gx < 0 || gy < 0 || gx >= gw as isize || gy >= gh as isize {
+                continue;
+            }
+            let p = got[gy as usize * gw + gx as usize];
+            let at = (y * w + x) * 3;
+            let g = [(p >> 16) as u8, (p >> 8) as u8, p as u8];
+            compared += 1;
+            if (0..3).any(|c| g[c].abs_diff(want[at + c]) > 6) {
+                bad += 1;
+            }
+        }
+    }
+    assert!(compared > 80_000, "{probe}: {compared} pixels compared");
+    assert_eq!(bad, edge, "{probe}: pixels that differ");
+}
+
+#[test]
+fn programmable_modes_show_the_references_pixels() {
+    compare_programmed("p90_prod_hires", 2, 8, 15, 0);
+    compare_programmed("p91_prod_shres", 1, 16, 15, 0);
+    compare_programmed("p92_dblpal_hires", 2, 0, 15, 0);
+    // the reference cuts the first line and the last two columns of its window
+    compare_programmed("p93_super72_hires", 1, 66, -21, 870);
+    // and here two lines at the top and the last one
+    compare_programmed("p94_prod_lace", 2, 8, -57, 960);
+}
+
 // Fact V17 (hires with DDFSTRT $38) is closed by V18: the fetch count follows the span DDFSTOP - DDFSTRT rounded up to whole blocks (`p40_h38*`, `p61_h40`).
 
 /// The Kickstart 2.04 insert-disk screen after 500 frames (`KS204` = the 2.04 image; `target/amiga/k2.ppm` from `capture_amiga_puae.py A500

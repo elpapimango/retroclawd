@@ -444,7 +444,11 @@ fn create_machine(
 /// super-hires or an interlaced frame is doubled in the other direction too and keeps that shape.
 fn shown_frame(m: &Amiga) -> (u32, u32, Vec<u8>) {
     let (w, h) = m.frame_size();
-    let (sx, sy) = shape_scale(w, h);
+    let (sx, sy) = if m.programmable_mode() {
+        programmed_scale(w, h)
+    } else {
+        shape_scale(w, h)
+    };
     let frame = m.frame();
     let mut rgb = Vec::with_capacity(w * sx * h * sy * 3);
     for line in frame.chunks(w) {
@@ -459,6 +463,18 @@ fn shown_frame(m: &Amiga) -> (u32, u32, Vec<u8>) {
         }
     }
     ((w * sx) as u32, (h * sy) as u32, rgb)
+}
+
+/// How often the columns and lines of a programmable screen mode are repeated to come nearest the shape of the plain canvas: a monitor
+/// shows every mode on the same screen, whatever its number of lines.
+fn programmed_scale(w: usize, h: usize) -> (usize, usize) {
+    let want = (CANVAS_W as f64 / CANVAS_H as f64).ln();
+    let off =
+        |(sx, sy): (usize, usize)| (((w * sx) as f64 / (h * sy).max(1) as f64).ln() - want).abs();
+    [(1, 1), (2, 1), (1, 2), (3, 1), (4, 1)]
+        .into_iter()
+        .min_by(|a, b| off(*a).total_cmp(&off(*b)))
+        .unwrap_or((1, 1))
 }
 
 /// How often a `w` x `h` frame's columns and lines are repeated (`CANVAS_W` x `CANVAS_H` is the plain canvas; NTSC's is shorter).
@@ -565,7 +581,9 @@ fn handle_machine_command(
             },
         )),
         MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
-        MachineCommand::StepDisc { .. } => Err("this machine has no list of discs to change".to_string()),
+        MachineCommand::StepDisc { .. } => {
+            Err("this machine has no list of discs to change".to_string())
+        }
         MachineCommand::GetFrameRate => {
             let (hz, clocks) = m.clock_and_frame();
             Ok(MachineResponse::FrameRate(hz, clocks))
@@ -1278,6 +1296,9 @@ mod tests {
 
     #[test]
     fn a_super_hires_or_interlaced_frame_keeps_the_canvas_shape() {
+        assert_eq!(programmed_scale(736, 496), (2, 1), "640x480 super-hires");
+        assert_eq!(programmed_scale(368, 496), (3, 1), "the same in hires");
+        assert_eq!(programmed_scale(928, 315), (1, 1), "800x300");
         assert_eq!(shape_scale(720, 287), (1, 1));
         assert_eq!(shape_scale(1440, 287), (1, 2));
         assert_eq!(shape_scale(720, 574), (2, 1));
