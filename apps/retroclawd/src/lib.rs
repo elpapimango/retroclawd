@@ -1370,12 +1370,15 @@ fn resolve_auto_run_profile(
         })?;
 
     let extension = media_extension(media_path);
-    if resolved.machine_id == "commodore-vic20" {
+    if matches!(
+        resolved.machine_id.as_str(),
+        "commodore-vic20" | "commodore-pet" | "commodore-cbm-8032"
+    ) {
         return match extension.as_str() {
             "prg" => Ok(Some(gui::AutoRunProfile::Vic20Run)),
             ext if is_p00_extension(ext) => Ok(Some(gui::AutoRunProfile::Vic20Run)),
             _ => Err(format!(
-                "--run on the vic20 starts a .prg/.p00 program; {media_path} (.{extension}) needs a typed LOAD (a disk also needs --true-drive)"
+                "--run on this machine starts a .prg/.p00 program; {media_path} (.{extension}) needs a typed LOAD (a VIC-20 disk also needs --true-drive)"
             )),
         };
     }
@@ -4394,6 +4397,12 @@ mod tests {
                 vec![Program, RomSet, Tape, Disk, Cartridge],
             ),
             ("commodore-vic20", vec![Program, Tape, Disk, Cartridge]),
+            ("commodore-pet", vec![Program, Tape, Disk]),
+            ("commodore-cbm-8032", vec![Program, Tape, Disk]),
+            ("colecovision", vec![Cartridge]),
+            ("msx", vec![Tape]),
+            ("nintendo-game-boy", vec![Cartridge]),
+            ("nintendo-game-boy-color", vec![Cartridge]),
             ("amstrad-cpc464", vec![Tape, Snapshot, Program]),
             ("amstrad-cpc6128", vec![Tape, Disk, Snapshot, Program]),
             ("amstrad-gx4000", vec![Snapshot, Cartridge, Program]),

@@ -1,0 +1,7 @@
+# Which firmware satisfies which machine option (see machines/sinclair/firmware.toml for the format).
+
+[[rom]]
+machines = ["msx"]
+option = "rom_bios"
+label = "MSX1 BIOS and BASIC, 32 KB (MSX.ROM)"
+sha1 = ["409e82adac40f6bdd18eb6c84e8b2fbdc7fb5498"]

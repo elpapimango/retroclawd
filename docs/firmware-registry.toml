@@ -1282,6 +1282,262 @@ machines = ["commodore-c64", "commodore-c128"]
 size = 32768
 
 [[file]]
+family = "commodore"
+option = "rom_basic"
+label = "PET BASIC 1 (901439-09, -05, -02, -06)"
+region = "model=2001"
+role = "preferred"
+name = "basic-1.901439-09-05-02-06.bin"
+md5 = "f328e785835907006604423222db7bbf"
+sha1 = "3be9cd41b646fefa00d80f1c3433a06146e97c59"
+sha256 = "629b630f695d004b788aa23bcfa4acb84d405d4b22d136c7cf93571dd89ee4a1"
+crc32 = "aff78300"
+status = "tested"
+retrobios = ""
+machines = ["commodore-pet"]
+size = 8192
+
+[[file]]
+family = "commodore"
+option = "rom_editor"
+label = "PET BASIC 1 editor (901439-03)"
+region = "model=2001"
+role = "preferred"
+name = "edit-1-n.901439-03.bin"
+md5 = "ef9bd0e62dfc47eb463fef20d0344826"
+sha1 = "f02f5fb492ba93dbbd390f24c10f7a832dec432a"
+sha256 = "86dc50795651de9f99c886ea61bd412f5372fa4940eec7b550a9fa2d2dfffc13"
+crc32 = "9e1c5cea"
+status = "tested"
+retrobios = ""
+machines = ["commodore-pet"]
+size = 2048
+
+[[file]]
+family = "commodore"
+option = "rom_kernal"
+label = "PET BASIC 1 KERNAL (901439-04, -07)"
+region = "model=2001"
+role = "preferred"
+name = "kernal-1.901439-04-07.bin"
+md5 = "61b7e2fd04d63b0702951ba40899cd72"
+sha1 = "32dc08828e88c74d6433156e64d402b564556308"
+sha256 = "397b8ca539372d6e731ebd426077976c00e714cd140dc00e66b6af7e0fc0b3de"
+crc32 = "f0186492"
+status = "tested"
+retrobios = ""
+machines = ["commodore-pet"]
+size = 4096
+
+[[file]]
+family = "commodore"
+option = "rom_characters"
+label = "PET 2001 character ROM (901447-08)"
+region = "model=2001"
+role = "preferred"
+name = "characters-1.901447-08.bin"
+md5 = "29a82eb54e73ebc5673c718c489b174b"
+sha1 = "3e067cc621e4beafca2b90cb8f6dba975df2855b"
+sha256 = "697390d9cd7da9e77d71935b0bf71d1181f624e0be802cbfb472803861443340"
+crc32 = "54f32f45"
+status = "tested"
+retrobios = ""
+machines = ["commodore-pet"]
+size = 2048
+
+[[file]]
+family = "commodore"
+option = "rom_basic"
+label = "PET BASIC 2 (901465-01, -02)"
+region = "model=3032"
+role = "preferred"
+name = "basic-2.901465-01-02.bin"
+md5 = "b69739387bebe999227ae0cf25aa1e91"
+sha1 = "9322a9f0354b9049847d98d3a045fbec860a6264"
+sha256 = "5b426b5c50350e5d50c4308a81288bb34f310d7384bcc43c66a0e18716a4cdbe"
+crc32 = "cf35e68b"
+status = "tested"
+retrobios = ""
+machines = ["commodore-pet"]
+size = 8192
+
+[[file]]
+family = "commodore"
+option = "rom_editor"
+label = "PET BASIC 2 editor, graphics keyboard (901447-24)"
+region = "model=3032"
+role = "preferred"
+name = "edit-2-n.901447-24.bin"
+md5 = "cb8e8404c0b28eda10469792dfd1dbc2"
+sha1 = "5e5502ce32f5a7e387d65efe058916282041e54b"
+sha256 = "5338b1dffebd695f6110c9995e16f7536bb63a909c2a0062b4789de46904ade9"
+crc32 = "e459ab32"
+status = "tested"
+retrobios = ""
+machines = ["commodore-pet"]
+size = 2048
+
+[[file]]
+family = "commodore"
+option = "rom_kernal"
+label = "PET BASIC 2 KERNAL (901465-03)"
+region = "model=3032"
+role = "preferred"
+name = "kernal-2.901465-03.bin"
+md5 = "51a38bfef8f9e72cb64bf7d874b4c8c6"
+sha1 = "38742bdf449f629bcba6276ef24d3daeb7da6e84"
+sha256 = "056d5e84a6e4f2b5b40a4109f49515c2496a4bf99139a9f59abe486ded5cd03d"
+crc32 = "f02238e2"
+status = "tested"
+retrobios = ""
+machines = ["commodore-pet"]
+size = 4096
+
+[[file]]
+family = "commodore"
+option = "rom_characters"
+label = "PET character ROM (901447-10)"
+region = "model=3032"
+role = "preferred"
+name = "characters-2.901447-10.bin"
+md5 = "9880432e633b15998d58884ff34c4e70"
+sha1 = "0157a2d55b7ac4eaeb38475889ebeea52e2593db"
+sha256 = "da3374c21d6ea440cef5f338ce3f524e0a1e40dcb1ef64446c695f92c636f1fa"
+crc32 = "d8408674"
+status = "tested"
+retrobios = ""
+machines = ["commodore-pet"]
+size = 2048
+
+[[file]]
+family = "commodore"
+option = "rom_characters"
+label = "PET character ROM (901447-10)"
+region = "model=4032"
+role = "preferred"
+name = "characters-2.901447-10.bin"
+md5 = "9880432e633b15998d58884ff34c4e70"
+sha1 = "0157a2d55b7ac4eaeb38475889ebeea52e2593db"
+sha256 = "da3374c21d6ea440cef5f338ce3f524e0a1e40dcb1ef64446c695f92c636f1fa"
+crc32 = "d8408674"
+status = "tested"
+retrobios = ""
+machines = ["commodore-pet"]
+size = 2048
+
+[[file]]
+family = "commodore"
+option = "rom_characters"
+label = "PET character ROM (901447-10)"
+region = "any"
+role = "preferred"
+name = "characters-2.901447-10.bin"
+md5 = "9880432e633b15998d58884ff34c4e70"
+sha1 = "0157a2d55b7ac4eaeb38475889ebeea52e2593db"
+sha256 = "da3374c21d6ea440cef5f338ce3f524e0a1e40dcb1ef64446c695f92c636f1fa"
+crc32 = "d8408674"
+status = "tested"
+retrobios = ""
+machines = ["commodore-cbm-8032"]
+size = 2048
+
+[[file]]
+family = "commodore"
+option = "rom_basic"
+label = "PET BASIC 4 (901465-23, -20, -21)"
+region = "model=4032"
+role = "preferred"
+name = "basic-4.901465-23-20-21.bin"
+md5 = "d22d2a1912a0cdbd9e7c8b103541b2c6"
+sha1 = "d70bec479e1e3a0d0908a4897066e9959bbc11c8"
+sha256 = "71bb94523f666fc10a2da1b15790620d07ef0ed9696a37922cbea28d8f468025"
+crc32 = "2a940f0a"
+status = "tested"
+retrobios = ""
+machines = ["commodore-pet"]
+size = 12288
+
+[[file]]
+family = "commodore"
+option = "rom_basic"
+label = "PET BASIC 4 (901465-23, -20, -21)"
+region = "any"
+role = "preferred"
+name = "basic-4.901465-23-20-21.bin"
+md5 = "d22d2a1912a0cdbd9e7c8b103541b2c6"
+sha1 = "d70bec479e1e3a0d0908a4897066e9959bbc11c8"
+sha256 = "71bb94523f666fc10a2da1b15790620d07ef0ed9696a37922cbea28d8f468025"
+crc32 = "2a940f0a"
+status = "tested"
+retrobios = ""
+machines = ["commodore-cbm-8032"]
+size = 12288
+
+[[file]]
+family = "commodore"
+option = "rom_editor"
+label = "PET BASIC 4 editor, 40 columns, graphics keyboard, 60 Hz (901499-01)"
+region = "model=4032"
+role = "preferred"
+name = "edit-4-40-n-60Hz.901499-01.bin"
+md5 = "2e86403fc2ac30e7af05b9e8607bef98"
+sha1 = "8cbf086c1ce4dfb2a2fe24c47476dfb878493dee"
+sha256 = "15e4c2759d2b7cbeb3c228358e188e084c862979df7cbdfbff3e447d257e1945"
+crc32 = "5f85bdf8"
+status = "tested"
+retrobios = ""
+machines = ["commodore-pet"]
+size = 2048
+
+[[file]]
+family = "commodore"
+option = "rom_editor"
+label = "PET BASIC 4 editor, 80 columns, business keyboard, 60 Hz (901474-03)"
+region = "any"
+role = "preferred"
+name = "edit-4-80-b-60Hz.901474-03.bin"
+md5 = "da56995be008c5f7db1094e81e5060aa"
+sha1 = "c605fa343fd77c73cbe1e0e9567e2f014f6e7e30"
+sha256 = "a7fb224049e12387349d7b1873a0cb421cbe3097838eccc414de5ffe39aef2a4"
+crc32 = "5674dd5e"
+status = "tested"
+retrobios = ""
+machines = ["commodore-cbm-8032"]
+size = 2048
+
+[[file]]
+family = "commodore"
+option = "rom_kernal"
+label = "PET BASIC 4 KERNAL (901465-22)"
+region = "model=4032"
+role = "preferred"
+name = "kernal-4.901465-22.bin"
+md5 = "16ec21443ea5431ab63d511061054e6f"
+sha1 = "96a0fa56e0c937da92971d9c99d504e44e898806"
+sha256 = "7cf8678b748bda1ffedee69ea54888feb3f5ec66dca8143375cbdf8c3de4d573"
+crc32 = "cc5298a1"
+status = "tested"
+retrobios = ""
+machines = ["commodore-pet"]
+size = 4096
+
+[[file]]
+family = "commodore"
+option = "rom_kernal"
+label = "PET BASIC 4 KERNAL (901465-22)"
+region = "any"
+role = "preferred"
+name = "kernal-4.901465-22.bin"
+md5 = "16ec21443ea5431ab63d511061054e6f"
+sha1 = "96a0fa56e0c937da92971d9c99d504e44e898806"
+sha256 = "7cf8678b748bda1ffedee69ea54888feb3f5ec66dca8143375cbdf8c3de4d573"
+crc32 = "cc5298a1"
+status = "tested"
+retrobios = ""
+machines = ["commodore-cbm-8032"]
+size = 4096
+
+[[file]]
 family = "atari"
 option = "rom"
 label = "EmuTOS 1.4 192K (English, PAL)"
@@ -2642,6 +2898,38 @@ machines = ["nintendo-snes"]
 size = 8192
 
 [[file]]
+family = "nintendo"
+option = "rom_boot"
+label = "Game Boy start-up ROM (dmg_boot.bin)"
+region = "boot=on"
+role = "preferred"
+name = "dmg_boot.bin"
+md5 = "32fbbd84168d3482956eb3c5051637f5"
+sha1 = "4ed31ec6b0b175bb109c0eb5fd3d193da823339f"
+sha256 = "cf053eccb4ccafff9e67339d4e78e98dce7d1ed59be819d2a1ba2232c6fce1c7"
+crc32 = "59c8598e"
+status = "tested"
+retrobios = ""
+machines = ["nintendo-game-boy"]
+size = 256
+
+[[file]]
+family = "nintendo"
+option = "rom_boot"
+label = "Game Boy Color start-up ROM (cgb_boot.bin)"
+region = "boot=on"
+role = "preferred"
+name = "cgb_boot.bin"
+md5 = "dbfce9db9deaa2567f6a84fde55f9680"
+sha1 = "1293d68bf9643bc4f36954c1e80e38f39864528d"
+sha256 = "b4f2e416a35eef52cba161b159c7c8523a92594facb924b3ede0d722867c50c7"
+crc32 = "41884e46"
+status = "tested"
+retrobios = ""
+machines = ["nintendo-game-boy-color"]
+size = 2304
+
+[[file]]
 family = "sharp"
 option = "rom_ipl"
 label = "X68000 XVI IPL ROM 1.1 (128 KiB)"
@@ -2736,3 +3024,35 @@ status = "tested"
 retrobios = "bios/Sharp/X68000/cgrom.dat"
 machines = ["sharp-x68000", "sharp-x68030"]
 size = 786432
+
+[[file]]
+family = "coleco"
+option = "rom_bios"
+label = "ColecoVision BIOS (coleco.rom)"
+region = "any"
+role = "preferred"
+name = "coleco.rom"
+md5 = "2c66f5911e5b42b8ebe113403548eee7"
+sha1 = "45bedc4cbdeac66c7df59e9e599195c778d86a92"
+sha256 = "990bf1956f10207d8781b619eb74f89b00d921c8d45c95c334c16c8cceca09ad"
+crc32 = "3aa93ef3"
+status = "tested"
+retrobios = ""
+machines = ["colecovision"]
+size = 8192
+
+[[file]]
+family = "msx"
+option = "rom_bios"
+label = "MSX1 BIOS and BASIC, 32 KB (MSX.ROM)"
+region = "any"
+role = "preferred"
+name = "MSX.ROM"
+md5 = "aa95aea2563cd5ec0a0919b44cc17d47"
+sha1 = "409e82adac40f6bdd18eb6c84e8b2fbdc7fb5498"
+sha256 = "999564a371dd2fdf7fbe8d853e82a68d557c27b7d87417639b2fa17704b83f78"
+crc32 = "94ee12f3"
+status = "tested"
+retrobios = ""
+machines = ["msx"]
+size = 32768

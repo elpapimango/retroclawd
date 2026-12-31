@@ -1,3 +1,19 @@
+# STATUS: ColecoVision, MSX, PET and Game Boy (issues 249, 201, 257, 250, branch `claude/new-machines`, 2026-12-31)
+
+Decisions and references: `docs/decisions/new-machines-2026-12.md`. **No game was at hand for any of them**: everything below is our own test programs.
+
+**Passes**
+- Six manifests, 44 of 44. Pictures against the reference: ColecoVision (Gearcoleco) and MSX (blueMSX) 0 pixels differ; PET (VICE) 0 but for the 2001's free-memory
+  line; Game Boy (MAME) 55 and Color 247 of 23040, a sprite rule where ours follows Pan Docs. Game Boy processor: 420 instructions, values and times equal to MAME's.
+- Unit tests, clippy both ways, smoke test (46 older cases unchanged, 8 new), `pipe_check.sh` 49 of 49 (the ZX80 not run, no ROM), speed 884 to 3175 frames a second.
+- retroclawd-tools pull request 34: `rcld` and `rcb` for the PET, MSX and ColecoVision, each template run here and reassembled from its disassembly.
+
+**Open**
+- What only a game shows: bank chips, timing inside a line, copy protection (the "Open" part of each facts file).
+- The PET 2001 cannot use a disk (BASIC 1's own IEEE routines; VICE patches the ROM). No PET tape recording, option ROMs, MSX disk drive or MSX keyboards other than the international one.
+- Game Boy in the tools and MSX `.cas` in `rctape`: issue 372. The Oric (226) waits for a ROM.
+- None of the firmware is on the RomM server, so `--firmware auto` finds none yet. The RetroBIOS column of the new firmware rows was not checked.
+
 # STATUS: 25 open items (branch `claude/go-issues-736735`, 2026-12-31)
 
 **Passes**

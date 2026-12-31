@@ -1,0 +1,18 @@
+[package]
+name = "colecovision"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "The ColecoVision: Z80, TMS9928A, SN76489, 1 KB of RAM, a cartridge and two keypad controllers"
+
+[dependencies]
+sms-vdp = { path = "../../../../../shared/crates/chips/sms-vdp" }
+sn76489 = { path = "../../../../../shared/crates/chips/sn76489" }
+machine-shell = { path = "../../../../../shared/crates/machine-shell" }
+machine = { package = "rc-machine", version = "0.1" }
+z80 = { package = "rc-z80", version = "0.1" }
+serde = { version = "1", features = ["derive"] }
+write-log = { path = "../../../../../shared/crates/write-log", optional = true }
+
+[features]
+debug = ["dep:write-log", "sms-vdp/debug", "machine-shell/debug"]

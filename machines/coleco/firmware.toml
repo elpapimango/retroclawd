@@ -1,0 +1,7 @@
+# Which firmware satisfies which machine option (see machines/sinclair/firmware.toml for the format).
+
+[[rom]]
+machines = ["colecovision"]
+option = "rom_bios"
+label = "ColecoVision BIOS (coleco.rom)"
+sha1 = ["45bedc4cbdeac66c7df59e9e599195c778d86a92"]

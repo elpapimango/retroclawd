@@ -39,6 +39,7 @@ zx-spectrum-adapter = { path = "../../machines/sinclair/crates/adapters/zx-spect
 cpc-adapter = { path = "../../machines/amstrad/crates/adapters/cpc-adapter", optional = true }
 c64-adapter = { path = "../../machines/commodore/crates/adapters/c64-adapter", optional = true }
 c128-adapter = { path = "../../machines/commodore/crates/adapters/c128-adapter", optional = true }
+pet-adapter = { path = "../../machines/commodore/crates/adapters/pet-adapter", optional = true }
 vic20-adapter = { path = "../../machines/commodore/crates/adapters/vic20-adapter", optional = true }
 atari-st-adapter = { path = "../../machines/atari/crates/adapters/atari-st-adapter", optional = true }
 atari-8bit-adapter = { path = "../../machines/atari/crates/adapters/atari-8bit-adapter", optional = true }
@@ -52,6 +53,9 @@ x68000-adapter = { path = "../../machines/sharp/crates/adapters/x68000-adapter",
 amiga-adapter = { path = "../../machines/amiga/crates/adapters/amiga-adapter", optional = true }
 pcengine-adapter = { path = "../../machines/nec/crates/adapters/pcengine-adapter", optional = true }
 nes-adapter = { path = "../../machines/nintendo/crates/adapters/nes-adapter", optional = true }
+gameboy-adapter = { path = "../../machines/nintendo/crates/adapters/gameboy-adapter", optional = true }
+coleco-adapter = { path = "../../machines/coleco/crates/adapters/coleco-adapter", optional = true }
+msx-adapter = { path = "../../machines/msx/crates/adapters/msx-adapter", optional = true }
 snes-adapter = { path = "../../machines/nintendo/crates/adapters/snes-adapter", optional = true }
 
 [target."cfg(unix)".dependencies]
@@ -61,8 +65,8 @@ libc = { version = "0.2", optional = true }
 default = []
 all-machines = ["home", "console", "arcade"]
 # The machines, by kind. A family feature links that family's machines into the program.
-home = ["sinclair", "amstrad", "commodore", "atari", "amiga", "sharp"]
-console = ["sega", "snk", "nec", "nintendo", "atari-consoles"]
+home = ["sinclair", "amstrad", "commodore", "atari", "amiga", "sharp", "msx"]
+console = ["sega", "snk", "nec", "nintendo", "coleco", "atari-consoles"]
 arcade = ["snk", "arcade-boards"]
 # The single-kind programs: rcda (arcade), rcdc (console), rcdh (home). Each has machines of its
 # kind only, whatever other machine features are on (crates/host/src/adapters.rs); `--no-default-features`
@@ -72,7 +76,7 @@ variant-console = ["console"]
 variant-home = ["home"]
 sinclair = ["dep:zx81-adapter", "dep:zx-spectrum-adapter"]
 amstrad = ["dep:cpc-adapter"]
-commodore = ["dep:c64-adapter", "dep:c128-adapter", "dep:vic20-adapter"]
+commodore = ["dep:c64-adapter", "dep:c128-adapter", "dep:vic20-adapter", "dep:pet-adapter"]
 atari = ["dep:atari-st-adapter", "dep:atari-8bit-adapter"]
 # The 5200 shares the computers' crates; the console-only program links it without them.
 atari-consoles = ["dep:atari-8bit-adapter", "dep:atari-console-adapter"]
@@ -80,14 +84,17 @@ snk = ["dep:neogeo-adapter"]
 arcade-boards = ["dep:arcade-adapter", "dep:arcade-set"]
 sega = ["dep:sega-adapter", "dep:sms-adapter"]
 nec = ["dep:pcengine-adapter"]
-nintendo = ["dep:nes-adapter", "dep:snes-adapter"]
+nintendo = ["dep:nes-adapter", "dep:snes-adapter", "dep:gameboy-adapter"]
+coleco = ["dep:coleco-adapter"]
+msx = ["dep:msx-adapter"]
 amiga = ["dep:amiga-adapter"]
 sharp = ["dep:x68000-adapter"]
 # Everything for developing: the debuggers and every trace/diagnostic hook in the program and the machines.
 debug = [
     "debug-ui", "debug-gdb", "debug-pipe", "debug-log", "machine/debug", "adapter-api/debug",
-    "zx81-adapter?/debug", "c64-adapter?/debug", "c128-adapter?/debug", "vic20-adapter?/debug", "atari-8bit-adapter?/debug", "atari-console-adapter?/debug", "zx-spectrum-adapter?/debug", "cpc-adapter?/debug",
+    "zx81-adapter?/debug", "c64-adapter?/debug", "c128-adapter?/debug", "vic20-adapter?/debug", "pet-adapter?/debug", "atari-8bit-adapter?/debug", "atari-console-adapter?/debug", "zx-spectrum-adapter?/debug", "cpc-adapter?/debug",
     "atari-st-adapter?/debug", "sega-adapter?/debug", "sms-adapter?/debug", "neogeo-adapter?/debug", "arcade-adapter?/debug", "pcengine-adapter?/debug", "amiga-adapter?/debug", "x68000-adapter?/debug", "nes-adapter?/debug", "snes-adapter?/debug",
+    "gameboy-adapter?/debug", "coleco-adapter?/debug", "msx-adapter?/debug",
 ]
 debug-ui = ["dep:tiny_http", "dep:pok"]
 debug-gdb = []

@@ -79,6 +79,16 @@ const UNSET: &[(&str, &str, &str)] = &[
     ("commodore-c128", "vic_accuracy", "as execution_mode says"),
     ("commodore-c64", "execution_mode", "accurate"),
     ("commodore-c64", "vic_accuracy", "as execution_mode says"),
+    (
+        "nintendo-game-boy",
+        "sram",
+        "a file in saves/ per cartridge",
+    ),
+    (
+        "nintendo-game-boy-color",
+        "sram",
+        "a file in saves/ per cartridge",
+    ),
     ("nintendo-nes", "sram", "a file in saves/ per cartridge"),
     ("nintendo-snes", "sram", "a file in saves/ per cartridge"),
     ("sega-32x", "sram_file", "a file in saves/ per cartridge"),

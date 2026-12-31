@@ -1,0 +1,22 @@
+[package]
+name = "gameboy-adapter"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "gameboy_adapter_impl"
+
+[dependencies]
+build-info = { path = "../../../../../shared/crates/build-info" }
+adapter-api = { path = "../../../../../shared/crates/adapter-api" }
+machine-shell = { path = "../../../../../shared/crates/machine-shell" }
+sm83 = { path = "../../../../../shared/crates/core/sm83" }
+gameboy = { path = "../../machines/gameboy" }
+write-log = { path = "../../../../../shared/crates/write-log", optional = true }
+
+[build-dependencies]
+build-info = { path = "../../../../../shared/crates/build-info" }
+
+[features]
+debug = ["adapter-api/debug", "machine-shell/debug", "gameboy/debug", "dep:write-log"]

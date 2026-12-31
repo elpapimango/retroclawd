@@ -1,0 +1,9 @@
+[package]
+name = "konami-scc"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Konami's SCC (K051649) wave sound chip, as in its MSX cartridges"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }

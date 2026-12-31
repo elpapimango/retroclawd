@@ -136,6 +136,11 @@ impl Vdp {
         &self.vram
     }
 
+    /// Writes video memory for a debugger, without moving the address register.
+    pub fn poke_vram(&mut self, address: usize, value: u8) {
+        self.vram[address & 0x3FFF] = value;
+    }
+
     pub fn cram(&self) -> &[u16; 32] {
         &self.cram
     }

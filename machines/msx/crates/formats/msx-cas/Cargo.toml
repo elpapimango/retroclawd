@@ -1,0 +1,8 @@
+[package]
+name = "msx-cas"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "MSX tape images (.cas): the blocks, and the sound the machine's BIOS reads"
+
+[dependencies]

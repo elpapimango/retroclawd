@@ -1,0 +1,161 @@
+machine = "commodore-pet"
+# The goldens are our own pictures (never committed; `rctools/scripts/pin_goldens.py` makes and pins them): the references paint with other
+# palettes, so the pictures were compared once with `rctools/scripts/compare_shapes.py`, which pairs the colours. What it found is said below.
+# Compared with VICE: all 256 characters of both sets on every model. No pixel differs, but for the 2001's count of free memory
+# (VICE's has 8 KB). Media: scenarios/pet/build.sh.
+
+[reference]
+emulator = "VICE xpet"
+version = "3.10 GTK3 Win64"
+command = "rctools/scripts/capture_vice_screen.py xpet 20000000 OUT.png --keybuf TEXT -- -model MODEL"
+
+[files]
+rom-basic = "commodore/roms/pet/basic-4.901465-23-20-21.bin"
+rom-editor = "commodore/roms/pet/edit-4-40-n-60Hz.901499-01.bin"
+rom-kernal = "commodore/roms/pet/kernal-4.901465-22.bin"
+rom-characters = "commodore/roms/pet/characters-2.901447-10.bin"
+
+[[scenario]]
+id = "S1"
+kind = "screen"
+frames = 300
+golden = "pet/4032-S1.png"
+golden_sha256 = "5292c83267507ca924e28c019d951a1b2aed6dcb6f6b825eaebbb3ac495217d1"
+compare = { mode = "exact" }
+
+[[scenario]]
+id = "S2-characters"
+kind = "screen"
+frames = 900
+args = ["--type-after", "150", "--type", "for i=0to255:poke33168+i,i:next\n"]
+golden = "pet/4032-S2.png"
+golden_sha256 = "b7214fc973d315d2b3c8ce7555d7e0f0f280b3dffeda0e7ebef38d88353c2d88"
+compare = { mode = "exact" }
+
+[[scenario]]
+id = "S3-tape"
+kind = "screen"
+frames = 2600
+args = ["--type-after", "150", "--type", "load\n"]
+files = { tape = "commodore/software/scenarios/pet-hello.tap" }
+golden = "pet/4032-S3-tape.png"
+golden_sha256 = "1b2de3130a7d5134d7d59dc9f64670a3903beac6dc4c3053ca6dde021dd8a4d8"
+compare = { mode = "exact" }
+
+[[scenario]]
+id = "S3-disk"
+kind = "screen"
+frames = 1500
+args = ["--type-after", "150", "--type", "load\"$\",8\nlist\n", "--type-delay", "200"]
+files = { disk = "commodore/software/scenarios/pet-hello.d64" }
+golden = "pet/4032-S3-disk.png"
+golden_sha256 = "6154cfe5fc4a0490bab796385f4a3f5bcb369e1306b7f5a90eec34be142aa5ca"
+compare = { mode = "exact" }
+
+[[scenario]]
+id = "S5"
+kind = "state"
+frames = 300
+more_frames = 120
+
+# The user port's shift register as sound: 613.0 Hz in VICE too.
+[[scenario]]
+id = "S4"
+kind = "audio"
+frames = 840
+args = ["--type-after", "200", "--type", "poke59467,16:poke59466,15:poke59464,100\n"]
+audio = { from_s = 11.0, to_s = 13.0, tone_hz = 613.0, tone_tolerance_pct = 0.5, min_amplitude = 0.01 }
+
+[[scenario]]
+id = "S6"
+kind = "timing"
+frames = 1000
+cycles_per_frame = 16640
+cycles_tolerance = 20
+
+[[scenario]]
+id = "3032-S1"
+kind = "screen"
+frames = 300
+args = ["--model", "3032"]
+files = { rom-basic = "commodore/roms/pet/basic-2.901465-01-02.bin", rom-editor = "commodore/roms/pet/edit-2-n.901447-24.bin", rom-kernal = "commodore/roms/pet/kernal-2.901465-03.bin", rom-characters = "commodore/roms/pet/characters-2.901447-10.bin" }
+golden = "pet/3032-S1.png"
+golden_sha256 = "84bfac96398e1a8c801bbf6a10a8e734ad5f6b3c638e39b626d5e526c5a40698"
+compare = { mode = "exact" }
+
+[[scenario]]
+id = "3032-S2-characters"
+kind = "screen"
+frames = 900
+args = ["--model", "3032", "--type-after", "150", "--type", "for i=0to255:poke33168+i,i:next\n"]
+files = { rom-basic = "commodore/roms/pet/basic-2.901465-01-02.bin", rom-editor = "commodore/roms/pet/edit-2-n.901447-24.bin", rom-kernal = "commodore/roms/pet/kernal-2.901465-03.bin", rom-characters = "commodore/roms/pet/characters-2.901447-10.bin" }
+golden = "pet/3032-S2.png"
+golden_sha256 = "4b11d310c40e2565c4a19ea56a44b9cd46cf253a01b70f70c53439aaf574820c"
+compare = { mode = "exact" }
+
+[[scenario]]
+id = "3032-S3-tape"
+kind = "screen"
+frames = 2600
+args = ["--model", "3032", "--type-after", "150", "--type", "load\n"]
+files = { rom-basic = "commodore/roms/pet/basic-2.901465-01-02.bin", rom-editor = "commodore/roms/pet/edit-2-n.901447-24.bin", rom-kernal = "commodore/roms/pet/kernal-2.901465-03.bin", rom-characters = "commodore/roms/pet/characters-2.901447-10.bin", tape = "commodore/software/scenarios/pet-hello.tap" }
+golden = "pet/3032-S3-tape.png"
+golden_sha256 = "5d28a40571e4c644ff32d0ea302742296d3136d7231974e64a14c50da67bf727"
+compare = { mode = "exact" }
+
+[[scenario]]
+id = "3032-S3-disk"
+kind = "screen"
+frames = 1500
+args = ["--model", "3032", "--type-after", "150", "--type", "load\"$\",8\nlist\n", "--type-delay", "200"]
+files = { rom-basic = "commodore/roms/pet/basic-2.901465-01-02.bin", rom-editor = "commodore/roms/pet/edit-2-n.901447-24.bin", rom-kernal = "commodore/roms/pet/kernal-2.901465-03.bin", rom-characters = "commodore/roms/pet/characters-2.901447-10.bin", disk = "commodore/software/scenarios/pet-hello.d64" }
+golden = "pet/3032-S3-disk.png"
+golden_sha256 = "63c6b4d1ae3751994f9effba02c2601ad4be073d6f483a157bc98d72980df515"
+compare = { mode = "exact" }
+
+[[scenario]]
+id = "3032-S5"
+kind = "state"
+frames = 300
+args = ["--model", "3032"]
+files = { rom-basic = "commodore/roms/pet/basic-2.901465-01-02.bin", rom-editor = "commodore/roms/pet/edit-2-n.901447-24.bin", rom-kernal = "commodore/roms/pet/kernal-2.901465-03.bin", rom-characters = "commodore/roms/pet/characters-2.901447-10.bin" }
+more_frames = 120
+
+# The 2001's KERNAL cannot load from the disk drive: its IEEE-488 routines are faulty, and VICE patches the ROM to load at all.
+[[scenario]]
+id = "2001-S1"
+kind = "screen"
+frames = 300
+args = ["--model", "2001"]
+files = { rom-basic = "commodore/roms/pet/basic-1.901439-09-05-02-06.bin", rom-editor = "commodore/roms/pet/edit-1-n.901439-03.bin", rom-kernal = "commodore/roms/pet/kernal-1.901439-04-07.bin", rom-characters = "commodore/roms/pet/characters-1.901447-08.bin" }
+golden = "pet/2001-S1.png"
+golden_sha256 = "3fbd2185ae437893e8385604eacec5a053a39854896926dc506b46a77eaa3982"
+compare = { mode = "exact" }
+
+[[scenario]]
+id = "2001-S2-characters"
+kind = "screen"
+frames = 900
+args = ["--model", "2001", "--type-after", "150", "--type", "for i=0to255:poke33168+i,i:next\n"]
+files = { rom-basic = "commodore/roms/pet/basic-1.901439-09-05-02-06.bin", rom-editor = "commodore/roms/pet/edit-1-n.901439-03.bin", rom-kernal = "commodore/roms/pet/kernal-1.901439-04-07.bin", rom-characters = "commodore/roms/pet/characters-1.901447-08.bin" }
+golden = "pet/2001-S2.png"
+golden_sha256 = "dfeb075efbc0dff0ccdcfba02f87a960ced8960e79580d7697ee80999a11b99e"
+compare = { mode = "exact" }
+
+[[scenario]]
+id = "2001-S3-tape"
+kind = "screen"
+frames = 2600
+args = ["--model", "2001", "--type-after", "150", "--type", "load\n"]
+files = { rom-basic = "commodore/roms/pet/basic-1.901439-09-05-02-06.bin", rom-editor = "commodore/roms/pet/edit-1-n.901439-03.bin", rom-kernal = "commodore/roms/pet/kernal-1.901439-04-07.bin", rom-characters = "commodore/roms/pet/characters-1.901447-08.bin", tape = "commodore/software/scenarios/pet-hello.tap" }
+golden = "pet/2001-S3-tape.png"
+golden_sha256 = "5bb4f29fa427bbfdba2020776c9ea63ff5902a8818acb884acc4bb652a86848c"
+compare = { mode = "exact" }
+
+[[scenario]]
+id = "2001-S5"
+kind = "state"
+frames = 300
+args = ["--model", "2001"]
+files = { rom-basic = "commodore/roms/pet/basic-1.901439-09-05-02-06.bin", rom-editor = "commodore/roms/pet/edit-1-n.901439-03.bin", rom-kernal = "commodore/roms/pet/kernal-1.901439-04-07.bin", rom-characters = "commodore/roms/pet/characters-1.901447-08.bin" }
+more_frames = 120

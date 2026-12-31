@@ -1,0 +1,64 @@
+machine = "nintendo-game-boy"
+args = ["--sram", "none"]
+# The goldens are our own pictures (never committed; `rctools/scripts/pin_goldens.py` makes and pins them): the references paint with other
+# palettes, so the pictures were compared once with `rctools/scripts/compare_shapes.py`, which pairs the colours. What it found is said below.
+# No game was at hand: the cartridges are our own (scenarios/gb/build.sh).
+
+[reference]
+emulator = "MAME"
+version = "0.289, drivers gameboy and gbcolor"
+command = "mame gameboy -cart picture.gb -str 14 -snapsize 160x144"
+
+[[scenario]]
+id = "S1-boot"
+kind = "screen"
+frames = 200
+args = ["--boot", "on"]
+files = { rom = "nintendo/software/scenarios/picture.gb", rom-boot = "nintendo/roms/dmg_boot.bin" }
+golden = "gb/S1-boot.png"
+golden_sha256 = "27d46b0fd55473a1a2814315f6d5636e58c880dd1a3894e93208418ccb44dc48"
+compare = { mode = "exact" }
+
+# 420 instructions with 256 pairs of operands each, their results summed up, and their times: every byte equals MAME.
+[[scenario]]
+id = "S7-cpu"
+kind = "memory"
+frames = 4700
+files = { rom = "nintendo/software/scenarios/cpu.gb" }
+start = 51200 # $C800
+len = 1260
+golden = "gb/S7-cpu.bin"
+golden_sha256 = "ad72f8a8ddb40d48aa8f3fa7d4c0f320302a9c9b53e52d83e26901998b761274"
+
+# Layers, scrolling by the line interrupt, sprites: 55 of 23040 pixels differ from MAME (docs/gameboy-facts.md).
+[[scenario]]
+id = "S3-picture"
+kind = "screen"
+frames = 500
+files = { rom = "nintendo/software/scenarios/picture.gb" }
+golden = "gb/S3-picture.png"
+golden_sha256 = "c5852dbeb97b334538570d16b80765c15817208522025b5b8dbbcabdcfa265fd"
+compare = { mode = "exact" }
+
+# The loudest of the three sounds: 524.4 Hz in both; the others 170.7 and 85.7 Hz in both.
+[[scenario]]
+id = "S4-picture"
+kind = "audio"
+frames = 700
+files = { rom = "nintendo/software/scenarios/picture.gb" }
+audio = { from_s = 8.0, to_s = 10.0, tone_hz = 524.4, tone_tolerance_pct = 0.5, min_amplitude = 0.01 }
+
+[[scenario]]
+id = "S5-picture"
+kind = "state"
+frames = 200
+files = { rom = "nintendo/software/scenarios/picture.gb" }
+more_frames = 120
+
+[[scenario]]
+id = "S6"
+kind = "timing"
+frames = 1000
+files = { rom = "nintendo/software/scenarios/picture.gb" }
+cycles_per_frame = 70224
+cycles_tolerance = 24

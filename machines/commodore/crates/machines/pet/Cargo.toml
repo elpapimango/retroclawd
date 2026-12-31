@@ -1,0 +1,22 @@
+[package]
+name = "pet"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "The Commodore PET and CBM: 2001, 3032, 4032, 8032"
+
+[dependencies]
+machine-shell = { path = "../../../../../shared/crates/machine-shell" }
+pia-6520 = { path = "../../../../../shared/crates/chips/pia-6520" }
+via6522 = { path = "../../chips/via-6522" }
+virtual-drive = { path = "../virtual-drive" }
+machine = { package = "rc-machine", version = "0.1" }
+mos6502 = { package = "rc-mos6502", version = "0.1" }
+c64-tape = { package = "rc-c64-tape", version = "0.1" }
+d64 = { package = "rc-d64", version = "0.1" }
+serde = { version = "1", features = ["derive"] }
+crc32fast = "1"
+write-log = { path = "../../../../../shared/crates/write-log", optional = true }
+
+[features]
+debug = ["dep:write-log", "machine-shell/debug"]

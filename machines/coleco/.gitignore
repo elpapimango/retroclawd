@@ -1,0 +1,4 @@
+# ROMs and software are copyrighted and never committed.
+/roms/
+/software/
+__pycache__/

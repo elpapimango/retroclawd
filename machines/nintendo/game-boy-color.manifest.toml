@@ -1,0 +1,45 @@
+machine = "nintendo-game-boy-color"
+args = ["--sram", "none"]
+# The goldens are our own pictures (never committed; `rctools/scripts/pin_goldens.py` makes and pins them): the references paint with other
+# palettes, so the pictures were compared once with `rctools/scripts/compare_shapes.py`, which pairs the colours. What it found is said below.
+# No game was at hand: the cartridges are our own (scenarios/gb/build.sh).
+
+[reference]
+emulator = "MAME"
+version = "0.289, drivers gameboy and gbcolor"
+command = "mame gameboy -cart picture.gb -str 14 -snapsize 160x144"
+
+[[scenario]]
+id = "S1-boot"
+kind = "screen"
+frames = 80
+args = ["--boot", "on"]
+files = { rom = "nintendo/software/scenarios/picture.gbc", rom-boot = "nintendo/roms/cgb_boot.bin" }
+golden = "gb/S1-boot-color.png"
+golden_sha256 = "af0f16ccbd664bcd91a8236fb747a3d6d7fd8c06229f85e01d6d879ed8d67234"
+compare = { mode = "exact" }
+
+# As on the Game Boy, with palettes, both banks and priorities: 247 of 23040 pixels differ from MAME (docs/gameboy-facts.md).
+[[scenario]]
+id = "S3-picture"
+kind = "screen"
+frames = 500
+files = { rom = "nintendo/software/scenarios/picture.gbc" }
+golden = "gb/S3-picture-color.png"
+golden_sha256 = "cf6a3d0b8cb7dceb1a9ec56f08f7c2f770a1883dc5c59e3e45ce3006a4804276"
+compare = { mode = "exact" }
+
+[[scenario]]
+id = "S5-picture"
+kind = "state"
+frames = 200
+files = { rom = "nintendo/software/scenarios/picture.gbc" }
+more_frames = 120
+
+[[scenario]]
+id = "S6"
+kind = "timing"
+frames = 1000
+files = { rom = "nintendo/software/scenarios/picture.gbc" }
+cycles_per_frame = 70224
+cycles_tolerance = 24

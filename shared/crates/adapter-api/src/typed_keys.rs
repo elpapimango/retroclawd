@@ -22,7 +22,7 @@ pub struct Typed<K> {
     pub stroke: Stroke<K>,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct TypedKeys<K> {
     keys: BTreeMap<String, (char, Typed<K>)>,
     down: HashMap<String, Typed<K>>,
@@ -52,6 +52,22 @@ impl<K: Copy + PartialEq> TypedKeys<K> {
             physical: HashSet::new(),
             holders: Vec::new(),
         }
+    }
+
+    /// For a keyboard whose only modifier is Shift: each character with its key and whether Shift is held.
+    #[must_use]
+    pub fn with_shift(typed: impl IntoIterator<Item = (char, K, bool)>, shift: K) -> Self {
+        let strokes = typed.into_iter().map(|(c, key, shifted)| {
+            let modifiers = if shifted { vec![shift] } else { Vec::new() };
+            (
+                c,
+                Typed {
+                    dead: None,
+                    stroke: Stroke { modifiers, key },
+                },
+            )
+        });
+        Self::new(strokes.collect(), vec![("Shift", shift)])
     }
 
     /// The keys with the character each types: the answer to `GetKeyNames`.
