@@ -103,7 +103,8 @@ pub enum C128Key {
 }
 
 impl C128Key {
-    pub(crate) fn position(self) -> (u8, u8) {
+    /// Column and row in the matrix; column 11: not in it.
+    pub fn position(self) -> (u8, u8) {
         use C128Key::*;
         match self {
             InstDel => (0, 0),

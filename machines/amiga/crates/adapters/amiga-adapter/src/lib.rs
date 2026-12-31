@@ -4,6 +4,7 @@
 //! Four machines: the Amiga 500, 500 Plus and 1200 with floppies, keyboard and joysticks, and the CD32 console (`cd32.rs`).
 
 mod cd32;
+mod system_keymaps;
 
 use std::sync::{Mutex, OnceLock};
 
@@ -84,6 +85,8 @@ struct InstanceRecord {
     joy: [u8; 2],
     /// The file the serial port's output goes to (option `serial_out`).
     serial_out: Option<std::path::PathBuf>,
+    /// The characters the system's keymap types (option `system_keymap`; the CD32 has no keyboard).
+    typed: Option<adapter_api::typed_keys::TypedKeys<u8>>,
     /// The CD32's save memory file, written when the machine goes.
     backup: Option<cd32::Backup>,
     paused: bool,
@@ -225,6 +228,18 @@ fn profile_for(kind: Kind) -> MachineProfile {
                 None,
                 false,
                 "A file the serial port's output is appended to (nothing is connected otherwise)",
+            ),
+            option(
+                "system_keymap",
+                MachineOptionKind::Enum {
+                    choices: std::iter::once("usa")
+                        .chain(system_keymaps::NATIONAL.map(|(name, _)| name))
+                        .map(String::from)
+                        .collect(),
+                },
+                Some(DebugValue::Text("usa".to_string())),
+                false,
+                "The keymap the system uses, by the name of its file in devs:keymaps, so that typed characters press the keys that make them. Kickstart starts with usa; name the one your Workbench disk loads with SetMap (s Sweden and Finland, d Germany, dk Denmark, n Norway, f France, e Spain, i Italy, is Iceland, ch1 and ch2 Switzerland, cdn Canada, gb Britain)",
             ),
         ],
         key_names: key_names(),
@@ -408,6 +423,15 @@ fn create_machine(
     let serial_out = serial_out_path(&req.options);
     let region = cfg.region;
     let kind = Kind::from_id(&req.machine_id).unwrap_or(Kind::A500);
+    let typed = if kind == Kind::Cd32 {
+        None
+    } else {
+        let name = req.options.iter().find_map(|o| match &o.value {
+            DebugValue::Text(t) if o.key == "system_keymap" => Some(t.as_str()),
+            _ => None,
+        });
+        Some(system_keymaps::keyboard(name.unwrap_or("usa"))?)
+    };
     let mut machine = if hashed {
         Amiga::new(cfg)?
     } else {
@@ -429,6 +453,7 @@ fn create_machine(
             machine,
             joy: [0; 2],
             serial_out,
+            typed,
             backup,
             paused: false,
             breakpoints: Vec::new(),
@@ -580,7 +605,11 @@ fn handle_machine_command(
                 60
             },
         )),
-        MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
+        MachineCommand::GetKeyNames => record
+            .typed
+            .as_ref()
+            .map(|t| MachineResponse::KeyNames(t.key_names()))
+            .ok_or_else(|| "the CD32 has no keyboard".to_string()),
         MachineCommand::StepDisc { .. } => {
             Err("this machine has no list of discs to change".to_string())
         }
@@ -658,6 +687,10 @@ fn handle_machine_command(
                     record.joy[p] & !bit
                 };
                 m.joystick(port, amiga::JoyBits(record.joy[p]));
+                Ok(MachineResponse::Ack)
+            } else if let Some(typed) = &mut record.typed
+                && typed.key(&key, pressed, &mut |code, down| m.key_event(code, down))
+            {
                 Ok(MachineResponse::Ack)
             } else if let Some(code) = amiga::keycodes::code(&key) {
                 m.key_event(code, pressed);
@@ -994,6 +1027,7 @@ fn adapter_clone_instance(
         machine: record.machine.clone(),
         joy: record.joy,
         serial_out: None,
+        typed: None,
         backup: None,
         paused: record.paused,
         breakpoints: record.breakpoints.clone(),

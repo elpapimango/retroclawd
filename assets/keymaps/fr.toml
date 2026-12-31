@@ -28,12 +28,13 @@
 #   All the home computers that say what their keys type use this file with no lines of their own: Amiga, Amstrad CPC,
 #   Atari 8-bit, C64, C128, VIC-20, ZX81, ZX Spectrum, Sharp X68000 and Sega SC-3000. So a [machines.<id>.keys] section is
 #   only here where a machine needs help. The Atari ST takes its characters from its ROM.
-#   A national version of a machine,
-#   with its own ROM and keycaps (a Spanish CPC with its N-tilde, a Swedish Amiga), is not covered either (#340).
+#   A national version of a machine has its own ROM and keycaps: `country` below picks the ROM on an Atari ST, a C128
+#   and a Spectrum 128 where there is one. The Amiga's keymap is on its Workbench disk: say which one that loads with
+#   system_keymap = "s" (d, dk, n, f, e, i, ...) in [machines.amiga-500]. The others: docs/keymaps-national.md.
 
 layout = "symbolic"
 
-# This keyboard's country: an Atari ST then starts with that country's EmuTOS (`--country` overrides it).
+# This keyboard's country: a machine that was made for it starts with that country's ROM (`--country` overrides it).
 country = "fr"
 
 # The Atari ST needs no section here: it reads which keys type what from its ROM.

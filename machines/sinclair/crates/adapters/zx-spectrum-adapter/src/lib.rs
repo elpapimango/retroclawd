@@ -340,6 +340,20 @@ fn zx_spectrum_options(kind: SpectrumKind) -> Vec<MachineOptionInfo> {
             on a 48K, for the AY of ay_box"
             .to_string(),
     });
+    if kind == SpectrumKind::Spectrum128 {
+        options.push(MachineOptionInfo {
+            key: "country".to_string(),
+            flag: "country".to_string(),
+            short: None,
+            kind: MachineOptionKind::Enum {
+                choices: vec!["uk".to_string(), "es".to_string()],
+            },
+            default: None,
+            required: false,
+            description: "Which country's ROM `--firmware auto` fetches: uk, or es for the Spanish 128 (a keymap may name it)"
+                .to_string(),
+        });
+    }
     if kind == SpectrumKind::Spectrum48 {
         options.push(MachineOptionInfo {
             key: "ay_box".to_string(),

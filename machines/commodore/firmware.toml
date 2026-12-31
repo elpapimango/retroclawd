@@ -87,7 +87,6 @@ option = "kernal"
 label = "C128 KERNAL (editor + Z80 BIOS + kernal)"
 sha1 = [
   "ceb6e1a1bf7e08eb9cbc651afa29e26adccf38ab", # 318020-05
-  "3629b3fa28b6a30bcc027b647f26654929ed1b0f", # 315078-03
 ]
 
 [[rom]]
@@ -95,6 +94,104 @@ machines = ["commodore-c128"]
 option = "char"
 label = "C128 character ROM (C64 set, then C128 set)"
 sha1 = ["29ed066d513f2d5c09ff26d9166ba23c2afb2b3f"] # 390059-01
+
+[[rom]]
+machines = ["commodore-c128"]
+option = "kernal"
+label = "C128 KERNAL (de)"
+when = { country = "de" }
+sha1 = ["3629b3fa28b6a30bcc027b647f26654929ed1b0f"] # 315078-03
+
+[[rom]]
+machines = ["commodore-c128"]
+option = "char"
+label = "C128 character ROM (de)"
+when = { country = "de" }
+sha1 = ["638f8aff51c2ac4f99a55b12c4f8c985ef4bebd3"] # 315079-01
+
+[[rom]]
+machines = ["commodore-c128"]
+option = "kernal"
+label = "C128 KERNAL (ch)"
+when = { country = "ch" }
+sha1 = ["98c34e0dec9f52d7862b56bb287d2573eb3f6364"] # 325172-01
+
+[[rom]]
+machines = ["commodore-c128"]
+option = "char"
+label = "C128 character ROM (ch)"
+when = { country = "ch" }
+sha1 = ["70eccd8b944146f6b60f1519b830a4ee8928d4fa"] # 325173-01
+
+[[rom]]
+machines = ["commodore-c128"]
+option = "kernal"
+label = "C128 KERNAL (se)"
+when = { country = "se" }
+sha1 = ["925177c99ee7e02870c32ad62a054db1327cf0c2"] # 318034-01
+
+[[rom]]
+machines = ["commodore-c128"]
+option = "char"
+label = "C128 character ROM (se)"
+when = { country = "se" }
+sha1 = ["aca3f7321ee7e6152f1f0afad646ae41964de4fb"] # 325181-01
+
+[[rom]]
+machines = ["commodore-c128"]
+option = "kernal"
+label = "C128 KERNAL (fi)"
+when = { country = "fi" }
+sha1 = ["d08e7991a6df14a843e92daafaf6756337959ba4"]
+
+[[rom]]
+machines = ["commodore-c128"]
+option = "char"
+label = "C128 character ROM (fi)"
+when = { country = "fi" }
+sha1 = ["aca3f7321ee7e6152f1f0afad646ae41964de4fb"] # 325181-01
+
+[[rom]]
+machines = ["commodore-c128"]
+option = "kernal"
+label = "C128 KERNAL (no)"
+when = { country = "no" }
+sha1 = ["00fe2fd610a812121befab1e7238fa882c0f8257"]
+
+[[rom]]
+machines = ["commodore-c128"]
+option = "char"
+label = "C128 character ROM (no)"
+when = { country = "no" }
+sha1 = ["5a87faa457979e7b6f434251a9e32f4483b337b3"] # 325078-02
+
+[[rom]]
+machines = ["commodore-c128"]
+option = "kernal"
+label = "C128 KERNAL (fr)"
+when = { country = "fr" }
+sha1 = ["a0680d04db3232fa9f58598e5c9f09c4fe94f601"]
+
+[[rom]]
+machines = ["commodore-c128"]
+option = "char"
+label = "C128 character ROM (fr)"
+when = { country = "fr" }
+sha1 = ["9119b27a1bf885fa4c76fff5d858c74c194dd2b8"] # 325167-02
+
+[[rom]]
+machines = ["commodore-c128"]
+option = "kernal"
+label = "C128 KERNAL (it)"
+when = { country = "it" }
+sha1 = ["592a626eb2b5372596ac374d3505c3ce78dd040f"]
+
+[[rom]]
+machines = ["commodore-c128"]
+option = "char"
+label = "C128 character ROM (it)"
+when = { country = "it" }
+sha1 = ["9119b27a1bf885fa4c76fff5d858c74c194dd2b8"] # 325167-02
 
 [[rom]]
 machines = ["commodore-c128"]

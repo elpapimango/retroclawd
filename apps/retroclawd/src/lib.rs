@@ -2275,26 +2275,34 @@ fn load_keymaps(
 }
 
 /// Gives a machine that declares a `country` option the country of the last keymap that names one, unless the option
-/// was given. Not under NTSC: the national system ROMs are PAL builds.
+/// was given; whether it did. Not under NTSC: the national system ROMs are PAL builds.
 fn apply_keymap_country(
     declared: &[MachineOptionInfo],
     keymaps: &[gui::keys::LoadedKeymap],
     region: RegionArg,
     values: &mut HashMap<String, DebugValue>,
-) {
-    if values.contains_key("country") || !declared.iter().any(|o| o.key == "country") {
-        return;
+) -> bool {
+    let Some(option) = declared.iter().find(|o| o.key == "country") else {
+        return false;
+    };
+    if values.contains_key("country") {
+        return false;
     }
     let Some(country) = keymaps.iter().rev().find_map(|k| k.file.country.clone()) else {
-        return;
+        return false;
     };
+    // a country this machine was not made for keeps the usual one
+    if matches!(&option.kind, MachineOptionKind::Enum { choices } if !choices.contains(&country)) {
+        return false;
+    }
     if matches!(region, RegionArg::Ntsc) {
         eprintln!(
             "keymap country \"{country}\" is not used with --region ntsc (give --country to use it)"
         );
-        return;
+        return false;
     }
     values.insert("country".to_string(), DebugValue::Text(country));
+    true
 }
 
 /// `--layout`, else the machine's `[machines.<id>.input] layout`, else
@@ -3128,7 +3136,7 @@ pub fn run() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    apply_keymap_country(
+    let country_from_keymap = apply_keymap_country(
         &declared_options,
         &keymaps,
         resolved.region,
@@ -3142,13 +3150,27 @@ pub fn run() -> ExitCode {
             .iter()
             .map(|(key, _)| key.clone())
             .collect();
-        match firmware::auto_fill(
-            &resolved.machine_id,
-            region_name(resolved.region.into()),
-            &declared_options,
-            &resolved_options.values,
-            &have,
-        ) {
+        let fill = |values: &HashMap<String, DebugValue>| {
+            firmware::auto_fill(
+                &resolved.machine_id,
+                region_name(resolved.region.into()),
+                &declared_options,
+                values,
+                &have,
+            )
+        };
+        let mut filled = fill(&resolved_options.values);
+        if filled.is_err() && country_from_keymap {
+            // nobody asked for the national machine by name: the usual one will do
+            let country = resolved_options.values.remove("country");
+            filled = fill(&resolved_options.values);
+            if let (Ok(_), Some(DebugValue::Text(country))) = (&filled, country) {
+                eprintln!(
+                    "firmware: no ROMs for the keymap's country ({country}), using the usual ones"
+                );
+            }
+        }
+        match filled {
             Ok(blobs) => firmware_blobs = blobs,
             Err(e) => {
                 eprintln!("{e}");
@@ -4880,6 +4902,18 @@ mod tests {
             &mut values,
         );
         assert!(values.is_empty());
+    }
+
+    #[test]
+    fn a_country_the_machine_was_not_made_for_is_not_used() {
+        let mut values = HashMap::new();
+        let set = apply_keymap_country(
+            &country_option(),
+            &keymaps_named(&["es"]),
+            RegionArg::Pal,
+            &mut values,
+        );
+        assert!(!set && values.is_empty());
     }
 
     #[test]

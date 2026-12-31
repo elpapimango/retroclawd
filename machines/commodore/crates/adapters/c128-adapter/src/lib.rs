@@ -22,6 +22,7 @@ use machine::{AUDIO_SAMPLE_RATE, Machine, Region};
 const ADAPTER_ID: &str = "retroclawd.c128.machine";
 const ADAPTER_VERSION: &str = build_info::version_tag!();
 
+mod national;
 use drive_link as drive;
 
 /// The C128's end of the IEC bus for `drive::DriveLink`.
@@ -109,6 +110,8 @@ struct InstanceRecord {
     printer_picture: bool,
     /// Booted into C64 mode (`mode = c64`): picks the idle loop to wait for.
     c64_mode: bool,
+    /// The typed characters of a national machine.
+    national: Option<adapter_api::typed_keys::TypedKeys<C128Key>>,
     /// A BASIC program waiting for the machine to finish booting: the
     /// BASIC cold start rewrites the start of program memory, so a program
     /// poked before then would be wiped (see `inject_pending_program`).
@@ -249,6 +252,19 @@ fn machine_profile() -> MachineProfile {
                 "C64-mode KERNAL ROM image (8K)",
                 true,
             ),
+            MachineOptionInfo {
+                key: "country".to_string(),
+                flag: "country".to_string(),
+                short: None,
+                kind: MachineOptionKind::Enum {
+                    choices: ["de", "ch", "se", "fi", "no", "fr", "it"].map(String::from).to_vec(),
+                },
+                default: None,
+                required: false,
+                description: "Which country's KERNAL and character ROM `--firmware auto` fetches, and so which keyboard the \
+                    machine has (a keymap may name it); CAPS LOCK is then the ASCII/DIN key, which starts down (DIN)"
+                    .to_string(),
+            },
             MachineOptionInfo {
                 key: "display".to_string(),
                 flag: "display".to_string(),
@@ -527,7 +543,13 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
         c64_basic: required_blob(&req.roms, "c64_basic", "rom-c64-basic")?,
         c64_kernal: required_blob(&req.roms, "c64_kernal", "rom-c64-kernal")?,
     };
+    // the countries only choose the ROMs; the keyboard follows those
+    let national = national::keyboard(&roms.kernal, &roms.chargen, c128_key_table());
     let mut machine = C128::new(roms)?;
+    if machine.is_national() {
+        // the ASCII/DIN key starts down, so that the national keycaps count
+        machine.press_key(C128Key::CapsLock);
+    }
     machine.set_region(region);
     let legacy_mode = option_text(&req.options, "vic_accuracy")?
         .map(|accuracy| match accuracy.as_str() {
@@ -619,6 +641,7 @@ fn create_machine(req: MachineCreateRequest) -> Result<MachineCreateResponse, St
             printer_picture: option_text(&req.options, "printer_output")?.as_deref()
                 == Some("picture"),
             c64_mode,
+            national,
             pending_program: None,
         },
     );
@@ -1136,6 +1159,27 @@ fn handle_machine_command(
                 record.machine.restore_key(pressed);
                 return Ok(MachineResponse::Ack);
             }
+            if key == "CapsLock" && record.machine.is_national() {
+                // it latches
+                if pressed && record.machine.din() {
+                    record.machine.release_key(C128Key::CapsLock);
+                } else if pressed {
+                    record.machine.press_key(C128Key::CapsLock);
+                }
+                return Ok(MachineResponse::Ack);
+            }
+            let machine = &mut record.machine;
+            if let Some(national) = &mut record.national
+                && national.key(&key, pressed, &mut |key, down| {
+                    if down {
+                        machine.press_key(key);
+                    } else {
+                        machine.release_key(key);
+                    }
+                })
+            {
+                return Ok(MachineResponse::Ack);
+            }
             let keys = c128_combo_from_name(&key)
                 .map(|(modifier, base)| vec![modifier, base])
                 .or_else(|| c128_key_from_name(&key).map(|key| vec![key]));
@@ -1165,7 +1209,11 @@ fn handle_machine_command(
             Err("the c128's 8502 has no I/O-port space (the Z80 only runs during boot)".to_string())
         }
         // the frame length is the metadata's, fixed
-        MachineCommand::GetKeyNames => Err("unsupported: GetKeyNames".to_string()),
+        MachineCommand::GetKeyNames => record
+            .national
+            .as_ref()
+            .map(|n| MachineResponse::KeyNames(n.key_names()))
+            .ok_or_else(|| "this ROM has no national key tables".to_string()),
         MachineCommand::StepDisc { .. } => {
             Err("this machine has no list of discs to change".to_string())
         }

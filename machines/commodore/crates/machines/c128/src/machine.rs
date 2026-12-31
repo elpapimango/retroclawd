@@ -227,6 +227,16 @@ impl C128 {
         self.bus.release_key(key);
     }
 
+    /// A machine with a national KERNAL, which has the ASCII/DIN key where the others have CAPS LOCK.
+    pub fn is_national(&self) -> bool {
+        self.bus.national
+    }
+
+    /// The ASCII/DIN (CAPS LOCK) key is down.
+    pub fn din(&self) -> bool {
+        self.bus.keyboard.caps_lock
+    }
+
     /// The character ROM in use, 4K (a printer without its own ROM draws with it).
     pub fn char_rom(&self) -> &[u8] {
         self.bus.chargen_4k()

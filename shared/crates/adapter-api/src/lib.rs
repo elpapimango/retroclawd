@@ -5,6 +5,7 @@ pub mod instance_map;
 pub mod protocol;
 #[cfg(feature = "testkit")]
 pub mod testkit;
+pub mod typed_keys;
 #[cfg(feature = "testkit")]
 pub use testkit::{decode_message, encode_message};
 

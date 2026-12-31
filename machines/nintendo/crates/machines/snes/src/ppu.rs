@@ -1378,8 +1378,8 @@ mod tests {
                 pal: r.next() as u8 & 7,
             };
             for x in 0..64 {
-                for bg in 0..4 {
-                    p.bg_line[bg][x] = px(2);
+                for line in &mut p.bg_line {
+                    line[x] = px(2);
                 }
                 p.obj_line[x] = px(4);
             }

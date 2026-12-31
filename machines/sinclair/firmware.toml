@@ -47,6 +47,16 @@ sha1 = [
 ]
 
 [[rom]]
+machines = ["sinclair-zx-spectrum-128"]
+option = "rom"
+label = "ZX Spectrum 128K ROM, Spain"
+when = { country = "es" }
+parts = [
+  "968937b1c750f0ef6205f01c6db4148da4cca4e3", # 128-spanish-0.rom
+  "bea3f397cc705eafee995ea629f4a82550562f90", # 128-spanish-1.rom
+]
+
+[[rom]]
 machines = ["sinclair-zx-spectrum-2a3"]
 option = "rom"
 label = "ZX Spectrum +2A / +3 ROM (64K: editor, syntax checker, +3DOS, 48K BASIC)"
