@@ -23,7 +23,7 @@ Decisions and references: `docs/decisions/new-machines-2026-12.md`. **No game wa
 
 **Open**
 - Not run for want of goldens or media on this computer: `arcade`, `amiga-cd32`, `sms`, one picture of `amiga-1200`.
-- `rc-z80` 0.1.3 (retroclawd-core pull request 26: `LD (IX+d),n` takes 19 clocks) waits to be published; the checks above ran with it, the lock file still names 0.1.2.
+- `rc-z80` 0.1.3 (retroclawd-core pull request 26: `LD (IX+d),n` takes 19 clocks) is published and in the lock file.
 - Follow-ups: issues 368, 369, 370; 307 stays open.
 
 # STATUS: Atari 5200, 2600, 7800 and Lynx (issues 246-248, branch `atari-consoles-246-248`, 2026-12-25)
