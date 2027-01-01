@@ -591,7 +591,12 @@ fn leaves_computer(file: &Path, playlist: &Path) -> bool {
     };
     // the object manager's own names, which are no prefix to the standard library
     let plain = file.to_string_lossy().replace('/', "\\");
-    plain.contains("\\??\\") || place(file).is_some_and(|p| place(playlist) != Some(p))
+    let refused = match place(file) {
+        Some(place_of_file) => place(playlist) != Some(place_of_file),
+        // two separators that are no prefix to the standard library may still be one to Windows
+        None => plain.starts_with("\\\\"),
+    };
+    refused || plain.contains("\\??\\")
 }
 
 /// The files of an `.m3u`, or the file itself.
@@ -745,5 +750,26 @@ mod tests {
         let list = Path::new(r"\\nas\games\x.m3u");
         assert!(!leaves_computer(Path::new(r"//NAS/games/a.adf"), list));
         assert!(leaves_computer(Path::new(r"\\other\games\a.adf"), list));
+        for odd in [
+            "//server//share/a.adf",
+            "///server/share/a.adf",
+            r"\\/server\share\a.adf",
+            "//server",
+        ] {
+            for list in [r"games\x.m3u", r"C:\games\x.m3u", r"\\nas\games\x.m3u"] {
+                assert!(
+                    leaves_computer(Path::new(odd), Path::new(list)),
+                    "{odd} in {list}"
+                );
+            }
+        }
+        assert!(!leaves_computer(
+            Path::new("C:/games/a.adf"),
+            Path::new("x.m3u")
+        ));
+        assert!(!leaves_computer(
+            Path::new("games/a.adf"),
+            Path::new("x.m3u")
+        ));
     }
 }
