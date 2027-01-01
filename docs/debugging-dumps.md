@@ -86,7 +86,7 @@ Most machines draw as the beam passes, so while paused a change shows after the 
 | Atari 2600 | `playfield` `ball` `player0` `player1` `missile0` `missile1` |
 | X68000 | `text` `graphics` `sprites` `bg0` `bg1` |
 | CPC Plus, GX4000 | `screen` `sprites` |
-| Arcade | 1942 `background` `sprites` `text`; CPS1 and CPS2 `sprites` `scroll1` to `scroll3`, CPS1 also `stars`; M72 `sprites` `front` `back` |
+| Arcade | 1942 `background` `sprites` `text`; CPS1 and CPS2 `sprites` `scroll1` to `scroll3`, CPS1 also `stars`; M72 `sprites` `front` `back`; DoDonPachi's boards `sprites` `layer0` to `layer2` |
 
 The other machines draw one picture and have none (Atari ST, 7800, Lynx, VIC-20, Spectrum, ZX81, the other CPCs).
 
@@ -144,6 +144,7 @@ when the writing instruction began, so writes of one instruction share it.
 | Arcade, 1942 | `video` `latch` `ay1` `ay2` | line of the frame | main CPU clock in the line |
 | Arcade, CPS1 | `cps-a` `cps-b` `io` `eeprom` `sound-io`, `ym2151` `okim6295` or `qsound` | line of the frame | 68000 clock in the line |
 | Arcade, CPS2 | `cps-a` `cps-b` `io` `eeprom` `objects` `sound-io` `qsound` | line of the frame | master clock in the line |
+| Arcade, DoDonPachi's boards | `sprites` `layer0` `layer1` `layer2` `eeprom`, `ymz280b` or `sound-io` `ym2203`/`ym2151` `okim6295` (`okim6295-2`) | line of the frame | 68000 clock in the line |
 | Arcade, M72 | `video` `pic` `io` `sound-io` `ym2151` | line of the frame | main CPU clock in the line |
 
 On the 32X the 68000's writes have their addresses at `A15100` and the SH-2s' at `4000`. Where a second processor runs

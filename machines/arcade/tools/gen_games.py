@@ -26,6 +26,8 @@ def interleave(board: str, rom: dict, roms: list) -> str:
         return CPS2.get(rom["region"], "")
     if board == "irem-m72":
         return "byte16" if rom["region"] == "maincpu" else ""
+    if board == "cave-68000":
+        return cave(rom, roms)
     if board != "capcom-cps1":
         return ""
     offset, size = int(rom["offset"], 16), int(rom["size"])
@@ -40,6 +42,17 @@ def interleave(board: str, rom: dict, roms: list) -> str:
         return "byte64" if size <= 0x40000 else "word64" if size <= 0x80000 else "halves64"
     if rom["region"] == "audiocpu" and has_qsound(roms):
         return "banked"
+    return ""
+
+
+def cave(rom: dict, roms: list) -> str:
+    """Program ROMs byte by byte in pairs, or one with its words swapped; DoDonPachi (the one of these with layers in
+    2 MB and a YMZ280B) also has the words of its sprites swapped."""
+    regions = {r["region"]: int(r["size"]) for r in roms}
+    if rom["region"] == "maincpu":
+        return "byte16" if sum(r["region"] == "maincpu" for r in roms) == 2 else "swap16"
+    if rom["region"] == "sprites0" and "ymz" in regions and regions["layer0"] == 0x200000:
+        return "swap16"
     return ""
 
 

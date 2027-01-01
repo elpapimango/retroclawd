@@ -103,7 +103,7 @@
   script's pitch ratio leaves its 5% on `3wonders`, `ffight` and `ghouls`, whose spectra peak at MAME's frequencies: ours has less
   treble there.
 - `gulunpa`: MAME itself calls its graphics imperfect; ours are the same.
-- Speed: `docs/bench/arcade.md`.
+- Speed: 1.13, 1.31, 1.02 and 1.78 times MAME's (`docs/bench/arcade.md`).
 
 ## Capcom CPS2: six games (2026-12-27, issue #287)
 
@@ -169,4 +169,47 @@ References as above: MAME 0.289, and FBNeo v1.0.0.03 261225 GIT a559778 (`fbneo_
   its demo fight goes another way.
 - Sound (`check_sound.py`): loudness correlates 0.96-1.00, no delay, peak level within 6%. The script's pitch ratio is within its 5% except
   1.10 for `rtype2`: its spectrum peaks at MAME's frequencies and is mostly within 1 dB below 8 kHz; above, ours is 2-3 dB louder.
+- Speed: `docs/bench/arcade.md`.
+
+## DoDonPachi, Air Gallet, Hotdog Storm, Thunder Heroes (2026-12-31)
+
+Issue #377. Started from retroclawd `c685b066`, retroclawd-core `bfeb0fa` and retroclawd-tools `6e98436` (neither needed a change). References: MAME 0.289
+(`mame.exe`, SHA-256 `af6966108d9b52c22465c6d50f4e5d50cc371b50f2d27dc443935f287aad37a3`) and the FBNeo core pinned under "Irem M72 family".
+
+| Decision | Reason |
+|---|---|
+| One crate `boards/cave-68000` with a cabinet for each game | owner named the four as one hardware; they share the 68000, the 038 and the 013, and differ in maps, formats and sound |
+| The parents and their 14 clones; no other game of MAME's `cave.cpp` | the owner's list; another is mostly a cabinet entry |
+| `ymz280b` in `machines/arcade/crates/chips`, `ym2203` in `shared/crates/chips` | the first is an arcade part, the second is in home computers too |
+| The FM part of `ym2610` moved to the shared `opn-fm`, used by both chips | the same Yamaha design; the Neo Geo's sound is unchanged |
+| The YM2203's prescaler registers are not followed | Hotdog Storm never writes them (3000 frames with a game) |
+| `--dump-registers` goes on when a board lacks the second CPU | the machine lists the CPUs of all its boards; DoDonPachi has one |
+| The 68000 stands 50 microseconds after a command to the Z80 (V36), and Air Gallet's is reset a second time (V6) | MAME's way; no document tells what the boards do |
+| The YMZ280B interrupts when a sample ends, not at MAME's next sound update (V47) | the chip's own behaviour; MAME's schedule was put into a test copy only, to prove that it is the whole difference |
+| Writes of an instruction that come after the end of a frame wait for the next picture (V4) | Air Gallet writes a layer register 11 clocks after it |
+| A shrunk sprite shows the pixels MAME shows, not FBNeo's (V24) | no document decides it |
+| Rounds of a 68000 loop that waits are left out, but for loops that read the hardware; off in `rcdd` | over half of the 68000's time; 18 sets, 4000 frames each: picture, sound and state the same to the bit. A debugger wants every instruction |
+| Watchdogs, coin counters and Air Gallet's tile bank bit left out | the first two show nothing; the bit has no effect with the ROM there is (V18) |
+| `rcasm`, `rcdis`, `rcld`: nothing to add | both CPUs exist |
+
+### Results
+- MAME, every frame compared, 0 pixels differ: attract mode of all 18 sets to frame 2500 or 3000, but for 138 frames of `ddonpacha` (V47);
+  play with scripted input to frame 3000-3500; play with the screen flipped; the test menus of the three games that have one; six sets of switches
+  of `theroes`.
+- Two kinds of difference, both explained. `ddonpach`'s played scenes drift from MAME's by a step because of V47: with MAME's schedule in a
+  test copy the played run (3500 frames) is equal, and a flipped one (5200) is up to a sample that ends 182 clocks after one of MAME's updates.
+  One `theroes` run has 14 frames in which the figure stands a dot off: a key press that falls on the end of a frame is seen by an
+  instruction that is running at that moment in MAME and by the next one here.
+- FBNeo, frames 300 to 1500: `ddonpach`, `agallet` and `theroes` within 2 of 255 a channel, up to 40 frames apart. `hotdogst`: 51-623 pixels, in
+  shrunk sprites (V24).
+- Sound (`check_sound.py`, the whole played run): see the table. Two faults were found this way: levels twice MAME's (the YMZ280B, the
+  YM2203's SSG; V58), and Hotdog Storm's tune falling behind because timer B did not start with the chip's divider (V50).
+
+  | Game | Correlation | Peak loudness, ours / MAME | Pitch ratio |
+  |---|---|---|---|
+  | `ddonpach` | 1.000 | 1.00 | 1.000 |
+  | `agallet` | 0.999 | 0.93 | 0.988 |
+  | `hotdogst` | 0.955 | 1.01 | 1.015 |
+  | `theroes` | 1.000 | 1.00 | 1.000 |
+
 - Speed: `docs/bench/arcade.md`.

@@ -18,6 +18,7 @@ use adapter_api::{
 use arcade_set::{Game, MAX_ZIP};
 
 mod boards;
+mod cave_dips;
 mod cps1_dips;
 mod m72_dips;
 use boards::{Banks, Board, Dip, Regions};
@@ -422,10 +423,14 @@ fn poke(record: &mut InstanceRecord, address: u64, bytes: &[u8]) -> usize {
 }
 
 #[cfg(feature = "debug")]
+const NO_SOUND_CPU: &str = "this game's board has no sound CPU";
+
+#[cfg(feature = "debug")]
 fn read_space(record: &InstanceRecord, space: &str, address: u64) -> Result<u8, String> {
     match space {
         "main" => Ok(record.machine.peek(address)),
-        "sound" => Ok(record.machine.audio_peek(address)),
+        "sound" if record.machine.has_sound_cpu() => Ok(record.machine.audio_peek(address)),
+        "sound" => Err(NO_SOUND_CPU.to_string()),
         _ => Err(format!("unknown memory space \"{space}\" (main, sound)")),
     }
 }
@@ -534,6 +539,7 @@ fn handle_debug_command(
         )),
         DebugCommand::OnCpu { cpu, command } => match (cpu.as_str(), *command) {
             ("main", command) => handle_debug_command(record, command),
+            ("sound", _) if !record.machine.has_sound_cpu() => Err(NO_SOUND_CPU.to_string()),
             ("sound", DebugCommand::GetRegisters) => {
                 Ok(DebugResponse::Registers(record.machine.sound_registers()))
             }
@@ -559,6 +565,7 @@ fn handle_debug_command(
         DebugCommand::GetAddressSpaces => Ok(DebugResponse::AddressSpaces(
             [("main", record.machine.info().main_bits), ("sound", 16)]
                 .iter()
+                .filter(|space| space.0 != "sound" || record.machine.has_sound_cpu())
                 .map(|&(name, bits)| AddressSpaceInfo {
                     name: name.to_string(),
                     addr_width_bits: bits,
@@ -854,6 +861,33 @@ mod tests {
         regions
     }
 
+    /// Blank ROMs for each game of the Cave board; the 68000 starts at 0 with its stack there.
+    fn cave_regions() -> Regions {
+        let mut regions: Regions = [
+            ("maincpu", 0x10_0000),
+            ("audiocpu", 0x8_0000),
+            ("sprites0", 0x1_0000),
+            ("layer0", 0x10_0000 + 0x1_0000),
+            ("layer1", 0x1_0000),
+            ("layer2", 0x1_0000),
+            ("ymz", 0x1_0000),
+            ("oki1", 0x4_0000),
+            ("oki2", 0x4_0000),
+            ("eeprom", 0x80),
+        ]
+        .map(|(n, len)| (n.to_string(), vec![0; len]))
+        .into();
+        // the program from $100 on: ORI.B #0,D0 all the way, then a loop
+        let program = regions.get_mut("maincpu").unwrap();
+        program[4..8].copy_from_slice(&[0, 0, 1, 0]);
+        program[0x1000..0x1002].copy_from_slice(&[0x60, 0xFE]);
+        regions
+    }
+
+    fn cave(name: &str) -> InstanceRecord {
+        InstanceRecord::new(game(name), cave_regions(), "").unwrap()
+    }
+
     fn dips_1942(text: &str) -> Result<Banks, String> {
         let info = record("1942").machine.info();
         parse_dips(info.dips, info.default_dips, text)
@@ -911,6 +945,9 @@ mod tests {
             InstanceRecord::new(game("willow"), cps1_regions(), "").unwrap(),
             cps2("sfa3"),
             m72("rtype"),
+            cave("ddonpach"),
+            cave("agallet"),
+            cave("hotdogst"),
         ];
         for mut r in boards {
             let name = r.game.name.clone();
@@ -1006,11 +1043,12 @@ mod tests {
 
     #[test]
     fn every_switch_value_stays_in_its_mask_and_the_factory_settings_are_among_them() {
-        let (cps1, m72) = (cps1_regions(), m72_regions());
+        let (cps1, m72, cave) = (cps1_regions(), m72_regions(), cave_regions());
         for game in arcade_set::games() {
             let regions = match game.board.as_str() {
                 "capcom-cps1" => &cps1,
                 "irem-m72" => &m72,
+                "cave-68000" => &cave,
                 _ => continue,
             };
             let name = &game.name;
@@ -1036,6 +1074,7 @@ mod tests {
             ("1941", cps1_regions()),
             ("sf2ce", cps1_regions()),
             ("imgfight", m72_regions()),
+            ("theroes", cave_regions()),
         ] {
             let fresh = || InstanceRecord::new(game(name), regions.clone(), "").unwrap();
             let mut record = fresh();
@@ -1104,6 +1143,76 @@ mod tests {
             assert_eq!(a.save(), b.save(), "{name}");
             assert!(m72("hharry").load(&state).is_err(), "{name}");
             assert!(m72(name).load(&state[..state.len() - 1]).is_err());
+        }
+    }
+
+    #[test]
+    fn a_cave_state_round_trip_continues_identically_and_stays_with_its_game() {
+        // each sound side, and the board that is reset a second time
+        for name in ["ddonpach", "theroes", "hotdogst", "agallet"] {
+            let mut a = cave(name);
+            for _ in 0..30_000 {
+                a.machine.step();
+            }
+            let state = a.save();
+            let mut b = cave(name);
+            b.load(&state).unwrap_or_else(|e| panic!("{name}: {e}"));
+            // a step may be many rounds of a loop, so the two are compared where a frame ends
+            for board in [&mut a, &mut b] {
+                for _ in 0..3 {
+                    while !board.machine.step().1 {}
+                }
+            }
+            assert_eq!(a.save(), b.save(), "{name}");
+            assert!(cave("ddonpachj").load(&state).is_err(), "{name}");
+            assert!(cave(name).load(&state[..state.len() - 1]).is_err());
+        }
+    }
+
+    #[cfg(feature = "debug")]
+    #[test]
+    fn a_board_without_a_sound_cpu_says_so() {
+        let spaces =
+            |r: &mut InstanceRecord| match handle_debug_command(r, DebugCommand::GetAddressSpaces)
+                .unwrap()
+            {
+                DebugResponse::AddressSpaces(spaces) => spaces.len(),
+                other => panic!("{other:?}"),
+            };
+        assert_eq!(spaces(&mut cave("agallet")), 2);
+        let mut without = cave("ddonpach");
+        assert_eq!(spaces(&mut without), 1);
+        let command = DebugCommand::OnCpu {
+            cpu: "sound".to_string(),
+            command: Box::new(DebugCommand::GetRegisters),
+        };
+        assert!(handle_debug_command(&mut without, command).is_err());
+        assert!(read_space(&without, "sound", 0).is_err());
+    }
+
+    #[cfg(feature = "debug")]
+    #[test]
+    fn the_cave_board_logs_its_chips_and_goes_on_after_a_reset() {
+        let mut regions = cave_regions();
+        // move.w #$1234,$900000; move.b #5,$300001; bra to the first
+        regions.get_mut("maincpu").unwrap()[0x100..0x112].copy_from_slice(&[
+            0x33, 0xFC, 0x12, 0x34, 0x00, 0x90, 0x00, 0x00, 0x13, 0xFC, 0x00, 0x05, 0x00, 0x30,
+            0x00, 0x01, 0x60, 0xEE,
+        ]);
+        let mut r = InstanceRecord::new(game("ddonpach"), regions, "").unwrap();
+        let chips = vec!["layer0".to_string(), "ymz280b".to_string()];
+        handle_debug_command(&mut r, DebugCommand::SetWriteLog { chips }).unwrap();
+        for _ in 0..2 {
+            for _ in 0..9 {
+                r.machine.step();
+            }
+            let entries = r.machine.take_write_log();
+            assert!(entries.len() >= 4, "{entries:?}");
+            for pair in entries.as_chunks::<2>().0 {
+                assert_eq!((pair[0].address, pair[0].value), (0x90_0000, 0x1234));
+                assert_eq!((pair[1].address, pair[1].value), (0x30_0001, 5));
+            }
+            handle_machine_command(&mut r, MachineCommand::Reset).unwrap();
         }
     }
 
@@ -1203,6 +1312,7 @@ mod tests {
             (willow, 0xFF_0001, "d3", 0x34),
             (cps2("avsp"), 0xFF_0001, "d3", 0x34),
             (m72("rtype"), 0x4_0001, "bw", 0x34),
+            (cave("ddonpach"), 0x10_0001, "d3", 0x34),
         ] {
             handle_machine_command(&mut r, MachineCommand::SetPc { address: 0x100 }).unwrap();
             assert_eq!(r.machine.pc(), 0x100);

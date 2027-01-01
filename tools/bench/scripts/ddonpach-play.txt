@@ -1,0 +1,256 @@
+# Fixed input for the arcade bench (RetroPad names): coins, start, then fly or walk about, shooting (b) and bombing (a).
+700 left
+705 left,b
+725 left
+730
+733 b
+737
+745 up
+750 up,b
+770 up
+775
+778 b
+782
+790 right
+795 right,b
+815 right
+820
+823 b
+827
+835 down
+840 down,b
+860 down
+865
+868 b
+872
+880 left
+885 left,b
+905 left
+910
+913 b
+917
+925 up
+930 up,b
+950 up
+955
+958 b
+962
+970 right
+975 right,b
+995 right
+1000
+1003 b
+1007
+1015 down
+1020 down,b
+1040 down
+1045
+1048 b
+1052
+1060 left
+1065 left,b
+1085 left
+1088 left,a
+1090 a
+1093 b
+1097
+1105 up
+1110 up,b
+1130 up
+1135
+1138 b
+1142
+1150 right
+1155 right,b
+1175 right
+1180
+1183 b
+1187
+1195 down
+1200 down,b
+1220 down
+1225
+1228 b
+1232
+1240 left
+1245 left,b
+1265 left
+1270
+1273 b
+1277
+1285 up
+1290 up,b
+1310 up
+1315
+1318 b
+1322
+1330 right
+1335 right,b
+1355 right
+1360
+1363 b
+1367
+1375 down
+1380 down,b
+1400 down
+1405
+1408 b
+1412
+1420 left
+1425 left,b
+1445 left
+1450
+1453 b
+1457
+1465 up
+1470 up,b
+1490 up
+1493 up,a
+1495 a
+1498 b
+1500 select,b
+1502 select
+1506
+1510 right
+1515 right,b
+1530 select,right,b
+1535 select,right
+1536 right
+1540
+1543 b
+1547
+1555 down
+1560 down,b
+1580 down
+1585
+1588 b
+1592
+1600 start,left
+1605 start,left,b
+1608 left,b
+1625 left
+1630
+1633 b
+1637
+1645 up
+1650 up,b
+1670 up
+1675
+1678 b
+1682
+1690 right
+1695 right,b
+1715 right
+1720
+1723 b
+1727
+1735 down
+1740 down,b
+1760 down
+1765
+1768 b
+1772
+1780 left
+1785 left,b
+1805 left
+1810
+1813 b
+1817
+1825 up
+1830 up,b
+1850 up
+1855
+1858 b
+1862
+1870 right
+1875 right,b
+1895 right
+1898 right,a
+1900 a
+1903 b
+1907
+1915 down
+1920 down,b
+1940 down
+1945
+1948 b
+1952
+1960 left
+1965 left,b
+1985 left
+1990
+1993 b
+1997
+2005 up
+2010 up,b
+2030 up
+2035
+2038 b
+2042
+2050 right
+2055 right,b
+2075 right
+2080
+2083 b
+2087
+2095 down
+2100 down,b
+2120 down
+2125
+2128 b
+2132
+2140 left
+2145 left,b
+2165 left
+2170
+2173 b
+2177
+2185 up
+2190 up,b
+2210 up
+2215
+2218 b
+2222
+2230 right
+2235 right,b
+2255 right
+2260
+2263 b
+2267
+2275 down
+2280 down,b
+2300 down
+2303 down,a
+2305 a
+2308 b
+2312
+2320 left
+2325 left,b
+2345 left
+2350
+2353 b
+2357
+2365 up
+2370 up,b
+2390 up
+2395
+2398 b
+2402
+2410 right
+2415 right,b
+2435 right
+2440
+2443 b
+2447
+2455 down
+2460 down,b
+2480 down
+2485
+2488 b
+2492
+2500 left
+2505 left,b
+2525 left
+2530
+2533 b
+2537

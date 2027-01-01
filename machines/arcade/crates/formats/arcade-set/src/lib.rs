@@ -125,16 +125,17 @@ pub fn region_size(board: &str, region: &str) -> usize {
 /// What the bytes of a region that no file covers read as.
 fn region_fill(board: &str) -> u8 {
     match board {
-        "capcom-cps1" | "capcom-cps2" | "irem-m72" => 0,
+        "capcom-cps1" | "capcom-cps2" | "irem-m72" | "cave-68000" => 0,
         _ => 0xFF,
     }
 }
 
-const TABLES: [&str; 4] = [
+const TABLES: [&str; 5] = [
     include_str!("../../../../games/capcom-1942.toml"),
     include_str!("../../../../games/capcom-cps1.toml"),
     include_str!("../../../../games/capcom-cps2.toml"),
     include_str!("../../../../games/irem-m72.toml"),
+    include_str!("../../../../games/cave-68000.toml"),
 ];
 
 #[derive(serde::Deserialize)]
@@ -691,6 +692,24 @@ mod tests {
                 "rtype2",
                 "rtype2j",
                 "rtype2jc",
+                "ddonpach",
+                "ddonpachj",
+                "ddonpacha",
+                "agallet",
+                "agalletu",
+                "agalletj",
+                "agalletk",
+                "agallett",
+                "agalleth",
+                "agalleta",
+                "agalletau",
+                "agalletaj",
+                "agalletak",
+                "agalletat",
+                "agalletah",
+                "hotdogst",
+                "theroes",
+                "theroesa",
             ]
         );
         assert_eq!(region_size("capcom-1942", "maincpu"), 0x20000);

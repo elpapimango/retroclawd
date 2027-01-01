@@ -12,6 +12,29 @@ pacing, no audio device.
 | Input | `tools/bench/scripts/willow-play.txt` (coin, start, walking right with attacks and jumps) |
 | Frames | 3600 (about 60 s of emulated time); ours: 12 runs, each frame's least time (`--frame-times`) |
 
+## DoDonPachi, Air Gallet, Hotdog Storm, Thunder Heroes (2026-12-31)
+
+Medians, range in brackets, of seven rounds by `bench_mame.py`: 60 s of the machine's time, MAME 0.289 `-bench` without window or sound
+output, ours with every frame drawn and all sound made. All four play their scripts (`tools/bench/scripts/<game>-play.txt`). "First" is
+the board as first written (five rounds).
+
+| Game | First | Ours | MAME | Ours / MAME |
+|---|---|---|---|---|
+| `ddonpach` | 12.8x | 25.4x (23.0-25.8) | 22.6x (21.9-22.9) | 1.13 |
+| `agallet` | 14.9x | 16.0x (15.8-16.2) | 12.2x (12.0-12.4) | 1.31 |
+| `hotdogst` | 11.3x | 15.9x (15.8-16.0) | 15.6x (15.5-15.8) | 1.02 |
+| `theroes` | 12.4x | 38.2x (37.5-38.5) | 21.4x (21.1-21.7) | 1.78 |
+
+**Target met in all four**, in `hotdogst` only just. What did it, by profile:
+
+- The 68000 waits for the vertical blank in a short loop: 86% of its clocks in `theroes`, 66% in `ddonpach`, 45% in `hotdogst`. Rounds that
+  came out the same are left out (`cave-68000/src/wait.rs`). `agallet` waits by reading the interrupt causes, so its loop is run.
+- The FM chip of `hotdogst`: a sample from 396 to 161 ns, to the bit the same (29.8 million samples compared). What the registers make of a
+  frequency is kept, and an envelope at rest is not worked out again. The Neo Geo's YM2610 uses the same code.
+- The layers: a line keeps the tiles of the line before, and the colours are worked out when the palette changes.
+
+`hotdogst` now spends about a third of its time on sound (half of the FM's is the sine), a quarter on the layers and a third on the 68000.
+
 ## The Irem M72 family (2026-12-29)
 
 Medians, range in brackets, of five rounds by `bench_mame.py`: 60 s of the machine's time, MAME 0.289 `-bench` without window or

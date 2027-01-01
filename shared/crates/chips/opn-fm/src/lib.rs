@@ -1,7 +1,11 @@
-//! The four FM channels of the YM2610: four sine operators each, with envelopes, joined by the eight algorithms (fact Y6).
-//! The sine is computed (not read from the chip's tables). The envelope generator is the OPN adapter's integer one (fact Y13:
-//! a 10-bit attenuation stepped by a 12-bit counter every three samples, with SSG-EG), as the adapter's YM2612 crate models it.
-//! The third channel's separate frequencies are not done.
+//! The FM channels of Yamaha's OPN chips: the YM2610's four and the YM2203's three, with four sine operators each, with
+//! envelopes, joined by the eight algorithms. The fact numbers are those of `machines/snk/docs/hardware-facts.md` (Y6).
+//! The sine is computed (not read from the chip's tables). The envelope generator is the chip's integer one (fact Y13:
+//! a 10-bit attenuation stepped by a 12-bit counter every three samples, with SSG-EG), as the YM2612 crate models it.
+#![forbid(unsafe_code)]
+
+/// Samples a second of a YM2610 at 8 MHz, which the LFO's frequencies are for. A YM2203 at 4 MHz makes as many.
+pub const SAMPLE_RATE: u32 = 8_000_000 / 144;
 
 use std::f32::consts::TAU;
 use std::sync::LazyLock;
@@ -101,6 +105,14 @@ struct Operator {
     /// The attenuation of this sample, from the envelope (worked out before the operators each sample).
     #[serde(skip)]
     att: u16,
+    /// The last look at the envelope changed nothing, so only a step of its counter or a register can change it.
+    #[serde(skip)]
+    settled: bool,
+    /// What the registers make of the frequency: the key code, and the cycles a sample moves the phase without the LFO.
+    #[serde(skip)]
+    keycode: u8,
+    #[serde(skip)]
+    step: f32,
     /// The position in the sine, in cycles.
     pos: f32,
     out: f32,
@@ -133,6 +145,9 @@ impl Default for Operator {
             ssg_hold: false,
             reset: false,
             att: 0x3FF,
+            settled: false,
+            keycode: 0,
+            step: 0.0,
             pos: 0.0,
             out: 0.0,
             prev: 0.0,
@@ -158,6 +173,9 @@ pub struct Channel {
     /// The keys as register `$28` last set them; a CSM key-on holds all four on for one sample and then returns to these.
     keys: [bool; 4],
     csm_release: bool,
+    /// The operators hold what the registers make of the frequency; a register write ends that.
+    #[serde(skip)]
+    prepared: bool,
 }
 
 impl Channel {
@@ -170,10 +188,26 @@ impl Channel {
         }
     }
 
-    /// The key code of operator `i`'s frequency.
-    fn keycode_of(&self, i: usize) -> u32 {
-        let (fnum, block) = self.freq(i);
-        keycode(fnum, block)
+    /// Works out what the registers make of each operator's frequency.
+    fn prepare(&mut self) {
+        for i in 0..4 {
+            let (fnum, block) = self.freq(i);
+            let op = &mut self.ops[i];
+            let keycode = keycode(fnum, block);
+            let mul = if op.mul == 0 { 0.5 } else { f32::from(op.mul) };
+            // cycles per sample: fnum x 2^block / 2^21 x multiple (fact Y6)
+            // the detune moves the increment of the 20-bit phase by an amount that grows with the key code (fact Y9)
+            let base = ((u32::from(fnum) << block) >> 1) as f32;
+            let detune = match usize::from(op.dt & 3) {
+                0 => 0.0,
+                mag => f32::from(DETUNE[mag - 1][keycode.min(31) as usize]),
+            };
+            let detune = if op.dt & 4 != 0 { -detune } else { detune };
+            op.step = (base + detune) / 1_048_576.0 * mul;
+            op.keycode = keycode as u8;
+            op.settled = false;
+        }
+        self.prepared = true;
     }
 
     /// The channel's key code.
@@ -248,7 +282,7 @@ impl Channel {
             State::Sustain => op.d2r,
             State::Release => op.rr << 1 | 1,
         };
-        let ksv = (self.keycode_of(i) >> (op.ks ^ 3)) as u8;
+        let ksv = op.keycode >> (op.ks ^ 3);
         let rate = ((r << 1) + ksv).min(63);
         let mut inc = 0;
         if r != 0 && tick.on {
@@ -270,6 +304,16 @@ impl Channel {
     /// One sample of operator `i`'s envelope (fact Y13). Returns the attenuation the operator plays with on this sample: the
     /// level (inverted by SSG-EG) plus the total level, at most 1023.
     fn envelope(&mut self, i: usize, tick: Tick) -> u16 {
+        let op = &self.ops[i];
+        if op.settled
+            && op.ssg == 0
+            && op.kon == op.kon_latch
+            && (!tick.on || self.eg_step(i, tick).0 == 0)
+        {
+            let op = &mut self.ops[i];
+            op.reset = false;
+            return (op.level + (u16::from(op.tl) << 3)).min(0x3FF);
+        }
         self.ssg_eg(i);
         let (eg_inc, ratemax) = self.eg_step(i, tick);
         let op = &mut self.ops[i];
@@ -340,6 +384,7 @@ impl Channel {
             next = 0x3FF;
         }
         next += inc;
+        op.settled = nkon == okon && next == i32::from(op.level) && next_state == op.state;
         op.kon = nkon;
         op.level = (next & 0x3FF) as u16;
         op.state = next_state;
@@ -348,28 +393,8 @@ impl Channel {
 
     /// One operator's next output (-1..1) given the phase modulation in cycles.
     fn operator(&mut self, i: usize, modulation: f32, lfo: Lfo) -> f32 {
-        let mul = if self.ops[i].mul == 0 {
-            0.5
-        } else {
-            f32::from(self.ops[i].mul)
-        };
-        // cycles per sample: fnum x 2^block / 2^21 x multiple (fact Y6)
-        // the detune moves the increment of the 20-bit phase by an amount that grows with the key code (fact Y9)
-        let (fnum, block) = self.freq(i);
-        let base = ((u32::from(fnum) << block) >> 1) as f32;
-        let mag = usize::from(self.ops[i].dt & 3);
-        let step = if mag == 0 {
-            0
-        } else {
-            DETUNE[mag - 1][self.keycode_of(i).min(31) as usize]
-        };
-        let dt = if self.ops[i].dt & 4 != 0 {
-            -f32::from(step)
-        } else {
-            f32::from(step)
-        };
-        let inc = (base + dt) / 1_048_576.0 * mul * lfo.pitch;
         let op = &mut self.ops[i];
+        let inc = op.step * lfo.pitch;
         op.pos = if op.reset {
             0.0
         } else {
@@ -391,6 +416,9 @@ impl Channel {
     /// One sample of the channel as (left, right), full scale about 1. `tri` is the LFO's triangle (-1 to 1) and `ramp` its
     /// unipolar form (0 to 1), both 0 when the LFO is off.
     fn sample(&mut self, tri: f32, ramp: f32, tick: Tick) -> (f32, f32) {
+        if !self.prepared {
+            self.prepare();
+        }
         for i in 0..4 {
             self.ops[i].att = self.envelope(i, tick);
         }
@@ -402,7 +430,7 @@ impl Channel {
             0.0
         } else {
             let o = &self.ops[0];
-            (o.out + o.prev) * 8.0 / 2f32.powi(10 - i32::from(self.feedback))
+            (o.out + o.prev) * 8.0 / (1u32 << (10 - self.feedback)) as f32
         };
         let m = 4.0; // an output of 1 moves the phase of the next operator by four cycles
         let o1 = self.operator(0, fb, lfo);
@@ -468,12 +496,14 @@ struct Lfo {
     am_db: f32,
 }
 
-/// Channel 3 of the OPN adapter is pair A's code 2, the YM2610's second channel here.
-const CH3: usize = 1;
+/// The YM2610's FM part: channels 2, 3, 5 and 6 of the six its registers have room for.
+pub type OpnbFm = Fm<false>;
+/// The YM2203's: channels 1, 2 and 3, on one side only and without the LFO.
+pub type OpnFm = Fm<true>;
 
-/// The four channels and the writes that reach them.
+/// The channels and the writes that reach them; `OPN` for the YM2203, where the fourth channel stays unused.
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
-pub struct Fm {
+pub struct Fm<const OPN: bool> {
     pub channels: [Channel; 4],
     /// The frequency high bits wait for the low byte (fact Y6).
     latch: [u8; 2],
@@ -490,7 +520,11 @@ pub struct Fm {
     latch3: u8,
 }
 
-impl Fm {
+impl<const OPN: bool> Fm<OPN> {
+    /// Where channel 3, the one with a frequency for each operator, is in `channels`.
+    const CH3: usize = if OPN { 2 } else { 1 };
+    const CHANNELS: usize = if OPN { 3 } else { 4 };
+
     /// For a state read from a file: the block (a shift) and the operator fields are in their register widths.
     pub fn check_state(&self) -> Result<(), String> {
         let ok = self.channels.iter().all(|c| {
@@ -528,14 +562,16 @@ impl Fm {
 
     /// Register `$27`'s channel 3 bits (fact Y14): bit 6 the special mode, bit 7 CSM (which uses the own frequencies too).
     pub fn set_mode(&mut self, value: u8) {
-        self.channels[CH3].split = value & 0xC0 != 0;
+        let c = &mut self.channels[Self::CH3];
+        c.split = value & 0xC0 != 0;
+        c.prepared = false;
         self.csm = value & 0x80 != 0;
     }
 
     /// Timer A overflowed: in CSM mode channel 3's four operators are keyed on for one sample (fact Y14).
     pub fn csm_key_on(&mut self) {
         if self.csm {
-            let c = &mut self.channels[CH3];
+            let c = &mut self.channels[Self::CH3];
             for op in &mut c.ops {
                 op.kon_latch = true;
             }
@@ -543,8 +579,8 @@ impl Fm {
         }
     }
 
-    pub fn new() -> Fm {
-        let mut fm = Fm::default();
+    pub fn new() -> Self {
+        let mut fm = Self::default();
         for c in &mut fm.channels {
             c.left = true;
             c.right = true;
@@ -554,6 +590,9 @@ impl Fm {
 
     /// The channel (0-3) a register of pair `pair` (0 or 1) names with its low two bits, `None` for the unused code 3.
     fn channel_of(pair: usize, reg: u8) -> Option<usize> {
+        if OPN {
+            return (pair == 0 && reg & 3 != 3).then_some(usize::from(reg & 3));
+        }
         match reg & 3 {
             1 => Some(pair * 2),
             2 => Some(pair * 2 + 1),
@@ -563,6 +602,9 @@ impl Fm {
 
     /// A write of register `reg` of pair `pair`, for the channel registers `$30-$B7` and key on `$28` (pair A only).
     pub fn write(&mut self, pair: usize, reg: u8, value: u8) {
+        if OPN && matches!(reg, 0x22 | 0xB4..=0xB7) {
+            return;
+        }
         if pair == 0 && reg == 0x22 {
             // the LFO: bit 3 on, bits 2-0 the frequency; switched off it stops at the start of its period (fact Y12)
             self.lfo_on = value & 8 != 0;
@@ -575,6 +617,8 @@ impl Fm {
         if pair == 0 && reg == 0x28 {
             // key on: bits 7-4 the operators, bits 2-0 the channel (1, 2 then 5, 6)
             let ch = match value & 7 {
+                n @ 0..=2 if OPN => usize::from(n),
+                _ if OPN => return,
                 1 => 0,
                 2 => 1,
                 5 => 2,
@@ -593,11 +637,12 @@ impl Fm {
                 self.latch3 = value;
             } else {
                 let own = [2usize, 0, 1][usize::from(reg - 0xA8)];
-                let c = &mut self.channels[CH3];
+                let c = &mut self.channels[Self::CH3];
                 c.own[own] = (
                     u16::from(self.latch3 & 7) << 8 | u16::from(value),
                     (self.latch3 >> 3) & 7,
                 );
+                c.prepared = false;
             }
             return;
         }
@@ -606,6 +651,7 @@ impl Fm {
         };
         let slot = [0usize, 2, 1, 3][usize::from((reg >> 2) & 3)];
         let c = &mut self.channels[ch];
+        c.prepared = false;
         match reg {
             0x30..=0x3F => {
                 c.ops[slot].mul = value & 0xF;
@@ -645,7 +691,7 @@ impl Fm {
         }
     }
 
-    /// One sample of all four channels as (left, right).
+    /// One sample of all channels as (left, right).
     pub fn sample(&mut self) -> (f32, f32) {
         // a triangle for the pitch and its unipolar form for the amplitude (the shapes are [H?], fact Y12)
         let (tri, ramp) = if self.lfo_on {
@@ -682,7 +728,7 @@ impl Fm {
             self.eg_timer = (t + 1) & 0xFFF;
         }
         let (mut l, mut r) = (0.0, 0.0);
-        for c in &mut self.channels {
+        for c in &mut self.channels[..Self::CHANNELS] {
             let (cl, cr) = c.sample(tri, ramp, tick);
             l += cl;
             r += cr;
@@ -702,6 +748,46 @@ mod tests {
     use super::*;
 
     #[test]
+    fn what_is_kept_between_samples_changes_no_bit() {
+        // `plain` works everything out again for each sample
+        let (mut fm, mut plain) = (OpnbFm::new(), OpnbFm::new());
+        let mut seed = 1u32;
+        let mut random = || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 16) as u8
+        };
+        for round in 0..3000 {
+            let (pair, value) = (usize::from(random() & 1), random());
+            let reg = match random() % 8 {
+                0 | 1 => 0x28,
+                2 if random() & 7 == 0 => 0x22,
+                _ => 0x30 + random() % 0x88,
+            };
+            // SSG-EG on a few operators only
+            if reg & 0xF0 != 0x90 || round % 4 == 0 {
+                fm.write(pair, reg, value);
+                plain.write(pair, reg, value);
+            }
+            if round % 50 == 0 {
+                for fm in [&mut fm, &mut plain] {
+                    fm.set_mode(value);
+                    fm.csm_key_on();
+                }
+            }
+            for _ in 0..random() {
+                for c in &mut plain.channels {
+                    c.prepared = false;
+                }
+                let (a, b) = (fm.sample(), plain.sample());
+                assert_eq!(
+                    (a.0.to_bits(), a.1.to_bits()),
+                    (b.0.to_bits(), b.1.to_bits())
+                );
+            }
+        }
+    }
+
+    #[test]
     fn the_table_of_amplitudes_and_the_short_cut_for_the_pitch_change_no_bit() {
         for total in 0..=1023u16 {
             let plain = 10f32.powf(-f32::from(total).min(1023.0) * 0.09375 / 20.0);
@@ -712,13 +798,13 @@ mod tests {
         }
     }
 
-    fn play(fm: &mut Fm, samples: usize) -> Vec<f32> {
+    fn play(fm: &mut OpnbFm, samples: usize) -> Vec<f32> {
         (0..samples).map(|_| fm.sample().0).collect()
     }
 
     /// A single carrier (algorithm 7 with three operators at full attenuation) on channel 1 of pair A.
-    fn tone(fnum: u16, block: u8) -> Fm {
-        let mut fm = Fm::new();
+    fn tone(fnum: u16, block: u8) -> OpnbFm {
+        let mut fm = OpnbFm::new();
         fm.write(0, 0xB1, 7);
         fm.write(0, 0xB5, 0xC0);
         for off in [0x01u8, 0x05, 0x09, 0x0D] {
@@ -786,8 +872,8 @@ mod tests {
 
     /// Channel 3 (pair A, code 2) with one audible operator (`op`: 0-3 for S1-S4) at 274.7 Hz on `$A2/$A6` and S1-S3's own
     /// registers at twice that (fact Y14).
-    fn channel_3(op: usize) -> Fm {
-        let mut fm = Fm::new();
+    fn channel_3(op: usize) -> OpnbFm {
+        let mut fm = OpnbFm::new();
         fm.write(0, 0xB2, 7);
         fm.write(0, 0xB6, 0xC0);
         // register order S1, S3, S2, S4
@@ -880,7 +966,7 @@ mod tests {
     /// Operator 1 of channel 1 keyed on at block 0 (key code 0, so no key scaling) with the given attack and first decay rate
     /// and sustain level 15; returns the levels after each of `samples` samples.
     fn levels(ar: u8, d1r: u8, samples: usize) -> Vec<u16> {
-        let mut fm = Fm::new();
+        let mut fm = OpnbFm::new();
         fm.write(0, 0xA5, 0);
         fm.write(0, 0xA1, 0x10);
         fm.write(0, 0x51, ar);
@@ -940,7 +1026,7 @@ mod tests {
     /// the level stays at the end (fact Y13).
     #[test]
     fn ssg_eg_repeats_the_envelope() {
-        let mut fm = Fm::new();
+        let mut fm = OpnbFm::new();
         fm.write(0, 0x51, 31);
         fm.write(0, 0x61, 28); // fast first decay
         fm.write(0, 0x71, 28);
