@@ -136,6 +136,10 @@ pub struct Hardware {
     pub limit: u64,
     /// 68000 cycles its last access waited.
     pub wait_68k: u64,
+    /// The register writes of all three processors, in master clocks.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub write_log: write_log::ClockLog,
 }
 
 fn no_bios() -> Bios {
@@ -198,6 +202,8 @@ impl Hardware {
             start_cpus: false,
             limit: 0,
             wait_68k: 0,
+            #[cfg(feature = "debug")]
+            write_log: Default::default(),
         }
     }
 
@@ -210,6 +216,10 @@ impl Hardware {
         new.video.in_hblank = self.video.in_hblank;
         new.video.palette_open = self.video.palette_open;
         new.limit = self.limit;
+        #[cfg(feature = "debug")]
+        {
+            new.write_log = std::mem::take(&mut self.write_log);
+        }
         *self = new;
     }
 
@@ -240,6 +250,10 @@ impl Hardware {
         }
         self.bios = of.bios.clone();
         self.exact = of.exact;
+        #[cfg(feature = "debug")]
+        {
+            self.write_log = of.write_log.clone();
+        }
         Ok(())
     }
 
@@ -479,6 +493,25 @@ impl Hardware {
         true
     }
 
+    /// A register's offset, the address it was written at and the bits written.
+    #[cfg(feature = "debug")]
+    fn log_write(&mut self, offset: u32, addr: u32, value: u16, mask: u16, now: u64) {
+        let chip = match offset {
+            0x30..0x3A => 2,
+            0x100..0x110 | 0x200..0x400 => 1,
+            _ => 0,
+        };
+        // a byte of the low half has the odd address
+        let (addr, value) = match mask {
+            0xFF00 => (addr, value >> 8),
+            0x00FF => (addr | 1, value & 0xFF),
+            _ => (addr, value),
+        };
+        let chip = (genesis::LOG_CHIPS.len() + chip) as u8;
+        // 7 master clocks are 3 of these
+        self.write_log.push(chip, now * 7 / 3, addr, value.into());
+    }
+
     fn write_register_68k(&mut self, offset: u32, value: u16, mask: u16, now: u64) -> bool {
         let low = mask & 0xFF != 0;
         let put = |old: u16| old & !mask | value & mask;
@@ -652,6 +685,8 @@ impl Hardware {
                 if addr >= 0xA1_5200 {
                     self.wait_68k = 3;
                 }
+                #[cfg(feature = "debug")]
+                self.log_write(sh2_offset(addr), addr, value, mask, now);
                 return self.write_register_68k(sh2_offset(addr), value, mask, now);
             }
             _ => return false,
@@ -937,6 +972,8 @@ impl sh2::Bus for Port<'_> {
             0x4000..0x4400 => {
                 let end = self.register_time(addr, n, now);
                 for (a, v, mask) in parts.into_iter().flatten() {
+                    #[cfg(feature = "debug")]
+                    self.hw.log_write(a & 0x3FE, a, v, mask, now);
                     self.hw
                         .write_register_sh2(self.cpu, a & 0x3FE, v, mask, now);
                 }

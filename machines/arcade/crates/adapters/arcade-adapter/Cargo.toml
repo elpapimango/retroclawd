@@ -8,6 +8,7 @@ license = "GPL-3.0-or-later"
 name = "arcade_adapter_impl"
 
 [dependencies]
+write-log = { path = "../../../../../shared/crates/write-log", optional = true }
 build-info = { path = "../../../../../shared/crates/build-info" }
 adapter-api = { path = "../../../../../shared/crates/adapter-api" }
 arcade-set = { path = "../../formats/arcade-set" }
@@ -23,4 +24,4 @@ m68k = { package = "rc-m68k", version = "0.4" }
 build-info = { path = "../../../../../shared/crates/build-info" }
 
 [features]
-debug = ["adapter-api/debug", "capcom-1942/debug", "capcom-cps1/debug", "capcom-cps2/debug", "irem-m72/debug"]
+debug = ["dep:write-log", "adapter-api/debug", "capcom-1942/debug", "capcom-cps1/debug", "capcom-cps2/debug", "irem-m72/debug"]

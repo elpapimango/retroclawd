@@ -19,6 +19,10 @@ pub struct Sound {
     /// Clocks owed to the chips (they run at half the CPU's).
     ay_clocks: u64,
     sample_phase: u64,
+    /// The writes of this side to the chips; the board merges its two.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub(crate) write_log: write_log::ClockLog,
     #[serde(skip)]
     pub(crate) samples: Vec<f32>,
 }
@@ -37,6 +41,8 @@ impl Sound {
             clock: 0,
             ay_clocks: 0,
             sample_phase: 0,
+            #[cfg(feature = "debug")]
+            write_log: Default::default(),
             samples: Vec::new(),
         }
     }
@@ -44,6 +50,10 @@ impl Sound {
     /// Takes the ROM of `other`; a loaded state has none.
     pub(crate) fn attach(&mut self, other: &Sound) {
         self.rom = other.rom.clone();
+        #[cfg(feature = "debug")]
+        {
+            self.write_log = other.write_log.clone();
+        }
     }
 
     /// Whether the counters of a loaded state are ones the board can be in at main clock `clock`: a sound CPU far behind
@@ -107,6 +117,12 @@ impl machine::Bus for Sound {
     }
 
     fn write(&mut self, addr: u16, val: u8) {
+        #[cfg(feature = "debug")]
+        if let 0x8000 | 0x8001 | 0xC000 | 0xC001 = addr {
+            let chip = crate::LOG_AY1 + u8::from(addr >= 0xC000);
+            self.write_log
+                .push(chip, self.clock, addr.into(), val.into());
+        }
         match addr {
             0x4000..=0x47FF => self.ram[usize::from(addr - 0x4000)] = val,
             0x8000 => self.ay[0].select_register(val),

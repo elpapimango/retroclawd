@@ -793,6 +793,34 @@ impl<D: DiskMedium> Fdc<D> {
         self.motor
     }
 
+    /// The controller for a debugger: the phase (0 idle, 1 command, 2 execution, 3 result), what it was told and where
+    /// the heads are.
+    pub fn debug_dump(&self) -> Vec<(&'static str, u64)> {
+        let (phase, opcode, at) = match &self.phase {
+            Phase::Idle => (0, 0, 0),
+            Phase::Command { opcode, params, .. } => (1, *opcode, params.len()),
+            Phase::Execution { pos, .. } => (2, 0, *pos),
+            Phase::Waiting { .. } => (2, 0, 0),
+            Phase::Result { pos, .. } => (3, 0, *pos),
+        };
+        let mut fields = vec![
+            ("phase", phase),
+            ("opcode", opcode.into()),
+            ("byte", at as u64),
+            ("unit", self.unit as u64),
+            ("sector_index", self.current_sector as u64),
+            ("motor", self.motor.into()),
+            ("busy", self.busy.into()),
+            ("step_rate", self.step_rate.into()),
+            ("dma", self.dma.into()),
+        ];
+        let names = ["head0", "head1"].into_iter();
+        fields.extend(names.zip(self.cylinders.map(u64::from)));
+        let names = ["pcn0", "pcn1", "pcn2", "pcn3"].into_iter();
+        fields.extend(names.zip(self.pcn.map(u64::from)));
+        fields
+    }
+
     /// This `Fdc`'s own live state, for save states -- see `FdcState`'s
     /// own doc comment for what's deliberately excluded.
     pub fn dump_state(&self) -> FdcState {

@@ -330,6 +330,52 @@ impl QSound {
         }
     }
 
+    /// The registers as they stand, by number. Those of a voice that plays move on.
+    pub fn registers(&self) -> Vec<u16> {
+        (0..=0xE7).map(|r| self.register(r)).collect()
+    }
+
+    fn register(&self, r: usize) -> u16 {
+        match r {
+            0x00..=0x7F => {
+                let voice = &self.voices[r >> 3];
+                match r & 7 {
+                    0 => self.voices[((r >> 3) + 1) % VOICES].bank,
+                    1 => voice.address as u16,
+                    2 => voice.rate,
+                    3 => voice.phase,
+                    4 => voice.loop_length as u16,
+                    5 => voice.end as u16,
+                    6 => voice.volume as u16,
+                    _ => 0,
+                }
+            }
+            0x80..=0x92 => self.pan[r - 0x80],
+            0x93 => self.echo.feedback as u16,
+            0xBA..=0xC9 => self.voices[r - 0xBA].echo as u16,
+            0xCA..=0xD5 => {
+                let voice = &self.adpcm[(r - 0xCA) / 4];
+                match (r - 0xCA) % 4 {
+                    0 => voice.start,
+                    1 => voice.end,
+                    2 => voice.bank,
+                    _ => voice.volume as u16,
+                }
+            }
+            0xD6..=0xD8 => self.adpcm[r - 0xD6].play,
+            0xD9 => self.echo.end,
+            0xDA | 0xDC => self.filters[(r - 0xDA) / 2].table,
+            0xDB | 0xDD => self.dry_filters[(r - 0xDB) / 2].table,
+            0xDE | 0xE0 => self.wet[(r - 0xDE) / 2].delay as u16,
+            0xDF | 0xE1 => self.dry[(r - 0xDF) / 2].delay as u16,
+            0xE2 => self.delays_changed,
+            0xE3 => self.next_state,
+            0xE4 | 0xE6 => self.wet[(r - 0xE4) / 2].volume as u16,
+            0xE5 | 0xE7 => self.dry[(r - 0xE5) / 2].volume as u16,
+            _ => 0,
+        }
+    }
+
     /// The next sample, left and right.
     pub fn sample(&mut self) -> [i16; 2] {
         match self.state {
@@ -521,6 +567,21 @@ impl Adpcm {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_register_reads_back_what_was_written() {
+        let mut chip = QSound::new(&vec![0; ROM_BYTES], Arc::new(vec![0; 2])).unwrap();
+        let used = |r: usize| (r < 0x80 && r & 7 != 7) || (0x80..0x94).contains(&r) || r >= 0xBA;
+        for r in 0..=0xE7 {
+            chip.write(0, r as u8);
+            chip.write(1, !(r as u8));
+            chip.write(2, r as u8);
+        }
+        for (r, value) in chip.registers().into_iter().enumerate() {
+            let written = u16::from_be_bytes([r as u8, !(r as u8)]);
+            assert_eq!(value, if used(r) { written } else { 0 }, "{r:02X}");
+        }
+    }
 
     /// A ROM whose wet mix is silent and whose dry mix passes a voice through on the left only.
     fn rom() -> Vec<u8> {

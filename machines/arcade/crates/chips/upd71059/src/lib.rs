@@ -40,6 +40,23 @@ pub struct Upd71059 {
 }
 
 impl Upd71059 {
+    /// The registers and the levels of the inputs, for a debugger.
+    pub fn registers(&self) -> [(&'static str, u64); 11] {
+        [
+            ("lines", self.lines.into()),
+            ("requests", self.requests.into()),
+            ("in_service", self.in_service.into()),
+            ("mask", self.mask.into()),
+            ("first", self.first.into()),
+            ("base", self.base.into()),
+            ("single", self.single.into()),
+            ("level_triggered", self.level_triggered.into()),
+            ("auto_end", self.auto_end.into()),
+            ("reads_in_service", self.reads_in_service.into()),
+            ("poll", self.poll.into()),
+        ]
+    }
+
     pub fn new() -> Self {
         Self::default()
     }

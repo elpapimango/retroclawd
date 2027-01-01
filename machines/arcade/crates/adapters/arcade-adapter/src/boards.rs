@@ -4,7 +4,10 @@
 use std::collections::BTreeMap;
 
 #[cfg(feature = "debug")]
-use adapter_api::{ChipSnapshot, CpuFamily, DisassemblyLine, RegisterField, RegisterSnapshot};
+use adapter_api::{
+    ChipSnapshot, CpuFamily, DebugValue, DisassemblyLine, NamedValue, RegisterField,
+    RegisterSnapshot,
+};
 use arcade_set::Game;
 use capcom_1942::Capcom1942;
 #[cfg(feature = "debug")]
@@ -61,6 +64,15 @@ pub(crate) trait Board: Send {
     /// Hides these, a bit each.
     #[cfg(feature = "debug")]
     fn hide_layers(&mut self, hidden: u32);
+    /// The chips whose register writes can be logged.
+    #[cfg(feature = "debug")]
+    fn log_chips(&self) -> &'static [&'static str];
+    /// Logs the writes to these; none switches it off.
+    #[cfg(feature = "debug")]
+    fn set_write_log(&mut self, wanted: &[String]) -> Result<(), String>;
+    /// The writes since the last call.
+    #[cfg(feature = "debug")]
+    fn take_write_log(&mut self) -> Vec<write_log::Entry>;
     /// Writes a byte of the main CPU's RAM; `false` where there is none.
     #[cfg(feature = "debug")]
     fn poke(&mut self, address: u64, value: u8) -> bool;
@@ -88,6 +100,24 @@ pub(crate) trait Board: Send {
     fn main_instruction(&self, address: u64) -> DisassemblyLine;
     #[cfg(feature = "debug")]
     fn chips(&self) -> Vec<ChipSnapshot>;
+}
+
+/// The write log of a board, whose own functions have the same names.
+macro_rules! write_log_of {
+    ($board:ty) => {
+        #[cfg(feature = "debug")]
+        fn log_chips(&self) -> &'static [&'static str] {
+            <$board>::log_chips(self)
+        }
+        #[cfg(feature = "debug")]
+        fn set_write_log(&mut self, wanted: &[String]) -> Result<(), String> {
+            <$board>::set_write_log(self, wanted)
+        }
+        #[cfg(feature = "debug")]
+        fn take_write_log(&mut self) -> Vec<write_log::Entry> {
+            <$board>::take_write_log(self)
+        }
+    };
 }
 
 /// The board of `game` with its ROMs.
@@ -217,6 +247,20 @@ fn register_words(chip: &str, registers: &[u16]) -> ChipSnapshot {
     ChipSnapshot::new(chip, Vec::new()).with_blob("registers", bytes)
 }
 
+#[cfg(feature = "debug")]
+fn okim6295(chip: &capcom_cps1::Okim6295) -> ChipSnapshot {
+    let names = ["playing", "start", "at", "nibbles", "step", "volume"];
+    let mut dump = ChipSnapshot::new("okim6295", [("status", chip.status().into())]);
+    for (n, voice) in chip.voices().into_iter().enumerate() {
+        dump.fields
+            .extend(names.iter().zip(voice).map(|(name, value)| NamedValue {
+                key: format!("voice{n}_{name}"),
+                value: DebugValue::U64(value.into()),
+            }));
+    }
+    dump
+}
+
 /// The coin switches of Capcom's early boards (fact A13).
 const COINS_1942: &[(&str, u8)] = &[
     ("4c1c", 1),
@@ -280,6 +324,7 @@ const INFO_1942: BoardInfo = BoardInfo {
 };
 
 impl Board for Capcom1942 {
+    write_log_of!(Capcom1942);
     #[cfg(feature = "debug")]
     fn layers(&self) -> &'static [&'static str] {
         &capcom_1942::LAYERS
@@ -346,16 +391,27 @@ impl Board for Capcom1942 {
     }
     #[cfg(feature = "debug")]
     fn chips(&self) -> Vec<ChipSnapshot> {
-        ["ay1", "ay2"]
-            .iter()
-            .zip(&self.sound.ay)
-            .map(|(id, ay)| {
-                ChipSnapshot::new(id, Vec::new()).with_blob(
-                    "registers",
-                    (0..16).map(|r| ay.read_register(r)).collect::<Vec<_>>(),
-                )
-            })
-            .collect()
+        let (bus, sound) = (&self.bus, &self.sound);
+        let mut chips = vec![
+            ChipSnapshot::new(
+                "video",
+                [
+                    ("scroll", bus.scroll.into()),
+                    ("control", bus.control.into()),
+                    ("palette_bank", bus.palette_bank.into()),
+                    ("rom_bank", bus.rom_bank.into()),
+                    ("line", self.line().into()),
+                ],
+            ),
+            ChipSnapshot::new("latch", Vec::new()).with_blob("registers", sound.latches.to_vec()),
+        ];
+        chips.extend(["ay1", "ay2"].iter().zip(&sound.ay).map(|(id, ay)| {
+            ChipSnapshot::new(id, [("selected", ay.selected_register().into())]).with_blob(
+                "registers",
+                (0..16).map(|r| ay.read_register(r)).collect::<Vec<_>>(),
+            )
+        }));
+        chips
     }
 }
 
@@ -402,6 +458,7 @@ fn cps1_dips(title: Title) -> &'static [Dip] {
 }
 
 impl Board for Cps1 {
+    write_log_of!(Cps1);
     #[cfg(feature = "debug")]
     fn layers(&self) -> &'static [&'static str] {
         &capcom_cps1::LAYERS
@@ -500,10 +557,11 @@ impl Board for Cps1 {
             SoundSide::Fm(sound) => chips.extend([
                 ChipSnapshot::new("ym2151", Vec::new())
                     .with_blob("registers", sound.ym.registers().to_vec()),
-                ChipSnapshot::new("okim6295", Vec::new())
-                    .with_blob("status", vec![sound.oki.status()]),
+                okim6295(&sound.oki),
             ]),
-            SoundSide::QSound(_) => {}
+            SoundSide::QSound(sound) => {
+                chips.push(register_words("qsound", &sound.chip.registers()))
+            }
         }
         if let Some(eeprom) = self.eeprom() {
             chips.push(register_words("eeprom", eeprom.cells()));
@@ -531,6 +589,7 @@ fn cps2_info(pixel_aspect: (u16, u16)) -> BoardInfo {
 }
 
 impl Board for Cps2 {
+    write_log_of!(Cps2);
     #[cfg(feature = "debug")]
     fn layers(&self) -> &'static [&'static str] {
         &capcom_cps2::LAYERS
@@ -622,6 +681,7 @@ impl Board for Cps2 {
             register_words("cps-b", b),
             register_words("objects", output),
             register_words("eeprom", self.eeprom().cells()),
+            register_words("qsound", &self.sound.chip.registers()),
         ]
     }
 }
@@ -665,6 +725,7 @@ const V30_REGISTERS: [&str; 8] = ["AW", "CW", "DW", "BW", "SP", "BP", "IX", "IY"
 const V30_SEGMENTS: [&str; 4] = ["DS1", "PS", "SS", "DS0"];
 
 impl Board for M72 {
+    write_log_of!(M72);
     #[cfg(feature = "debug")]
     fn layers(&self) -> &'static [&'static str] {
         &irem_m72::LAYERS
@@ -774,6 +835,7 @@ impl Board for M72 {
         let mut chips = vec![
             register_words("video", &self.bus.video.registers()),
             ChipSnapshot::new("ym2151", Vec::new()).with_blob("registers", ym),
+            ChipSnapshot::new("pic", self.bus.pic.registers()),
         ];
         if let Some(mcu) = self.bus.sound.mcu() {
             let shared: Vec<u8> = (0..0x1000).map(|at| mcu.shared(at)).collect();

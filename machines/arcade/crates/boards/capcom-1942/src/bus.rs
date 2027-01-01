@@ -23,6 +23,14 @@ pub struct Bus {
     pub rom_bank: u8,
     irq: bool,
     vector: u8,
+    /// The writes of this side to the chips; the board merges its two.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub(crate) write_log: write_log::ClockLog,
+    /// The clock at the start of the instruction that runs.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub(crate) log_at: u64,
     /// Empty between instructions, so never part of a state.
     #[serde(skip)]
     pub(crate) latch_writes: Vec<(usize, u8)>,
@@ -45,6 +53,10 @@ impl Bus {
             rom_bank: 0,
             irq: false,
             vector: 0xFF,
+            #[cfg(feature = "debug")]
+            write_log: Default::default(),
+            #[cfg(feature = "debug")]
+            log_at: 0,
             latch_writes: Vec::new(),
         }
     }
@@ -56,6 +68,10 @@ impl Bus {
         // the cabinet's buttons and switches, not the game's
         self.inputs = other.inputs;
         self.dips = other.dips;
+        #[cfg(feature = "debug")]
+        {
+            self.write_log = other.write_log.clone();
+        }
     }
 
     pub(crate) fn irq_prom(&self, line: u16) -> u8 {
@@ -146,6 +162,16 @@ impl machine::Bus for Bus {
 
     fn write(&mut self, addr: u16, val: u8) {
         let at = usize::from(addr);
+        #[cfg(feature = "debug")]
+        if let 0xC800..=0xC806 = addr {
+            let chip = if addr < 0xC802 {
+                crate::LOG_LATCH
+            } else {
+                crate::LOG_VIDEO
+            };
+            self.write_log
+                .push(chip, self.log_at, addr.into(), val.into());
+        }
         match addr {
             0xC800 | 0xC801 => self.latch_writes.push((at - 0xC800, val)),
             0xC802 => self.scroll = (self.scroll & 0xFF00) | u16::from(val),

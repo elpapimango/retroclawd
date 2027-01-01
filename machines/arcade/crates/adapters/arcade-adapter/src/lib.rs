@@ -89,6 +89,9 @@ struct InstanceRecord {
     regions: std::sync::Arc<Regions>,
     dips: Banks,
     breakpoints: Vec<u64>,
+    /// The chips whose writes are logged, for the board a reset builds.
+    #[cfg(feature = "debug")]
+    logged: Vec<String>,
     /// What a board's clock starts at.
     clock: Option<[u8; 7]>,
     /// Where the board's settings memory is kept, and what the file holds.
@@ -131,6 +134,8 @@ impl InstanceRecord {
             regions: std::sync::Arc::new(regions),
             dips,
             breakpoints: Vec::new(),
+            #[cfg(feature = "debug")]
+            logged: Vec::new(),
             clock: None,
             nvram: None,
         })
@@ -464,6 +469,20 @@ fn handle_debug_command(
                 .hide_layers(adapter_api::layer_bits(record.machine.layers(), &hidden)?);
             Ok(DebugResponse::Ack)
         }
+        DebugCommand::WriteLogChips => Ok(DebugResponse::Names(
+            record
+                .machine
+                .log_chips()
+                .iter()
+                .map(ToString::to_string)
+                .collect(),
+        )),
+        DebugCommand::SetWriteLog { chips } => {
+            record.machine.set_write_log(&chips)?;
+            record.logged = chips;
+            Ok(DebugResponse::Ack)
+        }
+        DebugCommand::TakeWriteLog => Ok(DebugResponse::WriteLog(record.machine.take_write_log())),
         DebugCommand::Pause | DebugCommand::Resume => Ok(DebugResponse::Ack),
         DebugCommand::StepInstruction | DebugCommand::StepOver => {
             record.machine.step();
@@ -577,6 +596,8 @@ fn handle_machine_command(
         MachineCommand::Reset => {
             let mut fresh = boards::build(record.game, &record.regions)?;
             fresh.set_dips(record.dips);
+            #[cfg(feature = "debug")]
+            fresh.set_write_log(&record.logged)?;
             if let Some(kept) = record.machine.nvram() {
                 fresh.set_nvram(&kept);
             }
@@ -721,6 +742,8 @@ fn clone_instance(
         regions: r.regions.clone(),
         dips: r.dips,
         breakpoints: r.breakpoints.clone(),
+        #[cfg(feature = "debug")]
+        logged: r.logged.clone(),
         clock: r.clock,
         // the copy must not write the file
         nvram: None,
@@ -845,6 +868,65 @@ mod tests {
             ["main", "sound"]
         );
         assert!(p.options.iter().any(|o| o.key == "rom" && o.required));
+    }
+
+    #[cfg(feature = "debug")]
+    #[test]
+    fn register_writes_are_logged_and_go_on_after_a_reset() {
+        let mut regions = regions();
+        // LD A,$42; LD ($C804),A; JR to the write
+        regions.get_mut("maincpu").unwrap()[..7]
+            .copy_from_slice(&[0x3E, 0x42, 0x32, 0x04, 0xC8, 0x18, 0xFB]);
+        let mut r = InstanceRecord::new(game("1942"), regions, "").unwrap();
+        let logged = |r: &mut InstanceRecord| {
+            for _ in 0..20 {
+                handle_machine_command(r, MachineCommand::Step).unwrap();
+            }
+            match handle_debug_command(r, DebugCommand::TakeWriteLog).unwrap() {
+                DebugResponse::WriteLog(entries) => entries,
+                other => panic!("{other:?}"),
+            }
+        };
+        assert!(logged(&mut r).is_empty());
+        let chips = vec!["video".to_string()];
+        handle_debug_command(&mut r, DebugCommand::SetWriteLog { chips }).unwrap();
+        for _ in 0..2 {
+            let entries = logged(&mut r);
+            assert!(entries.len() > 5, "{entries:?}");
+            assert!(
+                entries
+                    .iter()
+                    .all(|e| (e.address, e.value) == (0xC804, 0x42))
+            );
+            assert!(entries.is_sorted_by_key(|e| (e.line, e.cycle)));
+            handle_machine_command(&mut r, MachineCommand::Reset).unwrap();
+        }
+    }
+
+    #[cfg(feature = "debug")]
+    #[test]
+    fn every_chip_that_is_logged_has_a_dump_on_every_board() {
+        let boards = [
+            record("1942"),
+            InstanceRecord::new(game("willow"), cps1_regions(), "").unwrap(),
+            cps2("sfa3"),
+            m72("rtype"),
+        ];
+        for mut r in boards {
+            let name = r.game.name.clone();
+            let DebugResponse::Names(logged) =
+                handle_debug_command(&mut r, DebugCommand::WriteLogChips).unwrap()
+            else {
+                panic!()
+            };
+            let chips = r.machine.chips();
+            // ports and the object bank are memory or wires, not chips
+            // and only some of CPS1's cartridges have an EEPROM
+            let wires = ["io", "sound-io", "objects", "eeprom"];
+            for chip in logged.iter().filter(|c| !wires.contains(&c.as_str())) {
+                assert!(chips.iter().any(|c| &c.chip_id == chip), "{name}: {chip}");
+            }
+        }
     }
 
     #[cfg(feature = "debug")]

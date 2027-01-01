@@ -75,6 +75,11 @@ impl Acia {
         byte
     }
 
+    /// The control register as last written.
+    pub fn control(&self) -> u8 {
+        self.control
+    }
+
     /// The same value as `read`, without side effects.
     pub fn peek(&self, rs: bool) -> u8 {
         if rs { self.rdr } else { self.status() }

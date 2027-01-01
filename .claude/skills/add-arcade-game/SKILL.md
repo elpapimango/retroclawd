@@ -19,7 +19,7 @@ Read `machines/arcade/CLAUDE.md` first, then `.claude/skills/add-machine/SKILL.m
 | Step 10a, help text | `rcd arcade --help` stays one list. DIP switches go through `--dips`, not one option each. |
 | `docs/decisions/<machine>.md`, `STATUS.md` | `docs/decisions/arcade.md`, `machines/arcade/games/status.toml`. |
 
-Unchanged and required: pull first (step 0, `retroclawd` and `retroclawd-core`), the clean-code rules, vector paths with a scalar reference (rule 12), the smoke test of every machine when a shared crate changes (rule 14), crates before the board (rule 6), debugging in `rcdd` only (step 8), the bench (step 9), and input mapping (step 5a).
+Unchanged and required: pull first (step 0, `retroclawd` and `retroclawd-core`), the clean-code rules, vector paths with a scalar reference (rule 12), the smoke test of every machine when a shared crate changes (rule 14), crates before the board (rule 6), debugging in `rcdd` only (step 8), the memory dump, register dump and register write log of every chip (rule 15, step 8a), the bench (step 9), and input mapping (step 5a).
 
 ## Where things are
 | What | Where |
@@ -55,7 +55,7 @@ Take the game's source file and hardware from `mame -listxml`. It is a known boa
 1. Add it to the board's table: rerun `machines/arcade/tools/gen_games.py mame0289.xml <board> <every game of the board>` and write the output to `machines/arcade/games/<board>.toml`. Never edit that file by hand. Add the parent's clones that fit the board too.
 2. `RC_UPDATE=1 cargo test -p arcade-set`, then `RC_ARCADE_ROMS=<folder> cargo test -p arcade-set`.
 3. Compare (below), add its DIP switches and controls if they differ, and set its status.
-4. Rewrite the settings file (step 7 under "A new board"): `RC_UPDATE_EXAMPLE=1 cargo test -p retroclawd the_example_configuration`.
+4. Rewrite the settings file (step 8 under "A new board"): `RC_UPDATE_EXAMPLE=1 cargo test -p retroclawd the_example_configuration`.
 
 ### A new board
 1. **Survey** (add-machine step 1) and check the open issues for the game.
@@ -64,7 +64,8 @@ Take the game's source file and hardware from `mame -listxml`. It is a known boa
 4. **Board crate** in `crates/boards/<board>`, with tests. Register its table in `arcade-set` (`TABLES`, `region_size`) and the board in the adapter.
 5. The adapter holds one board type (`Capcom1942`, its DIPs and keys). The first second board turns that into a `Board` trait, and 1942's recorded pictures must not change.
 6. Game entries, comparison, save states, debugger (step 8) and input mapping (step 5a): coin and start on the centre buttons, two players where the game has them, the screen already turned.
-7. **Settings file.** `RC_UPDATE_EXAMPLE=1 cargo test -p retroclawd the_example_configuration` rewrites `retroclawd.example.toml` from the code; a board or game that adds an option, key or pad control must show up in `[machines.arcade...]`. Never edit that file by hand. Commit what changed.
+7. **Dumps (required, add-machine step 8a).** The board's `Board` methods in the adapter's `boards.rs` and `read_space` in its `lib.rs` cover every processor, memory and chip: the memory of each processor (video memory it cannot reach gets a space of its own), `chips` (every register, sound chips included), and `log_chips`, `set_write_log`, `take_write_log` over a `LOG_CHIPS` list in the board crate. The main and the sound side run in turns, so each has a `write_log::ClockLog` in the same clock unit and the two are merged. Add the board to the table in `docs/debugging-dumps.md`. A game that brings another chip to a known board adds that chip to all three.
+8. **Settings file.** `RC_UPDATE_EXAMPLE=1 cargo test -p retroclawd the_example_configuration` rewrites `retroclawd.example.toml` from the code; a board or game that adds an option, key or pad control must show up in `[machines.arcade...]`. Never edit that file by hand. Commit what changed.
 
 ## Comparing
 - **MAME, pictures:** `machines/arcade/scenarios/capture_mame.py mame.exe <rom folder> <game> <out> <frame>... --compare target/release/rcd`. Our frame N is usually MAME's N-1 or N-2.
@@ -88,5 +89,6 @@ Set every added game in `machines/arcade/games/status.toml`: `working` only if i
 - The bench shows it faster than MAME, or the miss and its cause are recorded.
 - `retroclawd.example.toml` is current: `cargo test -p retroclawd the_example_configuration` passes without `RC_UPDATE_EXAMPLE`.
 - Tests, clippy with warnings as errors and the format check pass; `cargo test -p retroclawd machine_tests` passes.
+- `rcdd arcade --rom <zip> --headless --frames 600 --dump-list --dump-registers --log-writes all --log-writes-file writes.log` shows every chip of the board and the writes to each one the game uses.
 - The smoke test passes for every board, and for every machine if a shared crate changed.
 - Facts, credits, decisions, status and games list are current. `machines/arcade/CLAUDE.md` says what changed.

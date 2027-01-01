@@ -17,6 +17,7 @@ pub use config::Title;
 pub use controls::Controls;
 pub use cps_video::{HEIGHT, WIDTH};
 pub use eeprom_93c46::Eeprom93c46;
+pub use okim6295::Okim6295;
 pub use sound::{RATE, Sound, Z80_HZ};
 pub use z80::Cpu as Z80;
 
@@ -91,6 +92,32 @@ pub type M68000 = m68k::m68000::Cpu;
 #[cfg(feature = "debug")]
 pub const LAYERS: [&str; 5] = ["sprites", "scroll1", "scroll2", "scroll3", "stars"];
 
+/// The chips whose register writes can be logged, on the boards with a YM2151 and on those with a QSound chip; the
+/// positions are the `LOG_*` numbers.
+#[cfg(feature = "debug")]
+pub const LOG_CHIPS: [&str; 7] = [
+    "ym2151", "sound-io", "cps-a", "cps-b", "io", "eeprom", "okim6295",
+];
+#[cfg(feature = "debug")]
+pub const LOG_CHIPS_QSOUND: [&str; 6] = ["qsound", "sound-io", "cps-a", "cps-b", "io", "eeprom"];
+#[cfg(feature = "debug")]
+pub(crate) const LOG_YM2151: u8 = 0;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_SOUND_IO: u8 = 1;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_CPS_A: u8 = 2;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_CPS_B: u8 = 3;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_IO: u8 = 4;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_EEPROM: u8 = 5;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_OKI: u8 = 6;
+#[cfg(feature = "debug")]
+const _: () =
+    assert!(cps_qsound::LOG_QSOUND == LOG_YM2151 && cps_qsound::LOG_SOUND_IO == LOG_SOUND_IO);
+
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Cps1 {
     pub cpu: M68000,
@@ -125,6 +152,49 @@ impl Cps1 {
         if let Some(video) = &mut self.video {
             video.hidden_layers = hidden;
         }
+    }
+
+    /// The chips whose register writes this board can log.
+    #[cfg(feature = "debug")]
+    pub fn log_chips(&self) -> &'static [&'static str] {
+        match self.sound {
+            SoundSide::Fm(_) => &LOG_CHIPS,
+            SoundSide::QSound(_) => &LOG_CHIPS_QSOUND,
+        }
+    }
+
+    /// The write logs of the two sides.
+    #[cfg(feature = "debug")]
+    fn write_logs(&mut self) -> [&mut write_log::ClockLog; 2] {
+        let sound = match &mut self.sound {
+            SoundSide::Fm(sound) => &mut sound.write_log,
+            SoundSide::QSound(sound) => &mut sound.write_log,
+        };
+        [&mut self.bus.write_log, sound]
+    }
+
+    /// Logs the register writes of these chips from now on; none switches it off.
+    #[cfg(feature = "debug")]
+    pub fn set_write_log(&mut self, wanted: &[String]) -> Result<(), String> {
+        let chips = self.log_chips();
+        self.write_logs()
+            .into_iter()
+            .try_for_each(|log| log.enable(chips, wanted))
+    }
+
+    /// The writes since the last call, in order of time. The position in a line is in clocks of the 68000.
+    #[cfg(feature = "debug")]
+    pub fn take_write_log(&mut self) -> Vec<write_log::Entry> {
+        if let SoundSide::QSound(sound) = &mut self.sound {
+            sound.write_log.rescale(1, QSOUND_TICKS);
+        }
+        let beam = write_log::Beam {
+            line: self.line,
+            start: self.bus.line_start,
+            line_clocks: self.cabinet.line_clocks(),
+            lines: LINES,
+        };
+        write_log::ClockLog::merge(&mut self.write_logs(), beam)
     }
 
     /// The board of the game `name` with its ROM regions; an unknown game or a region that is missing or too short is
@@ -384,6 +454,10 @@ impl Cps1 {
     /// Runs the Z80 and the chips of an FM side for the time the 68000 is ahead.
     fn run_audio(&mut self) {
         if let SoundSide::Fm(sound) = &mut self.sound {
+            #[cfg(feature = "debug")]
+            {
+                sound.log_until = self.clock;
+            }
             sound.run(
                 &mut self.audio_cpu,
                 &mut self.round,

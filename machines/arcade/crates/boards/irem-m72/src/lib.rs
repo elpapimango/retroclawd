@@ -52,6 +52,20 @@ struct Game {
 #[cfg(feature = "debug")]
 pub const LAYERS: [&str; 3] = ["sprites", "front", "back"];
 
+/// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
+#[cfg(feature = "debug")]
+pub const LOG_CHIPS: [&str; 5] = ["video", "pic", "io", "sound-io", "ym2151"];
+#[cfg(feature = "debug")]
+pub(crate) const LOG_VIDEO: u8 = 0;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_PIC: u8 = 1;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_IO: u8 = 2;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_SOUND_IO: u8 = 3;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_YM2151: u8 = 4;
+
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct M72 {
     pub cpu: V30,
@@ -72,6 +86,40 @@ impl M72 {
         if let Some(part) = &mut self.game {
             part.video.hidden_layers = hidden;
         }
+    }
+
+    /// The chips whose register writes this board can log.
+    #[cfg(feature = "debug")]
+    pub fn log_chips(&self) -> &'static [&'static str] {
+        &LOG_CHIPS
+    }
+
+    /// The write logs of the two sides.
+    #[cfg(feature = "debug")]
+    fn write_logs(&mut self) -> [&mut write_log::ClockLog; 2] {
+        let bus = &mut self.bus;
+        [&mut bus.write_log, bus.sound.write_log_mut()]
+    }
+
+    /// Logs the register writes of these chips from now on; none switches it off.
+    #[cfg(feature = "debug")]
+    pub fn set_write_log(&mut self, wanted: &[String]) -> Result<(), String> {
+        let chips = self.log_chips();
+        self.write_logs()
+            .into_iter()
+            .try_for_each(|log| log.enable(chips, wanted))
+    }
+
+    /// The writes since the last call, in order of time. The position in a line is in clocks of the main processor, at the start of its instruction.
+    #[cfg(feature = "debug")]
+    pub fn take_write_log(&mut self) -> Vec<write_log::Entry> {
+        let beam = write_log::Beam {
+            line: self.line,
+            start: self.next_line_at - LINE_CLOCKS,
+            line_clocks: LINE_CLOCKS,
+            lines: LINES,
+        };
+        write_log::ClockLog::merge(&mut self.write_logs(), beam)
     }
 
     /// The board of the game `name` with its ROM regions; an unknown game or a region that is missing or too short is

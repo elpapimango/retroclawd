@@ -71,6 +71,10 @@ pub struct Bus {
     pub(crate) cycles: BusCycles,
     /// The clock at which the scan line started.
     pub(crate) line_start: u64,
+    /// The writes of this side to the chips; the board merges its two.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub(crate) write_log: write_log::ClockLog,
     /// The switches held on the four input ports: the system inputs, players 1 and 2, and what else a board has.
     #[serde(skip)]
     held: [u16; 4],
@@ -164,6 +168,8 @@ impl Bus {
             requests: [None; 2],
             cycles: BusCycles::default(),
             line_start: 0,
+            #[cfg(feature = "debug")]
+            write_log: Default::default(),
             dips: open_dips(),
             id: config.cps_b.id,
             palette_control: config.cps_b.palette_control,
@@ -185,6 +191,10 @@ impl Bus {
         self.turning = other.turning;
         self.handle = other.handle;
         self.dips = other.dips;
+        #[cfg(feature = "debug")]
+        {
+            self.write_log = other.write_log.clone();
+        }
     }
 
     /// Whether a loaded state is one that `other`, the running board's bus, can be in at `clock`.
@@ -369,6 +379,24 @@ impl Bus {
         self.word(addr).to_be_bytes()[(addr & 1) as usize] == value
     }
 
+    #[cfg(feature = "debug")]
+    fn log_write(&mut self, addr: u32, size: Size, value: u32) {
+        use crate::{LOG_CPS_A, LOG_CPS_B, LOG_EEPROM, LOG_IO};
+        let chip = match addr & 0xFF_FFFE {
+            a if a == self.eeprom_at => LOG_EEPROM,
+            0x80_0100..=0x80_013F => LOG_CPS_A,
+            a if self.is_cps_b(a) => LOG_CPS_B,
+            0x80_0000..=0x80_01FF | 0xF1_C000..=0xF1_C00F => LOG_IO,
+            _ => return,
+        };
+        let value = if size == Size::Byte {
+            value & 0xFF
+        } else {
+            value & 0xFFFF
+        };
+        self.write_log.push(chip, self.cycles.now(), addr, value);
+    }
+
     /// Writes the bytes `mask` selects of the word at an even address.
     fn put(&mut self, addr: u32, value: u16, mask: u16) {
         let at = addr as usize & !1;
@@ -509,6 +537,8 @@ impl m68k::Bus for Bus {
         _fc: FunctionCode,
     ) -> Result<(), BusFault> {
         self.cycles.access();
+        #[cfg(feature = "debug")]
+        self.log_write(addr, size, value);
         let value = value as u16;
         match size {
             Size::Byte if addr & 1 == 0 => self.put(addr, value << 8, 0xFF00),

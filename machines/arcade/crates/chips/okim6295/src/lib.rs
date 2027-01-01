@@ -43,6 +43,16 @@ impl Okim6295 {
         Self::default()
     }
 
+    /// Each voice for a debugger: whether it plays, where its sample starts, the next nibble, how many there are, the
+    /// step and the volume.
+    #[must_use]
+    pub fn voices(&self) -> [[u32; 6]; VOICES] {
+        self.voices.map(|v| {
+            let [step, volume] = [v.step, v.volume].map(i32::cast_unsigned);
+            [u32::from(v.playing), v.start, v.at, v.nibbles, step, volume]
+        })
+    }
+
     /// Whether every field of a deserialized chip is one it could have reached.
     #[must_use]
     pub fn valid(&self) -> bool {

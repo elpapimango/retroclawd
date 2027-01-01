@@ -23,6 +23,16 @@ pub const FRAME_CLOCKS: u64 = LINE_CLOCKS * LINES;
 #[cfg(feature = "debug")]
 pub const LAYERS: [&str; 3] = ["background", "sprites", "text"];
 
+/// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
+#[cfg(feature = "debug")]
+pub const LOG_CHIPS: [&str; 4] = ["video", "latch", "ay1", "ay2"];
+#[cfg(feature = "debug")]
+pub(crate) const LOG_VIDEO: u8 = 0;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_LATCH: u8 = 1;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_AY1: u8 = 2;
+
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Capcom1942 {
     pub cpu: z80::Cpu,
@@ -43,6 +53,39 @@ impl Capcom1942 {
     #[cfg(feature = "debug")]
     pub fn hide_layers(&mut self, hidden: u32) {
         self.video.hidden_layers = hidden;
+    }
+
+    /// The chips whose register writes this board can log.
+    #[cfg(feature = "debug")]
+    pub fn log_chips(&self) -> &'static [&'static str] {
+        &LOG_CHIPS
+    }
+
+    /// The write logs of the two sides.
+    #[cfg(feature = "debug")]
+    fn write_logs(&mut self) -> [&mut write_log::ClockLog; 2] {
+        [&mut self.bus.write_log, &mut self.sound.write_log]
+    }
+
+    /// Logs the register writes of these chips from now on; none switches it off.
+    #[cfg(feature = "debug")]
+    pub fn set_write_log(&mut self, wanted: &[String]) -> Result<(), String> {
+        let chips = self.log_chips();
+        self.write_logs()
+            .into_iter()
+            .try_for_each(|log| log.enable(chips, wanted))
+    }
+
+    /// The writes since the last call, in order of time. The position in a line is in clocks of the main CPU.
+    #[cfg(feature = "debug")]
+    pub fn take_write_log(&mut self) -> Vec<write_log::Entry> {
+        let beam = write_log::Beam {
+            line: self.line,
+            start: self.next_line_at - LINE_CLOCKS,
+            line_clocks: LINE_CLOCKS,
+            lines: LINES,
+        };
+        write_log::ClockLog::merge(&mut self.write_logs(), beam)
     }
 
     /// A board with the game's regions; a region that is missing or too short is an error.
@@ -101,6 +144,10 @@ impl Capcom1942 {
     pub fn step(&mut self) -> (u32, bool) {
         if self.bus.irq_pending() {
             self.cpu.request_interrupt();
+        }
+        #[cfg(feature = "debug")]
+        {
+            self.bus.log_at = self.clock;
         }
         let cycles = u64::from(self.cpu.step(&mut self.bus));
         self.clock += cycles;

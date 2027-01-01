@@ -86,6 +86,14 @@ struct Hardware {
     /// How much of the output sample being made has passed, in Z80 clocks times `RATE`, and the mix summed over it.
     out_phase: u64,
     mixed: f32,
+    /// The writes of this side to the chips; the board merges its two.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub(crate) write_log: write_log::ClockLog,
+    /// The clock of the V30 at the start of the instruction that runs.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    log_at: u64,
     #[serde(skip)]
     samples: Vec<f32>,
 }
@@ -102,6 +110,10 @@ pub struct Sound {
     mcu_owed: i64,
     /// The time to the next sample clock.
     sample_in: i64,
+    /// The clock of the V30 that a run ends at.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub(crate) log_until: u64,
 }
 
 impl Sound {
@@ -131,6 +143,10 @@ impl Sound {
                 ym_level: 0,
                 out_phase: 0,
                 mixed: 0.0,
+                #[cfg(feature = "debug")]
+                write_log: Default::default(),
+                #[cfg(feature = "debug")]
+                log_at: 0,
                 samples: Vec::new(),
                 wiring: Wiring {
                     samples,
@@ -143,12 +159,18 @@ impl Sound {
             owed: 0,
             mcu_owed: 0,
             sample_in: SAMPLE_PERIOD,
+            #[cfg(feature = "debug")]
+            log_until: 0,
         }
     }
 
     /// Takes the ROMs of the same board, after a state was loaded.
     pub(crate) fn attach(&mut self, other: &Sound) {
         self.hardware.wiring = other.hardware.wiring.clone();
+        #[cfg(feature = "debug")]
+        {
+            self.hardware.write_log = other.hardware.write_log.clone();
+        }
         if let (Some(mcu), Some(other)) = (&mut self.mcu, &other.mcu) {
             mcu.attach(other);
         }
@@ -174,6 +196,11 @@ impl Sound {
 
     pub(crate) fn drain(&mut self) -> Vec<f32> {
         std::mem::take(&mut self.hardware.samples)
+    }
+
+    #[cfg(feature = "debug")]
+    pub(crate) fn write_log_mut(&mut self) -> &mut write_log::ClockLog {
+        &mut self.hardware.write_log
     }
 
     pub fn ym(&self) -> &Ym2151 {
@@ -241,6 +268,11 @@ impl Sound {
     pub(crate) fn run(&mut self, clocks: u64) {
         self.owed += (clocks * Z80_HZ) as i64;
         while self.owed > 0 {
+            #[cfg(feature = "debug")]
+            {
+                let behind = self.owed as u64 / Z80_HZ;
+                self.hardware.log_at = self.log_until.saturating_sub(behind);
+            }
             let clocks = if self.reset {
                 RESET_STEP
             } else {
@@ -398,6 +430,15 @@ impl machine::Bus for Hardware {
 
     fn write_io(&mut self, port: u16, value: u8) {
         let addressed = self.wiring.samples == Samples::Addressed;
+        #[cfg(feature = "debug")]
+        {
+            let chip = match port & 0xFF {
+                0x00 | 0x01 => crate::LOG_YM2151,
+                _ => crate::LOG_SOUND_IO,
+            };
+            let port = u32::from(port & 0xFF);
+            self.write_log.push(chip, self.log_at, port, value.into());
+        }
         match port & 0xFF {
             0x00 => self.ym.write_address(value),
             0x01 => self.ym.write_data(value),

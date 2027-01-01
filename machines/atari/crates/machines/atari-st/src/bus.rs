@@ -623,6 +623,17 @@ impl StBus {
         self.dma.address
     }
 
+    /// The keyboard's and the MIDI port's ACIA.
+    pub fn acia_chips(&self) -> [&mc6850::Acia; 2] {
+        let [keyboard, midi] = &self.acias.ports;
+        [&keyboard.chip, &midi.chip]
+    }
+
+    /// What the STE and Mega ST add, and which of it this machine has.
+    pub fn ste(&self) -> (&crate::ste::SteRegs, Chipset) {
+        (&self.ste, self.chipset)
+    }
+
     pub fn dma(&self) -> &Dma {
         &self.dma
     }

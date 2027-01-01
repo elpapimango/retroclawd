@@ -55,10 +55,11 @@ the answer is `OK` or `ERROR<TAB>message`, data lines, and a line with a single 
 
 `--at FRAME:dump=registers`, `--at FRAME:dump=list` and `--at FRAME:dump=[SPACE@]START:LEN` print the same text during the run.
 
-From a running machine: the debug UI answers `GET /api/dump?what=registers` (or `list`, or `vram@0:64`), and the GDB
-stub takes `monitor dump registers` (likewise).
+From a running machine: the debug UI answers `GET /api/dump?what=registers` (or `list`, or `vram@0:64`), the GDB stub
+takes `monitor dump registers` and the pipe `DUMP registers` (likewise).
 
-A chip missing from `--dump-list` has no dump yet.
+Every machine must have all its memories, chips and register writes here; the skills for adding a machine or an arcade
+board (`.claude/skills/`) ask for it.
 
 ## Layers of the picture
 
@@ -106,6 +107,9 @@ rcdd MACHINE --headless --frames 200 --log-writes all --log-writes-file writes.l
 rcdd MACHINE --headless --frames 200 --log-writes vdp,psg
 ```
 
+On a running machine: `rcdd ctl LOG_WRITES vdp,psg FILE` and `LOG_WRITES OFF`, or in GDB `monitor log-writes vdp,psg FILE`
+and `monitor log-writes off`. GDB's port takes no password, so there `FILE` is a new file in the folder `rcdd` runs in.
+
 One line per write: `frame line cycle chip address value`. Address and value are hex. The frame counts from the start of the
 run and is exact only with `--frames` or in the window. An unknown chip name is refused with the list of names.
 
@@ -114,20 +118,36 @@ when the writing instruction began, so writes of one instruction share it.
 
 | Machine | Chips | line | cycle |
 |---|---|---|---|
-| ZX Spectrum | `ula` `ay` `paging` `ulaplus` | from the frame's start | T-state in the line |
+| ZX Spectrum | `ula` `ay` `paging` `ulaplus` `fdc` | from the frame's start | T-state in the line |
 | ZX81 | `ula` | `-` | `-` |
 | CPC, CPC+, GX4000 | `crtc` `gate-array` `ppi` `psg` `paging` `fdc` `asic` | CRTC line of the frame | CRTC character |
 | C64, C128 | `vic` `sid` `cia1` `cia2` `color` (C128: `vdc` `mmu`) | VIC-II raster | cycle in the line |
 | VIC-20 | `vic-i` `via1` `via2` `color` | VIC raster | cycle in the line |
 | Atari 8-bit | `gtia` `pokey` `pia` `antic` `cartridge` | ANTIC line | machine cycle |
+| Atari 2600 | `tia` `riot` | line of the frame | TIA colour clock |
+| Atari 7800 | `maria` `tia` `riot` `pokey` | line of the frame | MARIA cycle |
+| Atari Lynx | `suzy` `mikey` | lines since timer 2 restarted; the picture begins at 3 | count of timer 0 |
 | Atari ST/STE | `mmu` `shifter` `dma` `psg` `dma-sound` `blitter` `mfp` `acia` `other` | line of the frame | CPU clock since the line began |
-| Amiga | `custom` `cia-a` `cia-b` | beam | colour clock |
+| Amiga | `custom` `cia-a` `cia-b`, on the CD32 `akiko` | beam | colour clock |
 | Master System, Game Gear, SG-1000 | `vdp` `psg` `mapper` | line of the frame | T-state in the line |
 | Mega Drive | `vdp` `ym2612` `psg` | line of the frame | master clock in the line |
+| 32X | the Mega Drive's and `32x` `32x-vdp` `pwm` | line of the frame | master clock in the line |
+| ColecoVision | `vdp` `psg` | line of the frame | CPU clock in the line |
+| MSX | `vdp` `psg` `ppi` `mapper` | line of the frame | CPU clock in the line |
+| PET, CBM 8032 | `pia1` `pia2` `via` `crtc` | line of the frame | CPU clock in the line |
+| Game Boy, Game Boy Color | `ppu` `apu` `mapper` | LY | `-` |
 | NES | `ppu` `apu` `mapper` | PPU scanline | dot |
 | SNES | `ppu` `apu` `cpu` | line | master clock in the line |
 | PC Engine | `vdc` `vce` `psg` `timer` | line | master clock in the line |
 | Neo Geo | `lspc` `ym2610` | raster line | master clock in the line |
+| X68000, X68030 | `crtc` `video` `palette` `dmac` `mfp` `opm` `adpcm` `fdc` `scc` `ppi` `sprites` `system` | line of the frame | clock in the line |
+| Arcade, 1942 | `video` `latch` `ay1` `ay2` | line of the frame | main CPU clock in the line |
+| Arcade, CPS1 | `cps-a` `cps-b` `io` `eeprom` `sound-io`, `ym2151` `okim6295` or `qsound` | line of the frame | 68000 clock in the line |
+| Arcade, CPS2 | `cps-a` `cps-b` `io` `eeprom` `objects` `sound-io` `qsound` | line of the frame | master clock in the line |
+| Arcade, M72 | `video` `pic` `io` `sound-io` `ym2151` | line of the frame | main CPU clock in the line |
+
+On the 32X the 68000's writes have their addresses at `A15100` and the SH-2s' at `4000`. Where a second processor runs
+behind the first (32X, arcade sound), its last writes of a frame may come with the next frame's.
 
 A write made by a DMA channel is logged where it goes through the same path as the processor's (SNES, Amiga Copper); a
 Mega Drive or Atari ST DMA transfer is logged only as the register writes that started it.
@@ -138,4 +158,4 @@ than in `accurate`.
 ## Not covered
 
 Chips of add-ons are not dumped or logged: Mega-CD, C64 cartridges and RAM expansions, the Spectrum's disk and IDE
-interfaces, disk drive processors.
+interfaces (the +3's own disk controller is), disk drive processors.

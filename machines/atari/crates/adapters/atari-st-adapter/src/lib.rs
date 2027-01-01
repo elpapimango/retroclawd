@@ -889,7 +889,60 @@ fn chip_snapshots(machine: &AtariSt) -> Vec<ChipSnapshot> {
         .map(|(i, name)| (name.to_string(), bus.mfp().peek(i as u8) as u64))
         .collect();
     mfp.push(("irq".to_string(), bus.mfp().irq() as u64));
-    vec![
+    let named = |fields: &[(&str, u8)]| -> Vec<(String, u64)> {
+        let field = |&(name, value): &(&str, u8)| (name.to_string(), value.into());
+        fields.iter().map(field).collect()
+    };
+    let ym = bus.psg().chip();
+    let [keyboard, midi] = bus.acia_chips();
+    let mut added = vec![
+        ChipSnapshot::new("psg", [("selected", ym.selected_register().into())]).with_blob(
+            "registers",
+            (0..16).map(|r| ym.read_register(r)).collect::<Vec<_>>(),
+        ),
+        chip(
+            "acia",
+            named(&[
+                ("keyboard_control", keyboard.control()),
+                ("keyboard_status", keyboard.peek(false)),
+                ("keyboard_data", keyboard.peek(true)),
+                ("midi_control", midi.control()),
+                ("midi_status", midi.peek(false)),
+                ("midi_data", midi.peek(true)),
+            ]),
+        ),
+    ];
+    let (ste, chipset) = bus.ste();
+    if chipset == Chipset::Ste {
+        let lmc = ste.dma.lmc;
+        // the registers are at the odd addresses; the Microwire's two words follow them
+        let registers = (0..0x22).map(|at| ste.dma.read_byte(at).unwrap_or(0xFF));
+        let registers = registers.chain(ste.sound[0x22..].iter().copied());
+        added.push(
+            chip(
+                "dma-sound",
+                named(&[
+                    ("mixer", lmc.mixer),
+                    ("bass", lmc.bass),
+                    ("treble", lmc.treble),
+                    ("master", lmc.master),
+                    ("right", lmc.right),
+                    ("left", lmc.left),
+                ]),
+            )
+            .with_blob("registers", registers.collect::<Vec<_>>()),
+        );
+    }
+    if chipset != Chipset::St {
+        let registers: Vec<u8> = (0..0x40).map(|at| ste.blitter.read_byte(at)).collect();
+        added.push(chip("blitter", Vec::new()).with_blob("registers", registers));
+    }
+    if chipset == Chipset::MegaSt {
+        let (now, hz) = (machine.now(), machine.clock_hz());
+        let registers: Vec<u8> = (0..16).map(|r| ste.rtc.read_reg(r, now, hz)).collect();
+        added.push(chip("rtc", Vec::new()).with_blob("registers", registers));
+    }
+    let mut chips = vec![
         chip("mmu", vec![("config".to_string(), bus.mmu_config() as u64)]),
         chip("shifter", video),
         chip("mfp", mfp),
@@ -921,7 +974,9 @@ fn chip_snapshots(machine: &AtariSt) -> Vec<ChipSnapshot> {
                 .map(|(i, n)| (n.to_string(), bus.dma().fdc_register_value(i as u8) as u64))
                 .collect(),
         ),
-    ]
+    ];
+    chips.extend(added);
+    chips
 }
 
 #[cfg(feature = "debug")]
@@ -2380,7 +2435,17 @@ mod tests {
             chip_snapshots(&state.instances[&id].machine)
         };
         let ids: Vec<&str> = chips.iter().map(|c| c.chip_id.as_str()).collect();
-        assert_eq!(ids, ["mmu", "shifter", "mfp", "scheduler", "dma", "fdc"]);
+        let st = [
+            "mmu",
+            "shifter",
+            "mfp",
+            "scheduler",
+            "dma",
+            "fdc",
+            "psg",
+            "acia",
+        ];
+        assert_eq!(ids, st);
         let field = |chip: &str, key: &str| {
             chips
                 .iter()

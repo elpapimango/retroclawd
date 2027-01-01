@@ -101,6 +101,14 @@ fn directions(rotation: Rotation) -> [usize; 4] {
 }
 
 impl Console for Handheld {
+    #[cfg(feature = "debug")]
+    fn log_chips(&self) -> &'static [&'static str] {
+        &atari_lynx::LOG_CHIPS
+    }
+    #[cfg(feature = "debug")]
+    fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
+        &mut self.machine.core.write_log
+    }
     fn machine(&self) -> &dyn Machine {
         &self.machine
     }

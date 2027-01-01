@@ -345,7 +345,10 @@ impl Link<'_> {
                                 data.clear();
                             }
                             3 => return Some("\u{3}".to_string()),
-                            _ => {}
+                            b'+' | b'-' => {}
+                            // not a debugger: a web page can reach this port too, and its request must not get as far
+                            // as a packet in its body
+                            _ => return None,
                         }
                     } else if tail > 0 {
                         tail -= 1;
@@ -459,7 +462,32 @@ fn wait_for_stop(link: &mut Link<'_>, from_pc: Option<u64>, hit_before: bool) ->
     }
 }
 
-/// GDB's `monitor dump registers|list|[SPACE@]START:LEN`: the line arrives in hex and the text goes back in hex.
+/// What `monitor log-writes` is told: the chips and the file, or `off`. Anyone on this computer can connect, so the file
+/// is a new one in the folder the program runs in.
+fn log_writes(arguments: &str) -> Option<Result<DebuggerHostCommand, String>> {
+    let arguments = arguments.trim();
+    if arguments.eq_ignore_ascii_case("off") {
+        return Some(Ok(DebuggerHostCommand::LogWrites {
+            chips: Vec::new(),
+            path: None,
+        }));
+    }
+    let (chips, path) = arguments.split_once(char::is_whitespace)?;
+    let path = path.trim();
+    if path.contains(['/', '\\', ':']) || matches!(path, "." | "..") {
+        return Some(Err(format!("{path}: a file name without a folder, please")));
+    }
+    if std::path::Path::new(path).exists() {
+        return Some(Err(format!("{path} is there already")));
+    }
+    Some(Ok(DebuggerHostCommand::LogWrites {
+        chips: chips.split(',').map(str::to_string).collect(),
+        path: Some(path.to_string()),
+    }))
+}
+
+/// GDB's `monitor dump registers|list|[SPACE@]START:LEN` and `monitor log-writes CHIPS|all FILE|off`: the line arrives
+/// in hex and the text goes back in hex.
 fn monitor(host: &HostBridge, instance: &str, line: &str) -> Reply {
     let line = unhex(line).and_then(|b| String::from_utf8(b).ok());
     let text = match line.as_deref().map(str::trim) {
@@ -473,7 +501,16 @@ fn monitor(host: &HostBridge, instance: &str, line: &str) -> Reply {
                 _ => return Reply::Packet("E01".to_string()),
             }
         }
-        _ => "monitor commands: dump registers | list | [SPACE@]START:LEN\n".to_string(),
+        Some(line) if let Some(command) = line.strip_prefix("log-writes ").and_then(log_writes) => {
+            match command.map(|command| call(host, instance, command)) {
+                Ok(Ok(DebuggerHostResponse::Ack)) => "ok\n".to_string(),
+                Ok(Ok(DebuggerHostResponse::Failed(e))) | Err(e) => format!("{e}\n"),
+                _ => return Reply::Packet("E01".to_string()),
+            }
+        }
+        _ => "monitor commands: dump registers | list | [SPACE@]START:LEN\n\
+              log-writes CHIP,CHIP...|all FILE, log-writes off\n"
+            .to_string(),
     };
     Reply::Packet(hex(text.as_bytes()))
 }
@@ -743,6 +780,28 @@ fn handle(link: &mut Link<'_>, packet: &str) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_write_log_is_started_with_chips_and_a_file_and_stopped_with_off() {
+        let parsed = |text| match log_writes(text) {
+            Some(Ok(DebuggerHostCommand::LogWrites { chips, path })) => {
+                Some((chips.join("+"), path))
+            }
+            _ => None,
+        };
+        let file = Some("my log.txt".to_string());
+        assert_eq!(
+            parsed("vdp,psg  my log.txt"),
+            Some(("vdp+psg".to_string(), file))
+        );
+        assert_eq!(parsed("OFF"), Some((String::new(), None)));
+        assert_eq!(parsed("vdp"), None, "no file");
+        // only a new file in the program's own folder; tests run in the crate's
+        for path in ["/tmp/a", "..\\a", "C:a", "\\\\host\\a", "..", "Cargo.toml"] {
+            let refused = log_writes(&format!("vdp {path}"));
+            assert!(matches!(refused, Some(Err(_))), "{path}");
+        }
+    }
 
     #[test]
     fn registers_are_sent_little_endian_at_their_width() {

@@ -129,6 +129,14 @@ struct Pro {
 }
 
 impl Console for Pro {
+    #[cfg(feature = "debug")]
+    fn log_chips(&self) -> &'static [&'static str] {
+        &atari_7800::LOG_CHIPS
+    }
+    #[cfg(feature = "debug")]
+    fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
+        &mut self.machine.core.write_log
+    }
     fn machine(&self) -> &dyn Machine {
         &self.machine
     }
@@ -203,6 +211,21 @@ impl Console for Pro {
                     .collect(),
             ),
         ];
+        // its sound half, all a 7800 program has of it
+        let voices = [
+            ("audc", core.audio.map(|a| a.control)),
+            ("audf", core.audio.map(|a| a.frequency)),
+            ("audv", core.audio.map(|a| a.volume)),
+        ];
+        chips.push((
+            "tia",
+            voices
+                .iter()
+                .flat_map(|(name, values)| {
+                    (0..2).map(move |n| (format!("{name}{n}"), u64::from(values[n])))
+                })
+                .collect(),
+        ));
         if core.cart.pokey.is_some() {
             chips.push((
                 "pokey",
@@ -234,6 +257,14 @@ impl Console for Pro {
 struct Compatible(Vcs);
 
 impl Console for Compatible {
+    #[cfg(feature = "debug")]
+    fn log_chips(&self) -> &'static [&'static str] {
+        self.0.log_chips()
+    }
+    #[cfg(feature = "debug")]
+    fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
+        self.0.write_log_mut()
+    }
     fn layers(&self) -> &'static [&'static str] {
         self.0.layers()
     }

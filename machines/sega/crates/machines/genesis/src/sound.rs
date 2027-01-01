@@ -35,7 +35,7 @@ const LOG_PSG: u8 = 2;
 pub struct Sound {
     #[cfg(feature = "debug")]
     #[serde(skip)]
-    pub write_log: write_log::WriteLog,
+    pub(crate) write_log: write_log::ClockLog,
     /// Lines a frame, for the log's line numbers.
     #[cfg(feature = "debug")]
     #[serde(skip)]
@@ -68,18 +68,10 @@ const DC_POLE: f32 = 0.9994;
 const MAX_LAG: u64 = 8 * 1_070_460;
 
 impl Sound {
-    /// The line and the master clock within it at master clock `t`.
+    /// A write at master clock `t`.
     #[cfg(feature = "debug")]
     pub(crate) fn log_write(&mut self, chip: u8, t: u64, address: u32, value: u32) {
-        // 3420 master clocks a line (the video chip's `LINE_CLOCKS`)
-        let lines = u64::from(self.log_lines.max(1));
-        self.write_log.push(
-            chip,
-            ((t / 3420) % lines) as u16,
-            Some((t % 3420) as u32),
-            address,
-            value,
-        );
+        self.write_log.push(chip, t, address, value);
     }
 
     pub(crate) fn chips(&self) -> (&Ym2612, &Psg) {
@@ -89,7 +81,7 @@ impl Sound {
     pub fn new(chip: Chip) -> Self {
         Self {
             #[cfg(feature = "debug")]
-            write_log: write_log::WriteLog::default(),
+            write_log: write_log::ClockLog::default(),
             #[cfg(feature = "debug")]
             log_lines: 262,
             ym: Ym2612::new(chip),
