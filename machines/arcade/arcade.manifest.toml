@@ -373,3 +373,43 @@ files = { rom = "arcade/software/ltswords.zip" }
 golden = "arcade/S1-ltswords-3000.png"
 golden_sha256 = "24e70c062117423757280bebd552f460a221cd60efd4e7077b8820af9c318a7c"
 compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 1499
+[[scenario]]
+id = "S1-ddonpach-1500"
+kind = "screen"
+frames = 1500
+files = { rom = "arcade/software/ddonpach.zip" }
+golden = "arcade/S1-ddonpach-1500.png"
+golden_sha256 = "089ccd6eb2c7c4517a77304a24edb016bce8a3fb0a16e3ae12124fb15c10bb35"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 2399
+[[scenario]]
+id = "S1-agallet-2400"
+kind = "screen"
+frames = 2400
+files = { rom = "arcade/software/agallet.zip" }
+golden = "arcade/S1-agallet-2400.png"
+golden_sha256 = "6277c76e598e3217b9e5b2cec31eb38051d7e350cd1005cb9cc0885341a14989"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 1499
+[[scenario]]
+id = "S1-hotdogst-1500"
+kind = "screen"
+frames = 1500
+files = { rom = "arcade/software/hotdogst.zip" }
+golden = "arcade/S1-hotdogst-1500.png"
+golden_sha256 = "b6b70e6d13d7bf31dfea6325966d2acf6c2656d94df464fd614406da16614e65"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }
+
+# MAME's frame 2399
+[[scenario]]
+id = "S1-theroes-2400"
+kind = "screen"
+frames = 2400
+files = { rom = "arcade/software/theroes.zip" }
+golden = "arcade/S1-theroes-2400.png"
+golden_sha256 = "f66340042440e8475a22488564c0efdc2ce0a865ed3d15507149e625fd99a940"
+compare = { mode = "similarity", max_mad = 0.0, reason = "the same pixels; MAME's PNG file differs from ours" }

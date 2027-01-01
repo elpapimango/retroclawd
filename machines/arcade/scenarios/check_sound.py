@@ -37,12 +37,14 @@ WINDOW = 960  # 20 ms at 48 kHz
 STEREO = {"19xx", "1944", "gigawing", "sfa2", "sfa3", "avsp", "wof", "dino", "punisher", "slammast", "mbombrd"}
 # games on the Irem M72 family's boards: 55 frames a second
 IREM_M72 = {"rtype", "nspirit", "imgfight", "dbreed", "rtype2", "hharry", "airduel", "ltswords"}
+# games on the 68000 boards of Cave, 57.55 frames a second
+CAVE = {"ddonpach", "agallet", "hotdogst", "theroes"}
 # frames MAME takes longer to start a game (capture_mame.py's --offset; -1 for the others)
 LATER = {"rtype": 12}
 # games without a start button
 NO_START = {"mpumpkin"}
 # games silent for longer than the usual run: the frames theirs takes
-LONG = {"ghouls": 5400}
+LONG = {"ghouls": 5400, "ddonpach": 4200}
 
 
 def presses(game, fire):
@@ -169,6 +171,8 @@ def main() -> int:
     FRAMES = LONG.get(game, FRAMES)
     if game in IREM_M72:
         FPS = 8_000_000 / (512 * 284)
+    if game in CAVE:
+        FPS = 16_000_000 / 278_016
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     rcd = str(Path(rcd).resolve())

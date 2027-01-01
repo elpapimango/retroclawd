@@ -39,6 +39,13 @@ impl BusCycles {
         self.now += u64::from(clocks);
     }
 
+    /// The same instructions ran again for `clocks`.
+    pub fn skip(&mut self, clocks: u64) {
+        for at in [&mut self.now, &mut self.last_access, &mut self.earlier_end] {
+            *at += clocks;
+        }
+    }
+
     /// The clock inside the instruction.
     pub fn now(&self) -> u64 {
         self.now

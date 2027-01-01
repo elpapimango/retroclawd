@@ -166,11 +166,18 @@ fn registers(machine: &HostedMachine) -> Result<String, String> {
                 command: Box::new(DebugCommand::GetRegisters),
             },
         };
-        let snapshot = match machine.debug(command)? {
-            DebugResponse::Registers(snapshot) => snapshot,
-            other => return Err(format!("expected registers, got {other:?}")),
+        let name = cpu.as_deref().unwrap_or("main");
+        let snapshot = match machine.debug(command) {
+            Ok(DebugResponse::Registers(snapshot)) => snapshot,
+            Ok(other) => return Err(format!("expected registers, got {other:?}")),
+            // a machine lists the CPUs of all its boards, and the one running may lack a second
+            Err(e) if name != "main" => {
+                let _ = writeln!(out, "cpu {name}: none ({e})");
+                continue;
+            }
+            Err(e) => return Err(e),
         };
-        let _ = writeln!(out, "cpu {}:", cpu.as_deref().unwrap_or("main"));
+        let _ = writeln!(out, "cpu {name}:");
         for reg in snapshot.registers {
             let _ = writeln!(out, "  {:<12} 0x{:04X}", reg.name, reg.value);
         }

@@ -246,3 +246,79 @@ One design built up differently: what differs is a setting of the one crate. No 
 | I47 | INC and DEC of a word in memory at an odd address take 24 clocks; MAME counts 16, what NEC gives for an even one. | [D] |
 | I48 | A repeated string instruction has its prefix fetched once. MAME charges the prefix again each time its scheduler stops the processor inside one: for the first 25 s of a machine that is every few clocks, so its memory tests take longer. `rtype` starts its title 13 frames later there, `dbreedm72` 2, other games up to 1. Over 1.3 million instructions of `rtype` and 1.2 million of `dbreed` nothing else differed. | [D][O] |
 | I49 | Until the program writes the palette (up to frame 160-300) MAME shows colours of its own making; here the picture is black, the RAM's colours at power-on. | [O] |
+
+# 68000 boards with Atlus' 038 and 013 (DoDonPachi, Air Gallet, Hotdog Storm, Thunder Heroes): hardware facts
+Crate `cave-68000`. Tags as above. [M] is MAME 0.289 (`mame0289`): `src/mame/atlus/cave.cpp` and `cave.h` (maps, interrupts, sound sides),
+`cave_v.cpp` (priorities), `sprite013.cpp` (sprites), `src/devices/video/tmap038.cpp` (tile layers), `src/devices/sound/ymz280b.cpp`. Clocks are the
+68000's unless said otherwise.
+
+## Boards and program
+| Id | Fact | Source |
+|---|---|---|
+| V1 | The 68000 runs at 16 MHz. DoDonPachi (Atlus/Cave) and Thunder Heroes (Primetek) have a YMZ280B that the 68000 runs itself; Hotdog Storm (Marble) and Air Gallet (Gazelle) have a Z80 at 4 and 8 MHz with its own chips. Air Gallet's sets differ in the country its EEPROM holds from the factory: the file `agallet_<country>.nv` of each. | [M] |
+| V2 | The maps are in `config.rs`. Each chip has pages of 64 KB of its own. Air Gallet's tests write one word past the end of its RAM, palette and sprite RAM, and read it back. | [M] |
+| V3 | A frame is 17 376 microseconds, 278 016 clocks (57.55 Hz): 271.5 lines of 64 microseconds. A picture is 240 lines, Thunder Heroes' 224, at the same time in the frame. | [M], [O] |
+| V4 | The picture (layers and palette) is as the end of the frame finds them. The vertical blank, with its interrupt, comes 90 microseconds before that on DoDonPachi, 100 on Air Gallet and 2000 on the other two; the 013 draws its list then, for the picture that ends after it. A flag stands for 2000 microseconds from there. A bus cycle that begins after such a moment belongs to what follows, in the middle of an instruction too: Air Gallet switches its third layer on 11 clocks after the end of a frame, and waits for the flag in a loop. | [M], [O] |
+| V5 | There is one interrupt, level 1, for the vertical blank and the YMZ280B. It stands until the program takes its cause: a read of the 013's word 2 takes the vertical blank, a read of the YMZ280B's status the sound. Words 0-3 read the causes, a 0 for one that asks (bit 0 the vertical blank); in word 0, bit 2 is 0 while the flag of V4 stands. | [M] |
+| V6 | Air Gallet's 68000 is reset a second time, a millisecond after power-on. MAME does this because the program would not start otherwise; the cause on the board is not known. | [M] |
+
+## Tile layers (038)
+| Id | Fact | Source |
+|---|---|---|
+| V7 | A chip has 32 KB: a map of 32 x 32 tiles of 16 x 16 at 0, a table of lines at `$1000`, a map of 64 x 64 tiles of 8 x 8 at `$4000`. DoDonPachi's third chip has 16 KB, the 8 x 8 map, which repeats. | [M] |
+| V8 | A tile is two words: priority in bits 14-15, palette in 8-13, code bits 16-17 in 0-1, then the code. A 16 x 16 tile is four 8 x 8 ones, left to right and top to bottom, and has no upper code bits. | [M] |
+| V9 | Three registers. Word 0: scroll x (9 bits), bit 15 clear turns the layer left to right, bit 14 scroll by line. Word 1: scroll y, bit 15 clear turns it upside down, bit 14 choice of lines, bit 13 16 x 16 tiles. Word 2: bits 0-1 the layer's priority, bit 4 switches it off. | [M] |
+| V10 | The table of lines has two words a line: how far it is scrolled further, and which line of the layer it shows. The chip looks at the entry one line before its own (one after it when turned). | [M] |
+| V11 | The layers' offsets against the sprites: 18, 17 and 16 dots for the three chips, 8 less with 8 x 8 tiles, and 18 lines the other way; 2 more of each when turned. The sprites' scroll registers move the layers too. | [M] |
+| V12 | Pixels are 4 bits, the high half of a byte first (DoDonPachi 1 and 2, Hotdog Storm, Air Gallet 1 and 2); 8 bits in groups of two pixels (DoDonPachi 3, Thunder Heroes); or 6 bits, the lower four in one ROM and the upper two in the last quarter of the region (Air Gallet 3). Codes repeat at the size of the region. | [M] |
+| V13 | Palettes of a layer: 16 colours on Hotdog Storm and Air Gallet, 64 on Air Gallet's third, 256 on the others. They start at colour 0 (Hotdog Storm), at `$400`, `$800` and `$C00` (Air Gallet) or at `$4000`. | [M] |
+| V14 | A colour is 15 bits, green at 10-14, red at 5-9, blue at 0-4. | [M] |
+| V15 | Pen 0 is see-through. A tile's own priority comes first, then the layer's, then the number of the chip, the later one on top. | [M] |
+| V16 | A sprite is over the tiles whose priority is not above its own. | [M] |
+| V17 | Where nothing is drawn the picture has the first colour of the last palette the sprites' base gives: black on all four games. | [M] |
+| V18 | Bit 0 of Air Gallet's EEPROM port adds `$40000` to the codes of the third layer. Its ROM has 65 536 tiles, so this changes nothing, and it is left out. | [M] |
+| V19 | The monitor of DoDonPachi and Air Gallet is turned to the left, Hotdog Storm's to the right, Thunder Heroes' not at all. | [M] |
+
+## Sprites (013)
+| Id | Fact | Source |
+|---|---|---|
+| V20 | The sprite RAM holds four lists of 1024 sprites of eight words; word 4 of the registers (bits 0-1) chooses one. The whole list is drawn into a picture, a later sprite over an earlier one. | [M] |
+| V21 | DoDonPachi's entry: look, code, x, y, size. The others': x, y, look, code, zoom x, zoom y, size. Positions have 10 bits with a sign. | [M] |
+| V22 | Look: priority 4-5, palette 8-13, flip x 3, flip y 2, code bits 16-17 in 0-1. Size: units of 16 dots, width in the upper byte, height in the lower, 5 bits each. A code is 256 pixels; the pixels of a sprite follow one another line by line. | [M] |
+| V23 | Pixels are 4 bits: the high half of a byte first on DoDonPachi, the low one first on the others. | [M] |
+| V24 | A zoom of `$100` is the whole size. Which pixels a smaller sprite shows is as MAME has it. FBNeo takes others, which shows on Hotdog Storm; no document decides. | [M], [O] |
+| V25 | With bits 12 or 13 of register word 5, positions are in 64ths of a dot. | [M] |
+| V26 | Bit 15 of register words 0 and 1 turns the picture left to right and upside down. | [M] |
+| V27 | The chip has time for 448 x 272 x 2 pixels a frame (512 in a line with a picture wider than 360). An entry takes 32 and a sprite its size. Where that is used up it stops. | [M] |
+| V28 | Palettes of a sprite have 256 colours on DoDonPachi and Thunder Heroes, 16 on the others. | [M] |
+
+## Cabinet
+| Id | Fact | Source |
+|---|---|---|
+| V30 | Two input ports, pressed is 0. DoDonPachi, Air Gallet and Hotdog Storm: a player each, bits 0-3 the stick, 4-6 the buttons, 7 start, 8 the coin; bit 9 the test switch on the first and the service button on the second. | [M] |
+| V31 | Thunder Heroes: both players on the first port (four buttons each), coins, test, service and start on the second, 16 DIP switches on a third. | [M] |
+| V32 | The EEPROM is a 93C46 of 64 words. Its port has select, clock and data in bits 9-11; its output is bit 11 of the second input port. | [M] |
+| V33 | Bits 12 and 13 of that port count the coins; 14 and 15 open the two coin slots on DoDonPachi and Air Gallet: a slot whose bit is 0 takes no coin. | [M] |
+| V34 | Thunder Heroes' switches: 0 flip, 1 demo sounds, 2 language, 3-5 coinage, 6 free play (on is 0), 7 continue, 8-9 lives, 10 bonus life, 11-12 damage, 14-15 difficulty. What 13 does is not known. | [M] |
+| V35 | DoDonPachi, Air Gallet and Hotdog Storm have no switches: their settings are made in the test menu and kept in the EEPROM. | [O] |
+| V36 | A command to the Z80 is 16 bits wide and raises its NMI. MAME holds the 68000 for 50 microseconds after it, to let the Z80 answer; this is followed, as the programs' timing depends on it. | [M] |
+| V37 | Air Gallet's Z80 answers through a queue that the 68000 reads, `$FF` when it is empty. | [M] |
+| V38 | The watchdogs are not modelled. | |
+
+## Sound
+| Id | Fact | Source |
+|---|---|---|
+| V40 | YMZ280B: eight voices. An address port and a data port; registers `$00-$1F` by fours (pitch, pitch bit 8 with loop, format and key, level, pan), `$20-$7F` the start, loop start, loop end and end in three bytes, for each voice. | [M] |
+| V41 | The chip makes 88 200 steps a second from 16.9344 MHz (192 clocks a step). A voice moves by (pitch + 1)/512 of a sample a step, 8 bits of pitch for ADPCM and 9 for the others, with a straight line between samples. Thunder Heroes' chip runs at 16 MHz. | [M] |
+| V42 | Formats: 4-bit ADPCM with the high half first, 8-bit, 16-bit with the low byte first. The ADPCM step starts at 127, stays within 127 and 24 576, and is multiplied by 230, 230, 230, 230, 307, 409, 512 or 614 in 256ths. | [M] |
+| V43 | A loop takes the decoder back to the state it had at the loop's start. It runs while the key is down. | [M] |
+| V44 | Past its end a voice dies away by 15/16 a sample. | [M] |
+| V45 | Pan 0-7: full to the left and (pan - 1)/7 to the right; 8-15 the other way round. 8 is the middle. | [M] |
+| V46 | `$FE` chooses the voices that interrupt at their end, `$FF` bit 4 switches the interrupt on, bit 7 the voices. Reading the status tells which voices ended and forgets them. | [M] |
+| V47 | The interrupt comes when the last sample is played. MAME finds the end only when it next makes sound (each 320 000 clocks and at each access), up to two samples ahead. DoDonPachi's and Thunder Heroes' programs take a little time for each interrupt, so a counter that steps in idle time differs, and with it scenes after a sound ended. With MAME's schedule put into a copy of this crate the same runs are equal in every frame, or differ only from a sample that ended 182 clocks after such a moment. The chip's own behaviour is kept. | [M], [O] |
+| V48 | The 68000 can read the sample ROM through registers `$84-$86` and the data port, a byte behind. | [M] |
+| V50 | Hotdog Storm's Z80: 32 KB of ROM, a bank of 16 KB at `$8000` (port 0), RAM from `$E000`; a YM2203 at 4 MHz on ports `$50/$51`, whose timers interrupt, and an M6295 at 2 MHz with pin 7 high on `$60`. The divider by 16 before timer B runs always, so the first period after a start is up to 15 samples short (MAME's `ymfm_fm.ipp`). The command interrupt lets the timer's in again: when it falls into the first instructions of the music routine, that runs twice and the tune moves on a step. Where this happens depends on microseconds. | [M] |
+| V51 | Air Gallet's: RAM from `$C000`, a YM2151 at 4 MHz on `$50/$51`, two M6295 at 2.112 MHz with pin 7 high on `$60` and `$80`. | [M] |
+| V52 | Port `$30` reads the command's low byte and `$40` its high one, `$10` writes an answer, `$20` tells whether both ways are free (MAME always says so). | [M] |
+| V53 | An M6295 sees two banks of 128 KB, chosen by the two halves of port `$70` (`$C0` for the second chip). | [M] |
+| V58 | In the mix the YMZ280B and the M6295 come at full level, the YM2203's FM at 0.8 and its SSG channels at 0.2 each, the YM2151 at 0.3. Before that a YMZ280B voice at its loudest is half of full scale on each side, and so is an SSG channel; the SSG's was found by fitting the three sources to MAME's sound. These are MAME's choice; the analogue side is not modelled. | [M] |

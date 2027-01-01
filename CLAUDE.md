@@ -37,7 +37,7 @@ Layout (every directory is a workspace member crate or holds them):
 
 | Path | Holds |
 |---|---|
-| `shared/` | `adapter-api` (the machine protocol types and the `MachineAdapter` trait; nothing foreign-function; `typed_keys` for keyboards that type national characters), `ay-3-8910`, `ym2413`, `ym2151`, `nec765`, `wd1770`, `mc6850`, `pia-6520`, `build-info`, the `huc6280` core and `disc` (CD images: cue/bin, ISO, CHD; Mega-CD and PC Engine CD). The `machine` trait crate, the `z80`, `mos6502`, `m68k` cores and the file formats (`dsk`, `zx-tape`, `d64`, `chd`, the snapshot crates...) moved to retroclawd-core (crates.io `rc-*`, imported under the short names) |
+| `shared/` | `adapter-api` (the machine protocol types and the `MachineAdapter` trait; nothing foreign-function; `typed_keys` for keyboards that type national characters), `ay-3-8910`, `ym2413`, `ym2151`, `ym2203`, `opn-fm` (the FM part of the YM2203 and the YM2610), `nec765`, `wd1770`, `mc6850`, `pia-6520`, `build-info`, the `huc6280` core and `disc` (CD images: cue/bin, ISO, CHD; Mega-CD and PC Engine CD). The `machine` trait crate, the `z80`, `mos6502`, `m68k` cores and the file formats (`dsk`, `zx-tape`, `d64`, `chd`, the snapshot crates...) moved to retroclawd-core (crates.io `rc-*`, imported under the short names) |
 | `machines/sinclair` | ZX80, ZX81, ZX Spectrum 48K/128K/+2/+2A/+3 with its interfaces (disk, Microdrive, Multiface, DivIDE/DivMMC, printer, speech: `machines/sinclair/CLAUDE.md`), snapshot formats `.z80/.sna/.szx/.sp/.p/.o`, Sinclair keyboard |
 | `machines/amstrad` | CPC464/664/6128, CPC+ / GX4000, `.cpr` cartridges, SNA snapshots, i8255 |
 | `machines/commodore` | PET (`pet`, `pet-adapter`); VIC-20/VIC-I; C64, C128, 1541/1570/1571/1581, VIC-II, SID, CIAs, VIA, WD1770, VDC, CBM disk formats |
@@ -329,5 +329,6 @@ games as data (`games/*.toml`), what was checked in `games/status.toml` / `docs/
 games, pixel-equal to MAME 0.289 in the frames compared). Second: Capcom CPS1, the whole official library (issue #286, 2026-12-28;
 from 4% slower to about 1.5 times MAME's speed, `docs/bench/arcade.md`; `ym2151` is shared now). Third: Capcom CPS2 with six games and their
 clones (2026-12-27, issue #287; 15-32% faster than MAME). Fourth: the Irem M72 family (M72, M81, M82, M84, M85 in one crate), eight
-games and their clones (2026-12-29). Feature `arcade-boards`, part of `arcade`. Notes:
+games and their clones (2026-12-29). Fifth: `cave-68000`, the 68000 boards of DoDonPachi, Air Gallet, Hotdog Storm and Thunder Heroes
+(2026-12-31). Feature `arcade-boards`, part of `arcade`. Notes:
 `machines/arcade/CLAUDE.md`, decisions `docs/decisions/arcade.md`.

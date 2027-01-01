@@ -1186,3 +1186,93 @@ note = "the board's analogue sound filters are not modelled"
 status = "working"
 checked = "pictures equal MAME 0.289's in attract mode to frame 2500 (2026-12-29)"
 note = "the board's analogue sound filters are not modelled"
+
+["ddonpach"]
+status = "working"
+checked = "pictures equal MAME 0.289's in every frame of attract mode to 3000 and of scripted play, with the screen flipped, in the test menu; sound compared (2026-12-31)"
+note = "the sound chip's interrupt comes at the end of a sample, MAME's up to 20 ms later: scenes after one can differ by a step"
+
+["ddonpachj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in every frame of attract mode to 3000 (2026-12-31)"
+note = "the sound chip's interrupt comes at the end of a sample, MAME's up to 20 ms later: scenes after one can differ by a step"
+
+["ddonpacha"]
+status = "working"
+checked = "pictures equal MAME 0.289's in every frame of attract mode to 3000 (2026-12-31)"
+note = "the sound chip's interrupt comes at the end of a sample, MAME's up to 20 ms later: scenes after one can differ by a step"
+
+["agallet"]
+status = "working"
+checked = "pictures equal MAME 0.289's in every frame of attract mode to 2500 and of scripted play, with the screen flipped, in the test menu; sound compared (2026-12-31)"
+note = "levels of the sound sources are MAME's choice"
+
+["agalletu"]
+status = "working"
+checked = "pictures equal MAME 0.289's in every frame of attract mode to 2500 (2026-12-31)"
+note = "levels of the sound sources are MAME's choice"
+
+["agalletj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in every frame of attract mode to 2500 (2026-12-31)"
+note = "levels of the sound sources are MAME's choice"
+
+["agalletk"]
+status = "working"
+checked = "pictures equal MAME 0.289's in every frame of attract mode to 2500 (2026-12-31)"
+note = "levels of the sound sources are MAME's choice"
+
+["agallett"]
+status = "working"
+checked = "pictures equal MAME 0.289's in every frame of attract mode to 2500 (2026-12-31)"
+note = "levels of the sound sources are MAME's choice"
+
+["agalleth"]
+status = "working"
+checked = "pictures equal MAME 0.289's in every frame of attract mode to 2500 (2026-12-31)"
+note = "levels of the sound sources are MAME's choice"
+
+["agalleta"]
+status = "working"
+checked = "pictures equal MAME 0.289's in every frame of attract mode to 2500 (2026-12-31)"
+note = "levels of the sound sources are MAME's choice"
+
+["agalletau"]
+status = "working"
+checked = "pictures equal MAME 0.289's in every frame of attract mode to 2500 (2026-12-31)"
+note = "levels of the sound sources are MAME's choice"
+
+["agalletaj"]
+status = "working"
+checked = "pictures equal MAME 0.289's in every frame of attract mode to 2500 (2026-12-31)"
+note = "levels of the sound sources are MAME's choice"
+
+["agalletak"]
+status = "working"
+checked = "pictures equal MAME 0.289's in every frame of attract mode to 2500 (2026-12-31)"
+note = "levels of the sound sources are MAME's choice"
+
+["agalletat"]
+status = "working"
+checked = "pictures equal MAME 0.289's in every frame of attract mode to 2500 (2026-12-31)"
+note = "levels of the sound sources are MAME's choice"
+
+["agalletah"]
+status = "working"
+checked = "pictures equal MAME 0.289's in every frame of attract mode to 2500 (2026-12-31)"
+note = "levels of the sound sources are MAME's choice"
+
+["hotdogst"]
+status = "working"
+checked = "pictures equal MAME 0.289's in every frame of attract mode to 3000 and of scripted play, with the screen flipped, in the test menu; sound compared (2026-12-31)"
+note = "levels of the sound sources are MAME's choice"
+
+["theroes"]
+status = "working"
+checked = "pictures equal MAME 0.289's in every frame of attract mode to 3000 and of scripted play, with the screen flipped, with other switches; sound compared (2026-12-31)"
+note = "the sound chip's interrupt comes at the end of a sample, MAME's up to 20 ms later: scenes after one can differ by a step"
+
+["theroesa"]
+status = "working"
+checked = "pictures equal MAME 0.289's in every frame of attract mode to 3000 (2026-12-31)"
+note = "the sound chip's interrupt comes at the end of a sample, MAME's up to 20 ms later: scenes after one can differ by a step"

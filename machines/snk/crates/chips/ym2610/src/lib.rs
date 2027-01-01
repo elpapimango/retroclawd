@@ -3,14 +3,13 @@
 //! flags and interrupt line, the SSG (the shared YM2149 core) and the six ADPCM-A channels.
 #![forbid(unsafe_code)]
 
-mod fm;
-
 use ay_3_8910::{Ay3_8910, Variant};
+use opn_fm::OpnbFm;
 
 /// Chip clocks between two samples (fact Y1).
 pub const CLOCKS_PER_SAMPLE: u32 = 144;
 /// The sample rate at the 8 MHz Neo Geo clock.
-pub const SAMPLE_RATE: u32 = 8_000_000 / CLOCKS_PER_SAMPLE;
+pub const SAMPLE_RATE: u32 = opn_fm::SAMPLE_RATE;
 
 /// How loud the FM channels are in the mix (one carrier at full volume reaches this many of the 32768 levels): set so the BIOS
 /// jingle, which is all FM, has the reference's level, and ADPCM-A is scaled 1.25 times its first estimate for the game music (fact Y10).
@@ -80,7 +79,7 @@ pub struct Ym2610 {
     /// The variant is not in a state (see `ay-3-8910`): it is set again when one is read.
     #[serde(deserialize_with = "ssg_ym2149")]
     ssg: Ay3_8910,
-    fm: fm::Fm,
+    fm: OpnbFm,
     adpcm_phase: u32,
     adpcm_a: [AdpcmA; 6],
     adpcm_b: AdpcmB,
@@ -185,7 +184,7 @@ impl Ym2610 {
             flags: 0,
             control: 0,
             ssg: Ay3_8910::with_variant(Variant::Ym2149),
-            fm: fm::Fm::new(),
+            fm: OpnbFm::new(),
             adpcm_phase: 0,
             adpcm_a: [AdpcmA::default(); 6],
             adpcm_b: AdpcmB::default(),

@@ -466,6 +466,24 @@ fn main() {
                     std::hint::black_box(m.render_rgb());
                     m.drain_audio();
                 });
+            } else if set.game.board == "cave-68000" {
+                let mut m =
+                    cave_68000::Cave::new(&set.game.name, &set.regions).unwrap_or_else(|e| fail(e));
+                // as they leave the factory; only Thunder Heroes has a switch that is on then
+                m.set_dips(if set.game.name.starts_with("theroes") {
+                    0xFFFB
+                } else {
+                    0xFFFF
+                });
+                hz = cave_68000::CPU_HZ as f64 / cave_68000::FRAME as f64;
+                arcade(frames, &script, &mut times, |keys| {
+                    for (key, down) in keys {
+                        m.set_key(key, down);
+                    }
+                    while !m.step().1 {}
+                    std::hint::black_box(m.render_rgb());
+                    m.drain_audio();
+                });
             } else if set.game.board == "irem-m72" {
                 let mut m =
                     irem_m72::M72::new(&set.game.name, &set.regions).unwrap_or_else(|e| fail(e));

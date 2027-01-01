@@ -21,7 +21,7 @@ WINDOW = 2
 # our control names and MAME's input fields
 FIELDS = {"Coin1": "Coin 1", "Coin2": "Coin 2", "Start1": "1 Player Start", "Start2": "2 Players Start",
           "Coin3": "Coin 3", "Start3": "3 Players Start", "Coin4": "Coin 4",
-          "Start4": "4 Players Start", "Service": "Service 1"}
+          "Start4": "4 Players Start", "Service": "Service 1", "Test": "Service Mode"}
 for n in (1, 2, 3, 4):
     for mine, theirs in (("Up", "Up"), ("Down", "Down"), ("Left", "Left"), ("Right", "Right"),
                          ("A", "Button 1"), ("B", "Button 2"), ("C", "Button 3"), ("D", "Button 4"),
@@ -78,7 +78,7 @@ def mame_input(events, offset: int) -> str:
         + "    end)\n"
         + "end\n"
         + "emu.register_frame_done(function()\n"
-        + "  local c = changes[manager.machine.screens[':screen']:frame_number()]\n"
+        + "  local c = changes[(manager.machine.screens[':screen'] or manager.machine.screens[':screen.0']):frame_number()]\n"
         + "  if c then for _, e in ipairs(c) do\n"
         + "    if field(e[1]) then field(e[1]):set_value(e[2])\n"
         + "    elseif not fields[e[3]] and e[1] ~= '' then error('no field ' .. e[1])\n"
@@ -131,7 +131,7 @@ def main() -> int:
     lua = out / "snap.lua"
     lua.write_text(
         a.mame_lua + "\n" + mame_input(a.input, a.offset) + "local want = {%s}\n" % ",".join(f"[{f}]=true" for f in wanted)
-        + "local screen = manager.machine.screens[':screen']\n"
+        + "local screen = (manager.machine.screens[':screen'] or manager.machine.screens[':screen.0'])\n"
         + "emu.register_frame_done(function()\n"
         + "  local n = screen:frame_number()\n"
         + "  if want[n] then want[n] = nil; screen:snapshot(string.format('mame-%d.png', n)) end\n"

@@ -14,9 +14,12 @@ use capcom_1942::Capcom1942;
 use capcom_cps1::SoundSide;
 use capcom_cps1::{Cps1, Title};
 use capcom_cps2::Cps2;
+use cave_68000::Cave;
+#[cfg(feature = "debug")]
+use cave_68000::SoundView;
 use irem_m72::M72;
 
-use crate::{cps1_dips as dips, m72_dips};
+use crate::{cave_dips, cps1_dips as dips, m72_dips};
 
 pub(crate) type Regions = BTreeMap<String, Vec<u8>>;
 
@@ -76,6 +79,11 @@ pub(crate) trait Board: Send {
     /// Writes a byte of the main CPU's RAM; `false` where there is none.
     #[cfg(feature = "debug")]
     fn poke(&mut self, address: u64, value: u8) -> bool;
+    /// The board has a sound CPU; without one nothing asks for its memory or registers.
+    #[cfg(feature = "debug")]
+    fn has_sound_cpu(&self) -> bool {
+        true
+    }
     /// A byte of the sound CPU's address space, without side effects.
     #[cfg_attr(not(feature = "debug"), allow(dead_code))]
     fn audio_peek(&self, address: u64) -> u8;
@@ -127,6 +135,7 @@ pub(crate) fn build(game: &Game, regions: &Regions) -> Result<Box<dyn Board>, St
         "capcom-cps1" => Ok(Box::new(Cps1::new(&game.name, regions)?)),
         "capcom-cps2" => Ok(Box::new(Cps2::new(&game.name, regions)?)),
         "irem-m72" => Ok(Box::new(M72::new(&game.name, regions)?)),
+        "cave-68000" => Ok(Box::new(Cave::new(&game.name, regions)?)),
         other => Err(format!(
             "{} needs the board \"{other}\", which this program does not have",
             game.name
@@ -252,13 +261,23 @@ fn okim6295(chip: &capcom_cps1::Okim6295) -> ChipSnapshot {
     let names = ["playing", "start", "at", "nibbles", "step", "volume"];
     let mut dump = ChipSnapshot::new("okim6295", [("status", chip.status().into())]);
     for (n, voice) in chip.voices().into_iter().enumerate() {
-        dump.fields
-            .extend(names.iter().zip(voice).map(|(name, value)| NamedValue {
-                key: format!("voice{n}_{name}"),
-                value: DebugValue::U64(value.into()),
-            }));
+        add_voice(&mut dump, n, names.into_iter().zip(voice));
     }
     dump
+}
+
+/// Adds the values of a voice to a sound chip's dump.
+#[cfg(feature = "debug")]
+fn add_voice(
+    dump: &mut ChipSnapshot,
+    n: usize,
+    values: impl IntoIterator<Item = (&'static str, u32)>,
+) {
+    dump.fields
+        .extend(values.into_iter().map(|(name, value)| NamedValue {
+            key: format!("voice{n}_{name}"),
+            value: DebugValue::U64(value.into()),
+        }));
 }
 
 /// The coin switches of Capcom's early boards (fact A13).
@@ -570,6 +589,22 @@ impl Board for Cps1 {
     }
 }
 
+/// An EEPROM's words, low byte first.
+fn eeprom_bytes(eeprom: &cave_68000::Eeprom93c46) -> Vec<u8> {
+    eeprom
+        .cells()
+        .iter()
+        .flat_map(|w| w.to_le_bytes())
+        .collect()
+}
+
+/// Puts such bytes back; `false` when there are too few or too many.
+fn restore_eeprom(eeprom: &mut cave_68000::Eeprom93c46, bytes: &[u8]) -> bool {
+    let (words, rest) = bytes.as_chunks::<2>();
+    let cells: Vec<u16> = words.iter().map(|&w| u16::from_le_bytes(w)).collect();
+    rest.is_empty() && eeprom.restore(&cells)
+}
+
 /// The CPS2 games keep their settings in the EEPROM, set in the test menu; the board has no DIP switches.
 fn cps2_info(pixel_aspect: (u16, u16)) -> BoardInfo {
     BoardInfo {
@@ -649,13 +684,10 @@ impl Board for Cps2 {
     }
     /// The EEPROM's words, low byte first.
     fn nvram(&self) -> Option<Vec<u8>> {
-        let cells = self.eeprom().cells();
-        Some(cells.iter().flat_map(|w| w.to_le_bytes()).collect())
+        Some(eeprom_bytes(self.eeprom()))
     }
     fn set_nvram(&mut self, bytes: &[u8]) -> bool {
-        let (words, rest) = bytes.as_chunks::<2>();
-        let cells: Vec<u16> = words.iter().map(|&w| u16::from_le_bytes(w)).collect();
-        rest.is_empty() && self.eeprom_mut().restore(&cells)
+        restore_eeprom(self.eeprom_mut(), bytes)
     }
     fn clone_board(&self) -> Box<dyn Board> {
         Box::new(self.clone())
@@ -845,6 +877,157 @@ impl Board for M72 {
                     .with_blob("ram", ram)
                     .with_blob("shared", shared),
             );
+        }
+        chips
+    }
+}
+
+impl Board for Cave {
+    write_log_of!(Cave);
+    #[cfg(feature = "debug")]
+    fn layers(&self) -> &'static [&'static str] {
+        &cave_68000::LAYERS
+    }
+    #[cfg(feature = "debug")]
+    fn hide_layers(&mut self, hidden: u32) {
+        Cave::hide_layers(self, hidden);
+    }
+    fn info(&self) -> BoardInfo {
+        let has_dips = self.cabinet().controls.has_dips();
+        BoardInfo {
+            clock_hz: cave_68000::CPU_HZ,
+            frame_rate: (cave_68000::CPU_HZ as u32, cave_68000::FRAME as u32),
+            pixel_aspect: self.pixel_aspect(),
+            audio_rate: self.audio_rate(),
+            audio_channels: 1,
+            dips: if has_dips {
+                cave_dips::THUNDER_HEROES
+            } else {
+                cave_dips::EEPROM
+            },
+            default_dips: [0xFB, 0xFF, 0, 0],
+            main_bits: 24,
+        }
+    }
+    fn step(&mut self) -> (u32, bool) {
+        Cave::step(self)
+    }
+    fn set_dips(&mut self, banks: Banks) {
+        Cave::set_dips(self, u16::from_le_bytes([banks[0], banks[1]]));
+        self.set_test_switch(banks[2] & 1 != 0);
+    }
+    fn set_key(&mut self, key: &str, down: bool) -> bool {
+        Cave::set_key(self, key, down)
+    }
+    fn render_rgb(&self) -> (u32, u32, Vec<u8>) {
+        Cave::render_rgb(self)
+    }
+    fn drain_audio(&mut self) -> Vec<f32> {
+        Cave::drain_audio(self)
+    }
+    fn save_state(&self) -> Vec<u8> {
+        Cave::save_state(self)
+    }
+    fn load_state(&mut self, bytes: &[u8]) -> Result<(), String> {
+        Cave::load_state(self, bytes)
+    }
+    fn pc(&self) -> u64 {
+        u64::from(self.cpu.pc)
+    }
+    fn peek(&self, address: u64) -> u8 {
+        Cave::peek(self, address as u32)
+    }
+    #[cfg(feature = "debug")]
+    fn set_register(&mut self, name: &str, value: u64) -> Result<(), String> {
+        let word = [0, 2].map(|i| {
+            let at = (value as u32).wrapping_add(i) & 0xFF_FFFF;
+            u16::from_be_bytes([Cave::peek(self, at), Cave::peek(self, at | 1)])
+        });
+        m68000_set_register(&mut self.cpu, name, value, word)
+    }
+    #[cfg(feature = "debug")]
+    fn poke(&mut self, address: u64, value: u8) -> bool {
+        u32::try_from(address).is_ok_and(|a| Cave::poke(self, a, value))
+    }
+    #[cfg(feature = "debug")]
+    fn has_sound_cpu(&self) -> bool {
+        Cave::has_sound_cpu(self)
+    }
+    fn audio_peek(&self, address: u64) -> u8 {
+        Cave::audio_peek(self, address as u16).unwrap_or(0xFF)
+    }
+    fn nvram(&self) -> Option<Vec<u8>> {
+        self.eeprom().map(eeprom_bytes)
+    }
+    fn set_nvram(&mut self, bytes: &[u8]) -> bool {
+        self.eeprom_mut()
+            .is_some_and(|eeprom| restore_eeprom(eeprom, bytes))
+    }
+    fn clone_board(&self) -> Box<dyn Board> {
+        Box::new(self.clone())
+    }
+    #[cfg(feature = "debug")]
+    fn main_registers(&self) -> RegisterSnapshot {
+        m68000_registers(&self.cpu)
+    }
+    #[cfg(feature = "debug")]
+    fn sound_registers(&self) -> RegisterSnapshot {
+        match self.sound() {
+            SoundView::Z80 { cpu, .. } => z80_registers(cpu),
+            SoundView::Ymz(_) => RegisterSnapshot {
+                cpu_family: CpuFamily::Z80,
+                registers: Vec::new(),
+                flags: Vec::new(),
+            },
+        }
+    }
+    #[cfg(feature = "debug")]
+    fn main_instruction(&self, address: u64) -> DisassemblyLine {
+        m68000_instruction(|a| Cave::peek(self, a), address)
+    }
+    #[cfg(feature = "debug")]
+    fn chips(&self) -> Vec<ChipSnapshot> {
+        let (sprites, layers) = self.video_registers();
+        let mut chips = vec![register_words("sprites", sprites)];
+        let names = ["layer0", "layer1", "layer2"].iter().zip(layers);
+        chips.extend(names.map(|(name, registers)| register_words(name, registers)));
+        if let Some(eeprom) = self.eeprom() {
+            chips.push(register_words("eeprom", eeprom.cells()));
+        }
+        match self.sound() {
+            SoundView::Ymz(chip) => {
+                let mut dump =
+                    ChipSnapshot::new("ymz280b", [("status", chip.peek_status().into())])
+                        .with_blob("registers", chip.upper_registers().to_vec());
+                for n in 0..ymz280b::VOICES {
+                    add_voice(&mut dump, n, chip.voice(n));
+                }
+                chips.push(dump);
+            }
+            SoundView::Z80 {
+                music: (name, status, registers),
+                okis,
+                bank,
+                command,
+                answers,
+                ..
+            } => {
+                let wires = [
+                    ("rom_bank", bank.into()),
+                    ("command", command.into()),
+                    ("answers", answers as u64),
+                ];
+                chips.push(ChipSnapshot::new("sound-io", wires));
+                chips.push(
+                    ChipSnapshot::new(name, [("status", status.into())])
+                        .with_blob("registers", registers.to_vec()),
+                );
+                for (id, (chip, banks)) in ["okim6295", "okim6295-2"].iter().zip(okis) {
+                    let mut dump = okim6295(chip).with_blob("banks", banks.to_vec());
+                    dump.chip_id = id.to_string();
+                    chips.push(dump);
+                }
+            }
         }
         chips
     }

@@ -353,11 +353,13 @@ dependencies = [
  "capcom-1942",
  "capcom-cps1",
  "capcom-cps2",
+ "cave-68000",
  "irem-m72",
  "rc-m68k",
  "rc-v30",
  "rc-z80",
  "write-log",
+ "ymz280b",
 ]
 
 [[package]]
@@ -2421,6 +2423,24 @@ dependencies = [
  "rc-z80",
  "serde",
  "write-log",
+]
+
+[[package]]
+name = "cave-68000"
+version = "0.1.0"
+dependencies = [
+ "bincode",
+ "eeprom-93c46",
+ "m68000-irq",
+ "okim6295",
+ "rc-m68k",
+ "rc-machine",
+ "rc-z80",
+ "serde",
+ "write-log",
+ "ym2151",
+ "ym2203",
+ "ymz280b",
 ]
 
 [[package]]
@@ -5298,6 +5318,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
 
 [[package]]
+name = "opn-fm"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "orbclient"
 version = "0.3.55"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6161,6 +6188,7 @@ dependencies = [
  "capcom-1942",
  "capcom-cps1",
  "capcom-cps2",
+ "cave-68000",
  "genesis",
  "irem-m72",
  "nes",
@@ -9084,6 +9112,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ym2203"
+version = "0.1.0"
+dependencies = [
+ "ay-3-8910",
+ "opn-fm",
+ "serde",
+]
+
+[[package]]
 name = "ym2413"
 version = "0.1.0"
 dependencies = [
@@ -9096,11 +9133,19 @@ version = "0.1.0"
 dependencies = [
  "ay-3-8910",
  "bincode",
+ "opn-fm",
  "serde",
 ]
 
 [[package]]
 name = "ym2612"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "ymz280b"
 version = "0.1.0"
 dependencies = [
  "serde",

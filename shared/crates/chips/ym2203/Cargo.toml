@@ -1,0 +1,11 @@
+[package]
+name = "ym2203"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Yamaha YM2203 (OPN): three FM channels, the SSG and two timers"
+
+[dependencies]
+ay-3-8910 = { path = "../ay-3-8910" }
+opn-fm = { path = "../opn-fm" }
+serde = { version = "1", features = ["derive"] }
