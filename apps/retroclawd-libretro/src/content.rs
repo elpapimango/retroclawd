@@ -576,29 +576,6 @@ fn nothing(extension: &str) -> String {
     format!("no machine of this core takes a .{extension} file")
 }
 
-/// Whether `file` is on a network share or a device, in any way Windows writes one, other than the share its playlist is on
-/// (which the player opened).
-fn leaves_computer(file: &Path, playlist: &Path) -> bool {
-    use std::path::{Component, Prefix};
-    let place = |path: &Path| match path.components().next() {
-        Some(Component::Prefix(p)) if !matches!(p.kind(), Prefix::Disk(_)) => Some(
-            p.as_os_str()
-                .to_string_lossy()
-                .replace('/', "\\")
-                .to_lowercase(),
-        ),
-        _ => None,
-    };
-    // the object manager's own names, which are no prefix to the standard library
-    let plain = file.to_string_lossy().replace('/', "\\");
-    let refused = match place(file) {
-        Some(place_of_file) => place(playlist) != Some(place_of_file),
-        // two separators that are no prefix to the standard library may still be one to Windows
-        None => plain.starts_with("\\\\"),
-    };
-    refused || plain.contains("\\??\\")
-}
-
 /// The files of an `.m3u`, or the file itself.
 pub fn playlist(source: &str) -> Result<Vec<String>, String> {
     if !host::playlist::is_playlist(source) {
@@ -618,9 +595,9 @@ pub fn playlist(source: &str) -> Result<Vec<String>, String> {
     let files: Vec<PathBuf> = host::playlist::parse_m3u(&text, source)?;
     for file in &files {
         let name = file.to_string_lossy();
-        // opening one would send the player's Windows name and password hash to a server the playlist chose
-        if leaves_computer(file, Path::new(source)) || name.contains("://") {
-            return Err(format!("the playlist names a network path: {name}"));
+        // `parse_m3u` has refused the paths to other computers; a core has no network for an address either
+        if name.contains("://") {
+            return Err(format!("the playlist names a network address: {name}"));
         }
     }
     Ok(files
@@ -721,55 +698,15 @@ mod tests {
         let files = playlist(&list.to_string_lossy()).unwrap();
         assert_eq!(files.len(), 2);
         assert!(files[0].ends_with("a.adf"), "{files:?}");
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    #[cfg(windows)]
-    fn every_spelling_of_a_network_path_is_refused() {
-        let dir = std::env::temp_dir().join(format!("rc-lr-unc-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let list = dir.join("game.m3u");
-        for entry in [
-            r"\\server\share\a.adf",
-            "//server/share/a.adf",
-            r"/\server\share\a.adf",
-            r"\/server/share/a.adf",
-            r"\\?\UNC\server\share\a.adf",
-            r"\\.\UNC\server\share\a.adf",
-            r"\??\UNC\server\share\a.adf",
-            "ftp://server/a.adf",
-        ] {
-            std::fs::write(&list, format!("a.adf\n{entry}\n")).unwrap();
-            let files = playlist(&list.to_string_lossy());
-            assert!(files.is_err(), "{entry}: {files:?}");
+        for entry in ["https://example.com/a.adf", "ftp://example.com/a.adf"] {
+            std::fs::write(&list, entry).unwrap();
+            assert!(playlist(&list.to_string_lossy()).is_err(), "{entry}");
+        }
+        #[cfg(windows)]
+        {
+            std::fs::write(&list, "//server/share/a.adf\n").unwrap();
+            assert!(playlist(&list.to_string_lossy()).is_err());
         }
         std::fs::remove_dir_all(&dir).unwrap();
-
-        // a playlist on the player's own share names files there
-        let list = Path::new(r"\\nas\games\x.m3u");
-        assert!(!leaves_computer(Path::new(r"//NAS/games/a.adf"), list));
-        assert!(leaves_computer(Path::new(r"\\other\games\a.adf"), list));
-        for odd in [
-            "//server//share/a.adf",
-            "///server/share/a.adf",
-            r"\\/server\share\a.adf",
-            "//server",
-        ] {
-            for list in [r"games\x.m3u", r"C:\games\x.m3u", r"\\nas\games\x.m3u"] {
-                assert!(
-                    leaves_computer(Path::new(odd), Path::new(list)),
-                    "{odd} in {list}"
-                );
-            }
-        }
-        assert!(!leaves_computer(
-            Path::new("C:/games/a.adf"),
-            Path::new("x.m3u")
-        ));
-        assert!(!leaves_computer(
-            Path::new("games/a.adf"),
-            Path::new("x.m3u")
-        ));
     }
 }

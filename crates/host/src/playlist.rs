@@ -13,12 +13,42 @@ pub fn parse_m3u(text: &str, playlist_source: &str) -> Result<Vec<PathBuf>, Stri
         .lines()
         .map(str::trim)
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .map(|l| resolve_entry(l, playlist_source))
-        .collect();
+        .map(|l| {
+            // opening one would send the player's Windows name and password hash to a server the playlist chose
+            if !is_url(playlist_source) && leaves_computer(Path::new(l), Path::new(playlist_source))
+            {
+                return Err(format!("the playlist names a network path: {l}"));
+            }
+            Ok(resolve_entry(l, playlist_source))
+        })
+        .collect::<Result<_, _>>()?;
     if entries.is_empty() {
         return Err("the playlist lists no disks".to_string());
     }
     Ok(entries)
+}
+
+/// Whether `file` is on a network share or a device, in any way Windows writes one, other than the share its playlist is on
+/// (which the player opened).
+fn leaves_computer(file: &Path, playlist: &Path) -> bool {
+    use std::path::{Component, Prefix};
+    let place = |path: &Path| match path.components().next() {
+        Some(Component::Prefix(p)) if !matches!(p.kind(), Prefix::Disk(_)) => Some(
+            p.as_os_str()
+                .to_string_lossy()
+                .replace('/', "\\")
+                .to_lowercase(),
+        ),
+        _ => None,
+    };
+    // the object manager's own names, which are no prefix to the standard library
+    let plain = file.to_string_lossy().replace('/', "\\");
+    let refused = match place(file) {
+        Some(place_of_file) => place(playlist) != Some(place_of_file),
+        // two separators that are no prefix to the standard library may still be one to Windows
+        None => plain.starts_with("\\\\"),
+    };
+    refused || plain.contains("\\??\\")
 }
 
 fn is_url(text: &str) -> bool {
@@ -120,5 +150,35 @@ mod tests {
     #[test]
     fn an_empty_playlist_is_an_error() {
         assert!(parse_m3u("#EXTM3U\n\n", "list.m3u").is_err());
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn a_playlist_cannot_choose_another_computer() {
+        for entry in [
+            r"\\server\share\a.adf",
+            "//server/share/a.adf",
+            r"/\server\share\a.adf",
+            r"\/server/share/a.adf",
+            "///server/share/a.adf",
+            "//server//share/a.adf",
+            r"\\?\UNC\server\share\a.adf",
+            r"\\.\UNC\server\share\a.adf",
+            r"\??\UNC\server\share\a.adf",
+        ] {
+            for list in [r"games\x.m3u", r"C:\games\x.m3u", r"\\nas\games\x.m3u"] {
+                let files = parse_m3u(&format!("a.adf\n{entry}\n"), list);
+                assert!(files.is_err(), "{entry} in {list}: {files:?}");
+            }
+        }
+        // the player's own share, which the playlist is on
+        for entry in ["a.adf", r"\\NAS\games\a.adf", "//nas/games/sub/a.adf"] {
+            let files = parse_m3u(entry, r"\\nas\games\x.m3u");
+            assert!(files.is_ok(), "{entry}: {files:?}");
+        }
+        for entry in [r"C:\disks\a.adf", "sub/a.adf", "https://example.com/a.adf"] {
+            assert!(parse_m3u(entry, r"C:\games\x.m3u").is_ok(), "{entry}");
+        }
+        assert!(parse_m3u("//a.adf", "https://example.com/x.m3u").is_ok());
     }
 }
