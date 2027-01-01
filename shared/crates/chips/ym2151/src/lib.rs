@@ -343,6 +343,16 @@ impl Ym2151 {
         16 * (256 - u32::from(self.regs[0x12]))
     }
 
+    /// Timer B's first period: it counts a divider by 16 that runs all the time, so its first step comes with the divider's
+    /// next (MAME's `ymfm_fm.ipp`). The samples since power-on are the envelope's steps of three.
+    fn first_period_b(&self) -> u32 {
+        let samples = self
+            .eg_counter
+            .wrapping_mul(3)
+            .wrapping_add(u32::from(self.eg_div));
+        self.period_b() - samples % 16
+    }
+
     fn ksv(ch: &Channel, op: &Op) -> u32 {
         u32::from(ch.kc >> 2) >> (3 - op.ks)
     }
@@ -376,7 +386,7 @@ impl Ym2151 {
                     self.timer_a = self.period_a();
                 }
                 if v & 2 != 0 && old & 2 == 0 {
-                    self.timer_b = self.period_b();
+                    self.timer_b = self.first_period_b();
                 }
             }
             0x19 => {
@@ -741,6 +751,27 @@ mod tests {
         assert!(c.irq() && c.status() & 1 != 0);
         write(&mut c, 0x14, 0x15);
         assert!(!c.irq());
+    }
+
+    #[test]
+    fn timer_b_starts_with_the_divider_wherever_it_is() {
+        for before in [0, 5, 16, 47] {
+            let mut c = Ym2151::new();
+            run(&mut c, before);
+            write(&mut c, 0x12, 0xFF); // one step of the divider
+            write(&mut c, 0x14, 0x0A);
+            let first = 16 - before % 16;
+            run(&mut c, first - 1);
+            assert!(!c.irq(), "{before}");
+            run(&mut c, 1);
+            assert!(c.irq() && c.status() & 2 != 0, "{before}");
+            // and whole periods from there
+            write(&mut c, 0x14, 0x2A);
+            run(&mut c, 15);
+            assert!(!c.irq(), "{before}");
+            run(&mut c, 1);
+            assert!(c.irq(), "{before}");
+        }
     }
 
     #[test]
