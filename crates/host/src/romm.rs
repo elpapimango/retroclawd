@@ -16,18 +16,25 @@
 //!   as "last used".
 
 use std::fs;
-use std::io::{Read, Write};
+#[cfg(feature = "network")]
+use std::io::Read;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::SystemTime;
+#[cfg(feature = "network")]
+use std::time::{Duration, Instant};
 
+#[cfg(feature = "network")]
 use file_loader::Progress;
 use serde_json::Value;
 
 const PAGE: usize = 1000;
+#[cfg(feature = "network")]
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
 
 #[derive(Clone, Default)]
+#[cfg(feature = "network")]
 struct Settings {
     url: Option<String>,
     token: Option<String>,
@@ -45,6 +52,7 @@ pub fn configure(config: &app_config::RommConfig) {
     }
 }
 
+#[cfg(feature = "network")]
 fn settings() -> Settings {
     let from_file = configured()
         .lock()
@@ -116,12 +124,34 @@ fn romm_cache() -> Result<PathBuf, String> {
 
 // ---------------------------------------------------------------- HTTP
 
+#[cfg(feature = "network")]
 struct Client {
     http: reqwest::blocking::Client,
     base: reqwest::Url,
     token: String,
 }
 
+/// A program without the network has no RomM server.
+#[cfg(not(feature = "network"))]
+enum Client {}
+
+#[cfg(not(feature = "network"))]
+impl Client {
+    fn new() -> Result<Self, String> {
+        Err("this program does not use the network".to_string())
+    }
+
+    fn json(&self, _segments: &[&str], _query: &[(&str, String)]) -> Result<Value, String> {
+        match *self {}
+    }
+}
+
+#[cfg(not(feature = "network"))]
+fn download(client: &Client, _item: Item, _meta: &Meta, _target: &Path) -> Result<(), String> {
+    match *client {}
+}
+
+#[cfg(feature = "network")]
 impl Client {
     fn new() -> Result<Self, String> {
         let Settings { url, token } = settings();
@@ -188,6 +218,7 @@ impl Client {
     }
 }
 
+#[cfg(feature = "network")]
 /// An HTTP error with its causes (`connection refused`, `proxy authentication
 /// required`, ...) and without the URL.
 fn describe(error: reqwest::Error) -> String {
@@ -496,6 +527,7 @@ pub fn firmware_index() -> Result<Vec<RemoteFirmware>, String> {
 struct Meta {
     file_name: String,
     size: u64,
+    #[cfg_attr(not(feature = "network"), allow(dead_code))]
     label: String,
 }
 
@@ -532,6 +564,7 @@ fn meta(client: &Client, item: Item) -> Result<Meta, String> {
     })
 }
 
+#[cfg(feature = "network")]
 fn report(source: &str, received: u64, total: Option<u64>) {
     crate::inputs::report_progress(&Progress::Downloading {
         source: source.to_string(),
@@ -540,6 +573,7 @@ fn report(source: &str, received: u64, total: Option<u64>) {
     });
 }
 
+#[cfg(feature = "network")]
 fn download(client: &Client, item: Item, meta: &Meta, target: &Path) -> Result<(), String> {
     let url = match item {
         Item::Rom(id) => client.url(

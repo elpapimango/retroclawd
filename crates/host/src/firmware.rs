@@ -80,26 +80,31 @@ struct HttpFetcher;
 
 impl Fetcher for HttpFetcher {
     fn get(&self, url: &str) -> Result<Vec<u8>, String> {
-        let client = file_loader::proxy::apply(reqwest::blocking::Client::builder())?
-            .timeout(std::time::Duration::from_secs(120))
-            .build()
-            .map_err(|e| e.to_string())?;
-        let response = client.get(url).send().map_err(|e| e.to_string())?;
-        if !response.status().is_success() {
-            return Err(format!("HTTP {}", response.status()));
+        #[cfg(not(feature = "network"))]
+        return Err(format!("{url}: this program does not download"));
+        #[cfg(feature = "network")]
+        {
+            let client = file_loader::proxy::apply(reqwest::blocking::Client::builder())?
+                .timeout(std::time::Duration::from_secs(120))
+                .build()
+                .map_err(|e| e.to_string())?;
+            let response = client.get(url).send().map_err(|e| e.to_string())?;
+            if !response.status().is_success() {
+                return Err(format!("HTTP {}", response.status()));
+            }
+            if response.content_length().is_some_and(|n| n > MAX_DOWNLOAD) {
+                return Err(format!("larger than {} MiB", MAX_DOWNLOAD >> 20));
+            }
+            let mut body = Vec::new();
+            response
+                .take(MAX_DOWNLOAD + 1)
+                .read_to_end(&mut body)
+                .map_err(|e| e.to_string())?;
+            if body.len() as u64 > MAX_DOWNLOAD {
+                return Err(format!("larger than {} MiB", MAX_DOWNLOAD >> 20));
+            }
+            Ok(body)
         }
-        if response.content_length().is_some_and(|n| n > MAX_DOWNLOAD) {
-            return Err(format!("larger than {} MiB", MAX_DOWNLOAD >> 20));
-        }
-        let mut body = Vec::new();
-        response
-            .take(MAX_DOWNLOAD + 1)
-            .read_to_end(&mut body)
-            .map_err(|e| e.to_string())?;
-        if body.len() as u64 > MAX_DOWNLOAD {
-            return Err(format!("larger than {} MiB", MAX_DOWNLOAD >> 20));
-        }
-        Ok(body)
     }
 }
 

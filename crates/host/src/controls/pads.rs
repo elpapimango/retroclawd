@@ -34,16 +34,16 @@ use app_config::AppConfig;
 use super::keys::{KeyNames, resolve_targets};
 
 /// Pad slots (connection order) the config accepts.
-pub(crate) const MAX_PADS: u8 = 4;
+pub const MAX_PADS: u8 = 4;
 
 /// Default for `deadzone`: how far a stick must be pushed to count as a
 /// direction.
-pub(crate) const DEFAULT_DEADZONE: f32 = 0.5;
+pub const DEFAULT_DEADZONE: f32 = 0.5;
 
 /// One digital input of a pad. Sticks are digitised: `Stick*` is the left
 /// stick pushed past the deadzone in that direction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub(crate) enum PadButton {
+pub enum PadButton {
     Up,
     Down,
     Left,
@@ -67,7 +67,7 @@ pub(crate) enum PadButton {
 }
 
 impl PadButton {
-    pub(crate) const ALL: [PadButton; 20] = [
+    pub const ALL: [PadButton; 20] = [
         PadButton::Up,
         PadButton::Down,
         PadButton::Left,
@@ -90,7 +90,7 @@ impl PadButton {
         PadButton::StickRight,
     ];
 
-    pub(crate) fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             PadButton::Up => "up",
             PadButton::Down => "down",
@@ -117,7 +117,7 @@ impl PadButton {
 
     /// Parses a config button name: case, `-` and `_` do not matter, and the
     /// Xbox letters (`a`/`b`/`x`/`y` = south/east/west/north) are accepted.
-    pub(crate) fn parse(text: &str) -> Option<PadButton> {
+    pub fn parse(text: &str) -> Option<PadButton> {
         let key = text.trim().to_ascii_lowercase().replace('-', "_");
         let alias = match key.as_str() {
             "a" => "south",
@@ -140,7 +140,7 @@ impl PadButton {
 
 /// One analogue input of a pad.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub(crate) enum PadAxis {
+pub enum PadAxis {
     LeftX,
     LeftY,
     RightX,
@@ -150,7 +150,7 @@ pub(crate) enum PadAxis {
 }
 
 impl PadAxis {
-    pub(crate) const ALL: [PadAxis; 6] = [
+    pub const ALL: [PadAxis; 6] = [
         PadAxis::LeftX,
         PadAxis::LeftY,
         PadAxis::RightX,
@@ -159,7 +159,7 @@ impl PadAxis {
         PadAxis::RightTrigger,
     ];
 
-    pub(crate) fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             PadAxis::LeftX => "left_x",
             PadAxis::LeftY => "left_y",
@@ -171,7 +171,7 @@ impl PadAxis {
     }
 
     /// Case, `-` and `_` do not matter.
-    pub(crate) fn parse(text: &str) -> Option<PadAxis> {
+    pub fn parse(text: &str) -> Option<PadAxis> {
         let key = text.trim().to_ascii_lowercase().replace('-', "_");
         PadAxis::ALL.into_iter().find(|a| a.name() == key)
     }
@@ -184,10 +184,10 @@ impl PadAxis {
 /// One pad's analogue inputs in screen directions: sticks -1..1 (X right,
 /// Y down positive), triggers 0..1.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub(crate) struct PadAxes(pub(crate) [f32; 6]);
+pub struct PadAxes(pub [f32; 6]);
 
 impl PadAxes {
-    pub(crate) fn set(&mut self, axis: PadAxis, value: f32) {
+    pub fn set(&mut self, axis: PadAxis, value: f32) {
         self.0[axis as usize] = value;
     }
 
@@ -198,9 +198,9 @@ impl PadAxes {
 
 /// Where one pad axis goes: a machine axis, possibly inverted.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct AxisTarget {
-    pub(crate) axis: String,
-    pub(crate) invert: bool,
+pub struct AxisTarget {
+    pub axis: String,
+    pub invert: bool,
 }
 
 /// A pad value (-1..1, triggers 0..1) as the protocol's `i16`.
@@ -211,10 +211,10 @@ fn axis_value(value: f32, invert: bool) -> i16 {
 
 /// The buttons of one pad held right now.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) struct PadState(u32);
+pub struct PadState(u32);
 
 impl PadState {
-    pub(crate) fn set(&mut self, button: PadButton, down: bool) {
+    pub fn set(&mut self, button: PadButton, down: bool) {
         if down {
             self.0 |= button.bit();
         } else {
@@ -222,13 +222,13 @@ impl PadState {
         }
     }
 
-    pub(crate) fn is_down(self, button: PadButton) -> bool {
+    pub fn is_down(self, button: PadButton) -> bool {
         self.0 & button.bit() != 0
     }
 
     /// Adds the four `Stick*` directions for a left-stick position
     /// (`x` right-positive, `y` up-positive, both -1..1).
-    pub(crate) fn set_stick(&mut self, x: f32, y: f32, deadzone: f32) {
+    pub fn set_stick(&mut self, x: f32, y: f32, deadzone: f32) {
         self.set(PadButton::StickLeft, x < -deadzone);
         self.set(PadButton::StickRight, x > deadzone);
         self.set(PadButton::StickUp, y > deadzone);
@@ -239,8 +239,8 @@ impl PadState {
 /// The resolved bindings for one machine: (pad slot, button) -> machine key
 /// names (empty = the button does nothing).
 #[derive(Debug, Clone, Default)]
-pub(crate) struct PadBindings {
-    pub(crate) deadzone: f32,
+pub struct PadBindings {
+    pub deadzone: f32,
     map: HashMap<(u8, PadButton), Vec<String>>,
     /// (pad slot, pad axis) -> machine axis; `None` = unbound by `"none"`.
     axes: HashMap<(u8, PadAxis), Option<AxisTarget>>,
@@ -344,7 +344,7 @@ impl PadBindings {
     }
 
     /// Defaults, the shipped layout of the machine, then `[pads]`, then `[machines.<machine>.pads]`.
-    pub(crate) fn resolve(
+    pub fn resolve(
         config: &AppConfig,
         machine: &str,
         names: &KeyNames,
@@ -440,7 +440,7 @@ impl PadBindings {
     }
 
     /// Plain-text table for `--list-keys`.
-    pub(crate) fn describe(&self) -> String {
+    pub fn describe(&self) -> String {
         let mut axis_rows: Vec<(u8, PadAxis, String)> = self
             .axes
             .iter()
@@ -486,7 +486,7 @@ impl PadBindings {
 }
 
 /// Lists the button and axis names `[pads.N]` accepts.
-pub(crate) fn describe_buttons() -> String {
+pub fn describe_buttons() -> String {
     PadButton::ALL.map(PadButton::name).join(", ")
         + "\n(also a/b/x/y for south/east/west/north)\naxes: "
         + &PadAxis::ALL.map(PadAxis::name).join(", ")
@@ -497,16 +497,16 @@ pub(crate) fn describe_buttons() -> String {
 /// pad plugged in later takes the lowest free slot, and unplugging one leaves
 /// the others where they are (so pad 2 does not silently become pad 1 in the
 /// middle of a game). `id` is any stable per-pad number (the Bevy entity).
-#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
+#[cfg_attr(feature = "bevy", derive(bevy::prelude::Resource))]
 #[derive(Debug, Default)]
-pub(crate) struct PadSlots {
+pub struct PadSlots {
     slots: Vec<Option<u64>>,
 }
 
 impl PadSlots {
     /// Updates the slots for the pads present now; returns `(slot, id)` for
     /// every pad that has one (pads beyond `MAX_PADS` are ignored).
-    pub(crate) fn assign(&mut self, present: &[u64]) -> Vec<(u8, u64)> {
+    pub fn assign(&mut self, present: &[u64]) -> Vec<(u8, u64)> {
         for slot in &mut self.slots {
             if slot.is_some_and(|id| !present.contains(&id)) {
                 *slot = None;
@@ -533,9 +533,9 @@ impl PadSlots {
     }
 }
 
-#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
+#[cfg_attr(feature = "bevy", derive(bevy::prelude::Resource))]
 #[derive(Debug)]
-pub(crate) struct PadRouter {
+pub struct PadRouter {
     bindings: PadBindings,
     /// Buttons currently down and the machine keys each pressed (so a
     /// release undoes its own press even if the binding table were swapped).
@@ -545,7 +545,7 @@ pub(crate) struct PadRouter {
 }
 
 impl PadRouter {
-    pub(crate) fn new(bindings: PadBindings) -> Self {
+    pub fn new(bindings: PadBindings) -> Self {
         PadRouter {
             bindings,
             held: HashMap::new(),
@@ -556,7 +556,7 @@ impl PadRouter {
     /// Compares the pads' analogue inputs to what was sent so far; returns
     /// `(machine axis, value)` for every bound axis whose value changed. A
     /// pad missing from `pads` (unplugged) centres its axes.
-    pub(crate) fn route_axes(&mut self, pads: &[(u8, PadAxes)]) -> Vec<(String, i16)> {
+    pub fn route_axes(&mut self, pads: &[(u8, PadAxes)]) -> Vec<(String, i16)> {
         let mut bound: Vec<(u8, PadAxis, AxisTarget)> = self
             .bindings
             .axes
@@ -589,17 +589,14 @@ impl PadRouter {
         events
     }
 
-    pub(crate) fn deadzone(&self) -> f32 {
+    pub fn deadzone(&self) -> f32 {
         self.bindings.deadzone
     }
 
     /// Compares the pads (slot, state) to what was sent so far; returns the
     /// machine keys to release and to press, ready for `KeyRouter::apply`.
     /// A pad missing from `pads` (unplugged) releases everything it held.
-    pub(crate) fn route(
-        &mut self,
-        pads: &[(u8, PadState)],
-    ) -> (Vec<Vec<String>>, Vec<Vec<String>>) {
+    pub fn route(&mut self, pads: &[(u8, PadState)]) -> (Vec<Vec<String>>, Vec<Vec<String>>) {
         let down: HashSet<(u8, PadButton)> = pads
             .iter()
             .flat_map(|(slot, state)| {

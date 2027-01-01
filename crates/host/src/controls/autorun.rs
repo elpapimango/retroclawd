@@ -2,7 +2,7 @@
 
 /// Startup auto-run profiles, triggered by `--run` in GUI mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum AutoRunProfile {
+pub enum AutoRunProfile {
     /// Send Ctrl+small Enter, then small Enter
     /// ("Press PLAY then any key").
     CpcTape,
@@ -41,7 +41,7 @@ use std::collections::VecDeque;
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 
-use host::input::KeyCode;
+use crate::input::KeyCode;
 
 use super::keys::KeyRouter;
 use crate::emu_thread::DebugSnapshotHandle;
@@ -162,15 +162,15 @@ impl Timer {
 /// keyboard has one) is the reason this variant exists; every CPC action
 /// below still goes through `Host`, unchanged.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum AutoRunKey {
+pub enum AutoRunKey {
     Host(KeyCode),
     Named(&'static str),
 }
 
 /// One-shot scripted keyboard sequence sent into the same input channel as
 /// real key presses.
-#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
-pub(crate) struct AutoRunState {
+#[cfg_attr(feature = "bevy", derive(bevy::prelude::Resource))]
+pub struct AutoRunState {
     profile: AutoRunProfile,
     startup_delay: Timer,
     key_repeat: Timer,
@@ -198,7 +198,7 @@ fn key_event_ms(profile: AutoRunProfile) -> u64 {
 }
 
 impl AutoRunState {
-    pub(crate) fn new(profile: AutoRunProfile) -> Self {
+    pub fn new(profile: AutoRunProfile) -> Self {
         let (followup_delay, followup_actions) = match profile {
             AutoRunProfile::CpcTape => (
                 Some(Timer::new(
@@ -259,7 +259,7 @@ impl AutoRunState {
 impl AutoRunState {
     /// For a CPC disk: type `RUN"NAME` for the file the disk's catalogue names (`cpc_run_file`) instead of the fixed `RUN"DISC"`,
     /// which only fits disks that have a file called DISC. A name that cannot be typed leaves the default.
-    pub(crate) fn with_file(mut self, file: Option<&str>) -> Self {
+    pub fn with_file(mut self, file: Option<&str>) -> Self {
         if self.profile == AutoRunProfile::CpcDisk
             && let Some(actions) = file.and_then(cpc_run_actions)
         {
@@ -271,7 +271,7 @@ impl AutoRunState {
 
 /// The file a CPC disk should `RUN`, among `names` (the user-0 catalogue, `NAME.EXT`): DISC, else the first BASIC program, else the
 /// first binary, else a file without an extension, else the first file.
-pub(crate) fn cpc_run_file(names: &[String]) -> Option<String> {
+pub fn cpc_run_file(names: &[String]) -> Option<String> {
     let ext = |n: &str| {
         n.rsplit_once('.')
             .map_or("", |(_, e)| e)
@@ -576,7 +576,7 @@ fn advance_auto_run(
 
 impl AutoRunState {
     /// One step of the sequence: `dt` is the time since the last call. Types into `input_tx` through `router`'s keymap.
-    pub(crate) fn step(
+    pub fn step(
         &mut self,
         dt: Duration,
         snapshot: Option<&DebugSnapshotHandle>,

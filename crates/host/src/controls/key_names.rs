@@ -1,8 +1,8 @@
 //! The stable lower-case name of a host key, the one settings files and hotkey chords write.
 
-use host::input::KeyCode;
+use crate::input::KeyCode;
 
-pub(crate) fn stable_host_key_name(key: KeyCode) -> String {
+pub fn stable_host_key_name(key: KeyCode) -> String {
     let name = match key {
         KeyCode::KeyA => "a",
         KeyCode::KeyB => "b",

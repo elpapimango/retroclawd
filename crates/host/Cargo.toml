@@ -14,14 +14,18 @@ build-info = { path = "../../shared/crates/build-info" }
 png = "0.18"
 jpeg-encoder = "0.7"
 terminal_size = "0.4"
-rfd = "0.17"
+rfd = { version = "0.17", optional = true }
 tracing = "0.1"
 serde = { version = "1", features = ["derive"] }
 toml = "0.8"
 sha1 = "0.10"
 sha2 = "0.10"
 serde_json = "1"
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls-native-roots"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls-native-roots"], optional = true }
+# Only so that the Bevy front end can keep the key and pad routers as its resources.
+bevy = { version = "0.19", default-features = false, optional = true }
+# `--run` on a CPC disk reads the catalogue to find the file to run.
+dsk = { package = "rc-dsk", version = "0.1.1" }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 sevenz-rust2 = { version = "0.30", default-features = false }
 machine = { package = "rc-machine", version = "0.1" }
@@ -29,7 +33,7 @@ z80 = { package = "rc-z80", version = "0.1" }
 mos6502 = { package = "rc-mos6502", version = "0.1" }
 adapter-api = { path = "../../shared/crates/adapter-api" }
 app-config = { path = "../formats/app-config" }
-file-loader = { path = "../formats/file-loader" }
+file-loader = { path = "../formats/file-loader", default-features = false }
 pok = { path = "../formats/pok", optional = true }
 tiny_http = { version = "0.12", optional = true }
 tracing-subscriber = { version = "0.3", features = ["fmt", "time"], optional = true }
@@ -62,7 +66,11 @@ snes-adapter = { path = "../../machines/nintendo/crates/adapters/snes-adapter", 
 libc = { version = "0.2", optional = true }
 
 [features]
-default = []
+default = ["network", "dialogs"]
+# Downloads (http sources, RomM, published firmware) and the native file dialogs; the libretro core has neither.
+network = ["dep:reqwest", "file-loader/network"]
+dialogs = ["dep:rfd"]
+bevy = ["dep:bevy"]
 all-machines = ["home", "console", "arcade"]
 # The machines, by kind. A family feature links that family's machines into the program.
 home = ["sinclair", "amstrad", "commodore", "atari", "amiga", "sharp", "msx"]
@@ -110,7 +118,6 @@ build-info = { path = "../../shared/crates/build-info" }
 
 [dev-dependencies]
 test-adapter = { path = "../adapters/test-adapter" }
-dsk = { package = "rc-dsk", version = "0.1.1" }
 tempfile = "3"
 
 [target."cfg(windows)".dependencies]

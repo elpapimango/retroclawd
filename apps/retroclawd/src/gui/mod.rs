@@ -2,8 +2,9 @@
 //! hotkeys, the toast queue) are always built; a front end is chosen by cargo feature: `frontend-bevy` (`bevy_front`, the Bevy
 //! systems) or `frontend-wgpu` (`wgpu_front`, winit + wgpu).
 
+pub(crate) use host::controls::{autorun, fold, hotkeys, keys, pads};
+
 mod audio_core;
-pub(crate) mod autorun;
 pub(crate) mod bezel;
 mod controllers;
 #[cfg(all(
@@ -17,15 +18,9 @@ mod controllers;
     ))
 ))]
 mod example_config;
-mod fold;
-pub(crate) mod hotkeys;
-mod key_names;
-pub(crate) mod keys;
 pub(crate) mod layout;
 mod overlay_panels;
 mod overlay_state;
-mod pad_layouts;
-pub(crate) mod pads;
 pub(crate) mod paste;
 pub(crate) mod present;
 mod prompt;
