@@ -72,6 +72,10 @@ pub struct Bus {
     pub(crate) cycles: BusCycles,
     /// When the line running began, in master clocks.
     pub(crate) line_start: u64,
+    /// The writes of this side to the chips; the board merges its two.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub(crate) write_log: write_log::ClockLog,
     /// The three input ports, 1 for a control held, and the lines that read 0 with nothing connected.
     #[serde(skip)]
     pub(crate) held: [u16; 3],
@@ -117,6 +121,8 @@ impl Bus {
             requests: [None; 2],
             cycles: BusCycles::default(),
             line_start: 0,
+            #[cfg(feature = "debug")]
+            write_log: Default::default(),
             held: controls.always_held(),
             coins: controls.coins(),
         }
@@ -128,6 +134,10 @@ impl Bus {
         self.program = other.program.clone();
         self.held = other.held;
         self.coins = other.coins;
+        #[cfg(feature = "debug")]
+        {
+            self.write_log = other.write_log.clone();
+        }
     }
 
     pub(crate) fn fits(&self, now: u64) -> bool {
@@ -237,6 +247,35 @@ impl Bus {
         self.word(addr).to_be_bytes()[(addr & 1) as usize] == value
     }
 
+    #[cfg(feature = "debug")]
+    fn log_write(&mut self, addr: u32, size: Size, value: u32) {
+        use crate::{LOG_CPS_A, LOG_CPS_B, LOG_EEPROM, LOG_IO, LOG_OBJECTS};
+        let value = if size == Size::Byte {
+            value & 0xFF
+        } else {
+            value & 0xFFFF
+        };
+        let chip = match addr & 0xFF_FFFE {
+            0x40_0000..=0x40_000B | 0x80_40E0 => LOG_OBJECTS,
+            0x80_0100..=0x80_013F | 0x80_4100..=0x80_413F => LOG_CPS_A,
+            0x80_0140..=0x80_017F | 0x80_4140..=0x80_417F => LOG_CPS_B,
+            // the high byte has the EEPROM's lines, the low one the coin slots and the Z80's reset
+            0x80_4040 => {
+                if size != Size::Byte {
+                    self.write_log.push(LOG_IO, self.time(), addr, value);
+                }
+                if size == Size::Byte && addr & 1 != 0 {
+                    LOG_IO
+                } else {
+                    LOG_EEPROM
+                }
+            }
+            0x80_4000..=0x80_40FF => LOG_IO,
+            _ => return,
+        };
+        self.write_log.push(chip, self.time(), addr, value);
+    }
+
     /// Writes the bytes `mask` selects of the word at an even address.
     fn put(&mut self, addr: u32, value: u16, mask: u16) {
         let at = addr as usize & 0xFF_FFFE;
@@ -311,6 +350,8 @@ impl m68k::Bus for Bus {
         _fc: FunctionCode,
     ) -> Result<(), BusFault> {
         self.cycles.access();
+        #[cfg(feature = "debug")]
+        self.log_write(addr, size, value);
         let value = value as u16;
         match size {
             Size::Byte if addr & 1 == 0 => self.put(addr, value << 8, 0xFF00),

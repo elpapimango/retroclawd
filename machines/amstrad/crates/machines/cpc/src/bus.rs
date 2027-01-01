@@ -2050,11 +2050,11 @@ impl Cpc {
     }
 
     #[allow(clippy::type_complexity)] // name, fields, raw registers
-    pub fn chip_dumps(&self) -> [ChipDump; 4] {
+    pub fn chip_dumps(&self) -> Vec<ChipDump> {
         let bus = &self.bus;
         let (crtc, crtc_registers) = bus.crtc.debug_dump();
         let (gate, inks) = bus.gate_array.debug_dump();
-        [
+        let mut chips = vec![
             ("crtc", crtc, crtc_registers),
             ("gate-array", gate, inks),
             (
@@ -2073,7 +2073,11 @@ impl Cpc {
                 ],
                 Vec::new(),
             ),
-        ]
+        ];
+        if let Some(fdc) = &bus.fdc {
+            chips.push(("fdc", fdc.debug_dump(), Vec::new()));
+        }
+        chips
     }
 
     /// Constructs one CPC from its "rom" blob: the standard classic

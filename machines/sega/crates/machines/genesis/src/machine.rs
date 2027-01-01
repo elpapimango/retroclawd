@@ -35,8 +35,40 @@ impl Genesis {
     }
 
     #[cfg(feature = "debug")]
-    pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
-        &mut self.bus.sound.write_log
+    pub fn log_chips(&self) -> Vec<&'static str> {
+        let added = self.bus.expansion().map_or(&[][..], |e| e.log_chips());
+        crate::LOG_CHIPS.iter().chain(added).copied().collect()
+    }
+
+    /// Logs the register writes of these chips from now on; none switches it off.
+    #[cfg(feature = "debug")]
+    pub fn set_write_log(&mut self, wanted: &[String]) -> Result<(), String> {
+        let chips = self.log_chips();
+        self.bus.sound.write_log.enable(&chips, wanted)?;
+        if let Some(log) = self.bus.expansion_mut().and_then(|e| e.write_log_mut()) {
+            log.enable(&chips, wanted)?;
+        }
+        Ok(())
+    }
+
+    /// The writes since the last call, in order of time; the position in a line is in master clocks.
+    #[cfg(feature = "debug")]
+    pub fn take_write_log(&mut self) -> Vec<write_log::Entry> {
+        let beam = write_log::Beam {
+            line: 0,
+            start: 0,
+            // the video chip's `LINE_CLOCKS`
+            line_clocks: 3420,
+            lines: self.bus.sound.log_lines.into(),
+        };
+        let mut own = std::mem::take(&mut self.bus.sound.write_log);
+        let added = self.bus.expansion_mut().and_then(|e| e.write_log_mut());
+        let entries = match added {
+            Some(added) => write_log::ClockLog::merge(&mut [&mut own, added], beam),
+            None => write_log::ClockLog::merge(&mut [&mut own], beam),
+        };
+        self.bus.sound.write_log = own;
+        entries
     }
 
     /// The chips for the debugger's dumps (the Mega-CD's own are not among them).

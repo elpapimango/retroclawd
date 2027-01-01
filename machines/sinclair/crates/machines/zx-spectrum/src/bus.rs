@@ -223,7 +223,7 @@ enum Memory {
 /// value) -- real hardware also uses bits 3/4 here for the MIC/speaker
 /// output, not modeled (no sound yet).
 /// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
-pub const LOG_CHIPS: [&str; 4] = ["ula", "ay", "paging", "ulaplus"];
+pub const LOG_CHIPS: [&str; 5] = ["ula", "ay", "paging", "ulaplus", "fdc"];
 #[cfg(feature = "debug")]
 const LOG_ULA: u8 = 0;
 #[cfg(feature = "debug")]
@@ -232,6 +232,8 @@ const LOG_AY: u8 = 1;
 const LOG_PAGING: u8 = 2;
 #[cfg(feature = "debug")]
 const LOG_ULAPLUS: u8 = 3;
+#[cfg(feature = "debug")]
+const LOG_FDC: u8 = 4;
 
 pub(crate) struct ZxSpectrumBus {
     #[cfg(feature = "debug")]
@@ -445,8 +447,11 @@ impl ZxSpectrumBus {
             && (port == crate::ulaplus::REGISTER_PORT || port == crate::ulaplus::DATA_PORT);
         let paging = match &self.memory {
             Memory::Flat(_) => false,
+            // the +3's disk controller has two ports of its own in this range
+            Memory::Banked2A3(_) => port & 0x8002 == 0 && !matches!(port & 0xF002, 0x2000 | 0x3000),
             _ => port & 0x8002 == 0 || port & 0xF002 == 0x1000,
         };
+        let fdc = self.fdc.is_some() && port & 0xF002 == 0x3000;
         for (chip, hit) in [
             (LOG_ULA, port & 0x0001 == 0),
             (
@@ -455,6 +460,7 @@ impl ZxSpectrumBus {
             ),
             (LOG_PAGING, paging),
             (LOG_ULAPLUS, ulaplus),
+            (LOG_FDC, fdc),
         ] {
             if hit {
                 self.write_log
@@ -481,6 +487,28 @@ impl ZxSpectrumBus {
                     (0..16).map(|r| ay.read_register(r)).collect(),
                 ));
             }
+        }
+        let paging = match &self.memory {
+            Memory::Flat(_) => None,
+            Memory::Banked128(b) => Some(vec![
+                ("rom_bank", b.paging.rom_bank.into()),
+                ("ram_bank", b.paging.ram_bank.into()),
+                ("shadow_screen", b.paging.shadow_screen.into()),
+                ("locked", b.paging.locked.into()),
+            ]),
+            Memory::Banked2A3(b) => Some(vec![
+                ("rom_bit_lo", b.paging.rom_bit_lo.into()),
+                ("ram_bank", b.paging.ram_bank.into()),
+                ("shadow_screen", b.paging.shadow_screen.into()),
+                ("locked", b.paging.locked.into()),
+                ("special_mode", b.paging.special_mode.into()),
+                ("bits_1_2", b.paging.bits_1_2.into()),
+                ("disk_motor", b.paging.disk_motor.into()),
+            ]),
+        };
+        chips.extend(paging.map(|fields| ("paging", fields, Vec::new())));
+        if let Some(fdc) = &self.fdc {
+            chips.push(("fdc", fdc.debug_dump(), Vec::new()));
         }
         chips
     }

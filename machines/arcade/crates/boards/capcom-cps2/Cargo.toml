@@ -21,4 +21,4 @@ bincode = { version = "2", features = ["serde"] }
 
 [features]
 # the layers a debugger can hide, and the reads it watches
-debug = ["dep:write-log"]
+debug = ["dep:write-log", "cps-qsound/debug"]

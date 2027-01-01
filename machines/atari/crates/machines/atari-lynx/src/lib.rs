@@ -40,8 +40,18 @@ pub struct Controls {
     pub pause: bool,
 }
 
+/// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
+pub const LOG_CHIPS: [&str; 2] = ["suzy", "mikey"];
+#[cfg(feature = "debug")]
+const LOG_SUZY: u8 = 0;
+#[cfg(feature = "debug")]
+const LOG_MIKEY: u8 = 1;
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Core {
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub write_log: write_log::WriteLog,
     pub mikey: Mikey,
     pub suzy: Suzy,
     pub cart: Cartridge,
@@ -237,7 +247,27 @@ impl Core {
         }
     }
 
+    /// The line is the count of timer 2 since it started over: the picture begins at 3. The position in it is the
+    /// count of timer 0.
+    #[cfg(feature = "debug")]
+    fn log_write(&mut self, address: u16, value: u8) {
+        let chip = match address {
+            0xfc00..=0xfcff if self.map & 1 == 0 => LOG_SUZY,
+            0xfd00..=0xfdff if self.map & 2 == 0 => LOG_MIKEY,
+            // `MAPCTL`
+            0xfff9 => LOG_MIKEY,
+            _ => return,
+        };
+        let [across, _, down, ..] = self.mikey.timers;
+        let line = u16::from(down.backup.saturating_sub(down.count));
+        let x = across.backup.saturating_sub(across.count).into();
+        self.write_log
+            .push(chip, line, Some(x), address.into(), value.into());
+    }
+
     fn write_memory(&mut self, address: u16, value: u8) {
+        #[cfg(feature = "debug")]
+        self.log_write(address, value);
         match address {
             0xfc00..=0xfcff if self.map & 1 == 0 => self.suzy.write(address as u8, value),
             0xfd00..=0xfdff if self.map & 2 == 0 => match address as u8 {
@@ -344,6 +374,8 @@ impl Lynx {
             cpu: Cpu::new(),
             fingerprint,
             core: Core {
+                #[cfg(feature = "debug")]
+                write_log: Default::default(),
                 mikey: Mikey::default(),
                 suzy: Suzy::default(),
                 cart,
@@ -551,6 +583,10 @@ impl Machine for Lynx {
         state.core.cart.rom = std::mem::take(&mut self.core.cart.rom);
         state.core.boot = std::mem::take(&mut self.core.boot);
         self.cpu = state.cpu;
+        #[cfg(feature = "debug")]
+        {
+            state.core.write_log = std::mem::take(&mut self.core.write_log);
+        }
         self.core = state.core;
         Ok(())
     }

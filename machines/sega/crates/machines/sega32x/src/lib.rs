@@ -33,6 +33,11 @@ const SLICE: u64 = 512;
 /// Clocks one of them runs in one go while the other only waits.
 const TURN: u64 = 32;
 
+/// The chips whose register writes can be logged, after the console's own. The SH-2s' writes have their addresses at
+/// `$4000`, the 68000's at `$A15100`.
+#[cfg(feature = "debug")]
+pub const LOG_CHIPS: [&str; 3] = ["32x", "32x-vdp", "pwm"];
+
 #[derive(Clone)]
 pub struct Bios {
     pub m68k: Vec<u8>,
@@ -425,6 +430,16 @@ impl Expansion for Sega32x {
         Ok(())
     }
 
+    #[cfg(feature = "debug")]
+    fn log_chips(&self) -> &'static [&'static str] {
+        &LOG_CHIPS
+    }
+
+    #[cfg(feature = "debug")]
+    fn write_log_mut(&mut self) -> Option<&mut write_log::ClockLog> {
+        Some(&mut self.hw.write_log)
+    }
+
     fn stop_report(&self) -> Option<String> {
         // every address has a fact (X12): nothing stops it
         None
@@ -532,6 +547,32 @@ mod tests {
                 .unwrap()
                 .contains("slave")
         );
+    }
+
+    #[cfg(feature = "debug")]
+    #[test]
+    fn the_writes_of_all_three_processors_are_logged() {
+        let (mut x, mut c) = counting(true);
+        let names = [&genesis::LOG_CHIPS[..], &LOG_CHIPS].concat();
+        let wanted = ["32x".to_string(), "pwm".to_string()];
+        x.write_log_mut().unwrap().enable(&names, &wanted).unwrap();
+        x.sync(100_000, &mut c);
+        assert!(x.write(0xA1_5130, Size::Word, 5, &mut c, 100_000));
+        // not asked for
+        assert!(x.write(0xA1_5180, Size::Word, 1, &mut c, 100_000));
+        let beam = write_log::Beam {
+            line: 0,
+            start: 0,
+            line_clocks: 3420,
+            lines: 262,
+        };
+        let log = write_log::ClockLog::merge(&mut [x.write_log_mut().unwrap()], beam);
+        for (chip, address) in [(3, 0x4020), (3, 0x4022), (5, 0xA1_5130)] {
+            let found = |e: &&write_log::Entry| (e.chip, e.address & 0xFF_FFFF) == (chip, address);
+            assert!(log.iter().any(|e| found(&e)), "{address:X}: {log:?}");
+        }
+        assert!(log.iter().all(|e| e.chip != 4));
+        assert!(log.is_sorted_by_key(|e| (e.line, e.cycle)));
     }
 
     #[test]

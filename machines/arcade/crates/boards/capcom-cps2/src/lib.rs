@@ -46,6 +46,24 @@ pub type M68000 = m68k::m68000::Cpu;
 #[cfg(feature = "debug")]
 pub const LAYERS: [&str; 4] = ["sprites", "scroll1", "scroll2", "scroll3"];
 
+/// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
+#[cfg(feature = "debug")]
+pub const LOG_CHIPS: [&str; 7] = [
+    "qsound", "sound-io", "cps-a", "cps-b", "io", "eeprom", "objects",
+];
+#[cfg(feature = "debug")]
+pub(crate) const LOG_CPS_A: u8 = 2;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_CPS_B: u8 = 3;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_IO: u8 = 4;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_EEPROM: u8 = 5;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_OBJECTS: u8 = 6;
+#[cfg(feature = "debug")]
+const _: () = assert!(cps_qsound::LOG_QSOUND == 0 && cps_qsound::LOG_SOUND_IO == 1);
+
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Cps2 {
     pub cpu: M68000,
@@ -74,6 +92,39 @@ struct Fixed {
 }
 
 impl Cps2 {
+    /// The chips whose register writes this board can log.
+    #[cfg(feature = "debug")]
+    pub fn log_chips(&self) -> &'static [&'static str] {
+        &LOG_CHIPS
+    }
+
+    /// The write logs of the two sides.
+    #[cfg(feature = "debug")]
+    fn write_logs(&mut self) -> [&mut write_log::ClockLog; 2] {
+        [&mut self.bus.write_log, &mut self.sound.write_log]
+    }
+
+    /// Logs the register writes of these chips from now on; none switches it off.
+    #[cfg(feature = "debug")]
+    pub fn set_write_log(&mut self, wanted: &[String]) -> Result<(), String> {
+        let chips = self.log_chips();
+        self.write_logs()
+            .into_iter()
+            .try_for_each(|log| log.enable(chips, wanted))
+    }
+
+    /// The writes since the last call, in order of time. The position in a line is in master clocks.
+    #[cfg(feature = "debug")]
+    pub fn take_write_log(&mut self) -> Vec<write_log::Entry> {
+        let beam = write_log::Beam {
+            line: self.line,
+            start: self.bus.line_start,
+            line_clocks: LINE,
+            lines: LINES,
+        };
+        write_log::ClockLog::merge(&mut self.write_logs(), beam)
+    }
+
     /// Keeps these layers out of the picture, a bit each in the order of `LAYERS`; the program does not notice.
     #[cfg(feature = "debug")]
     pub fn hide_layers(&mut self, hidden: u32) {

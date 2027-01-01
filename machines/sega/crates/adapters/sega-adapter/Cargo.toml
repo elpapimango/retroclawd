@@ -23,4 +23,4 @@ build-info = { path = "../../../../../shared/crates/build-info" }
 
 [features]
 # The diag_file option. Off in `rcd`, on in `rcdd`.
-debug = ["adapter-api/debug", "genesis/debug"]
+debug = ["adapter-api/debug", "genesis/debug", "sega32x/debug"]

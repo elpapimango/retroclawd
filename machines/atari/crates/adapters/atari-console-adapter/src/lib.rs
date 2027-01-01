@@ -60,6 +60,11 @@ trait Console: Send {
     }
     /// Hides these, a bit each.
     fn hide_layers(&mut self, _hidden: u32) {}
+    /// The chips whose register writes can be logged.
+    #[cfg(feature = "debug")]
+    fn log_chips(&self) -> &'static [&'static str];
+    #[cfg(feature = "debug")]
+    fn write_log_mut(&mut self) -> &mut write_log::WriteLog;
     /// Instruction text and length.
     fn disassemble(&self, bytes: &[u8], address: u16) -> (String, usize) {
         mos6502::disassemble::disassemble(bytes, address)
@@ -394,9 +399,20 @@ impl Instance {
                 self.console.hide_layers(bits);
                 DebugResponse::Ack
             }
-            DebugCommand::WriteLogChips => DebugResponse::Names(Vec::new()),
-            DebugCommand::SetWriteLog { .. } | DebugCommand::TakeWriteLog => {
-                return Err("this machine has no register write log".to_string());
+            DebugCommand::WriteLogChips => DebugResponse::Names(
+                self.console
+                    .log_chips()
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect(),
+            ),
+            DebugCommand::SetWriteLog { chips } => {
+                let known = self.console.log_chips();
+                self.console.write_log_mut().enable(known, &chips)?;
+                DebugResponse::Ack
+            }
+            DebugCommand::TakeWriteLog => {
+                DebugResponse::WriteLog(self.console.write_log_mut().take())
             }
             DebugCommand::OnCpu { .. } => unreachable!("CPU selector removed"),
         })
@@ -425,7 +441,13 @@ impl Instance {
             C::GetPc => R::Pc(self.machine().pc()),
             C::IsHalted => R::Halted(self.machine().halted()),
             C::Reset => {
+                #[cfg(feature = "debug")]
+                let log = std::mem::take(self.console.write_log_mut());
                 self.console.machine_mut().reset();
+                #[cfg(feature = "debug")]
+                {
+                    *self.console.write_log_mut() = log;
+                }
                 self.console.apply(&self.input);
                 R::Ack
             }
@@ -458,7 +480,13 @@ impl Instance {
                 if !options.is_empty() {
                     return Err("cartridges take no options here".to_string());
                 }
+                #[cfg(feature = "debug")]
+                let log = self.console.write_log_mut().clone();
                 self.console.insert(bytes)?;
+                #[cfg(feature = "debug")]
+                {
+                    *self.console.write_log_mut() = log;
+                }
                 self.console.apply(&self.input);
                 R::Ack
             }
@@ -722,6 +750,46 @@ mod tests {
             panic!()
         };
         assert_eq!(again, saved);
+    }
+
+    #[cfg(feature = "debug")]
+    #[test]
+    fn the_log_of_register_writes_goes_on_after_a_reset_and_a_loaded_state() {
+        let mut create = request(vcs::ID);
+        // LDA #$42, STA COLUBK, JMP to it
+        create.roms[0].bytes[..7].copy_from_slice(&[0xA9, 0x42, 0x85, 0x09, 0x4C, 0, 0xF0]);
+        let mut instance = Instance::create(create).unwrap();
+        let logged = |instance: &mut Instance| {
+            for _ in 0..30 {
+                instance.step();
+            }
+            match instance.debug(DebugCommand::TakeWriteLog).unwrap() {
+                DebugResponse::WriteLog(entries) => entries,
+                other => panic!("{other:?}"),
+            }
+        };
+        assert!(logged(&mut instance).is_empty());
+        let all = vec!["all".to_string()];
+        instance
+            .debug(DebugCommand::SetWriteLog { chips: all })
+            .unwrap();
+        let entries = logged(&mut instance);
+        assert_eq!(entries.len(), 10);
+        assert!(entries.iter().all(|e| (e.chip, e.value) == (0, 0x42)));
+        // the loop takes 8 cycles of 3 colour clocks
+        let at: Vec<u32> = entries.iter().map(|e| e.cycle.unwrap()).collect();
+        assert_eq!((at[1] + 228 - at[0]) % 228, 24);
+        let MachineResponse::StateBlob(bytes) =
+            instance.command(MachineCommand::SaveState).unwrap()
+        else {
+            panic!()
+        };
+        instance
+            .command(MachineCommand::LoadState { bytes })
+            .unwrap();
+        assert!(!logged(&mut instance).is_empty());
+        instance.command(MachineCommand::Reset).unwrap();
+        assert!(!logged(&mut instance).is_empty());
     }
 
     #[test]

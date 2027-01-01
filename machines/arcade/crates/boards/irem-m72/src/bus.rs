@@ -107,6 +107,10 @@ pub struct Bus {
     pub(crate) clock: u64,
     /// How far the sound side has been run.
     sound_at: u64,
+    /// The writes of this side to the chips; the board merges its two.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub(crate) write_log: write_log::ClockLog,
     #[serde(skip)]
     pub(crate) inputs: [u16; 2],
     #[serde(skip)]
@@ -219,6 +223,8 @@ impl Bus {
             lines_changed: false,
             clock: 0,
             sound_at: 0,
+            #[cfg(feature = "debug")]
+            write_log: Default::default(),
             inputs: [0xFFFF; 2],
             dips: 0xFFFF,
         }
@@ -229,6 +235,10 @@ impl Bus {
         self.layout = other.layout.clone();
         self.inputs = other.inputs;
         self.dips = other.dips;
+        #[cfg(feature = "debug")]
+        {
+            self.write_log = other.write_log.clone();
+        }
         self.sound.attach(&other.sound);
     }
 
@@ -261,6 +271,10 @@ impl Bus {
     pub(crate) fn run_sound(&mut self) {
         let behind = self.clock - self.sound_at;
         if behind > 0 {
+            #[cfg(feature = "debug")]
+            {
+                self.sound.log_until = self.clock;
+            }
             self.sound.run(behind);
             self.sound_at = self.clock;
         }
@@ -334,12 +348,16 @@ impl Bus {
                 return;
             }
             Page::RasterLine => {
+                #[cfg(feature = "debug")]
+                self.log_write(crate::LOG_VIDEO, addr, value.into());
                 if at < 2 {
                     self.set_raster(u16::from(value) << (8 * at));
                 }
                 return;
             }
             Page::SpriteCopy => {
+                #[cfg(feature = "debug")]
+                self.log_write(crate::LOG_VIDEO, addr, value.into());
                 if at == 0 {
                     self.copy_sprites();
                 }
@@ -419,7 +437,28 @@ impl Bus {
         }
     }
 
+    /// A port of the V30, or a byte or word of the two registers in its memory.
+    #[cfg(feature = "debug")]
+    fn log_write(&mut self, chip: u8, at: u32, value: u16) {
+        self.write_log.push(chip, self.clock, at, value.into());
+    }
+
     fn output(&mut self, port: u16, value: u16, mask: u16) {
+        #[cfg(feature = "debug")]
+        {
+            let chip = match port {
+                0x40 | 0x42 => crate::LOG_PIC,
+                0x04 | 0x06 | 0x80..=0x8F => crate::LOG_VIDEO,
+                _ => crate::LOG_IO,
+            };
+            // a byte of the high half has the odd address
+            let (at, value) = if mask == 0xFF00 {
+                (port + 1, value >> 8)
+            } else {
+                (port, value & mask)
+            };
+            self.log_write(chip, at.into(), value);
+        }
         let low = (mask & 0xFF != 0).then_some(value as u8);
         let registers = matches!(self.layout.family, Family::M72 | Family::M81);
         let video = &mut self.video;
@@ -515,7 +554,11 @@ impl v30::Bus for Bus {
                 let index = addr as usize / 2 % map.len();
                 map[index] = value;
             }
-            Page::RasterLine if addr & 0xFFF == 0 => self.set_raster(value),
+            Page::RasterLine if addr & 0xFFF == 0 => {
+                #[cfg(feature = "debug")]
+                self.log_write(crate::LOG_VIDEO, addr, value);
+                self.set_raster(value);
+            }
             _ => {
                 let [low, high] = value.to_le_bytes();
                 self.write_byte(addr, low);

@@ -42,6 +42,17 @@ pub struct Sound {
     /// Since it was last set, the Z80 has changed nothing and has not read the OKI.
     #[serde(skip)]
     idle: bool,
+    /// The writes of this side to the chips; the board merges its two.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub(crate) write_log: write_log::ClockLog,
+    /// The clock of the 68000 that a run of the Z80 ends at, and the one it is at.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub(crate) log_until: u64,
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    log_at: u64,
     #[serde(skip)]
     pub(crate) samples: Vec<f32>,
 }
@@ -82,6 +93,12 @@ impl Sound {
             out_phase: 0,
             mixed: 0.0,
             idle: false,
+            #[cfg(feature = "debug")]
+            write_log: Default::default(),
+            #[cfg(feature = "debug")]
+            log_until: 0,
+            #[cfg(feature = "debug")]
+            log_at: 0,
             samples: Vec::new(),
         }
     }
@@ -89,6 +106,10 @@ impl Sound {
     pub(crate) fn attach(&mut self, other: &Sound) {
         self.rom = other.rom.clone();
         self.samples_rom = other.samples_rom.clone();
+        #[cfg(feature = "debug")]
+        {
+            self.write_log = other.write_log.clone();
+        }
     }
 
     pub(crate) fn fits(&self) -> bool {
@@ -120,6 +141,10 @@ impl Sound {
             // the YM2151's interrupt output is a level: asked for only while the Z80 takes it, so none stays behind
             if self.ym.irq() && cpu.iff1 {
                 cpu.request_interrupt();
+            }
+            #[cfg(feature = "debug")]
+            {
+                self.log_at = self.log_until.saturating_sub(*owed as u64 / Z80_HZ);
             }
             let from = cpu.pc;
             let t = cpu.step(self).max(1);
@@ -241,6 +266,19 @@ impl machine::Bus for Sound {
     fn write(&mut self, addr: u16, val: u8) {
         // the same return address goes on the stack every time a waiting loop makes a call
         self.idle &= matches!(addr, 0xD000..=0xD7FF) && self.peek(addr) == val;
+        #[cfg(feature = "debug")]
+        {
+            let chip = match addr {
+                0xF000 | 0xF001 => Some(crate::LOG_YM2151),
+                0xF002 | 0xF006 => Some(crate::LOG_OKI),
+                0xF004 => Some(crate::LOG_SOUND_IO),
+                _ => None,
+            };
+            if let Some(chip) = chip {
+                self.write_log
+                    .push(chip, self.log_at, addr.into(), val.into());
+            }
+        }
         match addr {
             0xD000..=0xD7FF => self.ram[usize::from(addr - 0xD000)] = val,
             0xF000 => self.ym.write_address(val),

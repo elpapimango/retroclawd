@@ -17,10 +17,11 @@ adapter-api = { path = "../../../../../shared/crates/adapter-api" }
 mos6502 = { package = "rc-mos6502", version = "0.1" }
 build-info = { path = "../../../../../shared/crates/build-info" }
 serde = { version = "1", features = ["derive"] }
+write-log = { path = "../../../../../shared/crates/write-log", optional = true }
 bincode = { version = "2", features = ["serde"] }
 
 [build-dependencies]
 build-info = { path = "../../../../../shared/crates/build-info" }
 
 [features]
-debug = ["adapter-api/debug", "atari-2600/debug", "atari-7800/debug", "atari-lynx/debug"]
+debug = ["dep:write-log", "adapter-api/debug", "atari-2600/debug", "atari-7800/debug", "atari-lynx/debug"]

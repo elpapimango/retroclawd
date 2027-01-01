@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Drives a headless debug-pipe session on every machine `rcdd --list-machine` prints: run, registers, screenshot,
-# disassembly, memory, step, breakpoint, save and load state, quit.
+# register writes, dumps, disassembly, memory, step, breakpoint, save and load state, quit.
 #
 #   tools/pipe_check.sh [--no-build] [MACHINE...]
 #
@@ -92,12 +92,18 @@ for m in "${MACHINES[@]}"; do
     fi
     REPLY="$answer"; printf '> %s\n%s\n' "$*" "$answer" >>"$log"
   }
+  # every machine has all its dumps and a log of its register writes
+  ask LOG_WRITES all "$OUT/$m.writes"
   ask RUN 120;                          [[ $REPLY == *frame=120* ]] || errors+=("RUN 120 ended at: $REPLY")
   ask LAYERS
   if [[ -n $REPLY ]]; then
     ask LAYERS next;                    [[ $(grep -c 'on$' <<< "$REPLY") -eq 1 ]] || errors+=("LAYERS next: $REPLY")
     ask LAYERS all;                     [[ $REPLY != *off* ]] || errors+=("LAYERS all: $REPLY")
   fi
+  ask LOG_WRITES OFF
+  grep -q '^# frame line cycle' "$OUT/$m.writes" 2>/dev/null || errors+=("no write log")
+  ask DUMP list;                        [[ -n $REPLY ]] || errors+=("DUMP list is empty")
+  ask DUMP registers;                   [[ -n $REPLY ]] || errors+=("DUMP registers is empty")
   ask REGS;                             [[ -n $REPLY ]] || errors+=("REGS is empty")
   ask SCREENSHOT "$OUT/$m.png";         [[ -s $OUT/$m.png ]] || errors+=("no screenshot file")
   ask DISASM;                           [[ -n $REPLY ]] || errors+=("DISASM is empty")

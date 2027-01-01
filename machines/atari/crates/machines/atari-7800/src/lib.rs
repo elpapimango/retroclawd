@@ -39,6 +39,17 @@ pub struct Controls {
     pub expert: [bool; 2],
 }
 
+/// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
+pub const LOG_CHIPS: [&str; 4] = ["maria", "tia", "riot", "pokey"];
+#[cfg(feature = "debug")]
+const LOG_MARIA: u8 = 0;
+#[cfg(feature = "debug")]
+const LOG_TIA: u8 = 1;
+#[cfg(feature = "debug")]
+const LOG_RIOT: u8 = 2;
+#[cfg(feature = "debug")]
+const LOG_POKEY: u8 = 3;
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Core {
     pub maria: Maria,
@@ -59,6 +70,9 @@ pub struct Core {
     pub line: u32,
     /// MARIA cycles into the line.
     pub x: u32,
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub write_log: write_log::WriteLog,
     dma_done: bool,
     drawn: bool,
     waiting: bool,
@@ -276,9 +290,27 @@ impl Core {
         value
     }
 
+    /// The position in the line is in MARIA cycles.
+    #[cfg(feature = "debug")]
+    fn log_write(&mut self, address: u16, value: u8) {
+        let chip = match address {
+            _ if Self::ram_index(address).is_some() => return,
+            _ if self.pokey_register(address).is_some() => LOG_POKEY,
+            0x0000..=0x03ff if address & 0xe0 == 0 => LOG_TIA,
+            0x0000..=0x03ff if address & 0xe0 == 0x20 => LOG_MARIA,
+            0x0280..=0x02ff | 0x0380..=0x03ff => LOG_RIOT,
+            _ => return,
+        };
+        let (line, x) = (self.line as u16, self.x);
+        self.write_log
+            .push(chip, line, Some(x), address.into(), value.into());
+    }
+
     pub fn write_bus(&mut self, address: u16, value: u8) {
         self.advance(if Self::slow(address) { 6 } else { 4 });
         self.data_bus = value;
+        #[cfg(feature = "debug")]
+        self.log_write(address, value);
         if let Some(i) = Self::ram_index(address) {
             self.ram[i] = value;
             return;
@@ -375,6 +407,8 @@ impl Atari7800 {
             cpu: mos6502::Cpu::new(),
             fingerprint,
             core: Core {
+                #[cfg(feature = "debug")]
+                write_log: Default::default(),
                 maria: Maria::default(),
                 riot: Riot::default(),
                 pokey: Pokey::new(),
@@ -610,6 +644,10 @@ impl Machine for Atari7800 {
         state.core.bios = std::mem::take(&mut self.core.bios);
         state.cpu.restore_irq_poll_mask(state.irq_poll);
         self.cpu = state.cpu;
+        #[cfg(feature = "debug")]
+        {
+            state.core.write_log = std::mem::take(&mut self.core.write_log);
+        }
         self.core = state.core;
         Ok(())
     }

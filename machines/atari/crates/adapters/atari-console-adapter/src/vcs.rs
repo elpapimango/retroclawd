@@ -143,6 +143,14 @@ impl Vcs {
 
 impl Console for Vcs {
     #[cfg(feature = "debug")]
+    fn log_chips(&self) -> &'static [&'static str] {
+        &atari_2600::LOG_CHIPS
+    }
+    #[cfg(feature = "debug")]
+    fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
+        &mut self.machine.core.write_log
+    }
+    #[cfg(feature = "debug")]
     fn layers(&self) -> &'static [&'static str] {
         // the order of the bits of `Tia::hidden_layers`
         &[

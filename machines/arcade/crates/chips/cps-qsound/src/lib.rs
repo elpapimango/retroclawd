@@ -19,6 +19,12 @@ const INTERRUPTS: u64 = 250;
 /// The most samples kept when nothing drains them: a second of stereo.
 const MAX_SAMPLES: usize = 2 * qsound::RATE as usize;
 
+/// The places in a board's list of chips of the two whose writes are logged here: the QSound chip and the bank register.
+#[cfg(feature = "debug")]
+pub const LOG_QSOUND: u8 = 0;
+#[cfg(feature = "debug")]
+pub const LOG_SOUND_IO: u8 = 1;
+
 /// The clock a board counts its time in.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Timing {
@@ -72,6 +78,10 @@ pub struct Sound {
     idle: bool,
     #[serde(skip)]
     pub samples: Vec<f32>,
+    /// The writes to the chip and the bank, in master clocks.
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub write_log: write_log::ClockLog,
 }
 
 impl Sound {
@@ -103,6 +113,8 @@ impl Sound {
             running: true,
             idle: false,
             samples: Vec::new(),
+            #[cfg(feature = "debug")]
+            write_log: Default::default(),
         })
     }
 
@@ -111,6 +123,10 @@ impl Sound {
         self.rom = other.rom.clone();
         self.opcodes = other.opcodes.clone();
         self.chip.attach(&other.chip);
+        #[cfg(feature = "debug")]
+        {
+            self.write_log = other.write_log.clone();
+        }
     }
 
     /// Whether a loaded state is one that `other`, the running board's side, can be in at the master clock `now`.
@@ -256,6 +272,16 @@ impl machine::Bus for Sound {
 
     fn write(&mut self, addr: u16, val: u8) {
         self.idle = false;
+        #[cfg(feature = "debug")]
+        if let 0xD000..=0xD003 = addr {
+            let chip = if addr == 0xD003 {
+                LOG_SOUND_IO
+            } else {
+                LOG_QSOUND
+            };
+            self.write_log
+                .push(chip, self.clock, addr.into(), val.into());
+        }
         match addr {
             0xC000..=0xCFFF => self.shared[usize::from(addr - 0xC000)] = val,
             0xD000..=0xD002 => {

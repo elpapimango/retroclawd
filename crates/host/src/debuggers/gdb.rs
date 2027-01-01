@@ -459,7 +459,24 @@ fn wait_for_stop(link: &mut Link<'_>, from_pc: Option<u64>, hit_before: bool) ->
     }
 }
 
-/// GDB's `monitor dump registers|list|[SPACE@]START:LEN`: the line arrives in hex and the text goes back in hex.
+/// What `monitor log-writes` is told: the chips and the file, or `off`.
+fn log_writes(arguments: &str) -> Option<DebuggerHostCommand> {
+    let arguments = arguments.trim();
+    if arguments.eq_ignore_ascii_case("off") {
+        return Some(DebuggerHostCommand::LogWrites {
+            chips: Vec::new(),
+            path: None,
+        });
+    }
+    let (chips, path) = arguments.split_once(char::is_whitespace)?;
+    Some(DebuggerHostCommand::LogWrites {
+        chips: chips.split(',').map(str::to_string).collect(),
+        path: Some(path.trim().to_string()),
+    })
+}
+
+/// GDB's `monitor dump registers|list|[SPACE@]START:LEN` and `monitor log-writes CHIPS|all FILE|off`: the line arrives
+/// in hex and the text goes back in hex.
 fn monitor(host: &HostBridge, instance: &str, line: &str) -> Reply {
     let line = unhex(line).and_then(|b| String::from_utf8(b).ok());
     let text = match line.as_deref().map(str::trim) {
@@ -473,7 +490,19 @@ fn monitor(host: &HostBridge, instance: &str, line: &str) -> Reply {
                 _ => return Reply::Packet("E01".to_string()),
             }
         }
-        _ => "monitor commands: dump registers | list | [SPACE@]START:LEN\n".to_string(),
+        Some(line) if let Some(command) = line.strip_prefix("log-writes ").and_then(log_writes) => {
+            match host.call(DebuggerHostRequest::Command {
+                instance_id: instance.to_string(),
+                command,
+            }) {
+                Ok(DebuggerHostResponse::Ack) => "ok\n".to_string(),
+                Ok(DebuggerHostResponse::Failed(e)) => format!("{e}\n"),
+                _ => return Reply::Packet("E01".to_string()),
+            }
+        }
+        _ => "monitor commands: dump registers | list | [SPACE@]START:LEN\n\
+              log-writes CHIP,CHIP...|all FILE, log-writes off\n"
+            .to_string(),
     };
     Reply::Packet(hex(text.as_bytes()))
 }
@@ -743,6 +772,21 @@ fn handle(link: &mut Link<'_>, packet: &str) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_write_log_is_started_with_chips_and_a_file_and_stopped_with_off() {
+        let parsed = |text| match log_writes(text) {
+            Some(DebuggerHostCommand::LogWrites { chips, path }) => Some((chips.join("+"), path)),
+            _ => None,
+        };
+        let file = Some("C:/my logs/a.csv".to_string());
+        assert_eq!(
+            parsed("vdp,psg  C:/my logs/a.csv"),
+            Some(("vdp+psg".to_string(), file))
+        );
+        assert_eq!(parsed("OFF"), Some((String::new(), None)));
+        assert_eq!(parsed("vdp"), None, "no file");
+    }
 
     #[test]
     fn registers_are_sent_little_endian_at_their_width() {

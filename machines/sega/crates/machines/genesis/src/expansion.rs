@@ -70,6 +70,19 @@ pub trait Expansion: Send {
         Err("this expansion cannot load a saved state".to_string())
     }
 
+    /// The chips of the expansion whose register writes can be logged; in the log they are numbered on from the
+    /// console's own (`LOG_CHIPS`).
+    #[cfg(feature = "debug")]
+    fn log_chips(&self) -> &'static [&'static str] {
+        &[]
+    }
+
+    /// Their log, in master clocks.
+    #[cfg(feature = "debug")]
+    fn write_log_mut(&mut self) -> Option<&mut write_log::ClockLog> {
+        None
+    }
+
     /// The report of a stop inside the expansion (its own CPU met an unknown address), once it happened.
     fn stop_report(&self) -> Option<String>;
 

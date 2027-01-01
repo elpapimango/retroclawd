@@ -7,7 +7,12 @@ publish = false
 description = "The sound side of the CPS2 boards and the last CPS1 boards: a Z80 and the QSound chip"
 
 [dependencies]
+write-log = { path = "../../../../../shared/crates/write-log", optional = true }
 machine = { package = "rc-machine", version = "0.1" }
 z80 = { package = "rc-z80", version = "0.1.2" }
 qsound = { path = "../qsound" }
 serde = { version = "1", features = ["derive"] }
+
+[features]
+# the log of register writes
+debug = ["dep:write-log"]

@@ -39,8 +39,18 @@ pub struct Controls {
     pub expert: [bool; 2],
 }
 
+/// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
+pub const LOG_CHIPS: [&str; 2] = ["tia", "riot"];
+#[cfg(feature = "debug")]
+const LOG_TIA: u8 = 0;
+#[cfg(feature = "debug")]
+const LOG_RIOT: u8 = 1;
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Core {
+    #[cfg(feature = "debug")]
+    #[serde(skip)]
+    pub write_log: write_log::WriteLog,
     pub tia: Tia,
     pub riot: Riot,
     pub cart: Cartridge,
@@ -153,6 +163,18 @@ impl Core {
         if address & 0x1000 != 0 {
             return;
         }
+        // the colour clock is the position in the line; the RIOT's RAM is not logged
+        #[cfg(feature = "debug")]
+        if address & 0x280 != 0x80 {
+            let chip = if address & 0x80 == 0 {
+                LOG_TIA
+            } else {
+                LOG_RIOT
+            };
+            let (line, clock) = (self.line as u16, self.tia.clock.into());
+            self.write_log
+                .push(chip, line, Some(clock), address.into(), value.into());
+        }
         if address & 0x80 == 0 {
             if address & 0x3f == 0 {
                 let on = value & 2 != 0;
@@ -211,6 +233,8 @@ impl Atari2600 {
             cpu: mos6502::Cpu::new(),
             fingerprint,
             core: Core {
+                #[cfg(feature = "debug")]
+                write_log: Default::default(),
                 tia: Tia::default(),
                 riot: Riot::default(),
                 cart,
@@ -402,6 +426,10 @@ impl Machine for Atari2600 {
         state.core.cart.rom = std::mem::take(&mut self.core.cart.rom);
         state.cpu.restore_irq_poll_mask(state.irq_poll);
         self.cpu = state.cpu;
+        #[cfg(feature = "debug")]
+        {
+            state.core.write_log = std::mem::take(&mut self.core.write_log);
+        }
         self.core = state.core;
         Ok(())
     }
