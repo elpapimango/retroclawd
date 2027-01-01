@@ -6,7 +6,7 @@ license = "GPL-3.0-or-later"
 description = "The Game Boy and Game Boy Color"
 
 [dependencies]
-sm83 = { path = "../../../../../shared/crates/core/sm83" }
+sm83 = { package = "rc-sm83", version = "0.1" }
 machine-shell = { path = "../../../../../shared/crates/machine-shell" }
 serde = { version = "1", features = ["derive"] }
 write-log = { path = "../../../../../shared/crates/write-log", optional = true }

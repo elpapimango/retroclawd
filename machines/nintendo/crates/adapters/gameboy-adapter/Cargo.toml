@@ -11,7 +11,7 @@ name = "gameboy_adapter_impl"
 build-info = { path = "../../../../../shared/crates/build-info" }
 adapter-api = { path = "../../../../../shared/crates/adapter-api" }
 machine-shell = { path = "../../../../../shared/crates/machine-shell" }
-sm83 = { path = "../../../../../shared/crates/core/sm83" }
+sm83 = { package = "rc-sm83", version = "0.1" }
 gameboy = { path = "../../machines/gameboy" }
 write-log = { path = "../../../../../shared/crates/write-log", optional = true }
 
