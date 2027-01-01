@@ -10,7 +10,7 @@ References (black boxes): Gearcoleco and blueMSX (libretro cores of RetroArch), 
 - Oric (226) was not built: there is no Oric ROM. The two files on the server that look like it are the Enterprise's BASIC.
 - `shared/crates/machine-shell`: the part every adapter repeats (options, save states, battery file, sound resampling, breakpoints) once, for the four new ones.
 - `sn76489` and `sms-vdp` moved from `machines/sega` to `shared`: three families use them. The ColecoVision has Texas Instruments' noise register, a variant.
-- `sm83` is a new core in `shared/crates/core`, not in retroclawd-core: it moves there when a tool needs it.
+- `sm83` and `msx-cas` are in retroclawd-core (`rc-sm83`, `rc-msx-cas`) since the tools use them (issue 372, 2026-12-31); they were new crates here first.
 - PET: two ids, `commodore-pet` (graphics keyboard, `--model`) and `commodore-cbm-8032` (business keyboard): one id cannot declare two keyboards.
 - PET disk drive: the bus at the level of its lines, the drive behind it the family's `virtual-drive`. A real 2031 or 4040 with its ROM is not emulated.
 - Symbols on the MSX and PET go through `TypedKeys` (the character, its key and Shift), as the national keyboards of the C128 do.

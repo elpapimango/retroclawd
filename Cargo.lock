@@ -3470,8 +3470,8 @@ name = "gameboy"
 version = "0.1.0"
 dependencies = [
  "machine-shell",
+ "rc-sm83",
  "serde",
- "sm83",
  "write-log",
 ]
 
@@ -3483,7 +3483,7 @@ dependencies = [
  "build-info",
  "gameboy",
  "machine-shell",
- "sm83",
+ "rc-sm83",
  "write-log",
 ]
 
@@ -4628,10 +4628,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "msx-cas"
-version = "0.1.0"
-
-[[package]]
 name = "msx1"
 version = "0.1.0"
 dependencies = [
@@ -4639,8 +4635,8 @@ dependencies = [
  "crc32fast",
  "konami-scc",
  "machine-shell",
- "msx-cas",
  "rc-machine",
+ "rc-msx-cas",
  "rc-z80",
  "serde",
  "sms-vdp",
@@ -6020,6 +6016,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "rc-msx-cas"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4fda0b42a657802d7092b1f508d9d2a677efb5b40b3337eabd4b90b603c194c3"
+
+[[package]]
 name = "rc-pmmu"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6049,6 +6051,15 @@ name = "rc-sh2"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fb7df4cc811ef759d9b18ee7bfaf307339af5ca7efe6b152da074e0636cb097f"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "rc-sm83"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8c00417bd809edb4eec24b4ec7bebf59ea1551af9f7ed216187a2fe5de6e9031"
 dependencies = [
  "serde",
 ]
@@ -7059,13 +7070,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bdd58c3c93c3d278ca835519292445cb4b0d4dc59ccfdf7ceadaab3f8aeb4038"
 dependencies = [
  "version_check",
-]
-
-[[package]]
-name = "sm83"
-version = "0.1.0"
-dependencies = [
- "serde",
 ]
 
 [[package]]
