@@ -665,8 +665,11 @@ pub fn fill_from(
 
 /// The firmware files in a player's own folders, found by what they hold and not by their names.
 pub struct LocalFirmware {
-    /// SHA-1 to file, of every file whose size is that of a known dump (or an archive that may hold one).
+    /// SHA-1 to file, of every file whose size is that of a known dump.
     files: HashMap<String, PathBuf>,
+    /// The archives seen, and their SHA-1s once one is asked for: a frontend's folder can hold thousands.
+    archives: Vec<PathBuf>,
+    hashed_archives: std::cell::OnceCell<HashMap<String, PathBuf>>,
     cache: Option<PathBuf>,
 }
 
@@ -685,6 +688,8 @@ impl LocalFirmware {
             .collect();
         let mut found = LocalFirmware {
             files: HashMap::new(),
+            archives: Vec::new(),
+            hashed_archives: std::cell::OnceCell::new(),
             cache,
         };
         for dir in dirs {
@@ -712,7 +717,9 @@ impl LocalFirmware {
             let archive = path
                 .extension()
                 .is_some_and(|e| e.eq_ignore_ascii_case("zip") || e.eq_ignore_ascii_case("7z"));
-            if (sizes.contains(&meta.len()) || (archive && meta.len() <= LOCAL_ARCHIVE))
+            if archive && meta.len() <= LOCAL_ARCHIVE {
+                self.archives.push(path);
+            } else if sizes.contains(&meta.len())
                 && let Ok(bytes) = fs::read(&path)
             {
                 self.files.entry(sha1_hex(&bytes)).or_insert(path);
@@ -731,6 +738,15 @@ impl LocalFirmware {
             .find_map(|path| fs::read(path).ok().filter(|b| sha1_hex(b) == sha1))
     }
 
+    fn archive(&self, sha1: &str) -> Option<Vec<u8>> {
+        let hashed = self.hashed_archives.get_or_init(|| {
+            let hash = |path: &PathBuf| Some((sha1_hex(&fs::read(path).ok()?), path.clone()));
+            self.archives.iter().filter_map(hash).collect()
+        });
+        let bytes = fs::read(hashed.get(sha1)?).ok()?;
+        (sha1_hex(&bytes) == sha1).then_some(bytes)
+    }
+
     fn obtain(&self, entry: &Entry) -> Result<Option<Vec<u8>>, String> {
         let hashes = match &entry.wants {
             Wants::Parts(hashes) => {
@@ -743,7 +759,7 @@ impl LocalFirmware {
             return Ok(Some(bytes));
         }
         match &entry.source {
-            Some(source) => match self.get(&source.archive_sha1) {
+            Some(source) => match self.archive(&source.archive_sha1) {
                 Some(archive) => unpack(archive, &entry.label, source, &hashes[0]).map(Some),
                 None => Ok(None),
             },
@@ -1497,6 +1513,8 @@ url=\"https://x/e.zip\"
         fs::write(&damaged, b"x").unwrap();
         let mut local = LocalFirmware {
             files: HashMap::new(),
+            archives: Vec::new(),
+            hashed_archives: std::cell::OnceCell::new(),
             cache: Some(dir.join("cache")),
         };
         local.walk(&dir.join("system"), &HashSet::from([16]), LOCAL_DEPTH);

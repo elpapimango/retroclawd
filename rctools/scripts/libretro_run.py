@@ -202,6 +202,7 @@ class Frontend:
         self.save_dir = self.system_dir
         self.av = AvInfo()
         self.av_changes = 0
+        self.disk_control = None
         self.options = {k: v.encode() for k, v in options.items()}
         self.pixel_format = PIXEL_0RGB1555
         self.frame = None
@@ -270,6 +271,12 @@ class Frontend:
             if cmd == ENV_SET_SYSTEM_AV_INFO:
                 self.av = type(self.av).from_buffer_copy(ctypes.string_at(data, ctypes.sizeof(self.av)))
                 self.av_changes += 1
+                return True
+            if cmd in (13, 58):  # the disk control interface, without and with names: kept for a caller that changes disks
+                self.disk_control = ctypes.string_at(data, ctypes.sizeof(ctypes.c_void_p) * (7 if cmd == 13 else 10))
+                return True
+            if cmd == 57:  # its version: the one with names
+                ctypes.cast(data, ctypes.POINTER(ctypes.c_uint))[0] = 1
                 return True
             if cmd == ENV_SET_MESSAGE:
                 text = ctypes.cast(data, ctypes.POINTER(ctypes.c_char_p))[0]

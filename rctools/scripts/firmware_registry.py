@@ -194,7 +194,7 @@ def main():
            "| machines | option | file | size | SHA-1 |", "|---|---|---|---|---|"]
     for r in start:
         md.append(f"| {', '.join(r['machines'])} | {r['option']} | {r['name'] or r['label']} | {r['size']} | `{r['sha1']}` |")
-    md += ["", "Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are verified), ParaDOS (the CPC images carry AMSDOS), the Amiga.", ""]
+    md += ["", "Not covered yet: ParaDOS (the CPC images carry AMSDOS), the Amiga.", ""]
     for family in FAMILIES:
         md += [f"## {family}", "", "| machines | option | file | region | role | size | SHA-1 | SHA-256 | status | RetroBIOS |", "|---|---|---|---|---|---|---|---|---|---|"]
         for r in (x for x in rows if x["family"] == family):

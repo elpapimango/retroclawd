@@ -29,20 +29,31 @@ archive_sha1 = "6f146a126065f0671a1df3d9a273c01f962e9d06"
 entry = "emutos-192k-1.4/etos192us.img"
 when = { region = "ntsc" }
 
-# Explicitly identified replacements, matched only from cache or RomM.
+# Explicitly identified replacements, matched only from cache or RomM; the original ROMs (compared with the Atari800 core by
+# scenarios/original_os.py, 2026-12-29) are taken where no replacement is found.
 # Their upstream distribution is C arrays, not a supported direct ROM URL.
 # Supplying --rom-os / --rom-basic always takes precedence.
 [[rom]]
 machines = ["atari-800"]
 option = "rom_os"
-label = "AltirraOS 800 3.11 replacement (not original Atari firmware)"
-sha1 = ["24b16053b5a11ed2f35f208c9a061d973b8be3e7"]
+label = "AltirraOS 800 3.11, or an original Atari 400/800 OS"
+sha1 = [
+  "24b16053b5a11ed2f35f208c9a061d973b8be3e7",
+  "6dd53356159a129ed12367beb3b24a771d41adb0", # Atari OS A, PAL
+  "db1031585968cfc6ec2ecda5c9a5a52f61444a3b", # Atari OS B, NTSC
+  "f821911f16ed613d72d4b255b3e68ab2d07041ac", # Atari OS A, NTSC
+]
 
 [[rom]]
 machines = ["atari-800", "atari-800xl", "atari-65xe", "atari-130xe"]
 option = "rom_basic"
-label = "Altirra BASIC 1.59 replacement (not original Atari BASIC)"
-sha1 = ["95778af5688ec180baa9db364577d113bfc189ea"]
+label = "Altirra BASIC 1.59, or an original Atari BASIC"
+sha1 = [
+  "95778af5688ec180baa9db364577d113bfc189ea",
+  "3693c9cb9bf3b41bae1150f7a8264992468fc8c0", # Atari BASIC C
+  "7ad88dd99ff4a6ee66f6d162074db6f8bef7a9b6", # Atari BASIC B
+  "70cdf57469a208528f78a14275837352e90e20f1", # Atari BASIC A
+]
 
 # AltirraOS XL/XE 3.11 from pinned Atari800 7.2.1 src/roms/altirraos_xl.c.
 # 16384 bytes; SHA-256 9de5a313fe3946f04fe236a8d3ceacb471fbed4ec5fc5db009732e1169946ccf.
@@ -51,8 +62,13 @@ sha1 = ["95778af5688ec180baa9db364577d113bfc189ea"]
 [[rom]]
 machines = ["atari-800xl", "atari-65xe", "atari-130xe"]
 option = "rom_os"
-label = "AltirraOS XL/XE 3.11 replacement (not original Atari firmware)"
-sha1 = ["738b9590a29f424ad2c9d3f9cb1d170de79241f7"]
+label = "AltirraOS XL/XE 3.11, or an original Atari XL/XE OS"
+sha1 = [
+  "738b9590a29f424ad2c9d3f9cb1d170de79241f7",
+  "ae4f523ba08b6fd59f3cae515a2b2410bbd98f55", # Atari OS BB01 revision 2
+  "f03b9b93000ee84abb9cf8d6367241006f172182", # Atari OS BB01 revision 3
+  "881d030656b40bbe48f15a696b28f22c0b752ab0", # Atari OS BB00 revision 1
+]
 # The STE takes the 256 KB images (readme.txt of emutos-256k-1.4.zip: "STe / Mega STe"), mapped at $E00000. The image SHA-1s
 # are pinned from the 2026-10-23 download, as for the 192 KB ones.
 [[rom]]
