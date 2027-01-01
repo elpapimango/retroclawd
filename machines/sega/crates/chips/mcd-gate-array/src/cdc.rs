@@ -129,6 +129,27 @@ impl Cdc {
         Ok(())
     }
 
+    /// The registers for the debugger's dump.
+    pub fn fields(&self) -> Vec<(&'static str, u64)> {
+        vec![
+            ("address", self.ar.into()),
+            ("destination", self.dest_bits.into()),
+            ("sbout", self.sbout.into()),
+            ("ifctrl", self.ifctrl.into()),
+            ("ifstat", self.ifstat().into()),
+            ("dbc", self.dbc.into()),
+            ("dac", self.dac.into()),
+            ("wa", self.wa.into()),
+            ("pt", self.pt.into()),
+            ("ctrl0", self.ctrl0.into()),
+            ("ctrl1", self.ctrl1.into()),
+            ("head", u32::from_be_bytes(self.head).into()),
+            ("transfer_ended", self.edt.into()),
+            ("host_bytes", self.host.len() as u64),
+            ("int", self.int_line().into()),
+        ]
+    }
+
     pub fn destination(&self) -> Destination {
         Destination::from_bits(self.dest_bits)
     }

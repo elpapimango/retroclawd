@@ -241,6 +241,27 @@ impl DiscDrive {
 }
 
 impl Drive for DiscDrive {
+    fn fields(&self) -> Vec<(&'static str, u64)> {
+        // `mode`: 0 stopped, 1 seeking, 2 reading, 3 playing, 4 paused, 5 scanning, 6 tray open
+        let (mode, periods) = match self.mode {
+            Mode::Stopped => (0, 0),
+            Mode::Seeking { periods_left, .. } => (1, periods_left.into()),
+            Mode::Reading => (2, 0),
+            Mode::Playing => (3, 0),
+            Mode::Paused => (4, 0),
+            Mode::Scanning => (5, 0),
+            Mode::TrayOpen => (6, 0),
+        };
+        vec![
+            ("mode", mode),
+            ("seek_periods", periods),
+            // the head can be in the lead-in, before sector 0
+            ("lba", u64::from(self.lba as u32)),
+            ("report", self.report.into()),
+            ("tracks", self.tracks.len() as u64),
+        ]
+    }
+
     fn command(&mut self, tc: &[u8; 10]) -> [u8; 9] {
         match tc[0] {
             command::NOP => {}

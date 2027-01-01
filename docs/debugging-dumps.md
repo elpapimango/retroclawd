@@ -131,6 +131,7 @@ when the writing instruction began, so writes of one instruction share it.
 | Amiga | `custom` `cia-a` `cia-b`, on the CD32 `akiko` | beam | colour clock |
 | Master System, Game Gear, SG-1000 | `vdp` `psg` `mapper` | line of the frame | T-state in the line |
 | Mega Drive | `vdp` `ym2612` `psg` | line of the frame | master clock in the line |
+| Mega-CD | the Mega Drive's and `gate-array` `cdc` `cdd` `pcm` `graphics` | line of the frame | master clock in the line |
 | 32X | the Mega Drive's and `32x` `32x-vdp` `pwm` | line of the frame | master clock in the line |
 | ColecoVision | `vdp` `psg` | line of the frame | CPU clock in the line |
 | MSX | `vdp` `psg` `ppi` `mapper` | line of the frame | CPU clock in the line |
@@ -148,7 +149,12 @@ when the writing instruction began, so writes of one instruction share it.
 | Arcade, M72 | `video` `pic` `io` `sound-io` `ym2151` | line of the frame | main CPU clock in the line |
 
 On the 32X the 68000's writes have their addresses at `A15100` and the SH-2s' at `4000`. Where a second processor runs
-behind the first (32X, arcade sound), its last writes of a frame may come with the next frame's.
+behind the first (Mega-CD, 32X, arcade sound), its last writes of a frame may come with the next frame's.
+
+On the Mega-CD the main 68000's writes have their addresses at `A12000` and the sub-CPU's at `FF8000` (the PCM chip's at
+`FF0001`; its wave RAM is not logged). A write to the CD controller's data port (`FF8006`) has the number of the controller's
+register, 0 to F, as its address. A value below 100 at an even address can be a byte or a word. `--dump-memory` also takes `prg-ram`,
+`word-ram` (in 1M mode one bank after the other), `backup-ram`, `cdc-ram` and `wave-ram`.
 
 A write made by a DMA channel is logged where it goes through the same path as the processor's (SNES, Amiga Copper); a
 Mega Drive or Atari ST DMA transfer is logged only as the register writes that started it.
@@ -158,5 +164,5 @@ than in `accurate`.
 
 ## Not covered
 
-Chips of add-ons are not dumped or logged: Mega-CD, C64 cartridges and RAM expansions, the Spectrum's disk and IDE
+Chips of add-ons are not dumped or logged: C64 cartridges and RAM expansions, the Spectrum's disk and IDE
 interfaces (the +3's own disk controller is), disk drive processors.

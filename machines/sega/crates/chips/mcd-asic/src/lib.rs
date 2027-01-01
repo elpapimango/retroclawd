@@ -81,6 +81,27 @@ impl Asic {
         &self.last_trace
     }
 
+    /// The registers for the debugger's dump, at sub-CPU clock `clock`.
+    pub fn fields(&self, clock: u64) -> Vec<(&'static str, u64)> {
+        vec![
+            ("busy", self.busy(clock).into()),
+            (
+                "clocks_left",
+                self.busy_until.map_or(0, |t| t.saturating_sub(clock)),
+            ),
+            ("stamp_size", self.stamp_size.into()),
+            ("map_base", self.map_base.into()),
+            ("cells_v", self.cells_v.into()),
+            ("buffer_start", self.buffer_start.into()),
+            ("offset", self.offset.into()),
+            ("h_dots", self.h_dots.into()),
+            ("v_dots", self.v_dots.into()),
+            ("trace_vector", self.tvba.into()),
+            ("font_color", self.font_color.into()),
+            ("font_bits", self.font_bits.into()),
+        ]
+    }
+
     /// Whether the unit is working at sub-CPU clock `clock`.
     pub fn busy(&self, clock: u64) -> bool {
         self.busy_until.is_some_and(|t| clock < t)

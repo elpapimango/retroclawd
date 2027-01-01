@@ -181,6 +181,61 @@ impl GateArray {
         self.cdd.log()
     }
 
+    /// The registers for the debugger's dump, without the CD controller's and the drive port's.
+    pub fn fields(&self) -> Vec<(&'static str, u64)> {
+        const COMMANDS: [&str; 8] = [
+            "command0", "command1", "command2", "command3", "command4", "command5", "command6",
+            "command7",
+        ];
+        const STATUS: [&str; 8] = [
+            "status0", "status1", "status2", "status3", "status4", "status5", "status6", "status7",
+        ];
+        let mut f = vec![
+            ("sub_running", self.run.into()),
+            ("sub_bus_request", self.sbrq.into()),
+            ("write_protect", self.wp.into()),
+            ("prg_bank", self.bank.into()),
+            ("word_ram_1m", self.mode_1m.into()),
+            (
+                "word_ram_2m_sub",
+                u64::from(self.owner == WordRamOwner::Sub),
+            ),
+            ("word_ram_1m_main_bank", self.ret_1m.into()),
+            ("word_ram_1m_swap_request", self.swap_request.into()),
+            ("priority_mode", self.pm.into()),
+            ("hint_vector", self.hint_vector.into()),
+            ("flag_main", self.flag_main.into()),
+            ("flag_sub", self.flag_sub.into()),
+            ("stopwatch", self.stopwatch.into()),
+            ("timer_reload", self.timer_reload.into()),
+            ("timer_count", self.timer_count.into()),
+            ("irq_mask", self.mask.into()),
+            ("irq_pending", self.pending.into()),
+        ];
+        f.extend(COMMANDS.into_iter().zip(self.commands.map(u64::from)));
+        f.extend(STATUS.into_iter().zip(self.status.map(u64::from)));
+        f
+    }
+
+    /// The CD controller for the debugger's dump, with the gate array's DMA address.
+    pub fn cdc_fields(&self) -> Vec<(&'static str, u64)> {
+        let mut f = self.cdc.fields();
+        f.push(("dma_address", self.dma_address.into()));
+        f
+    }
+
+    /// The drive port and the drive for the debugger's dump, with the gate array's fader.
+    pub fn cdd_fields(&self) -> Vec<(&'static str, u64)> {
+        let mut f = self.cdd.fields();
+        f.push(("fader", self.fader.into()));
+        f
+    }
+
+    /// The CD controller, to look at.
+    pub fn cdc(&self) -> &cdc::Cdc {
+        &self.cdc
+    }
+
     /// Plugs a drive into the CDD port.
     pub fn set_drive(&mut self, drive: Box<dyn cdd::Drive>) {
         self.cdd.set_drive(drive);

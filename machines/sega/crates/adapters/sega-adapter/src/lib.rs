@@ -28,6 +28,8 @@ const ADAPTER_ID: &str = "retroclawd.genesis.machine";
 const ADAPTER_VERSION: &str = build_info::version_tag!();
 
 #[cfg(feature = "debug")]
+mod mcd_debug;
+#[cfg(feature = "debug")]
 mod s32x_debug;
 
 static STATE: OnceLock<Mutex<AdapterState>> = OnceLock::new();
@@ -1030,6 +1032,7 @@ fn handle_debug_command(
                     }
                 })
                 .chain(s32x_debug::chips(&record.machine))
+                .chain(mcd_debug::chips(&record.machine))
                 .collect(),
         )),
         #[cfg(feature = "debug")]
@@ -1097,6 +1100,7 @@ fn handle_debug_command(
                     },
                 ],
                 s32x_debug::spaces(&record.machine),
+                mcd_debug::spaces(&record.machine),
             ]
             .concat(),
         )),
@@ -1116,9 +1120,10 @@ fn handle_debug_command(
                         .then(|| record.machine.debug_space(space, at))
                         .flatten()
                         .or_else(|| s32x_debug::read_space(&record.machine, space, at))
+                        .or_else(|| mcd_debug::read_space(&record.machine, space, at))
                         .ok_or_else(|| {
                             format!(
-                                "unknown memory space \"{space}\" (main, z80, vram, cram, vsram; the 32X: sdram, frame0, frame1, palette)"
+                                "unknown memory space \"{space}\" (main, z80, vram, cram, vsram; the 32X: sdram, frame0, frame1, palette; the Mega-CD: prg-ram, word-ram, backup-ram, cdc-ram, wave-ram)"
                             )
                         })
                 })

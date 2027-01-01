@@ -67,6 +67,10 @@ pub trait Drive: Send {
     fn restore(&mut self, _state: &[u8]) -> Result<(), String> {
         Ok(())
     }
+    /// What the drive is doing, for the debugger's dump.
+    fn fields(&self) -> Vec<(&'static str, u64)> {
+        Vec::new()
+    }
     fn box_clone(&self) -> Box<dyn Drive>;
 }
 
@@ -195,6 +199,20 @@ impl Cdd {
             log: Vec::new(),
             audio: Vec::new(),
         }
+    }
+
+    /// The port and the drive for the debugger's dump; a packet is ten nibbles, the first on the left.
+    pub fn fields(&self) -> Vec<(&'static str, u64)> {
+        let packet = |n: &[u8; 10]| n.iter().fold(0, |v, n| v << 4 | u64::from(n & 0xF));
+        let mut f = vec![
+            ("hock", self.hock.into()),
+            ("status", packet(&self.rs)),
+            ("command", packet(&self.tc)),
+            ("command_pending", self.command_pending.into()),
+            ("music", self.drive.music_playing().into()),
+        ];
+        f.extend(self.drive.fields());
+        f
     }
 
     /// Whether a state's values are ones the port can have (a state is untrusted input).

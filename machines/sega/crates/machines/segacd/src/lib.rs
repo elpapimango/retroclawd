@@ -22,6 +22,10 @@ pub const PRG_RAM_SIZE: usize = 0x8_0000;
 pub const WORD_RAM_SIZE: usize = 0x4_0000;
 pub const BACKUP_RAM_SIZE: usize = 0x2000;
 
+/// The chips of the register write log (`log_gate_write` says which register is whose), numbered on from the Genesis's.
+#[cfg(feature = "debug")]
+pub const LOG_CHIPS: [&str; 5] = ["gate-array", "cdc", "cdd", "pcm", "graphics"];
+
 pub struct SegaCdConfig {
     /// A disc to put in the drive (a cue sheet or an ISO).
     pub disc: Option<std::path::PathBuf>,
@@ -84,6 +88,11 @@ struct SubSide {
     io_filter: (u32, u32),
     /// Debugging aid: an address range besides the registers whose writes are logged.
     watch: (u32, u32),
+    #[cfg(feature = "debug")]
+    write_log: write_log::ClockLog,
+    /// The other end of the log's clock: master clocks a second.
+    #[cfg(feature = "debug")]
+    master_hz: u64,
 }
 
 /// The sub-CPU's address lines A1-A19 only are connected: the map repeats every 1 MB. The top 128 KB of the megabyte (backup RAM,
@@ -151,6 +160,28 @@ impl SubSide {
                 _ => {}
             }
         }
+    }
+
+    /// Logs a sub-CPU write to a chip's register, at the clock its instruction began. The wave RAM is no register.
+    #[cfg(feature = "debug")]
+    fn log_sub_write(&mut self, addr: u32, size: Size, value: u32) {
+        let (chip, at, value) = match addr {
+            // the chip is on the odd addresses: a word brings it its low byte
+            0xFF_0000..=0xFF_1FFF if size == Size::Word => (3, addr | 1, value & 0xFF),
+            0xFF_0000..=0xFF_1FFF if addr & 1 == 1 => (3, addr, value),
+            // the CD controller's data port: the address is the number of the register it leads to now
+            0xFF_8006..=0xFF_8007 if size == Size::Word || addr & 1 == 1 => {
+                (1, u32::from(self.gate.cdc().address()), value & 0xFF)
+            }
+            0xFF_8004..=0xFF_8005 | 0xFF_800A..=0xFF_800B => (1, addr, value),
+            0xFF_8034..=0xFF_804B => (2, addr, value),
+            0xFF_804C..=0xFF_8067 => (4, addr, value),
+            0xFF_8000..=0xFF_8003 | 0xFF_800C..=0xFF_8033 => (0, addr, value),
+            _ => return,
+        };
+        let clock = u128::from(self.clock) * u128::from(self.master_hz) / u128::from(SUB_CLOCK_HZ);
+        let chip = (genesis::LOG_CHIPS.len() + chip) as u8;
+        self.write_log.push(chip, clock as u64, at, value);
     }
 
     fn fail(&mut self, who: &str, write: bool, addr: u32, size: Size, value: u32) {
@@ -412,6 +443,8 @@ impl M68kBus for SubSide {
         {
             log.push((self.pc, addr, size, value));
         }
+        #[cfg(feature = "debug")]
+        self.log_sub_write(addr, size, value);
         if !self.sub_write(addr, size, value) {
             self.fail("sub-CPU", true, addr, size, value);
         }
@@ -517,6 +550,10 @@ impl SegaCdExp {
                 log_reads: false,
                 io_filter: (0, 0xFF_FFFF),
                 watch: (1, 0),
+                #[cfg(feature = "debug")]
+                write_log: write_log::ClockLog::default(),
+                #[cfg(feature = "debug")]
+                master_hz,
             },
             sub: Cpu::new(),
             master_hz,
@@ -599,6 +636,28 @@ impl SegaCdExp {
 
     pub fn sub_io_log(&self) -> &[(u32, u32, Size, u32)] {
         self.side.io_log.as_deref().unwrap_or(&[])
+    }
+
+    /// The Mega-CD's chips for the debugger's dump: name and fields.
+    pub fn chip_dumps(&self) -> [(&'static str, Vec<(&'static str, u64)>); 5] {
+        let side = &self.side;
+        [
+            ("gate-array", side.gate.fields()),
+            ("cdc", side.gate.cdc_fields()),
+            ("cdd", side.gate.cdd_fields()),
+            ("pcm", side.pcm.fields()),
+            ("graphics", side.asic.fields(self.spent)),
+        ]
+    }
+
+    /// The CD controller's buffer RAM.
+    pub fn cdc_ram(&self) -> &[u8] {
+        self.side.gate.cdc().buffer()
+    }
+
+    /// The PCM chip's wave RAM.
+    pub fn wave_ram(&self) -> &[u8] {
+        self.side.pcm.wave_ram()
     }
 
     /// The first trace vector lines of the graphics unit's last operation (a debugging aid).
@@ -850,6 +909,11 @@ impl SegaCdExp {
 
     pub fn write(&mut self, addr: u32, size: Size, value: u32, now: u64) -> bool {
         self.advance(now);
+        #[cfg(feature = "debug")]
+        if (0xA1_2000..=0xA1_20FF).contains(&addr) {
+            let chip = genesis::LOG_CHIPS.len() as u8;
+            self.side.write_log.push(chip, now, addr, value);
+        }
         if (0xA1_2000..=0xA1_20FF).contains(&addr)
             && let Some(log) = self.main_log.as_mut()
             && log.len() < 400_000
@@ -967,6 +1031,16 @@ impl Expansion for SegaCdExp {
             frame[0] += pl + cl;
             frame[1] += pr + cr;
         }
+    }
+
+    #[cfg(feature = "debug")]
+    fn log_chips(&self) -> &'static [&'static str] {
+        &LOG_CHIPS
+    }
+
+    #[cfg(feature = "debug")]
+    fn write_log_mut(&mut self) -> Option<&mut write_log::ClockLog> {
+        Some(&mut self.side.write_log)
     }
 
     fn stop_report(&self) -> Option<String> {
@@ -1094,6 +1168,70 @@ mod tests {
             .unwrap()
             .advance(e.last_master);
         assert_eq!(copy.save_state(), e.save_state());
+    }
+
+    #[cfg(feature = "debug")]
+    #[test]
+    fn register_writes_of_both_processors_are_logged_in_order() {
+        let mut e = exp();
+        let wanted = ["all".to_string()];
+        let names = [&genesis::LOG_CHIPS[..], &LOG_CHIPS].concat();
+        e.write_log_mut().unwrap().enable(&names, &wanted).unwrap();
+        #[rustfmt::skip]
+        start_sub(&mut e, &[
+            0x33FC, 0x0503, 0x00FF, 0x8004, // move.w #$0503,$FF8004: the CD controller's register 3
+            0x33FC, 0x0012, 0x00FF, 0x8006, // move.w #$0012,$FF8006: into it
+            0x13FC, 0x0034, 0x00FF, 0x8007, // move.b #$34,$FF8007: into the next
+            0x33FC, 0x0004, 0x00FF, 0x8036, // move.w #4,$FF8036: HOCK
+            0x13FC, 0x00C2, 0x00FF, 0x000F, // move.b #$C2,$FF000F: the PCM chip's channel 2
+            0x13FC, 0x0055, 0x00FF, 0x2001, // wave RAM: not a register
+            0x33FC, 0x0021, 0x00FF, 0x804C, // the graphics unit's font colours
+            0x33FC, 0x1234, 0x00FF, 0x8020, // a status word
+            0x60FE,
+        ]);
+        run_master(&mut e, 10_000);
+        let now = e.last_master;
+        assert!(e.write(0xA1_2010, Size::Word, 0xABCD, now));
+        let beam = write_log::Beam {
+            line: 0,
+            start: 0,
+            line_clocks: 3420,
+            lines: 262,
+        };
+        let log = write_log::ClockLog::merge(&mut [e.write_log_mut().unwrap()], beam);
+        let base = genesis::LOG_CHIPS.len() as u8;
+        let got: Vec<_> = log
+            .iter()
+            .map(|e| (LOG_CHIPS[usize::from(e.chip - base)], e.address, e.value))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("gate-array", 0xA1_2001, 1),
+                ("cdc", 0xFF_8004, 0x0503),
+                ("cdc", 3, 0x12),
+                ("cdc", 4, 0x34),
+                ("cdd", 0xFF_8036, 4),
+                ("pcm", 0xFF_000F, 0xC2),
+                ("graphics", 0xFF_804C, 0x21),
+                ("gate-array", 0xFF_8020, 0x1234),
+                ("gate-array", 0xA1_2010, 0xABCD),
+            ]
+        );
+        // what was written is in the dumps
+        let dumps = e.chip_dumps();
+        let field = |chip: &str, name: &str| {
+            let (_, fields) = dumps.iter().find(|d| d.0 == chip).unwrap();
+            fields.iter().find(|f| f.0 == name).unwrap().1
+        };
+        assert_eq!(field("cdc", "address"), 5);
+        assert_eq!(field("cdc", "dbc"), 0x200);
+        assert_eq!(field("cdc", "dac"), 0x34);
+        assert_eq!(field("cdd", "hock"), 1);
+        assert_eq!(field("pcm", "channel"), 2);
+        assert_eq!(field("graphics", "font_color"), 0x21);
+        assert_eq!(field("gate-array", "status0"), 0x1234);
+        assert_eq!(field("gate-array", "command0"), 0xABCD);
     }
 
     fn write_words(e: &mut SegaCdExp, base: u32, words: &[u16]) {
