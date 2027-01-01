@@ -63,7 +63,44 @@ impl Default for Pcm {
     }
 }
 
+/// The names of a channel's fields in the debugger's dump.
+macro_rules! channel_names {
+    ($($n:literal)*) => {
+        [$([
+            concat!("ch", $n, "_envelope"),
+            concat!("ch", $n, "_pan"),
+            concat!("ch", $n, "_step"),
+            concat!("ch", $n, "_loop"),
+            concat!("ch", $n, "_start"),
+            concat!("ch", $n, "_address"),
+        ]),*]
+    };
+}
+const CHANNEL_NAMES: [[&str; 6]; CHANNELS] = channel_names!(1 2 3 4 5 6 7 8);
+
 impl Pcm {
+    /// The registers for the debugger's dump.
+    pub fn fields(&self) -> Vec<(&'static str, u64)> {
+        let mut f = vec![
+            ("on", self.on.into()),
+            ("selects_channel", self.mod_channel.into()),
+            ("bank", self.bank.into()),
+            ("channel", self.selected.into()),
+            ("suspended", self.off_mask.into()),
+        ];
+        for (names, c) in CHANNEL_NAMES.into_iter().zip(&self.channels) {
+            f.extend(names.into_iter().zip([
+                c.env.into(),
+                c.pan.into(),
+                c.fd.into(),
+                c.loop_addr.into(),
+                c.start.into(),
+                c.counter().into(),
+            ]));
+        }
+        f
+    }
+
     pub fn new() -> Self {
         Self {
             channels: Default::default(),

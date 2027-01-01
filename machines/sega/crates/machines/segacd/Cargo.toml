@@ -6,6 +6,7 @@ license = "GPL-3.0-or-later"
 description = "Sega CD / Mega-CD: the sub-CPU system on the Genesis cartridge port"
 
 [dependencies]
+write-log = { path = "../../../../../shared/crates/write-log", optional = true }
 serde = { version = "1", features = ["derive"] }
 bincode = { version = "2", features = ["serde"] }
 crc32fast = "1"
@@ -16,3 +17,7 @@ mcd-asic = { path = "../../chips/mcd-asic" }
 disc = { path = "../../../../../shared/crates/formats/disc" }
 m68k = { package = "rc-m68k", version = "0.4" }
 machine = { package = "rc-machine", version = "0.1" }
+
+[features]
+# the log of register writes
+debug = ["dep:write-log", "genesis/debug"]

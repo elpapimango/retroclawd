@@ -79,6 +79,12 @@ with the same SHA-1s. **A pregap type starting with `V` means the pregap's frame
 `MODE1` for a cue `PREGAP`) means silence.** The first version of the reader had this the other way round (found with chdman on both kinds of cue); audio
 tracks of real CHDs were positioned two seconds off.
 
+## The Mega-CD in the debugger (2027-01-01)
+
+Chips `gate-array`, `cdc`, `cdd` (port and drive), `pcm`, `graphics` in `--dump-registers` and `--log-writes`; memory spaces `prg-ram`, `word-ram`,
+`backup-ram`, `cdc-ram`, `wave-ram` (`sega-adapter/src/mcd_debug.rs`). Each chip crate has a `fields()`; the sub-CPU's writes are logged in `SubSide::write`.
+The older `RC_*` probes of `crates/machines/segacd/tests/bios.rs` stay for reads and traces, which the write log does not have.
+
 ## Final Fight CD, solved (2026-10-30)
 
 It stayed black because a CD controller transfer to word RAM made in **1M mode was dropped** (`apply_cdc_dma` only handled 2M mode). The game loads its main-CPU

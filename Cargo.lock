@@ -6854,6 +6854,7 @@ dependencies = [
  "rc-machine",
  "rf5c164",
  "serde",
+ "write-log",
 ]
 
 [[package]]
