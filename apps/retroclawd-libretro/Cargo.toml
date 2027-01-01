@@ -1,0 +1,46 @@
+[package]
+name = "retroclawd-libretro"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Every machine of rcd as one libretro core (RetroArch and other frontends)."
+build = "build.rs"
+
+[lib]
+name = "retroclawd_libretro"
+crate-type = ["cdylib"]
+
+[features]
+default = ["all-machines"]
+# The machine selection is rcd's (apps/retroclawd/Cargo.toml).
+all-machines = ["host/all-machines"]
+home = ["host/home"]
+console = ["host/console"]
+arcade = ["host/arcade"]
+sinclair = ["host/sinclair"]
+amstrad = ["host/amstrad"]
+commodore = ["host/commodore"]
+atari = ["host/atari"]
+atari-consoles = ["host/atari-consoles"]
+amiga = ["host/amiga"]
+sharp = ["host/sharp"]
+msx = ["host/msx"]
+sega = ["host/sega"]
+snk = ["host/snk"]
+nec = ["host/nec"]
+nintendo = ["host/nintendo"]
+coleco = ["host/coleco"]
+arcade-boards = ["host/arcade-boards"]
+
+[dependencies]
+# No `network`, no `dialogs`, no `debug`: a core neither downloads, nor opens windows, nor debugs.
+host = { package = "retroclawd-host", path = "../../crates/host", default-features = false }
+adapter-api = { path = "../../shared/crates/adapter-api" }
+app-config = { path = "../../crates/formats/app-config" }
+file-loader = { path = "../../crates/formats/file-loader", default-features = false }
+machine = { package = "rc-machine", version = "0.1" }
+disc = { path = "../../shared/crates/formats/disc" }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[build-dependencies]
+build-info = { path = "../../shared/crates/build-info" }

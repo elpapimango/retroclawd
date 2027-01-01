@@ -6516,6 +6516,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "retroclawd-libretro"
+version = "0.1.0"
+dependencies = [
+ "adapter-api",
+ "app-config",
+ "build-info",
+ "disc",
+ "file-loader",
+ "rc-machine",
+ "retroclawd-host",
+ "zip",
+]
+
+[[package]]
 name = "rf5c164"
 version = "0.1.0"
 dependencies = [

@@ -77,6 +77,13 @@ pub fn cleanup() {
     }
 }
 
+/// Drops every input held in memory: for a program that outlives its game (the libretro core).
+pub fn forget() {
+    if let Ok(mut cache) = cache().lock() {
+        cache.clear();
+    }
+}
+
 /// Runs [`cleanup`] when dropped -- at the end of `main`, including while
 /// unwinding from a panic.
 pub struct CleanupGuard;

@@ -200,6 +200,8 @@ class Frontend:
         self.core = ctypes.CDLL(os.path.abspath(core_path))
         self.system_dir = os.path.abspath(system_dir).encode()
         self.save_dir = self.system_dir
+        self.av = AvInfo()
+        self.av_changes = 0
         self.options = {k: v.encode() for k, v in options.items()}
         self.pixel_format = PIXEL_0RGB1555
         self.frame = None
@@ -265,9 +267,16 @@ class Frontend:
                             print('port', port, 'device', t.ident, (t.name or b'').decode(errors='replace'), file=sys.stderr)
                         port += 1
                 return True
+            if cmd == ENV_SET_SYSTEM_AV_INFO:
+                self.av = type(self.av).from_buffer_copy(ctypes.string_at(data, ctypes.sizeof(self.av)))
+                self.av_changes += 1
+                return True
+            if cmd == ENV_SET_MESSAGE:
+                text = ctypes.cast(data, ctypes.POINTER(ctypes.c_char_p))[0]
+                print('core says:', (text or b'').decode(errors='replace'), file=sys.stderr, flush=True)
+                return True
             if cmd in (ENV_SET_INPUT_DESCRIPTORS, ENV_SET_GEOMETRY,
-                       ENV_SET_SYSTEM_AV_INFO, ENV_SET_PERFORMANCE_LEVEL, ENV_SET_SUPPORT_NO_GAME, ENV_SET_ROTATION,
-                       ENV_SET_MESSAGE):
+                       ENV_SET_PERFORMANCE_LEVEL, ENV_SET_SUPPORT_NO_GAME, ENV_SET_ROTATION):
                 return True
             if cmd == ENV_GET_LANGUAGE:
                 ctypes.cast(data, ctypes.POINTER(ctypes.c_uint))[0] = 0
