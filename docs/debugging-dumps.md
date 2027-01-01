@@ -108,7 +108,7 @@ rcdd MACHINE --headless --frames 200 --log-writes vdp,psg
 ```
 
 On a running machine: `rcdd ctl LOG_WRITES vdp,psg FILE` and `LOG_WRITES OFF`, or in GDB `monitor log-writes vdp,psg FILE`
-and `monitor log-writes off`.
+and `monitor log-writes off`. GDB's port takes no password, so there `FILE` is a new file in the folder `rcdd` runs in.
 
 One line per write: `frame line cycle chip address value`. Address and value are hex. The frame counts from the start of the
 run and is exact only with `--frames` or in the window. An unknown chip name is refused with the list of names.

@@ -611,6 +611,10 @@ impl DebuggerLink {
         match path {
             None => machine.stop_write_log(),
             Some(path) => {
+                // a wrong chip name leaves no file behind
+                machine.debug(adapter_api::DebugCommand::SetWriteLog {
+                    chips: chips.to_vec(),
+                })?;
                 let file = std::fs::File::create(&path)
                     .map_err(|e| format!("could not write {path}: {e}"))?;
                 machine.start_write_log(chips, Box::new(file))
