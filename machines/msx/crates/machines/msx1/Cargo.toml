@@ -10,7 +10,7 @@ sms-vdp = { path = "../../../../../shared/crates/chips/sms-vdp" }
 ay-3-8910 = { path = "../../../../../shared/crates/chips/ay-3-8910" }
 machine-shell = { path = "../../../../../shared/crates/machine-shell" }
 konami-scc = { path = "../../chips/konami-scc" }
-msx-cas = { path = "../../formats/msx-cas" }
+msx-cas = { package = "rc-msx-cas", version = "0.1" }
 machine = { package = "rc-machine", version = "0.1" }
 z80 = { package = "rc-z80", version = "0.1" }
 serde = { version = "1", features = ["derive"] }
