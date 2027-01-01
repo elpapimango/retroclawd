@@ -9,6 +9,7 @@ pub mod adapter_bridge;
 pub mod adapters;
 pub mod arcade_games;
 pub mod builtin_keymaps;
+pub mod controls;
 #[cfg(feature = "debug-pipe")]
 pub mod debug_session;
 #[cfg(feature = "debug")]
@@ -34,6 +35,7 @@ pub mod firmware_list;
 pub mod host_files;
 pub mod input;
 pub mod inputs;
+pub mod launch;
 pub mod listing;
 pub mod media_set;
 pub mod playlist;

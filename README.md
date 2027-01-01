@@ -20,6 +20,7 @@ Two executables come out of the build:
 |---|---|
 | `rcd` | **Play.** Every machine, no debugging code at all. |
 | `rcdd` | **Develop.** The same program built with the `debug` feature: the browser debugger, the GDB stub, the log sink, `--show-overlay`, `--symbols`, port and memory watch points, instruction history, stepping backwards (`backstep`, `reverse-continue`: [docs/reverse-debugging.md](docs/reverse-debugging.md)) and the diagnostic reports. |
+| `retroclawd_libretro` | **Play in RetroArch.** Every machine of `rcd` as one libretro core ([apps/retroclawd-libretro](apps/retroclawd-libretro/README.md)). |
 
 Machines:
 
@@ -88,6 +89,7 @@ The repository is one cargo workspace:
 | Path | Holds |
 |---|---|
 | `apps/retroclawd` | the application (`rcd`, `rcdd`) |
+| `apps/retroclawd-libretro` | the same machines as a libretro core |
 | `shared/` | the shared crates: `machine`, `adapter-api` (the typed machine protocol), the Z80, 6502 and 68000 cores, AY-3-8910, uPD765A, WD1770, `.dsk`, tape formats |
 | `machines/<family>/` | `sinclair`, `amstrad`, `commodore`, `atari`, `amiga`, `sharp`, `msx`, `sega`, `snk`, `nec`, `nintendo`, `coleco`, `arcade`: machines, chips, formats, ROM tables (`firmware.toml`), documentation, scenario manifests; `roms/` and `software/` hold your own, git-ignored dumps |
 | `crates/` | app-only crates (configuration files, file loading, POK cheats) |

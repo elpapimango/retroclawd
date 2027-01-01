@@ -50,7 +50,7 @@ const FOLDS: &[(&str, &str)] = &[
 ];
 
 /// The ASCII letters `c` folds to (`é` -> `e`, `Æ` -> `AE`), `None` for anything that is not an accented Latin letter.
-pub(crate) fn ascii_fold(c: char) -> Option<&'static str> {
+pub fn ascii_fold(c: char) -> Option<&'static str> {
     if c.is_ascii() {
         return None;
     }
@@ -61,7 +61,7 @@ pub(crate) fn ascii_fold(c: char) -> Option<&'static str> {
 }
 
 /// The single ASCII letter `c` folds to, for a key that can only type one character (`ß` -> `ss` has no single letter).
-pub(crate) fn ascii_fold_char(c: char) -> Option<char> {
+pub fn ascii_fold_char(c: char) -> Option<char> {
     let plain = ascii_fold(c)?;
     let mut chars = plain.chars();
     match (chars.next(), chars.next()) {

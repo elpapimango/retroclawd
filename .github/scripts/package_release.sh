@@ -47,6 +47,9 @@ rm -rf "$STAGE"
 mkdir -p "$STAGE"
 for b in "${BINS[@]}"; do cp "target/${PROFILE}/${b}${EXE}" "$STAGE/"; done
 
+case "$TARGET" in *windows*) DLL=dll ;; *apple*) DLL=dylib ;; *) DLL=so ;; esac
+cp "target/${PROFILE}/retroclawd_libretro.${DLL}" "target/${PROFILE}/retroclawd_libretro.info" "$STAGE/"
+
 # The staged executables must work on their own.
 ( cd "$STAGE" && "./rcd${EXE}" --list-adapters ) > "$STAGE/VERSION.txt"
 grep -q '^Host' "$STAGE/VERSION.txt"

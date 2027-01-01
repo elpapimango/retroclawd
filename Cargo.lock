@@ -6453,7 +6453,6 @@ dependencies = [
  "naga",
  "png",
  "pollster",
- "rc-dsk",
  "rc-machine",
  "retroclawd-host",
  "serde",
@@ -6479,6 +6478,7 @@ dependencies = [
  "atari-8bit-adapter",
  "atari-console-adapter",
  "atari-st-adapter",
+ "bevy",
  "build-info",
  "c128-adapter",
  "c64-adapter",
@@ -6524,6 +6524,20 @@ dependencies = [
  "zip",
  "zx-spectrum-adapter",
  "zx81-adapter",
+]
+
+[[package]]
+name = "retroclawd-libretro"
+version = "0.1.0"
+dependencies = [
+ "adapter-api",
+ "app-config",
+ "build-info",
+ "disc",
+ "file-loader",
+ "rc-machine",
+ "retroclawd-host",
+ "zip",
 ]
 
 [[package]]

@@ -80,26 +80,31 @@ struct HttpFetcher;
 
 impl Fetcher for HttpFetcher {
     fn get(&self, url: &str) -> Result<Vec<u8>, String> {
-        let client = file_loader::proxy::apply(reqwest::blocking::Client::builder())?
-            .timeout(std::time::Duration::from_secs(120))
-            .build()
-            .map_err(|e| e.to_string())?;
-        let response = client.get(url).send().map_err(|e| e.to_string())?;
-        if !response.status().is_success() {
-            return Err(format!("HTTP {}", response.status()));
+        #[cfg(not(feature = "network"))]
+        return Err(format!("{url}: this program does not download"));
+        #[cfg(feature = "network")]
+        {
+            let client = file_loader::proxy::apply(reqwest::blocking::Client::builder())?
+                .timeout(std::time::Duration::from_secs(120))
+                .build()
+                .map_err(|e| e.to_string())?;
+            let response = client.get(url).send().map_err(|e| e.to_string())?;
+            if !response.status().is_success() {
+                return Err(format!("HTTP {}", response.status()));
+            }
+            if response.content_length().is_some_and(|n| n > MAX_DOWNLOAD) {
+                return Err(format!("larger than {} MiB", MAX_DOWNLOAD >> 20));
+            }
+            let mut body = Vec::new();
+            response
+                .take(MAX_DOWNLOAD + 1)
+                .read_to_end(&mut body)
+                .map_err(|e| e.to_string())?;
+            if body.len() as u64 > MAX_DOWNLOAD {
+                return Err(format!("larger than {} MiB", MAX_DOWNLOAD >> 20));
+            }
+            Ok(body)
         }
-        if response.content_length().is_some_and(|n| n > MAX_DOWNLOAD) {
-            return Err(format!("larger than {} MiB", MAX_DOWNLOAD >> 20));
-        }
-        let mut body = Vec::new();
-        response
-            .take(MAX_DOWNLOAD + 1)
-            .read_to_end(&mut body)
-            .map_err(|e| e.to_string())?;
-        if body.len() as u64 > MAX_DOWNLOAD {
-            return Err(format!("larger than {} MiB", MAX_DOWNLOAD >> 20));
-        }
-        Ok(body)
     }
 }
 
@@ -555,20 +560,20 @@ fn obtain(
     Ok(Some(bytes))
 }
 
-/// `--firmware auto` with its inputs given: fills every `have`-less file option
-/// some entry applies to. `region` is also a `when` key (`when = { region = "ntsc" }`).
-#[allow(clippy::too_many_arguments)]
-pub fn fill_from(
+/// The image an entry yields; `None` when nothing it accepts was found.
+type Image = Result<Option<Vec<u8>>, String>;
+
+/// Fills every `have`-less file option some entry applies to with what `obtain` yields for the entry. `region` is also a
+/// `when` key (`when = { region = "ntsc" }`). Returns the images and, in words, the required options nothing satisfied.
+fn fill_with(
     entries: &[Entry],
     machine: &str,
     region: &str,
     declared: &[MachineOptionInfo],
     values: &HashMap<String, DebugValue>,
     have: &HashSet<String>,
-    remote: &[RemoteFirmware],
-    fetcher: &dyn Fetcher,
-    cache: &std::path::Path,
-) -> Result<Vec<BinaryBlob>, String> {
+    obtain: &dyn Fn(&Entry) -> Image,
+) -> (Vec<BinaryBlob>, Vec<String>) {
     let mut values = values.clone();
     values
         .entry("region".to_string())
@@ -593,7 +598,7 @@ pub fn fill_from(
         let mut problems = Vec::new();
         let mut found = None;
         for entry in &applicable {
-            match obtain(entry, remote, fetcher, cache) {
+            match obtain(entry) {
                 Ok(Some(bytes)) => {
                     found = Some((entry.label.clone(), bytes));
                     break;
@@ -626,6 +631,26 @@ pub fn fill_from(
             }
         }
     }
+    (blobs, missing)
+}
+
+/// `--firmware auto` with its inputs given: fills every `have`-less file option
+/// some entry applies to. `region` is also a `when` key (`when = { region = "ntsc" }`).
+#[allow(clippy::too_many_arguments)]
+pub fn fill_from(
+    entries: &[Entry],
+    machine: &str,
+    region: &str,
+    declared: &[MachineOptionInfo],
+    values: &HashMap<String, DebugValue>,
+    have: &HashSet<String>,
+    remote: &[RemoteFirmware],
+    fetcher: &dyn Fetcher,
+    cache: &std::path::Path,
+) -> Result<Vec<BinaryBlob>, String> {
+    let (blobs, missing) = fill_with(entries, machine, region, declared, values, have, &|entry| {
+        obtain(entry, remote, fetcher, cache)
+    });
     if missing.is_empty() {
         Ok(blobs)
     } else {
@@ -635,6 +660,137 @@ pub fn fill_from(
             missing.join(", "),
             crate::program::name()
         ))
+    }
+}
+
+/// The firmware files in a player's own folders, found by what they hold and not by their names.
+pub struct LocalFirmware {
+    /// SHA-1 to file, of every file whose size is that of a known dump.
+    files: HashMap<String, PathBuf>,
+    /// The archives seen, and their SHA-1s once one is asked for: a frontend's folder can hold thousands.
+    archives: Vec<PathBuf>,
+    hashed_archives: std::cell::OnceCell<HashMap<String, PathBuf>>,
+    cache: Option<PathBuf>,
+}
+
+/// How many folders deep a firmware folder is searched: a frontend's system folder keeps one folder per core.
+const LOCAL_DEPTH: u32 = 4;
+/// The largest archive looked at; the ones `firmware.toml` pins are far smaller.
+const LOCAL_ARCHIVE: u64 = 4 << 20;
+
+impl LocalFirmware {
+    /// Looks through `dirs` for firmware of `machine`. `cache` is where `--firmware auto` keeps its images; it is only read.
+    pub fn scan(machine: &str, dirs: &[PathBuf], cache: Option<PathBuf>) -> Result<Self, String> {
+        let sizes: HashSet<u64> = crate::firmware_list::registry()?
+            .iter()
+            .filter(|f| f.machines.iter().any(|m| m == machine))
+            .map(|f| f.size)
+            .collect();
+        let mut found = LocalFirmware {
+            files: HashMap::new(),
+            archives: Vec::new(),
+            hashed_archives: std::cell::OnceCell::new(),
+            cache,
+        };
+        for dir in dirs {
+            found.walk(dir, &sizes, LOCAL_DEPTH);
+        }
+        Ok(found)
+    }
+
+    fn walk(&mut self, dir: &std::path::Path, sizes: &HashSet<u64>, depth: u32) {
+        let Ok(read) = fs::read_dir(dir) else {
+            return;
+        };
+        let mut items: Vec<_> = read.flatten().map(|e| (e.path(), e.metadata())).collect();
+        items.sort_by(|a, b| a.0.cmp(&b.0));
+        for (path, meta) in items {
+            let Ok(meta) = meta else {
+                continue;
+            };
+            if meta.is_dir() {
+                if depth > 1 {
+                    self.walk(&path, sizes, depth - 1);
+                }
+                continue;
+            }
+            let archive = path
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("zip") || e.eq_ignore_ascii_case("7z"));
+            if archive && meta.len() <= LOCAL_ARCHIVE {
+                self.archives.push(path);
+            } else if sizes.contains(&meta.len())
+                && let Ok(bytes) = fs::read(&path)
+            {
+                self.files.entry(sha1_hex(&bytes)).or_insert(path);
+            }
+        }
+    }
+
+    fn get(&self, sha1: &str) -> Option<Vec<u8>> {
+        let cached = self.cache.iter().map(|c| c.join(format!("{sha1}.bin")));
+        // hashed again: a file can change after the scan, and nothing vouches for the cache
+        self.files
+            .get(sha1)
+            .cloned()
+            .into_iter()
+            .chain(cached)
+            .find_map(|path| fs::read(path).ok().filter(|b| sha1_hex(b) == sha1))
+    }
+
+    fn archive(&self, sha1: &str) -> Option<Vec<u8>> {
+        let hashed = self.hashed_archives.get_or_init(|| {
+            let hash = |path: &PathBuf| Some((sha1_hex(&fs::read(path).ok()?), path.clone()));
+            self.archives.iter().filter_map(hash).collect()
+        });
+        let bytes = fs::read(hashed.get(sha1)?).ok()?;
+        (sha1_hex(&bytes) == sha1).then_some(bytes)
+    }
+
+    fn obtain(&self, entry: &Entry) -> Result<Option<Vec<u8>>, String> {
+        let hashes = match &entry.wants {
+            Wants::Parts(hashes) => {
+                let parts: Option<Vec<_>> = hashes.iter().map(|h| self.get(h)).collect();
+                return Ok(parts.map(|p| p.concat()));
+            }
+            Wants::Any(hashes) => hashes,
+        };
+        if let Some(bytes) = hashes.iter().find_map(|h| self.get(h)) {
+            return Ok(Some(bytes));
+        }
+        match &entry.source {
+            Some(source) => match self.archive(&source.archive_sha1) {
+                Some(archive) => unpack(archive, &entry.label, source, &hashes[0]).map(Some),
+                None => Ok(None),
+            },
+            None => Ok(None),
+        }
+    }
+
+    /// Fills the file options of `machine` that `have` does not name from the files found, by the firmware lists built into
+    /// the program. No network. Returns the images and, in words, the required options nothing satisfied.
+    pub fn fill(
+        &self,
+        machine: &str,
+        region: &str,
+        declared: &[MachineOptionInfo],
+        values: &HashMap<String, DebugValue>,
+        have: &HashSet<String>,
+    ) -> (Vec<BinaryBlob>, Vec<String>) {
+        let entries: Vec<Entry> = crate::adapters::firmware_manifests()
+            .iter()
+            .filter_map(|(origin, text)| parse(text, origin).ok())
+            .flatten()
+            .collect();
+        fill_with(
+            &entries,
+            machine,
+            region,
+            declared,
+            values,
+            have,
+            &|entry| self.obtain(entry),
+        )
     }
 }
 
@@ -1340,5 +1496,41 @@ url=\"https://x/e.zip\"
         };
         let blobs = fill(&entries, "ntsc", &fetcher, cache.path()).unwrap();
         assert_eq!(blobs[0].bytes, b"ntsc");
+    }
+
+    #[test]
+    fn local_firmware_is_found_by_content_in_subfolders_and_the_cache() {
+        let dir = std::env::temp_dir().join(format!("rc-localfw-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("system/core")).unwrap();
+        fs::create_dir_all(dir.join("cache")).unwrap();
+        let (a, b, c) = (vec![1u8; 16], vec![2u8; 16], vec![3u8; 16]);
+        fs::write(dir.join("system/any name.rom"), &a).unwrap();
+        fs::write(dir.join("system/core/b.bin"), &b).unwrap();
+        fs::write(dir.join("cache").join(format!("{}.bin", sha1_hex(&c))), &c).unwrap();
+        // a damaged cache file is passed over and left alone
+        let damaged = dir.join("cache").join(format!("{}.bin", "0".repeat(40)));
+        fs::write(&damaged, b"x").unwrap();
+        let mut local = LocalFirmware {
+            files: HashMap::new(),
+            archives: Vec::new(),
+            hashed_archives: std::cell::OnceCell::new(),
+            cache: Some(dir.join("cache")),
+        };
+        local.walk(&dir.join("system"), &HashSet::from([16]), LOCAL_DEPTH);
+        let entry = |wants| Entry {
+            wants,
+            ..entry_for("rom")
+        };
+        let (ha, hb, hc) = (sha1_hex(&a), sha1_hex(&b), sha1_hex(&c));
+        let parts = entry(Wants::Parts(vec![ha.clone(), hb]));
+        assert_eq!(local.obtain(&parts).unwrap(), Some([a.clone(), b].concat()));
+        let missing = "0".repeat(40);
+        let any = entry(Wants::Any(vec![missing.clone(), hc]));
+        assert_eq!(local.obtain(&any).unwrap(), Some(c));
+        let lost = entry(Wants::Parts(vec![ha, missing]));
+        assert_eq!(local.obtain(&lost).unwrap(), None);
+        assert!(damaged.exists());
+        fs::remove_dir_all(&dir).unwrap();
     }
 }

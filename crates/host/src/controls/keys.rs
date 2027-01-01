@@ -23,10 +23,10 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
+use crate::input::ButtonInput;
+use crate::input::KeyCode;
 use adapter_api::MachineKeyInfo;
 use app_config::{AppConfig, OneOrMany};
-use host::input::ButtonInput;
-use host::input::KeyCode;
 
 use super::hotkeys::{
     ALT_KEYS, CTRL_KEYS, Chord, HotkeyState, Hotkeys, META_KEYS, SHIFT_KEYS, key_display_name,
@@ -123,27 +123,26 @@ fn default_name(key: KeyCode) -> String {
 
 /// The key names `KeyBindings::resolve` validates against.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct KeyNames {
+pub struct KeyNames {
     /// The selected machine's own names (empty: it reports none, so values
     /// pass through unchecked).
-    pub(crate) machine: Vec<MachineKeyInfo>,
+    pub machine: Vec<MachineKeyInfo>,
     /// Every discovered machine's names. A `[keys]` binding (the layer meant
     /// for all machines) naming a key this machine lacks is skipped quietly
     /// when another machine has it, and is an error only if no machine does.
-    pub(crate) all: Vec<MachineKeyInfo>,
+    pub all: Vec<MachineKeyInfo>,
     /// The selected machine's analogue axis names (`MachineProfile::
     /// axis_names`), which `[pads.N]`'s axis bindings name.
-    pub(crate) axes: Vec<String>,
+    pub axes: Vec<String>,
     /// Every discovered machine's axis names (same role as `all`).
-    pub(crate) all_axes: Vec<String>,
+    pub all_axes: Vec<String>,
     /// The selected machine's `MachineProfile::typing_ms`.
-    pub(crate) typing_ms: Option<u32>,
+    pub typing_ms: Option<u32>,
 }
 
 impl KeyNames {
     /// Machine and "all machines" are the same list (tests, single machine).
-    #[cfg(test)]
-    pub(crate) fn only(names: &[MachineKeyInfo]) -> Self {
+    pub fn only(names: &[MachineKeyInfo]) -> Self {
         KeyNames {
             machine: names.to_vec(),
             all: names.to_vec(),
@@ -154,7 +153,7 @@ impl KeyNames {
 
 /// How a host key becomes a machine key when nothing is bound to it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) enum Layout {
+pub enum Layout {
     /// The host key at a physical position is the machine key at that
     /// position (`KeyA` is the key where QWERTY has A). Today's behaviour.
     #[default]
@@ -166,7 +165,7 @@ pub(crate) enum Layout {
 }
 
 impl Layout {
-    pub(crate) fn parse(text: &str) -> Result<Layout, String> {
+    pub fn parse(text: &str) -> Result<Layout, String> {
         match text.trim().to_ascii_lowercase().as_str() {
             "positional" => Ok(Layout::Positional),
             "symbolic" => Ok(Layout::Symbolic),
@@ -176,7 +175,7 @@ impl Layout {
         }
     }
 
-    pub(crate) fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             Layout::Positional => "positional",
             Layout::Symbolic => "symbolic",
@@ -186,13 +185,13 @@ impl Layout {
 
 /// A keymap file already read and parsed, with where it came from.
 #[derive(Debug, Clone)]
-pub(crate) struct LoadedKeymap {
+pub struct LoadedKeymap {
     /// Shown in error messages (the file name as given).
-    pub(crate) label: String,
+    pub label: String,
     /// Given with `--keymap` (layered above the config's inline `[keys]`)
     /// rather than listed in `[input] keymap` (layered below it).
-    pub(crate) upper: bool,
-    pub(crate) file: app_config::KeymapFile,
+    pub upper: bool,
+    pub file: app_config::KeymapFile,
 }
 
 /// What a typed character does to the host's modifiers when it is turned into
@@ -212,12 +211,12 @@ enum CharKind {
 /// digits, and the `chars` each other key declares (a capital there is a
 /// letter key).
 #[derive(Debug, Clone, Default)]
-pub(crate) struct SymbolMap {
+pub struct SymbolMap {
     map: HashMap<char, (String, CharKind)>,
 }
 
 impl SymbolMap {
-    pub(crate) fn from_names(names: &[MachineKeyInfo]) -> SymbolMap {
+    pub fn from_names(names: &[MachineKeyInfo]) -> SymbolMap {
         let mut map: HashMap<char, (String, CharKind)> = HashMap::new();
         for info in names {
             let mut put = |c: char, kind: CharKind| {
@@ -269,7 +268,7 @@ impl SymbolMap {
     }
 
     /// The machine key that types `c`, if it has one.
-    pub(crate) fn key_for(&self, c: char) -> Option<&str> {
+    pub fn key_for(&self, c: char) -> Option<&str> {
         self.get(c).map(|(name, _)| name.as_str())
     }
 }
@@ -277,9 +276,9 @@ impl SymbolMap {
 /// The character each held host key typed when it went down, recorded from
 /// the keyboard events (`input::record_logical_keys`). Only keys that type a
 /// plain character are here (not Shift, F-keys, arrows, Enter, ...).
-#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
+#[cfg_attr(feature = "bevy", derive(bevy::prelude::Resource))]
 #[derive(Debug, Default)]
-pub(crate) struct LogicalKeys {
+pub struct LogicalKeys {
     typed: HashMap<KeyCode, char>,
     /// Keys that went down as a dead key (an accent waiting for its letter): they type nothing by themselves.
     dead: HashSet<KeyCode>,
@@ -287,12 +286,12 @@ pub(crate) struct LogicalKeys {
 
 impl LogicalKeys {
     /// `key` went down as a dead key: under the symbolic layout it sends nothing (the composed letter that follows is typed).
-    pub(crate) fn pressed_dead(&mut self, key: KeyCode) {
+    pub fn pressed_dead(&mut self, key: KeyCode) {
         self.typed.remove(&key);
         self.dead.insert(key);
     }
 
-    pub(crate) fn pressed(&mut self, key: KeyCode, typed: Option<char>) {
+    pub fn pressed(&mut self, key: KeyCode, typed: Option<char>) {
         self.dead.remove(&key);
         match typed {
             Some(c) => {
@@ -304,7 +303,7 @@ impl LogicalKeys {
         }
     }
 
-    pub(crate) fn released(&mut self, key: KeyCode) {
+    pub fn released(&mut self, key: KeyCode) {
         self.typed.remove(&key);
         self.dead.remove(&key);
     }
@@ -325,7 +324,7 @@ type Layer<'a> = (Option<&'a HashMap<String, OneOrMany>>, String, bool);
 /// The resolved bindings for one machine: chord -> machine key names
 /// (empty = the key does nothing).
 #[derive(Debug, Clone, Default)]
-pub(crate) struct KeyBindings {
+pub struct KeyBindings {
     map: HashMap<Chord, Vec<String>>,
 }
 
@@ -335,7 +334,7 @@ impl KeyBindings {
     /// does not report names, and values pass through unchecked. A binding on
     /// a chord that is also a (ungated) hotkey is an error -- the hotkey would
     /// swallow the key before the binding ever saw it.
-    pub(crate) fn resolve(
+    pub fn resolve(
         config: &AppConfig,
         machine: &str,
         names: &KeyNames,
@@ -414,7 +413,7 @@ impl KeyBindings {
     }
 
     /// Plain-text table of the bindings for `--list-keys`.
-    pub(crate) fn describe(&self) -> String {
+    pub fn describe(&self) -> String {
         if self.map.is_empty() {
             return "(no key bindings: every host key sends its own name)\n".to_string();
         }
@@ -442,7 +441,7 @@ impl KeyBindings {
 /// binding names a key only some *other* machine has and `shared` (the
 /// all-machines layer) says to leave it out quietly; every other problem is
 /// an error listing the valid names.
-pub(super) fn resolve_targets(
+pub(crate) fn resolve_targets(
     list: &[String],
     host: &str,
     section: &str,
@@ -504,7 +503,7 @@ fn canonical_machine_key(
 }
 
 /// Table of a machine's key names (and aliases) for `--list-keys`.
-pub(crate) fn describe_names(machine: &str, names: &[MachineKeyInfo]) -> String {
+pub fn describe_names(machine: &str, names: &[MachineKeyInfo]) -> String {
     if names.is_empty() {
         return format!("{machine} does not report its key names\n");
     }
@@ -560,9 +559,9 @@ impl Held {
     }
 }
 
-#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
+#[cfg_attr(feature = "bevy", derive(bevy::prelude::Resource))]
 #[derive(Debug)]
-pub(crate) struct KeyRouter {
+pub struct KeyRouter {
     bindings: KeyBindings,
     layout: Layout,
     symbols: SymbolMap,
@@ -576,7 +575,7 @@ pub(crate) struct KeyRouter {
 }
 
 impl KeyRouter {
-    pub(crate) fn new(bindings: KeyBindings) -> Self {
+    pub fn new(bindings: KeyBindings) -> Self {
         KeyRouter {
             bindings,
             layout: Layout::Positional,
@@ -589,21 +588,21 @@ impl KeyRouter {
     }
 
     /// Switches to the symbolic layout with the machine's character map.
-    pub(crate) fn with_layout(mut self, layout: Layout, symbols: SymbolMap) -> Self {
+    pub fn with_layout(mut self, layout: Layout, symbols: SymbolMap) -> Self {
         self.layout = layout;
         self.symbols = symbols;
         self
     }
 
     /// The machine's character map (what each typed character is).
-    pub(crate) fn symbols(&self) -> &SymbolMap {
+    pub fn symbols(&self) -> &SymbolMap {
         &self.symbols
     }
 
     /// The names a bare press of `key` sends (no chord): its plain binding,
     /// else its own name. Used by the startup auto-typer, which presses
     /// `KeyCode`s as if typed.
-    pub(crate) fn plain_names(&self, key: KeyCode) -> Vec<String> {
+    pub fn plain_names(&self, key: KeyCode) -> Vec<String> {
         let plain = Chord {
             key,
             ctrl: false,
@@ -690,7 +689,7 @@ impl KeyRouter {
     /// Compares the keyboard to what has been sent so far and returns the
     /// machine key events (`name`, pressed) to send now: releases first, then
     /// presses. Call once per frame, after `Hotkeys::poll`.
-    pub(crate) fn route(
+    pub fn route(
         &mut self,
         keyboard: &ButtonInput<KeyCode>,
         hot: &HotkeyState,
@@ -798,7 +797,7 @@ impl KeyRouter {
     /// send, through the shared reference counts: a machine key held by two
     /// sources (two host keys, a key and a pad button) goes up only when the
     /// last one lets go, and down only on the first press. Releases come first.
-    pub(crate) fn apply(
+    pub fn apply(
         &mut self,
         releases: Vec<Vec<String>>,
         presses: Vec<Vec<String>>,
@@ -828,7 +827,7 @@ impl KeyRouter {
 }
 
 /// A listing of the host key names `[keys]` accepts on its left side.
-pub(crate) fn describe_host_keys() -> String {
+pub fn describe_host_keys() -> String {
     let mut names: Vec<String> = super::hotkeys::bindable_keys()
         .iter()
         .map(|key| key_display_name(*key))

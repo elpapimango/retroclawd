@@ -13,16 +13,16 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
+use crate::input::ButtonInput;
+use crate::input::KeyCode;
 use app_config::{AppConfig, HotkeysConfig};
-use host::input::ButtonInput;
-use host::input::KeyCode;
 
 use super::key_names::stable_host_key_name;
 use super::pads::{MAX_PADS, PadButton, PadState};
 
 /// A host-level action a hotkey can trigger.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum Action {
+pub enum Action {
     Reset,
     Fullscreen,
     Mute,
@@ -66,7 +66,7 @@ pub(crate) enum Action {
 
 impl Action {
     /// The file-dialog action this hotkey starts, if it is one.
-    pub(crate) fn file_action(self) -> Option<crate::dialogs::FileAction> {
+    pub fn file_action(self) -> Option<crate::dialogs::FileAction> {
         use crate::dialogs::FileAction;
         Some(match self {
             Action::LoadTape => FileAction::LoadTape,
@@ -90,22 +90,22 @@ impl Action {
     }
 }
 
-pub(crate) struct ActionInfo {
-    pub(crate) action: Action,
+pub struct ActionInfo {
+    pub action: Action,
     /// The name used in `retroclawd.toml`.
-    pub(crate) name: &'static str,
+    pub name: &'static str,
     /// Built-in chord, `None` = unbound by default.
-    pub(crate) default: Option<&'static str>,
-    pub(crate) help: &'static str,
+    pub default: Option<&'static str>,
+    pub help: &'static str,
     /// Active while the key is held (`FastForward`), not a one-shot.
-    pub(crate) hold: bool,
+    pub hold: bool,
 }
 
 /// Every action. Defaults deliberately stay on F9-F12, Pause, Print Screen
 /// and Scroll Lock (plus chords on those): none of them is a key any
 /// emulated machine uses (the C64's F1/F3/F5/F7 and the Spectrum/CPC/C64
 /// letter and modifier keys all stay with the machine).
-pub(crate) const ACTIONS: [ActionInfo; 39] = [
+pub const ACTIONS: [ActionInfo; 39] = [
     ActionInfo {
         action: Action::Reset,
         name: "reset",
@@ -384,14 +384,14 @@ pub(crate) const ACTIONS: [ActionInfo; 39] = [
 ];
 
 impl Action {
-    pub(crate) fn info(self) -> &'static ActionInfo {
+    pub fn info(self) -> &'static ActionInfo {
         ACTIONS
             .iter()
             .find(|info| info.action == self)
             .expect("every Action has an ActionInfo")
     }
 
-    pub(crate) fn from_name(name: &str) -> Option<Action> {
+    pub fn from_name(name: &str) -> Option<Action> {
         ACTIONS
             .iter()
             .find(|info| info.name == name)
@@ -401,18 +401,18 @@ impl Action {
 
 /// One key plus the exact set of modifiers that must be held with it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) struct Chord {
-    pub(crate) key: KeyCode,
-    pub(crate) ctrl: bool,
-    pub(crate) shift: bool,
-    pub(crate) alt: bool,
-    pub(crate) meta: bool,
+pub struct Chord {
+    pub key: KeyCode,
+    pub ctrl: bool,
+    pub shift: bool,
+    pub alt: bool,
+    pub meta: bool,
 }
 
-pub(crate) const CTRL_KEYS: [KeyCode; 2] = [KeyCode::ControlLeft, KeyCode::ControlRight];
-pub(crate) const SHIFT_KEYS: [KeyCode; 2] = [KeyCode::ShiftLeft, KeyCode::ShiftRight];
-pub(crate) const ALT_KEYS: [KeyCode; 2] = [KeyCode::AltLeft, KeyCode::AltRight];
-pub(crate) const META_KEYS: [KeyCode; 2] = [KeyCode::SuperLeft, KeyCode::SuperRight];
+pub const CTRL_KEYS: [KeyCode; 2] = [KeyCode::ControlLeft, KeyCode::ControlRight];
+pub const SHIFT_KEYS: [KeyCode; 2] = [KeyCode::ShiftLeft, KeyCode::ShiftRight];
+pub const ALT_KEYS: [KeyCode; 2] = [KeyCode::AltLeft, KeyCode::AltRight];
+pub const META_KEYS: [KeyCode; 2] = [KeyCode::SuperLeft, KeyCode::SuperRight];
 
 impl Chord {
     /// True when exactly this chord's modifiers are held. Ignores the chord's
@@ -431,7 +431,7 @@ impl Chord {
             && held(&META_KEYS) == self.meta
     }
 
-    pub(crate) fn to_text(self) -> String {
+    pub fn to_text(self) -> String {
         let mut text = String::new();
         for (on, name) in [
             (self.ctrl, "ctrl+"),
@@ -450,7 +450,7 @@ impl Chord {
 
 /// Every `KeyCode` a hotkey or key binding may name. Not every Bevy key -- the named,
 /// physical keys people actually bind.
-pub(super) const BINDABLE_KEYS: &[KeyCode] = &[
+pub(crate) const BINDABLE_KEYS: &[KeyCode] = &[
     KeyCode::KeyA,
     KeyCode::KeyB,
     KeyCode::KeyC,
@@ -819,7 +819,7 @@ enum ChordModifier {
 }
 
 /// The name shown for a host key: its QMK keycode where there is one.
-pub(crate) fn key_display_name(key: KeyCode) -> String {
+pub fn key_display_name(key: KeyCode) -> String {
     match qmk_name(key) {
         Some(name) => name.to_string(),
         None => snake_case(&format!("{key:?}")),
@@ -853,11 +853,11 @@ fn key_table() -> &'static HashMap<String, KeyCode> {
     })
 }
 
-pub(crate) fn bindable_keys() -> &'static [KeyCode] {
+pub fn bindable_keys() -> &'static [KeyCode] {
     BINDABLE_KEYS
 }
 
-pub(crate) fn parse_key_name(name: &str) -> Option<KeyCode> {
+pub fn parse_key_name(name: &str) -> Option<KeyCode> {
     key_table().get(&name.trim().to_ascii_lowercase()).copied()
 }
 
@@ -867,7 +867,7 @@ pub(crate) fn parse_key_name(name: &str) -> Option<KeyCode> {
 /// `super`/`meta`/`win`/`cmd`, or QMK's `KC_LCTL`/`KC_LSFT`/`KC_LALT`/`KC_LGUI`
 /// (either side). A QMK shifted keycode such as `KC_PLUS` is its base key plus
 /// Shift.
-pub(crate) fn parse_chord(text: &str) -> Result<Chord, String> {
+pub fn parse_chord(text: &str) -> Result<Chord, String> {
     let lower = text.trim().to_ascii_lowercase();
     let mut parts: Vec<&str> = lower.split('+').map(str::trim).collect();
     let key_part = parts.pop().filter(|p| !p.is_empty());
@@ -918,14 +918,14 @@ pub(crate) fn parse_chord(text: &str) -> Result<Chord, String> {
 /// A gamepad hotkey: every button of the chord held at once, on one pad (`pad1:select+start`) or on any pad (`pad:select+start`).
 /// Written in the same `[hotkeys]` lists as keyboard chords.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct PadChord {
+pub struct PadChord {
     /// Pad slot 1-4, or any pad.
-    pub(crate) slot: Option<u8>,
-    pub(crate) buttons: Vec<PadButton>,
+    pub slot: Option<u8>,
+    pub buttons: Vec<PadButton>,
 }
 
 impl PadChord {
-    pub(crate) fn to_text(&self) -> String {
+    pub fn to_text(&self) -> String {
         let buttons: Vec<&str> = self.buttons.iter().map(|b| b.name()).collect();
         match self.slot {
             Some(slot) => format!("pad{slot}:{}", buttons.join("+")),
@@ -936,7 +936,7 @@ impl PadChord {
 
 /// `Some` when `text` is a pad chord (`pad:`/`padN:` then buttons joined by `+`): `Ok` with the chord or `Err` naming what is
 /// wrong with it; `None` for a keyboard chord.
-pub(crate) fn parse_pad_chord(text: &str) -> Option<Result<PadChord, String>> {
+pub fn parse_pad_chord(text: &str) -> Option<Result<PadChord, String>> {
     let trimmed = text.trim();
     let lower = trimmed.to_ascii_lowercase();
     let rest = lower.strip_prefix("pad")?;
@@ -980,9 +980,9 @@ pub(crate) fn parse_pad_chord(text: &str) -> Option<Result<PadChord, String>> {
 }
 
 /// The resolved hotkey table for one machine.
-#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
+#[cfg_attr(feature = "bevy", derive(bevy::prelude::Resource))]
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Hotkeys {
+pub struct Hotkeys {
     bindings: Vec<(Action, Chord)>,
     /// Gamepad chords (`pad1:select+start`); they need no `modifier` key.
     pad_bindings: Vec<(Action, PadChord)>,
@@ -991,9 +991,9 @@ pub(crate) struct Hotkeys {
 }
 
 /// Mutable bookkeeping `Hotkeys::poll` needs between frames.
-#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
+#[cfg_attr(feature = "bevy", derive(bevy::prelude::Resource))]
 #[derive(Default, Debug)]
-pub(crate) struct HotkeyState {
+pub struct HotkeyState {
     /// Keys whose press fired a hotkey; their press AND release are hidden
     /// from the emulated machine so it never sees half a key stroke.
     swallowed: HashSet<KeyCode>,
@@ -1003,27 +1003,27 @@ pub(crate) struct HotkeyState {
 
 impl HotkeyState {
     /// True when `key`'s current press/release belongs to a hotkey.
-    pub(crate) fn is_swallowed(&self, key: KeyCode) -> bool {
+    pub fn is_swallowed(&self, key: KeyCode) -> bool {
         self.swallowed.contains(&key)
     }
 
     #[cfg(test)]
-    pub(crate) fn swallow(&mut self, key: KeyCode) {
+    pub fn swallow(&mut self, key: KeyCode) {
         self.swallowed.insert(key);
     }
 
     /// Hides every key currently down from the machine (and keeps hiding
     /// each until it is released). Used while a file dialog or its question
     /// is open, so nothing typed there reaches the emulated computer.
-    pub(crate) fn swallow_all(&mut self, keyboard: &ButtonInput<KeyCode>) {
+    pub fn swallow_all(&mut self, keyboard: &ButtonInput<KeyCode>) {
         self.swallowed.extend(keyboard.get_pressed().copied());
     }
 }
 
 /// Bookkeeping `Hotkeys::poll_pads` needs between frames.
-#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
+#[cfg_attr(feature = "bevy", derive(bevy::prelude::Resource))]
 #[derive(Default, Debug)]
-pub(crate) struct PadHotkeyState {
+pub struct PadHotkeyState {
     /// Pad chords that are held down now (index into the table) and the pad they are held on.
     active: HashMap<usize, u8>,
     /// Buttons of a chord that fired: hidden from the machine until released, like a swallowed key.
@@ -1032,7 +1032,7 @@ pub(crate) struct PadHotkeyState {
 
 impl PadHotkeyState {
     /// Clears the swallowed buttons from the pad states before they are routed to the machine.
-    pub(crate) fn mask(&self, pads: &mut [(u8, PadState)]) {
+    pub fn mask(&self, pads: &mut [(u8, PadState)]) {
         for (slot, state) in pads {
             for (swallowed_slot, button) in &self.swallowed {
                 if swallowed_slot == slot {
@@ -1045,16 +1045,16 @@ impl PadHotkeyState {
 
 /// What the pad hotkeys need between frames: the chord bookkeeping, and the triggers `pad_input` found, which it hands to
 /// `hotkey_input` (the system that owns everything an action needs) for its next run.
-#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
+#[cfg_attr(feature = "bevy", derive(bevy::prelude::Resource))]
 #[derive(Default, Debug)]
-pub(crate) struct PadTriggers {
-    pub(crate) state: PadHotkeyState,
-    pub(crate) triggers: Vec<Trigger>,
+pub struct PadTriggers {
+    pub state: PadHotkeyState,
+    pub triggers: Vec<Trigger>,
 }
 
 /// What a hotkey did this frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Trigger {
+pub enum Trigger {
     /// A one-shot action fired, or a hold action began.
     Pressed(Action),
     /// A hold action ended.
@@ -1065,7 +1065,7 @@ impl Hotkeys {
     /// Builds the table: built-in defaults, then `[hotkeys]`, then
     /// `[machines.<machine>.hotkeys]`, per binding. Errors name the config
     /// section and the valid choices.
-    pub(crate) fn resolve(config: &AppConfig, machine: &str) -> Result<Hotkeys, String> {
+    pub fn resolve(config: &AppConfig, machine: &str) -> Result<Hotkeys, String> {
         let mut table: HashMap<Action, Vec<String>> = ACTIONS
             .iter()
             .map(|info| {
@@ -1153,7 +1153,7 @@ impl Hotkeys {
     }
 
     /// Chords bound to `action` (for listings and tests).
-    pub(crate) fn chords_for(&self, action: Action) -> Vec<Chord> {
+    pub fn chords_for(&self, action: Action) -> Vec<Chord> {
         self.bindings
             .iter()
             .filter(|(a, _)| *a == action)
@@ -1162,7 +1162,7 @@ impl Hotkeys {
     }
 
     /// Gamepad chords bound to `action`.
-    pub(crate) fn pad_chords_for(&self, action: Action) -> Vec<PadChord> {
+    pub fn pad_chords_for(&self, action: Action) -> Vec<PadChord> {
         self.pad_bindings
             .iter()
             .filter(|(a, _)| *a == action)
@@ -1170,23 +1170,19 @@ impl Hotkeys {
             .collect()
     }
 
-    pub(crate) fn modifier(&self) -> Option<KeyCode> {
+    pub fn modifier(&self) -> Option<KeyCode> {
         self.modifier
     }
 
     /// Every bound chord with the action it triggers.
-    pub(crate) fn all_chords(&self) -> impl Iterator<Item = (Action, Chord)> + '_ {
+    pub fn all_chords(&self) -> impl Iterator<Item = (Action, Chord)> + '_ {
         self.bindings.iter().copied()
     }
 
     /// Compares the keyboard state to the table for one frame. Call once per
     /// frame, before the system that forwards keys to the machine, which
     /// must skip keys for which `state.is_swallowed` is true.
-    pub(crate) fn poll(
-        &self,
-        keyboard: &ButtonInput<KeyCode>,
-        state: &mut HotkeyState,
-    ) -> Vec<Trigger> {
+    pub fn poll(&self, keyboard: &ButtonInput<KeyCode>, state: &mut HotkeyState) -> Vec<Trigger> {
         // Forget swallowed keys once their release has been seen: a key that
         // is neither held nor released this frame is done.
         state
@@ -1225,11 +1221,7 @@ impl Hotkeys {
     /// Compares the connected pads (slot, buttons held) to the pad chords for one frame: a chord fires when its last button goes
     /// down (a hold action also reports its end) and its buttons are swallowed until released (`PadHotkeyState::mask`). The
     /// first button of a two-button chord reaches the machine a moment before the second one arrives, as a key would.
-    pub(crate) fn poll_pads(
-        &self,
-        pads: &[(u8, PadState)],
-        state: &mut PadHotkeyState,
-    ) -> Vec<Trigger> {
+    pub fn poll_pads(&self, pads: &[(u8, PadState)], state: &mut PadHotkeyState) -> Vec<Trigger> {
         state.swallowed.retain(|(slot, button)| {
             pads.iter()
                 .any(|(s, pad)| s == slot && pad.is_down(*button))
@@ -1264,7 +1256,7 @@ impl Hotkeys {
     }
 
     /// Plain-text table for `--list-hotkeys`.
-    pub(crate) fn describe(&self) -> String {
+    pub fn describe(&self) -> String {
         let width = crate::listing::text_width();
         let mut out = String::new();
         if let Some(key) = self.modifier {

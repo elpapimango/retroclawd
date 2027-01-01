@@ -1293,7 +1293,7 @@ sha1 = "3be9cd41b646fefa00d80f1c3433a06146e97c59"
 sha256 = "629b630f695d004b788aa23bcfa4acb84d405d4b22d136c7cf93571dd89ee4a1"
 crc32 = "aff78300"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Commodore/PET/vice/PET/basic-1.901439-09-05-02-06.bin"
 machines = ["commodore-pet"]
 size = 8192
 
@@ -1309,7 +1309,7 @@ sha1 = "f02f5fb492ba93dbbd390f24c10f7a832dec432a"
 sha256 = "86dc50795651de9f99c886ea61bd412f5372fa4940eec7b550a9fa2d2dfffc13"
 crc32 = "9e1c5cea"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Commodore/PET/vice/PET/edit-1-n.901439-03.bin"
 machines = ["commodore-pet"]
 size = 2048
 
@@ -1325,7 +1325,7 @@ sha1 = "32dc08828e88c74d6433156e64d402b564556308"
 sha256 = "397b8ca539372d6e731ebd426077976c00e714cd140dc00e66b6af7e0fc0b3de"
 crc32 = "f0186492"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Commodore/PET/vice/PET/kernal-1.901439-04-07.bin"
 machines = ["commodore-pet"]
 size = 4096
 
@@ -1341,7 +1341,7 @@ sha1 = "3e067cc621e4beafca2b90cb8f6dba975df2855b"
 sha256 = "697390d9cd7da9e77d71935b0bf71d1181f624e0be802cbfb472803861443340"
 crc32 = "54f32f45"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Commodore/PET/vice/PET/characters-1.901447-08.bin"
 machines = ["commodore-pet"]
 size = 2048
 
@@ -1357,7 +1357,7 @@ sha1 = "9322a9f0354b9049847d98d3a045fbec860a6264"
 sha256 = "5b426b5c50350e5d50c4308a81288bb34f310d7384bcc43c66a0e18716a4cdbe"
 crc32 = "cf35e68b"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Commodore/PET/vice/PET/basic-2.901465-01-02.bin"
 machines = ["commodore-pet"]
 size = 8192
 
@@ -1373,7 +1373,7 @@ sha1 = "5e5502ce32f5a7e387d65efe058916282041e54b"
 sha256 = "5338b1dffebd695f6110c9995e16f7536bb63a909c2a0062b4789de46904ade9"
 crc32 = "e459ab32"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Commodore/PET/vice/PET/edit-2-n.901447-24.bin"
 machines = ["commodore-pet"]
 size = 2048
 
@@ -1389,7 +1389,7 @@ sha1 = "38742bdf449f629bcba6276ef24d3daeb7da6e84"
 sha256 = "056d5e84a6e4f2b5b40a4109f49515c2496a4bf99139a9f59abe486ded5cd03d"
 crc32 = "f02238e2"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Commodore/PET/vice/PET/kernal-2.901465-03.bin"
 machines = ["commodore-pet"]
 size = 4096
 
@@ -1405,7 +1405,7 @@ sha1 = "0157a2d55b7ac4eaeb38475889ebeea52e2593db"
 sha256 = "da3374c21d6ea440cef5f338ce3f524e0a1e40dcb1ef64446c695f92c636f1fa"
 crc32 = "d8408674"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Commodore/PET/vice/PET/characters-2.901447-10.bin"
 machines = ["commodore-pet"]
 size = 2048
 
@@ -1421,7 +1421,7 @@ sha1 = "0157a2d55b7ac4eaeb38475889ebeea52e2593db"
 sha256 = "da3374c21d6ea440cef5f338ce3f524e0a1e40dcb1ef64446c695f92c636f1fa"
 crc32 = "d8408674"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Commodore/PET/vice/PET/characters-2.901447-10.bin"
 machines = ["commodore-pet"]
 size = 2048
 
@@ -1437,7 +1437,7 @@ sha1 = "0157a2d55b7ac4eaeb38475889ebeea52e2593db"
 sha256 = "da3374c21d6ea440cef5f338ce3f524e0a1e40dcb1ef64446c695f92c636f1fa"
 crc32 = "d8408674"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Commodore/PET/vice/PET/characters-2.901447-10.bin"
 machines = ["commodore-cbm-8032"]
 size = 2048
 
@@ -1453,7 +1453,7 @@ sha1 = "d70bec479e1e3a0d0908a4897066e9959bbc11c8"
 sha256 = "71bb94523f666fc10a2da1b15790620d07ef0ed9696a37922cbea28d8f468025"
 crc32 = "2a940f0a"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Commodore/PET/vice/PET/basic-4.901465-23-20-21.bin"
 machines = ["commodore-pet"]
 size = 12288
 
@@ -1469,7 +1469,7 @@ sha1 = "d70bec479e1e3a0d0908a4897066e9959bbc11c8"
 sha256 = "71bb94523f666fc10a2da1b15790620d07ef0ed9696a37922cbea28d8f468025"
 crc32 = "2a940f0a"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Commodore/PET/vice/PET/basic-4.901465-23-20-21.bin"
 machines = ["commodore-cbm-8032"]
 size = 12288
 
@@ -1517,7 +1517,7 @@ sha1 = "96a0fa56e0c937da92971d9c99d504e44e898806"
 sha256 = "7cf8678b748bda1ffedee69ea54888feb3f5ec66dca8143375cbdf8c3de4d573"
 crc32 = "cc5298a1"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Commodore/PET/vice/PET/kernal-4.901465-22.bin"
 machines = ["commodore-pet"]
 size = 4096
 
@@ -1533,7 +1533,7 @@ sha1 = "96a0fa56e0c937da92971d9c99d504e44e898806"
 sha256 = "7cf8678b748bda1ffedee69ea54888feb3f5ec66dca8143375cbdf8c3de4d573"
 crc32 = "cc5298a1"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Commodore/PET/vice/PET/kernal-4.901465-22.bin"
 machines = ["commodore-cbm-8032"]
 size = 4096
 
@@ -1572,7 +1572,7 @@ size = 196608
 [[file]]
 family = "atari"
 option = "rom_os"
-label = "AltirraOS 800 3.11 replacement (not original Atari firmware)"
+label = "AltirraOS 800 3.11, or an original Atari 400/800 OS"
 region = "any"
 role = "preferred"
 name = "altirraos_800.rom"
@@ -1587,8 +1587,56 @@ size = 10240
 
 [[file]]
 family = "atari"
+option = "rom_os"
+label = "AltirraOS 800 3.11, or an original Atari 400/800 OS"
+region = "any"
+role = "alternate"
+name = "ATARIOSA.ROM"
+md5 = "eb1f32f5d9f382db1bbfb8d7f9cb343a"
+sha1 = "6dd53356159a129ed12367beb3b24a771d41adb0"
+sha256 = "eac2e609e9d1f4bbb37081182604502d9d9bdf4112103fd7ab53b99d46a6c61c"
+crc32 = "72b3fed4"
+status = "accepted"
+retrobios = "bios/Atari/400-800/ATARIOSA.ROM"
+machines = ["atari-800"]
+size = 10240
+
+[[file]]
+family = "atari"
+option = "rom_os"
+label = "AltirraOS 800 3.11, or an original Atari 400/800 OS"
+region = "any"
+role = "alternate"
+name = "ROM_OS_B_NTSC"
+md5 = "4177f386a3bac989a981d3fe3388cb6c"
+sha1 = "db1031585968cfc6ec2ecda5c9a5a52f61444a3b"
+sha256 = "63973d5e86b1ae5b6fca5b119a7f7589e817e19acc3ca54e54462c9dfb619e73"
+crc32 = "0e86d61d"
+status = "accepted"
+retrobios = "bios/Atari/400-800/ROM_OS_B_NTSC"
+machines = ["atari-800"]
+size = 10240
+
+[[file]]
+family = "atari"
+option = "rom_os"
+label = "AltirraOS 800 3.11, or an original Atari 400/800 OS"
+region = "any"
+role = "alternate"
+name = "ROM_OS_A_NTSC"
+md5 = "a3c1585b5d19719f8acfa2b093bea75f"
+sha1 = "f821911f16ed613d72d4b255b3e68ab2d07041ac"
+sha256 = "8cde79281d2ea7aa872c41c8d8b46242a179d3e43c894ef440a1228e157f651c"
+crc32 = "c1b3bb02"
+status = "accepted"
+retrobios = "bios/Atari/400-800/ROM_OS_A_NTSC"
+machines = ["atari-800"]
+size = 10240
+
+[[file]]
+family = "atari"
 option = "rom_basic"
-label = "Altirra BASIC 1.59 replacement (not original Atari BASIC)"
+label = "Altirra BASIC 1.59, or an original Atari BASIC"
 region = "any"
 role = "preferred"
 name = "altirra_basic.rom"
@@ -1603,8 +1651,56 @@ size = 8192
 
 [[file]]
 family = "atari"
+option = "rom_basic"
+label = "Altirra BASIC 1.59, or an original Atari BASIC"
+region = "any"
+role = "alternate"
+name = "ATARIBAS.ROM"
+md5 = "0bac0c6a50104045d902df4503a4c30b"
+sha1 = "3693c9cb9bf3b41bae1150f7a8264992468fc8c0"
+sha256 = "4988cb41121921f997ab17a59dd1909fece9273699eba0c6fbaafae104aa27b0"
+crc32 = "7d684184"
+status = "accepted"
+retrobios = "bios/Atari/400-800/ATARIBAS.ROM"
+machines = ["atari-800", "atari-800xl", "atari-65xe", "atari-130xe"]
+size = 8192
+
+[[file]]
+family = "atari"
+option = "rom_basic"
+label = "Altirra BASIC 1.59, or an original Atari BASIC"
+region = "any"
+role = "alternate"
+name = "ROM_BASIC_B"
+md5 = "04ea6a4e386601445ca5bfc8e37fb620"
+sha1 = "7ad88dd99ff4a6ee66f6d162074db6f8bef7a9b6"
+sha256 = "43de6502b77d3e7058fce6f4ed261cafbec37926b797bb1ae24470d39c998ea9"
+crc32 = "f0202fb3"
+status = "accepted"
+retrobios = "bios/Atari/400-800/ROM_BASIC_B"
+machines = ["atari-800", "atari-800xl", "atari-65xe", "atari-130xe"]
+size = 8192
+
+[[file]]
+family = "atari"
+option = "rom_basic"
+label = "Altirra BASIC 1.59, or an original Atari BASIC"
+region = "any"
+role = "alternate"
+name = "ROM_BASIC_A"
+md5 = "a4dc52536d526ecc51ea857b9fa2b90f"
+sha1 = "70cdf57469a208528f78a14275837352e90e20f1"
+sha256 = "0ace07d4ed099d700d63b3220a7f6bcfc5e2627975b2b0bb3157796bb12852da"
+crc32 = "4bec4de2"
+status = "accepted"
+retrobios = "bios/Atari/400-800/ROM_BASIC_A"
+machines = ["atari-800", "atari-800xl", "atari-65xe", "atari-130xe"]
+size = 8192
+
+[[file]]
+family = "atari"
 option = "rom_os"
-label = "AltirraOS XL/XE 3.11 replacement (not original Atari firmware)"
+label = "AltirraOS XL/XE 3.11, or an original Atari XL/XE OS"
 region = "any"
 role = "preferred"
 name = "altirraos_xl.rom"
@@ -1614,6 +1710,54 @@ sha256 = "9de5a313fe3946f04fe236a8d3ceacb471fbed4ec5fc5db009732e1169946ccf"
 crc32 = "5890ae8e"
 status = "tested"
 retrobios = ""
+machines = ["atari-800xl", "atari-65xe", "atari-130xe"]
+size = 16384
+
+[[file]]
+family = "atari"
+option = "rom_os"
+label = "AltirraOS XL/XE 3.11, or an original Atari XL/XE OS"
+region = "any"
+role = "alternate"
+name = "ATARIXL.ROM"
+md5 = "06daac977823773a3eea3422fd26a703"
+sha1 = "ae4f523ba08b6fd59f3cae515a2b2410bbd98f55"
+sha256 = "a77050b2d81db2d11eaa3dbafd8ec2531b478abcc3bcc4b0d846b634e885edb1"
+crc32 = "1f9cd270"
+status = "accepted"
+retrobios = "bios/Atari/400-800/ATARIXL.ROM"
+machines = ["atari-800xl", "atari-65xe", "atari-130xe"]
+size = 16384
+
+[[file]]
+family = "atari"
+option = "rom_os"
+label = "AltirraOS XL/XE 3.11, or an original Atari XL/XE OS"
+region = "any"
+role = "alternate"
+name = "ROM_OS_BB01R3"
+md5 = "54e704558a6aedfc45cebf8f8ac9c312"
+sha1 = "f03b9b93000ee84abb9cf8d6367241006f172182"
+sha256 = "942b8038a8b88f4914bd624ce107835058ddaa7c85ce9d431c667e5813ff4ffb"
+crc32 = "29f133f7"
+status = "accepted"
+retrobios = "bios/Atari/400-800/ROM_OS_BB01R3"
+machines = ["atari-800xl", "atari-65xe", "atari-130xe"]
+size = 16384
+
+[[file]]
+family = "atari"
+option = "rom_os"
+label = "AltirraOS XL/XE 3.11, or an original Atari XL/XE OS"
+region = "any"
+role = "alternate"
+name = "ROM_OS_BB00R1"
+md5 = "9aea45e724d2588fbbeda658c7dc53ee"
+sha1 = "881d030656b40bbe48f15a696b28f22c0b752ab0"
+sha256 = "01fd400f0cb80eb786a219bc637ff7e99b0b227c1cee1c5e3c7bf2af7a994a11"
+crc32 = "643bcc98"
+status = "accepted"
+retrobios = "bios/Atari/400-800/ROM_OS_BB00R1"
 machines = ["atari-800xl", "atari-65xe", "atari-130xe"]
 size = 16384
 
@@ -2903,13 +3047,13 @@ option = "rom_boot"
 label = "Game Boy start-up ROM (dmg_boot.bin)"
 region = "boot=on"
 role = "preferred"
-name = "dmg_boot.bin"
+name = "GB_dmg.bin"
 md5 = "32fbbd84168d3482956eb3c5051637f5"
 sha1 = "4ed31ec6b0b175bb109c0eb5fd3d193da823339f"
 sha256 = "cf053eccb4ccafff9e67339d4e78e98dce7d1ed59be819d2a1ba2232c6fce1c7"
 crc32 = "59c8598e"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Nintendo/Game Boy/GB_dmg.bin"
 machines = ["nintendo-game-boy"]
 size = 256
 
@@ -2919,13 +3063,13 @@ option = "rom_boot"
 label = "Game Boy Color start-up ROM (cgb_boot.bin)"
 region = "boot=on"
 role = "preferred"
-name = "cgb_boot.bin"
+name = "GBC_cgb.bin"
 md5 = "dbfce9db9deaa2567f6a84fde55f9680"
 sha1 = "1293d68bf9643bc4f36954c1e80e38f39864528d"
 sha256 = "b4f2e416a35eef52cba161b159c7c8523a92594facb924b3ede0d722867c50c7"
 crc32 = "41884e46"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Nintendo/Game Boy Color/GBC_cgb.bin"
 machines = ["nintendo-game-boy-color"]
 size = 2304
 
@@ -3031,13 +3175,13 @@ option = "rom_bios"
 label = "ColecoVision BIOS (coleco.rom)"
 region = "any"
 role = "preferred"
-name = "coleco.rom"
+name = "BIOS.col"
 md5 = "2c66f5911e5b42b8ebe113403548eee7"
 sha1 = "45bedc4cbdeac66c7df59e9e599195c778d86a92"
 sha256 = "990bf1956f10207d8781b619eb74f89b00d921c8d45c95c334c16c8cceca09ad"
 crc32 = "3aa93ef3"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Coleco/ColecoVision/BIOS.col"
 machines = ["colecovision"]
 size = 8192
 
@@ -3053,6 +3197,6 @@ sha1 = "409e82adac40f6bdd18eb6c84e8b2fbdc7fb5498"
 sha256 = "999564a371dd2fdf7fbe8d853e82a68d557c27b7d87417639b2fa17704b83f78"
 crc32 = "94ee12f3"
 status = "tested"
-retrobios = ""
+retrobios = "bios/Microsoft/MSX/MSX.ROM"
 machines = ["msx"]
 size = 32768

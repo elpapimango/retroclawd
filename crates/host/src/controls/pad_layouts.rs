@@ -7,7 +7,9 @@ use std::collections::{BTreeMap, HashMap};
 
 use serde::Deserialize;
 
-use super::hotkeys::{Chord, parse_chord};
+use adapter_api::MachineKeyInfo;
+
+use super::hotkeys::{BINDABLE_KEYS, Chord, key_display_name, parse_chord};
 use super::keys::KeyNames;
 use super::pads::{MAX_PADS, PadButton};
 
@@ -55,7 +57,7 @@ fn parse(text: &str) -> Result<Layouts, String> {
 
 /// The shipped layout of `machine`: its own entry, else the `"*"` one. Keys the machine does not have are left out of a
 /// binding (and a binding left with none is not made), so a layout can name more than a machine offers.
-pub(super) fn bindings(machine: &str, names: &KeyNames) -> HashMap<(u8, PadButton), Vec<String>> {
+pub fn bindings(machine: &str, names: &KeyNames) -> HashMap<(u8, PadButton), Vec<String>> {
     let layouts = parse(SHIPPED).expect("the shipped pad layouts are valid (tested)");
     let find = |wanted: &str| {
         layouts
@@ -93,7 +95,7 @@ pub(super) fn bindings(machine: &str, names: &KeyNames) -> HashMap<(u8, PadButto
 }
 
 /// The shipped key bindings of `machine`. A key it does not have (or does not report) gets none.
-pub(super) fn key_bindings(machine: &str, names: &KeyNames) -> HashMap<Chord, Vec<String>> {
+pub fn key_bindings(machine: &str, names: &KeyNames) -> HashMap<Chord, Vec<String>> {
     let layouts = parse(SHIPPED).expect("the shipped layouts are valid (tested)");
     layouts
         .keyboard
@@ -106,6 +108,26 @@ pub(super) fn key_bindings(machine: &str, names: &KeyNames) -> HashMap<Chord, Ve
             (chord, vec![key.clone()])
         })
         .collect()
+}
+
+/// The machine key a host key presses with no binding: the first one that answers to its name, as in the adapters.
+fn by_name<'a>(names: &'a KeyNames, host: &str) -> Option<&'a MachineKeyInfo> {
+    names.machine.iter().find(|info| info.matches(host))
+}
+
+/// Host key (as config text) -> machine key, for everything the keyboard does without configuration.
+pub fn keyboard(machine: &str, names: &KeyNames) -> BTreeMap<String, String> {
+    let mut map: BTreeMap<String, String> = BINDABLE_KEYS
+        .iter()
+        .filter_map(|&key| {
+            let info = by_name(names, &format!("{key:?}"))?;
+            Some((key_display_name(key), info.name.clone()))
+        })
+        .collect();
+    for (chord, keys) in key_bindings(machine, names) {
+        map.insert(chord.to_text(), keys[0].clone());
+    }
+    map
 }
 
 #[cfg(test)]
@@ -272,12 +294,9 @@ mod tests {
         feature = "variant-home"
     ))
 ))]
-pub(super) mod machine_tests {
+pub(crate) mod machine_tests {
     use std::collections::BTreeSet;
 
-    use adapter_api::MachineKeyInfo;
-
-    use super::super::hotkeys::{BINDABLE_KEYS, key_display_name};
     use super::*;
 
     /// Controls no default reaches, and why that is right: (machine id prefix, key name prefix, reason).
@@ -328,7 +347,7 @@ pub(super) mod machine_tests {
         ("amstrad", "FDot", "second name of NumpadDecimal"),
     ];
 
-    pub(in super::super) fn machines() -> Vec<(String, KeyNames)> {
+    pub fn machines() -> Vec<(String, KeyNames)> {
         crate::adapter_bridge::startup_report()
             .unwrap()
             .profiles
@@ -341,26 +360,6 @@ pub(super) mod machine_tests {
                 (p.machine_id, names)
             })
             .collect()
-    }
-
-    /// The machine key a host key presses with no binding: the first one that answers to its name, as in the adapters.
-    fn by_name<'a>(names: &'a KeyNames, host: &str) -> Option<&'a MachineKeyInfo> {
-        names.machine.iter().find(|info| info.matches(host))
-    }
-
-    /// Host key (as config text) -> machine key, for everything the keyboard does without configuration.
-    pub(in super::super) fn keyboard(machine: &str, names: &KeyNames) -> BTreeMap<String, String> {
-        let mut map: BTreeMap<String, String> = BINDABLE_KEYS
-            .iter()
-            .filter_map(|&key| {
-                let info = by_name(names, &format!("{key:?}"))?;
-                Some((key_display_name(key), info.name.clone()))
-            })
-            .collect();
-        for (chord, keys) in key_bindings(machine, names) {
-            map.insert(chord.to_text(), keys[0].clone());
-        }
-        map
     }
 
     #[test]

@@ -1,0 +1,33 @@
+# Software Information
+display_name = "Multi (retroclawd)"
+authors = "elpapimango"
+supported_extensions = "20|2hd|32x|40|60|68k|7z|80|81|a0|a26|a52|a78|adf|adz|atr|bin|car|cas|cdt|chd|col|cpr|crt|csw|cue|d40|d64|d71|d80|d81|d88|dim|dsk|edsk|g64|gb|gbc|gen|gg|hdm|img|iso|lnx|lyx|m3u|md|mdr|mgt|msa|mx1|nes|nib|o|opd|opu|p|p00|p81|pce|prg|pzx|rom|rzx|sc|scl|sfc|sg|sgx|smc|smd|sms|sna|sp|st|stc|szx|t64|tap|tos|trd|ttp|tzx|voc|x64|xdf|xex|xfd|z80|zip"
+corename = "retroclawd"
+categories = "Emulator"
+license = "GPLv3+"
+permissions = ""
+display_version = "0.1.0"
+
+# Hardware Information
+manufacturer = "Various"
+systemname = "Home computers, consoles and arcade boards"
+systemid = "retroclawd"
+
+# Libretro Features
+database = "Amstrad - CPC|Amstrad - GX4000|Arcade (various)|Atari - 2600|Atari - 5200|Atari - 7800|Atari - 8-bit|Atari - Lynx|Atari - ST|Coleco - ColecoVision|Commodore - 64|Commodore - Amiga|Commodore - CD32|Commodore - PET|Commodore - VIC-20|Microsoft - MSX|NEC - PC Engine - TurboGrafx 16|NEC - PC Engine CD - TurboGrafx-CD|NEC - PC Engine SuperGrafx|Nintendo - Game Boy|Nintendo - Game Boy Color|Nintendo - Nintendo Entertainment System|Nintendo - Super Nintendo Entertainment System|SNK - Neo Geo|Sega - 32X|Sega - Game Gear|Sega - Master System - Mark III|Sega - Mega Drive - Genesis|Sega - Mega-CD - Sega CD|Sega - SG-1000|Sharp - X68000|Sinclair - ZX 81|Sinclair - ZX Spectrum|Sinclair - ZX Spectrum +3"
+supports_no_game = "true"
+savestate = "true"
+savestate_features = "deterministic"
+cheats = "false"
+input_descriptors = "true"
+memory_descriptors = "false"
+libretro_saves = "false"
+core_options = "true"
+core_options_version = "2.0"
+load_subsystem = "false"
+hw_render = "false"
+needs_fullpath = "true"
+disk_control = "true"
+is_experimental = "false"
+
+description = "Every machine of the retroclawd emulator in one core: home computers (Amiga, Amstrad CPC, Atari, Commodore, MSX, Sharp X68000, Sinclair), consoles (Atari, ColecoVision, NEC, Nintendo, Sega, SNK) and arcade boards. The machine is found from the file, or chosen in the core options, where a machine can also be started without a game. System ROMs are found in the system folder by their contents, whatever their names."

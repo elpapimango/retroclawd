@@ -116,16 +116,16 @@ One file per machine and option, the preferred and tested one. Variants and regi
 | amiga-cd32 | rom_kickstart | amiga-os-310-cd32.rom | 524288 | `3525be8887f79b5929e017b42380a79edfee542d` |
 | amiga-cd32 | rom_extended | amiga-ext-310-cd32.rom | 524288 | `5bef3d628ce59cc02a66e6e4ae0da48f60e78f7f` |
 | nintendo-snes | rom_dsp | SNES_dsp1b.rom | 8192 | `78b724811f5f18d8c67669d9390397eb1a47a5e2` |
-| nintendo-game-boy | rom_boot | dmg_boot.bin | 256 | `4ed31ec6b0b175bb109c0eb5fd3d193da823339f` |
-| nintendo-game-boy-color | rom_boot | cgb_boot.bin | 2304 | `1293d68bf9643bc4f36954c1e80e38f39864528d` |
+| nintendo-game-boy | rom_boot | GB_dmg.bin | 256 | `4ed31ec6b0b175bb109c0eb5fd3d193da823339f` |
+| nintendo-game-boy-color | rom_boot | GBC_cgb.bin | 2304 | `1293d68bf9643bc4f36954c1e80e38f39864528d` |
 | sharp-x68000 | rom_ipl | iplromxv.dat | 131072 | `e33cdcdb69cd257b0b211ef46e7a8b144637db57` |
 | sharp-x68000 | rom_ipl | iplrom.dat | 131072 | `0ed038ed2133b9f78c6e37256807424e0d927560` |
 | sharp-x68030 | rom_ipl | iplrom30.dat | 131072 | `239e9124568c862c31d9ec0605e32373ea74b86a` |
 | sharp-x68000, sharp-x68030 | rom_cg | cgrom.dat | 786432 | `8d72c5b4d63bb14c5dbdac495244d659aa1498b6` |
-| colecovision | rom_bios | coleco.rom | 8192 | `45bedc4cbdeac66c7df59e9e599195c778d86a92` |
+| colecovision | rom_bios | BIOS.col | 8192 | `45bedc4cbdeac66c7df59e9e599195c778d86a92` |
 | msx | rom_bios | MSX.ROM | 32768 | `409e82adac40f6bdd18eb6c84e8b2fbdc7fb5498` |
 
-Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are verified), ParaDOS (the CPC images carry AMSDOS), the Amiga.
+Not covered yet: ParaDOS (the CPC images carry AMSDOS), the Amiga.
 
 ## sinclair
 
@@ -221,22 +221,22 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | commodore-c64, commodore-c128 | rom_1541 | dos1570-315090-01.bin | true_drive=true, drive_type=1570 | preferred | 32768 | `5fc06dc82ff6840f183bd43a4d9b8a16956b2f56` | `948e042a17578446124f8982857e9a77d9de86fd5f8d939ba5785e62faef6870` | tested | Commodore/C128/vice/DRIVES/dos1570-315090-01.bin |
 | commodore-c64, commodore-c128 | rom_1541 | dos1571-310654-05.bin | true_drive=true, drive_type=1571 | preferred | 32768 | `f1be619c106641a685f6609e4d43d6fc9eac1e70` | `1fd73459b54a72a737609a879c283645acc37835de2c121633153db9fac81d45` | tested | Commodore/C128/vice/DRIVES/dos1571-310654-05.bin |
 | commodore-c64, commodore-c128 | rom_1541 | dos1581-318045-02.bin | true_drive=true, drive_type=1581 | preferred | 32768 | `01228eae6f066bd9b7b2b6a7fa3f667e41dad393` | `8f689277f36be357f5f105e6e606c35c42e73c581cdeec14b58f31850dfbcfcb` | tested | Commodore/C128/vice/DRIVES/dos1581-318045-02.bin |
-| commodore-pet | rom_basic | basic-1.901439-09-05-02-06.bin | model=2001 | preferred | 8192 | `3be9cd41b646fefa00d80f1c3433a06146e97c59` | `629b630f695d004b788aa23bcfa4acb84d405d4b22d136c7cf93571dd89ee4a1` | tested | - |
-| commodore-pet | rom_editor | edit-1-n.901439-03.bin | model=2001 | preferred | 2048 | `f02f5fb492ba93dbbd390f24c10f7a832dec432a` | `86dc50795651de9f99c886ea61bd412f5372fa4940eec7b550a9fa2d2dfffc13` | tested | - |
-| commodore-pet | rom_kernal | kernal-1.901439-04-07.bin | model=2001 | preferred | 4096 | `32dc08828e88c74d6433156e64d402b564556308` | `397b8ca539372d6e731ebd426077976c00e714cd140dc00e66b6af7e0fc0b3de` | tested | - |
-| commodore-pet | rom_characters | characters-1.901447-08.bin | model=2001 | preferred | 2048 | `3e067cc621e4beafca2b90cb8f6dba975df2855b` | `697390d9cd7da9e77d71935b0bf71d1181f624e0be802cbfb472803861443340` | tested | - |
-| commodore-pet | rom_basic | basic-2.901465-01-02.bin | model=3032 | preferred | 8192 | `9322a9f0354b9049847d98d3a045fbec860a6264` | `5b426b5c50350e5d50c4308a81288bb34f310d7384bcc43c66a0e18716a4cdbe` | tested | - |
-| commodore-pet | rom_editor | edit-2-n.901447-24.bin | model=3032 | preferred | 2048 | `5e5502ce32f5a7e387d65efe058916282041e54b` | `5338b1dffebd695f6110c9995e16f7536bb63a909c2a0062b4789de46904ade9` | tested | - |
-| commodore-pet | rom_kernal | kernal-2.901465-03.bin | model=3032 | preferred | 4096 | `38742bdf449f629bcba6276ef24d3daeb7da6e84` | `056d5e84a6e4f2b5b40a4109f49515c2496a4bf99139a9f59abe486ded5cd03d` | tested | - |
-| commodore-pet | rom_characters | characters-2.901447-10.bin | model=3032 | preferred | 2048 | `0157a2d55b7ac4eaeb38475889ebeea52e2593db` | `da3374c21d6ea440cef5f338ce3f524e0a1e40dcb1ef64446c695f92c636f1fa` | tested | - |
-| commodore-pet | rom_characters | characters-2.901447-10.bin | model=4032 | preferred | 2048 | `0157a2d55b7ac4eaeb38475889ebeea52e2593db` | `da3374c21d6ea440cef5f338ce3f524e0a1e40dcb1ef64446c695f92c636f1fa` | tested | - |
-| commodore-cbm-8032 | rom_characters | characters-2.901447-10.bin | any | preferred | 2048 | `0157a2d55b7ac4eaeb38475889ebeea52e2593db` | `da3374c21d6ea440cef5f338ce3f524e0a1e40dcb1ef64446c695f92c636f1fa` | tested | - |
-| commodore-pet | rom_basic | basic-4.901465-23-20-21.bin | model=4032 | preferred | 12288 | `d70bec479e1e3a0d0908a4897066e9959bbc11c8` | `71bb94523f666fc10a2da1b15790620d07ef0ed9696a37922cbea28d8f468025` | tested | - |
-| commodore-cbm-8032 | rom_basic | basic-4.901465-23-20-21.bin | any | preferred | 12288 | `d70bec479e1e3a0d0908a4897066e9959bbc11c8` | `71bb94523f666fc10a2da1b15790620d07ef0ed9696a37922cbea28d8f468025` | tested | - |
+| commodore-pet | rom_basic | basic-1.901439-09-05-02-06.bin | model=2001 | preferred | 8192 | `3be9cd41b646fefa00d80f1c3433a06146e97c59` | `629b630f695d004b788aa23bcfa4acb84d405d4b22d136c7cf93571dd89ee4a1` | tested | Commodore/PET/vice/PET/basic-1.901439-09-05-02-06.bin |
+| commodore-pet | rom_editor | edit-1-n.901439-03.bin | model=2001 | preferred | 2048 | `f02f5fb492ba93dbbd390f24c10f7a832dec432a` | `86dc50795651de9f99c886ea61bd412f5372fa4940eec7b550a9fa2d2dfffc13` | tested | Commodore/PET/vice/PET/edit-1-n.901439-03.bin |
+| commodore-pet | rom_kernal | kernal-1.901439-04-07.bin | model=2001 | preferred | 4096 | `32dc08828e88c74d6433156e64d402b564556308` | `397b8ca539372d6e731ebd426077976c00e714cd140dc00e66b6af7e0fc0b3de` | tested | Commodore/PET/vice/PET/kernal-1.901439-04-07.bin |
+| commodore-pet | rom_characters | characters-1.901447-08.bin | model=2001 | preferred | 2048 | `3e067cc621e4beafca2b90cb8f6dba975df2855b` | `697390d9cd7da9e77d71935b0bf71d1181f624e0be802cbfb472803861443340` | tested | Commodore/PET/vice/PET/characters-1.901447-08.bin |
+| commodore-pet | rom_basic | basic-2.901465-01-02.bin | model=3032 | preferred | 8192 | `9322a9f0354b9049847d98d3a045fbec860a6264` | `5b426b5c50350e5d50c4308a81288bb34f310d7384bcc43c66a0e18716a4cdbe` | tested | Commodore/PET/vice/PET/basic-2.901465-01-02.bin |
+| commodore-pet | rom_editor | edit-2-n.901447-24.bin | model=3032 | preferred | 2048 | `5e5502ce32f5a7e387d65efe058916282041e54b` | `5338b1dffebd695f6110c9995e16f7536bb63a909c2a0062b4789de46904ade9` | tested | Commodore/PET/vice/PET/edit-2-n.901447-24.bin |
+| commodore-pet | rom_kernal | kernal-2.901465-03.bin | model=3032 | preferred | 4096 | `38742bdf449f629bcba6276ef24d3daeb7da6e84` | `056d5e84a6e4f2b5b40a4109f49515c2496a4bf99139a9f59abe486ded5cd03d` | tested | Commodore/PET/vice/PET/kernal-2.901465-03.bin |
+| commodore-pet | rom_characters | characters-2.901447-10.bin | model=3032 | preferred | 2048 | `0157a2d55b7ac4eaeb38475889ebeea52e2593db` | `da3374c21d6ea440cef5f338ce3f524e0a1e40dcb1ef64446c695f92c636f1fa` | tested | Commodore/PET/vice/PET/characters-2.901447-10.bin |
+| commodore-pet | rom_characters | characters-2.901447-10.bin | model=4032 | preferred | 2048 | `0157a2d55b7ac4eaeb38475889ebeea52e2593db` | `da3374c21d6ea440cef5f338ce3f524e0a1e40dcb1ef64446c695f92c636f1fa` | tested | Commodore/PET/vice/PET/characters-2.901447-10.bin |
+| commodore-cbm-8032 | rom_characters | characters-2.901447-10.bin | any | preferred | 2048 | `0157a2d55b7ac4eaeb38475889ebeea52e2593db` | `da3374c21d6ea440cef5f338ce3f524e0a1e40dcb1ef64446c695f92c636f1fa` | tested | Commodore/PET/vice/PET/characters-2.901447-10.bin |
+| commodore-pet | rom_basic | basic-4.901465-23-20-21.bin | model=4032 | preferred | 12288 | `d70bec479e1e3a0d0908a4897066e9959bbc11c8` | `71bb94523f666fc10a2da1b15790620d07ef0ed9696a37922cbea28d8f468025` | tested | Commodore/PET/vice/PET/basic-4.901465-23-20-21.bin |
+| commodore-cbm-8032 | rom_basic | basic-4.901465-23-20-21.bin | any | preferred | 12288 | `d70bec479e1e3a0d0908a4897066e9959bbc11c8` | `71bb94523f666fc10a2da1b15790620d07ef0ed9696a37922cbea28d8f468025` | tested | Commodore/PET/vice/PET/basic-4.901465-23-20-21.bin |
 | commodore-pet | rom_editor | edit-4-40-n-60Hz.901499-01.bin | model=4032 | preferred | 2048 | `8cbf086c1ce4dfb2a2fe24c47476dfb878493dee` | `15e4c2759d2b7cbeb3c228358e188e084c862979df7cbdfbff3e447d257e1945` | tested | - |
 | commodore-cbm-8032 | rom_editor | edit-4-80-b-60Hz.901474-03.bin | any | preferred | 2048 | `c605fa343fd77c73cbe1e0e9567e2f014f6e7e30` | `a7fb224049e12387349d7b1873a0cb421cbe3097838eccc414de5ffe39aef2a4` | tested | - |
-| commodore-pet | rom_kernal | kernal-4.901465-22.bin | model=4032 | preferred | 4096 | `96a0fa56e0c937da92971d9c99d504e44e898806` | `7cf8678b748bda1ffedee69ea54888feb3f5ec66dca8143375cbdf8c3de4d573` | tested | - |
-| commodore-cbm-8032 | rom_kernal | kernal-4.901465-22.bin | any | preferred | 4096 | `96a0fa56e0c937da92971d9c99d504e44e898806` | `7cf8678b748bda1ffedee69ea54888feb3f5ec66dca8143375cbdf8c3de4d573` | tested | - |
+| commodore-pet | rom_kernal | kernal-4.901465-22.bin | model=4032 | preferred | 4096 | `96a0fa56e0c937da92971d9c99d504e44e898806` | `7cf8678b748bda1ffedee69ea54888feb3f5ec66dca8143375cbdf8c3de4d573` | tested | Commodore/PET/vice/PET/kernal-4.901465-22.bin |
+| commodore-cbm-8032 | rom_kernal | kernal-4.901465-22.bin | any | preferred | 4096 | `96a0fa56e0c937da92971d9c99d504e44e898806` | `7cf8678b748bda1ffedee69ea54888feb3f5ec66dca8143375cbdf8c3de4d573` | tested | Commodore/PET/vice/PET/kernal-4.901465-22.bin |
 
 ## atari
 
@@ -245,8 +245,17 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | atari-st, atari-mega-st | rom | 904ea9dc09ff8286f6e0272c12255dfe85beb17a.bin | region=pal | preferred | 196608 | `904ea9dc09ff8286f6e0272c12255dfe85beb17a` | `2d6f3f6f304c9ba340aff8d47ba72b274ae29b8fbe6214138846dada97edf0f3` | tested | - |
 | atari-st, atari-mega-st | rom | etos192us.img | region=ntsc | preferred | 196608 | `c03ae6379c88b31303dd6ebe63087054f716cba0` | `8fbbf8b44fc3e34281eaf8cda5265510e9af9ccda0e3e409111648060d244cfc` | tested | - |
 | atari-800 | rom_os | altirraos_800.rom | any | preferred | 10240 | `24b16053b5a11ed2f35f208c9a061d973b8be3e7` | `1bbb1d3f72017654725fc71ad6aa8ffd786637541fd49ddda3c32f7ada73db18` | tested | - |
+| atari-800 | rom_os | ATARIOSA.ROM | any | alternate | 10240 | `6dd53356159a129ed12367beb3b24a771d41adb0` | `eac2e609e9d1f4bbb37081182604502d9d9bdf4112103fd7ab53b99d46a6c61c` | accepted | Atari/400-800/ATARIOSA.ROM |
+| atari-800 | rom_os | ROM_OS_B_NTSC | any | alternate | 10240 | `db1031585968cfc6ec2ecda5c9a5a52f61444a3b` | `63973d5e86b1ae5b6fca5b119a7f7589e817e19acc3ca54e54462c9dfb619e73` | accepted | Atari/400-800/ROM_OS_B_NTSC |
+| atari-800 | rom_os | ROM_OS_A_NTSC | any | alternate | 10240 | `f821911f16ed613d72d4b255b3e68ab2d07041ac` | `8cde79281d2ea7aa872c41c8d8b46242a179d3e43c894ef440a1228e157f651c` | accepted | Atari/400-800/ROM_OS_A_NTSC |
 | atari-800, atari-800xl, atari-65xe, atari-130xe | rom_basic | altirra_basic.rom | any | preferred | 8192 | `95778af5688ec180baa9db364577d113bfc189ea` | `19fd64377895eb5d4414319855322dd3f860c21fdc1df9adc0e98ab72c540913` | tested | - |
+| atari-800, atari-800xl, atari-65xe, atari-130xe | rom_basic | ATARIBAS.ROM | any | alternate | 8192 | `3693c9cb9bf3b41bae1150f7a8264992468fc8c0` | `4988cb41121921f997ab17a59dd1909fece9273699eba0c6fbaafae104aa27b0` | accepted | Atari/400-800/ATARIBAS.ROM |
+| atari-800, atari-800xl, atari-65xe, atari-130xe | rom_basic | ROM_BASIC_B | any | alternate | 8192 | `7ad88dd99ff4a6ee66f6d162074db6f8bef7a9b6` | `43de6502b77d3e7058fce6f4ed261cafbec37926b797bb1ae24470d39c998ea9` | accepted | Atari/400-800/ROM_BASIC_B |
+| atari-800, atari-800xl, atari-65xe, atari-130xe | rom_basic | ROM_BASIC_A | any | alternate | 8192 | `70cdf57469a208528f78a14275837352e90e20f1` | `0ace07d4ed099d700d63b3220a7f6bcfc5e2627975b2b0bb3157796bb12852da` | accepted | Atari/400-800/ROM_BASIC_A |
 | atari-800xl, atari-65xe, atari-130xe | rom_os | altirraos_xl.rom | any | preferred | 16384 | `738b9590a29f424ad2c9d3f9cb1d170de79241f7` | `9de5a313fe3946f04fe236a8d3ceacb471fbed4ec5fc5db009732e1169946ccf` | tested | - |
+| atari-800xl, atari-65xe, atari-130xe | rom_os | ATARIXL.ROM | any | alternate | 16384 | `ae4f523ba08b6fd59f3cae515a2b2410bbd98f55` | `a77050b2d81db2d11eaa3dbafd8ec2531b478abcc3bcc4b0d846b634e885edb1` | accepted | Atari/400-800/ATARIXL.ROM |
+| atari-800xl, atari-65xe, atari-130xe | rom_os | ROM_OS_BB01R3 | any | alternate | 16384 | `f03b9b93000ee84abb9cf8d6367241006f172182` | `942b8038a8b88f4914bd624ce107835058ddaa7c85ce9d431c667e5813ff4ffb` | accepted | Atari/400-800/ROM_OS_BB01R3 |
+| atari-800xl, atari-65xe, atari-130xe | rom_os | ROM_OS_BB00R1 | any | alternate | 16384 | `881d030656b40bbe48f15a696b28f22c0b752ab0` | `01fd400f0cb80eb786a219bc637ff7e99b0b227c1cee1c5e3c7bf2af7a994a11` | accepted | Atari/400-800/ROM_OS_BB00R1 |
 | atari-ste | rom | b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72.bin | region=pal | preferred | 262144 | `b9dba5346cdd237fe4ba8d89d04bc4d82e4eec72` | `3bfdc561eb193a8f65aa772169aa2aca241015a2bad9388a2fea3326b1b0aeb0` | tested | - |
 | atari-ste | rom | 2e0a0160d14e5340913b330aa7fe817adcf62365.bin | region=ntsc | preferred | 262144 | `2e0a0160d14e5340913b330aa7fe817adcf62365` | `f1fe68360db345551231791edc6a7769e825edadf3632f59b10f3b2100ed75b3` | tested | - |
 | atari-5200 | rom_os | 5200.rom | any | preferred | 2048 | `6ad7a1e8c9fad486fbec9498cb48bf5bc3adc530` | `06b250f18983d058c0f156ce7ee88ae48b6eaf11e6f10f21dccf6ac7ffb6a6af` | tested | Atari/5200/5200.rom |
@@ -352,8 +361,8 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 |---|---|---|---|---|---|---|---|---|---|
 | nintendo-snes | rom_dsp | SNES_dsp1b.rom | any | preferred | 8192 | `78b724811f5f18d8c67669d9390397eb1a47a5e2` | `d789cb3c36b05c0b23b6c6f23be7aa37c6e78b6ee9ceac8d2d2aa9d8c4d35fa9` | tested | Nintendo/SNES/SNES_dsp1b.rom |
 | nintendo-snes | rom_dsp | SNES_dsp1.rom | any | alternate | 8192 | `188d471fefea71eb53f0ee7064697ff0971b1014` | `91e87d11e1c30d172556bed2211cce2efa94ba595f58c5d264809ef4d363a97b` | accepted | Nintendo/SNES/SNES_dsp1.rom |
-| nintendo-game-boy | rom_boot | dmg_boot.bin | boot=on | preferred | 256 | `4ed31ec6b0b175bb109c0eb5fd3d193da823339f` | `cf053eccb4ccafff9e67339d4e78e98dce7d1ed59be819d2a1ba2232c6fce1c7` | tested | - |
-| nintendo-game-boy-color | rom_boot | cgb_boot.bin | boot=on | preferred | 2304 | `1293d68bf9643bc4f36954c1e80e38f39864528d` | `b4f2e416a35eef52cba161b159c7c8523a92594facb924b3ede0d722867c50c7` | tested | - |
+| nintendo-game-boy | rom_boot | GB_dmg.bin | boot=on | preferred | 256 | `4ed31ec6b0b175bb109c0eb5fd3d193da823339f` | `cf053eccb4ccafff9e67339d4e78e98dce7d1ed59be819d2a1ba2232c6fce1c7` | tested | Nintendo/Game Boy/GB_dmg.bin |
+| nintendo-game-boy-color | rom_boot | GBC_cgb.bin | boot=on | preferred | 2304 | `1293d68bf9643bc4f36954c1e80e38f39864528d` | `b4f2e416a35eef52cba161b159c7c8523a92594facb924b3ede0d722867c50c7` | tested | Nintendo/Game Boy Color/GBC_cgb.bin |
 
 ## sharp
 
@@ -370,17 +379,17 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 
 | machines | option | file | region | role | size | SHA-1 | SHA-256 | status | RetroBIOS |
 |---|---|---|---|---|---|---|---|---|---|
-| colecovision | rom_bios | coleco.rom | any | preferred | 8192 | `45bedc4cbdeac66c7df59e9e599195c778d86a92` | `990bf1956f10207d8781b619eb74f89b00d921c8d45c95c334c16c8cceca09ad` | tested | - |
+| colecovision | rom_bios | BIOS.col | any | preferred | 8192 | `45bedc4cbdeac66c7df59e9e599195c778d86a92` | `990bf1956f10207d8781b619eb74f89b00d921c8d45c95c334c16c8cceca09ad` | tested | Coleco/ColecoVision/BIOS.col |
 
 ## msx
 
 | machines | option | file | region | role | size | SHA-1 | SHA-256 | status | RetroBIOS |
 |---|---|---|---|---|---|---|---|---|---|
-| msx | rom_bios | MSX.ROM | any | preferred | 32768 | `409e82adac40f6bdd18eb6c84e8b2fbdc7fb5498` | `999564a371dd2fdf7fbe8d853e82a68d557c27b7d87417639b2fa17704b83f78` | tested | - |
+| msx | rom_bios | MSX.ROM | any | preferred | 32768 | `409e82adac40f6bdd18eb6c84e8b2fbdc7fb5498` | `999564a371dd2fdf7fbe8d853e82a68d557c27b7d87417639b2fa17704b83f78` | tested | Microsoft/MSX/MSX.ROM |
 
 ## Not yet in RetroBIOS
 
-85 of the 172 distinct files are not in the [RetroBIOS](https://github.com/Abdess/retrobios) collection by hash: candidates to submit (`bios/Manufacturer/Console/filename`, see its CONTRIBUTING.md). EmuTOS and the Altirra OS/BASIC replacements are free software.
+71 of the 181 distinct files are not in the [RetroBIOS](https://github.com/Abdess/retrobios) collection by hash: candidates to submit (`bios/Manufacturer/Console/filename`, see its CONTRIBUTING.md). EmuTOS and the Altirra OS/BASIC replacements are free software.
 
 | file | machines | status | size | SHA-1 |
 |---|---|---|---|---|
@@ -412,18 +421,8 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | cpc6128.rom | amstrad-cpc6128, amstrad-cpc6128plus | tested | 49152 | `29dd0487dc5a96cd00966d074de8700ddd4ee18b` |
 | VC1541-C | commodore-vic20 | accepted | 16384 | `38a7a489c7bbc8661cf63476bf1eb07b38b1c704` |
 | C128 BASIC (318018-04 + 318019-04) | commodore-c128 | accepted | 32768 | `953dcdf5784a6b39ef84dd6fd968c7a03d8d6816` |
-| basic-1.901439-09-05-02-06.bin | commodore-pet | tested | 8192 | `3be9cd41b646fefa00d80f1c3433a06146e97c59` |
-| edit-1-n.901439-03.bin | commodore-pet | tested | 2048 | `f02f5fb492ba93dbbd390f24c10f7a832dec432a` |
-| kernal-1.901439-04-07.bin | commodore-pet | tested | 4096 | `32dc08828e88c74d6433156e64d402b564556308` |
-| characters-1.901447-08.bin | commodore-pet | tested | 2048 | `3e067cc621e4beafca2b90cb8f6dba975df2855b` |
-| basic-2.901465-01-02.bin | commodore-pet | tested | 8192 | `9322a9f0354b9049847d98d3a045fbec860a6264` |
-| edit-2-n.901447-24.bin | commodore-pet | tested | 2048 | `5e5502ce32f5a7e387d65efe058916282041e54b` |
-| kernal-2.901465-03.bin | commodore-pet | tested | 4096 | `38742bdf449f629bcba6276ef24d3daeb7da6e84` |
-| characters-2.901447-10.bin | commodore-pet | tested | 2048 | `0157a2d55b7ac4eaeb38475889ebeea52e2593db` |
-| basic-4.901465-23-20-21.bin | commodore-pet | tested | 12288 | `d70bec479e1e3a0d0908a4897066e9959bbc11c8` |
 | edit-4-40-n-60Hz.901499-01.bin | commodore-pet | tested | 2048 | `8cbf086c1ce4dfb2a2fe24c47476dfb878493dee` |
 | edit-4-80-b-60Hz.901474-03.bin | commodore-cbm-8032 | tested | 2048 | `c605fa343fd77c73cbe1e0e9567e2f014f6e7e30` |
-| kernal-4.901465-22.bin | commodore-pet | tested | 4096 | `96a0fa56e0c937da92971d9c99d504e44e898806` |
 | 904ea9dc09ff8286f6e0272c12255dfe85beb17a.bin | atari-st, atari-mega-st | tested | 196608 | `904ea9dc09ff8286f6e0272c12255dfe85beb17a` |
 | etos192us.img | atari-st, atari-mega-st | tested | 196608 | `c03ae6379c88b31303dd6ebe63087054f716cba0` |
 | altirraos_800.rom | atari-800 | tested | 10240 | `24b16053b5a11ed2f35f208c9a061d973b8be3e7` |
@@ -465,7 +464,3 @@ Not covered yet: original Atari 8-bit OS ROMs (only the Altirra replacements are
 | 0c3fab3442463b5b05d97e00427bd808e6572587.bin | atari-ste | tested | 262144 | `0c3fab3442463b5b05d97e00427bd808e6572587` |
 | e139d017daeb73c7f55b49c69c62b9a556d487da.bin | atari-ste | tested | 262144 | `e139d017daeb73c7f55b49c69c62b9a556d487da` |
 | 484d5622da0c1707951226a7440ba675e8137d5b.bin | atari-ste | tested | 262144 | `484d5622da0c1707951226a7440ba675e8137d5b` |
-| dmg_boot.bin | nintendo-game-boy | tested | 256 | `4ed31ec6b0b175bb109c0eb5fd3d193da823339f` |
-| cgb_boot.bin | nintendo-game-boy-color | tested | 2304 | `1293d68bf9643bc4f36954c1e80e38f39864528d` |
-| coleco.rom | colecovision | tested | 8192 | `45bedc4cbdeac66c7df59e9e599195c778d86a92` |
-| MSX.ROM | msx | tested | 32768 | `409e82adac40f6bdd18eb6c84e8b2fbdc7fb5498` |

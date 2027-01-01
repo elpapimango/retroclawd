@@ -12,9 +12,9 @@ use adapter_api::{DebugValue, MachineOptionInfo, MachineOptionKind, MachineProfi
 
 use super::hotkeys::{ACTIONS, Chord, Hotkeys, parse_chord};
 use super::keys::{KeyBindings, KeyNames};
-use super::pad_layouts::{bindings, key_bindings, machine_tests::keyboard};
 use super::pads::{DEFAULT_DEADZONE, PadBindings, PadButton};
 use super::paste::DEFAULT_PASTE_DELAY_MS;
+use host::controls::pad_layouts::{bindings, key_bindings, keyboard};
 
 const EXAMPLE: &str = "../../retroclawd.example.toml";
 

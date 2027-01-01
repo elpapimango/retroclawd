@@ -6,8 +6,6 @@ license = "GPL-3.0-or-later"
 
 [dependencies]
 file-loader = { path = "../../crates/formats/file-loader" }
-# `--run` on a CPC disk reads the catalogue to find the file to run.
-dsk = { package = "rc-dsk", version = "0.1.1" }
 build-info = { path = "../../shared/crates/build-info" }
 clap = { version = "4", features = ["derive", "wrap_help", "string"] }
 png = "0.18"
@@ -48,7 +46,7 @@ wgpu = { version = "29", default-features = false, features = ["std", "parking_l
 default = ["all-machines", "frontend-wgpu"]
 # The front end, the part that draws the window and plays the sound. Exactly one is wanted: `frontend-bevy` (the original)
 # or `frontend-wgpu` (winit + wgpu, much smaller; build it with `--no-default-features --features all-machines,frontend-wgpu`).
-frontend-bevy = ["dep:bevy"]
+frontend-bevy = ["dep:bevy", "host/bevy"]
 frontend-wgpu = ["dep:wgpu", "dep:gilrs", "dep:pollster", "dep:font8x8"]
 all-machines = ["home", "console", "arcade"]
 # The machines, by kind. A family feature links that family's machines into the program.

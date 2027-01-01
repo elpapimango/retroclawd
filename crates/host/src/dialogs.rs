@@ -751,6 +751,7 @@ struct RfdUi {
     prompts: Sender<PromptRequest>,
 }
 
+#[cfg(feature = "dialogs")]
 fn dialog(title: &str, filters: &[Filter], dir: Option<&Path>) -> rfd::FileDialog {
     let mut dialog = rfd::FileDialog::new().set_title(title);
     for filter in filters {
@@ -764,7 +765,13 @@ fn dialog(title: &str, filters: &[Filter], dir: Option<&Path>) -> rfd::FileDialo
 
 impl Ui for RfdUi {
     fn pick_file(&self, title: &str, filters: &[Filter], dir: Option<&Path>) -> Option<PathBuf> {
-        dialog(title, filters, dir).pick_file()
+        #[cfg(feature = "dialogs")]
+        return dialog(title, filters, dir).pick_file();
+        #[cfg(not(feature = "dialogs"))]
+        {
+            let _ = (title, filters, dir);
+            None
+        }
     }
 
     fn save_file(
@@ -774,9 +781,15 @@ impl Ui for RfdUi {
         dir: Option<&Path>,
         file_name: &str,
     ) -> Option<PathBuf> {
-        dialog(title, filters, dir)
+        #[cfg(feature = "dialogs")]
+        return dialog(title, filters, dir)
             .set_file_name(file_name)
-            .save_file()
+            .save_file();
+        #[cfg(not(feature = "dialogs"))]
+        {
+            let _ = (title, filters, dir, file_name);
+            None
+        }
     }
 
     fn choose(&self, text: &str, options: &[PromptOption]) -> Option<usize> {

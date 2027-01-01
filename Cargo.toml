@@ -147,6 +147,7 @@ members = [
   "crates/formats/file-loader",
   "crates/formats/pok",
   "apps/retroclawd",
+  "apps/retroclawd-libretro",
   "crates/host",
 ]
 

@@ -9,18 +9,22 @@
 //! `%20`-style escapes are decoded). Without `#entry` the zip must hold exactly
 //! one file.
 
+#[cfg(feature = "network")]
 pub mod proxy;
 
 use std::fs;
 use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, Instant, SystemTime};
+#[cfg(feature = "network")]
+use std::time::Instant;
+use std::time::{Duration, SystemTime};
 
 /// Prefix of the folder created under the system temp directory.
 pub const TEMP_PREFIX: &str = "retroclawd-unzip-";
 
 /// Minimum time between two [`Progress::Downloading`] reports.
+#[cfg(feature = "network")]
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
 
 /// The most one zip entry may unpack to: more than a full CD image, far less than what a few MB of zip can be made to hold.
@@ -87,6 +91,7 @@ pub enum Progress {
 pub type ProgressFn = Arc<dyn Fn(&Progress) + Send + Sync>;
 
 pub struct FileLoader {
+    #[cfg(feature = "network")]
     client: reqwest::blocking::Client,
     root: Option<tempfile::TempDir>,
     extracted: u32,
@@ -95,11 +100,15 @@ pub struct FileLoader {
 
 impl FileLoader {
     pub fn new(config: LoaderConfig) -> Result<Self, String> {
+        #[cfg(not(feature = "network"))]
+        let _ = config;
+        #[cfg(feature = "network")]
         let client = proxy::apply(reqwest::blocking::Client::builder())?
             .danger_accept_invalid_certs(config.insecure_skip_tls_verify)
             .build()
             .map_err(|e| format!("failed to initialize HTTP loader: {e}"))?;
         Ok(Self {
+            #[cfg(feature = "network")]
             client,
             root: None,
             extracted: 0,
@@ -168,6 +177,12 @@ impl FileLoader {
         fs::read(source).map_err(|e| format!("failed to read {source}: {e}"))
     }
 
+    #[cfg(not(feature = "network"))]
+    fn load_remote(&self, source: &str) -> Result<Vec<u8>, String> {
+        Err(format!("{source}: this program does not download"))
+    }
+
+    #[cfg(feature = "network")]
     fn load_remote(&self, source: &str) -> Result<Vec<u8>, String> {
         let started = Instant::now();
         self.report(&Progress::Downloading {
@@ -485,6 +500,7 @@ pub fn is_archive(head: &[u8]) -> bool {
 }
 
 fn effective_name(source: &str) -> String {
+    #[cfg(feature = "network")]
     if let Ok(url) = reqwest::Url::parse(source)
         && let Some(last) = url
             .path_segments()
