@@ -576,6 +576,24 @@ fn nothing(extension: &str) -> String {
     format!("no machine of this core takes a .{extension} file")
 }
 
+/// Whether `file` is on a network share or a device, in any way Windows writes one, other than the share its playlist is on
+/// (which the player opened).
+fn leaves_computer(file: &Path, playlist: &Path) -> bool {
+    use std::path::{Component, Prefix};
+    let place = |path: &Path| match path.components().next() {
+        Some(Component::Prefix(p)) if !matches!(p.kind(), Prefix::Disk(_)) => Some(
+            p.as_os_str()
+                .to_string_lossy()
+                .replace('/', "\\")
+                .to_lowercase(),
+        ),
+        _ => None,
+    };
+    // the object manager's own names, which are no prefix to the standard library
+    let plain = file.to_string_lossy().replace('/', "\\");
+    plain.contains("\\??\\") || place(file).is_some_and(|p| place(playlist) != Some(p))
+}
+
 /// The files of an `.m3u`, or the file itself.
 pub fn playlist(source: &str) -> Result<Vec<String>, String> {
     if !host::playlist::is_playlist(source) {
@@ -596,7 +614,7 @@ pub fn playlist(source: &str) -> Result<Vec<String>, String> {
     for file in &files {
         let name = file.to_string_lossy();
         // opening one would send the player's Windows name and password hash to a server the playlist chose
-        if name.starts_with("\\\\") || name.starts_with("//") || name.contains("://") {
+        if leaves_computer(file, Path::new(source)) || name.contains("://") {
             return Err(format!("the playlist names a network path: {name}"));
         }
     }
@@ -698,8 +716,34 @@ mod tests {
         let files = playlist(&list.to_string_lossy()).unwrap();
         assert_eq!(files.len(), 2);
         assert!(files[0].ends_with("a.adf"), "{files:?}");
-        std::fs::write(&list, "\\\\server\\share\\a.adf\n").unwrap();
-        assert!(playlist(&list.to_string_lossy()).is_err());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn every_spelling_of_a_network_path_is_refused() {
+        let dir = std::env::temp_dir().join(format!("rc-lr-unc-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let list = dir.join("game.m3u");
+        for entry in [
+            r"\\server\share\a.adf",
+            "//server/share/a.adf",
+            r"/\server\share\a.adf",
+            r"\/server/share/a.adf",
+            r"\\?\UNC\server\share\a.adf",
+            r"\\.\UNC\server\share\a.adf",
+            r"\??\UNC\server\share\a.adf",
+            "ftp://server/a.adf",
+        ] {
+            std::fs::write(&list, format!("a.adf\n{entry}\n")).unwrap();
+            let files = playlist(&list.to_string_lossy());
+            assert!(files.is_err(), "{entry}: {files:?}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // a playlist on the player's own share names files there
+        let list = Path::new(r"\\nas\games\x.m3u");
+        assert!(!leaves_computer(Path::new(r"//NAS/games/a.adf"), list));
+        assert!(leaves_computer(Path::new(r"\\other\games\a.adf"), list));
     }
 }
