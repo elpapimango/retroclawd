@@ -202,7 +202,10 @@ struct Hardware {
 }
 
 /// The chips whose register writes can be logged, by position.
-pub const LOG_CHIPS: [&str; 4] = ["vic-i", "via1", "via2", "color"];
+pub const LOG_CHIPS: [&str; 6] = ["vic-i", "via1", "via2", "color", "drive-via1", "drive-via2"];
+#[cfg(feature = "debug")]
+/// The first of the drive's chips (`c1541::LOG_CHIPS`; a 1541 has two).
+const LOG_DRIVE: u8 = 4;
 
 struct VicBus {
     #[cfg(feature = "debug")]
@@ -243,6 +246,18 @@ impl Drive {
 }
 
 impl IecHost for VicBus {
+    #[cfg(feature = "debug")]
+    fn log_drive_write(&mut self, chip: u8, address: u16, value: u8) {
+        let (line, cycle) = (self.hardware.vic.raster(), self.hardware.vic.cycle());
+        self.write_log.push(
+            LOG_DRIVE + chip,
+            line,
+            Some(cycle.into()),
+            address.into(),
+            value.into(),
+        );
+    }
+
     fn iec_output(&self) -> (bool, bool, bool) {
         let h = &self.hardware;
         (
@@ -875,6 +890,10 @@ impl Vic20 {
         }
         self.bus.drive = Some(Drive::new(rom)?);
         Ok(())
+    }
+
+    pub fn drive(&self) -> Option<&DriveLink> {
+        self.bus.drive.as_ref().map(|drive| &drive.link)
     }
 
     pub fn load_disk(&mut self, bytes: &[u8]) -> Result<(), String> {

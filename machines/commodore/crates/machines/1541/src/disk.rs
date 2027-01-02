@@ -425,6 +425,23 @@ impl DiskMechanism {
         self.motor_on && !self.track_gcr.is_empty() && self.consecutive_ones >= SYNC_MIN_ONES
     }
 
+    /// Head, motor and bit position, for the debugger's dumps.
+    pub(crate) fn debug_fields(&self) -> Vec<(&'static str, u64)> {
+        vec![
+            ("track", self.track_number().into()),
+            ("half_track", self.half_track.into()),
+            ("side", self.side.into()),
+            ("motor", self.motor_on.into()),
+            ("density", self.density.into()),
+            ("cpu_mhz", self.cpu_mhz().into()),
+            ("sync", self.sync_detected().into()),
+            ("writing", self.write_mode.into()),
+            ("last_byte", self.last_assembled_byte.into()),
+            ("bit_position", self.bit_position as u64),
+            ("track_bytes", self.track_gcr.len() as u64),
+        ]
+    }
+
     pub(crate) fn last_assembled_byte(&self) -> u8 {
         self.last_assembled_byte
     }

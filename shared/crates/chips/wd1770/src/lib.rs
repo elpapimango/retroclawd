@@ -339,6 +339,18 @@ impl<F: Floppy> Wd1770<F> {
         }
     }
 
+    /// What the registers do not read back, for the debugger's dumps.
+    pub fn debug_fields(&self) -> Vec<(&'static str, u64)> {
+        vec![
+            ("command", self.st.cmd.into()),
+            ("command_pending", self.command_pending().into()),
+            ("intrq", self.intrq().into()),
+            ("drq", self.drq().into()),
+            ("crc", self.st.crc.into()),
+            ("steps_inward", self.st.direction.into()),
+        ]
+    }
+
     pub fn peek(&self, reg: u8) -> u8 {
         match reg & 3 {
             0 => self.st.status,

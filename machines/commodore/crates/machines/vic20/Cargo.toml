@@ -24,4 +24,4 @@ bincode = { version = "2", features = ["serde"] }
 sha1 = "0.10"
 
 [features]
-debug = ["dep:write-log"]
+debug = ["dep:write-log", "drive-link/debug"]

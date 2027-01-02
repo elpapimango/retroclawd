@@ -53,6 +53,9 @@ struct Bus1581 {
     iec_data_in: bool,
     /// CIA Port B bit 5 as driven: the fast serial direction.
     fast_serial_out: bool,
+    /// The register writes of the last instruction (`crate::LOG_CHIPS`).
+    #[cfg(feature = "debug")]
+    writes: Vec<crate::RegisterWrite>,
 }
 
 impl Bus1581 {
@@ -67,6 +70,8 @@ impl Bus1581 {
             iec_clock_in: true,
             iec_data_in: true,
             fast_serial_out: false,
+            #[cfg(feature = "debug")]
+            writes: Vec::new(),
         }
     }
 
@@ -146,6 +151,12 @@ impl Bus for Bus1581 {
     }
 
     fn write(&mut self, addr: u16, val: u8) {
+        #[cfg(feature = "debug")]
+        match addr {
+            0x4000..=0x5FFF => self.writes.push((2, addr, val)),
+            0x6000..=0x7FFF => self.writes.push((3, addr, val)),
+            _ => {}
+        }
         match addr {
             0x0000..=0x1FFF => self.ram[addr as usize] = val,
             0x4000..=0x5FFF => {
@@ -247,6 +258,24 @@ impl C1581 {
         self.bus.wd.floppy.mark_saved();
     }
 
+    /// The register writes of the last instruction.
+    #[cfg(feature = "debug")]
+    pub fn register_writes(&self) -> &[crate::RegisterWrite] {
+        &self.bus.writes
+    }
+
+    /// The drive's processor, chips and mechanism for the debugger's dumps.
+    pub fn chip_dumps(&self) -> Vec<crate::ChipDump> {
+        let bus = &self.bus;
+        let registers = |base: u16, count| (base..base + count).map(|a| bus.peek(a)).collect();
+        vec![
+            ("drive-cpu", self.cpu.registers(), Vec::new()),
+            ("drive-cia", bus.cia.debug_fields(), registers(0x4000, 16)),
+            ("drive-fdc", bus.wd.debug_fields(), registers(0x6000, 4)),
+            ("drive-disk", bus.wd.floppy.debug_fields(), Vec::new()),
+        ]
+    }
+
     /// The cylinder the head is on.
     pub fn current_cylinder(&self) -> u8 {
         self.bus.wd.floppy.cylinder()
@@ -267,6 +296,8 @@ impl Machine for C1581 {
     }
 
     fn step(&mut self) -> u32 {
+        #[cfg(feature = "debug")]
+        self.bus.writes.clear();
         let cycles = self.cpu.step(&mut self.bus);
         if self.bus.cia.tick(cycles as u8) {
             self.cpu.request_irq();

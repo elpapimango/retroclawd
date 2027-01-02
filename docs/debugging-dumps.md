@@ -121,8 +121,8 @@ when the writing instruction began, so writes of one instruction share it.
 | ZX Spectrum | `ula` `ay` `paging` `ulaplus` `fdc` | from the frame's start | T-state in the line |
 | ZX81 | `ula` | `-` | `-` |
 | CPC, CPC+, GX4000 | `crtc` `gate-array` `ppi` `psg` `paging` `fdc` `asic` | CRTC line of the frame | CRTC character |
-| C64, C128 | `vic` `sid` `cia1` `cia2` `color` (C64: `cartridge` `reu` `georam` `acia` `rrnet`; C128: `vdc` `mmu`) | VIC-II raster | cycle in the line |
-| VIC-20 | `vic-i` `via1` `via2` `color` | VIC raster | cycle in the line |
+| C64, C128 | `vic` `sid` `cia1` `cia2` `color` (C64: `cartridge` `reu` `georam` `acia` `rrnet`; C128: `vdc` `mmu`; with a true drive: `drive-via1` `drive-via2` `drive-cia` `drive-fdc`) | VIC-II raster | cycle in the line |
+| VIC-20 | `vic-i` `via1` `via2` `color`; with a true drive: `drive-via1` `drive-via2` | VIC raster | cycle in the line |
 | Atari 8-bit | `gtia` `pokey` `pia` `antic` `cartridge` | ANTIC line | machine cycle |
 | Atari 2600 | `tia` `riot` | line of the frame | TIA colour clock |
 | Atari 7800 | `maria` `tia` `riot` `pokey` | line of the frame | MARIA cycle |
@@ -162,6 +162,12 @@ GeoRAM's window, a cartridge's RAM or its flash. The write to `FF00` that starts
 switch banks on a read (Dinamic, System 3, Zaxxon) show it in the dump only. What a cartridge's fields mean depends on its type
 (`CartState` in `machines/commodore/crates/machines/c64/src/cartridge.rs`). The C128 has no expansions in this emulator.
 
+With `--true-drive` on a C64, C128 or VIC-20 the drive's own chips are there too: `drive-via1` and `drive-via2` (1541, 1570, 1571), `drive-cia` and
+`drive-fdc` (the WD1770; 1570, 1571, 1581). The dump adds `drive-cpu` (the registers of the drive's 6502) and `drive-disk` (head, motor and what is
+under the head), and the memory space `drive` is what the drive's processor sees: `--dump-memory drive@0:0x800` is a 1541's RAM. Addresses in the log
+are the drive's; the line and cycle are the computer's, when the drive's instruction had run. The drive runs after each instruction of the
+computer, so writes of the two within one instruction can be in either order. Without `--true-drive` there is no drive to show.
+
 A write made by a DMA channel is logged where it goes through the same path as the processor's (SNES, Amiga Copper); a
 Mega Drive or Atari ST DMA transfer is logged only as the register writes that started it.
 
@@ -171,4 +177,4 @@ than in `accurate`.
 ## Not covered
 
 Chips of add-ons are not dumped or logged: the Spectrum's disk and IDE
-interfaces (the +3's own disk controller is), disk drive processors.
+interfaces (the +3's own disk controller is).

@@ -17,3 +17,6 @@ bincode = { version = "2", features = ["serde"] }
 
 [dev-dependencies]
 c64 = { path = "../c64" }
+
+[features]
+debug = ["c1541/debug"]

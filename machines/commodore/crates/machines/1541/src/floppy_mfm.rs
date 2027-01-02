@@ -227,6 +227,19 @@ impl MfmFloppy {
         self.cylinder
     }
 
+    /// Head, motor and position, for the debugger's dumps.
+    pub(crate) fn debug_fields(&self) -> Vec<(&'static str, u64)> {
+        vec![
+            ("cylinder", self.cylinder.into()),
+            ("head", self.head.into()),
+            ("motor", self.motor.into()),
+            ("position", self.pos as u64),
+            ("disk_change", self.disk_change.into()),
+            ("disk_in", self.has_disk().into()),
+            ("disk_modified", self.modified().into()),
+        ]
+    }
+
     pub(crate) fn disk_bytes(&self) -> Option<Vec<u8>> {
         self.disk.as_ref().map(Image::to_bytes)
     }
