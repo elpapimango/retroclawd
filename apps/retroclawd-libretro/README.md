@@ -5,6 +5,12 @@ Every machine of `rcd` in one core for RetroArch and other libretro frontends. N
 `tools/build_all.sh` builds it with `rcd` and `rcdd`, for the same machines (`--only libretro` builds it alone). Copy
 `retroclawd_libretro.dll` (`.so`, `.dylib`) from `target/release/` to the frontend's `cores` folder and `retroclawd_libretro.info` to `info`.
 
+## Scanning arcade games
+
+RetroArch adds only the games a database names. Copy `retroclawd - Arcade Games.rdb` to RetroArch's `database/rdb` folder, then
+scan the folder of zips. The games go into a playlist of that name. It names the games of the `arcade` machine, not the Neo Geo.
+`machines/arcade/tools/make_rdb.py` writes it.
+
 ## Use
 
 - **Machine:** found from the file's type, then its contents, then the name of its folder. Where that picks wrong, set the core option

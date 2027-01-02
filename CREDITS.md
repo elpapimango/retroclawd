@@ -165,3 +165,9 @@ mutate live renderer state.
 
 - Reference emulator: Beetle PCE Fast 1.31.0.0, Mednafen's PC Engine core through its libretro build (https://github.com/libretro/beetle-pce-fast-libretro), used as a black box (pictures, RAM, audio, input). Its source was not read, except for the CD unit's disc change, `$1803-$1806` and the Arcade Card (facts D25, D26, A1-A4, 2026-12-31: `pcecd.c`, `pcecd_drive.c`, `arcade_card.c`, GPL-2.0-or-later), where it was read for facts; nothing was copied.
 - Hardware documentation: the HuC6280, HuC6270 and HuC6260 documentation as the author knew it (the community's PC Engine technical notes); each fact is a row of `machines/nec/docs/hardware-facts.md` and rows tagged `[H]` were recalled, not re-fetched, and need a source check (`machines/nec/docs/review-notes.md`).
+
+## Arcade database (`apps/retroclawd-libretro/retroclawd - Arcade Games.rdb`, 2027-01-02)
+
+Names and checksums only. The set contents come from `mame -listxml` (MAME 0.289); the whole-zip checksums, years and
+publishers from the FBNeo and MAME databases of **libretro-database** (<https://github.com/libretro/libretro-database>).
+The file format and the scanner's set fingerprint follow RetroArch's `libretro-db` and `task_database.c`.

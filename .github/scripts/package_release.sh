@@ -49,6 +49,7 @@ for b in "${BINS[@]}"; do cp "target/${PROFILE}/${b}${EXE}" "$STAGE/"; done
 
 case "$TARGET" in *windows*) DLL=dll ;; *apple*) DLL=dylib ;; *) DLL=so ;; esac
 cp "target/${PROFILE}/retroclawd_libretro.${DLL}" "target/${PROFILE}/retroclawd_libretro.info" "$STAGE/"
+cp "target/${PROFILE}/retroclawd - Arcade Games.rdb" "$STAGE/"
 
 # The staged executables must work on their own.
 ( cd "$STAGE" && "./rcd${EXE}" --list-adapters ) > "$STAGE/VERSION.txt"

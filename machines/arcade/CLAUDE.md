@@ -15,7 +15,8 @@ One machine id for every arcade board: `rcd arcade --rom <zip | romm:id> [--dips
 Use the `add-arcade-game` skill (`.claude/skills/add-arcade-game/SKILL.md`) to add a game or a board.
 
 **Adding a game on a known board:** regenerate the board's TOML with its name, `RC_UPDATE=1 cargo test -p arcade-set`, compare
-with MAME (`scenarios/capture_mame.py ... --compare target/release/rcd`), then add it to `games/status.toml`.
+with MAME (`scenarios/capture_mame.py ... --compare target/release/rcd`), add it to `games/status.toml`, then rerun `tools/make_rdb.py`
+(the libretro core's RetroArch database).
 
 **Adding a board:** a crate under `crates/boards`, its table in `arcade-set` (`TABLES`, `region_size`), and the adapter's
 board choice, an implementation of `Board` in the adapter's `boards.rs`, and a `rcbench arcade` arm.
