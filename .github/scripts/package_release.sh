@@ -1,45 +1,43 @@
 #!/usr/bin/env bash
 # Stages and archives a release for the current platform.
 #
-#   package_release.sh [--dev] [--no-variants]
+#   package_release.sh [--dev]
 #
 # Builds `rcd` (the player: every machine, no debugging code), `rcdd` (the same with the `debug` feature) and the
-# single-kind players `rcda` (arcade), `rcdc` (console) and `rcdh` (home computers), and lays them out as
+# libretro core, and lays them out as
 #
 #   retroclawd-<version>-<target>/
-#     rcd[.exe]  rcdd[.exe]  rcda[.exe]  rcdc[.exe]  rcdh[.exe]
+#     rcd[.exe]  rcdd[.exe]
+#     retroclawd_libretro.{dll,so,dylib}  retroclawd_libretro.info
+#     LICENSE  CREDITS.md  README.md  retroclawd.example.toml
 #     VERSION.txt     what `rcd --list-adapters` reports (the machines inside)
 #     SHA256SUMS
 #
-# then archives it as dist/retroclawd-<version>-<target>.{tar.gz,zip}. No machine libraries: the machines are
-# part of the executables. Verified on Linux only; the Windows and macOS branches follow the same shape but have
-# not been run.
+# then archives it as dist/retroclawd-<version>-<target>.{zip (Windows), tar.gz}. No machine libraries: the machines
+# are part of the executables. No ROMs or firmware. The single-kind programs (`tools/build_all.sh --variant`) are
+# subsets of `rcd` and are not shipped.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 PROFILE=release
 FLAGS=()
-VARIANTS=1
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dev) PROFILE=debug; FLAGS=(--dev); shift ;;
-    --no-variants) VARIANTS=0; shift ;;
-    *) echo "usage: $0 [--dev] [--no-variants]" >&2; exit 2 ;;
+    *) echo "usage: $0 [--dev]" >&2; exit 2 ;;
   esac
 done
 
 TARGET="$(rustc -vV | sed -n 's/^host: //p')"
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' apps/retroclawd/Cargo.toml | head -1)"
 case "$TARGET" in
-  *windows*) EXE=.exe; ARCHIVE=zip ;;
+  # the C runtime is linked in: a clean Windows has no VCRUNTIME140.dll
+  *windows*) EXE=.exe; ARCHIVE=zip; export RUSTFLAGS="${RUSTFLAGS:-} -C target-feature=+crt-static" ;;
   *)         EXE=;     ARCHIVE=tar ;;
 esac
 
 BINS=(rcd rcdd)
 tools/build_all.sh ${FLAGS[@]+"${FLAGS[@]}"}
-if [[ $VARIANTS -eq 1 ]]; then
-  for v in a c h; do tools/build_all.sh ${FLAGS[@]+"${FLAGS[@]}"} --variant "$v"; BINS+=("rcd$v"); done
-fi
 
 NAME="retroclawd-${VERSION}-${TARGET}"
 STAGE="dist/${NAME}"
@@ -49,6 +47,7 @@ for b in "${BINS[@]}"; do cp "target/${PROFILE}/${b}${EXE}" "$STAGE/"; done
 
 case "$TARGET" in *windows*) DLL=dll ;; *apple*) DLL=dylib ;; *) DLL=so ;; esac
 cp "target/${PROFILE}/retroclawd_libretro.${DLL}" "target/${PROFILE}/retroclawd_libretro.info" "$STAGE/"
+cp LICENSE CREDITS.md README.md retroclawd.example.toml "$STAGE/"
 
 # The staged executables must work on their own.
 ( cd "$STAGE" && "./rcd${EXE}" --list-adapters ) > "$STAGE/VERSION.txt"

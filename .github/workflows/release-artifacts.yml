@@ -1,11 +1,15 @@
 name: Release artifacts
 
-# Manual: builds `rcd` (play), `rcdd` (develop) and the single-kind `rcda`, `rcdc`, `rcdh` on each platform and uploads the archives made by
-# .github/scripts/package_release.sh. Each archive holds the five executables and nothing else: every machine
-# is linked into them. Only the Linux leg has been run by hand so far; check the Windows and macOS legs the
-# first time they are used.
+# Builds the archive of .github/scripts/package_release.sh (`rcd`, `rcdd`, the libretro core, licence and example
+# settings) on each platform. A `v*` tag publishes the three archives as a GitHub release; started by hand, they are
+# only uploaded as workflow artifacts.
 on:
+  push:
+    tags: ["v*"]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   package:
@@ -16,16 +20,38 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
+      # fail before the hour-long build if the tag and the program's version disagree
+      - if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' apps/retroclawd/Cargo.toml | head -1)"
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "tag $GITHUB_REF_NAME does not match version $version in apps/retroclawd/Cargo.toml" >&2
+            exit 1
+          fi
       - if: matrix.os == 'ubuntu-24.04'
         uses: ./.github/actions/setup-rust-linux
       - run: bash .github/scripts/package_release.sh
       - uses: actions/upload-artifact@v6
         with:
           name: retroclawd-${{ matrix.os }}
-          path: dist/*.tar.gz
-          if-no-files-found: ignore
-      - uses: actions/upload-artifact@v6
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
         with:
-          name: retroclawd-${{ matrix.os }}-zip
-          path: dist/*.zip
-          if-no-files-found: ignore
+          path: dist
+          merge-multiple: true
+      # the preinstalled CLI: no third-party action gets the write token
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/retroclawd-* --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
