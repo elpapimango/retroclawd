@@ -169,7 +169,6 @@ pub enum AutoRunKey {
 
 /// One-shot scripted keyboard sequence sent into the same input channel as
 /// real key presses.
-#[cfg_attr(feature = "bevy", derive(bevy::prelude::Resource))]
 pub struct AutoRunState {
     profile: AutoRunProfile,
     startup_delay: Timer,

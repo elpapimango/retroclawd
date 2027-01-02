@@ -145,7 +145,6 @@ pub(crate) fn plan(
 }
 
 /// The typing in progress, drained by `paste_typing`.
-#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
 pub(crate) struct PasteState {
     queue: VecDeque<(String, bool)>,
     /// Keys the paste has pressed and not yet released (released on cancel).
@@ -278,24 +277,6 @@ pub(crate) fn paste_typing_step(
     if state.queue.is_empty() {
         toast.push("Paste finished");
     }
-}
-
-/// The Bevy system around [`paste_typing_step`].
-#[cfg(feature = "frontend-bevy")]
-pub(crate) fn paste_typing(
-    time: bevy::prelude::Res<bevy::prelude::Time>,
-    keyboard: bevy::prelude::Res<super::bevy_input::HostKeyboard>,
-    mut state: bevy::prelude::ResMut<PasteState>,
-    input_tx: bevy::prelude::Res<super::input::InputTxRes>,
-    mut toast: bevy::prelude::ResMut<ToastRes>,
-) {
-    paste_typing_step(
-        time.delta(),
-        &keyboard.0,
-        &mut state,
-        &input_tx.0,
-        &mut toast,
-    );
 }
 
 /// The clipboard's text.
@@ -475,52 +456,69 @@ mod tests {
         paste_case_parses_its_two_words();
     }
 
-    #[cfg(feature = "frontend-bevy")]
-    mod system {
+    mod typing {
         use super::*;
-        use crate::gui::input::InputTxRes;
         use crate::gui::keys::{KeyBindings, Layout};
-        use bevy::prelude::{App, Time, Update};
-        use std::sync::mpsc::{Receiver, channel};
+        use std::sync::mpsc::{Receiver, Sender, channel};
 
         const DELAY_MS: u64 = 10;
 
-        fn setup() -> (App, Receiver<(String, bool)>, KeyRouter, InputTxRes) {
+        /// A paste in progress and what drives it: the host keyboard, and the toast it reports to.
+        struct Rig {
+            state: PasteState,
+            router: KeyRouter,
+            keyboard: host::input::ButtonInput<KeyCode>,
+            toast: ToastRes,
+            tx: Sender<(String, bool)>,
+        }
+
+        impl Rig {
+            /// One frame, `dt` after the last.
+            fn step(&mut self, dt: Duration) {
+                paste_typing_step(
+                    dt,
+                    &self.keyboard,
+                    &mut self.state,
+                    &self.tx,
+                    &mut self.toast,
+                );
+            }
+
+            fn tick(&mut self) {
+                self.step(Duration::from_millis(DELAY_MS));
+            }
+
+            fn start(&mut self, text: &str) -> String {
+                toggle(&mut self.state, &self.router, &self.tx, || {
+                    Ok(text.to_string())
+                })
+            }
+        }
+
+        fn setup() -> (Rig, Receiver<(String, bool)>) {
             let (tx, rx) = channel();
             let router =
                 KeyRouter::new(KeyBindings::default()).with_layout(Layout::Positional, symbols());
-            let mut app = App::new();
-            app.init_resource::<Time>()
-                .init_resource::<crate::gui::bevy_input::HostKeyboard>()
-                .insert_resource(InputTxRes(tx.clone()))
-                .insert_resource(ToastRes::new(Default::default()))
-                .insert_resource(PasteState::new(PasteCase::Exact, DELAY_MS))
-                .add_systems(Update, paste_typing);
-            (app, rx, router, InputTxRes(tx))
-        }
-
-        fn tick(app: &mut App) {
-            app.world_mut()
-                .resource_mut::<Time>()
-                .advance_by(Duration::from_millis(DELAY_MS));
-            app.update();
-        }
-
-        fn start(app: &mut App, router: &KeyRouter, tx: &InputTxRes, text: &str) -> String {
-            let mut state = app.world_mut().resource_mut::<PasteState>();
-            toggle(&mut state, router, &tx.0, || Ok(text.to_string()))
+            let rig = Rig {
+                state: PasteState::new(PasteCase::Exact, DELAY_MS),
+                router,
+                keyboard: Default::default(),
+                toast: ToastRes::new(Default::default()),
+                tx,
+            };
+            (rig, rx)
         }
 
         #[test]
-        fn the_system_sends_one_planned_event_per_delay_in_order() {
-            let (mut app, rx, router, tx) = setup();
-            let message = start(&mut app, &router, &tx, "Ab");
+        fn one_planned_event_is_sent_per_delay_in_order() {
+            let (mut rig, rx) = setup();
+            let message = rig.start("Ab");
             assert!(message.starts_with("Pasting 2 characters"), "{message}");
             // Nothing is sent before the first delay has passed.
-            app.update();
+            rig.step(Duration::ZERO);
             assert!(rx.try_recv().is_err());
             for _ in 0..12 {
-                tick(&mut app);
+                rig.tick();
             }
             let got: Vec<_> = rx.try_iter().collect();
             let expected = vec![
@@ -532,25 +530,21 @@ mod tests {
                 ev("KeyB", false),
             ];
             assert_eq!(got, expected);
-            assert!(!app.world().resource::<PasteState>().is_active());
+            assert!(!rig.state.is_active());
         }
 
         #[test]
         fn typing_waits_for_the_host_modifiers_to_come_up() {
-            let (mut app, rx, router, tx) = setup();
-            start(&mut app, &router, &tx, "1");
-            app.world_mut()
-                .resource_mut::<crate::gui::bevy_input::HostKeyboard>()
-                .press(KeyCode::ShiftLeft);
+            let (mut rig, rx) = setup();
+            rig.start("1");
+            rig.keyboard.press(KeyCode::ShiftLeft);
             for _ in 0..6 {
-                tick(&mut app);
+                rig.tick();
             }
             assert!(rx.try_recv().is_err(), "nothing typed while Shift is down");
-            app.world_mut()
-                .resource_mut::<crate::gui::bevy_input::HostKeyboard>()
-                .release(KeyCode::ShiftLeft);
+            rig.keyboard.release(KeyCode::ShiftLeft);
             for _ in 0..4 {
-                tick(&mut app);
+                rig.tick();
             }
             assert_eq!(
                 rx.try_iter().collect::<Vec<_>>(),
@@ -560,15 +554,15 @@ mod tests {
 
         #[test]
         fn pasting_again_cancels_and_releases_what_is_held() {
-            let (mut app, rx, router, tx) = setup();
-            start(&mut app, &router, &tx, "Ab");
-            tick(&mut app); // ShiftLeft down
-            tick(&mut app); // KeyA down
+            let (mut rig, rx) = setup();
+            rig.start("Ab");
+            rig.tick(); // ShiftLeft down
+            rig.tick(); // KeyA down
             assert_eq!(
                 rx.try_iter().collect::<Vec<_>>(),
                 vec![ev("ShiftLeft", true), ev("KeyA", true)]
             );
-            let message = start(&mut app, &router, &tx, "ignored");
+            let message = rig.start("ignored");
             assert_eq!(message, "Paste cancelled");
             // Held keys come back up, last pressed first, and nothing more follows.
             assert_eq!(
@@ -576,22 +570,23 @@ mod tests {
                 vec![ev("KeyA", false), ev("ShiftLeft", false)]
             );
             for _ in 0..8 {
-                tick(&mut app);
+                rig.tick();
             }
             assert!(rx.try_recv().is_err());
         }
 
         #[test]
         fn a_clipboard_error_or_empty_text_starts_nothing() {
-            let (mut app, _rx, router, tx) = setup();
-            let mut state = app.world_mut().resource_mut::<PasteState>();
-            let failed = toggle(&mut state, &router, &tx.0, || Err("no display".into()));
+            let (mut rig, _rx) = setup();
+            let failed = toggle(&mut rig.state, &rig.router, &rig.tx, || {
+                Err("no display".into())
+            });
             assert_eq!(failed, "Paste failed: no display");
-            let empty = toggle(&mut state, &router, &tx.0, || Ok(String::new()));
+            let empty = rig.start("");
             assert_eq!(empty, "Clipboard has no text");
-            let unmapped = toggle(&mut state, &router, &tx.0, || Ok("\u{4E2D}\u{6587}".into()));
+            let unmapped = rig.start("\u{4E2D}\u{6587}");
             assert!(unmapped.starts_with("Nothing to paste"), "{unmapped}");
-            assert!(!state.is_active());
+            assert!(!rig.state.is_active());
         }
     }
 }

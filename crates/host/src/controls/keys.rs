@@ -10,7 +10,7 @@
 //! names. A host key with no binding sends its own name (`KeyA`,
 //! `ArrowLeft`, ...), which is what every adapter understands natively.
 //!
-//! `KeyRouter` is the Bevy-free part: given the keyboard state once per
+//! `KeyRouter` is the pure part: given the keyboard state once per
 //! frame it returns the machine key events to send. It remembers what each key
 //! pressed (so a release always undoes that press, whatever modifiers are held
 //! by then), keeps a reference count per machine key (two host keys bound to
@@ -276,7 +276,6 @@ impl SymbolMap {
 /// The character each held host key typed when it went down, recorded from
 /// the keyboard events (`input::record_logical_keys`). Only keys that type a
 /// plain character are here (not Shift, F-keys, arrows, Enter, ...).
-#[cfg_attr(feature = "bevy", derive(bevy::prelude::Resource))]
 #[derive(Debug, Default)]
 pub struct LogicalKeys {
     typed: HashMap<KeyCode, char>,
@@ -559,7 +558,6 @@ impl Held {
     }
 }
 
-#[cfg_attr(feature = "bevy", derive(bevy::prelude::Resource))]
 #[derive(Debug)]
 pub struct KeyRouter {
     bindings: KeyBindings,

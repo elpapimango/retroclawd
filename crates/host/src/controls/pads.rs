@@ -22,7 +22,7 @@
 //! positive down (the pad's own Y is up-positive and is flipped here), both
 //! -32767..=32767; a trigger is 0 released to 32767 fully pulled.
 //!
-//! `PadRouter` is the Bevy-free part: given each pad's button state once per
+//! `PadRouter` is the pure part: given each pad's button state once per
 //! frame it returns which machine keys went up and down; `KeyRouter::apply`
 //! turns that into events so a key held from the keyboard and a pad at the same
 //! time is only released when both let go.
@@ -496,8 +496,7 @@ pub fn describe_buttons() -> String {
 /// Which connected pad is slot 1, 2, ...: the first pad seen takes slot 1, a
 /// pad plugged in later takes the lowest free slot, and unplugging one leaves
 /// the others where they are (so pad 2 does not silently become pad 1 in the
-/// middle of a game). `id` is any stable per-pad number (the Bevy entity).
-#[cfg_attr(feature = "bevy", derive(bevy::prelude::Resource))]
+/// middle of a game). `id` is any stable per-pad number (the gamepad library's id).
 #[derive(Debug, Default)]
 pub struct PadSlots {
     slots: Vec<Option<u64>>,
@@ -533,7 +532,6 @@ impl PadSlots {
     }
 }
 
-#[cfg_attr(feature = "bevy", derive(bevy::prelude::Resource))]
 #[derive(Debug)]
 pub struct PadRouter {
     bindings: PadBindings,

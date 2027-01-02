@@ -1,6 +1,6 @@
-//! The winit + wgpu front end: the same player as the Bevy one, without Bevy. It owns the window, the picture (`gfx`), the sound
+//! The winit + wgpu front end: the player's window. It owns the window, the picture (`gfx`), the sound
 //! (`sound`) and the gamepads (`pads`), turns the window's events into `host::input` types and runs the shared key, hotkey and
-//! pad routing (`gui::keys`, `gui::hotkeys`, `gui::pads`) once a frame, exactly as the Bevy systems do.
+//! pad routing (`gui::keys`, `gui::hotkeys`, `gui::pads`) once a frame.
 //!
 //! The debug overlay (`--show-overlay`, the `overlay` and `version` hotkeys) is drawn as a bitmap-font sprite, and `--run` types
 //! its start-up keys (`gui::autorun`).
@@ -42,7 +42,7 @@ use crate::dialogs::FileDialogs;
 use crate::emu_thread::{self, EmuCommand, FrameBuffer, MouseEvent};
 use gfx::{Gfx, Rect};
 
-/// Opens the window and runs the machine until the window closes. Same arguments as the Bevy front end's.
+/// Opens the window and runs the machine until the window closes.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn run_gui(
     machine: HostedMachine,
@@ -430,7 +430,7 @@ impl Player {
         }
     }
 
-    /// One frame of the player: what the Bevy front end does in its systems, in the same order.
+    /// One frame of the player: input, then the emu thread's messages, then the picture.
     fn frame(&mut self, event_loop: &ActiveEventLoop) {
         let now = Instant::now();
         let dt = now - self.last_frame;
@@ -867,7 +867,7 @@ impl ApplicationHandler for Player {
                     MouseScrollDelta::LineDelta(_, y) => y,
                     MouseScrollDelta::PixelDelta(p) => p.y as f32,
                 };
-                // one tick per wheel event, sign only (the same as the Bevy front end)
+                // one tick per wheel event, sign only
                 self.mouse_wheel += y.signum() as i32 * i32::from(y != 0.0);
             }
             WindowEvent::RedrawRequested => self.frame(event_loop),

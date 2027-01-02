@@ -54,6 +54,8 @@ struct PassParams {
 ```
 
 A shader declares only what it uses (the single-pass shaders declare the first four fields of `PassParams` and bindings 0-2).
-The vertex stage is Bevy's mesh2d one: `#import bevy_sprite::mesh2d_vertex_output::VertexOutput`, `mesh.uv`, `mesh.position`.
+A pass starts with `#import bevy_sprite::mesh2d_vertex_output::VertexOutput` and reads `mesh.uv` and `mesh.position`. The line and
+`#{MATERIAL_BIND_GROUP}` are filled in by the program (`apps/retroclawd/src/gui/wgpu_front/gfx.rs`) before the shader is compiled;
+the names are kept from the Bevy front end the shaders were first written for, so existing shader files keep working.
 
 crt-royale and mame_hlsl are not bundled: they would have to be ported pass by pass to this format.

@@ -1934,12 +1934,10 @@ pub(crate) struct AppSettings {
     /// Display VSync off (`--no-vsync` or `vsync = false`).
     pub(crate) no_vsync: bool,
     /// The machine has a mouse plugged in, so a click in the window captures the host's ([`uses_mouse`]).
-    #[cfg_attr(not(feature = "frontend-wgpu"), allow(dead_code))]
     pub(crate) mouse_capture: bool,
     /// `--run` on a CPC disk: the file its catalogue says to run (`RUN"NAME`), when it has one.
     pub(crate) auto_run_file: Option<String>,
     /// `--present-mode`.
-    #[cfg_attr(not(feature = "frontend-wgpu"), allow(dead_code))]
     pub(crate) present_mode: gui::present::PresentChoice,
     /// Render/update rate cap (`--max-fps`, else `max_fps`, else a 60 FPS
     /// preset when VSync is off).

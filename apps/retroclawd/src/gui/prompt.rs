@@ -17,7 +17,6 @@ use host::input::KeyCode;
 use super::toast::ToastRes;
 use crate::dialogs::PromptRequest;
 
-#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
 pub(crate) struct PromptRes {
     requests: Mutex<Receiver<PromptRequest>>,
     active: Option<PromptRequest>,
@@ -108,15 +107,6 @@ impl PromptRes {
             toast.set_sticky(None);
         }
     }
-}
-
-#[cfg(feature = "frontend-bevy")]
-pub(crate) fn prompt_input(
-    keyboard: bevy::prelude::Res<super::bevy_input::HostKeyboard>,
-    mut prompt: bevy::prelude::ResMut<PromptRes>,
-    mut toast: bevy::prelude::ResMut<ToastRes>,
-) {
-    prompt.update(&keyboard.0, &mut toast);
 }
 
 #[cfg(test)]

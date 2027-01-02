@@ -11,7 +11,7 @@
 > pull requests or issues on this repo.
 
 A multi-machine retro-computer and console emulator written in Rust. One program, every machine inside it: the
-application draws the picture in a Bevy window, plays the sound, handles keyboards, gamepads, hotkeys, media and the
+application draws the picture in a window (winit and wgpu), plays the sound, handles keyboards, gamepads, hotkeys, media and the
 debuggers, and carries all the machines linked in. There are no machine libraries and nothing else to install.
 
 Two executables come out of the build:
@@ -106,7 +106,7 @@ The project used to be eight repositories (the app, `retroclawd-crates`, one per
 history in November 2026, and the machines are now linked into the executables.
 
 On Linux, building the GUI needs two system packages (`apt install
-libwayland-dev libudev-dev` on Debian/Ubuntu) for Bevy's windowing and
+libwayland-dev libudev-dev` on Debian/Ubuntu) for windowing and
 gamepad support -- Windows and macOS builds don't need anything extra.
 
 ## Tools
@@ -565,7 +565,7 @@ last keymap file that names one, else positional. Errors name the file.
 
 **Gamepads and joysticks**
 
-Connected gamepads (any pad the OS exposes, via Bevy's gilrs backend) drive
+Connected gamepads (any pad the OS exposes, through the gilrs library) drive
 the machine's joystick with no configuration: pad 1 is `Joy1*`, pad 2 is
 `Joy2*`, and so on up to pad 4 on a machine with that many ports. D-pad and
 left stick are the directions; the buttons are in "Ready-made layouts" below.
@@ -833,7 +833,7 @@ recording, and saving a snapshot as `.rzx` ends it. By default F1 is `InterfaceB
   bare tokens are positional shorthand for `output` then `level`, so
   `--debugger debug-log:.\output.log:debug` writes `output.log` at `debug`
   (a Windows drive prefix such as `C:\logs\out.log` stays one token). The
-  third-party engine stack (bevy/wgpu/naga/winit/audio) is held to
+  third-party engine stack (wgpu/naga/winit/gamepad/audio) is held to
   `engine_level` (default `warn`) so `level=debug` shows the emulator's own
   diagnostics instead of tens of thousands of shader-compiler lines; set
   `engine_level=debug` to see them. Like every debugger it attaches to
@@ -848,7 +848,7 @@ recording, and saving a snapshot as `.rzx` ends it. By default F1 is `InterfaceB
 
 **Diagnostics**
 - `--debugger debug-log:...` controls runtime diagnostics (keyboard events,
-  HALT transitions, audio/tape diagnostics, and Bevy INFO logs) without
+  HALT transitions, audio/tape diagnostics, and the other INFO logs) without
   enabling console output in normal runs
 - `--show-overlay` (alias `-so`) -- show a semi-transparent GUI debug
   overlay. Optional colon-delimited panel list, e.g. `--show-overlay

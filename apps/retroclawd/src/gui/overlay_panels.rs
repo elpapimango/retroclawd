@@ -60,7 +60,6 @@ impl OverlayPanels {
     /// hex-window read + `GetChipSnapshots` adapter round trip is enabled
     /// -- `cpu` alone (the default, bare `--show-overlay`) never needs
     /// either, so `emu_thread::tick`'s throttled fetch stays skipped.
-    #[cfg_attr(not(feature = "frontend-bevy"), allow(dead_code))]
     pub(crate) fn needs_overlay_data(self) -> bool {
         self.memory || self.disk || self.tape
     }

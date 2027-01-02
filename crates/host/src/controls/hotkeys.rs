@@ -5,10 +5,10 @@
 //! machine, per binding; `"none"` unbinds). See `TODO.md`'s "Input, hotkeys
 //! and file dialogs roadmap" for the design.
 //!
-//! This file is Bevy-input-aware but system-free: `Hotkeys::poll` is a pure
+//! This file draws and plays nothing: `Hotkeys::poll` is a pure
 //! function of the keyboard state, so chord matching, modifier handling and
-//! "swallowed key" bookkeeping are unit-tested directly. The Bevy system that
-//! calls it and applies the actions lives in `input.rs`.
+//! "swallowed key" bookkeeping are unit-tested directly. The front end
+//! calls it once a frame and applies the actions.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
@@ -448,7 +448,7 @@ impl Chord {
     }
 }
 
-/// Every `KeyCode` a hotkey or key binding may name. Not every Bevy key -- the named,
+/// Every `KeyCode` a hotkey or key binding may name. Not every `KeyCode` -- the named,
 /// physical keys people actually bind.
 pub(crate) const BINDABLE_KEYS: &[KeyCode] = &[
     KeyCode::KeyA,
@@ -980,7 +980,6 @@ pub fn parse_pad_chord(text: &str) -> Option<Result<PadChord, String>> {
 }
 
 /// The resolved hotkey table for one machine.
-#[cfg_attr(feature = "bevy", derive(bevy::prelude::Resource))]
 #[derive(Clone, Debug, Default)]
 pub struct Hotkeys {
     bindings: Vec<(Action, Chord)>,
@@ -991,7 +990,6 @@ pub struct Hotkeys {
 }
 
 /// Mutable bookkeeping `Hotkeys::poll` needs between frames.
-#[cfg_attr(feature = "bevy", derive(bevy::prelude::Resource))]
 #[derive(Default, Debug)]
 pub struct HotkeyState {
     /// Keys whose press fired a hotkey; their press AND release are hidden
@@ -1021,7 +1019,6 @@ impl HotkeyState {
 }
 
 /// Bookkeeping `Hotkeys::poll_pads` needs between frames.
-#[cfg_attr(feature = "bevy", derive(bevy::prelude::Resource))]
 #[derive(Default, Debug)]
 pub struct PadHotkeyState {
     /// Pad chords that are held down now (index into the table) and the pad they are held on.
@@ -1045,7 +1042,6 @@ impl PadHotkeyState {
 
 /// What the pad hotkeys need between frames: the chord bookkeeping, and the triggers `pad_input` found, which it hands to
 /// `hotkey_input` (the system that owns everything an action needs) for its next run.
-#[cfg_attr(feature = "bevy", derive(bevy::prelude::Resource))]
 #[derive(Default, Debug)]
 pub struct PadTriggers {
     pub state: PadHotkeyState,

@@ -1,6 +1,6 @@
 //! The part of a retroclawd player that does not depend on how the window is drawn.
 //!
-//! A front end (the Bevy one in `apps/retroclawd`, or any other) owns the window, the picture, the sound device and the
+//! A front end (the window in `apps/retroclawd`, or any other) owns the window, the picture, the sound device and the
 //! raw input events; it turns those into the types of this crate and asks it what the machine should do. Here live the
 //! emulation thread and its commands, the adapter bridge, firmware and RomM handling, file dialogs, scripted runs, video
 //! recording and (with the `debug` feature) the debuggers.

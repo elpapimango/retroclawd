@@ -3,7 +3,7 @@
 //! thread (`emu_thread::Messages`, for actions that run there) and the GUI's
 //! own hotkey system (`ToastRes::push`). `ToastQueue` is the pure part --
 //! which message is showing and for how long -- so it is unit-tested without
-//! Bevy.
+//! a window.
 
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -73,7 +73,6 @@ impl ToastQueue {
     }
 }
 
-#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
 pub(crate) struct ToastRes {
     queue: ToastQueue,
     emu_messages: Messages,
@@ -110,60 +109,6 @@ impl ToastRes {
         }
         let shown = self.queue.tick(dt).map(str::to_string);
         self.sticky.clone().or(shown)
-    }
-}
-
-#[cfg(feature = "frontend-bevy")]
-pub(crate) use bevy_toast::{setup_toast, update_toast};
-
-#[cfg(feature = "frontend-bevy")]
-mod bevy_toast {
-    use bevy::prelude::*;
-
-    use super::ToastRes;
-
-    #[derive(Component)]
-    pub(crate) struct ToastText;
-
-    pub(crate) fn setup_toast(mut commands: Commands) {
-        commands.spawn((
-            ToastText,
-            Visibility::Hidden,
-            Text::new(""),
-            TextFont {
-                font_size: FontSize::Px(16.0),
-                ..default()
-            },
-            TextColor(Color::srgba(1.0, 1.0, 1.0, 0.95)),
-            Node {
-                position_type: PositionType::Absolute,
-                bottom: Val::Px(10.0),
-                left: Val::Px(10.0),
-                padding: UiRect::axes(Val::Px(10.0), Val::Px(5.0)),
-                ..default()
-            },
-            BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.65)),
-        ));
-    }
-
-    pub(crate) fn update_toast(
-        time: Res<Time>,
-        mut toast: ResMut<ToastRes>,
-        mut text: Query<(&mut Text, &mut Visibility), With<ToastText>>,
-    ) {
-        let shown = toast.update(time.delta());
-        let Ok((mut text, mut visibility)) = text.single_mut() else {
-            return;
-        };
-        match shown {
-            Some(message) => {
-                if text.0 != message {
-                    text.0 = message;
-                }
-                *visibility = Visibility::Inherited;
-            }
-            None => *visibility = Visibility::Hidden,
-        }
     }
 }
 

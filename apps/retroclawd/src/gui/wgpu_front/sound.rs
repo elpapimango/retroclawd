@@ -1,5 +1,5 @@
 //! Plays the emu thread's audio queue on the default output device with cpal. The queue is read, resampled and mixed by
-//! `audio_core::EmulatorAudioDecoder` (the same reader the Bevy front end uses); this only hands its stereo frames to the device.
+//! `audio_core::EmulatorAudioDecoder`; this only hands its stereo frames to the device.
 
 use std::sync::Arc;
 

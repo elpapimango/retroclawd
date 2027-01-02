@@ -1,5 +1,4 @@
-//! What the debug overlay says and when it is shown: independent of the front end (Bevy draws it as UI text, the wgpu front end
-//! as a bitmap-font sprite).
+//! What the debug overlay says and when it is shown: the window draws it as a bitmap-font sprite.
 
 use super::overlay_panels::OverlayPanels;
 
@@ -7,7 +6,6 @@ use super::overlay_panels::OverlayPanels;
 /// `OverlayPanels`'s own doc comment. Always present: `--show-overlay` only
 /// decides the starting state, and the `overlay` hotkey flips `visible` at
 /// runtime (showing the `cpu` panel when the flag was never given).
-#[cfg_attr(feature = "frontend-bevy", derive(bevy::prelude::Resource))]
 #[derive(Clone)]
 pub(crate) struct OverlayStateRes {
     pub(crate) panels: OverlayPanels,
