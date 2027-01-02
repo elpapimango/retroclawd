@@ -1,7 +1,6 @@
 //! `debug-log`: routes the application's `tracing` diagnostics to stdout or a
 //! file. Selected with `--debugger debug-log:<output>:<level>`; the only thing in
-//! the application that installs a `tracing` subscriber (Bevy's `LogPlugin` is
-//! disabled).
+//! the application that installs a `tracing` subscriber.
 
 use std::fs::File;
 use std::io::Write;
@@ -147,15 +146,11 @@ fn configure_log_sink(spec: Option<String>) -> Result<String, String> {
 /// emulator's own diagnostics, so they are held to `engine_level` (default
 /// `warn`) regardless of `level`.
 const ENGINE_CRATE_PREFIXES: &[&str] = &[
-    "bevy",
     "wgpu",
     "naga",
     "winit",
-    "cosmic_text",
     "gilrs",
     "cpal",
-    "rodio",
-    "symphonia",
     "calloop",
     "ash",
     "gpu_alloc",
@@ -243,7 +238,7 @@ pub(super) fn describe() -> DebuggerInfo {
             DebuggerOptionInfo {
                 key: "engine_level".to_string(),
                 value_hint: "trace|debug|info|warn|error".to_string(),
-                description: "Maximum level for the third-party engine stack (bevy, wgpu, naga, winit, audio); default warn, so level=debug shows the emulator's own diagnostics instead of shader-compiler chatter. Never more verbose than level."
+                description: "Maximum level for the third-party engine stack (wgpu, naga, winit, gamepad, audio); default warn, so level=debug shows the emulator's own diagnostics instead of shader-compiler chatter. Never more verbose than level."
                     .to_string(),
             },
         ],
@@ -306,7 +301,7 @@ mod tests {
             Level::WARN
         ));
         assert!(!enabled(
-            "bevy_app::app",
+            "gilrs::ev",
             Level::INFO,
             Level::DEBUG,
             Level::WARN

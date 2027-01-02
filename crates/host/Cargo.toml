@@ -22,8 +22,6 @@ sha1 = "0.10"
 sha2 = "0.10"
 serde_json = "1"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls-native-roots"], optional = true }
-# Only so that the Bevy front end can keep the key and pad routers as its resources.
-bevy = { version = "0.19", default-features = false, optional = true }
 # `--run` on a CPC disk reads the catalogue to find the file to run.
 dsk = { package = "rc-dsk", version = "0.1.1" }
 zip = { version = "2", default-features = false, features = ["deflate"] }
@@ -70,7 +68,6 @@ default = ["network", "dialogs"]
 # Downloads (http sources, RomM, published firmware) and the native file dialogs; the libretro core has neither.
 network = ["dep:reqwest", "file-loader/network"]
 dialogs = ["dep:rfd"]
-bevy = ["dep:bevy"]
 all-machines = ["home", "console", "arcade"]
 # The machines, by kind. A family feature links that family's machines into the program.
 home = ["sinclair", "amstrad", "commodore", "atari", "amiga", "sharp", "msx"]
@@ -108,8 +105,6 @@ debug-ui = ["dep:tiny_http", "dep:pok"]
 debug-gdb = []
 debug-pipe = ["dep:interprocess", "dep:widestring", "dep:libc"]
 debug-log = ["dep:tracing-subscriber"]
-# Spans for a profiler (the app's `profiling` feature turns it on).
-profiling = []
 interprocess = ["dep:interprocess"]
 widestring = ["dep:widestring"]
 

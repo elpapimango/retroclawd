@@ -15,7 +15,6 @@ pub enum PresentChoice {
     Immediate,
 }
 
-#[cfg_attr(not(feature = "frontend-wgpu"), allow(dead_code))]
 /// A mode the drivers know, as far as this choice needs: kept apart from wgpu so the rule can be tested and shared.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
@@ -24,7 +23,6 @@ pub enum Mode {
     Immediate,
 }
 
-#[cfg_attr(not(feature = "frontend-wgpu"), allow(dead_code))]
 /// Picks the mode to use among `available` (Fifo is always there).
 pub fn choose(choice: PresentChoice, no_vsync: bool, available: &[Mode]) -> Mode {
     let has = |m| available.contains(&m);

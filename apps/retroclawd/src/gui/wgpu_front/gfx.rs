@@ -1,10 +1,10 @@
 //! The picture: a wgpu surface, the machine's frame as a texture, the shader preset's chain of passes, the bezel and the
 //! one-line messages.
 //!
-//! The shaders are the same WGSL files the Bevy front end runs (`assets/shaders`, see its README). They were written against
+//! The shaders are the WGSL files in `assets/shaders` (see its README). They are written in the form of
 //! Bevy's 2D mesh pipeline, so two things are filled in here before they are compiled: the `#import` of Bevy's `VertexOutput`
 //! (a full-screen triangle's vertex stage and the same struct) and `#{MATERIAL_BIND_GROUP}` (group 0). Textures are
-//! `Rgba8UnormSrgb` and the surface is sRGB too, as in Bevy, so a pass sees and writes the same values it does there.
+//! `Rgba8UnormSrgb` and the surface is sRGB too, so a pass sees and writes values as they were authored.
 
 use std::sync::Arc;
 
@@ -101,7 +101,7 @@ impl Rect {
     }
 }
 
-/// Preprocesses a pass shader written for Bevy.
+/// Preprocesses a pass shader.
 fn prepare(wgsl: &str) -> String {
     wgsl.replace(IMPORT_LINE, PRELUDE)
         .replace("#{MATERIAL_BIND_GROUP}", "0")
@@ -213,7 +213,7 @@ impl Gfx {
                 .map_err(|e| e.to_string())?;
 
         let capabilities = surface.get_capabilities(&adapter);
-        // The same colour handling as Bevy: an sRGB surface, so the passes' sRGB textures round-trip.
+        // An sRGB surface, so the passes' sRGB textures round-trip.
         let format = capabilities
             .formats
             .iter()
@@ -606,7 +606,7 @@ impl Gfx {
                 source_size.y as f32,
                 size.x as f32,
                 size.y as f32,
-                // Bevy's front end leaves this at 0 as well, so the shaders draw the same here
+                // The shaders were written with this at 0
                 0.0,
                 index as f32,
                 0.0,

@@ -48,7 +48,7 @@ const OVERLAY_DATA_INTERVAL: Duration = Duration::from_millis(500);
 const MEMORY_HEX_WINDOW: u16 = 16;
 
 /// The emu thread's latest rendered frame -- `gui::video::render_screen`
-/// reads whatever's here at Bevy's own render pace, independent of how
+/// reads whatever's here at the window's own render pace, independent of how
 /// often the emu thread actually produces a new one.
 pub type FrameBuffer = Arc<Mutex<Option<(u32, u32, Vec<u8>)>>>;
 
@@ -200,7 +200,7 @@ impl KeyQueue {
 
 /// One tick's worth of work: apply any queued input, step the machine for
 /// one `frame_hz()` tick's full cycle budget, then publish audio/frame/debug
-/// state for the Bevy side to pick up. Kept as a plain function (not inlined
+/// state for the window to pick up. Kept as a plain function (not inlined
 /// into `spawn`'s loop, see Task 2) so it's testable directly, without a
 /// real thread or real sleeping.
 /// A single tick taking longer than this in wall-clock time eats visibly
@@ -1179,7 +1179,7 @@ struct TickInputs<'a> {
 
 /// One tick's worth of work: apply any queued input, step the machine for
 /// one `frame_hz()` tick's full cycle budget, then publish audio/frame/debug
-/// state for the Bevy side to pick up. Kept as a plain function (not
+/// state for the window to pick up. Kept as a plain function (not
 /// inlined into `spawn`'s loop, see Task 2) so it's testable directly,
 /// without a real thread or real sleeping.
 ///
@@ -1338,11 +1338,6 @@ fn tick(
     } else if control.rewind_step(m) {
         // An earlier state was restored; the machine does not run this tick.
     } else {
-        // Scoped tightly around just the step loop -- this is the part
-        // meant to be measured in Tracy, not the audio/frame/debug work
-        // below it.
-        #[cfg(feature = "profiling")]
-        let _span = tracing::info_span!("emu_thread_step_budget").entered();
         #[cfg(feature = "debug")]
         if let Some(dbg) = debugger.as_mut() {
             advance_one_frame_with_debugger(m, dbg);
@@ -1524,7 +1519,7 @@ impl Drop for EmuThreadHandle {
 /// pace via a fixed-deadline real-time sleep loop (see the `next_tick`
 /// comment below for why it's a deadline schedule rather than a plain
 /// "sleep for the remainder of this tick"), with audio/frame/debug side
-/// effects added at each tick -- see `tick` above. Bevy-agnostic: depends
+/// effects added at each tick -- see `tick` above. Front-end agnostic: depends
 /// only on `std` and `HostedMachine`, so it works the same for every machine
 /// with no per-machine code, same as the host-machine abstraction itself.
 pub fn spawn(

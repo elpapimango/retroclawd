@@ -4,7 +4,7 @@
 //!
 //! Each action is a hotkey (`load_tape`, `eject_disk`, ... in `[hotkeys]`).
 //! It runs on its own short-lived thread: native dialogs (the `rfd` crate; on
-//! Linux the XDG desktop portal) block, and neither the Bevy loop nor the
+//! Linux the XDG desktop portal) block, and neither the window loop nor the
 //! emulation thread may. While the thread works the machine is held still and
 //! silent (`EmuCommand::Dialog`). Everything that touches the machine goes
 //! over the emu thread's command channel, so the thread that owns it stays
