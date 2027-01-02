@@ -122,6 +122,31 @@ impl Cs8900a {
         c
     }
 
+    /// The state for the debugger's dump; the registers themselves are in the PacketPage.
+    pub fn fields(&self) -> Vec<(&'static str, u64)> {
+        vec![
+            ("packet_page_pointer", self.pp_ptr.into()),
+            ("receiver_on", self.rx_enabled.into()),
+            ("transmitter_on", self.tx_enabled.into()),
+            ("receive_control", self.recv_control.into()),
+            ("line_control", self.get16(PP_CC_LINECTL).into()),
+            ("bus_status", self.get16(PP_SE_BUSST).into()),
+            // 0 idle, 1 has the command, 2 the length, 3 takes the frame
+            ("transmit_state", self.tx_state as u64),
+            ("transmit_length", self.tx_length as u64),
+            ("transmit_count", self.tx_count as u64),
+            ("receive_frame", self.rx_has_frame.into()),
+            ("receive_length", self.rx_length as u64),
+            ("receive_count", self.rx_count as u64),
+            ("receive_queued", self.rx_queue.len() as u64),
+        ]
+    }
+
+    /// The 4 KB of registers and frame buffers.
+    pub fn packet_page(&self) -> &[u8] {
+        &self.pp
+    }
+
     fn get16(&self, at: usize) -> u16 {
         u16::from(self.pp[at]) | (u16::from(self.pp[at + 1]) << 8)
     }

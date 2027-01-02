@@ -121,7 +121,7 @@ when the writing instruction began, so writes of one instruction share it.
 | ZX Spectrum | `ula` `ay` `paging` `ulaplus` `fdc` | from the frame's start | T-state in the line |
 | ZX81 | `ula` | `-` | `-` |
 | CPC, CPC+, GX4000 | `crtc` `gate-array` `ppi` `psg` `paging` `fdc` `asic` | CRTC line of the frame | CRTC character |
-| C64, C128 | `vic` `sid` `cia1` `cia2` `color` (C128: `vdc` `mmu`) | VIC-II raster | cycle in the line |
+| C64, C128 | `vic` `sid` `cia1` `cia2` `color` (C64: `cartridge` `reu` `georam` `acia` `rrnet`; C128: `vdc` `mmu`) | VIC-II raster | cycle in the line |
 | VIC-20 | `vic-i` `via1` `via2` `color` | VIC raster | cycle in the line |
 | Atari 8-bit | `gtia` `pokey` `pia` `antic` `cartridge` | ANTIC line | machine cycle |
 | Atari 2600 | `tia` `riot` | line of the frame | TIA colour clock |
@@ -156,6 +156,12 @@ On the Mega-CD the main 68000's writes have their addresses at `A12000` and the 
 register, 0 to F, as its address. A value below 100 at an even address can be a byte or a word. `--dump-memory` also takes `prg-ram`,
 `word-ram` (in 1M mode one bank after the other), `backup-ram`, `cdc-ram` and `wave-ram`.
 
+On the C64 only the expansion that is fitted is dumped, and its memory is there for `--dump-memory`: `reu`, `georam`, `cart-ram`, `roml` and
+`romh` (the cartridge's ROM banks, one after the other) and `packet-page` (the RR-Net's chip). The log has the writes to registers: not those to
+GeoRAM's window, a cartridge's RAM or its flash. The write to `FF00` that starts a waiting RAM expansion transfer is logged as `reu`. Cartridges that
+switch banks on a read (Dinamic, System 3, Zaxxon) show it in the dump only. What a cartridge's fields mean depends on its type
+(`CartState` in `machines/commodore/crates/machines/c64/src/cartridge.rs`). The C128 has no expansions in this emulator.
+
 A write made by a DMA channel is logged where it goes through the same path as the processor's (SNES, Amiga Copper); a
 Mega Drive or Atari ST DMA transfer is logged only as the register writes that started it.
 
@@ -164,5 +170,5 @@ than in `accurate`.
 
 ## Not covered
 
-Chips of add-ons are not dumped or logged: C64 cartridges and RAM expansions, the Spectrum's disk and IDE
+Chips of add-ons are not dumped or logged: the Spectrum's disk and IDE
 interfaces (the +3's own disk controller is), disk drive processors.

@@ -126,6 +126,12 @@ impl Default for Flash040 {
 }
 
 impl Flash040 {
+    /// The command state for the debugger's dump: 0 reading, 1-2 unlocking, 3 autoselect, 4-5 programming a byte, 6-7
+    /// unlocking an erase, 8 choosing what to erase, 9 erasing the chip, 10-12 erasing sectors.
+    pub fn state_number(&self) -> u8 {
+        self.state as u8
+    }
+
     pub fn new() -> Self {
         Self {
             state: State::Read,

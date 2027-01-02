@@ -117,6 +117,22 @@ impl Acia {
         a
     }
 
+    /// The registers and the line for the debugger's dump.
+    pub fn fields(&self) -> Vec<(&'static str, u64)> {
+        vec![
+            ("receive_data", self.rxdata.into()),
+            ("transmit_data", self.txdata.into()),
+            ("status", self.peek(1).into()),
+            ("command", self.cmd.into()),
+            ("control", self.ctrl.into()),
+            ("extended_control", self.ectrl.into()),
+            ("bps", self.bps().into()),
+            ("carrier", self.carrier.into()),
+            ("transmit_pending", self.tx_pending.into()),
+            ("receive_waiting", self.rx_backlog() as u64),
+        ]
+    }
+
     pub fn mode(&self) -> Mode {
         self.mode
     }

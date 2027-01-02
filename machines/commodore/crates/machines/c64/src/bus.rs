@@ -146,7 +146,18 @@ pub const LAYERS: [&str; 3] = ["graphics", "sprites", "border"];
 /// I/O): those really are chip registers, not RAM-shadowed, so writes
 /// there go to the chips, not to the RAM underneath.
 /// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
-pub const LOG_CHIPS: [&str; 5] = ["vic", "sid", "cia1", "cia2", "color"];
+pub const LOG_CHIPS: [&str; 10] = [
+    "vic",
+    "sid",
+    "cia1",
+    "cia2",
+    "color",
+    "cartridge",
+    "reu",
+    "georam",
+    "acia",
+    "rrnet",
+];
 #[cfg(feature = "debug")]
 const LOG_VIC: u8 = 0;
 #[cfg(feature = "debug")]
@@ -157,6 +168,28 @@ const LOG_CIA1: u8 = 2;
 const LOG_CIA2: u8 = 3;
 #[cfg(feature = "debug")]
 const LOG_COLOR: u8 = 4;
+#[cfg(feature = "debug")]
+const LOG_CARTRIDGE: u8 = 5;
+#[cfg(feature = "debug")]
+const LOG_REU: u8 = 6;
+#[cfg(feature = "debug")]
+const LOG_GEORAM: u8 = 7;
+#[cfg(feature = "debug")]
+const LOG_ACIA: u8 = 8;
+#[cfg(feature = "debug")]
+const LOG_RRNET: u8 = 9;
+
+/// The memories a debugger can read; the ones after `color` are there when what has them is fitted.
+pub const SPACES: [&str; 8] = [
+    "ram",
+    "color",
+    "reu",
+    "georam",
+    "cart-ram",
+    "roml",
+    "romh",
+    "packet-page",
+];
 
 #[derive(Clone)]
 pub struct C64Bus {
@@ -463,6 +496,14 @@ impl C64Bus {
             0xD800..=0xDBFF => LOG_COLOR,
             0xDC00..=0xDCFF => LOG_CIA1,
             0xDD00..=0xDDFF => LOG_CIA2,
+            0xDE00..=0xDFFF if self.acia_hit(addr) => LOG_ACIA,
+            0xDE00..=0xDFFF if self.rrnet_hit(addr) => LOG_RRNET,
+            // the window at $DE00 is memory
+            0xDF00..=0xDFFF if self.georam.is_some() => LOG_GEORAM,
+            0xDF00..=0xDFFF if self.reu.is_some() => LOG_REU,
+            0xDE00..=0xDFFF if self.cartridge.as_ref().is_some_and(|c| c.register_at(addr)) => {
+                LOG_CARTRIDGE
+            }
             _ => return,
         };
         self.log_write(chip, addr, val);
@@ -1322,6 +1363,8 @@ impl Bus for C64Bus {
                     // An REU command armed without "FF00 disable" starts when
                     // the CPU writes $FF00.
                     if addr == 0xFF00 && self.reu.as_ref().is_some_and(crate::reu::Reu::armed) {
+                        #[cfg(feature = "debug")]
+                        self.log_write(LOG_REU, addr, val);
                         self.run_reu();
                     }
                 }
@@ -1424,12 +1467,12 @@ impl C64 {
     }
 
     #[allow(clippy::type_complexity)] // name, fields, raw registers
-    pub fn chip_dumps(&self) -> [ChipDump; 4] {
+    pub fn chip_dumps(&self) -> Vec<ChipDump> {
         let bus = &self.bus;
         let cia = |name, c: &crate::cia::Cia| -> ChipDump {
             (name, c.debug_fields(), (0..16).map(|r| c.peek(r)).collect())
         };
-        [
+        let mut chips = vec![
             (
                 "vic",
                 bus.vic.debug_fields(),
@@ -1438,17 +1481,55 @@ impl C64 {
             ("sid", bus.sid.debug_fields(), Vec::new()),
             cia("cia1", &bus.cia1),
             cia("cia2", &bus.cia2),
-        ]
+        ];
+        if let Some(cart) = &bus.cartridge {
+            chips.push(("cartridge", cart.fields(), Vec::new()));
+        }
+        if let Some(reu) = &bus.reu {
+            chips.push((
+                "reu",
+                reu.fields(),
+                (0..0x0B).map(|r| reu.peek(r)).collect(),
+            ));
+        }
+        if let Some(georam) = &bus.georam {
+            chips.push(("georam", georam.fields(), Vec::new()));
+        }
+        if let Some((acia, _)) = &bus.acia {
+            chips.push((
+                "acia",
+                acia.fields(),
+                (0..4).map(|r| acia.peek(r)).collect(),
+            ));
+        }
+        if let Some(rrnet) = &bus.rrnet {
+            chips.push(("rrnet", rrnet.chip.fields(), Vec::new()));
+        }
+        chips
     }
 
-    /// The 64 KB of RAM and the colour RAM, whatever is banked in over them.
-    pub fn debug_space(&self, space: &str, addr: u64) -> Option<u8> {
-        let a = addr as usize;
+    /// One of `SPACES` as stored, whatever is banked in; `None` if the machine as fitted has no such memory.
+    pub fn debug_memory(&self, space: &str) -> Option<&[u8]> {
+        let bus = &self.bus;
+        let cart = |i: usize| bus.cartridge.as_ref().map(|c| c.memories()[i]);
         match space {
-            "ram" => Some(self.bus.ram[a % self.bus.ram.len()]),
-            "color" => Some(self.bus.color_ram[a % self.bus.color_ram.len()]),
+            "ram" => Some(&bus.ram[..]),
+            "color" => Some(&bus.color_ram[..]),
+            "reu" => bus.reu.as_ref().map(crate::reu::Reu::ram),
+            "georam" => bus.georam.as_ref().map(crate::georam::GeoRam::ram),
+            "cart-ram" => cart(0),
+            "roml" => cart(1),
+            "romh" => cart(2),
+            "packet-page" => bus.rrnet.as_ref().map(|r| r.chip.packet_page()),
             _ => None,
         }
+        .filter(|memory| !memory.is_empty())
+    }
+
+    /// A byte of one of `SPACES`.
+    pub fn debug_space(&self, space: &str, addr: u64) -> Option<u8> {
+        let memory = self.debug_memory(space)?;
+        Some(memory[addr as usize % memory.len()])
     }
 
     /// Selects the video standard: PAL (default) or NTSC. Japan is NTSC.
@@ -3068,6 +3149,137 @@ mod tests {
         // A normal write to RAM below $1000 is unaffected.
         c64.bus.write(0x0800, 0x42);
         assert_eq!(c64.bus.read(0x0800), 0x42);
+    }
+
+    #[cfg(feature = "debug")]
+    #[test]
+    fn expansion_registers_are_logged_and_their_memory_is_not() {
+        use crate::cartridge::Cartridge;
+        let cart = |hardware_type| {
+            let chip = |load_address, bank, size| c64_cartridge::Chip {
+                kind: c64_cartridge::ChipKind::Rom,
+                bank,
+                load_address,
+                data: vec![0xEA; size],
+            };
+            let chips = match hardware_type {
+                3 => vec![chip(0x8000, 0, 0x4000), chip(0x8000, 1, 0x4000)],
+                _ => (0..2).map(|bank| chip(0x8000, bank, 0x2000)).collect(),
+            };
+            Cartridge::from_crt(&c64_cartridge::Crt {
+                version: 0x100,
+                hardware_type,
+                exrom_level: false,
+                game_level: true,
+                name: "T".into(),
+                chips,
+            })
+            .unwrap()
+        };
+        let seen = |fit: &dyn Fn(&mut C64), writes: &[(u16, u8)]| {
+            let mut c64 = test_c64();
+            fit(&mut c64);
+            let all = ["all".to_string()];
+            c64.write_log_mut().enable(&LOG_CHIPS, &all).unwrap();
+            for &(addr, value) in writes {
+                c64.bus.write(addr, value);
+            }
+            let log: Vec<_> = c64
+                .write_log_mut()
+                .take()
+                .iter()
+                .map(|e| (LOG_CHIPS[usize::from(e.chip)], e.address, e.value))
+                .collect();
+            (c64, log)
+        };
+        let field = |c64: &C64, chip: &str, name: &str| {
+            let dumps = c64.chip_dumps();
+            let (_, fields, _) = dumps.iter().find(|d| d.0 == chip).unwrap();
+            fields.iter().find(|f| f.0 == name).unwrap().1
+        };
+
+        // nothing fitted: nothing there to log, and no such memory
+        let (c64, log) = seen(&|_| (), &[(0xDE00, 1), (0xDF01, 2), (0xFF00, 3)]);
+        assert_eq!(log, []);
+        assert_eq!(c64.debug_space("reu", 0), None);
+
+        // the transfer puts a byte of the expansion into the border colour: both writes show, the cause first
+        let (c64, log) = seen(
+            &|c| {
+                c.attach_reu(128).unwrap();
+                c.bus
+                    .reu
+                    .as_mut()
+                    .unwrap()
+                    .restore_state(crate::reu::ReuState {
+                        ram: vec![5; 128 * 1024],
+                        ..crate::reu::Reu::new(128).unwrap().state()
+                    });
+            },
+            &[
+                (0xDF02, 0x20),
+                (0xDF03, 0xD0),
+                (0xDF07, 1),
+                (0xDF08, 0),
+                (0xDF01, 0x81),
+                (0xFF00, 7),
+                (0xFF00, 8),
+            ],
+        );
+        assert_eq!(
+            log[4..],
+            [
+                ("reu", 0xDF01, 0x81),
+                ("reu", 0xFF00, 7),
+                ("vic", 0xD020, 5)
+            ]
+        );
+        assert_eq!(field(&c64, "reu", "reload_c64_address"), 0xD020);
+        assert_eq!(field(&c64, "reu", "waits_for_ff00"), 0);
+        assert_eq!(c64.debug_space("reu", 0x1_FFFF), Some(5));
+
+        let (c64, log) = seen(
+            &|c| c.attach_georam(512).unwrap(),
+            &[(0xDFFF, 2), (0xDFFE, 3), (0xDE10, 0x77)],
+        );
+        assert_eq!(log, [("georam", 0xDFFF, 2), ("georam", 0xDFFE, 3)]);
+        assert_eq!(field(&c64, "georam", "window"), 0x8300);
+        assert_eq!(c64.debug_space("georam", 0x8310), Some(0x77));
+
+        // Action Replay: $DF00 is its RAM once $DE00 puts it there
+        let (c64, log) = seen(
+            &|c| c.load_cartridge(cart(1)),
+            &[(0xDE00, 0x28), (0xDF10, 0x66)],
+        );
+        assert_eq!(log, [("cartridge", 0xDE00, 0x28)]);
+        assert_eq!(field(&c64, "cartridge", "bank"), 1);
+        assert_eq!(c64.debug_space("cart-ram", 0x1F10), Some(0x66));
+
+        // Final Cartridge III: the only register is the last address
+        let (c64, log) = seen(
+            &|c| c.load_cartridge(cart(3)),
+            &[(0xDE00, 1), (0xDFFE, 1), (0xDFFF, 0x41)],
+        );
+        assert_eq!(log, [("cartridge", 0xDFFF, 0x41)]);
+        assert_eq!(field(&c64, "cartridge", "bank"), 1);
+        assert_eq!(c64.debug_memory("roml").map(<[u8]>::len), Some(0x4000));
+
+        let (c64, log) = seen(
+            &|c| c.attach_serial(false, 0xDE).unwrap(),
+            &[(0xDE03, 0x1F), (0xDF03, 1)],
+        );
+        assert_eq!(log, [("acia", 0xDE03, 0x1F)]);
+        assert_eq!(field(&c64, "acia", "bps"), 38_400);
+
+        // the CS8900A's pointer is at port $A, which the board puts at offset 2
+        let (c64, log) = seen(
+            &|c| c.attach_rrnet(0xDE, false).unwrap(),
+            &[(0xDE02, 0x12), (0xDE03, 0x01)],
+        );
+        assert_eq!(log, [("rrnet", 0xDE02, 0x12), ("rrnet", 0xDE03, 0x01)]);
+        // bits 12 and 13 always read 1
+        assert_eq!(field(&c64, "rrnet", "packet_page_pointer"), 0x3112);
+        assert_eq!(c64.debug_space("packet-page", 0), Some(0x0E));
     }
 
     /// RR-Net port `p` of the CS8900A lives at window offset `p ^ 8`.

@@ -89,6 +89,31 @@ impl Reu {
         Ok(reu)
     }
 
+    /// The registers for the debugger's dump; `reload_*` is what the autoload bit brings back after a transfer.
+    pub fn fields(&self) -> Vec<(&'static str, u64)> {
+        let s = &self.s;
+        vec![
+            ("status", s.status.into()),
+            ("command", s.command.into()),
+            ("c64_address", s.c64_base.into()),
+            ("reu_address", s.reu_base.into()),
+            ("bank", s.bank.into()),
+            ("length", s.length.into()),
+            ("irq_mask", s.mask.into()),
+            ("address_control", s.address_control.into()),
+            ("reload_c64_address", s.shadow_c64.into()),
+            ("reload_reu_address", s.shadow_reu.into()),
+            ("reload_bank", s.shadow_bank.into()),
+            ("reload_length", s.shadow_length.into()),
+            ("waits_for_ff00", s.armed.into()),
+            ("kilobytes", self.kilobytes() as u64),
+        ]
+    }
+
+    pub fn ram(&self) -> &[u8] {
+        &self.s.ram
+    }
+
     pub fn kilobytes(&self) -> usize {
         self.s.ram.len() / 1024
     }
