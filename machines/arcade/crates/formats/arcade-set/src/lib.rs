@@ -9,10 +9,10 @@ use std::sync::OnceLock;
 
 /// The most entries a zip may hold.
 pub const MAX_ENTRIES: usize = 256;
-/// The largest zip file read for a game set.
-pub const MAX_ZIP: u64 = 64 << 20;
-/// The most a zip may expand to.
-pub const MAX_BYTES: u64 = 64 << 20;
+/// The largest zip file read for a game set: a set may be stored without compression.
+pub const MAX_ZIP: u64 = MAX_BYTES;
+/// The most a zip may expand to. The largest set is a parent with all its clones in one zip (`sfa3`, 64 MB and a little).
+pub const MAX_BYTES: u64 = 128 << 20;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
 pub struct RomFile {
@@ -437,6 +437,33 @@ mod tests {
             load_from(&[], b"not a zip").unwrap_err(),
             SetError::Zip(_)
         ));
+        let claims = |size: u64| {
+            let mut zip = zip_of(&[("a", &[0])]);
+            let directory = zip.windows(4).rposition(|w| w == b"PK\x01\x02").unwrap();
+            zip[directory + 24..directory + 28].copy_from_slice(&(size as u32).to_le_bytes());
+            load_from(&[], &zip).unwrap_err()
+        };
+        assert_eq!(claims(MAX_BYTES), SetError::Unknown);
+        assert_eq!(claims(MAX_BYTES + 1), SetError::TooLarge);
+    }
+
+    #[test]
+    fn every_family_fits_in_one_zip() {
+        for (parent, clones) in families() {
+            let files: std::collections::BTreeSet<(u32, u32)> = games()
+                .iter()
+                .filter(|g| g.name == parent || clones.contains(&g.name.as_str()))
+                .flat_map(|g| &g.files)
+                .map(|f| (f.crc, f.size))
+                .collect();
+            let bytes: u64 = files.iter().map(|&(_, size)| u64::from(size)).sum();
+            assert!(
+                files.len() <= MAX_ENTRIES,
+                "{parent}: {} files",
+                files.len()
+            );
+            assert!(bytes <= MAX_BYTES, "{parent}: {bytes} bytes");
+        }
     }
 
     #[test]
