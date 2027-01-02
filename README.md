@@ -51,6 +51,16 @@ The application adds zip and URL inputs, an optional input-latency "run-ahead" m
 remappable keys and hotkeys, file dialogs, clipboard paste, and (in `rcdd`) a browser debugger with disassembly and
 symbol names. Per-machine detail is in each family's `README.md` and `CLAUDE.md` under `machines/`.
 
+## Downloads
+
+[Releases](https://github.com/elpapimango/retroclawd/releases) has one archive each for Windows (x86-64), Linux (x86-64, built on
+Ubuntu 24.04) and macOS (Apple Silicon), with `rcd`, `rcdd` and the libretro core. Unpack it anywhere; there is nothing to
+install. The programs are not signed, so Windows SmartScreen and macOS Gatekeeper warn on first start. No ROMs or firmware
+are included.
+
+A release is made by pushing a tag `vX.Y.Z` that matches the version in `apps/retroclawd/Cargo.toml`
+(`.github/workflows/release-artifacts.yml`; started by hand, it builds the archives without publishing).
+
 ## Building
 
 **One command** builds both executables:
