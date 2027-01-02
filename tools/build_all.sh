@@ -7,7 +7,7 @@
 #   rcd    every machine, no debugging code at all (the player)
 #   rcdd   the same program built with the `debug` feature (debuggers, tracing, watch points, reports)
 #   retroclawd_libretro
-#          the machines of rcd as one libretro core: a .dll (.so, .dylib) and its .info file, no debugging code
+#          the machines of rcd as one libretro core: a .dll (.so, .dylib), its .info file and the arcade database, no debugging code
 #
 # All come out in target/<profile>/ (rcd and the core from the normal build, rcdd copied from target/<profile>-debug/,
 # a separate cargo target folder so switching between the two never rebuilds everything).
@@ -90,6 +90,7 @@ if [[ -z $ONLY || $ONLY == libretro ]]; then
   # cargo names a library lib<name> outside Windows; a frontend looks for the name of the .info file
   if [[ -n $LIB ]]; then cp -f "target/$PROFILE/${LIB}retroclawd_libretro.$DLL" "target/$PROFILE/retroclawd_libretro.$DLL"; fi
   cp -f apps/retroclawd-libretro/retroclawd_libretro.info "target/$PROFILE/"
+  cp -f "apps/retroclawd-libretro/retroclawd - Arcade Games.rdb" "target/$PROFILE/"
 fi
 if [[ $TOOLS -eq 1 ]]; then
   echo "== tools ($PROFILE)"
@@ -108,4 +109,4 @@ fi
 echo
 echo "built:"
 ls -la "target/$PROFILE"/rcd"$EXE" "target/$PROFILE"/rcdd"$EXE" \
-  "target/$PROFILE"/retroclawd_libretro.{"$DLL",info} 2>/dev/null || true
+  "target/$PROFILE"/retroclawd_libretro.{"$DLL",info} "target/$PROFILE/retroclawd - Arcade Games.rdb" 2>/dev/null || true

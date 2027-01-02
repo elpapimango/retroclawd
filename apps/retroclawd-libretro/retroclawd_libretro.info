@@ -14,7 +14,7 @@ systemname = "Home computers, consoles and arcade boards"
 systemid = "retroclawd"
 
 # Libretro Features
-database = "Amstrad - CPC|Amstrad - GX4000|Arcade (various)|Atari - 2600|Atari - 5200|Atari - 7800|Atari - 8-bit|Atari - Lynx|Atari - ST|Coleco - ColecoVision|Commodore - 64|Commodore - Amiga|Commodore - CD32|Commodore - PET|Commodore - VIC-20|Microsoft - MSX|NEC - PC Engine - TurboGrafx 16|NEC - PC Engine CD - TurboGrafx-CD|NEC - PC Engine SuperGrafx|Nintendo - Game Boy|Nintendo - Game Boy Color|Nintendo - Nintendo Entertainment System|Nintendo - Super Nintendo Entertainment System|SNK - Neo Geo|Sega - 32X|Sega - Game Gear|Sega - Master System - Mark III|Sega - Mega Drive - Genesis|Sega - Mega-CD - Sega CD|Sega - SG-1000|Sharp - X68000|Sinclair - ZX 81|Sinclair - ZX Spectrum|Sinclair - ZX Spectrum +3"
+database = "Amstrad - CPC|Amstrad - GX4000|retroclawd - Arcade Games|Atari - 2600|Atari - 5200|Atari - 7800|Atari - 8-bit|Atari - Lynx|Atari - ST|Coleco - ColecoVision|Commodore - 64|Commodore - Amiga|Commodore - CD32|Commodore - PET|Commodore - VIC-20|Microsoft - MSX|NEC - PC Engine - TurboGrafx 16|NEC - PC Engine CD - TurboGrafx-CD|NEC - PC Engine SuperGrafx|Nintendo - Game Boy|Nintendo - Game Boy Color|Nintendo - Nintendo Entertainment System|Nintendo - Super Nintendo Entertainment System|SNK - Neo Geo|Sega - 32X|Sega - Game Gear|Sega - Master System - Mark III|Sega - Mega Drive - Genesis|Sega - Mega-CD - Sega CD|Sega - SG-1000|Sharp - X68000|Sinclair - ZX 81|Sinclair - ZX Spectrum|Sinclair - ZX Spectrum +3"
 supports_no_game = "true"
 savestate = "true"
 savestate_features = "deterministic"

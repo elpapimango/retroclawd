@@ -80,6 +80,8 @@ Faster than MAME on the same game and input is the target, after the pictures ma
 ## Status
 Set every added game in `machines/arcade/games/status.toml`: `working` only if it was compared as above, `imperfect` with the differences, `broken` with the reason. A clone that was not compared stays `untested`. Then `RC_UPDATE=1 cargo test -p arcade-set` writes `machines/arcade/docs/games.md`.
 
+**RetroArch database.** Rerun `machines/arcade/tools/make_rdb.py --xml mame0289.xml --db "FBNeo - Arcade Games.rdb" --db MAME.rdb` (the databases in RetroArch's `database/rdb`) and commit `apps/retroclawd-libretro/retroclawd - Arcade Games.rdb`; `cargo test -p arcade-set` fails for a game it does not name.
+
 **Machine list.** `rcd --list-arcades` is where the owner looks up what can be emulated. It prints the parents, each with its clones, all in alphabetical order whatever the order of the tables, from the tables built into the program. Rebuild `rcd` and read that output: every added game must be there. An `rcd` built earlier does not show the new games, so the final report says to rebuild after the merge (`tools/build_all.sh`) and names the added games as the list prints them.
 
 ## Done when
