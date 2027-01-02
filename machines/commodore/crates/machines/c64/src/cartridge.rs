@@ -124,6 +124,8 @@ pub struct CartState {
 #[derive(Clone)]
 pub struct Cartridge {
     mapper: Mapper,
+    /// The `.crt` hardware type.
+    hardware_type: u16,
     name: String,
     /// Header lines (Normal only), in the active sense.
     header_lines: (bool, bool),
@@ -196,6 +198,7 @@ impl Cartridge {
         };
         let mut cart = Cartridge {
             mapper,
+            hardware_type: crt.hardware_type,
             name: crt.name.clone(),
             header_lines: (!crt.exrom_level, !crt.game_level),
             roml: Vec::new(),
@@ -425,6 +428,55 @@ impl Cartridge {
 
     pub fn name(&self) -> &str {
         &self.name
+    }
+
+    /// The registers and lines for the debugger's dump; what a field means depends on the type (see [`CartState`]).
+    pub fn fields(&self) -> Vec<(&'static str, u64)> {
+        let s = &self.state;
+        let (exrom, game) = self.lines();
+        let mut f = vec![
+            ("hardware_type", self.hardware_type.into()),
+            ("exrom_active", exrom.into()),
+            ("game_active", game.into()),
+            ("bank", s.bank.into()),
+            ("romh_bank", s.romh_bank.into()),
+            ("register", s.register.into()),
+            ("mode", s.mode.into()),
+            ("enabled", s.enabled.into()),
+            ("active", s.active.into()),
+            ("latched", s.latched.into()),
+            ("reg_enabled", s.reg_enabled.into()),
+            ("export_ram", s.export_ram.into()),
+            ("flags", s.flags.into()),
+            ("frozen", s.frozen.into()),
+            ("phi1_ram", s.phi1_ram.into()),
+            ("expert_mode", s.expert_mode.into()),
+            ("ramh", s.ramh.into()),
+            ("ram_writable", s.ram_writable.into()),
+            ("countdown", s.countdown.unwrap_or(0).into()),
+            ("modified", self.flash_dirty.into()),
+        ];
+        if let Some([low, high]) = &s.flash {
+            f.push(("flash_low_state", low.state_number().into()));
+            f.push(("flash_high_state", high.state_number().into()));
+        }
+        f
+    }
+
+    /// The cartridge's own RAM (empty where it has none) and its ROM banks for the two windows, one after the other.
+    pub fn memories(&self) -> [&[u8]; 3] {
+        [&self.state.ram, &self.roml, &self.romh]
+    }
+
+    /// Whether a write to this I/O address can reach a register, and not just the cartridge's RAM.
+    #[cfg(feature = "debug")]
+    pub(crate) fn register_at(&self, addr: u16) -> bool {
+        match (self.mapper, addr) {
+            (Mapper::RetroReplay, _) => addr <= 0xDE01,
+            (Mapper::SuperGames | Mapper::GameKiller, 0xDF00..) => true,
+            (Mapper::FinalIII, _) => addr == 0xDFFF,
+            _ => addr < 0xDF00,
+        }
     }
 
     fn roml_banks(&self) -> usize {

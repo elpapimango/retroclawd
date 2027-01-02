@@ -1764,9 +1764,16 @@ fn handle_debug_command(
             Ok(DebugResponse::Ack)
         }
         DebugCommand::GetAddressSpaces => Ok(DebugResponse::AddressSpaces(
-            [("cpu", 16), ("ram", 16), ("color", 10)]
-                .into_iter()
-                .filter(|(name, _)| cfg!(feature = "debug") || *name == "cpu")
+            std::iter::once(("cpu", 16))
+                .chain(
+                    c64::SPACES
+                        .into_iter()
+                        .filter(|_| cfg!(feature = "debug"))
+                        .filter_map(|name| {
+                            let size = record.machine.debug_memory(name)?.len();
+                            Some((name, size.next_power_of_two().trailing_zeros() as u8))
+                        }),
+                )
                 .map(|(name, bits)| AddressSpaceInfo {
                     name: name.to_string(),
                     addr_width_bits: bits,
@@ -1790,7 +1797,9 @@ fn handle_debug_command(
                         .then(|| record.machine.debug_space(space, at))
                         .flatten()
                         .ok_or_else(|| {
-                            format!("unknown memory space \"{space}\" (cpu, ram, color)")
+                            format!(
+                                "unknown memory space \"{space}\" (cpu, ram, color; with what is fitted: reu, georam, cart-ram, roml, romh, packet-page)"
+                            )
                         })
                 })
                 .collect::<Result<Vec<u8>, String>>()

@@ -37,6 +37,20 @@ impl GeoRam {
         })
     }
 
+    /// The registers for the debugger's dump.
+    pub fn fields(&self) -> Vec<(&'static str, u64)> {
+        vec![
+            ("page", self.page.into()),
+            ("block", self.block.into()),
+            ("window", self.offset(0) as u64),
+            ("kilobytes", self.kilobytes() as u64),
+        ]
+    }
+
+    pub fn ram(&self) -> &[u8] {
+        &self.ram
+    }
+
     pub fn kilobytes(&self) -> usize {
         self.ram.len() / 1024
     }
