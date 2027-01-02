@@ -223,7 +223,24 @@ enum Memory {
 /// value) -- real hardware also uses bits 3/4 here for the MIC/speaker
 /// output, not modeled (no sound yet).
 /// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
-pub const LOG_CHIPS: [&str; 5] = ["ula", "ay", "paging", "ulaplus", "fdc"];
+pub const LOG_CHIPS: [&str; 16] = [
+    "ula",
+    "ay",
+    "paging",
+    "ulaplus",
+    "fdc",
+    "dac",
+    "disk-fdc",
+    "disk-control",
+    "disk-pia",
+    "interface1",
+    "div",
+    "ide",
+    "sd-card",
+    "multiface",
+    "zx-printer",
+    "uspeech",
+];
 #[cfg(feature = "debug")]
 const LOG_ULA: u8 = 0;
 #[cfg(feature = "debug")]
@@ -234,6 +251,28 @@ const LOG_PAGING: u8 = 2;
 const LOG_ULAPLUS: u8 = 3;
 #[cfg(feature = "debug")]
 const LOG_FDC: u8 = 4;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_DAC: u8 = 5;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_DISK_FDC: u8 = 6;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_DISK_CONTROL: u8 = 7;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_DISK_PIA: u8 = 8;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_INTERFACE1: u8 = 9;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_DIV: u8 = 10;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_IDE: u8 = 11;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_SD_CARD: u8 = 12;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_MULTIFACE: u8 = 13;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_PRINTER: u8 = 14;
+#[cfg(feature = "debug")]
+pub(crate) const LOG_USPEECH: u8 = 15;
 
 pub(crate) struct ZxSpectrumBus {
     #[cfg(feature = "debug")]
@@ -433,7 +472,7 @@ const CONTENDED_SCREEN_LINES: u32 = 192;
 impl ZxSpectrumBus {
     /// The line is counted from the frame's start, the cycle is the T-state within it.
     #[cfg(feature = "debug")]
-    fn log_port(&mut self, port: u16, value: u8) {
+    fn log_write(&mut self, chip: u8, address: u16, value: u8) {
         let period = if matches!(self.memory, Memory::Flat(_)) {
             224
         } else {
@@ -443,6 +482,12 @@ impl ZxSpectrumBus {
             (self.frame_tstate / period) as u16,
             self.frame_tstate % period,
         );
+        self.write_log
+            .push(chip, line, Some(cycle), address.into(), value.into());
+    }
+
+    #[cfg(feature = "debug")]
+    fn log_port(&mut self, port: u16, value: u8) {
         let ulaplus = self.ulaplus.is_some()
             && (port == crate::ulaplus::REGISTER_PORT || port == crate::ulaplus::DATA_PORT);
         let paging = match &self.memory {
@@ -454,17 +499,27 @@ impl ZxSpectrumBus {
         let fdc = self.fdc.is_some() && port & 0xF002 == 0x3000;
         for (chip, hit) in [
             (LOG_ULA, port & 0x0001 == 0),
-            (
-                LOG_AY,
-                self.ay.is_some() && matches!(port & 0xC002, 0xC000 | 0x8000),
-            ),
+            (LOG_AY, self.ay.is_some() && self.ay_port(port).is_some()),
             (LOG_PAGING, paging),
             (LOG_ULAPLUS, ulaplus),
             (LOG_FDC, fdc),
+            (LOG_DAC, self.dac.as_ref().is_some_and(|d| d.answers(port))),
+            (
+                LOG_IDE,
+                self.ide.is_some() && crate::ide::Ide::register_for(port).is_some(),
+            ),
+            (
+                LOG_SD_CARD,
+                self.mmc.is_some() && matches!(port as u8, 0x1F | 0x3F),
+            ),
         ] {
             if hit {
-                self.write_log
-                    .push(chip, line, Some(cycle), port.into(), value.into());
+                self.log_write(chip, port, value);
+            }
+        }
+        for n in 0..self.expansions.len() {
+            if let Some(chip) = self.expansions[n].logged_port(port) {
+                self.log_write(chip, port, value);
             }
         }
     }
@@ -510,7 +565,25 @@ impl ZxSpectrumBus {
         if let Some(fdc) = &self.fdc {
             chips.push(("fdc", fdc.debug_dump(), Vec::new()));
         }
+        if let Some(dac) = &self.dac {
+            chips.push(("dac", Vec::new(), dac.levels().to_vec()));
+        }
+        chips.extend(self.ide.as_ref().map(crate::ide::Ide::chip_dump));
+        chips.extend(self.mmc.as_ref().map(crate::mmc::SdCard::chip_dump));
+        chips.extend(self.expansions.iter().flat_map(|d| d.chip_dumps()));
         chips
+    }
+
+    /// The memories of the add-ons, which the CPU sees in part or through ports only.
+    pub(crate) fn debug_memories(&self) -> Vec<(&'static str, &[u8])> {
+        let mut spaces: Vec<(&'static str, &[u8])> = Vec::new();
+        spaces.extend(self.ide.as_ref().map(|d| ("ide-buffer", d.buffer())));
+        spaces.extend(self.mmc.as_ref().map(|c| ("sd-buffer", c.buffer())));
+        for device in &self.expansions {
+            spaces.extend(device.debug_memory());
+            spaces.extend(device.drive_buffer());
+        }
+        spaces
     }
 
     /// `rom` is 16K for `Model::Spectrum48`, 32K (2x16K banks, bank 0 then
@@ -1853,6 +1926,13 @@ impl Bus for ZxSpectrumBus {
     fn write(&mut self, addr: u16, val: u8) {
         if !self.expansions.is_empty() {
             self.expansions_access(addr, Access::Write);
+            #[cfg(feature = "debug")]
+            if addr < 0x4000
+                && let Some(device) = self.expansions.iter().find(|d| d.peek(addr).is_some())
+                && let Some(chip) = device.logged_address(addr)
+            {
+                self.log_write(chip, addr, val);
+            }
             if addr < 0x4000 && self.expansions.iter_mut().any(|d| d.write(addr, val)) {
                 return;
             }

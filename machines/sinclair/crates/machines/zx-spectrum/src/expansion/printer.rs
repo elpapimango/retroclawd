@@ -141,4 +141,23 @@ impl Expansion for Printer {
         self.paper = s.paper;
         Ok(())
     }
+
+    fn chip_dumps(&self) -> Vec<crate::ChipDump> {
+        vec![(
+            "zx-printer",
+            vec![
+                ("control", self.control.into()),
+                ("dot", self.dot as u64),
+                ("ready", self.ready.into()),
+                ("line_start", self.line.into()),
+                ("lines_printed", (self.paper.len() / WIDTH) as u64),
+            ],
+            Vec::new(),
+        )]
+    }
+
+    #[cfg(feature = "debug")]
+    fn logged_port(&self, port: u16) -> Option<u8> {
+        (port as u8 == 0xFB).then_some(crate::bus::LOG_PRINTER)
+    }
 }

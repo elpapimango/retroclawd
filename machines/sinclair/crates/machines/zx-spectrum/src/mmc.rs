@@ -93,6 +93,36 @@ impl SdCard {
         }
     }
 
+    /// The six bytes of the last command and what the card is doing, for the debugger.
+    pub(crate) fn chip_dump(&self) -> crate::ChipDump {
+        let (writing, address, position) = match self.write {
+            Write::None => (false, self.multi_read.unwrap_or(0), 0),
+            Write::Token { addr, .. } => (true, addr, 0),
+            Write::Data { addr, got, .. } => (true, addr, got),
+        };
+        (
+            "sd-card",
+            vec![
+                ("selected", self.selected.into()),
+                ("idle", self.idle.into()),
+                ("app_command", self.app_cmd.into()),
+                ("command", (self.cmd[0] & 0x3F).into()),
+                ("command_bytes", self.cmd_len as u64),
+                ("answer_bytes", self.out.len() as u64),
+                ("reading_blocks", self.multi_read.is_some().into()),
+                ("writing", writing.into()),
+                ("next_address", address),
+                ("block_position", position as u64),
+            ],
+            self.cmd.to_vec(),
+        )
+    }
+
+    /// The block being written to the card, with its CRC.
+    pub(crate) fn buffer(&self) -> &[u8] {
+        &self.block
+    }
+
     /// Puts the card's protocol state back. A block buffer of the wrong size or a command length past six is refused.
     pub fn restore_state(&mut self, s: SdState) -> Result<(), String> {
         if s.block.len() != SECTOR + 2 || s.cmd_len > 6 {

@@ -420,6 +420,36 @@ impl Expansion for Interface1 {
         Ok(())
     }
 
+    fn chip_dumps(&self) -> Vec<crate::ChipDump> {
+        let bits = |on: &dyn Fn(usize) -> bool| -> u64 {
+            (0..DRIVES).map(|d| u64::from(on(d)) << d).sum()
+        };
+        let turning = self.motors.iter().position(|&on| on);
+        let tape = turning.and_then(|drive| self.cartridges[drive].as_ref());
+        let under = tape.map_or(BLANK, |c| c.at(c.slot));
+        vec![(
+            "interface1",
+            vec![
+                ("control", self.control.into()),
+                ("paged", self.paged.into()),
+                ("motors", bits(&|d| self.motors[d])),
+                ("cartridges", bits(&|d| self.cartridges[d].is_some())),
+                ("drive", turning.map_or(0, |d| d as u64 + 1)),
+                ("tape_position", tape.map_or(0, |c| c.slot as u64)),
+                ("gap", (under == BLANK).into()),
+                ("byte", if under == BLANK { 0 } else { under.into() }),
+                ("protected", tape.is_some_and(|c| c.protected).into()),
+                ("tape_changed", tape.is_some_and(|c| c.modified).into()),
+            ],
+            Vec::new(),
+        )]
+    }
+
+    #[cfg(feature = "debug")]
+    fn logged_port(&self, port: u16) -> Option<u8> {
+        port_for(port).map(|_| crate::bus::LOG_INTERFACE1)
+    }
+
     fn media(&mut self) -> Option<&mut dyn Media> {
         Some(self)
     }

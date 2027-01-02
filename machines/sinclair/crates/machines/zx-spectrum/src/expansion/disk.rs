@@ -430,6 +430,66 @@ impl Expansion for Disk {
     fn media_ref(&self) -> Option<&dyn Media> {
         Some(self)
     }
+
+    fn chip_dumps(&self) -> Vec<crate::ChipDump> {
+        let mut control = vec![
+            ("control", self.control.into()),
+            ("paged", self.paged.into()),
+            ("swapped", self.swapped.into()),
+            ("nmi", self.nmi.into()),
+        ];
+        control.extend(self.fdc.floppy.debug_fields());
+        let registers = |read: &dyn Fn(u8) -> u8| (0..4).map(read).collect();
+        let mut chips = vec![
+            (
+                "disk-fdc",
+                self.fdc.debug_fields(),
+                registers(&|r| self.fdc.peek(r)),
+            ),
+            ("disk-control", control, Vec::new()),
+        ];
+        if self.kind == DiskInterface::Opus {
+            let fields = vec![
+                ("port_a_out", self.pia.drive(Side::A).into()),
+                ("port_b_out", self.pia.drive(Side::B).into()),
+                ("port_a_pins", self.pia.pins(Side::A).into()),
+                ("port_b_pins", self.pia.pins(Side::B).into()),
+                ("irq_a", self.pia.irq(Side::A).into()),
+                ("irq_b", self.pia.irq(Side::B).into()),
+            ];
+            chips.push(("disk-pia", fields, registers(&|r| self.pia.peek(r))));
+        }
+        chips
+    }
+
+    fn debug_memory(&self) -> Option<(&'static str, &[u8])> {
+        (!self.ram.is_empty()).then_some(("disk-ram", &self.ram))
+    }
+
+    #[cfg(feature = "debug")]
+    fn logged_port(&self, port: u16) -> Option<u8> {
+        if self.register(port).is_some() {
+            return Some(crate::bus::LOG_DISK_FDC);
+        }
+        let control = match self.kind {
+            DiskInterface::Beta128 => self.paged && port as u8 == 0xFF,
+            DiskInterface::PlusD => matches!(port as u8, 0xE7 | 0xEF),
+            DiskInterface::Disciple => matches!(port as u8, 0x1F | 0x7B | 0xBB),
+            DiskInterface::Didaktik => port as u8 == 0x89,
+            DiskInterface::Opus => false,
+        };
+        control.then_some(crate::bus::LOG_DISK_CONTROL)
+    }
+
+    #[cfg(feature = "debug")]
+    fn logged_address(&self, addr: u16) -> Option<u8> {
+        match addr {
+            _ if self.kind != DiskInterface::Opus || !self.paged => None,
+            0x2800..=0x2FFF => Some(crate::bus::LOG_DISK_FDC),
+            0x3000..=0x37FF => Some(crate::bus::LOG_DISK_PIA),
+            _ => None,
+        }
+    }
 }
 
 impl Media for Disk {

@@ -228,6 +228,11 @@ impl ZxSpectrum {
         self.bus.chip_dumps()
     }
 
+    /// The memories of the fitted add-ons: each space's name and its bytes.
+    pub fn debug_memories(&self) -> Vec<(&'static str, &[u8])> {
+        self.bus.debug_memories()
+    }
+
     /// `rom` is the real Spectrum ROM image for `model` (16K for
     /// `Spectrum48`, 32K for `Spectrum128`), supplied externally -- it's
     /// copyrighted and not bundled with this repo. `region` selects the
@@ -3557,6 +3562,75 @@ mod device_state_tests {
                 a.media_image(0) == b.media_image(0),
                 "device {n}: the medium differs"
             );
+        }
+    }
+
+    /// Every add-on is in the dumps, and the last logged write of a register that holds what was written is in the dump.
+    #[cfg(feature = "debug")]
+    #[test]
+    fn every_expansion_is_dumped_and_logged() {
+        let chips: [&[&str]; DEVICES - 1] = [
+            &["disk-fdc", "disk-control"],
+            &["disk-fdc", "disk-control"],
+            &["disk-fdc", "disk-control"],
+            &["disk-fdc", "disk-pia"],
+            &["disk-fdc", "disk-control"],
+            &["interface1"],
+            &["multiface"],
+            &["multiface"],
+            &["div", "sd-card"],
+            &["div", "ide"],
+            &["zx-printer"],
+            &["uspeech"],
+            &["ay"],
+            &["dac"],
+        ];
+        for (n, chips) in chips.into_iter().enumerate() {
+            let mut m = machine(n);
+            let wanted: Vec<String> = chips.iter().map(|c| c.to_string()).collect();
+            m.write_log_mut().enable(&LOG_CHIPS, &wanted).unwrap();
+            // These have their registers only while they are paged in; the Beta 128 is not when RAM runs.
+            match n {
+                0 => {
+                    let mut rom = vec![0; 0x4000];
+                    // LD A,3C; OUT (FF),A; OUT (3F),A; JR $
+                    rom[0x3D00..0x3D08]
+                        .copy_from_slice(&[0x3E, 0x3C, 0xD3, 0xFF, 0xD3, 0x3F, 0x18, 0xFE]);
+                    m = ZxSpectrum::new(vec![0; 0x4000], Region::Pal, Model::Spectrum48);
+                    m.fit_disk_interface(DiskInterface::Beta128, rom).unwrap();
+                    m.write_log_mut().enable(&LOG_CHIPS, &wanted).unwrap();
+                    m.set_pc(0x3D00);
+                }
+                // CALL 0048; LD HL,2801; LD (HL),21; LD HL,3000; LD (HL),55
+                3 => {
+                    _ = m.load(
+                        0x8000,
+                        &[
+                            0xCD, 0x48, 0, 0x21, 1, 0x28, 0x36, 0x21, 0x21, 0, 0x30, 0x36, 0x55,
+                        ],
+                    )
+                }
+                // LD A,(0038); LD HL,1000; LD (HL),05
+                11 => _ = m.load(0x8000, &[0x3A, 0x38, 0, 0x21, 0, 0x10, 0x36, 0x05]),
+                _ => {}
+            }
+            // `run` would take these out of the ROMs before they are done.
+            if matches!(n, 0 | 3 | 11) {
+                (0..400).for_each(|_| _ = m.step());
+            }
+            run(&mut m, 60_000);
+            let dumps = m.chip_dumps();
+            let log = m.write_log_mut().take();
+            for chip in chips {
+                assert!(dumps.iter().any(|d| d.0 == *chip), "device {n}: {chip}");
+                let number = LOG_CHIPS.iter().position(|c| c == chip).unwrap();
+                assert!(
+                    log.iter().any(|e| usize::from(e.chip) == number),
+                    "device {n}: no write to {chip}"
+                );
+            }
+            let plain = m.debug_memories();
+            assert_eq!(!plain.is_empty(), matches!(n, 1..=4 | 6..=9), "device {n}");
         }
     }
 }

@@ -1650,16 +1650,16 @@ fn handle_machine_command(
             record.machine.reset();
             Ok(MachineResponse::Ack)
         }
-        MachineCommand::ReadMemory { address, len, .. } => {
-            let bytes = (0..len)
-                .map(|offset| {
-                    record
-                        .machine
-                        .read_memory(address.wrapping_add(offset.into()))
-                })
-                .collect();
-            Ok(MachineResponse::Memory(bytes))
-        }
+        MachineCommand::ReadMemory {
+            address,
+            len,
+            space,
+        } => Ok(MachineResponse::Memory(read_space(
+            &record.machine,
+            space.as_deref(),
+            address,
+            len,
+        )?)),
         MachineCommand::WriteMemory {
             address,
             bytes,
@@ -1866,6 +1866,34 @@ fn handle_machine_command(
     }
 }
 
+/// Bytes of the CPU's memory or of an add-on's own; past its end such a space reads 0xFF.
+fn read_space(
+    machine: &ZxSpectrum,
+    space: Option<&str>,
+    address: u64,
+    len: u32,
+) -> Result<Vec<u8>, String> {
+    let Some(space) = space.filter(|name| *name != "cpu") else {
+        return Ok((0..len)
+            .map(|offset| machine.read_memory(address.wrapping_add(offset.into())))
+            .collect());
+    };
+    let (_, memory) = machine
+        .debug_memories()
+        .into_iter()
+        .find(|(name, _)| cfg!(feature = "debug") && *name == space)
+        .ok_or_else(|| format!("no memory space \"{space}\" with what is fitted"))?;
+    Ok((0..u64::from(len))
+        .map(|offset| {
+            usize::try_from(address.wrapping_add(offset))
+                .ok()
+                .and_then(|at| memory.get(at))
+                .copied()
+                .unwrap_or(0xFF)
+        })
+        .collect())
+}
+
 #[cfg(feature = "debug")]
 fn handle_debug_command(
     record: &mut InstanceRecord,
@@ -1932,23 +1960,40 @@ fn handle_debug_command(
             Ok(DebugResponse::Ack)
         }
         DebugCommand::GetAddressSpaces => {
-            Ok(DebugResponse::AddressSpaces(vec![AddressSpaceInfo {
+            let mut spaces = vec![AddressSpaceInfo {
                 name: "cpu".to_string(),
                 addr_width_bits: 16,
                 bank_context: Vec::new(),
-            }]))
+            }];
+            if cfg!(feature = "debug") {
+                for (name, bytes) in record.machine.debug_memories() {
+                    spaces.push(AddressSpaceInfo {
+                        name: name.to_string(),
+                        addr_width_bits: bytes.len().next_power_of_two().trailing_zeros() as u8,
+                        bank_context: Vec::new(),
+                    });
+                }
+            }
+            Ok(DebugResponse::AddressSpaces(spaces))
         }
-        DebugCommand::ReadMemory { address, len, .. } => {
-            let bytes = (0..len)
-                .map(|offset| {
-                    record
-                        .machine
-                        .read_memory(address.wrapping_add(offset.into()))
-                })
-                .collect();
-            Ok(DebugResponse::Memory(bytes))
-        }
-        DebugCommand::WriteMemory { address, bytes, .. } => {
+        DebugCommand::ReadMemory {
+            address,
+            len,
+            space,
+        } => Ok(DebugResponse::Memory(read_space(
+            &record.machine,
+            space.as_deref(),
+            address,
+            len,
+        )?)),
+        DebugCommand::WriteMemory {
+            address,
+            bytes,
+            space,
+        } => {
+            if let Some(name) = space.filter(|name| name != "cpu") {
+                return Err(format!("the memory space \"{name}\" is read only"));
+            }
             record.machine.load(address, &bytes);
             Ok(DebugResponse::Ack)
         }

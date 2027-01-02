@@ -153,4 +153,20 @@ impl Expansion for Uspeech {
         self.chip.restore(state.chip);
         Ok(())
     }
+
+    fn chip_dumps(&self) -> Vec<crate::ChipDump> {
+        let mut fields = vec![("paged", self.on.into()), ("high_pitch", self.high.into())];
+        fields.extend(self.chip.debug_fields());
+        vec![("uspeech", fields, Vec::new())]
+    }
+
+    #[cfg(feature = "debug")]
+    fn logged_port(&self, port: u16) -> Option<u8> {
+        self.logged_address(port)
+    }
+
+    #[cfg(feature = "debug")]
+    fn logged_address(&self, addr: u16) -> Option<u8> {
+        (self.on && matches!(addr >> 12, 1 | 3)).then_some(crate::bus::LOG_USPEECH)
+    }
 }
