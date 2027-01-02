@@ -29,13 +29,17 @@ records, a count. Each record has `name` (the title) and `rom_name` (`<game>.zip
 
 | Record | Fields | Finds | RetroArch |
 |---|---|---|---|
-| contents | `set_fp1`, `set_fpm1` | a zip with exactly the set's files: merged, or not | newer than the owner's (Nov 2025), which lacks it |
-| one ROM | `crc`, `size` of a file only this game has | a zip holding that file | hoped to work on the owner's; **to be proven by a scan** |
+| contents | `set_fp1`, `set_fpm1`, `crc` | a zip with exactly the set's files: merged, or not | with content matching (1.22.2 of 2027-01-02 has it) |
 | whole zip | `crc`, `size` from the FBNeo and MAME databases | those exact packings | any |
 
 The set's files are the full list of `mame -listxml` (0.289), not ours: 44 of the 58 zips also hold PLDs and other files
-the emulation does not load. 17 games have no file of their own (`agallet` and its regions, `sf2ea`...) and get no "one ROM"
-record.
+the emulation does not load.
+
+## What the scan showed (2027-01-02, RetroArch 1.22.2)
+
+The installed build does match by contents. It drops a fingerprint hit on a record without a `crc`, so those records carry
+the fingerprint as one. A third kind of record (one ROM file only that game has) named merged zips after a clone
+and is gone. With the two kinds left, the scan of the 58 zips added 58 games, none misnamed.
 
 ## Parts
 
@@ -47,11 +51,8 @@ record.
 
 ## How it is checked
 
-The script's fingerprint and reader against the 58 zips and an existing database; then a real scan in RetroArch of that
-folder, counting games added and looking for a clone named where the parent should be (a merged zip holds both). A record
-kind that does harm or never matches is dropped. Without a newer RetroArch, the fingerprints are checked only against its
-source.
+The unit test, and a scan in RetroArch of a folder of zips, counting games added and names.
 
 ## Left to the builder
 
-Which file stands for a game in the "one ROM" record, and the order of the records.
+The order of the records.

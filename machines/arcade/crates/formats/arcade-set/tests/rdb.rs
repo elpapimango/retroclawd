@@ -18,9 +18,7 @@ impl<'a> Reader<'a> {
     }
 
     fn number(&mut self, n: usize) -> usize {
-        self.take(n)
-            .iter()
-            .fold(0, |v, b| v << 8 | usize::from(*b))
+        self.take(n).iter().fold(0, |v, b| v << 8 | usize::from(*b))
     }
 
     /// The text of a string, `None` for anything else.
@@ -55,15 +53,20 @@ fn the_retroarch_database_names_every_game() {
     let mut records = 0;
     while reader.0[0] != 0xC0 {
         let (mut name, mut rom_name) = (None, None);
+        let (mut fingerprint, mut crc) = (false, false);
         for _ in 0..reader.number(1) & 15 {
             let key = reader.value().unwrap();
             let value = reader.value();
             match key {
                 "name" => name = value,
                 "rom_name" => rom_name = value,
+                "set_fp1" => fingerprint = true,
+                "crc" => crc = true,
                 _ => {}
             }
         }
+        // RetroArch's scanner drops a fingerprint hit on a record without a `crc`
+        assert!(crc || !fingerprint, "{rom_name:?}");
         known.insert((rom_name.unwrap(), name.unwrap()));
         records += 1;
     }

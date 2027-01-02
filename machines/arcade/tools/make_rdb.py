@@ -4,9 +4,11 @@ usage: make_rdb.py --xml mame0289.xml --db "FBNeo - Arcade Games.rdb" --db MAME.
 
 `--xml` is `mame -listxml`, `--db` the databases of a RetroArch install (`database/rdb`). Per game:
 - contents: the fingerprints RetroArch takes of a zip's members, for the set merged or not, with the device ROMs or
-  without (two fingerprints a record: `set_fp1`, `set_fpm1`);
-- one ROM: `crc` and `size` of a file no other game has, for a scanner that looks inside a zip;
+  without (two fingerprints a record: `set_fp1`, `set_fpm1`). The scanner drops a hit on a record without a `crc`,
+  so each has the first fingerprint as its `crc`, which no file has;
 - whole zip: the `crc` and `size` of the packings the given databases know.
+
+No record for single ROMs: a merged zip holds its clones' files and would be named after one of them.
 """
 import argparse
 import collections
@@ -112,16 +114,13 @@ def pack(value):
 
 def records(games, machines, known):
     """`known`: rom_name -> records of other databases."""
-    owners = collections.Counter(c for g in games for c in {f["crc"] for f in g["files"]})
     for game in sorted(games, key=lambda g: g["name"]):
         base = {"name": game["title"], "rom_name": game["name"] + ".zip"}
         fps = fingerprints(game, games, machines)
         for i in range(0, len(fps), 2):
             keys = zip(("set_fp1", "set_fpm1"), fps[i : i + 2])
-            yield base | {key: struct.pack(">I", fp) for key, fp in keys}
-        own = next((f for f in game["files"] if owners[f["crc"]] == 1), None)
-        if own:
-            yield base | {"size": own["size"], "crc": struct.pack(">I", own["crc"])}
+            record = base | {key: struct.pack(">I", fp) for key, fp in keys}
+            yield record | {"crc": record["set_fp1"]}
         seen = set()
         for other in known.get(base["rom_name"], []):
             if "crc" in other and "size" in other and other["crc"] not in seen:

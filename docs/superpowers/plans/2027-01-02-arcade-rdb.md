@@ -34,7 +34,7 @@ Files: create `machines/arcade/crates/formats/arcade-set/tests/rdb.rs`, `machine
 - Test `the_retroarch_database_names_every_game`: the file exists, its count equals its records, and each of `games()` has a
   record with its `rom_name` and `title`. Run `cargo test -p arcade-set --test rdb`: fails (no file).
 - `make_rdb.py --xml mame.xml --db FBNeo.rdb --db MAME.rdb [--out FILE]`: fingerprint records (two per record, `set_fp1`,
-  `set_fpm1`), one-ROM record (`crc`, `size`), whole-zip records (`crc`, `size`, `releaseyear`, `publisher`). Stops if a
+  `set_fpm1`, `crc`), whole-zip records (`crc`, `size`, `releaseyear`, `publisher`). Stops if a
   game is missing from the XML. Run it; the test passes. Commit.
 
 ### 2. Core info, build and documents
