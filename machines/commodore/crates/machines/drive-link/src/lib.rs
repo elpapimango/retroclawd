@@ -32,6 +32,9 @@ pub trait IecHost {
     }
     /// A byte the drive has put there.
     fn receive_fast_byte(&mut self, _byte: u8) {}
+    /// The drive has written a register of the chip at this position in `c1541::LOG_CHIPS`.
+    #[cfg(feature = "debug")]
+    fn log_drive_write(&mut self, _chip: u8, _address: u16, _value: u8) {}
 }
 
 /// How long a drive stays empty between taking one disk out and putting the
@@ -253,6 +256,16 @@ pub fn after_host_step(
 }
 
 impl DriveLink {
+    /// The drive's processor, chips and mechanism for the debugger's dumps.
+    pub fn chip_dumps(&self) -> Vec<c1541::ChipDump> {
+        unit!(&self.drive, d => d.chip_dumps())
+    }
+
+    /// A byte as the drive's processor sees it, without the side effects of a read.
+    pub fn read_memory(&self, address: u16) -> u8 {
+        unit!(&self.drive, d => d.read_memory(address.into()))
+    }
+
     pub fn gcr_status(&self) -> Option<(u8, bool)> {
         match &self.drive {
             Unit::Gcr(drive) => Some((drive.current_track(), drive.read_memory(0x1c00) & 4 != 0)),
@@ -374,6 +387,10 @@ impl DriveLink {
         while self.owed >= 1.0 {
             let used = self.drive.step();
             self.owed -= f64::from(used);
+            #[cfg(feature = "debug")]
+            for &(chip, address, value) in unit!(&self.drive, d => d.register_writes()) {
+                host.log_drive_write(chip, address, value);
+            }
             if let Some((_, left)) = &mut self.pending_disk {
                 *left = left.saturating_sub(u64::from(used));
                 if *left == 0
@@ -563,6 +580,73 @@ mod tests {
             link.after_host_step(&mut Host(&mut c64), used);
         }
         assert_eq!(c64.read_memory(0xDD00) & 0x80, 0x80, "DATA stays released");
+    }
+
+    /// Every drive writes each of its chips and its RAM: the writes reach the computer's log in order, the RAM's do not, and
+    /// the dumps and the drive's memory show what was written.
+    #[cfg(feature = "debug")]
+    #[test]
+    fn the_drives_register_writes_are_logged_and_dumped() {
+        struct Logging(C64, Vec<(&'static str, u16, u8)>);
+        impl IecHost for Logging {
+            fn iec_output(&self) -> (bool, bool, bool) {
+                self.0.iec_output()
+            }
+            fn set_iec_input(&mut self, clock: bool, data: bool) {
+                self.0.set_iec_input(clock, data);
+            }
+            fn clock_hz(&self) -> u64 {
+                self.0.clock_hz()
+            }
+            fn log_drive_write(&mut self, chip: u8, address: u16, value: u8) {
+                self.1
+                    .push((c1541::LOG_CHIPS[usize::from(chip)], address, value));
+            }
+        }
+
+        let vias: &[(&str, u16, u8)] =
+            &[("drive-via1", 0x1812, 0x1A), ("drive-via2", 0x1C02, 0x6F)];
+        let adapter = [
+            vias,
+            &[("drive-cia", 0x4013, 0x55), ("drive-fdc", 0x2001, 0x21)],
+        ]
+        .concat();
+        let c1581 = [("drive-cia", 0x4013, 0x55), ("drive-fdc", 0x6001, 0x21)];
+        for (kind, writes) in [
+            (DriveKind::C1541, vias),
+            (DriveKind::C1570, &adapter),
+            (DriveKind::C1571, &adapter),
+            (DriveKind::C1581, &c1581),
+        ] {
+            let mut code = vec![0xA9, 0x77, 0x8D, 0x00, 0x03]; // LDA #$77 / STA $0300
+            for &(_, address, value) in writes {
+                code.extend([0xA9, value, 0x8D, address as u8, (address >> 8) as u8]);
+            }
+            code.extend([0xD0, 0xFE]); // BNE *
+            let mut rom = vec![0xEA; kind.rom_size()];
+            let at = rom.len() - 0x4000;
+            rom[at..at + code.len()].copy_from_slice(&code);
+            let vector = rom.len() - 4;
+            rom[vector..vector + 2].copy_from_slice(&[0x00, 0xC0]);
+
+            let mut link = DriveLink::new(kind, rom, 8).unwrap();
+            let mut host = Logging(c64(), Vec::new());
+            for _ in 0..200 {
+                link.after_host_step(&mut host, 1);
+            }
+            assert_eq!(host.1, writes, "{}", kind.name());
+            assert_eq!(link.read_memory(0x0300), 0x77);
+            let dumps = link.chip_dumps();
+            for &(chip, address, value) in writes {
+                let (_, _, registers) = dumps.iter().find(|d| d.0 == chip).unwrap();
+                assert_eq!(registers[usize::from(address & 0x0F)], value, "{chip}");
+            }
+            assert_eq!(
+                dumps.len(),
+                writes.len() + 2,
+                "and the processor and the disk"
+            );
+        }
     }
 
     fn blank_disk() -> d64::D64 {

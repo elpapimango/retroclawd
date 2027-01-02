@@ -485,6 +485,24 @@ impl Via {
         self.ifr & self.ier & IFR_ALL_SOURCES != 0
     }
 
+    /// What the registers do not read back, for the debugger's dumps.
+    pub fn debug_fields(&self) -> Vec<(&'static str, u64)> {
+        vec![
+            ("output_a", self.port_a.into()),
+            ("output_b", self.port_b.into()),
+            ("timer_1", self.t1_counter.into()),
+            ("latch_1", self.t1_latch.into()),
+            ("timer_2", self.t2_counter.into()),
+            ("latch_2", self.t2_latch_low.into()),
+            ("irq_flags", self.ifr.into()),
+            ("irq_enable", self.ier.into()),
+            ("ca1", self.ca1_level.into()),
+            ("ca2", self.ca2_level.into()),
+            ("cb1", self.cb1_level.into()),
+            ("cb2", self.cb2_level.into()),
+        ]
+    }
+
     pub fn peek(&self, reg: u8) -> u8 {
         match reg & 0x0F {
             0x00 => self.read_port_b(),

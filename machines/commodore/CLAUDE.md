@@ -1461,3 +1461,9 @@ The notes below were written in the host repository before the split and refer t
 `country` (de ch se fi no fr it) picks the national KERNAL and character ROM (`firmware.toml`, `when = { country = .. }`). The DIN key tables are read
 from the KERNAL itself (`$FD29` plain, `$FD82` Shift, `$FDDB` Commodore), the character ROM is known by its CRC32 (`c128-adapter/src/national.rs`), and CAPS LOCK is the
 ASCII/DIN key: it starts down, and picks the half of the character ROM in C128 mode (as VICE 3.10 shows). A national C64 has no ROM on hand.
+
+## A true drive in the debugger (2027-01-01)
+
+`drive_link::DriveLink::chip_dumps` and `read_memory` (memory space `drive`) give a true drive to `--dump-registers` and `--dump-memory` on the C64, C128 and VIC-20.
+For `--log-writes` the drive keeps the register writes of its last instruction (`register_writes`, `debug` feature) and `DriveLink` hands them to the
+computer through `IecHost::log_drive_write`, so the log has the computer's raster position. The names are `c1541::LOG_CHIPS`; each machine's `LOG_CHIPS` ends with them.

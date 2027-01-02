@@ -637,6 +637,13 @@ impl Instance {
     }
 
     fn read_memory(&self, address: u64, len: u32, space: Option<&str>) -> Result<Vec<u8>, String> {
+        #[cfg(feature = "debug")]
+        if let (Some("drive"), Some(drive)) = (space, self.machine.drive()) {
+            check_memory(address, len as usize, None)?;
+            return Ok((0..len)
+                .map(|offset| drive.read_memory((address as u16).wrapping_add(offset as u16)))
+                .collect());
+        }
         check_memory(address, len as usize, space)?;
         Ok((0..len)
             .map(|offset| {
@@ -680,6 +687,20 @@ impl Instance {
                     .collect(),
                 blobs: Vec::new(),
             });
+        }
+        if let Some(drive) = self.machine.drive() {
+            chips.extend(
+                drive
+                    .chip_dumps()
+                    .into_iter()
+                    .map(|(id, fields, registers)| {
+                        let chip = ChipSnapshot::new(id, fields);
+                        match registers.is_empty() {
+                            true => chip,
+                            false => chip.with_blob("registers", registers),
+                        }
+                    }),
+            );
         }
         chips.push(ChipSnapshot {
             chip_id: "overlay".to_string(),
@@ -911,11 +932,17 @@ impl Instance {
                 Ok(DebugResponse::Ack)
             }
             DebugCommand::GetAddressSpaces => {
-                Ok(DebugResponse::AddressSpaces(vec![AddressSpaceInfo {
-                    name: "cpu".to_string(),
-                    addr_width_bits: 16,
-                    bank_context: Vec::new(),
-                }]))
+                let drive = cfg!(feature = "debug") && self.machine.drive().is_some();
+                Ok(DebugResponse::AddressSpaces(
+                    std::iter::once("cpu")
+                        .chain(drive.then_some("drive"))
+                        .map(|name| AddressSpaceInfo {
+                            name: name.to_string(),
+                            addr_width_bits: 16,
+                            bank_context: Vec::new(),
+                        })
+                        .collect(),
+                ))
             }
             DebugCommand::ReadMemory {
                 address,

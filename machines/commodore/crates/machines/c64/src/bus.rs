@@ -146,7 +146,7 @@ pub const LAYERS: [&str; 3] = ["graphics", "sprites", "border"];
 /// I/O): those really are chip registers, not RAM-shadowed, so writes
 /// there go to the chips, not to the RAM underneath.
 /// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
-pub const LOG_CHIPS: [&str; 10] = [
+pub const LOG_CHIPS: [&str; 14] = [
     "vic",
     "sid",
     "cia1",
@@ -157,6 +157,10 @@ pub const LOG_CHIPS: [&str; 10] = [
     "georam",
     "acia",
     "rrnet",
+    "drive-via1",
+    "drive-via2",
+    "drive-cia",
+    "drive-fdc",
 ];
 #[cfg(feature = "debug")]
 const LOG_VIC: u8 = 0;
@@ -178,6 +182,9 @@ const LOG_GEORAM: u8 = 7;
 const LOG_ACIA: u8 = 8;
 #[cfg(feature = "debug")]
 const LOG_RRNET: u8 = 9;
+#[cfg(feature = "debug")]
+/// The first of a true drive's four chips (`c1541::LOG_CHIPS`).
+const LOG_DRIVE: u8 = 10;
 
 /// The memories a debugger can read; the ones after `color` are there when what has them is fitted.
 pub const SPACES: [&str; 8] = [
@@ -1459,6 +1466,12 @@ impl C64 {
     #[cfg(feature = "debug")]
     pub fn hide_layers(&mut self, hidden: u32) {
         self.bus.vic.hidden_layers = hidden;
+    }
+
+    /// A true drive has written a register of its chip at this position in `c1541::LOG_CHIPS`.
+    #[cfg(feature = "debug")]
+    pub fn log_drive_write(&mut self, chip: u8, address: u16, value: u8) {
+        self.bus.log_write(LOG_DRIVE + chip, address, value);
     }
 
     #[cfg(feature = "debug")]

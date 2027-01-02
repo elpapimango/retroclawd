@@ -16,3 +16,7 @@ d81 = { package = "rc-d81", version = "0.1" }
 wd1770 = { path = "../../../../../shared/crates/chips/wd1770" }
 serde = { version = "1", features = ["derive"] }
 bincode = { version = "2", features = ["serde"] }
+
+[features]
+# The register writes of each instruction, for the register write log.
+debug = []

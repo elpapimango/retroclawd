@@ -14,6 +14,14 @@ pub use drive1581::{C1581, ROM_SIZE_1581};
 pub use g64disk::G64Disk;
 pub use iec::IecBus;
 
+/// The drives' chips whose register writes can be logged; a 1541 has the first two, a 1581 the last two.
+pub const LOG_CHIPS: [&str; 4] = ["drive-via1", "drive-via2", "drive-cia", "drive-fdc"];
+/// A position in [`LOG_CHIPS`], the address and the value.
+#[cfg(feature = "debug")]
+pub type RegisterWrite = (u8, u16, u8);
+/// A chip's name, fields and raw registers.
+pub type ChipDump = (&'static str, Vec<(&'static str, u64)>, Vec<u8>);
+
 /// What the serial-bus wiring needs from a drive of any model.
 pub trait IecDrive: machine::Machine {
     /// What the drive asserts onto `(CLOCK, DATA)`.

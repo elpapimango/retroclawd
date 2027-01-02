@@ -67,6 +67,13 @@ impl C128 {
         self.bus.vic.hidden_layers = hidden;
     }
 
+    /// A true drive has written a register of its chip at this position in `c1541::LOG_CHIPS`.
+    #[cfg(feature = "debug")]
+    pub fn log_drive_write(&mut self, chip: u8, address: u16, value: u8) {
+        self.bus
+            .log_write(crate::bus::LOG_DRIVE + chip, address, value);
+    }
+
     #[cfg(feature = "debug")]
     pub fn write_log_mut(&mut self) -> &mut write_log::WriteLog {
         &mut self.bus.write_log

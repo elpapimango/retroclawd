@@ -44,6 +44,10 @@ impl drive::IecHost for IecHost<'_> {
     fn clock_hz(&self) -> u64 {
         Machine::clock_hz(self.0)
     }
+    #[cfg(feature = "debug")]
+    fn log_drive_write(&mut self, chip: u8, address: u16, value: u8) {
+        self.0.log_drive_write(chip, address, value);
+    }
 }
 
 /// `MachineMetadata::frame_rate`: one raster frame exactly (the host paces
@@ -1319,6 +1323,7 @@ fn handle_debug_command(
             [("cpu", 16), ("ram", 17), ("color", 11), ("vdc", 16)]
                 .into_iter()
                 .filter(|(name, _)| cfg!(feature = "debug") || *name == "cpu")
+                .chain((cfg!(feature = "debug") && record.drive.is_some()).then_some(("drive", 16)))
                 .map(|(name, bits)| AddressSpaceInfo {
                     name: name.to_string(),
                     addr_width_bits: bits,
@@ -1338,11 +1343,16 @@ fn handle_debug_command(
                     if space == "cpu" {
                         return Ok(record.machine.read_memory(at));
                     }
+                    if let ("drive", true, Some(drive)) =
+                        (space, cfg!(feature = "debug"), &record.drive)
+                    {
+                        return Ok(drive.read_memory(at as u16));
+                    }
                     cfg!(feature = "debug")
                         .then(|| record.machine.debug_space(space, at))
                         .flatten()
                         .ok_or_else(|| {
-                            format!("unknown memory space \"{space}\" (cpu, ram, color, vdc)")
+                            format!("unknown memory space \"{space}\" (cpu, ram, color, vdc; with a true drive: drive)")
                         })
                 })
                 .collect::<Result<Vec<u8>, String>>()
@@ -1392,6 +1402,13 @@ fn handle_debug_command(
                     .then(|| record.machine.chip_dumps())
                     .into_iter()
                     .flatten()
+                    .chain(
+                        record
+                            .drive
+                            .iter()
+                            .filter(|_| cfg!(feature = "debug"))
+                            .flat_map(drive::DriveLink::chip_dumps),
+                    )
                     .map(|(id, fields, registers)| {
                         let chip = ChipSnapshot::new(id, fields);
                         match registers.is_empty() {

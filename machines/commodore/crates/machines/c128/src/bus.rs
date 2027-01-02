@@ -101,7 +101,19 @@ fn z80_port_high(port: u16) -> u8 {
 pub const LAYERS: [&str; 3] = ["graphics", "sprites", "border"];
 
 /// The chips whose register writes can be logged; the positions are the `LOG_*` numbers.
-pub const LOG_CHIPS: [&str; 7] = ["vic", "sid", "cia1", "cia2", "color", "vdc", "mmu"];
+pub const LOG_CHIPS: [&str; 11] = [
+    "vic",
+    "sid",
+    "cia1",
+    "cia2",
+    "color",
+    "vdc",
+    "mmu",
+    "drive-via1",
+    "drive-via2",
+    "drive-cia",
+    "drive-fdc",
+];
 #[cfg(feature = "debug")]
 const LOG_VIC: u8 = 0;
 #[cfg(feature = "debug")]
@@ -116,6 +128,9 @@ const LOG_COLOR: u8 = 4;
 const LOG_VDC: u8 = 5;
 #[cfg(feature = "debug")]
 const LOG_MMU: u8 = 6;
+#[cfg(feature = "debug")]
+/// The first of a true drive's four chips (`c1541::LOG_CHIPS`).
+pub(crate) const LOG_DRIVE: u8 = 7;
 
 #[derive(Clone)]
 pub struct C128Bus {
@@ -172,7 +187,7 @@ pub struct C128Bus {
 
 impl C128Bus {
     #[cfg(feature = "debug")]
-    fn log_write(&mut self, chip: u8, addr: u16, val: u8) {
+    pub(crate) fn log_write(&mut self, chip: u8, addr: u16, val: u8) {
         let (line, cycle) = self.vic.beam();
         self.write_log
             .push(chip, line, Some(cycle), addr.into(), val.into());

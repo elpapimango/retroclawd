@@ -199,6 +199,9 @@ pub(crate) struct C1541Bus {
     /// direction (1 = drive drives the line), used in the C128's burst
     /// protocol.
     pub(crate) fast_serial_out: bool,
+    /// The register writes of the last instruction: chip (`crate::LOG_CHIPS`), address, value.
+    #[cfg(feature = "debug")]
+    pub(crate) writes: Vec<crate::RegisterWrite>,
     /// The 1570/1571's MFM controller at `$2000`, on the same head and motor as `disk`.
     pub(crate) wd: wd1770::Wd1770<MfmFloppy>,
 }
@@ -220,6 +223,8 @@ impl C1541Bus {
             cia: cia6526::Cia::new(),
             byte_ready_latch: false,
             fast_serial_out: false,
+            #[cfg(feature = "debug")]
+            writes: Vec::new(),
             // Told the time in halves of a microsecond, whatever the CPU's clock is.
             wd: wd1770::Wd1770::new(MfmFloppy::without_stepper(), 2, false),
         };
@@ -394,10 +399,9 @@ impl C1541Bus {
 
     /// 1570/1571 VIA1 Port A inputs: the byte-ready level and the track-0
     /// sensor (the other pins read 0, as VICE's `read_pra`).
-    pub(crate) fn refresh_via1_port_a(&mut self) {
+    fn via1_port_a_pins(&self) -> u8 {
         if !self.model.is_1571_adapter() {
-            self.via1.set_external_port_a(0xFF);
-            return;
+            return 0xFF;
         }
         let mut ext = 0;
         if !self.byte_ready_latch {
@@ -406,7 +410,24 @@ impl C1541Bus {
         if !self.disk.at_track_one() {
             ext |= VIA1_PA_TRACK0_N;
         }
-        self.via1.set_external_port_a(ext);
+        ext
+    }
+
+    pub(crate) fn refresh_via1_port_a(&mut self) {
+        self.via1.set_external_port_a(self.via1_port_a_pins());
+    }
+
+    #[cfg(feature = "debug")]
+    fn log_write(&mut self, addr: u16, val: u8) {
+        let adapter = self.model.is_1571_adapter();
+        let chip = match addr {
+            VIA1_BASE..=VIA1_END => 0,
+            VIA2_BASE..=VIA2_END => 1,
+            CIA_BASE..=CIA_END if adapter => 2,
+            WD_BASE..=WD_END if adapter => 3,
+            _ => return,
+        };
+        self.writes.push((chip, addr, val));
     }
 
     /// Applies VIA1 Port A's output bits to the 1570/1571 hardware: head
@@ -434,6 +455,12 @@ impl C1541Bus {
         match addr {
             0x0000..=0x07FF => self.ram[addr as usize],
             0x0800..=0x0FFF if adapter => self.ram[(addr & 0x07FF) as usize],
+            // The pins of port A are only brought up to date when the CPU reads them.
+            VIA1_BASE..=VIA1_END if matches!(addr & 0x0F, 0x01 | 0x0F) => {
+                let mut via = self.via1.clone();
+                via.set_external_port_a(self.via1_port_a_pins());
+                via.peek((addr & 0x0F) as u8)
+            }
             VIA1_BASE..=VIA1_END => self.via1.peek((addr & 0x0F) as u8),
             VIA2_BASE..=VIA2_END => self.via2.peek((addr & 0x0F) as u8),
             WD_BASE..=WD_END if adapter => self.wd.peek((addr & 3) as u8),
@@ -479,6 +506,8 @@ impl Bus for C1541Bus {
     }
 
     fn write(&mut self, addr: u16, val: u8) {
+        #[cfg(feature = "debug")]
+        self.log_write(addr, val);
         let adapter = self.model.is_1571_adapter();
         match addr {
             0x0000..=0x07FF => self.ram[addr as usize] = val,
@@ -664,6 +693,42 @@ impl C1541 {
         self.bus.has_disk()
     }
 
+    /// The register writes of the last instruction.
+    #[cfg(feature = "debug")]
+    pub fn register_writes(&self) -> &[crate::RegisterWrite] {
+        &self.bus.writes
+    }
+
+    /// The drive's processor, chips and mechanism for the debugger's dumps.
+    pub fn chip_dumps(&self) -> Vec<crate::ChipDump> {
+        let bus = &self.bus;
+        let registers = |base: u16, count| (base..base + count).map(|a| bus.peek(a)).collect();
+        let mut chips = vec![
+            ("drive-cpu", self.cpu.registers(), Vec::new()),
+            (
+                "drive-via1",
+                bus.via1.debug_fields(),
+                registers(VIA1_BASE, 16),
+            ),
+            (
+                "drive-via2",
+                bus.via2.debug_fields(),
+                registers(VIA2_BASE, 16),
+            ),
+        ];
+        if bus.model.is_1571_adapter() {
+            chips.push(("drive-cia", bus.cia.debug_fields(), registers(CIA_BASE, 16)));
+            chips.push(("drive-fdc", bus.wd.debug_fields(), registers(WD_BASE, 4)));
+        }
+        let mut disk = bus.disk.debug_fields();
+        disk.extend([
+            ("disk_in", self.has_disk().into()),
+            ("disk_modified", self.disk_modified().into()),
+        ]);
+        chips.push(("drive-disk", disk, Vec::new()));
+        chips
+    }
+
     /// The real track number (1-based) the disk mechanism's head is
     /// currently positioned over.
     pub fn current_track(&self) -> u8 {
@@ -685,6 +750,8 @@ impl Machine for C1541 {
     }
 
     fn step(&mut self) -> u32 {
+        #[cfg(feature = "debug")]
+        self.bus.writes.clear();
         let cycles = self.cpu.step(&mut self.bus);
         let via1_irq = self.bus.via1.tick(cycles as u8);
         // Ticked (and its real byte-ready CA1 pulse applied, if any)
