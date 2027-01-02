@@ -208,6 +208,47 @@ impl Expansion for Div {
         self.nmi = state.nmi;
         Ok(())
     }
+
+    fn chip_dumps(&self) -> Vec<crate::ChipDump> {
+        let fields = vec![
+            ("control", self.control.into()),
+            ("automap", self.automap.into()),
+            ("paged", self.paged().into()),
+            (
+                "bank",
+                (usize::from(self.control & 0x3F) % self.banks()) as u64,
+            ),
+            ("nmi", self.nmi.into()),
+        ];
+        vec![
+            ("div", fields, Vec::new()),
+            match &self.drive {
+                Drive::Ide(ide) => ide.chip_dump(),
+                Drive::Card(card) => card.chip_dump(),
+            },
+        ]
+    }
+
+    fn debug_memory(&self) -> Option<(&'static str, &[u8])> {
+        Some(("div-ram", &self.ram))
+    }
+
+    fn drive_buffer(&self) -> Option<(&'static str, &[u8])> {
+        Some(match &self.drive {
+            Drive::Ide(ide) => ("ide-buffer", ide.buffer()),
+            Drive::Card(card) => ("sd-buffer", card.buffer()),
+        })
+    }
+
+    #[cfg(feature = "debug")]
+    fn logged_port(&self, port: u16) -> Option<u8> {
+        match (&self.drive, port as u8) {
+            (_, 0xE3) => Some(crate::bus::LOG_DIV),
+            (Drive::Ide(_), low) if low & 0xE3 == 0xA3 => Some(crate::bus::LOG_IDE),
+            (Drive::Card(_), 0xE7 | 0xEB) => Some(crate::bus::LOG_SD_CARD),
+            _ => None,
+        }
+    }
 }
 
 #[cfg(test)]

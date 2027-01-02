@@ -29,6 +29,8 @@ not committed. No known gaps remain. S6 on the ZX81 was closed 2026-10-19: the l
   `multiface`, `div_interface` (DivIDE, DivMMC), `zx_printer FILE.png`, `uspeech`; also `ay_box` and `dac`. Each needs its ROM (`rom_*`, or `--firmware auto`).
   The key `InterfaceButton` presses the fitted button. Facts: `docs/disk-interface-facts.md`, `docs/expansions.md`.
 - A new device goes in `device_state_tests` (`zx-spectrum/src/lib.rs`): its state is saved while a program uses every port, and must resume exactly.
+- **Debugger:** a device says what it shows: `chip_dumps`, `debug_memory` and, for `--log-writes`, `logged_port` / `logged_address` with a `LOG_*` number
+  of `bus.rs` (`LOG_CHIPS`). A new device goes in the test `every_expansion_is_dumped_and_logged` too.
 - **`sinclair-zx80`:** a model of the `zx81` crate (4K ROM, no NMI generator, tape without a name, `.o`/`.80`).
 - **Snapshots:** `.sp`, and the snapshot files on +D disks (`docs/snapshots.md`); the key `RzxRecord` starts an RZX recording (`docs/rzx.md`).
 - **Untested for lack of files:** G+DOS and `ESXDOS.SYS` (the interfaces reach the point where they load them), a real `.rzx`.
