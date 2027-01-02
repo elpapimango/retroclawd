@@ -107,6 +107,33 @@ pub(crate) trait Expansion: Send {
     fn media_ref(&self) -> Option<&dyn Media> {
         None
     }
+
+    /// Its chips for the debugger's dumps.
+    fn chip_dumps(&self) -> Vec<crate::ChipDump> {
+        Vec::new()
+    }
+
+    /// Its own memory, for the debugger: the space's name and the bytes.
+    fn debug_memory(&self) -> Option<(&'static str, &[u8])> {
+        None
+    }
+
+    /// The sector buffer of a drive behind it, likewise.
+    fn drive_buffer(&self) -> Option<(&'static str, &[u8])> {
+        None
+    }
+
+    /// The chip (a `LOG_*` number of the bus) whose register a write to `port` is for.
+    #[cfg(feature = "debug")]
+    fn logged_port(&self, _port: u16) -> Option<u8> {
+        None
+    }
+
+    /// The same for a write to memory below 0x4000 while the device is paged in.
+    #[cfg(feature = "debug")]
+    fn logged_address(&self, _addr: u16) -> Option<u8> {
+        None
+    }
 }
 
 /// Removable media of a device.

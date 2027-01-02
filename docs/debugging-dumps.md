@@ -118,7 +118,7 @@ when the writing instruction began, so writes of one instruction share it.
 
 | Machine | Chips | line | cycle |
 |---|---|---|---|
-| ZX Spectrum | `ula` `ay` `paging` `ulaplus` `fdc` | from the frame's start | T-state in the line |
+| ZX Spectrum | `ula` `ay` `paging` `ulaplus` `fdc` and, as fitted, `disk-fdc` `disk-control` `disk-pia` `interface1` `div` `ide` `sd-card` `multiface` `zx-printer` `uspeech` `dac` | from the frame's start | T-state in the line |
 | ZX81 | `ula` | `-` | `-` |
 | CPC, CPC+, GX4000 | `crtc` `gate-array` `ppi` `psg` `paging` `fdc` `asic` | CRTC line of the frame | CRTC character |
 | C64, C128 | `vic` `sid` `cia1` `cia2` `color` (C64: `cartridge` `reu` `georam` `acia` `rrnet`; C128: `vdc` `mmu`; with a true drive: `drive-via1` `drive-via2` `drive-cia` `drive-fdc`) | VIC-II raster | cycle in the line |
@@ -168,13 +168,15 @@ under the head), and the memory space `drive` is what the drive's processor sees
 are the drive's; the line and cycle are the computer's, when the drive's instruction had run. The drive runs after each instruction of the
 computer, so writes of the two within one instruction can be in either order. Without `--true-drive` there is no drive to show.
 
+On the ZX Spectrum only the add-ons that are fitted are dumped. `disk-fdc` and `disk-control` are the controller and the control port of the
+`--disk-interface` (on the Opus Discovery `disk-pia`, its 6821, is the control port and the registers are in memory, so the log has memory
+addresses); `fdc` is the +3's own controller. The Beta 128's ports are logged while its ROM is paged in, when they exist. `ide` is the drive of the +3e interface or
+the DivIDE, its registers in the order of the task file (the data register shows as 0), `sd-card` the card of the ZXMMC or the DivMMC, its registers the six bytes of its last
+command. `--dump-memory` also takes `disk-ram`, `div-ram` (one bank after the other), `multiface-ram`, `ide-buffer` (the drive's sector) and `sd-buffer` (the
+block being written to the card). Ports that several devices answer to are logged once for each.
+
 A write made by a DMA channel is logged where it goes through the same path as the processor's (SNES, Amiga Copper); a
 Mega Drive or Atari ST DMA transfer is logged only as the register writes that started it.
 
 In `fast` execution modes a machine advances its video circuit once per instruction or per line, so positions are coarser
 than in `accurate`.
-
-## Not covered
-
-Chips of add-ons are not dumped or logged: the Spectrum's disk and IDE
-interfaces (the +3's own disk controller is).

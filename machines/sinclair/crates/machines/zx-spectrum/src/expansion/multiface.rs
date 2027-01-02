@@ -183,4 +183,29 @@ impl Expansion for Multiface {
         self.nmi = state.nmi;
         Ok(())
     }
+
+    fn chip_dumps(&self) -> Vec<crate::ChipDump> {
+        vec![(
+            "multiface",
+            vec![
+                ("paged", self.paged.into()),
+                ("pressed", self.pressed.into()),
+                ("hidden", self.hidden.into()),
+                ("nmi", self.nmi.into()),
+            ],
+            Vec::new(),
+        )]
+    }
+
+    fn debug_memory(&self) -> Option<(&'static str, &[u8])> {
+        Some(("multiface-ram", &self.ram))
+    }
+
+    #[cfg(feature = "debug")]
+    fn logged_port(&self, port: u16) -> Option<u8> {
+        let (page_in, page_out) = self.kind.ports();
+        [page_in, page_out]
+            .contains(&(port as u8))
+            .then_some(crate::bus::LOG_MULTIFACE)
+    }
 }

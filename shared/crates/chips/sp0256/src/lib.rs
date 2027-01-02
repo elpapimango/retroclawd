@@ -170,6 +170,21 @@ impl Sp0256 {
         &self.state
     }
 
+    /// The sequencer and the voice, for the debugger's dumps. The program counter counts bits.
+    pub fn debug_fields(&self) -> Vec<(&'static str, u64)> {
+        let s = &self.state;
+        vec![
+            ("pc_bits", s.pc.into()),
+            ("page", s.page.into()),
+            ("halted", s.halted.into()),
+            ("busy", self.busy().into()),
+            ("latch", s.latch.unwrap_or(0).into()),
+            ("amplitude", s.voice.amplitude.into()),
+            ("pitch", s.voice.pitch.into()),
+            ("periods_left", s.repeats.into()),
+        ]
+    }
+
     /// Takes a state of the same ROM back. The program counter is free to be anywhere: outside the ROM it reads zeros.
     pub fn restore(&mut self, state: State) {
         self.state = state;

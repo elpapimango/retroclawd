@@ -67,6 +67,12 @@ impl Dac {
         }
     }
 
+    /// Whether one of the board's latches is at `port`.
+    #[cfg(feature = "debug")]
+    pub(crate) fn answers(&self, port: u16) -> bool {
+        self.kind.ports().contains(&Some(port as u8))
+    }
+
     /// What a state from before the stereo boards holds: the one level.
     pub fn level(&self) -> u8 {
         self.levels[0]

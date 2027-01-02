@@ -127,6 +127,43 @@ impl Ide {
         }
     }
 
+    /// The task file (register 0, the data port, as 0) and what the drive is doing, for the debugger.
+    pub(crate) fn chip_dump(&self) -> crate::ChipDump {
+        let (reading, writing, left) = match self.phase {
+            Phase::Idle => (false, false, 0),
+            Phase::ReadingOut { more, .. } => (true, false, more),
+            Phase::WritingIn { more } => (false, true, more),
+        };
+        (
+            "ide",
+            vec![
+                ("features", self.features.into()),
+                ("reading", reading.into()),
+                ("writing", writing.into()),
+                ("sectors_left", left.into()),
+                ("buffer_position", self.pos as u64),
+                ("eight_bit", self.eight_bit.into()),
+                ("heads", self.cur_heads.into()),
+                ("sectors_per_track", self.cur_spt.into()),
+            ],
+            vec![
+                0,
+                self.error,
+                self.count,
+                self.sector,
+                self.cyl_lo,
+                self.cyl_hi,
+                self.drive_head,
+                self.status,
+            ],
+        )
+    }
+
+    /// The sector buffer.
+    pub(crate) fn buffer(&self) -> &[u8] {
+        &self.buf
+    }
+
     /// Puts the registers and the sector buffer back. A buffer of the wrong size or a position past it is refused.
     pub fn restore_state(&mut self, s: IdeState) -> Result<(), String> {
         if s.buf.len() != SECTOR

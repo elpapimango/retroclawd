@@ -448,6 +448,20 @@ impl Drives {
         }
     }
 
+    /// The selected drive (255: none), where its head is and how far the disk has turned.
+    pub(crate) fn debug_fields(&self) -> Vec<(&'static str, u64)> {
+        let drive = self.selected.and_then(|d| self.drives.get(d));
+        vec![
+            ("drive", self.selected.map_or(255, |d| d as u64)),
+            ("side", self.side.into()),
+            ("motor_line", self.motor.into()),
+            ("cylinder", drive.map_or(0, |d| d.cylinder.into())),
+            ("disk_in", drive.is_some_and(|d| d.image.is_some()).into()),
+            ("disk_changed", drive.is_some_and(|d| d.modified).into()),
+            ("position", self.position as u64),
+        ]
+    }
+
     pub(crate) fn count(&self) -> usize {
         self.drives.len()
     }
